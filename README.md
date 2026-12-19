@@ -1,5 +1,7 @@
 # Memoria
 
+[![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626)](https://github.com/DecapodLabs/decapod)
+
 *memoria... memoria... memoria... (come as you are)*
 
 A Git-native, agent-curated second brain, governed by [Decapod](https://github.com/DecapodLabs/decapod).

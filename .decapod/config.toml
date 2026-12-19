@@ -1,0 +1,106 @@
+schema_version = "1.0.0"
+
+[context]
+declared_sources = []
+
+[custody]
+isolation = "container"
+
+[governance]
+approval_categories = ["destructive_operations"]
+protected_paths = []
+# Operator delegation: the repository owner instructed agents to perform all
+# engineering and operational work for the Memoria v0.1.0 MVP release, including
+# merging the validated work branch into the accepted local target.
+main_merge = true
+
+[init]
+ci = true
+diagram_style = "ascii"
+entrypoints = [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "CODEX.md",
+]
+readme_badge = true
+specs = true
+
+[proof]
+validation_buildkite_preflights = false
+
+[proof.required_profile]
+id = "repo.pr-readiness.v1"
+reviewed_sources_digest = "sha256:32a916e263a8f5d5d7f8f9a4d3a75a64d46abcb1fe306f3d228a6cef07448e5f"
+
+[[proof.commands]]
+name = "memoria-schema-fixtures"
+command = "/usr/bin/python3"
+args = ["tests/run_fixtures.py", "--suite", "schema"]
+required = true
+
+[[proof.commands]]
+name = "memoria-retrieval-fixture"
+command = "/usr/bin/python3"
+args = ["tests/run_fixtures.py", "--suite", "retrieval"]
+required = true
+
+[[proof.commands]]
+name = "memoria-journey-fixture"
+command = "/usr/bin/python3"
+args = ["tests/run_fixtures.py", "--suite", "journey"]
+required = true
+
+[proof.repository_contract]
+canonical_local_target = true
+reviewed_commands_digest = "sha256:31697e1e8f68fdff8eae39a49f0cc224282076d6abd6f44602e1d0f20103bcf1"
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/decapod-validate.yml"
+ci_only = true
+reason = "GitHub Actions runs decapod validate in ci_local scope for contributors and cannot establish full publication readiness. The release proof path for this solo local repository is the offline canonical local Git target: required local commands execute against the exact candidate on the accepted local branch."
+
+[proof.repository_contract.executions.memoria-schema-fixtures]
+program = "/usr/bin/python3"
+directory = "."
+timeout_seconds = 120
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git" }
+
+[proof.repository_contract.executions.memoria-schema-fixtures.toolchain_files]
+python3 = "/usr/bin/python3"
+git = "/usr/bin/git"
+
+[proof.repository_contract.executions.memoria-retrieval-fixture]
+program = "/usr/bin/python3"
+directory = "."
+timeout_seconds = 120
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git" }
+
+[proof.repository_contract.executions.memoria-retrieval-fixture.toolchain_files]
+python3 = "/usr/bin/python3"
+git = "/usr/bin/git"
+
+[proof.repository_contract.executions.memoria-journey-fixture]
+program = "/usr/bin/python3"
+directory = "."
+timeout_seconds = 600
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git" }
+
+[proof.repository_contract.executions.memoria-journey-fixture.toolchain_files]
+python3 = "/usr/bin/python3"
+git = "/usr/bin/git"
+
+[repo]
+architecture_direction = "Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, connectors or custom binary in the MVP"
+backend = "local"
+base_branch = "main"
+container_workspaces = true
+done_criteria = "All MVP acceptance criteria for issues 35-41 pass: capture, cataloguing, temporal retrieval, correction, resurfacing, snapshots and recovery validated across independent agent sessions with executable fixtures and exact revision evidence"
+external_tracker = false
+primary_languages = ["markdown"]
+product_name = "Memoria"
+product_summary = "Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod"
+product_type = "application"
+
+[tracker]
+provider = "decapod"
