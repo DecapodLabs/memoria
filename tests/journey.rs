@@ -35,7 +35,11 @@ fn run(path: &Path, program: &str, args: &[&str], input: &[u8], ok: bool) -> Vec
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(input).unwrap();
+    if !input.is_empty() {
+        if let Err(err) = child.stdin.take().unwrap().write_all(input) {
+            assert_eq!(err.kind(), std::io::ErrorKind::BrokenPipe);
+        }
+    }
     let r = child.wait_with_output().unwrap();
     assert_eq!(
         r.status.success(),
