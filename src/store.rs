@@ -773,6 +773,8 @@ pub fn discover() -> Value {
             "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
             "export REV FORMAT [OUT_PATH]", "privacy-audit REV", "redact BASE NODE_ID BRANCH",
             "dedupe REV", "contradictions REV",
+            "inbox-list", "import-bookmarks PATH", "import-messages PATH", "check-url URL",
+            "blob-put PATH", "blob-verify SHA256",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "config_precedence": crate::config::PRECEDENCE,
         "upgrade": {
