@@ -5,6 +5,7 @@
 //! - #29 Prompt injection and execution confinement (`scan_injection`, `inspect_untrusted_text`)
 
 use crate::{
+    codec::sha256_hex,
     store::{revision, Attention, Snapshot},
     Field, MaintenanceState, VERSION,
 };
@@ -45,6 +46,14 @@ pub struct RankRequest {
     pub remote_consent: bool,
     pub provider: Option<String>,
     pub model_version: Option<String>,
+    #[serde(default)]
+    pub time_from: Option<u64>,
+    #[serde(default)]
+    pub time_to: Option<u64>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub include_graph_hops: u8,
 }
 
 fn default_limit() -> usize {
@@ -147,18 +156,167 @@ fn tokenize(text: &str) -> Vec<String> {
     out
 }
 
-fn doc_terms(snap: &Snapshot, id: u32) -> Vec<String> {
+fn is_stopword(w: &str) -> bool {
+    matches!(
+        w,
+        "a" | "an"
+            | "and"
+            | "are"
+            | "as"
+            | "at"
+            | "be"
+            | "by"
+            | "did"
+            | "do"
+            | "does"
+            | "for"
+            | "from"
+            | "had"
+            | "has"
+            | "have"
+            | "how"
+            | "i"
+            | "in"
+            | "is"
+            | "it"
+            | "of"
+            | "on"
+            | "or"
+            | "our"
+            | "that"
+            | "the"
+            | "their"
+            | "this"
+            | "to"
+            | "us"
+            | "was"
+            | "we"
+            | "were"
+            | "what"
+            | "when"
+            | "where"
+            | "which"
+            | "who"
+            | "why"
+            | "with"
+    )
+}
+
+/// Deterministic lightweight English suffix stemmer (offline, zero external dependencies).
+pub fn stem_token(word: &str) -> String {
+    let w = word.to_ascii_lowercase();
+    if w.len() <= 3 {
+        return w;
+    }
+    let strip_suffix = |s: &str, suf: &str, min_root: usize| -> Option<String> {
+        s.strip_suffix(suf)
+            .filter(|root| root.len() >= min_root)
+            .map(str::to_string)
+    };
+    if let Some(root) = strip_suffix(&w, "ies", 3) {
+        return format!("{root}y");
+    }
+    for (suf, min_root) in [
+        ("ation", 3),
+        ("ition", 3),
+        ("ment", 3),
+        ("ness", 3),
+        ("able", 3),
+        ("ible", 3),
+        ("ical", 3),
+        ("ally", 3),
+        ("ing", 3),
+        ("ied", 3),
+        ("ion", 3),
+        ("ity", 3),
+        ("ous", 3),
+        ("ive", 3),
+        ("ize", 3),
+        ("ise", 3),
+        ("ful", 3),
+        ("less", 3),
+        ("ed", 3),
+        ("er", 3),
+        ("or", 3),
+        ("ly", 3),
+        ("es", 3),
+        ("al", 3),
+        ("ic", 3),
+    ] {
+        if let Some(root) = strip_suffix(&w, suf, min_root) {
+            return root;
+        }
+    }
+    if w.ends_with('s') && !w.ends_with("ss") && w.len() > 4 {
+        return w[..w.len() - 1].to_string();
+    }
+    w
+}
+
+/// Compact domain-neutral concept-equivalence groups for offline query-side BM25 expansion (#71).
+const SYNONYM_GROUPS: &[&[&str]] = &[
+    &["ship", "deploy", "releas", "launch", "rollout", "cutov"],
+    &["backup", "snapshot", "archiv", "restor", "recover"],
+    &["outag", "incid", "crash", "fail", "downtim", "broken"],
+    &["timeout", "slow", "latenc", "stall", "hang", "starv", "lock"],
+    &["secret", "credenti", "token", "key", "password", "auth"],
+    &["prompt", "inspir", "motiv", "spark", "caus", "origin", "reason"],
+    &["chat", "messag", "slack", "thread", "convers", "email"],
+    &["bug", "defect", "error", "issu", "fault", "problem"],
+    &["config", "set", "prefer", "option", "polic", "rule"],
+    &["delet", "redact", "eras", "remov", "purg", "hid"],
+    &["sync", "reconcil", "merg", "push", "fetch", "replic"],
+    &["schedul", "cadenc", "weekly", "daily", "night", "cron", "meet", "standup"],
+    &["databas", "storag", "sqlite", "index", "disk", "wal"],
+    &["upgrad", "updat", "refresh", "migrat", "patch"],
+    &["encrypt", "cryptograph", "cipher", "sign", "attest", "verif"],
+    &["budget", "limit", "cap", "quota", "window", "token"],
+    &["cost", "pric", "spend", "bill", "expens"],
+    &["oncall", "rotat", "pager", "alert", "escal"],
+    &["doc", "handbook", "runbook", "guid", "manual", "spec"],
+    &["team", "group", "org", "crew", "member"],
+];
+
+fn expand_synonyms(stem: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for group in SYNONYM_GROUPS {
+        if group.iter().any(|&g| g == stem) {
+            for &g in *group {
+                if g != stem {
+                    out.push(g.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn doc_terms(snap: &Snapshot, id: u32, stem: bool) -> Vec<String> {
     let mut terms = Vec::new();
+    let mut push_text = |s: &str| {
+        for tok in tokenize(s) {
+            if stem {
+                terms.push(stem_token(&tok));
+            } else {
+                terms.push(tok);
+            }
+        }
+    };
     if let Some(node) = snap.records.get(&id) {
-        terms.extend(tokenize(&node.payload));
+        push_text(&node.payload);
         if let Some(src) = snap.graph.sources.get(&node.source) {
-            terms.extend(tokenize(src));
+            push_text(src);
         }
     }
     if let Some(ctx) = snap.graph.nodes.get(&id) {
         for lid in &ctx.labels {
             if let Some(name) = snap.graph.labels.get(lid) {
-                terms.extend(tokenize(name));
+                push_text(name);
+            }
+            for (alias, &target_lid) in &snap.graph.aliases {
+                if target_lid == *lid {
+                    push_text(alias);
+                }
             }
         }
     }
@@ -190,19 +348,123 @@ struct ScoredHit {
     lexical_score: f64,
     semantic_score: f64,
     matched_terms: Vec<String>,
+    graph_path: Vec<u32>,
+    matched_via_graph: bool,
+}
+
+fn node_matches_filters(
+    snap: &Snapshot,
+    id: u32,
+    time_from: Option<u64>,
+    time_to: Option<u64>,
+    filter_label_ids: &Set<u32>,
+) -> bool {
+    let Some(node) = snap.records.get(&id) else {
+        return false;
+    };
+    if node.payload == "[REDACTED]" {
+        return false;
+    }
+    if time_from.is_some() || time_to.is_some() {
+        let Some(ts) = parse_node_timestamp(snap, node.time) else {
+            return false;
+        };
+        if let Some(from) = time_from {
+            if ts < from {
+                return false;
+            }
+        }
+        if let Some(to) = time_to {
+            if ts > to {
+                return false;
+            }
+        }
+    }
+    if !filter_label_ids.is_empty() {
+        let Some(ctx) = snap.graph.nodes.get(&id) else {
+            return false;
+        };
+        if ctx.labels.is_disjoint(filter_label_ids) {
+            return false;
+        }
+    }
+    true
+}
+
+fn resolve_filter_label_ids(snap: &Snapshot, labels: &[String]) -> Set<u32> {
+    let mut out = Set::new();
+    for raw in labels {
+        let low = raw.trim().to_ascii_lowercase();
+        if low.is_empty() {
+            continue;
+        }
+        if let Some(&lid) = snap.graph.aliases.get(&low) {
+            out.insert(lid);
+        }
+        for (&lid, name) in &snap.graph.labels {
+            if name.to_ascii_lowercase() == low {
+                out.insert(lid);
+            }
+        }
+    }
+    out
 }
 
 fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredHit> {
-    let q_terms: Vec<String> = tokenize(query);
-    let q_set: Set<String> = q_terms.iter().cloned().collect();
+    score_corpus_filtered(snap, query, use_semantic, None, None, &[], 0)
+}
+
+fn score_corpus_filtered(
+    snap: &Snapshot,
+    query: &str,
+    use_semantic: bool,
+    time_from: Option<u64>,
+    time_to: Option<u64>,
+    filter_labels: &[String],
+    include_graph_hops: u8,
+) -> Vec<ScoredHit> {
+    let raw_q_terms: Vec<String> = tokenize(query);
+    let content_q_terms: Vec<String> = if use_semantic {
+        let filtered: Vec<String> = raw_q_terms
+            .iter()
+            .filter(|t| !is_stopword(t))
+            .cloned()
+            .collect();
+        if filtered.is_empty() {
+            raw_q_terms.clone()
+        } else {
+            filtered
+        }
+    } else {
+        raw_q_terms.clone()
+    };
+
+    let q_set: Set<String> = if use_semantic {
+        content_q_terms.iter().map(|t| stem_token(t)).collect()
+    } else {
+        content_q_terms.iter().cloned().collect()
+    };
+
+    let mut q_syn_set: Set<String> = Set::new();
+    if use_semantic {
+        for qt in &q_set {
+            for syn in expand_synonyms(qt) {
+                if !q_set.contains(&syn) {
+                    q_syn_set.insert(syn);
+                }
+            }
+        }
+    }
+
+    let content_query_str = content_q_terms.join(" ");
     let q_trigrams = if use_semantic {
-        trigrams(query)
+        trigrams(&content_query_str)
     } else {
         Map::new()
     };
 
-    let n_docs = snap.records.len() as f64;
-    if n_docs == 0.0 || (q_set.is_empty() && q_trigrams.is_empty()) {
+    let filter_label_ids = resolve_filter_label_ids(snap, filter_labels);
+    if !filter_labels.is_empty() && filter_label_ids.is_empty() {
         return Vec::new();
     }
 
@@ -210,19 +472,24 @@ fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredH
     let mut df: Map<String, usize> = Map::new();
     let mut total_len: usize = 0;
 
-    for (&id, node) in &snap.records {
-        if node.payload == "[REDACTED]" {
+    for &id in snap.records.keys() {
+        if !node_matches_filters(snap, id, time_from, time_to, &filter_label_ids) {
             continue;
         }
-        let terms = doc_terms(snap, id);
+        let terms = doc_terms(snap, id, use_semantic);
         total_len += terms.len();
         let unique: Set<String> = terms.iter().cloned().collect();
         for t in unique {
-            if q_set.contains(&t) {
+            if q_set.contains(&t) || q_syn_set.contains(&t) {
                 *df.entry(t).or_insert(0) += 1;
             }
         }
         doc_term_lists.insert(id, terms);
+    }
+
+    let n_docs = doc_term_lists.len() as f64;
+    if n_docs == 0.0 || (q_set.is_empty() && q_trigrams.is_empty()) {
+        return Vec::new();
     }
 
     let avgdl = (total_len as f64 / n_docs).max(1.0);
@@ -250,6 +517,20 @@ fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredH
                 matched.push(qt.clone());
             }
         }
+        if use_semantic {
+            for syn in &q_syn_set {
+                if let Some(&tf) = tf_map.get(syn.as_str()) {
+                    let df_t = *df.get(syn).unwrap_or(&0) as f64;
+                    let idf = ((n_docs - df_t + 0.5) / (df_t + 0.5) + 1.0).ln();
+                    let tf_f = tf as f64;
+                    bm25 += 0.65
+                        * idf
+                        * (tf_f * (k1 + 1.0))
+                        / (tf_f + k1 * (1.0 - b + b * (dl / avgdl)));
+                    matched.push(format!("~{syn}"));
+                }
+            }
+        }
         if bm25 > max_bm25 {
             max_bm25 = bm25;
         }
@@ -261,13 +542,15 @@ fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredH
             0.0
         };
 
-        if bm25 > 0.0 || (use_semantic && sem >= 0.12) {
+        if bm25 > 0.0 || (use_semantic && sem >= 0.14) {
             raw_hits.push(ScoredHit {
                 id,
                 score: 0.0,
                 lexical_score: bm25,
                 semantic_score: sem,
                 matched_terms: matched,
+                graph_path: vec![id],
+                matched_via_graph: false,
             });
         }
     }
@@ -285,6 +568,73 @@ fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredH
         };
     }
 
+    // Bounded graph-evidence propagation (1..=2 hops, cycle-safe) for indirect / zero-overlap queries (#71).
+    let hops = include_graph_hops.min(2);
+    if hops > 0 && !raw_hits.is_empty() {
+        let mut adj: Map<u32, Set<u32>> = Map::new();
+        for (&id, ctx) in &snap.graph.nodes {
+            for e in &ctx.edges {
+                if snap.records.contains_key(&e.target) {
+                    adj.entry(id).or_default().insert(e.target);
+                    adj.entry(e.target).or_default().insert(id);
+                }
+            }
+        }
+        let mut best: Map<u32, ScoredHit> = raw_hits.into_iter().map(|h| (h.id, h)).collect();
+        let mut frontier: Vec<(u32, f64, Vec<u32>)> = best
+            .values()
+            .map(|h| (h.id, h.score, h.graph_path.clone()))
+            .collect();
+
+        for _ in 0..hops {
+            let mut next_frontier = Vec::new();
+            for (src_id, src_score, path) in frontier {
+                let prop_score = src_score * 0.60;
+                if prop_score < 0.12 {
+                    continue;
+                }
+                if let Some(neighbors) = adj.get(&src_id) {
+                    for &nbr in neighbors {
+                        if path.contains(&nbr)
+                            || !node_matches_filters(
+                                snap,
+                                nbr,
+                                time_from,
+                                time_to,
+                                &filter_label_ids,
+                            )
+                        {
+                            continue;
+                        }
+                        let mut new_path = path.clone();
+                        new_path.push(nbr);
+                        let improve = match best.get(&nbr) {
+                            None => true,
+                            Some(existing) => prop_score > existing.score,
+                        };
+                        if improve {
+                            best.insert(
+                                nbr,
+                                ScoredHit {
+                                    id: nbr,
+                                    score: prop_score,
+                                    lexical_score: 0.0,
+                                    semantic_score: prop_score,
+                                    matched_terms: Vec::new(),
+                                    graph_path: new_path.clone(),
+                                    matched_via_graph: true,
+                                },
+                            );
+                            next_frontier.push((nbr, prop_score, new_path));
+                        }
+                    }
+                }
+            }
+            frontier = next_frontier;
+        }
+        raw_hits = best.into_values().collect();
+    }
+
     raw_hits.sort_by(|a, b| {
         b.score
             .total_cmp(&a.score)
@@ -294,7 +644,8 @@ fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredH
     raw_hits
 }
 
-/// #20 Optional semantic retrieval with lexical BM25 baseline, local offline hybrid, and consent-gated BYOK.
+/// #20 + #71 Optional semantic retrieval with lexical BM25, lightweight stemming/synonyms,
+/// Elasticsearch-like temporal/label filtering, bounded graph-evidence propagation, and consent-gated BYOK.
 pub fn rank_search(req: &RankRequest) -> Result<Value> {
     if req.mode == SemanticMode::RemoteByok && !req.remote_consent {
         return Err(
@@ -309,7 +660,7 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
 
     let provider = match req.mode {
         SemanticMode::Lexical => "local-bm25".to_string(),
-        SemanticMode::LocalHybrid => "local-bm25-trigram".to_string(),
+        SemanticMode::LocalHybrid => "local-bm25-stem-syn-trigram-graph".to_string(),
         SemanticMode::RemoteByok => req
             .provider
             .clone()
@@ -317,7 +668,7 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
     };
     let model_version = match req.mode {
         SemanticMode::Lexical => "bm25-v1".to_string(),
-        SemanticMode::LocalHybrid => "bm25-trigram-v1".to_string(),
+        SemanticMode::LocalHybrid => "bm25-hybrid-v2".to_string(),
         SemanticMode::RemoteByok => req
             .model_version
             .clone()
@@ -325,7 +676,15 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
     };
     let cache_key = format!("{commit}:{provider}:{model_version}");
 
-    let hits = score_corpus(&snap, &req.query, use_semantic);
+    let hits = score_corpus_filtered(
+        &snap,
+        &req.query,
+        use_semantic,
+        req.time_from,
+        req.time_to,
+        &req.labels,
+        req.include_graph_hops,
+    );
     let total_candidates = hits.len();
     let limit = req.limit.max(1);
     let items: Vec<Value> = hits
@@ -345,6 +704,8 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
                 "lexical_score": (h.lexical_score * 10000.0).round() / 10000.0,
                 "semantic_score": (h.semantic_score * 10000.0).round() / 10000.0,
                 "matched_terms": h.matched_terms,
+                "matched_via_graph": h.matched_via_graph,
+                "graph_path": h.graph_path,
                 "payload": node.payload,
                 "source": snap.graph.sources.get(&node.source),
                 "time": snap.graph.times.get(&node.time),
@@ -363,9 +724,125 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         "cache_key": cache_key,
         "offline_fallback": offline_fallback,
         "vector_db_required": false,
+        "time_from": req.time_from,
+        "time_to": req.time_to,
+        "labels": req.labels,
+        "include_graph_hops": req.include_graph_hops,
         "total_candidates": total_candidates,
         "hits": items,
     }))
+}
+
+/// #85 Read-only evidence freshness input separating capture time, last observation,
+/// source identity, and content identity without requiring canonical storage changes.
+#[derive(Clone, Debug)]
+pub struct EvidenceFreshnessInput {
+    pub capture_time: u64,
+    pub now: u64,
+    pub stale_after_secs: u64,
+    pub source_identity: String,
+    pub captured_content_sha256: Option<String>,
+    pub captured_passage_sha256: Option<String>,
+    pub observed_source_path: Option<String>,
+    pub observed_content_bytes: Option<Vec<u8>>,
+    pub observed_passage_bytes: Option<Vec<u8>>,
+    pub last_observation_time: Option<u64>,
+}
+
+/// #85 Pure, offline, read-only evaluator comparing note age vs owner-supplied evidence changes.
+/// Zero background crawling, zero network calls, zero mutation during reads.
+/// A changed document alone never disproves a claim; an unavailable source remains unverified.
+pub fn evaluate_evidence_freshness(input: &EvidenceFreshnessInput) -> Value {
+    let age_secs = input.now.saturating_sub(input.capture_time);
+    let (age_freshness, age_flagged_stale) =
+        classify_freshness(Some(age_secs), input.stale_after_secs);
+
+    let observed_content_sha256 = input
+        .observed_content_bytes
+        .as_ref()
+        .map(|b| sha256_hex(b));
+    let observed_passage_sha256 = input
+        .observed_passage_bytes
+        .as_ref()
+        .map(|b| sha256_hex(b));
+
+    let (evidence_status, warrants_uncertainty, detail) = match (
+        input.captured_content_sha256.as_deref(),
+        observed_content_sha256.as_deref(),
+    ) {
+        (None, _) => (
+            "unverified_no_digest",
+            false,
+            "No captured content digest recorded; falling back to age-only observation.",
+        ),
+        (Some(_), None) => (
+            "unverified_missing",
+            true,
+            "Owner-supplied source artifact is unavailable offline; source remains unverified.",
+        ),
+        (Some(cap_sha), Some(obs_sha)) if cap_sha == obs_sha => {
+            let relocated = input
+                .observed_source_path
+                .as_deref()
+                .is_some_and(|p| p != input.source_identity);
+            if relocated {
+                (
+                    "unchanged_relocated",
+                    false,
+                    "Identical bytes verified at a new path; evidence content is unchanged.",
+                )
+            } else {
+                (
+                    "unchanged",
+                    false,
+                    "Observed artifact bytes match captured content digest.",
+                )
+            }
+        }
+        (Some(_), Some(_)) => {
+            // Content digest changed; check whether cited passage digest was preserved.
+            if let (Some(cap_p), Some(obs_p)) = (
+                input.captured_passage_sha256.as_deref(),
+                observed_passage_sha256.as_deref(),
+            ) {
+                if cap_p == obs_p {
+                    (
+                        "changed_outside_citation",
+                        false,
+                        "Surrounding artifact changed, but the cited passage bytes are identical; claim is not disproved.",
+                    )
+                } else {
+                    (
+                        "changed_cited_passage",
+                        true,
+                        "Cited passage bytes changed since capture; verify claim against updated source (change alone does not disprove the claim).",
+                    )
+                }
+            } else {
+                (
+                    "changed_cited_passage",
+                    true,
+                    "Observed artifact bytes changed since capture; verify claim against updated source (change alone does not disprove the claim).",
+                )
+            }
+        }
+    };
+
+    json!({
+        "capture_time": input.capture_time,
+        "last_observation_time": input.last_observation_time,
+        "age_secs": age_secs,
+        "age_freshness": age_freshness,
+        "age_flagged_stale": age_flagged_stale,
+        "source_identity": input.source_identity,
+        "observed_source_path": input.observed_source_path,
+        "captured_content_sha256": input.captured_content_sha256,
+        "observed_content_sha256": observed_content_sha256,
+        "evidence_status": evidence_status,
+        "warrants_uncertainty": warrants_uncertainty,
+        "disproves_claim": false,
+        "detail": detail
+    })
 }
 
 fn parse_node_timestamp(snap: &Snapshot, time_id: u32) -> Option<u64> {

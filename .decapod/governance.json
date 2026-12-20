@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "bfb61f4171d990407ef32830a2cf18a998e192bb",
+    "accepted_commit": "1f85b9469c58001837263e0bdf2dd9bfb0aa0fa7",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,29 +40,45 @@
     }
   },
   "change": {
-    "id": "change_01MAA32W4EFG5GVFRD322XH1XM",
-    "base_commit": "bfb61f4171d990407ef32830a2cf18a998e192bb",
+    "id": "change_01MAA3PZTPVDCGFGRXTV3DR56S",
+    "base_commit": "1f85b9469c58001837263e0bdf2dd9bfb0aa0fa7",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-84-redaction-durability": {
-      "statement": "Redaction detaches payload, provenance, source, time, labels, and edges, prunes orphaned exclusive metadata from exports, reports unresolved dependent copies without printing their contents, and blocks silent resurrection across archive restore and stale-writer sync",
-      "falsifier": "A synthetic secret survives ordinary search, rank, evidence, resurfacing, traversal, export, or index rebuild after redaction, or is silently resurrected by restore or stale-writer sync",
+    "claim-85-71-freshness-paraphrase": {
+      "statement": "Empirical #85 freshness study proves digest-based evidence checks eliminate age-only false alarms and missed changes without canonical schema changes, and #71 offline hybrid temporal/graph search achieves 0.796 held-out Recall@5 (vs 0.667 BM25 / 0.000 literal), 0.637 MRR, 1.000 literal recall, and 0.000 absent false positives",
+      "falsifier": "Held-out Recall@5 drops below 0.70, absent-query false positive rate exceeds 0.05, temporal cutoff leaks out-of-range records, or evidence freshness check mutates state or disproves claims on change alone",
       "status": "supported",
       "proof_refs": [
-        "tests/lifecycle.rs::issue_84_redaction_durability_across_recall_export_index_archive_and_sync"
+        "tests/paraphrase_benchmark.rs::issue_71_paraphrased_recall_benchmark_and_temporal_graph_search",
+        "tests/retrieval.rs::issue_85_freshness_design_investigation_age_vs_evidence_change"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-84-final",
-      "summary": "Implement #84 redaction durability across recall, export, index rebuild, archive restore, and stale-writer sync",
-      "input_digest": "sha256:d6a75cc926f0659f3db218d6319c5bbf42120576c81107d891d37eaddbae2102"
+      "id": "chk-85-71-final",
+      "summary": "Complete #85 empirical freshness investigation and #71 54-intent paraphrased recall benchmark & temporal graph search",
+      "input_digest": "sha256:05fd2a024c047d2a940b78e3ccd989e7e79bc7cae0dc739ccdf74c58973c2052"
+    },
+    {
+      "id": "chk-85-71-specs-synced",
+      "summary": "Refresh specs fingerprint after tracking tests/paraphrase_benchmark.rs",
+      "input_digest": "sha256:a9d34210ddee255685fd3be7787aee62bd5cde30716f9cbd800e640b4755453d"
+    },
+    {
+      "id": "chk-85-71-consolidated",
+      "summary": "Consolidate #71 benchmark into tests/retrieval.rs and sync specs fingerprint",
+      "input_digest": "sha256:f0ffc14149f987e796a82c991df43b8c5b215a63d1eb7d4b5d6ef87080567500"
+    },
+    {
+      "id": "chk-85-71-reconciled-main",
+      "summary": "Merge origin/main README updates and refresh specs fingerprint",
+      "input_digest": "sha256:1ab88d751551ff1052a3d2f98d8a6d366e3a87e2a79d5faa644d757a30eee5ca"
     }
   ],
   "intents": {
-    "intent:change_01MAA32W4EFG5GVFRD322XH1XM": {
+    "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -72,14 +88,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
+      "id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #84: Define what stays redacted after recall, restore and sync",
-      "refined_intent": "Implement #84: Define what stays redacted after recall, restore and sync",
+      "raw_intent": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
+      "refined_intent": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -92,7 +108,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #84: Define what stays redacted after recall, restore and sync",
+      "intent": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -102,64 +118,64 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Component boundaries unchanged; anti-resurrection enforced at capture and sync reconciliation boundaries",
-          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
-          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
+          "reason": "No new external services, embeddings, or canonical storage changes; all additions live inside src/retrieval.rs",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
           "spec_material_hash": "99329c8388104bfd7fa300d73cfb6f43caf33fcaf1b127ec52bf51bcab14fab6"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Existing CLI command signatures unchanged; redact output adds redaction_boundary and unresolved_dependent_copies fields",
-          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
-          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
-          "spec_material_hash": "9017962ea9fdc38eab7a9cdc4ae4a62dd5ed7223a703d90c5889fd420da672a7"
+          "reason": "Updated retrieval interface contract for #71 temporal/label/graph rank parameters and #85 read-only freshness evaluator",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
+          "spec_material_hash": "01947f0ea6ad041469495d4d9ef1ad5cb3ed4d01738e6bc61184a1f8b4c346c4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational runbooks unchanged; hard-delete export-and-reinit guidance preserved",
-          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
-          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
+          "reason": "Deployment and runbooks unchanged; zero background crawling or network dependencies",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
           "spec_material_hash": "2bcee58d045a7a95b587e6697f6095cf957bd4f86db2ac833a4d004214e9959b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #84 redaction durability boundary, anti-resurrection rules, dependent-copy reporting, and historical revision limits",
-          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
-          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
+          "reason": "Read-only offline retrieval and digest verification preserve existing security boundaries",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
           "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #84: Define what stays redacted after recall, restore and sync",
+      "title": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
       "todo_ids": [
-        "feat_01maa31vwsgs3kmh"
+        "arch_01maa3nzxbv2me0p"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797782861Z"
+      "updated_at": "1797784119Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:eb251de4774a3037359918981893ed37c891292bbce5462e388d03855c603a06",
+      "artifact_hash": "sha256:1903bda6df92d127b242b61c4a03e6f7d0d5ca91458271208d421c9b7465ee7d",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
+            "intent_id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
+            "intent_id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
             "kind": "refined",
             "sequence": 3
           }
@@ -173,7 +189,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
+      "intent_id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -181,10 +197,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAA32W9FEWYT4369GSHD5AF0",
+      "run_id": "branch_01MAA3Q0JARCJVMNNW84RZFG9A",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maa31vwsgs3kmh",
+      "task_id": "arch_01maa3nzxbv2me0p",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
