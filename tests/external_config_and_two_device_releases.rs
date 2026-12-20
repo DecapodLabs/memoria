@@ -366,10 +366,32 @@ fn two_releases_two_devices_hostile_upstream_and_missing_config() {
         &["commit", "-qm", "public v3 with config.toml dir swap"],
     );
 
-    // Device B uses protected-branch delivery (`update --branch pr-v3`) without mutating main
+    let pub_v3 = git(&public, &["rev-parse", "HEAD"]);
+
+    // Device B uses protected-branch delivery (`update --branch pr-v3`) without mutating main.
+    // Trust parity: unapproved `update --branch` must fail closed just like `update`.
+    let unapproved_branch = cli(
+        &dev_b,
+        &["update", "--branch", "pr-v3"],
+        &Value::Null,
+        false,
+    );
+    assert!(
+        unapproved_branch["error"]
+            .as_str()
+            .unwrap()
+            .contains("approval_required"),
+        "expected approval_required for unapproved update --branch, got {unapproved_branch}"
+    );
     let b_before_pr = git(&dev_b, &["rev-parse", "HEAD"]);
-    let pr_branch = cli(&dev_b, &["update", "--branch", "pr-v3"], &Value::Null, true);
+    let pr_branch = cli(
+        &dev_b,
+        &["update", "--branch", "pr-v3", "--approve", &pub_v3],
+        &Value::Null,
+        true,
+    );
     assert_eq!(pr_branch["status"], "branch_ready");
+    assert_eq!(pr_branch["authorization"], "owner_approved_commit");
     assert_eq!(pr_branch["branch"], "refs/heads/memoria-upgrade/pr-v3");
     assert_eq!(git(&dev_b, &["rev-parse", "HEAD"]), b_before_pr);
     git(
@@ -699,4 +721,287 @@ fn capture_flywheel_auto_updates_mainline_template_and_readme_by_config() {
     );
     let disabled = cli(&inst, &["auto-update"], &Value::Null, true);
     assert_eq!(disabled["status"], "disabled_by_config");
+}
+
+#[test]
+fn flywheel_hardening_target_gitignore_fast_path_latest_channel_branch_only_and_truthful_sync() {
+    let root = temp_dir("hardening");
+    let public = root.0.join("public-memoria");
+    let bare_private = root.0.join("private-origin.git");
+    let inst = root.0.join("user-instance");
+
+    let policy_with_updates = format!(
+        "{MEMORIA_DECAPOD_CONFIG}\n[external_configs.fields.\"updates.check_on_session_start\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.auto_apply\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.channel\"]\ntype = \"string\"\nallowed_values = [\"main\", \"latest\"]\n\n[external_configs.fields.\"updates.mode\"]\ntype = \"string\"\nallowed_values = [\"ff_only\", \"branch_only\"]\n\n[external_configs.fields.\"updates.check_interval_hours\"]\ntype = \"integer\"\nmin = 0\nmax = 720\n"
+    );
+
+    fs::create_dir(&public).unwrap();
+    git(&public, &["init", "-q", "-b", "main"]);
+    write_file(&public, ".gitignore", "/target\n");
+    write_file(&public, ".decapod/config.toml", &policy_with_updates);
+    write_file(&public, "src/upgrade.rs", "app v1");
+    write_file(&public, "README.md", "Mainline README v1");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "public v1"]);
+
+    fs::create_dir(&bare_private).unwrap();
+    git(&bare_private, &["init", "-q", "--bare", "-b", "main"]);
+
+    fs::create_dir(&inst).unwrap();
+    git(&inst, &["init", "-q", "-b", "main"]);
+    write_file(&inst, ".gitignore", "/target\n");
+    write_file(&inst, ".decapod/config.toml", &policy_with_updates);
+    write_file(&inst, "src/upgrade.rs", "app v1");
+    write_file(&inst, "README.md", "Mainline README v1");
+    write_file(
+        &inst,
+        "config.toml",
+        "[sync]\nauto_merge = true\nauto_push = true\n\n[updates]\ncheck_on_session_start = true\nauto_apply = true\nchannel = \"latest\"\nmode = \"ff_only\"\ncheck_interval_hours = 24\n",
+    );
+    git(&inst, &["add", "."]);
+    git(&inst, &["commit", "-qm", "user instance initial"]);
+    git(
+        &inst,
+        &["remote", "add", "origin", bare_private.to_str().unwrap()],
+    );
+    git(&inst, &["push", "-q", "-u", "origin", "main"]);
+    git(
+        &inst,
+        &[
+            "config",
+            &format!("url.{}.insteadOf", public.display()),
+            "https://github.com/DecapodLabs/memoria.git",
+        ],
+    );
+
+    // 1. P0: Untracked Cargo `target/` directory must NOT block clean_main() or auto-update.
+    write_file(&inst, "target/debug/memoria", "compiled-binary-stub");
+    assert!(git(&inst, &["status", "--porcelain"]).is_empty());
+
+    // 2. P1: `channel = "latest"` fails closed when no verified vX.Y.Z release tags exist,
+    //    AND does NOT write `.git/memoria-last-update-check` on failure (P2).
+    let no_tags = cli(&inst, &["auto-update"], &Value::Null, false);
+    assert!(
+        no_tags["error"]
+            .as_str()
+            .unwrap()
+            .contains("latest_release_unavailable"),
+        "expected latest_release_unavailable, got {no_tags}"
+    );
+    assert!(!inst.join(".git/memoria-last-update-check").exists());
+
+    // Tag v0.1.0 (lightweight) and v0.2.0 (annotated) + a non-semver v0.3.0-rc.1 on public.
+    write_file(&public, "src/upgrade.rs", "app v0.1.0");
+    write_file(&public, "README.md", "Release v0.1.0");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "release 0.1.0"]);
+    let sha_010 = git(&public, &["rev-parse", "HEAD"]);
+    git(&public, &["tag", "v0.1.0"]);
+
+    write_file(&public, "src/upgrade.rs", "app v0.2.0");
+    write_file(&public, "README.md", "Release v0.2.0");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "release 0.2.0"]);
+    let sha_020 = git(&public, &["rev-parse", "HEAD"]);
+    git(&public, &["tag", "-a", "v0.2.0", "-m", "Release 0.2.0"]);
+
+    write_file(&public, "src/upgrade.rs", "app v0.3.0-rc.1");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "prerelease 0.3.0-rc.1"]);
+    git(&public, &["tag", "v0.3.0-rc.1"]);
+
+    // 3. P2: `capture` with explicit `auto_merge: false` overrides config.toml `auto_merge = true`.
+    let base0 = git(&inst, &["rev-parse", "HEAD"]);
+    let cap_override = cli(
+        &inst,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base0,
+            "branch": "explicit-no-merge",
+            "auto_merge": false,
+            "sources": {"1": "User"},
+            "times": {"1": "2026-12-20"},
+            "labels": {"1": "Override"},
+            "nodes": [{
+                "id": 1,
+                "payload": "Explicit auto_merge=false must stay pending on its branch.",
+                "source": 1,
+                "time": 1,
+                "metadata": {"importance": 2},
+                "context": {"provenance": "user", "labels": [1], "edges": []}
+            }]
+        }),
+        true,
+    );
+    assert!(cap_override.get("sync").is_none());
+    assert_eq!(git(&inst, &["rev-parse", "HEAD"]), base0);
+
+    // 4. P2 + P1: `capture` omitting `auto_merge` honors config.toml `[sync] auto_merge = true`,
+    //    drains the earlier pending note, AND runs the `latest` channel flywheel resolving v0.2.0
+    //    (ignoring v0.3.0-rc.1) even with `target/` present on disk!
+    let cap_auto = cli(
+        &inst,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base0,
+            "branch": "config-auto-merge",
+            "sources": {"1": "User"},
+            "times": {"1": "2026-12-20"},
+            "labels": {"1": "Override"},
+            "nodes": [{
+                "id": 2,
+                "payload": "Omitting auto_merge honors config.toml sync.auto_merge=true.",
+                "source": 1,
+                "time": 1,
+                "metadata": {"importance": 3},
+                "context": {"provenance": "user", "labels": [1], "edges": []}
+            }]
+        }),
+        true,
+    );
+    assert_eq!(cap_auto["sync"]["sync_state"], "remotely_integrated");
+    assert_eq!(cap_auto["sync"]["app_update"]["status"], "updated");
+    assert_eq!(cap_auto["sync"]["app_update"]["channel"], "latest");
+    assert_eq!(
+        cap_auto["sync"]["app_update"]["upstream_ref"],
+        "refs/tags/v0.2.0"
+    );
+    assert_eq!(cap_auto["sync"]["app_update"]["upstream"], sha_020);
+    assert_eq!(cap_auto["sync"]["app_update"]["push_status"], "pushed");
+    assert_eq!(
+        fs::read_to_string(inst.join("README.md")).unwrap(),
+        "Release v0.2.0"
+    );
+    assert!(inst.join(".git/memoria-last-update-check").exists());
+
+    // 5. P1: Fast `ls-remote` pre-check returns `fast_path: true` with zero fetch when up to date.
+    let fast_check = cli(&inst, &["update-check"], &Value::Null, true);
+    assert_eq!(fast_check["status"], "up_to_date");
+    assert_eq!(fast_check["fast_path"], true);
+    assert_eq!(fast_check["channel"], "latest");
+    assert_eq!(fast_check["upstream"], sha_020);
+
+    // 6. P1: Trust parity — `update --branch` rejects rollback to older v0.1.0 without --allow-rollback.
+    git(&public, &["tag", "-d", "v0.2.0"]);
+    let rollback_branch = cli(
+        &inst,
+        &["update", "--branch", "rb-test", "--approve", &sha_010],
+        &Value::Null,
+        false,
+    );
+    assert!(
+        rollback_branch["error"]
+            .as_str()
+            .unwrap()
+            .contains("rollback_requires_explicit_intent"),
+        "expected rollback_requires_explicit_intent, got {rollback_branch}"
+    );
+
+    // 7. P1: `branch_only` flywheel stages and pushes `refs/heads/memoria-upgrade/auto-*` to private origin.
+    write_file(&public, "src/upgrade.rs", "app v0.3.0");
+    write_file(&public, "README.md", "Release v0.3.0");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "release 0.3.0"]);
+    let sha_030 = git(&public, &["rev-parse", "HEAD"]);
+    git(&public, &["tag", "v0.3.0"]);
+
+    write_file(
+        &inst,
+        "config.toml",
+        "[sync]\nauto_merge = true\nauto_push = true\n\n[updates]\ncheck_on_session_start = true\nauto_apply = true\nchannel = \"latest\"\nmode = \"branch_only\"\ncheck_interval_hours = 0\n",
+    );
+    git(&inst, &["add", "config.toml"]);
+    git(&inst, &["commit", "-qm", "switch to branch_only"]);
+    git(&inst, &["push", "-q", "origin", "main"]);
+    let head_before_branch_only = git(&inst, &["rev-parse", "HEAD"]);
+    let sync_branch_only = cli(&inst, &["sync"], &Value::Null, true);
+    assert_eq!(sync_branch_only["app_update"]["status"], "branch_ready");
+    assert_eq!(
+        sync_branch_only["app_update"]["push_status"],
+        "branch_pushed"
+    );
+    assert_eq!(sync_branch_only["app_update"]["upstream"], sha_030);
+    // main must NOT have moved in branch_only mode!
+    assert_eq!(git(&inst, &["rev-parse", "HEAD"]), head_before_branch_only);
+    let expected_branch = format!("refs/heads/memoria-upgrade/auto-{}", &sha_030[..12]);
+    assert_eq!(sync_branch_only["app_update"]["branch"], expected_branch);
+    let remote_upgrade_sha = git(&bare_private, &["rev-parse", &expected_branch]);
+    assert_eq!(remote_upgrade_sha, sync_branch_only["app_update"]["commit"]);
+
+    // 8. P1: Truthful sync status when post-upgrade push fails (ff_only mode):
+    //    Install a pre-receive hook on bare_private that rejects commits whose message starts with
+    //    "Upgrade Memoria application to ". Note push succeeds, upgrade succeeds locally, post-upgrade
+    //    push fails -> sync_state MUST downgrade to "awaiting_push" and remote_verified to false!
+    write_file(&public, "src/upgrade.rs", "app v0.4.0");
+    write_file(&public, "README.md", "Release v0.4.0");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "release 0.4.0"]);
+    git(&public, &["tag", "v0.4.0"]);
+
+    write_file(
+        &inst,
+        "config.toml",
+        "[sync]\nauto_merge = true\nauto_push = true\n\n[updates]\ncheck_on_session_start = true\nauto_apply = true\nchannel = \"latest\"\nmode = \"ff_only\"\ncheck_interval_hours = 0\n",
+    );
+    git(&inst, &["add", "config.toml"]);
+    git(&inst, &["commit", "-qm", "switch back to ff_only"]);
+    git(&inst, &["push", "-q", "origin", "main"]);
+
+    let hook_path = bare_private.join("hooks/pre-receive");
+    write_file(
+        &bare_private,
+        "hooks/pre-receive",
+        "#!/bin/sh\nwhile read old new ref; do\n  msg=$(git log -1 --format=%s \"$new\")\n  case \"$msg\" in\n    'Upgrade Memoria application to '*) echo 'blocked upgrade push' >&2; exit 1 ;;\n  esac\ndone\nexit 0\n",
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&hook_path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let sync_push_fail = cli(&inst, &["sync"], &Value::Null, true);
+    assert_eq!(sync_push_fail["app_update"]["status"], "updated");
+    assert_eq!(sync_push_fail["app_update"]["push_status"], "push_failed");
+    assert_eq!(sync_push_fail["sync_state"], "awaiting_push");
+    assert_eq!(sync_push_fail["remote_verified"], false);
+    assert_eq!(
+        fs::read_to_string(inst.join("README.md")).unwrap(),
+        "Release v0.4.0"
+    );
+
+    // 9. P2: Graceful fallback when `config.toml` is absent and `decapod` is unavailable;
+    //    fail closed when `config.toml` IS present and `decapod` is unavailable.
+    let no_cfg = root.0.join("no-cfg-no-decapod");
+    fs::create_dir(&no_cfg).unwrap();
+    git(&no_cfg, &["init", "-q", "-b", "main"]);
+    write_file(&no_cfg, ".decapod/config.toml", MEMORIA_DECAPOD_CONFIG);
+    git(&no_cfg, &["add", "."]);
+    git(&no_cfg, &["commit", "-qm", "init"]);
+
+    let ok_without_decapod: Value = serde_json::from_slice(&run_env(
+        &no_cfg,
+        env!("CARGO_BIN_EXE_memoria"),
+        &["config"],
+        &[],
+        &[("MEMORIA_DECAPOD_BIN", "/nonexistent/decapod")],
+        true,
+    ))
+    .unwrap();
+    assert_eq!(ok_without_decapod["auto_push"], true);
+
+    write_file(&no_cfg, "config.toml", "[sync]\nauto_push = false\n");
+    let fail_with_cfg_no_decapod: Value = serde_json::from_slice(&run_env(
+        &no_cfg,
+        env!("CARGO_BIN_EXE_memoria"),
+        &["config"],
+        &[],
+        &[("MEMORIA_DECAPOD_BIN", "/nonexistent/decapod")],
+        false,
+    ))
+    .unwrap();
+    assert!(fail_with_cfg_no_decapod["error"]
+        .as_str()
+        .unwrap()
+        .contains("KERNEL_UNSUPPORTED"));
 }
