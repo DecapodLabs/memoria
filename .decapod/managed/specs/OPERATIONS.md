@@ -21,6 +21,15 @@ Use the seeded context below as a starting point to verify against repository so
 ## Deployment Model
 Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root. On solo private instances, `memoria sync` (or `memoria capture` with `"auto_merge": true`) enforces the `note-data/`-only diff gate (`memoria verify-data`), reconciles pending `refs/heads/memoria/*` branches and remote advances, fast-forward pushes to the verified private remote (`git ls-remote` verified), and refuses pushes to public `DecapodLabs/memoria`. Tunable via `memoria.json` < `git config memoria.*` < `MEMORIA_*` env < per-request JSON (`memoria config`).
 
+### Updating an Existing Template Fork
+Because template forks have an independent root commit, Memoria updates files outside `note-data/` and `memoria.json` without submodules using the separate `refs/heads/memoria-upgrade/*` namespace (so `memoria sync` never publishes, deletes, or blocks on pending upgrades). Users can simply ask any agent in plain language (*"update Memoria"*, guided by `.decapod/OVERRIDE.md` and `memoria discover`) or trigger `.github/workflows/memoria-update.yml`:
+```bash
+git fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/DecapodLabs/memoria.git main
+cargo run --locked -- upgrade HEAD FETCH_HEAD upstream-sync
+cargo run --locked -- verify-upgrade HEAD FETCH_HEAD refs/heads/memoria-upgrade/upstream-sync
+git merge --ff-only refs/heads/memoria-upgrade/upstream-sync
+```
+
 ## Service Level Objectives
 | SLI | SLO Target | Measurement Window | Owner |
 |---|---|---|---|
