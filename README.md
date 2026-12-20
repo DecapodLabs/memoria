@@ -25,7 +25,5 @@
 
 <p align="center">Open your agent. Feed it everything.</p>
 
-<p align="center"><sub>Select <strong>SHA-256</strong> when creating your private repository.</sub></p>
-
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
 
