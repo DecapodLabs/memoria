@@ -22,13 +22,7 @@ Use the seeded context below as a starting point to verify against repository so
 Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root. On solo private instances, `memoria sync` (or `memoria capture` with `"auto_merge": true`) enforces the `note-data/`-only diff gate (`memoria verify-data`), reconciles pending `refs/heads/memoria/*` branches and remote advances, fast-forward pushes to the verified private remote (`git ls-remote` verified), falls back to zero-PII private PR publication (`src/pr_publish.rs`) when branch protection rejects direct push to `main` (verifying incorporation by `note-data` tree OID and keeping unknown visibility local), and refuses pushes to public `DecapodLabs/memoria`. Tunable via `memoria.json` < `git config memoria.*` < `MEMORIA_*` env < per-request JSON (`memoria config`).
 
 ### Updating an Existing Template Fork
-Because template forks have an independent root commit, Memoria updates files outside `note-data/` and `memoria.json` without submodules using the separate `refs/heads/memoria-upgrade/*` namespace (so `memoria sync` never publishes, deletes, or blocks on pending upgrades). Users can simply ask any agent in plain language (*"update Memoria"*, guided by `.decapod/OVERRIDE.md` and `memoria discover`) or trigger `.github/workflows/memoria-update.yml`:
-```bash
-git fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/DecapodLabs/memoria.git main
-cargo run --locked -- upgrade HEAD FETCH_HEAD upstream-sync
-cargo run --locked -- verify-upgrade HEAD FETCH_HEAD refs/heads/memoria-upgrade/upstream-sync
-git merge --ff-only refs/heads/memoria-upgrade/upstream-sync
-```
+Run `cargo run --locked -- update` once when opening a private instance on clean main. The command fetches DecapodLabs/memoria main (latest), snapshots the application including README and workflows, verifies the private note-data tree and memoria.json, then fast-forwards locally. It does not push. Committed customizations outside those protected paths are replaced. Uncommitted changes block the update. Run through Cargo again to use the new version. Older instances can bootstrap with the Update Memoria workflow. Note reconciliation remains a separate sync operation.
 
 ## Service Level Objectives
 | SLI | SLO Target | Measurement Window | Owner |
@@ -156,7 +150,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `cb57567b0b34a256b380c3ed8d863c819d045a19524f40bc72940b9b5ba693b9`
+- Repository signal fingerprint: `6665e88f8137d93417f1645423fee9680ffb5823ef090b51aa55b6eea09de4e0`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
