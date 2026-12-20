@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a283d98ad929b1d40793b15b1c177684b83ef668",
+    "accepted_commit": "789eb6eb2a04eb6b1f5654736613d50a4783b88b",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,19 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MA94AW52XHE8Q35J08X9PXWX",
-    "base_commit": "a283d98ad929b1d40793b15b1c177684b83ef668",
+    "id": "change_01MA94S6RM37DE1TDWV09XEZ6F",
+    "base_commit": "789eb6eb2a04eb6b1f5654736613d50a4783b88b",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "cp_slice_c_retrieval",
-      "summary": "Implemented offline BM25/hybrid ranking, contextual resurfacing, typed evidence contract, prompt-injection confinement, and frozen-corpus retrieval benchmark (#18, #20, #25, #29, #33); fixed tests/journey.rs BrokenPipe flake.",
-      "input_digest": "sha256:86bb0b4e40a311da00dd25b6e0cfebea04c923ab96b4be25b00cb885890b598a"
+      "id": "cp_perf_capture_splice",
+      "summary": "Reduced 52k-node 1,000-capture single-note latency from 214.26ms p95 to 158.48ms p95 (p50 141.34ms, 6.99 ops/s) while preserving v2 compatibility.",
+      "input_digest": "sha256:2967455d087629f90f52a9616f4fdb2dbaefd4e538a755ae969c0ba2f7aa23cd"
     }
   ],
   "intents": {
-    "intent:change_01MA94AW52XHE8Q35J08X9PXWX": {
+    "intent:change_01MA94S6RM37DE1TDWV09XEZ6F": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -62,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
+      "id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
-      "refined_intent": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
+      "raw_intent": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
+      "refined_intent": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,7 +82,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
+      "intent": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -92,64 +92,40 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
-          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
-          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
-          "spec_material_hash": "32273855bc66c7e323f9f095e6c869434c30097d6d263798e2f23eb8c1ec8cb7"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
-          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
-          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
-          "spec_material_hash": "95e21212bf21058773b9b03000a1f37703a72f2ea76cea91c5c6cc9175edd95c"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated OPERATIONS.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
-          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
-          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
-          "spec_material_hash": "58fe294d7ab1b8d135651b2a68e0d0ca4aab523d0e49c9c638b2a7b11b1dd6f1"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated SECURITY.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
-          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
-          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
-          "spec_material_hash": "26ac324105da15ec9377a793efd9dc25668f09fd90e1587f9e0cee8ae77d3d6c"
+          "reason": "Documented canonical JSON append splice and pack.compression=1 capture optimization (#60)",
+          "reviewed_code_fingerprint": "65262b86874d5289bde8c32b7ad05e592290e94352dccce77aa2913afd31dde6",
+          "reviewed_diff_fingerprint": "d185b6baa294d4dd22d78e8dbd6ca2ebb69da7a04f494fb7d71068b918e729d1",
+          "spec_material_hash": "05aeb7bc0268012741612cc8e55c4bbe06858673244bf76e2fea1f884f84785e"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
+      "title": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
       "todo_ids": [
-        "feat_01ma94a1k9vv8k1m"
+        "perf_01ma94rcyd430bc7"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797750693Z"
+      "updated_at": "1797751599Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:0ff2b51972e1e088a1e90055e576c8dca12a41f7550985b26b3369d743a1fafc",
+      "artifact_hash": "sha256:0eb81c153aecdb61e44504a51c74a4bc36daa9e6254ec526824545be9b070192",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
+            "intent_id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
+            "intent_id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
             "kind": "refined",
             "sequence": 3
           }
@@ -163,7 +139,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
+      "intent_id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -171,10 +147,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA94AW916VX616DMCE2CHP3R",
+      "run_id": "branch_01MA94S6WWW1KKH3BSJASH1PWM",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01ma94a1k9vv8k1m",
+      "task_id": "perf_01ma94rcyd430bc7",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
