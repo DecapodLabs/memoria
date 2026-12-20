@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/memoria.gif" alt="Memoria's rotating datagram ribbon" width="440">
+  <a href="https://decapodlabs.ai/#memoria"><img src="assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></a>
 </p>
 
 <h1 align="center">Memoria</h1>
