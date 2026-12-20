@@ -1,58 +1,54 @@
 # Memoria
 
+**Personal knowledge, accessible to any agent.**
+
+Memoria is an open-source, Git-native knowledge graph for collecting, organizing and retrieving information through the AI agents you already use.
+
+Save an article, a conversation, an idea or a decision. Your agent handles the classification, relationships and retrieval. Your knowledge stays in a private repository you own.
+
 *memoria... memoria... memoria... (come as you are)*
 
-Memoria is an agent-native, Git-backed temporal knowledge graph written in Rust and governed by [Decapod](https://github.com/DecapodLabs/decapod).
+## Designed for continuity
 
-It provides persistent, repository-owned memory across agents, models, harnesses, sessions and machines. Agents capture, compress, classify, relate and retrieve knowledge on behalf of the repository owner.
+**Bring your own agent.** Access the same knowledge across models, harnesses, sessions and devices.
 
-The repository is the database. Git provides versioned state and history; Rust provides the storage, indexing, query and validation machinery.
+**Capture without organizing.** Agents compress and catalogue information, establish relationships and maintain context as your knowledge grows.
+
+**Retrieve with context.** Find knowledge by subject, classification, relevance, relationships and time, with references to its original sources.
+
+**Own your data.** Your repository contains the canonical knowledge graph and its versioned history. No mandatory hosted service or subscription.
+
+## Built to scale
+
+Memoria represents knowledge as compact, interconnected datagrams rather than documents.
+
+| | |
+|---|---:|
+| Maximum datagram size | 256 bytes |
+| Fixed header | 16 bytes |
+| Metadata dimensions | 14 |
+| Packed descriptor | 32 bits |
+| Annual nodes at 200 per working day | 52,000 |
+| Estimated annual logical storage | ~22 MiB |
+
+Agents perform semantic compression. Complex information becomes multiple connected datagrams, with source evidence retained separately.
+
+Storage estimates include illustrative graph and dictionary overhead, but exclude Git history, filesystem overhead and original artifacts. See the [benchmark plan](https://github.com/DecapodLabs/memoria/issues/33).
 
 ## Architecture
 
-- **Knowledge datagrams:** atomic, variable-length records with a strict 256-byte ceiling.
-- **Metadata:** a packed 32-bit integer descriptor covering 14 dimensions of weighting, classification and maintenance, with a separate presence mask.
-- **Graph:** typed relationships, stable node identities, numeric label dictionaries and inverted indexes.
-- **Provenance:** shared source references, original evidence and temporal contexts.
-- **Transactions:** governed Git mutations with integrity validation, conflict detection and historical retrieval.
-- **Interoperability:** a structured local interface independent of any particular agent or inference provider.
+The repository is the database.
 
-### Datagram format
+- **Git** — canonical knowledge, typed relationships, dictionaries and revision history.
+- **Rust** — compact storage, indexing, retrieval and transaction validation.
+- **[Decapod](https://github.com/DecapodLabs/decapod)** — governance across agents and sessions.
 
-| Field | Bytes |
-|---|---:|
-| Descriptor | 4 |
-| Presence mask | 2 |
-| Source ID | 4 |
-| Temporal context ID | 4 |
-| Schema version | 1 |
-| Payload length | 1 |
-| UTF-8 knowledge payload | 0–240 |
-| **Maximum** | **256** |
+All canonical knowledge resides under `note-data/`. Local acceleration structures are rebuildable. No external database, mandatory embedding provider or proprietary memory format.
 
-Agents perform semantic compression. Compound knowledge is decomposed into connected datagrams rather than truncated. Labels, relationships, source records and temporal contexts are stored separately within the Git-managed graph.
+See the [datagram](https://github.com/DecapodLabs/memoria/issues/44), [metadata](https://github.com/DecapodLabs/memoria/issues/45) and [storage](https://github.com/DecapodLabs/memoria/issues/43) specifications.
 
-### Capacity
+## Getting started
 
-At 200 datagrams per working day, the graph grows by approximately 52,000 nodes annually.
+The intended workflow is to create an independent private repository from the Memoria template, or initialize a local instance, and connect your existing agent. Capture and retrieval happen through the agent itself; there is no separate application to learn.
 
-An illustrative storage model of 438 bytes per node, including shared graph metadata, yields approximately 22 MiB per year. This excludes Git history, filesystem overhead and retained original artifacts. Actual repository footprint and retrieval performance are subject to [benchmark qualification](https://github.com/DecapodLabs/memoria/issues/33).
-
-## Usage model
-
-Memoria is distributed as an open-source repository template. Each user instantiates an independent private repository or initializes a local instance.
-
-The user interacts with their existing agent. The agent performs capture, classification, graph traversal, correction and retrieval through Memoria's machine-facing interface. No separate human-facing application is required.
-
-Canonical knowledge resides under `note-data/`. Routine memory mutations do not modify the inherited Decapod specifications. Local acceleration structures are disposable and recoverable from Git.
-
-No mandatory hosted service, subscription, external database, embedding provider or vendor-specific harness.
-
-## Status
-
-Under active development. The architecture describes the intended implementation; v0.1.0 and private-template distribution are not yet qualified.
-
-- [MVP](https://github.com/DecapodLabs/memoria/issues/35)
-- [Datagram contract](https://github.com/DecapodLabs/memoria/issues/44)
-- [Metadata descriptor](https://github.com/DecapodLabs/memoria/issues/45)
-- [Storage and transactions](https://github.com/DecapodLabs/memoria/issues/43)
+Memoria is currently in active development. Follow the [v0.1.0 milestone issue](https://github.com/DecapodLabs/memoria/issues/35) for implementation and release progress. Private-template distribution and the complete workflow are not yet qualified.
