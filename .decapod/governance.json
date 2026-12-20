@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
+    "accepted_commit": "f624f2151ecc26c93010fd06c8ce3e5bd842c11f",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,29 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAAQR518X5DGAE137P7NP6F8",
-    "base_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
+    "id": "change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
+    "base_commit": "f624f2151ecc26c93010fd06c8ce3e5bd842c11f",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-issue-99-offline-recall": {
-      "statement": "Production-path offline retrieval benchmark suite (tests/offline_recall_bench.rs) and machine-readable results (docs/benchmarks/issue-99-*) measure 50,000-record cold/warm latency, storage, provenance, and disconnected qwen3-coder:30b local-model recall; scoped-thread git stdin eliminates 50k pipe deadlocks; packed-u32 trigrams + SHA-256-verified rank.bin inverted index reduce warm local_hybrid p50 from 1,949.91ms to 234.76ms (8.31x) and p95 from 2,607.10ms to 254.64ms (10.24x) with 100% recall@1/MRR/abstention parity.",
-      "falsifier": "Any failure in cargo test --locked (including offline_recall_regression_ci, tests/retrieval.rs, tests/archival.rs) or decapod validate.",
+    "claim-50m-unified-scale-engine": {
+      "statement": "Unified memoria.scale.v1 engine (src/scale_store.rs) eliminates every O(N) capture, exact-ID, rare-term, and bounded-traversal bottleneck and is progressively qualified live across 50K, 500K, 1M, 5M, and 50,000,000 records (503 MB peak RSS, 0.71ms exact-ID hit p95, 0.30ms sparse miss p95 with 0 blocks inflated, 2.28ms rare word+label p95 skipping 12,206/12,207 archives, 33.6us 2-hop backlink traversal with 0 payload reads, 0.45ms single-note capture p95).",
+      "falsifier": "Any failure in cargo test --locked (including tests/scale_qualification_50m.rs) or decapod validate.",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test offline_recall_bench --test retrieval --test archival"
+        "cargo test --locked --test scale_qualification_50m"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-issue-99",
-      "summary": "Implemented Issue #99 production-path offline recall benchmark, fixed 50k git pipe deadlock, optimized retrieval 8.3x-10.2x, and published measured 50k + local-model results.",
-      "input_digest": "sha256:5d1f3d50fc7dbfbb97fa27fb0912f0fee257dbb8bee30df2557166c02e342744"
+      "id": "chk-50m-unified-engine",
+      "summary": "Implemented unified memoria.scale.v1 engine and qualified live across 50K, 500K, 1M, 5M, and 50,000,000 records.",
+      "input_digest": "sha256:964eaffd6199439a7bc86bcbae6d2bd372896e8120516da866189813af51eb16"
     }
   ],
   "intents": {
-    "intent:change_01MAAQR518X5DGAE137P7NP6F8": {
+    "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -72,14 +72,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
+      "id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
-      "refined_intent": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
+      "raw_intent": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
+      "refined_intent": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -92,7 +92,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
+      "intent": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -102,62 +102,62 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
-          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
-          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
-          "spec_material_hash": "e17c78817d9fbb69ca1a44f82e4b46d2f5a5ffc5e2466458c78763d5591156c5"
+          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
+          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
+          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
+          "spec_material_hash": "59558479b466480d2f909e41ef1e3a7e7a68e1762976b6471784a0b163afa54e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
-          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
-          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
+          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
+          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
+          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
           "spec_material_hash": "2a520d390ab16ebaf5fb52b180598394b876ffce8f45d5995cad5641a0af8037"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
-          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
-          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
-          "spec_material_hash": "c06c15316237b2a9339f5fd4f84593820fbac75d60aa2f58f51de93deb1f0e9e"
+          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
+          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
+          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
+          "spec_material_hash": "95d6caf8c7d0745aad81bef2d80136488412c4158f89b4e6610137f3dc25d01d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
-          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
-          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
+          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
+          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
+          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
           "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
+      "title": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
       "todo_ids": [
-        "bugs_01maaqqdx02x00bw"
+        "bugs_01maase8by8pe6pf"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797805932Z"
+      "updated_at": "1797806757Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ff0916b9c07f4a8007e697a53d6d6b73f37db740544cf925e8f5120c03d73c72",
+      "artifact_hash": "sha256:f0b93068952b3ce682918a894b834dc1edd0dba828c7fdca3311bd82c4e0f69e",
       "checks": [
         {
-          "name": "bench-50k-baseline-vs-optimized",
+          "name": "bench-50k-to-5m-progressive",
           "status": "passed"
         },
         {
-          "name": "bench-50k-local-model-qwen3-coder-30b",
+          "name": "bench-50m-live",
           "status": "passed"
         },
         {
-          "name": "cargo-test-99",
+          "name": "cargo-test-scale-50m-ci",
           "status": "passed"
         }
       ],
@@ -166,20 +166,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
+            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
+            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAAQR56HWZ181M8YHAZ6ZC7M",
+            "detail": "trajectory:branch_01MAASEZS3GDKD88XPPK9A7PB8",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
+            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -188,25 +188,23 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAAQR56HWZ181M8YHAZ6ZC7M": {
+          "branch_01MAASEZS3GDKD88XPPK9A7PB8": {
             "evidence_only": true,
-            "id": "branch_01MAAQR56HWZ181M8YHAZ6ZC7M",
-            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
+            "id": "branch_01MAASEZS3GDKD88XPPK9A7PB8",
+            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/store.rs",
-                  "src/retrieval.rs",
-                  "src/archive.rs",
-                  "tests/offline_recall_bench.rs",
-                  "docs/benchmarks/issue-99-report.md"
+                  "src/scale_store.rs",
+                  "tests/scale_qualification_50m.rs",
+                  "docs/benchmarks/scale-50m-architecture-and-curves.md"
                 ],
                 "proof_refs": [
-                  "cargo-test-99",
-                  "bench-50k-baseline-vs-optimized",
-                  "bench-50k-local-model-qwen3-coder-30b"
+                  "cargo-test-scale-50m-ci",
+                  "bench-50k-to-5m-progressive",
+                  "bench-50m-live"
                 ],
                 "scope": [
                   "root"
@@ -222,13 +220,11 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "docs/benchmarks/issue-99-report.md",
-        "src/archive.rs",
-        "src/retrieval.rs",
-        "src/store.rs",
-        "tests/offline_recall_bench.rs"
+        "docs/benchmarks/scale-50m-architecture-and-curves.md",
+        "src/scale_store.rs",
+        "tests/scale_qualification_50m.rs"
       ],
-      "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
+      "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -236,10 +232,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAAQR56HWZ181M8YHAZ6ZC7M",
+      "run_id": "branch_01MAASEZS3GDKD88XPPK9A7PB8",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maaqqdx02x00bw",
+      "task_id": "bugs_01maase8by8pe6pf",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
