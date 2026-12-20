@@ -238,7 +238,7 @@ exit 0
     // 4. Restart / retry reuses existing open PR #7 and reports `pr_awaiting_checks`.
     let gh_checks = r#"#!/bin/sh
 if [ "$1" = "repo" ]; then echo true; exit 0; fi
-if [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo '[{{"number":7,"url":"https://github.com/alice/private-memoria/pull/7","reviewDecision":"APPROVED"}}]'; exit 0; fi
+if [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo '[{"number":7,"url":"https://github.com/alice/private-memoria/pull/7","reviewDecision":"APPROVED"}]'; exit 0; fi
 if [ "$1" = "pr" ] && [ "$2" = "merge" ]; then echo 'Required status checks pending' >&2; exit 1; fi
 exit 0
 "#;
