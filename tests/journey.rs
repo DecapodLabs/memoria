@@ -66,20 +66,26 @@ fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
     .unwrap()
 }
 
-#[test]
-fn capture_classify_commit_clone_lookup_recover() {
+fn new_repo() -> Fixture {
     let nonce = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     let p = std::env::temp_dir().join(format!("memoria-journey-{}-{nonce}", std::process::id()));
     fs::create_dir(&p).unwrap();
-    let _fixture = Fixture(p.clone());
+    let fixture = Fixture(p.clone());
     git(&p, &["init", "-q", "-b", "main"]);
     fs::create_dir_all(p.join(".decapod/managed/specs")).unwrap();
     fs::write(p.join(".decapod/managed/specs/INTENT.md"), "fixture").unwrap();
     git(&p, &["add", "."]);
     git(&p, &["commit", "-qm", "initial"]);
+    fixture
+}
+
+#[test]
+fn capture_classify_commit_clone_lookup_recover() {
+    let fixture = new_repo();
+    let p = fixture.0.clone();
     let base = git(&p, &["rev-parse", "HEAD"]);
     let mut request = json!({"version":2,"branch":"atlas","sources":{"81":"On 2026-12-19, the Atlas team decided to move the weekly reviews from Tuesday to Thursday at 09:30 Pacific, starting 2027-01-07. The change applies only to the engineering group and does not affect the Tuesday safety review for field staff. The earlier engineering schedule was Tuesday at 09:30 Pacific."},"times":{"56":"2026-12-19","57":"2027-01-07"},"labels":{"42":"Atlas","53":"Scheduling","77":"Former schedule"},"nodes":[{"id":4102,"payload":"On 2026-12-19, the Atlas team decided to move the weekly reviews from Tuesday to Thursday at 09:30 Pacific, starting 2027-01-07. The change applies only to the engineering group and does not affect the Tuesday safety review for field staff.","metadata":{"importance":3,"priority":0,"relation_weight":2,"relation_depth":1,"source_value":3,"confidence":2,"durability":3,"sensitivity":1,"node_kind":8,"source_kind":2,"knowledge_kind":6,"temporal_kind":3,"derivation_kind":1,"maintenance_state":0},"source":81,"time":57,"context":{"provenance":"Synthetic meeting minutes, 2026-12-19. Classified by capture agent.","labels":[42,53],"edges":[{"kind":"supersedes","target":4101}]}},{"id":4101,"payload":"The earlier engineering schedule was Tuesday at 09:30 Pacific.","source":81,"time":56,"metadata":{"node_kind":1,"maintenance_state":3},"context":{"provenance":"Earlier schedule in synthetic meeting minutes.","labels":[77],"edges":[]}}]});
     request["base"] = json!(base);
@@ -205,4 +211,176 @@ fn capture_classify_commit_clone_lookup_recover() {
     let mixed = git(&q, &["commit-tree", &tree, "-p", "HEAD", "-m", "mixed"]);
     let error = cli(&q, &["verify", "HEAD", &mixed], &Value::Null, false);
     assert_eq!(error["error"], "invalid data diff");
+}
+
+fn commit_data(p: &Path, mut request: Value) -> String {
+    request["base"] = json!(git(p, &["rev-parse", "HEAD"]));
+    request["version"] = json!(2);
+    let result = cli(p, &["capture"], &request, true);
+    let id = result["commit"].as_str().unwrap();
+    cli(p, &["verify", "HEAD", id], &Value::Null, true);
+    git(p, &["switch", "--detach", id]);
+    id.to_owned()
+}
+fn ids(result: &Value) -> Vec<u64> {
+    result["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["id"].as_u64().unwrap())
+        .collect()
+}
+#[test]
+fn attention_history_aliases_and_offline_recovery() {
+    let fixture = new_repo();
+    let p = &fixture.0;
+    let first = commit_data(
+        p,
+        json!({
+        "branch":"first","labels":{"1":"Atlas","2":"Other"},
+        "sources":{"1":"Original decision, dated 2003."},
+        "attention":{"1":"dormant","2":{"deferred":400},"3":"dormant"},
+        "nodes":[
+         {"id":1,"payload":"Original decision","source":1,"metadata":{"priority":0},"context":{"labels":[1],"provenance":"archive"}},
+         {"id":2,"payload":"Review the decision","metadata":{},"context":{"labels":[1],"provenance":"owner"}},
+         {"id":3,"payload":"Obsolete proposal","metadata":{"maintenance_state":2},"context":{"labels":[1],"provenance":"archive"}},
+         {"id":4,"payload":"New unrelated item","metadata":{},"context":{"labels":[2],"provenance":"today"}}
+        ]}),
+    );
+    let at =
+        |rev: &str, label: &str, t: &str| cli(p, &["resurface", rev, label, t], &Value::Null, true);
+    assert_eq!(ids(&at("HEAD", "Other", "400")), Vec::<u64>::new());
+    let early = at("HEAD", "Atlas", "399");
+    assert_eq!(ids(&early), vec![1]);
+    assert_eq!(early["nodes"][0]["resurface_reason"], "dormant_label_match");
+    assert_eq!(
+        early["nodes"][0]["source"],
+        "Original decision, dated 2003."
+    );
+    let due = at("HEAD", "Atlas", "400");
+    assert_eq!(ids(&due), vec![1, 2]);
+    assert_eq!(due["nodes"][1]["resurface_reason"], "due_label_match");
+    let bad = json!({"version":2,"branch":"invalid","base":first,"attention":{"999":"active"}});
+    cli(p, &["capture"], &bad, false);
+    let mut collision = bad.clone();
+    collision["attention"] = json!({});
+    collision["rename_labels"] = json!({"1":"other"});
+    cli(p, &["capture"], &collision, false);
+    let changed = commit_data(
+        p,
+        json!({"branch":"later","attention":{"1":"dismissed","2":"resolved"},"rename_labels":{"1":"Atlas Project"}}),
+    );
+    assert!(ids(&at(&changed, "Atlas Project", "500")).is_empty());
+    assert_eq!(at(&first, "Atlas", "400"), due);
+    let lookup = |rev: &str, label: &str| cli(p, &["lookup", rev, label, "0"], &Value::Null, true);
+    let original = lookup(&changed, "Atlas");
+    assert_eq!(original, lookup(&changed, "Atlas Project"));
+    assert_eq!(original["nodes"][0]["attention"], "dismissed");
+    assert_eq!(original["nodes"][0]["labels"]["1"], "Atlas Project");
+    let final_id = commit_data(p, json!({"branch":"reopen","attention":{"1":"active"}}));
+    assert_eq!(lookup("HEAD", "Atlas")["nodes"][0]["attention"], "active");
+    assert_eq!(
+        git(p, &["diff", "--name-only", &first, &final_id]),
+        "note-data/graph"
+    );
+    let snap = cli(p, &["snapshot", "HEAD", "task-end"], &Value::Null, true);
+    assert_eq!(snap["commit"], final_id);
+    assert_eq!(snap["runtime_backup"], false);
+    cli(p, &["snapshot", &first, "task-end"], &Value::Null, false);
+    cli(p, &["snapshot", "HEAD", "../bad"], &Value::Null, false);
+    git(p, &["clone", "--no-local", "--quiet", ".", "offline"]);
+    let q = p.join("offline");
+    git(&q, &["remote", "remove", "origin"]);
+    let rev = snap["tag"].as_str().unwrap();
+    let digest = snap["tree"].as_str().unwrap();
+    let proof = cli(&q, &["recover", rev, digest], &Value::Null, true);
+    assert_eq!(proof["nodes"], 4);
+    assert_eq!(proof["commit"], final_id);
+    assert_eq!(
+        cli(&q, &["lookup", rev, "Atlas", "0"], &Value::Null, true),
+        lookup("HEAD", "Atlas Project")
+    );
+    cli(&q, &["recover", &first, digest], &Value::Null, false);
+    cli(&q, &["recover", "missing", digest], &Value::Null, false);
+    assert_eq!(git(&q, &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn frozen_retrieval_corpus() {
+    let fixture = new_repo();
+    let p = &fixture.0;
+    let mut nodes = Vec::new();
+    for id in 1..=20 {
+        let mut metadata = json!({"node_kind":id%4});
+        if id % 2 == 0 {
+            metadata["priority"] = json!(id % 3);
+        }
+        let edges = if id < 20 {
+            json!([{"kind":"next","target":id+1}])
+        } else {
+            json!([])
+        };
+        nodes.push(json!({"id":id,"payload":format!("Synthetic record {id}"),"metadata":metadata,
+        "context":{"labels":[if id==1 {1}else if id<=10 {2}else{3}],"edges":edges,"provenance":"fixture"}}));
+    }
+    let first = commit_data(
+        p,
+        json!({"branch":"corpus","labels":{"1":"Start","2":"Middle","3":"End"},"nodes":nodes}),
+    );
+    let second = commit_data(
+        p,
+        json!({"branch":"reassign","nodes":[{"id":1,"payload":"Corrected record","metadata":{},"context":{"labels":[3],"provenance":"revision"},"replaces":true}]}),
+    );
+    for (rev, label, hops, filter, want) in [
+        (&first, "Start", 0, json!({"all":[]}), vec![1]),
+        (&first, "Start", 1, json!({"all":[]}), vec![1, 2]),
+        (&first, "Start", 3, json!({"all":[]}), vec![1, 2, 3, 4]),
+        (
+            &first,
+            "Middle",
+            0,
+            json!({"unknown":"priority"}),
+            vec![3, 5, 7, 9],
+        ),
+        (
+            &first,
+            "Middle",
+            0,
+            json!({"equal":["priority",0]}),
+            vec![6],
+        ),
+        (
+            &first,
+            "End",
+            0,
+            json!({"between":["priority",0,1]}),
+            vec![12, 16, 18],
+        ),
+        (
+            &first,
+            "End",
+            0,
+            json!({"equal":["node_kind",1]}),
+            vec![13, 17],
+        ),
+        (
+            &first,
+            "Middle",
+            0,
+            json!({"all":[{"equal":["priority",0]},{"unknown":"priority"}]}),
+            vec![],
+        ),
+        (&second, "Start", 0, json!({"all":[]}), vec![]),
+        (&second, "End", 0, json!({"unknown":"node_kind"}), vec![1]),
+    ] {
+        let query = json!({"revision":rev,"label":label,"hops":hops,"filter":filter});
+        let result = cli(p, &["query"], &query, true);
+        assert_eq!(ids(&result), want, "{query}");
+        assert!(result["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|n| n["source"].is_null()));
+    }
+    cli(p, &["lookup", "HEAD", "absent", "0"], &Value::Null, false);
 }

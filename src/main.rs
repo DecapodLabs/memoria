@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 use memoria::{
-    store::{capture, lookup, query, verify},
+    store::{capture, lookup, query, recover, resurface, snapshot, verify},
     Field, Predicate,
 };
 use serde::Deserialize;
@@ -77,8 +77,11 @@ fn run() -> Result<Value, String> {
             lookup(rev, label, hops.parse().map_err(|_| "invalid hops")?)
         }
         [op, base, candidate] if op == "verify" => verify(base, candidate),
+        [op, rev, name] if op=="snapshot" => snapshot(rev,name),
+        [op, rev, tree] if op=="recover" => recover(rev,tree),
+        [op, rev, label, now] if op=="resurface" => resurface(rev,label,now.parse().map_err(|_|"invalid Unix timestamp")?),
         _ => Err(
-            "expected capture or query on stdin, lookup REV LABEL HOPS, or verify BASE CANDIDATE"
+            "expected capture or query on stdin, lookup REV LABEL HOPS, verify BASE CANDIDATE, snapshot REV NAME, recover REV TREE, or resurface REV LABEL UNIX_SECONDS"
                 .into(),
         ),
     }

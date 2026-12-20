@@ -52,6 +52,23 @@ To correct a reviewed record, start from its accepted revision and use a fresh b
 
 ## Inbound Contracts
 
+### Attention and label changes
+
+Use the same schema 2 capture envelope for a batch of new records, an attention update, a label rename or any combination. The following request defers node 7 until a Unix timestamp in seconds and renames label 42 while retaining its previous name as an alias.
+
+```json
+{"version":2,"base":"<full HEAD commit ID>","branch":"follow-up",
+ "attention":{"7":{"deferred":1800000000}},"rename_labels":{"42":"Project Atlas"}}
+```
+
+Other attention values are `"active"`, `"dormant"`, `"dismissed"` and `"resolved"`. Use `memoria resurface REV LABEL UNIX_SECONDS` to request up to ten related dormant or due assertions, each with a match reason. Explicit lookup still returns every state. Neither operation changes a record.
+
+### Snapshot and recovery
+
+At the end of a task or session, run `memoria snapshot REV NAME` for the reviewed revision. This creates a new local Git tag under `refs/tags/memoria/` and returns the pinned commit and the Git tree ID of `note-data/`. Save the IDs separately. Back up that tag and its full reachable history to authorized private storage. A local tag alone is not a backup.
+
+In a fresh clone containing the tag, run `memoria recover refs/tags/memoria/NAME TREE_ID`. Compare the returned commit with the saved commit before accepting recovery. This read-only check decodes the records, rebuilds the label postings in memory, compares them to the tracked postings and verifies the tree ID. It never rewinds the working branch. Decapod sessions and runtime databases require independent recovery.
+
 `memoria verify BASE CANDIDATE` checks one pending capture against its exact parent. It reads Git objects without checkout and returns both commit IDs and the number of nodes. It rejects mixed changes, invalid graph references and loss of previous identities or evidence. Rerun against the current target before integration. Verification never advances a ref or grants publication authority.
 
 The [CLI](../../../src/main.rs) accepts schema 2 capture requests, named lookup arguments and structured queries. Each node has a nonzero ID, payload, metadata map and context with provenance. Omission of an optional metadata field means unknown. Use the logical value for durability. The encoder handles its offset.
@@ -80,7 +97,7 @@ Reject a stale base, reused pending branch, invalid ID, oversized assertion or m
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `192a832652253059f2f35cf5745dab512528913c4fc3683032276a82fe8c0998`
+- Repository signal fingerprint: `698247f2af4b48f3d0abd0819699637ffa378863348a4148785e56d129ed888d`
 - Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

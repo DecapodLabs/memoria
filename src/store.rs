@@ -1,5 +1,5 @@
 //! Git object storage. Only a new pending branch becomes visible on capture.
-use crate::{Datagram, Field, Metadata, Predicate, References, VERSION};
+use crate::{Datagram, Field, MaintenanceState, Metadata, Predicate, References, VERSION};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -10,6 +10,17 @@ use std::{
 
 type Result<T> = std::result::Result<T, String>;
 type Dict = Map<u32, String>;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Attention {
+    #[default]
+    Active,
+    Deferred(u64),
+    Dormant,
+    Dismissed,
+    Resolved,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -36,6 +47,10 @@ struct Graph {
     labels: Dict,
     postings: Map<u32, Set<u32>>,
     nodes: Map<u32, Context>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    attention: Map<u32, Attention>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    aliases: Map<String, u32>,
 }
 impl References for Graph {
     fn source(&self, id: u32) -> bool {
@@ -71,6 +86,11 @@ pub struct Capture {
     pub times: Dict,
     #[serde(default)]
     pub labels: Dict,
+    #[serde(default)]
+    pub rename_labels: Dict,
+    #[serde(default)]
+    pub attention: Map<u32, Attention>,
+    #[serde(default)]
     pub nodes: Vec<Input>,
 }
 
@@ -124,6 +144,20 @@ fn normalize(s: &str) -> String {
     s.trim().to_lowercase()
 }
 impl Graph {
+    fn label_id(&self, name: &str) -> Result<u32> {
+        let key = normalize(name);
+        self.aliases
+            .get(&key)
+            .copied()
+            .or_else(|| {
+                self.labels
+                    .iter()
+                    .find(|(_, s)| normalize(s) == key)
+                    .map(|(&id, _)| id)
+            })
+            .ok_or_else(|| "unknown label".into())
+    }
+
     fn index(&self) -> Result<Map<u32, Set<u32>>> {
         let mut postings = Map::<u32, Set<u32>>::new();
         for d in [&self.labels, &self.sources, &self.times] {
@@ -131,15 +165,23 @@ impl Graph {
                 return Err("invalid dictionary".into());
             }
         }
-        if self
-            .labels
-            .values()
-            .map(|s| normalize(s))
-            .collect::<Set<_>>()
-            .len()
-            != self.labels.len()
-        {
-            return Err("ambiguous label".into());
+        if self.attention.keys().any(|id| !self.nodes.contains_key(id)) {
+            return Err("unknown attention target".into());
+        }
+        let mut names = Set::new();
+        for name in self.labels.values() {
+            if !names.insert(normalize(name)) {
+                return Err("ambiguous label".into());
+            }
+        }
+        for (alias, id) in &self.aliases {
+            if alias.is_empty()
+                || *alias != normalize(alias)
+                || !self.labels.contains_key(id)
+                || !names.insert(alias.clone())
+            {
+                return Err("invalid or ambiguous alias".into());
+            }
         }
         for (&id, ctx) in &self.nodes {
             if id == 0 || ctx.provenance.trim().is_empty() {
@@ -203,9 +245,29 @@ impl Snapshot {
     }
 
     fn apply(&mut self, request: Capture) -> Result<()> {
-        if request.version != VERSION || request.nodes.is_empty() {
+        if request.version != VERSION
+            || (request.nodes.is_empty()
+                && request.attention.is_empty()
+                && request.rename_labels.is_empty())
+        {
             return Err("invalid version or empty batch".into());
         }
+        for (id, name) in request.rename_labels {
+            let old = self
+                .graph
+                .labels
+                .get_mut(&id)
+                .ok_or("unknown label to rename")?;
+            let key = normalize(&name);
+            if key != normalize(old) {
+                if self.graph.aliases.get(&key) == Some(&id) {
+                    self.graph.aliases.remove(&key);
+                }
+                self.graph.aliases.insert(normalize(old), id);
+            }
+            *old = name;
+        }
+        self.graph.attention.extend(request.attention);
         extend(&mut self.graph.sources, request.sources)?;
         extend(&mut self.graph.times, request.times)?;
         extend(&mut self.graph.labels, request.labels)?;
@@ -343,6 +405,16 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     }
     let before = Snapshot::load(&base)?;
     let after = Snapshot::load(&commit)?;
+    for (&id, name) in &before.graph.labels {
+        if after.graph.label_id(name)? != id {
+            return Err("lost label identity".into());
+        }
+    }
+    for (alias, &id) in &before.graph.aliases {
+        if after.graph.label_id(alias)? != id {
+            return Err("lost label alias".into());
+        }
+    }
     if after.records.is_empty()
         || before
             .records
@@ -374,19 +446,29 @@ pub fn query(
     filter: &Predicate,
     time: Option<u32>,
 ) -> Result<Value> {
+    retrieve(rev, label, hops, filter, time, None)
+}
+
+/// A caller-supplied clock makes replay deterministic. No background scheduling.
+pub fn resurface(rev: &str, label: &str, now: u64) -> Result<Value> {
+    retrieve(rev, label, 0, &Predicate::All(vec![]), None, Some(now))
+}
+
+fn retrieve(
+    rev: &str,
+    label: &str,
+    hops: u8,
+    filter: &Predicate,
+    time: Option<u32>,
+    now: Option<u64>,
+) -> Result<Value> {
     if hops > 3 {
         return Err("hop limit".into());
     }
     let commit = revision(rev)?;
     let snapshot = Snapshot::load(&commit)?;
     let g = &snapshot.graph;
-    let key = normalize(label);
-    let label_id = g
-        .labels
-        .iter()
-        .find(|(_, s)| normalize(s) == key)
-        .map(|(&id, _)| id)
-        .ok_or("unknown label")?;
+    let label_id = g.label_id(label)?;
     let direct = g.postings.get(&label_id).cloned().unwrap_or_default();
     let mut ids = direct.clone();
     for _ in 0..hops {
@@ -400,19 +482,36 @@ pub fn query(
         let n = &snapshot.records[id];
         filter.matches(n.metadata) && time.is_none_or(|t| n.time == t)
     });
-    if ids.len() > 256 {
+    if now.is_none() && ids.len() > 256 {
         return Err("result limit exceeded".into());
     }
     let mut nodes = Vec::new();
     for id in ids {
         let ctx = &g.nodes[&id];
         let n = &snapshot.records[&id];
+        let attention = g.attention.get(&id).copied().unwrap_or_default();
+        let reason = if let Some(clock) = now {
+            let state = n.metadata.get(Field::MaintenanceState);
+            if state == Some(MaintenanceState::Stale.into())
+                || state == Some(MaintenanceState::Superseded.into())
+            {
+                continue;
+            }
+            match attention {
+                Attention::Dormant => Some("dormant_label_match"),
+                Attention::Deferred(due) if due <= clock => Some("due_label_match"),
+                _ => continue,
+            }
+        } else {
+            None
+        };
         let metadata: Map<_, _> = Field::ALL
             .into_iter()
             .filter_map(|f| n.metadata.get(f).map(|v| (f.name(), v.logical())))
             .collect();
         let labels: Map<_, _> = ctx.labels.iter().map(|id| (*id, &g.labels[id])).collect();
         nodes.push(json!({
+            "attention": attention, "resurface_reason": reason,
             "id": id, "direct": direct.contains(&id), "payload": n.payload,
             "bytes": 16 + n.payload.len(), "metadata": metadata,
             "descriptor": n.metadata.bits(), "presence": n.metadata.presence(),
@@ -420,6 +519,49 @@ pub fn query(
             "source_id": n.source, "source": g.sources.get(&n.source),
             "time_id": n.time, "time": g.times.get(&n.time)
         }));
+        if now.is_some() && nodes.len() == 10 {
+            break;
+        }
     }
     Ok(json!({"version":VERSION,"commit":commit,"label_id":label_id,"nodes":nodes}))
+}
+
+fn checked_snapshot(rev: &str) -> Result<(String, String, usize)> {
+    let commit = revision(rev)?;
+    let data = Snapshot::load(&commit)?;
+    if data.records.is_empty() {
+        return Err("empty graph".into());
+    }
+    let tree = oid(
+        &["rev-parse", "--verify", &format!("{commit}:note-data")],
+        &[],
+    )?;
+    Ok((commit, tree, data.records.len()))
+}
+
+/// Create-only local checkpoint. Never overwrite a tag or contact a remote.
+pub fn snapshot(rev: &str, name: &str) -> Result<Value> {
+    if name.is_empty()
+        || name.len() > 64
+        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    {
+        return Err("invalid snapshot name".into());
+    }
+    let (commit, tree, nodes) = checked_snapshot(rev)?;
+    let tag = format!("refs/tags/memoria/{name}");
+    git(
+        &["update-ref", "--stdin"],
+        format!("create {tag} {commit}\n").as_bytes(),
+    )
+    .map_err(|_| "snapshot exists or cannot be written")?;
+    Ok(json!({"tag":tag,"commit":commit,"tree":tree,"nodes":nodes,"runtime_backup":false}))
+}
+
+/// Verify recovered objects against an independently retained tree ID.
+pub fn recover(rev: &str, expected: &str) -> Result<Value> {
+    let (commit, tree, nodes) = checked_snapshot(rev)?;
+    if expected != tree {
+        return Err("snapshot tree mismatch".into());
+    }
+    Ok(json!({"commit":commit,"tree":tree,"nodes":nodes,"runtime_backup":false}))
 }

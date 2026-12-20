@@ -41,6 +41,8 @@ Count from bit zero. Each optional dimension has one presence bit. Clear slots m
 
 ## State Machines
 
+Attention belongs to the tracked graph independently of the packed descriptor. A missing attention entry means active. Explicit updates survive corrections. Dormant notes can resurface on a label match. Deferred notes also require the caller’s clock to reach the specified Unix second. Dismissal and resolution suppress resurfacing until another explicit update. The reader can always query old revisions. Age never deletes evidence. Stale and superseded assertions stay available for explicit lookup but do not trigger suggestions.
+
 Capture creates a pending commit. Review determines whether it can be integrated. A correction preserves identity and creates a new revision. A distinct claim can supersede an earlier node through a typed edge. Maintenance state is descriptive and never deletes prior evidence.
 
 ## Invariants
@@ -63,7 +65,7 @@ See [the wire contract](https://github.com/DecapodLabs/memoria/issues/44) and [g
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `192a832652253059f2f35cf5745dab512528913c4fc3683032276a82fe8c0998`
+- Repository signal fingerprint: `698247f2af4b48f3d0abd0819699637ffa378863348a4148785e56d129ed888d`
 - Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
