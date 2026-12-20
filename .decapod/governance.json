@@ -44,6 +44,13 @@
     "base_commit": "1621473d0ee9c3d65b94205f4c7727f7a7f0e8df",
     "target_base": "origin/main"
   },
+  "checkpoints": [
+    {
+      "id": "cp-protected-pr-01",
+      "summary": "Implement #61 protected-branch private PR publication with privacy checks and SHA-rewrite verification",
+      "input_digest": "sha256:31ce5e992e2e412d3c86fcd66bd35fbd7d9570fa18e3214e820fd40a39e55dcb"
+    }
+  ],
   "intents": {
     "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G": {
       "acceptance_criteria": [],
@@ -81,6 +88,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented src/pr_publish.rs protected-branch private PR publication",
+          "reviewed_code_fingerprint": "2c0afed19313e9bd08e95320fcb06630f420c2f04781360e1c15446351bdc288",
+          "reviewed_diff_fingerprint": "b1c35b6fb7d6caf2d55e21a56484e73ad1bfa30fd65407924e13a3bfa8ac9ed0",
+          "spec_material_hash": "943814c5d20814080d50c18e925c5ece98ac52a73963f2bfcad67576e2b1ecc2"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "memoria sync CLI shape preserved; sync_state and pr fields extended additively",
+          "reviewed_code_fingerprint": "2c0afed19313e9bd08e95320fcb06630f420c2f04781360e1c15446351bdc288",
+          "reviewed_diff_fingerprint": "b1c35b6fb7d6caf2d55e21a56484e73ad1bfa30fd65407924e13a3bfa8ac9ed0",
+          "spec_material_hash": "27e014d7fd25194cf2d13aed31091e97bd7eba9bc6afe73f60441b1cb65b1847"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Documented protected-branch private PR fallback and tree-OID verification",
+          "reviewed_code_fingerprint": "2c0afed19313e9bd08e95320fcb06630f420c2f04781360e1c15446351bdc288",
+          "reviewed_diff_fingerprint": "b1c35b6fb7d6caf2d55e21a56484e73ad1bfa30fd65407924e13a3bfa8ac9ed0",
+          "spec_material_hash": "facda03caff256490e9d08011b77026cc23ccbe497438706ec79911e2265105e"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Visibility verified before PR creation, unknown visibility stays local, public repos refused, zero PII in PR metadata, no --admin or --force",
+          "reviewed_code_fingerprint": "2c0afed19313e9bd08e95320fcb06630f420c2f04781360e1c15446351bdc288",
+          "reviewed_diff_fingerprint": "b1c35b6fb7d6caf2d55e21a56484e73ad1bfa30fd65407924e13a3bfa8ac9ed0",
+          "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement #61: protected-branch private PR publication from pr_required through verified private main",
@@ -89,13 +130,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797749371Z"
+      "updated_at": "1797749554Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:beef20e09b8a84837efd3f0c83764f5725d0b9ca6704ef774187a82ca3f55033",
+      "artifact_hash": "sha256:64bd77c1c72f4ea07715c28466ae07e6c9f89e7005fdd70641a96212784f86f2",
       "checks": [],
       "current_phase": "intent",
       "custody": {
@@ -111,19 +152,59 @@
             "intent_id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA93CANYS27DFSAVGY743T1K",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MA93CANYS27DFSAVGY743T1K": {
+            "evidence_only": true,
+            "id": "branch_01MA93CANYS27DFSAVGY743T1K",
+            "intent_id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/pr_publish.rs",
+                  "src/lib.rs",
+                  "src/sync.rs",
+                  "tests/protected_pr.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/OPERATIONS.md"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
       "intent_id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
-      "modified_files": [],
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        "src/lib.rs",
+        "src/pr_publish.rs",
+        "src/sync.rs",
+        "tests/protected_pr.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
