@@ -88,6 +88,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated ARCHITECTURE.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
+          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
+          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
+          "spec_material_hash": "32273855bc66c7e323f9f095e6c869434c30097d6d263798e2f23eb8c1ec8cb7"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated INTERFACES.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
+          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
+          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
+          "spec_material_hash": "95e21212bf21058773b9b03000a1f37703a72f2ea76cea91c5c6cc9175edd95c"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Updated OPERATIONS.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
+          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
+          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
+          "spec_material_hash": "58fe294d7ab1b8d135651b2a68e0d0ca4aab523d0e49c9c638b2a7b11b1dd6f1"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Updated SECURITY.md for src/retrieval.rs (#18, #20, #25, #29, #33)",
+          "reviewed_code_fingerprint": "1a4ecb19345f3f938a6eccf46fcb314894abc2b7d01b6510a16e034704bb3304",
+          "reviewed_diff_fingerprint": "7502b213ff460be006ea31c2c7c4a9aa44acb22e48d91ecc8c66c7a3904e37f5",
+          "spec_material_hash": "26ac324105da15ec9377a793efd9dc25668f09fd90e1587f9e0cee8ae77d3d6c"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
@@ -96,7 +130,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797750379Z"
+      "updated_at": "1797750693Z"
     },
     "trajectory": {
       "active_boundaries": [
