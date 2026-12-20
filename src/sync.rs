@@ -179,6 +179,13 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
     all_ids.extend(l_snap.records.keys().copied());
     all_ids.extend(r_snap.records.keys().copied());
 
+    let is_redacted = |rec: &Datagram, att: Option<crate::store::Attention>| -> bool {
+        rec.payload == "[REDACTED]"
+            && rec.metadata.get(crate::Field::MaintenanceState)
+                == Some(crate::MaintenanceState::Superseded.into())
+            && att == Some(crate::store::Attention::Dismissed)
+    };
+
     let mut records: Map<u32, Datagram> = Map::new();
     for id in all_ids {
         let b_rec = b_snap.records.get(&id);
@@ -187,6 +194,8 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
         let b_ctx = b_snap.graph.nodes.get(&id);
         let l_ctx = l_snap.graph.nodes.get(&id);
         let r_ctx = r_snap.graph.nodes.get(&id);
+        let l_att = l_snap.graph.attention.get(&id).copied();
+        let r_att = r_snap.graph.attention.get(&id).copied();
 
         match (b_rec, l_rec, r_rec) {
             (_, Some(l), None) => {
@@ -207,6 +216,8 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
                 }
             }
             (Some(b), Some(l), Some(r)) => {
+                let l_redacted = is_redacted(l, l_att);
+                let r_redacted = is_redacted(r, r_att);
                 if l == r && l_ctx == r_ctx {
                     records.insert(id, l.clone());
                     merged.nodes.insert(id, l_ctx.unwrap().clone());
@@ -216,6 +227,10 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
                 } else if r == b && r_ctx == b_ctx {
                     records.insert(id, l.clone());
                     merged.nodes.insert(id, l_ctx.unwrap().clone());
+                } else if (l_redacted && !r_redacted) || (r_redacted && !l_redacted) {
+                    return Err(format!(
+                        "conflict: cannot resurrect redacted node {id} from stale writer"
+                    ));
                 } else if l.payload == r.payload
                     && l.source == r.source
                     && l.time == r.time

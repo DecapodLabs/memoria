@@ -52,9 +52,16 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 
 ### Filtered Export Privacy Boundary (#83)
 `src/lifecycle.rs` (`PermittedExportView::build`, `export_rev`) enforces a single sensitivity-governed permitted view before rendering JSON, Markdown, or `.tar.gz` bundles (`manifest.json`, `export.json`, `export.md`) and CLI command output:
-- **Fail-closed policy evaluation**: `max_sensitivity` must be in `0..=3` (`public_safe`, `internal`, `confidential`, `restricted`); out-of-range values fail closed. When a sensitivity limit is active, notes with unset sensitivity are excluded rather than leaked.
-- **Reference and graph closure**: Filtered exports emit only `sources`, `times`, `labels`, and `aliases` referenced by permitted records, preserving legitimately shared references while omitting restricted-only or unclassified-only entries. Cross-boundary outgoing edges targeting excluded records are removed so no dangling target IDs or edge kinds survive.
-- **Counts and unfiltered fidelity**: Aggregate counts (`exported_nodes`, `excluded_by_sensitivity`) carry no excluded identifiers. Unfiltered exports (`max_sensitivity = None`) preserve complete canonical dictionaries, unclassified nodes, and all edges without modifying canonical `note-data/` or Git history. Verified by `tests/lifecycle.rs::filtered_export_enforces_privacy_boundary_across_all_surfaces`.
+- **Fail-closed policy evaluation**: `max_sensitivity` must be in `0..=3` (`public_safe`, `internal`, `confidential`, `restricted`); out-of-range values fail closed. When a sensitivity limit is active, notes with unset sensitivity or `[REDACTED]` payloads are excluded rather than leaked.
+- **Reference and graph closure**: Filtered exports (and exports after redaction) emit only `sources`, `times`, `labels`, and `aliases` referenced by surviving non-redacted permitted records, preserving legitimately shared references while omitting restricted-only, unclassified-only, or orphaned exclusive redacted entries. Cross-boundary outgoing edges targeting excluded records are removed so no dangling target IDs or edge kinds survive.
+- **Counts and unfiltered fidelity**: Aggregate counts (`exported_nodes`, `excluded_by_sensitivity`) carry no excluded identifiers. Unfiltered exports (`max_sensitivity = None`) with no redacted nodes preserve complete canonical dictionaries, unclassified nodes, and all edges without modifying canonical `note-data/` or Git history. Verified by `tests/lifecycle.rs::filtered_export_enforces_privacy_boundary_across_all_surfaces`.
+
+### Redaction Durability Boundary (#84)
+`src/lifecycle.rs::redact_node`, `src/retrieval.rs::score_corpus`, `src/store.rs::capture`, and `src/sync.rs::reconcile_commits` define and enforce the boundary between hiding/suppression and permanent deletion:
+- **Hiding & suppression**: `memoria redact BASE ID BRANCH` replaces `payload` with `[REDACTED]`, sets `provenance = "[REDACTED]"`, detaches `source = 0`, `time = 0`, `labels = []`, and `edges = []`, and marks `MaintenanceState::Superseded` + `Attention::Dismissed`. Ordinary search (`query`, `rank`), `evidence`, `resurface-context`, rebuilt derived indexes (`index`), and `export` do not surface the redacted payload or exclusive metadata while preserving shared references and unrelated notes.
+- **Dependent copies without content leakage**: `redact_node` reports `unresolved_dependent_copies` (node IDs and edge relations only, never printing dependent payloads) without deleting independent records or inferring identity from text similarity.
+- **Anti-resurrection across restore and sync**: `capture` refuses `replaces: true` overwrites of already-redacted nodes (`cannot silently resurrect redacted node`), and `reconcile_commits` keeps redaction intact across unrelated stale-writer merges while failing closed on stale-writer edits to redacted nodes.
+- **Pinned historical revisions & permanent deletion**: Git history intentionally retains prior commits; queries pinned to pre-redaction revisions, older clones, derived archives, and backups still contain pre-redaction content until a clean export-and-reinit destroys old clones/remotes. Verified by `tests/lifecycle.rs::issue_84_redaction_durability_across_recall_export_index_archive_and_sync`.
 
 - Encryption at rest:
 - Encryption in transit:
@@ -134,7 +141,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5`
+- Repository signal fingerprint: `93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

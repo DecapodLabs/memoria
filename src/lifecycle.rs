@@ -66,11 +66,14 @@ impl PermittedExportView {
         }
 
         let mut permitted_ids = Set::new();
+        let has_any_redacted = snap.records.values().any(|n| n.payload == "[REDACTED]");
         for (&id, n) in &snap.records {
             let allowed = match max_sensitivity {
                 None => true,
-                // Fail closed when sensitivity filter is active: unset sensitivity is excluded.
-                Some(max_s) => node_sensitivity(n).is_some_and(|s| s <= max_s),
+                // Fail closed when sensitivity filter is active: unset sensitivity and redacted records are excluded.
+                Some(max_s) => {
+                    n.payload != "[REDACTED]" && node_sensitivity(n).is_some_and(|s| s <= max_s)
+                }
             };
             if allowed {
                 permitted_ids.insert(id);
@@ -78,12 +81,15 @@ impl PermittedExportView {
         }
         let excluded_by_sensitivity = snap.records.len().saturating_sub(permitted_ids.len());
 
-        let (sources, times, labels, aliases) = if max_sensitivity.is_some() {
+        let (sources, times, labels, aliases) = if max_sensitivity.is_some() || has_any_redacted {
             let mut used_sources = Set::new();
             let mut used_times = Set::new();
             let mut used_labels = Set::new();
             for &id in &permitted_ids {
                 let n = &snap.records[&id];
+                if n.payload == "[REDACTED]" {
+                    continue;
+                }
                 if snap.graph.sources.contains_key(&n.source) {
                     used_sources.insert(n.source);
                 }
@@ -406,13 +412,80 @@ pub fn privacy_audit(rev: &str) -> Result<Value> {
     }))
 }
 
-/// Redact a node's payload in a new pending commit while honestly reporting that Git history
-/// retains prior commits unless the user performs a clean export-and-reinit (#28).
+/// Redact a node's payload, provenance, and exclusive references in a new pending commit (#28, #84).
+/// Explicitly distinguishes hiding/suppression from permanent deletion, reports unresolved dependent
+/// linked copies without printing their contents, and honestly documents Git history retention.
 pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
     let commit = revision(base)?;
     let snap = Snapshot::load(&commit)?;
     let existing = snap.records.get(&node_id).ok_or("unknown node ID")?;
-    let ctx = snap.graph.nodes[&node_id].clone();
+    let existing_ctx = snap.graph.nodes[&node_id].clone();
+
+    // Distinguish exclusive metadata from references shared with other non-redacted records (#84).
+    let mut other_sources: Set<u32> = Set::new();
+    let mut other_times: Set<u32> = Set::new();
+    let mut other_labels: Set<u32> = Set::new();
+    let mut unresolved_dependent_copies: Vec<Value> = Vec::new();
+    let mut seen_deps: Set<(u32, String, String)> = Set::new();
+
+    for (&other_id, other_rec) in &snap.records {
+        if other_id == node_id || other_rec.payload == "[REDACTED]" {
+            continue;
+        }
+        other_sources.insert(other_rec.source);
+        other_times.insert(other_rec.time);
+        if let Some(other_ctx) = snap.graph.nodes.get(&other_id) {
+            other_labels.extend(other_ctx.labels.iter().copied());
+            for edge in &other_ctx.edges {
+                if edge.target == node_id
+                    && seen_deps.insert((other_id, "incoming_edge".into(), edge.kind.clone()))
+                {
+                    unresolved_dependent_copies.push(json!({
+                        "node_id": other_id,
+                        "relation": "incoming_edge",
+                        "edge_kind": edge.kind
+                    }));
+                }
+            }
+        }
+    }
+    for edge in &existing_ctx.edges {
+        if edge.target != node_id
+            && snap
+                .records
+                .get(&edge.target)
+                .is_some_and(|r| r.payload != "[REDACTED]")
+            && seen_deps.insert((edge.target, "outgoing_edge".into(), edge.kind.clone()))
+        {
+            unresolved_dependent_copies.push(json!({
+                "node_id": edge.target,
+                "relation": "outgoing_edge",
+                "edge_kind": edge.kind
+            }));
+        }
+    }
+
+    let exclusive_source_id = (existing.source != 0 && !other_sources.contains(&existing.source))
+        .then_some(existing.source);
+    let shared_source_id =
+        (existing.source != 0 && other_sources.contains(&existing.source)).then_some(existing.source);
+    let exclusive_time_id =
+        (existing.time != 0 && !other_times.contains(&existing.time)).then_some(existing.time);
+    let shared_time_id =
+        (existing.time != 0 && other_times.contains(&existing.time)).then_some(existing.time);
+    let exclusive_label_ids: Vec<u32> = existing_ctx
+        .labels
+        .iter()
+        .copied()
+        .filter(|lid| !other_labels.contains(lid))
+        .collect();
+    let shared_label_ids: Vec<u32> = existing_ctx
+        .labels
+        .iter()
+        .copied()
+        .filter(|lid| other_labels.contains(lid))
+        .collect();
+
     let mut metadata: Map<String, u8> = Field::ALL
         .into_iter()
         .filter_map(|f| existing.metadata.get(f).map(|v| (f.name().to_owned(), v.logical())))
@@ -421,6 +494,13 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
 
     let mut attention = Map::new();
     attention.insert(node_id, Attention::Dismissed);
+
+    // Detach payload, provenance, source, time, labels, and outgoing edges on the redacted record.
+    let redacted_ctx = crate::store::Context {
+        provenance: "[REDACTED]".into(),
+        labels: Set::new(),
+        edges: Vec::new(),
+    };
 
     let req = Capture {
         version: VERSION,
@@ -434,10 +514,10 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
         nodes: vec![Input {
             id: node_id,
             payload: "[REDACTED]".into(),
-            source: existing.source,
-            time: existing.time,
+            source: 0,
+            time: 0,
             metadata,
-            context: ctx,
+            context: redacted_ctx,
             replaces: true,
         }],
         archive_now: None,
@@ -450,8 +530,27 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
     let mut res = capture(req)?;
     res["redacted_node_id"] = json!(node_id);
     res["history_retained_in_git"] = json!(true);
+    res["unresolved_dependent_copies"] = json!(unresolved_dependent_copies);
+    res["redaction_boundary"] = json!({
+        "hides_payload": true,
+        "suppresses_from_current_use": true,
+        "detaches_provenance_source_labels_edges": true,
+        "permanent_deletion": false,
+        "history_retained_in_git": true,
+        "pinned_historical_revision_access": "Queries pinned to commits prior to redaction can still read the pre-redaction payload and metadata from Git history; older clones, derived archives, and backups retain prior commits.",
+        "exclusive_metadata_ids": {
+            "source_id": exclusive_source_id,
+            "time_id": exclusive_time_id,
+            "label_ids": exclusive_label_ids
+        },
+        "shared_metadata_ids": {
+            "source_id": shared_source_id,
+            "time_id": shared_time_id,
+            "label_ids": shared_label_ids
+        }
+    });
     res["hard_delete_guidance"] = json!(
-        "Git preserves prior revisions. For irreversible erasure, export excluding restricted/redacted nodes (`memoria export HEAD json --max-sensitivity 1`) into a fresh repository and destroy old clones/remotes."
+        "Git preserves prior revisions. For irreversible erasure, export excluding restricted/redacted nodes (`memoria export HEAD json <out> 1`) into a fresh repository and destroy old clones, archives, backups, and remotes."
     );
     Ok(res)
 }

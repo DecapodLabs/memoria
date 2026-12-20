@@ -210,7 +210,10 @@ fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredH
     let mut df: Map<String, usize> = Map::new();
     let mut total_len: usize = 0;
 
-    for &id in snap.records.keys() {
+    for (&id, node) in &snap.records {
+        if node.payload == "[REDACTED]" {
+            continue;
+        }
         let terms = doc_terms(snap, id);
         total_len += terms.len();
         let unique: Set<String> = terms.iter().cloned().collect();
