@@ -1,0 +1,198 @@
+//! Integration tests for #30 (portable export/exit), #28 (privacy audit & redaction),
+//! #15 (deduplication), and #24 (contradictions & supersession anomalies).
+use memoria::codec::{gzip_decompress, tar_extract};
+use serde_json::{json, Value};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::atomic::{AtomicU64, Ordering},
+    time::SystemTime,
+};
+
+static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct Fixture(PathBuf);
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn run(path: &Path, program: &str, args: &[&str], input: &[u8], ok: bool) -> Vec<u8> {
+    let mut cmd = Command::new(program);
+    for (k, _) in std::env::vars_os() {
+        let s = k.to_string_lossy();
+        if s.starts_with("GIT_") || s.starts_with("MEMORIA_") {
+            cmd.env_remove(k);
+        }
+    }
+    let mut child = cmd
+        .current_dir(path)
+        .args(args)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_AUTHOR_NAME", "Fixture")
+        .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Fixture")
+        .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let r = child.wait_with_output().unwrap();
+    assert_eq!(
+        r.status.success(),
+        ok,
+        "{args:?} stdout={} stderr={}",
+        String::from_utf8_lossy(&r.stdout),
+        String::from_utf8_lossy(&r.stderr)
+    );
+    if ok {
+        r.stdout
+    } else {
+        r.stderr
+    }
+}
+
+fn git(p: &Path, args: &[&str]) -> String {
+    String::from_utf8(run(p, "git", args, &[], true))
+        .unwrap()
+        .trim()
+        .into()
+}
+
+fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
+    let bytes = if input.is_null() {
+        Vec::new()
+    } else {
+        serde_json::to_vec(input).unwrap()
+    };
+    serde_json::from_slice(&run(p, env!("CARGO_BIN_EXE_memoria"), args, &bytes, ok)).unwrap()
+}
+
+fn temp_repo(label: &str) -> Fixture {
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let p = std::env::temp_dir().join(format!(
+        "memoria-life-{label}-{}-{nonce}-{seq}",
+        std::process::id()
+    ));
+    fs::create_dir(&p).unwrap();
+    let fixture = Fixture(p.clone());
+    git(&p, &["init", "-q", "-b", "main"]);
+    fs::write(p.join("README.md"), "life").unwrap();
+    git(&p, &["add", "."]);
+    git(&p, &["commit", "-qm", "initial"]);
+    fixture
+}
+
+#[test]
+fn export_privacy_redact_dedupe_and_contradictions() {
+    let fix = temp_repo("all");
+    let p = &fix.0;
+    let base = git(p, &["rev-parse", "HEAD"]);
+
+    let cap = cli(
+        p,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base,
+            "branch": "seed",
+            "sources": {"1": "notes"},
+            "times": {"1": "2026-12-19"},
+            "labels": {"1": "Policy"},
+            "nodes": [
+                {
+                    "id": 1,
+                    "payload": "Weekly review is on Tuesday at 09:30 Pacific.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {"provenance": "m1", "labels": [1], "edges": []}
+                },
+                {
+                    "id": 2,
+                    "payload": "Weekly review is on Tuesday at 09:30 Pacific!",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {"provenance": "m2", "labels": [1], "edges": []}
+                },
+                {
+                    "id": 3,
+                    "payload": "Weekly review moved to Thursday at 09:30 Pacific.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 1, "durability": 3, "maintenance_state": 0},
+                    "context": {
+                        "provenance": "m3",
+                        "labels": [1],
+                        "edges": [
+                            {"kind": "contradicts", "target": 1},
+                            {"kind": "supersedes", "target": 2}
+                        ]
+                    }
+                },
+                {
+                    "id": 4,
+                    "payload": "RESTRICTED_SECRET_TOKEN_XYZ never export publicly.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 3, "durability": 1, "maintenance_state": 0},
+                    "context": {"provenance": "m4", "labels": [1], "edges": []}
+                }
+            ]
+        }),
+        true,
+    );
+    git(p, &["merge", "--ff-only", cap["branch"].as_str().unwrap()]);
+
+    // 1. #30 Portable export: JSON, Markdown, and `.tar.gz` bundle with sensitivity filter!
+    let exp_json = cli(p, &["export", "HEAD", "json"], &Value::Null, true);
+    assert_eq!(exp_json["export"]["exported_nodes"], 4);
+
+    let out_tar = p.join("exit-bundle.tar.gz");
+    let exp_tar = cli(
+        p,
+        &["export", "HEAD", "tar.gz", out_tar.to_str().unwrap(), "1"],
+        &Value::Null,
+        true,
+    );
+    assert_eq!(exp_tar["exported_nodes"], 3);
+    assert_eq!(exp_tar["excluded_by_sensitivity"], 1);
+    let raw_tar = gzip_decompress(&fs::read(&out_tar).unwrap()).unwrap();
+    let files = tar_extract(&raw_tar).unwrap();
+    assert!(files.contains_key("manifest.json"));
+    assert!(files.contains_key("export.json"));
+    assert!(files.contains_key("export.md"));
+    let md = String::from_utf8(files["export.md"].clone()).unwrap();
+    assert!(!md.contains("RESTRICTED_SECRET_TOKEN_XYZ"));
+
+    // 2. #28 Privacy audit & redaction (honestly reporting Git history retention).
+    let audit = cli(p, &["privacy-audit", "HEAD"], &Value::Null, true);
+    assert_eq!(audit["total_nodes"], 4);
+    assert_eq!(audit["by_sensitivity"]["restricted"], json!([4]));
+
+    let red = cli(p, &["redact", "HEAD", "4", "redact-4"], &Value::Null, true);
+    assert_eq!(red["redacted_node_id"], 4);
+    assert_eq!(red["history_retained_in_git"], true);
+    git(p, &["merge", "--ff-only", red["branch"].as_str().unwrap()]);
+    let audit2 = cli(p, &["privacy-audit", "HEAD"], &Value::Null, true);
+    assert_eq!(audit2["redacted_nodes"], json!([4]));
+
+    // 3. #15 Deduplication detects exact duplicate group [1, 2] without mutating state.
+    let ded = cli(p, &["dedupe", "HEAD"], &Value::Null, true);
+    assert_eq!(ded["exact_groups"].as_array().unwrap().len(), 1);
+    assert_eq!(ded["exact_groups"][0]["canonical_keeper"], 1);
+    assert_eq!(ded["exact_groups"][0]["duplicates"], json!([2]));
+
+    // 4. #24 Contradictions detects active contradiction (3 -> 1) and supersession anomaly (3 -> 2 still active).
+    let contr = cli(p, &["contradictions", "HEAD"], &Value::Null, true);
+    assert_eq!(contr["active_contradictions"].as_array().unwrap().len(), 1);
+    assert_eq!(contr["supersession_anomalies"].as_array().unwrap().len(), 1);
+    assert_eq!(contr["supersession_chains"].as_array().unwrap().len(), 1);
+}
