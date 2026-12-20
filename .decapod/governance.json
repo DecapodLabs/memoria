@@ -35,6 +35,11 @@
       "id": "pr47-spec-baseline",
       "summary": "Restore all main specification sections and record Rust implementation facts in place. Preserve reviewed configuration and refresh only required projections.",
       "input_digest": "sha256:13b332928fe5e822f523d448432ea57125580714255d6e99e60d67fc8cce67fb"
+    },
+    {
+      "id": "pr47-integrate",
+      "summary": "Integrate concurrent PR 47 restoration ffb1f29 without duplicating the original sections or modifying Rust and proof policy.",
+      "input_digest": "sha256:3e573535d7167c0711b85f6981a566172a1145780befcf94fe0b389418f3ce39"
     }
   ],
   "intents": {
@@ -185,13 +190,17 @@
         "Current claimed task and isolated work branch",
         "PR 47 preserves Rust, tests, README, mascot and history. Retain accepted specification sections and restrict proof migration to equivalent Rust verification."
       ],
-      "artifact_hash": "sha256:200d400c0a37c3dfdfd489dba4a8bb4bf31c96734fbca28e45107b77b9022b46",
+      "artifact_hash": "sha256:e3a7ff0e2712d70c46fc72b260f91016b6bf19ed966926f69ad487659d324ab7",
       "blockers": [
         "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
         "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled.",
         "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed."
       ],
       "checks": [
+        {
+          "name": "Remote PR 47 added baseline plus duplicate sections. Integrated history and retained one copy of each section",
+          "status": "passed"
+        },
         {
           "name": "baseline section order and unchanged release sources",
           "status": "passed"
@@ -263,10 +272,17 @@
             "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "trajectory_step_recorded",
             "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8N738WZHMH5TH9SDHJ4VX6": {
@@ -349,6 +365,20 @@
                 ],
                 "sequence": 7,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit ffb1f29",
+                "custody_event_id": "event:8",
+                "observations": [],
+                "proof_refs": [
+                  "Remote PR 47 added baseline plus duplicate sections. Integrated history and retained one copy of each section"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -357,6 +387,7 @@
       "declared_commands": [
         "Rust offline tests in isolated export, two synthetic private pending captures and remote checkpoint clones, verify, snapshot, recover, resurface, historical lookup",
         "decapod rpc --op specs.refresh",
+        "git merge --no-commit ffb1f29",
         "memoria verify HEAD^ HEAD and offline Rust integration tests on clean source export"
       ],
       "destination": "pull request",
