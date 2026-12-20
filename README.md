@@ -1,27 +1,34 @@
-# Memoria
+<p align="center">
+  <img src="assets/memoria.gif" alt="Memoria’s rotating spectral ribbon" width="440" height="194">
+</p>
 
-[![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626)](https://github.com/DecapodLabs/decapod)
+<h1 align="center">Memoria</h1>
 
-*memoria... memoria... memoria... (come as you are)*
+<p align="center"><strong>Your knowledge database. Operated by your agents.</strong></p>
 
-A Git-native, agent-curated second brain, governed by [Decapod](https://github.com/DecapodLabs/decapod).
+<p align="center">
+  Memoria is a Git-native knowledge graph built in Rust.<br>
+  Your notes, their sources, and the connections between them travel with your repository.
+</p>
 
-Open tabs, bookmarks, unread emails, saved posts, Slack messages, notes. We keep collecting information we intend to revisit, only to lose it in the collection itself.
+<p align="center">
+  <em>“Remember that Atlas moved its engineering review to Thursday.”</em><br>
+  <em>“What changed about Atlas, and where did we learn it?”</em>
+</p>
 
-Memoria is an open-source repository template for your own private knowledge base. Bring your existing agent and feed it the things you come across. Let it catalogue, connect, index and retrieve them when they matter.
+<p align="center">
+  An agent can save the decision, link it to the earlier schedule, and leave a record<br>
+  that another agent can recover from a fresh clone.
+</p>
 
-## The idea
+<p align="center">
+  <a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a>
+</p>
 
-- Your knowledge lives in a repository you own, with versioned history and periodic snapshots.
-- Your agent handles capture, cataloguing and retrieval, with source provenance and temporal search.
-- Information moves between active and dormant attention without being forgotten merely because it is old.
-- Decapod governs the work across agents and sessions; Memoria owns the personal knowledge experience.
-- Search indexes are rebuildable. No mandatory hosted service, model provider or subscription.
+<p align="center">
+  <a href=".decapod/managed/specs/INTERFACES.md#local-pilot"><strong>Try the local pilot</strong></a>
+  · <a href=".decapod/managed/specs/README.md">Documentation</a>
+  · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a>
+</p>
 
-The intended workflow is simple: use the public template to create your own private repository, initialize Decapod, and start talking to your preferred agent.
-
-**The agent is replaceable. Your memory persists.**
-
-## Status
-
-Early development. The architecture and implementation plan are tracked in [the founding epic](https://github.com/DecapodLabs/memoria/issues/1) and [engineering issues](https://github.com/DecapodLabs/memoria/issues). The workflow described above is the intended design, not a claim of shipped functionality.
+<p align="center"><small>Private template installation is still being tested. Keep personal notes out of the public repository.</small></p>

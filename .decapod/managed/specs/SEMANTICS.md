@@ -80,3 +80,19 @@ record that it is not applicable; this example is not a replay guarantee.
 
 ## Language Note
 - Primary language inferred: markdown
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- State/schema/migration modules (0): none detected
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `dfe317777f6420a587e1ddbfa9deb54a04a86682994ba94a21495fd0c405afb5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

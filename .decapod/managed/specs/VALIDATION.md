@@ -144,3 +144,20 @@ flowchart LR
 - [ ] Integration tests cover key user flows.
 - [ ] Failure-path tests cover retries/timeouts.
 - [ ] Docs/diagram/changelog updates included.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- CI workflows (1): `.github/workflows/decapod-validate.yml`
+- Integration test targets (0): none detected
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `dfe317777f6420a587e1ddbfa9deb54a04a86682994ba94a21495fd0c405afb5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

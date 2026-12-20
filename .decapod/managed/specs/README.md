@@ -1,32 +1,22 @@
-# Project Specs
+# Memoria documentation
 
-## Project Purpose
-Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
+[Memoria](../../../README.md) stores a private knowledge graph in Git. An agent supplies a concise assertion, classifications and links to evidence. Rust checks those records and writes a pending commit. Another agent can recover the graph from that revision without the original conversation.
 
-## Authoring Scope and Evidence
-Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
+## Start here
 
-Describe the configured project from purpose to architecture to implementation depth. Start with the whole product: its users, problem, outcomes, and boundaries; then explain the system and its components, interfaces, state, operations, security, and proof. Ground factual prose in the repository's config, README/product documentation, source paths and symbols, contracts, and tests. Distinguish implemented behavior, intended behavior, assumptions, and unresolved gaps. A narrow task changes the relevant part of this whole-project account; it must not replace project-wide identity with the latest task, release workflow, or tooling. Record task-specific scope and evidence in the current change's governance record. Templates and declared capabilities are authoring/proof obligations, not evidence that a runtime guarantee exists. Preserve authored prose during generated refreshes. If configured metadata and explicit project-level sections are absent, leave project identity unknown and ask for or author grounded context rather than promoting an arbitrary legacy/task line.
+| Goal | Living specification |
+|---|---|
+| Try capture, lookup and a historical query | [Local pilot](INTERFACES.md#local-pilot) |
+| Understand what Memoria remembers | [Intent](INTENT.md) |
+| Trace a label to a note and follow its links | [Architecture](ARCHITECTURE.md) |
+| Decode the header and all 14 metadata fields | [Datagrams and metadata](SEMANTICS.md) |
+| Prepare a private instance and protect its history | [Distribution and operations](OPERATIONS.md) |
+| Handle evidence and untrusted inputs | [Security](SECURITY.md) |
+| Check the pilot’s coverage and release gates | [Validation](VALIDATION.md) |
 
-Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
+## Record ownership
 
-Canonical path: `.decapod/managed/specs/`.
-These files are the project-local contract for humans and agents.
-
-## Snapshot
-- Project: Memoria
-- Outcome: Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
-- Detected languages: markdown
-- Detected surfaces: not detected yet
-
-## How to use this folder
-- [INTENT.md](./INTENT.md): what success means and what is explicitly out of scope.
-- [ARCHITECTURE.md](./ARCHITECTURE.md): topology, runtime model, data boundaries, and ADR trail.
-- [INTERFACES.md](./INTERFACES.md): API/CLI/events/storage contracts and failure behavior.
-- [VALIDATION.md](./VALIDATION.md): proof commands, quality gates, and evidence artifacts.
-- [SEMANTICS.md](./SEMANTICS.md): state machines, invariants, replay rules, and idempotency.
-- [OPERATIONS.md](./OPERATIONS.md): SLOs, monitoring, incident response, and rollout strategy.
-- [SECURITY.md](./SECURITY.md): threat model, trust boundaries, auth/authz, and supply-chain posture.
+A private instance keeps its records in `note-data/`. These specifications describe how to operate on those records. Routine captures and corrections leave the specifications unchanged. Separate engineering work updates the contract when the behavior changes.
 
 ## Canonical `.decapod/` Layout
 - `.decapod/data/`: canonical control-plane state (SQLite + ledgers).
@@ -72,3 +62,20 @@ These files are the project-local contract for humans and agents.
 - [ ] Define threat model and auth/authz decisions in [SECURITY.md](./SECURITY.md).
 - [ ] Ensure architecture diagram, docs, changelog, and tests are mapped to promotion gates.
 - [ ] Run all validation/test commands and attach evidence artifacts.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Tracked significant codebase files: 2 across `.github/` (1), `README.md/` (1)
+- Core modules: 0 | Workflows: 1 | Integration targets: 0
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `dfe317777f6420a587e1ddbfa9deb54a04a86682994ba94a21495fd0c405afb5`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

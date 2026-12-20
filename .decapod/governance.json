@@ -1,4 +1,191 @@
 {
   "schema_version": "1.0.0",
-  "baseline": {}
+  "baseline": {
+    "accepted_commit": "152cf3ee77031c23a13d91577957538390a7def9"
+  },
+  "change": {
+    "id": "change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+    "base_commit": "152cf3ee77031c23a13d91577957538390a7def9",
+    "target_base": "origin/main"
+  },
+  "claims": {
+    "integration": {
+      "statement": "README renders the original PR mascot and routes into managed specs, preserving PR and Rust commit ancestry",
+      "falsifier": "Missing ancestor, changed GIF bytes, broken local link or duplicate docs tree",
+      "status": "open"
+    }
+  },
+  "checkpoints": [
+    {
+      "id": "pr46",
+      "summary": "Preserve PR 46 history and mascot and consolidate the README and local pilot guide",
+      "input_digest": "sha256:340faba5c7b3996e64865b506a5cf7d1330825fd0ebb52192c2cfd2ee2b23300"
+    }
+  ],
+  "intents": {
+    "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF": {
+      "acceptance_criteria": [],
+      "assumptions": [],
+      "boundaries": [
+        "Current claimed task and isolated work branch"
+      ],
+      "constraints": [
+        "root"
+      ],
+      "created_sequence": 1,
+      "id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+      "instruction_origin": {
+        "source_ref": "caller:unverified"
+      },
+      "out_of_scope": [],
+      "proof_requirements": [],
+      "raw_intent": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
+      "refined_intent": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
+      "status": "refined",
+      "updated_sequence": 3
+    }
+  },
+  "sections": {
+    "plan": {
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
+      "intent": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
+      "phases": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
+      "reflection": {
+        "custody_digest": "sha256:9202ab482e59807d9596f84fc41c9d4f592de5199f78ca68aaccb56bd1cb7317",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:402c567712f5e2c28600e58818ec9d9fdd0da1fd5ebc97714da09896dcbe0ba9",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:9e6a838f4f80760bcab6e8e0f26097f5b85a1d0179f4ce7887fd0b71033c1e54",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:6be415b004552aaf26771cd14755e937728bed743af286f788681988e983cf57"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "readme-integration",
+            "touched_paths": [
+              ".decapod/managed/specs/readme.md",
+              "assets/memoria.gif",
+              "readme.md"
+            ]
+          }
+        ],
+        "task_id": "docs_01ma8f4kv78f35ca"
+      },
+      "schema_version": "1.1.0",
+      "state": "APPROVED",
+      "stop_conditions": [],
+      "title": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
+      "todo_ids": [
+        "docs_01ma8f4kv78f35ca"
+      ],
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797728182Z"
+    },
+    "trajectory": {
+      "active_boundaries": [
+        "Current claimed task and isolated work branch"
+      ],
+      "artifact_hash": "sha256:f6641fa6a2449b267d7f343d1539412a786655bb1914625d0e5cfb4d5117ea0f",
+      "checks": [],
+      "current_phase": "intent",
+      "custody": {
+        "events": [
+          {
+            "event_id": "event:2",
+            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "kind": "created",
+            "sequence": 2
+          },
+          {
+            "event_id": "event:3",
+            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "kind": "refined",
+            "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA8F5P7WM2YRQYME07HBR45P",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          }
+        ],
+        "knowledge_candidates": [],
+        "next_sequence": 4,
+        "schema_version": "1.1.0",
+        "trajectories": {
+          "branch_01MA8F5P7WM2YRQYME07HBR45P": {
+            "evidence_only": true,
+            "id": "branch_01MA8F5P7WM2YRQYME07HBR45P",
+            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "README.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "PR 46 head 20e0072b2d49fb1d8041dad3bad9a9f087e6080d. Preserve mascot as supplied, move pilot instructions and topic links to specs."
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
+      },
+      "declared_commands": [],
+      "destination": "pull request",
+      "evidence": [
+        "PR 46 head 20e0072b2d49fb1d8041dad3bad9a9f087e6080d. Preserve mascot as supplied, move pilot instructions and topic links to specs."
+      ],
+      "inspected_files": [
+        "README.md"
+      ],
+      "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+      "modified_files": [
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/README.md"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
+      ],
+      "repo_scope": [
+        "root"
+      ],
+      "run_id": "branch_01MA8F5P7WM2YRQYME07HBR45P",
+      "schema_version": "1.1.0",
+      "shortcut_risk_signals": [],
+      "task_id": "docs_01ma8f4kv78f35ca",
+      "tool_calls": [],
+      "unresolved_assumptions": []
+    }
+  }
 }
