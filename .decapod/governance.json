@@ -72,6 +72,11 @@
       "id": "cp-memoria-100-103-macos-toolchain",
       "summary": "Pin canonical macos-aarch64 Homebrew Cellar Rust paths and reviewed_commands_digest in .decapod/config.toml",
       "input_digest": "sha256:f50361c554bfedaab46e0b2b717ee9b962d450cd18b1a7377fe9d67b87c748f2"
+    },
+    {
+      "id": "cp-memoria-100-103-merged-51f37c9",
+      "summary": "Merge origin/main (51f37c9) and preserve canonical macos-aarch64 Cellar Rust paths + reviewed_commands_digest",
+      "input_digest": "sha256:b4f9701b81dc038466d45d991f2652e885866902fb229924ae116e5dbd40fa19"
     }
   ],
   "intents": {
@@ -116,32 +121,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Updated living spec with source-grounded architecture, CLI contracts, edge/lineage/review semantics, and #103 qualification harness for #100-#103",
-          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
-          "reviewed_diff_fingerprint": "8549d849df26067b448e43d369e16d05394dbac9ca62cb5dcae579224e77909e",
-          "spec_material_hash": "df7b19acc6ab3317339aadc5ec74bf18b6350ee0aab8a28ae7dbc371046ae42f"
+          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
+          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
+          "spec_material_hash": "56696ca46f35e5de612120dbf516e99ead2042153c8fecb2af7b6d96ca276db4"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Updated living spec with source-grounded architecture, CLI contracts, edge/lineage/review semantics, and #103 qualification harness for #100-#103",
-          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
-          "reviewed_diff_fingerprint": "8549d849df26067b448e43d369e16d05394dbac9ca62cb5dcae579224e77909e",
-          "spec_material_hash": "c3d1a300db10b8bf35b24bc31dc38e560826cf84f8f25da346d798b4a29cb048"
+          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
+          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
+          "spec_material_hash": "a58d741c7a4bb0031633a9edd27a3a26289039caa850d7a9cf065fd21a595c2a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Security posture (#83/#84 fail-closed disclosure, #29 injection quarantine, no compulsory signing, offline-only) and operational boundaries (zero daemon/network, disposable derived indexes) remain unchanged and are enforced by #100-#103",
-          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
-          "reviewed_diff_fingerprint": "8549d849df26067b448e43d369e16d05394dbac9ca62cb5dcae579224e77909e",
-          "spec_material_hash": "8f00fefdb02c8f7d5f21c15457a1b24c5a61027f3116878ca93e09a75d5de5d2"
+          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
+          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
+          "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Security posture (#83/#84 fail-closed disclosure, #29 injection quarantine, no compulsory signing, offline-only) and operational boundaries (zero daemon/network, disposable derived indexes) remain unchanged and are enforced by #100-#103",
-          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
-          "reviewed_diff_fingerprint": "8549d849df26067b448e43d369e16d05394dbac9ca62cb5dcae579224e77909e",
+          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
+          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
           "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
         }
       ],
@@ -153,7 +158,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797810976Z"
+      "updated_at": "1797811178Z"
     },
     "trajectory": {
       "active_boundaries": [

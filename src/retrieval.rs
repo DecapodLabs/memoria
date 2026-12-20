@@ -11,7 +11,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap as Map, BTreeSet as Set};
+use std::collections::{BTreeMap as Map, BTreeSet as Set, HashMap};
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -88,59 +88,106 @@ fn default_stale_after() -> u64 {
     DEFAULT_STALE_AFTER_SECS
 }
 
-fn trigrams(text: &str) -> Map<String, f64> {
-    let norm: String = text
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() {
-                c.to_ascii_lowercase()
-            } else {
-                ' '
-            }
-        })
-        .collect();
-    let chars: Vec<char> = norm.chars().collect();
-    let mut tf: Map<String, f64> = Map::new();
-    if chars.len() < 3 {
-        let trimmed = norm.trim();
-        if !trimmed.is_empty() {
-            *tf.entry(trimmed.to_string()).or_insert(0.0) += 1.0;
-        }
-        return tf;
-    }
-    for w in chars.windows(3) {
-        if w.iter().all(|c| *c == ' ') {
-            continue;
-        }
-        let g: String = w.iter().collect();
-        *tf.entry(g).or_insert(0.0) += 1.0;
-    }
-    tf
+#[inline]
+fn pack_trigram(a: u8, b: u8, c: u8) -> u32 {
+    ((a as u32) << 16) | ((b as u32) << 8) | (c as u32)
 }
 
-fn cosine_similarity(a: &Map<String, f64>, b: &Map<String, f64>) -> f64 {
-    if a.is_empty() || b.is_empty() {
+#[inline]
+fn norm_ascii_byte(b: u8) -> u8 {
+    if b.is_ascii_alphanumeric() {
+        b.to_ascii_lowercase()
+    } else {
+        b' '
+    }
+}
+
+/// Build compact packed-u32 trigram frequency vector + L2 norm (zero String allocations).
+pub(crate) fn packed_trigrams(text: &str) -> (HashMap<u32, f64>, f64) {
+    let bytes = text.as_bytes();
+    let mut tf: HashMap<u32, f64> = HashMap::new();
+    if bytes.len() < 3 {
+        let mut key = 0u32;
+        let mut count = 0u32;
+        for &b in bytes {
+            let nb = norm_ascii_byte(b);
+            if nb != b' ' {
+                key = (key << 8) | (nb as u32);
+                count += 1;
+            }
+        }
+        if count > 0 {
+            tf.insert(key, 1.0);
+            return (tf, 1.0);
+        }
+        return (tf, 0.0);
+    }
+    let mut b0 = norm_ascii_byte(bytes[0]);
+    let mut b1 = norm_ascii_byte(bytes[1]);
+    for &raw in &bytes[2..] {
+        let b2 = norm_ascii_byte(raw);
+        if b0 != b' ' || b1 != b' ' || b2 != b' ' {
+            *tf.entry(pack_trigram(b0, b1, b2)).or_insert(0.0) += 1.0;
+        }
+        b0 = b1;
+        b1 = b2;
+    }
+    let norm = tf.values().map(|v| v * v).sum::<f64>().sqrt();
+    (tf, norm)
+}
+
+/// Zero-String-allocation cosine similarity between query trigrams and a document's text parts,
+/// reusing a caller-provided scratch map cleared per document.
+pub(crate) fn packed_trigram_cosine(
+    q_trigrams: &HashMap<u32, f64>,
+    q_norm: f64,
+    parts: &[&str],
+    scratch: &mut HashMap<u32, u32>,
+) -> f64 {
+    if q_trigrams.is_empty() || q_norm == 0.0 {
         return 0.0;
     }
-    let mut dot = 0.0;
-    for (k, va) in a {
-        if let Some(vb) = b.get(k) {
-            dot += va * vb;
+    scratch.clear();
+    let mut prev2: Option<u8> = None;
+    let mut prev1: Option<u8> = None;
+    let mut push_byte = |raw: u8, map: &mut HashMap<u32, u32>| {
+        let b2 = norm_ascii_byte(raw);
+        if let (Some(b0), Some(b1)) = (prev2, prev1) {
+            if b0 != b' ' || b1 != b' ' || b2 != b' ' {
+                *map.entry(pack_trigram(b0, b1, b2)).or_insert(0) += 1;
+            }
+        }
+        prev2 = prev1;
+        prev1 = Some(b2);
+    };
+    for (idx, part) in parts.iter().enumerate() {
+        if idx > 0 {
+            push_byte(b' ', scratch);
+        }
+        for &b in part.as_bytes() {
+            push_byte(b, scratch);
         }
     }
-    if dot <= 0.0 {
+    if scratch.is_empty() {
         return 0.0;
     }
-    let na: f64 = a.values().map(|v| v * v).sum::<f64>().sqrt();
-    let nb: f64 = b.values().map(|v| v * v).sum::<f64>().sqrt();
-    if na == 0.0 || nb == 0.0 {
+    let mut dot = 0.0_f64;
+    let mut doc_sq = 0.0_f64;
+    for (&k, &cnt) in scratch.iter() {
+        let c = cnt as f64;
+        doc_sq += c * c;
+        if let Some(&qv) = q_trigrams.get(&k) {
+            dot += qv * c;
+        }
+    }
+    if dot <= 0.0 || doc_sq <= 0.0 {
         0.0
     } else {
-        (dot / (na * nb)).clamp(0.0, 1.0)
+        (dot / (q_norm * doc_sq.sqrt())).clamp(0.0, 1.0)
     }
 }
 
-fn tokenize(text: &str) -> Vec<String> {
+pub(crate) fn tokenize(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     for ch in text.chars() {
@@ -304,56 +351,6 @@ fn expand_synonyms(stem: &str) -> Vec<String> {
     out
 }
 
-fn doc_terms(snap: &Snapshot, id: u32, stem: bool) -> Vec<String> {
-    let mut terms = Vec::new();
-    let mut push_text = |s: &str| {
-        for tok in tokenize(s) {
-            if stem {
-                terms.push(stem_token(&tok));
-            } else {
-                terms.push(tok);
-            }
-        }
-    };
-    if let Some(node) = snap.records.get(&id) {
-        push_text(&node.payload);
-        if let Some(src) = snap.graph.sources.get(&node.source) {
-            push_text(src);
-        }
-    }
-    if let Some(ctx) = snap.graph.nodes.get(&id) {
-        for lid in &ctx.labels {
-            if let Some(name) = snap.graph.labels.get(lid) {
-                push_text(name);
-            }
-            for (alias, &target_lid) in &snap.graph.aliases {
-                if target_lid == *lid {
-                    push_text(alias);
-                }
-            }
-        }
-    }
-    terms
-}
-
-fn doc_text(snap: &Snapshot, id: u32) -> String {
-    let mut parts = Vec::new();
-    if let Some(node) = snap.records.get(&id) {
-        parts.push(node.payload.as_str());
-        if let Some(src) = snap.graph.sources.get(&node.source) {
-            parts.push(src.as_str());
-        }
-    }
-    if let Some(ctx) = snap.graph.nodes.get(&id) {
-        for lid in &ctx.labels {
-            if let Some(name) = snap.graph.labels.get(lid) {
-                parts.push(name.as_str());
-            }
-        }
-    }
-    parts.join(" ")
-}
-
 #[derive(Clone, Debug)]
 struct ScoredHit {
     id: u32,
@@ -427,16 +424,11 @@ fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredH
     score_corpus_filtered(snap, query, use_semantic, None, None, &[], 0)
 }
 
-fn score_corpus_filtered(
-    snap: &Snapshot,
+pub(crate) fn query_terms_and_synonyms(
     query: &str,
     use_semantic: bool,
-    time_from: Option<u64>,
-    time_to: Option<u64>,
-    filter_labels: &[String],
-    include_graph_hops: u8,
-) -> Vec<ScoredHit> {
-    let raw_q_terms: Vec<String> = tokenize(query);
+) -> (Vec<String>, Vec<String>, String) {
+    let raw_q_terms = tokenize(query);
     let content_q_terms: Vec<String> = if use_semantic {
         let filtered: Vec<String> = raw_q_terms
             .iter()
@@ -444,20 +436,18 @@ fn score_corpus_filtered(
             .cloned()
             .collect();
         if filtered.is_empty() {
-            raw_q_terms.clone()
+            raw_q_terms
         } else {
             filtered
         }
     } else {
-        raw_q_terms.clone()
+        raw_q_terms
     };
-
     let q_set: Set<String> = if use_semantic {
         content_q_terms.iter().map(|t| stem_token(t)).collect()
     } else {
         content_q_terms.iter().cloned().collect()
     };
-
     let mut q_syn_set: Set<String> = Set::new();
     if use_semantic {
         for qt in &q_set {
@@ -468,99 +458,194 @@ fn score_corpus_filtered(
             }
         }
     }
-
     let content_query_str = content_q_terms.join(" ");
-    let q_trigrams = if use_semantic {
-        trigrams(&content_query_str)
+    (
+        q_set.into_iter().collect(),
+        q_syn_set.into_iter().collect(),
+        content_query_str,
+    )
+}
+
+fn score_corpus_filtered(
+    snap: &Snapshot,
+    query: &str,
+    use_semantic: bool,
+    time_from: Option<u64>,
+    time_to: Option<u64>,
+    filter_labels: &[String],
+    include_graph_hops: u8,
+) -> Vec<ScoredHit> {
+    let (q_terms, q_syns, content_query_str) = query_terms_and_synonyms(query, use_semantic);
+    let (q_trigrams, q_tri_norm) = if use_semantic {
+        packed_trigrams(&content_query_str)
     } else {
-        Map::new()
+        (HashMap::new(), 0.0)
     };
 
     let filter_label_ids = resolve_filter_label_ids(snap, filter_labels);
     if !filter_labels.is_empty() && filter_label_ids.is_empty() {
         return Vec::new();
     }
-
-    let mut doc_term_lists: Map<u32, Vec<String>> = Map::new();
-    let mut df: Map<String, usize> = Map::new();
-    let mut total_len: usize = 0;
-
-    for &id in snap.records.keys() {
-        if !node_matches_filters(snap, id, time_from, time_to, &filter_label_ids) {
-            continue;
-        }
-        let terms = doc_terms(snap, id, use_semantic);
-        total_len += terms.len();
-        let unique: Set<String> = terms.iter().cloned().collect();
-        for t in unique {
-            if q_set.contains(&t) || q_syn_set.contains(&t) {
-                *df.entry(t).or_insert(0) += 1;
-            }
-        }
-        doc_term_lists.insert(id, terms);
-    }
-
-    let n_docs = doc_term_lists.len() as f64;
-    if n_docs == 0.0 || (q_set.is_empty() && q_trigrams.is_empty()) {
+    if q_terms.is_empty() && q_trigrams.is_empty() {
         return Vec::new();
     }
 
-    let avgdl = (total_len as f64 / n_docs).max(1.0);
+    // Build compact query-term lookup table (direct terms at 0..n_direct, synonyms at n_direct..total_q).
+    let n_direct = q_terms.len();
+    let total_q = n_direct + q_syns.len();
+    let mut q_index: HashMap<&str, usize> = HashMap::with_capacity(total_q);
+    for (i, t) in q_terms.iter().enumerate() {
+        q_index.insert(t.as_str(), i);
+    }
+    for (i, s) in q_syns.iter().enumerate() {
+        q_index.insert(s.as_str(), n_direct + i);
+    }
+
+    // Precompute label_id -> aliases reverse map ONCE instead of O(aliases) per doc!
+    let mut label_aliases: HashMap<u32, Vec<&str>> = HashMap::new();
+    for (alias, &lid) in &snap.graph.aliases {
+        label_aliases.entry(lid).or_default().push(alias.as_str());
+    }
+
+    // Pass 1 (streaming, zero per-doc Vec<String> storage): count df, avgdl, and retain ONLY candidates!
+    struct Candidate {
+        id: u32,
+        dl: f64,
+        tfs: Vec<(usize, u32)>,
+        sem: f64,
+    }
+    let mut df = vec![0usize; total_q];
+    let mut tf_scratch = vec![0u32; total_q];
+    let mut touched_slots: Vec<usize> = Vec::with_capacity(16);
+    let mut tri_scratch: HashMap<u32, u32> = HashMap::with_capacity(256);
+    let mut text_parts: Vec<&str> = Vec::with_capacity(8);
+    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut n_docs: usize = 0;
+    let mut total_len: usize = 0;
+
+    let scan_str = |s: &str, dl: &mut usize, tf_scratch: &mut [u32], touched: &mut Vec<usize>| {
+        let mut cur = String::new();
+        for ch in s.chars() {
+            if ch.is_alphanumeric() {
+                cur.push(ch.to_ascii_lowercase());
+            } else if !cur.is_empty() {
+                *dl += 1;
+                let key = if use_semantic {
+                    stem_token(&cur)
+                } else {
+                    std::mem::take(&mut cur)
+                };
+                if let Some(&slot) = q_index.get(key.as_str()) {
+                    if tf_scratch[slot] == 0 {
+                        touched.push(slot);
+                    }
+                    tf_scratch[slot] += 1;
+                }
+                cur.clear();
+            }
+        }
+        if !cur.is_empty() {
+            *dl += 1;
+            let key = if use_semantic { stem_token(&cur) } else { cur };
+            if let Some(&slot) = q_index.get(key.as_str()) {
+                if tf_scratch[slot] == 0 {
+                    touched.push(slot);
+                }
+                tf_scratch[slot] += 1;
+            }
+        }
+    };
+
+    for (&id, node) in &snap.records {
+        if !node_matches_filters(snap, id, time_from, time_to, &filter_label_ids) {
+            continue;
+        }
+        n_docs += 1;
+        let mut dl = 0usize;
+        touched_slots.clear();
+        text_parts.clear();
+
+        text_parts.push(node.payload.as_str());
+        scan_str(&node.payload, &mut dl, &mut tf_scratch, &mut touched_slots);
+        if let Some(src) = snap.graph.sources.get(&node.source) {
+            text_parts.push(src.as_str());
+            scan_str(src, &mut dl, &mut tf_scratch, &mut touched_slots);
+        }
+        if let Some(ctx) = snap.graph.nodes.get(&id) {
+            for lid in &ctx.labels {
+                if let Some(name) = snap.graph.labels.get(lid) {
+                    text_parts.push(name.as_str());
+                    scan_str(name, &mut dl, &mut tf_scratch, &mut touched_slots);
+                }
+                if let Some(aliases) = label_aliases.get(lid) {
+                    for alias in aliases {
+                        scan_str(alias, &mut dl, &mut tf_scratch, &mut touched_slots);
+                    }
+                }
+            }
+        }
+        total_len += dl;
+
+        let sem = if use_semantic {
+            packed_trigram_cosine(&q_trigrams, q_tri_norm, &text_parts, &mut tri_scratch)
+        } else {
+            0.0
+        };
+
+        if !touched_slots.is_empty() || (use_semantic && sem >= 0.14) {
+            let mut tfs = Vec::with_capacity(touched_slots.len());
+            for &slot in &touched_slots {
+                df[slot] += 1;
+                tfs.push((slot, tf_scratch[slot]));
+                tf_scratch[slot] = 0;
+            }
+            candidates.push(Candidate {
+                id,
+                dl: dl as f64,
+                tfs,
+                sem,
+            });
+        }
+    }
+
+    if n_docs == 0 {
+        return Vec::new();
+    }
+    let n_docs_f = n_docs as f64;
+    let avgdl = (total_len as f64 / n_docs_f).max(1.0);
     let k1 = 1.2_f64;
     let b = 0.75_f64;
 
-    let mut raw_hits: Vec<ScoredHit> = Vec::new();
+    let mut raw_hits: Vec<ScoredHit> = Vec::with_capacity(candidates.len());
     let mut max_bm25 = 0.0_f64;
 
-    for (&id, terms) in &doc_term_lists {
-        let dl = terms.len() as f64;
-        let mut tf_map: Map<&str, usize> = Map::new();
-        for t in terms {
-            *tf_map.entry(t.as_str()).or_insert(0) += 1;
-        }
-
+    for cand in candidates {
         let mut bm25 = 0.0_f64;
-        let mut matched = Vec::new();
-        for qt in &q_set {
-            if let Some(&tf) = tf_map.get(qt.as_str()) {
-                let df_t = *df.get(qt).unwrap_or(&0) as f64;
-                let idf = ((n_docs - df_t + 0.5) / (df_t + 0.5) + 1.0).ln();
-                let tf_f = tf as f64;
-                bm25 += idf * (tf_f * (k1 + 1.0)) / (tf_f + k1 * (1.0 - b + b * (dl / avgdl)));
-                matched.push(qt.clone());
-            }
-        }
-        if use_semantic {
-            for syn in &q_syn_set {
-                if let Some(&tf) = tf_map.get(syn.as_str()) {
-                    let df_t = *df.get(syn).unwrap_or(&0) as f64;
-                    let idf = ((n_docs - df_t + 0.5) / (df_t + 0.5) + 1.0).ln();
-                    let tf_f = tf as f64;
-                    bm25 += 0.65 * idf * (tf_f * (k1 + 1.0))
-                        / (tf_f + k1 * (1.0 - b + b * (dl / avgdl)));
-                    matched.push(format!("~{syn}"));
-                }
+        let mut matched = Vec::with_capacity(cand.tfs.len());
+        for (slot, tf) in cand.tfs {
+            let df_t = df[slot] as f64;
+            let idf = ((n_docs_f - df_t + 0.5) / (df_t + 0.5) + 1.0).ln();
+            let tf_f = tf as f64;
+            let weight = if slot < n_direct { 1.0 } else { 0.65 };
+            bm25 += weight * idf * (tf_f * (k1 + 1.0))
+                / (tf_f + k1 * (1.0 - b + b * (cand.dl / avgdl)));
+            if slot < n_direct {
+                matched.push(q_terms[slot].clone());
+            } else {
+                matched.push(format!("~{}", q_syns[slot - n_direct]));
             }
         }
         if bm25 > max_bm25 {
             max_bm25 = bm25;
         }
-
-        let sem = if use_semantic {
-            let text = doc_text(snap, id);
-            cosine_similarity(&q_trigrams, &trigrams(&text))
-        } else {
-            0.0
-        };
-
-        if bm25 > 0.0 || (use_semantic && sem >= 0.14) {
+        if bm25 > 0.0 || (use_semantic && cand.sem >= 0.14) {
             raw_hits.push(ScoredHit {
-                id,
+                id: cand.id,
                 score: 0.0,
                 lexical_score: bm25,
-                semantic_score: sem,
+                semantic_score: cand.sem,
                 matched_terms: matched,
-                graph_path: vec![id],
+                graph_path: vec![cand.id],
                 matched_via_graph: false,
             });
         }
@@ -665,7 +750,6 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         );
     }
     let commit = revision(&req.revision)?;
-    let snap = Snapshot::load(&commit)?;
     let use_semantic = req.mode != SemanticMode::Lexical;
     let offline_fallback = req.mode == SemanticMode::RemoteByok;
 
@@ -686,7 +770,42 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
             .unwrap_or_else(|| "offline-fallback-v1".to_string()),
     };
     let cache_key = format!("{commit}:{provider}:{model_version}");
+    let limit = req.limit.max(1);
 
+    // Fast path (#99): when a SHA-256-verified revision-bound `rank.bin` inverted index exists
+    // under `<git-common-dir>/memoria/index/<tree>/`, score BM25 directly over matching posting
+    // lists and read only top candidate blobs from Git (falling back transparently on any miss).
+    if let Ok(Some((total_candidates, items))) = crate::archive::try_indexed_rank(
+        &commit,
+        &req.query,
+        use_semantic,
+        req.time_from,
+        req.time_to,
+        &req.labels,
+        req.include_graph_hops,
+        limit,
+    ) {
+        return Ok(json!({
+            "version": VERSION,
+            "revision": commit,
+            "query": req.query,
+            "mode": req.mode,
+            "provider": provider,
+            "model_version": model_version,
+            "cache_key": cache_key,
+            "offline_fallback": offline_fallback,
+            "vector_db_required": false,
+            "index_used": true,
+            "time_from": req.time_from,
+            "time_to": req.time_to,
+            "labels": req.labels,
+            "include_graph_hops": req.include_graph_hops,
+            "total_candidates": total_candidates,
+            "hits": items,
+        }));
+    }
+
+    let snap = Snapshot::load(&commit)?;
     let hits = score_corpus_filtered(
         &snap,
         &req.query,
@@ -697,7 +816,6 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         req.include_graph_hops,
     );
     let total_candidates = hits.len();
-    let limit = req.limit.max(1);
     let items: Vec<Value> = hits
         .into_iter()
         .take(limit)
@@ -850,8 +968,7 @@ pub fn evaluate_evidence_freshness(input: &EvidenceFreshnessInput) -> Value {
     })
 }
 
-fn parse_node_timestamp(snap: &Snapshot, time_id: u32) -> Option<u64> {
-    let raw = snap.graph.times.get(&time_id)?;
+pub(crate) fn parse_timestamp_str(raw: &str) -> Option<u64> {
     if let Ok(ts) = raw.parse::<u64>() {
         return Some(ts);
     }
@@ -867,6 +984,10 @@ fn parse_node_timestamp(snap: &Snapshot, time_id: u32) -> Option<u64> {
         }
     }
     None
+}
+
+fn parse_node_timestamp(snap: &Snapshot, time_id: u32) -> Option<u64> {
+    parse_timestamp_str(snap.graph.times.get(&time_id)?)
 }
 
 fn classify_freshness(age_secs: Option<u64>, stale_after_secs: u64) -> (&'static str, bool) {

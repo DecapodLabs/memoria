@@ -145,27 +145,26 @@ pub(crate) fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
         .map_err(|e| e.to_string())?;
     let mut stdin = child.stdin.take().unwrap();
     let (sent, out) = if input.len() <= 32 * 1024 {
-        let sent = stdin.write_all(input);
+        let s = stdin.write_all(input);
         drop(stdin);
-        let out = child.wait_with_output().map_err(|e| e.to_string())?;
-        (sent, out)
+        let o = child.wait_with_output().map_err(|e| e.to_string());
+        (s, o)
     } else {
-        std::thread::scope(|s| {
-            let writer = s.spawn(move || {
+        std::thread::scope(|scope| {
+            let writer = scope.spawn(move || {
                 let res = stdin.write_all(input);
                 drop(stdin);
                 res
             });
             let out = child.wait_with_output().map_err(|e| e.to_string());
-            let sent = writer.join().unwrap_or_else(|_| {
-                Err(std::io::Error::new(
-                    std::io::ErrorKind::BrokenPipe,
-                    "stdin writer panicked",
-                ))
-            });
-            out.map(|o| (sent, o))
-        })?
+            let sent = writer
+                .join()
+                .map_err(|_| std::io::Error::other("git stdin writer thread panicked"))
+                .and_then(|r| r);
+            (sent, out)
+        })
     };
+    let out = out?;
     if !out.status.success() || sent.is_err() {
         return Err(format!("git {} failed", args[0]));
     }
@@ -1239,7 +1238,7 @@ pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
         "commands": ["discover", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
-            "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "config", "config --redacted", "migrate-config",
+            "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "check-ci-diff BASE CANDIDATE", "config", "config --redacted", "migrate-config",
             "retention-preview REV [UNIX_SECONDS]", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
             "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",

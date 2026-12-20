@@ -590,7 +590,22 @@ pub fn build_index(rev: &str, partition_window_secs: u64) -> Result<Value> {
     let graph: Graph = serde_json::from_slice(graph_bytes).map_err(|_| "invalid graph")?;
     let graph_sha256 = sha256_hex(graph_bytes);
 
+    let mut label_aliases: std::collections::HashMap<u32, Vec<&str>> =
+        std::collections::HashMap::new();
+    for (alias, &lid) in &graph.aliases {
+        label_aliases.entry(lid).or_default().push(alias.as_str());
+    }
+
     let mut buckets: Map<u64, (u64, u64, IndexPartition)> = Map::new();
+    let mut rank_docs: Vec<(u32, u16, u16, i64, u8, [u8; 20])> =
+        Vec::with_capacity(ordered_ids.len());
+    let mut rank_stem_postings: Map<String, Vec<(u32, u16)>> = Map::new();
+    let mut rank_lex_postings: Map<String, Vec<(u32, u16)>> = Map::new();
+    let mut total_dl_lex: u64 = 0;
+    let mut total_dl_stem: u64 = 0;
+    let mut tf_lex: std::collections::HashMap<String, u16> = std::collections::HashMap::new();
+    let mut tf_stem: std::collections::HashMap<String, u16> = std::collections::HashMap::new();
+
     for (&id, bytes) in ordered_ids.iter().zip(blobs.iter().skip(1)) {
         let node = Datagram::decode(bytes, &graph).map_err(|e| format!("{e:?}"))?;
         let blob_oid = node_blobs[&id].clone();
@@ -608,6 +623,63 @@ pub fn build_index(rev: &str, partition_window_secs: u64) -> Result<Value> {
             for &lbl in &ctx.labels {
                 entry.2.labels.entry(lbl).or_default().push(id);
             }
+        }
+        if let Some(raw_oid) = decode_hex_oid20(&blob_oid) {
+            let doc_idx = rank_docs.len() as u32;
+            let redacted = u8::from(node.payload == "[REDACTED]");
+            let time_unix = graph
+                .times
+                .get(&node.time)
+                .and_then(|s| crate::retrieval::parse_timestamp_str(s))
+                .map(|t| t as i64)
+                .unwrap_or(-1);
+            let mut dl_lex = 0u32;
+            let mut dl_stem = 0u32;
+            if redacted == 0 {
+                tf_lex.clear();
+                tf_stem.clear();
+                let mut feed_clean = |s: &str| {
+                    for tok in crate::retrieval::tokenize(s) {
+                        dl_lex += 1;
+                        dl_stem += 1;
+                        let stemmed = crate::retrieval::stem_token(&tok);
+                        *tf_lex.entry(tok).or_insert(0) += 1;
+                        *tf_stem.entry(stemmed).or_insert(0) += 1;
+                    }
+                };
+                feed_clean(&node.payload);
+                if let Some(src) = graph.sources.get(&node.source) {
+                    feed_clean(src);
+                }
+                if let Some(ctx) = graph.nodes.get(&id) {
+                    for lid in &ctx.labels {
+                        if let Some(name) = graph.labels.get(lid) {
+                            feed_clean(name);
+                        }
+                        if let Some(aliases) = label_aliases.get(lid) {
+                            for alias in aliases {
+                                feed_clean(alias);
+                            }
+                        }
+                    }
+                }
+                for (t, c) in tf_lex.drain() {
+                    rank_lex_postings.entry(t).or_default().push((doc_idx, c));
+                }
+                for (t, c) in tf_stem.drain() {
+                    rank_stem_postings.entry(t).or_default().push((doc_idx, c));
+                }
+                total_dl_lex += dl_lex as u64;
+                total_dl_stem += dl_stem as u64;
+            }
+            rank_docs.push((
+                id,
+                dl_lex.min(u16::MAX as u32) as u16,
+                dl_stem.min(u16::MAX as u32) as u16,
+                time_unix,
+                redacted,
+                raw_oid,
+            ));
         }
         entry.2.nodes.insert(
             id,
@@ -643,6 +715,19 @@ pub fn build_index(rev: &str, partition_window_secs: u64) -> Result<Value> {
             sha256: sha256_hex(&gz),
         });
     }
+
+    // Write compact binary revision-bound rank inverted index (`rank.bin` + `rank.sha256`).
+    let rank_bytes = encode_rank_bin(
+        &rank_docs,
+        total_dl_lex,
+        total_dl_stem,
+        &rank_stem_postings,
+        &rank_lex_postings,
+    );
+    let rank_sha = sha256_hex(&rank_bytes);
+    atomic_write(&idx_dir.join("rank.bin"), &rank_bytes)?;
+    atomic_write(&idx_dir.join("rank.sha256"), rank_sha.as_bytes())?;
+    total_index_bytes += rank_bytes.len() + rank_sha.len();
 
     let manifest = IndexManifest {
         version: INDEX_SCHEMA_VERSION,
@@ -972,4 +1057,557 @@ pub fn search_with_stats(
 pub fn verify_canonical_parity(commit: &str) -> Result<usize> {
     let snap = Snapshot::load(commit)?;
     Ok(snap.records.len())
+}
+
+const RANK_BIN_MAGIC: &[u8; 8] = b"MEMR0001";
+const RANK_DOC_ROW_BYTES: usize = 37;
+const RANK_DIR_ROW_BYTES: usize = 14;
+
+fn decode_hex_oid20(hex: &str) -> Option<[u8; 20]> {
+    if hex.len() != 40 {
+        return None;
+    }
+    let mut out = [0u8; 20];
+    let b = hex.as_bytes();
+    for i in 0..20 {
+        let hi = (b[i * 2] as char).to_digit(16)?;
+        let lo = (b[i * 2 + 1] as char).to_digit(16)?;
+        out[i] = ((hi << 4) | lo) as u8;
+    }
+    Some(out)
+}
+
+fn encode_hex_oid20(raw: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(40);
+    for &byte in raw {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn write_inverted_section(out: &mut Vec<u8>, postings: &Map<String, Vec<(u32, u16)>>) {
+    let mut terms_blob = Vec::new();
+    let mut post_blob = Vec::new();
+    let mut dir = Vec::with_capacity(postings.len() * RANK_DIR_ROW_BYTES);
+    for (term, list) in postings {
+        let tbytes = term.as_bytes();
+        if tbytes.len() > u16::MAX as usize {
+            continue;
+        }
+        let term_off = terms_blob.len() as u32;
+        terms_blob.extend_from_slice(tbytes);
+        let post_off = post_blob.len() as u32;
+        for &(doc_idx, tf) in list {
+            post_blob.extend_from_slice(&doc_idx.to_le_bytes());
+            post_blob.extend_from_slice(&tf.to_le_bytes());
+        }
+        dir.extend_from_slice(&term_off.to_le_bytes());
+        dir.extend_from_slice(&(tbytes.len() as u16).to_le_bytes());
+        dir.extend_from_slice(&post_off.to_le_bytes());
+        dir.extend_from_slice(&(list.len() as u32).to_le_bytes());
+    }
+    let dir_count = (dir.len() / RANK_DIR_ROW_BYTES) as u32;
+    out.extend_from_slice(&dir_count.to_le_bytes());
+    out.extend_from_slice(&(terms_blob.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(post_blob.len() as u32).to_le_bytes());
+    out.extend_from_slice(&dir);
+    out.extend_from_slice(&terms_blob);
+    out.extend_from_slice(&post_blob);
+}
+
+fn encode_rank_bin(
+    docs: &[(u32, u16, u16, i64, u8, [u8; 20])],
+    total_dl_lex: u64,
+    total_dl_stem: u64,
+    stem_postings: &Map<String, Vec<(u32, u16)>>,
+    lex_postings: &Map<String, Vec<(u32, u16)>>,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(28 + docs.len() * RANK_DOC_ROW_BYTES + 4096);
+    out.extend_from_slice(RANK_BIN_MAGIC);
+    out.extend_from_slice(&(docs.len() as u32).to_le_bytes());
+    out.extend_from_slice(&total_dl_lex.to_le_bytes());
+    out.extend_from_slice(&total_dl_stem.to_le_bytes());
+    for &(id, dl_lex, dl_stem, time_unix, redacted, oid20) in docs {
+        out.extend_from_slice(&id.to_le_bytes());
+        out.extend_from_slice(&dl_lex.to_le_bytes());
+        out.extend_from_slice(&dl_stem.to_le_bytes());
+        out.extend_from_slice(&time_unix.to_le_bytes());
+        out.push(redacted);
+        out.extend_from_slice(&oid20);
+    }
+    write_inverted_section(&mut out, stem_postings);
+    write_inverted_section(&mut out, lex_postings);
+    out
+}
+
+fn parse_inverted_section(buf: &[u8], off: usize) -> Option<(&[u8], &[u8], &[u8], usize)> {
+    if off + 12 > buf.len() {
+        return None;
+    }
+    let dir_count = u32::from_le_bytes(buf[off..off + 4].try_into().ok()?) as usize;
+    let terms_len = u32::from_le_bytes(buf[off + 4..off + 8].try_into().ok()?) as usize;
+    let post_len = u32::from_le_bytes(buf[off + 8..off + 12].try_into().ok()?) as usize;
+    let dir_start = off + 12;
+    let dir_end = dir_start.checked_add(dir_count.checked_mul(RANK_DIR_ROW_BYTES)?)?;
+    let terms_end = dir_end.checked_add(terms_len)?;
+    let post_end = terms_end.checked_add(post_len)?;
+    if post_end > buf.len() {
+        return None;
+    }
+    Some((
+        &buf[dir_start..dir_end],
+        &buf[dir_end..terms_end],
+        &buf[terms_end..post_end],
+        post_end,
+    ))
+}
+
+fn lookup_postings<'a>(
+    dir: &[u8],
+    terms: &[u8],
+    postings: &'a [u8],
+    needle: &[u8],
+) -> Option<&'a [u8]> {
+    let count = dir.len() / RANK_DIR_ROW_BYTES;
+    let mut lo = 0usize;
+    let mut hi = count;
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let row = &dir[mid * RANK_DIR_ROW_BYTES..(mid + 1) * RANK_DIR_ROW_BYTES];
+        let t_off = u32::from_le_bytes(row[0..4].try_into().ok()?) as usize;
+        let t_len = u16::from_le_bytes(row[4..6].try_into().ok()?) as usize;
+        let cand = terms.get(t_off..t_off + t_len)?;
+        match cand.cmp(needle) {
+            std::cmp::Ordering::Equal => {
+                let p_off = u32::from_le_bytes(row[6..10].try_into().ok()?) as usize;
+                let p_cnt = u32::from_le_bytes(row[10..14].try_into().ok()?) as usize;
+                return postings.get(p_off..p_off + p_cnt * 6);
+            }
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+        }
+    }
+    None
+}
+
+/// Selective indexed BM25 + hybrid trigram + bounded graph-hop ranking using `rank.bin`.
+/// Returns `Ok(None)` whenever `rank.bin` is missing, stale, or corrupt (triggering canonical fallback).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn try_indexed_rank(
+    commit: &str,
+    query: &str,
+    use_semantic: bool,
+    time_from: Option<u64>,
+    time_to: Option<u64>,
+    filter_labels: &[String],
+    include_graph_hops: u8,
+    limit: usize,
+) -> Result<Option<(usize, Vec<Value>)>> {
+    let Some(tree_oid) = note_tree_oid(commit)? else {
+        return Ok(None);
+    };
+    let dir = memoria_derived_dir()?;
+    let idx_dir = dir.join("index").join(&tree_oid);
+    let rank_bytes = match fs::read(idx_dir.join("rank.bin")) {
+        Ok(b) => b,
+        Err(_) => return Ok(None),
+    };
+    let expected_sha = match fs::read_to_string(idx_dir.join("rank.sha256")) {
+        Ok(s) => s.trim().to_owned(),
+        Err(_) => return Ok(None),
+    };
+    if sha256_hex(&rank_bytes) != expected_sha || rank_bytes.len() < 28 {
+        return Ok(None);
+    }
+    if &rank_bytes[0..8] != RANK_BIN_MAGIC {
+        return Ok(None);
+    }
+    let manifest_bytes = match fs::read(idx_dir.join("manifest.json")) {
+        Ok(b) => b,
+        Err(_) => return Ok(None),
+    };
+    let manifest: IndexManifest = match serde_json::from_slice::<IndexManifest>(&manifest_bytes) {
+        Ok(m) if m.version == INDEX_SCHEMA_VERSION && m.note_data_tree == tree_oid => m,
+        _ => return Ok(None),
+    };
+
+    // Load ONLY `note-data/graph` (1 Git object, skipping `ls-tree` on 50k+ entries!).
+    let graph_bytes = match git(
+        &["cat-file", "blob", &format!("{commit}:note-data/graph")],
+        &[],
+    ) {
+        Ok(b) => b,
+        Err(_) => return Ok(None),
+    };
+    if sha256_hex(&graph_bytes) != manifest.graph_sha256 {
+        return Ok(None);
+    }
+    let graph: Graph = match serde_json::from_slice(&graph_bytes) {
+        Ok(g) => g,
+        Err(_) => return Ok(None),
+    };
+
+    let n_docs = u32::from_le_bytes(rank_bytes[8..12].try_into().unwrap()) as usize;
+    let total_dl_lex = u64::from_le_bytes(rank_bytes[12..20].try_into().unwrap());
+    let total_dl_stem = u64::from_le_bytes(rank_bytes[20..28].try_into().unwrap());
+    let doc_table_start = 28usize;
+    let Some(doc_table_end) =
+        doc_table_start.checked_add(n_docs.checked_mul(RANK_DOC_ROW_BYTES).unwrap_or(usize::MAX))
+    else {
+        return Ok(None);
+    };
+    if doc_table_end > rank_bytes.len() {
+        return Ok(None);
+    }
+    let doc_table = &rank_bytes[doc_table_start..doc_table_end];
+    let Some((stem_dir, stem_terms, stem_post, lex_off)) =
+        parse_inverted_section(&rank_bytes, doc_table_end)
+    else {
+        return Ok(None);
+    };
+    let Some((lex_dir, lex_terms, lex_post, _)) = parse_inverted_section(&rank_bytes, lex_off)
+    else {
+        return Ok(None);
+    };
+
+    let mut filter_label_ids: Set<u32> = Set::new();
+    for raw in filter_labels {
+        let low = raw.trim().to_ascii_lowercase();
+        if low.is_empty() {
+            continue;
+        }
+        if let Some(&lid) = graph.aliases.get(&low) {
+            filter_label_ids.insert(lid);
+        }
+        for (&lid, name) in &graph.labels {
+            if name.to_ascii_lowercase() == low {
+                filter_label_ids.insert(lid);
+            }
+        }
+    }
+    if !filter_labels.is_empty() && filter_label_ids.is_empty() {
+        return Ok(Some((0, Vec::new())));
+    }
+
+    let (q_terms, q_syns, content_query_str) =
+        crate::retrieval::query_terms_and_synonyms(query, use_semantic);
+    if q_terms.is_empty() && q_syns.is_empty() {
+        return Ok(Some((0, Vec::new())));
+    }
+
+    let (dir_sec, terms_sec, post_sec, total_dl) = if use_semantic {
+        (stem_dir, stem_terms, stem_post, total_dl_stem)
+    } else {
+        (lex_dir, lex_terms, lex_post, total_dl_lex)
+    };
+
+    let doc_row = |idx: usize| -> (u32, u16, i64, u8, &[u8]) {
+        let r = &doc_table[idx * RANK_DOC_ROW_BYTES..(idx + 1) * RANK_DOC_ROW_BYTES];
+        let id = u32::from_le_bytes(r[0..4].try_into().unwrap());
+        let dl = if use_semantic {
+            u16::from_le_bytes(r[6..8].try_into().unwrap())
+        } else {
+            u16::from_le_bytes(r[4..6].try_into().unwrap())
+        };
+        let ts = i64::from_le_bytes(r[8..16].try_into().unwrap());
+        let red = r[16];
+        let oid = &r[17..37];
+        (id, dl, ts, red, oid)
+    };
+
+    let doc_eligible = |idx: usize| -> bool {
+        let (id, _, ts, red, _) = doc_row(idx);
+        if red != 0 {
+            return false;
+        }
+        if time_from.is_some() || time_to.is_some() {
+            if ts < 0 {
+                return false;
+            }
+            let t = ts as u64;
+            if let Some(f) = time_from {
+                if t < f {
+                    return false;
+                }
+            }
+            if let Some(to) = time_to {
+                if t > to {
+                    return false;
+                }
+            }
+        }
+        if !filter_label_ids.is_empty() {
+            let Some(ctx) = graph.nodes.get(&id) else {
+                return false;
+            };
+            if ctx.labels.is_disjoint(&filter_label_ids) {
+                return false;
+            }
+        }
+        true
+    };
+
+    // Accumulate exact BM25 across ONLY the postings of query terms + synonyms!
+    let n_docs_f = (n_docs.max(1)) as f64;
+    let avgdl = (total_dl as f64 / n_docs_f).max(1.0);
+    let k1 = 1.2_f64;
+    let b = 0.75_f64;
+
+    let mut scores: std::collections::HashMap<usize, (f64, Vec<String>)> =
+        std::collections::HashMap::new();
+    let mut score_term = |term: &str, weight: f64, label: String| {
+        let Some(post) = lookup_postings(dir_sec, terms_sec, post_sec, term.as_bytes()) else {
+            return;
+        };
+        let raw_count = post.len() / 6;
+        let df_t = raw_count as f64;
+        let idf = ((n_docs_f - df_t + 0.5) / (df_t + 0.5) + 1.0).ln().max(0.0);
+        for chunk in post.chunks_exact(6) {
+            let doc_idx = u32::from_le_bytes(chunk[0..4].try_into().unwrap()) as usize;
+            let tf = u16::from_le_bytes(chunk[4..6].try_into().unwrap()) as f64;
+            if doc_idx >= n_docs || !doc_eligible(doc_idx) {
+                continue;
+            }
+            let (_, dl_u16, _, _, _) = doc_row(doc_idx);
+            let dl = (dl_u16.max(1)) as f64;
+            let contrib =
+                weight * idf * (tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + b * (dl / avgdl)));
+            let entry = scores.entry(doc_idx).or_insert_with(|| (0.0, Vec::new()));
+            entry.0 += contrib;
+            entry.1.push(label.clone());
+        }
+    };
+
+    for qt in &q_terms {
+        score_term(qt, 1.0, qt.clone());
+    }
+    if use_semantic {
+        for syn in &q_syns {
+            score_term(syn, 0.65, format!("~{syn}"));
+        }
+    }
+
+    if scores.is_empty() {
+        // On small corpora (<= 2000), fall back to full trigram scan so zero-token-overlap
+        // fuzzy queries retain exact parity with Snapshot::load.
+        if use_semantic && n_docs <= 2000 {
+            return Ok(None);
+        }
+        return Ok(Some((0, Vec::new())));
+    }
+
+    let total_candidates = scores.len();
+    let max_bm25 = scores.values().map(|(s, _)| *s).fold(0.0_f64, f64::max);
+
+    // Take top candidate pool for selective blob fetch + trigram hybrid reranking + graph hops!
+    let mut pool: Vec<(usize, u32, f64, Vec<String>)> = scores
+        .into_iter()
+        .map(|(doc_idx, (bm25, matched))| {
+            let (id, _, _, _, _) = doc_row(doc_idx);
+            (doc_idx, id, bm25, matched)
+        })
+        .collect();
+    pool.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
+    let rerank_cap = (limit * 8).max(64);
+    pool.truncate(rerank_cap);
+
+    // Map node_id -> doc_idx ONLY if graph hops are requested (fast linear build for small hop sets).
+    let mut id_to_idx: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
+    let hops = include_graph_hops.min(2);
+    let mut hop_hits: Map<u32, (f64, Vec<u32>)> = Map::new();
+    if hops > 0 {
+        for idx in 0..n_docs {
+            let (id, _, _, _, _) = doc_row(idx);
+            id_to_idx.insert(id, idx);
+        }
+        let mut adj: Map<u32, Set<u32>> = Map::new();
+        for (&id, ctx) in &graph.nodes {
+            for e in &ctx.edges {
+                if id_to_idx.contains_key(&e.target) {
+                    adj.entry(id).or_default().insert(e.target);
+                    adj.entry(e.target).or_default().insert(id);
+                }
+            }
+        }
+        let mut frontier: Vec<(u32, f64, Vec<u32>)> = pool
+            .iter()
+            .take(limit.max(16))
+            .map(|(_, id, bm25, _)| {
+                let norm = if max_bm25 > 0.0 { bm25 / max_bm25 } else { 0.0 };
+                (*id, norm, vec![*id])
+            })
+            .collect();
+        for _ in 0..hops {
+            let mut next = Vec::new();
+            for (src_id, src_score, path) in frontier {
+                let prop = src_score * 0.60;
+                if prop < 0.12 {
+                    continue;
+                }
+                if let Some(nbrs) = adj.get(&src_id) {
+                    for &nbr in nbrs {
+                        if path.contains(&nbr) {
+                            continue;
+                        }
+                        if let Some(&n_idx) = id_to_idx.get(&nbr) {
+                            if !doc_eligible(n_idx) {
+                                continue;
+                            }
+                            let mut np = path.clone();
+                            np.push(nbr);
+                            let better = hop_hits.get(&nbr).is_none_or(|(old, _)| prop > *old);
+                            if better {
+                                hop_hits.insert(nbr, (prop, np.clone()));
+                                next.push((nbr, prop, np));
+                            }
+                        }
+                    }
+                }
+            }
+            frontier = next;
+        }
+    }
+
+    // Collect exact blob OIDs for ONLY the candidate pool + hop neighbors (typically <= 64 blobs!).
+    let mut fetch_ids: Vec<(u32, usize)> = pool.iter().map(|&(idx, id, _, _)| (id, idx)).collect();
+    let mut seen_ids: Set<u32> = fetch_ids.iter().map(|&(id, _)| id).collect();
+    for &nbr in hop_hits.keys() {
+        if seen_ids.insert(nbr) {
+            if let Some(&idx) = id_to_idx.get(&nbr) {
+                fetch_ids.push((nbr, idx));
+            }
+        }
+    }
+    let blob_oids: Vec<String> = fetch_ids
+        .iter()
+        .map(|&(_, idx)| {
+            let (_, _, _, _, oid20) = doc_row(idx);
+            encode_hex_oid20(oid20)
+        })
+        .collect();
+    let raw_blobs = cat_file_batch(&blob_oids)?;
+    let mut decoded: std::collections::HashMap<u32, Datagram> =
+        std::collections::HashMap::with_capacity(fetch_ids.len());
+    for ((id, _), raw) in fetch_ids.iter().zip(raw_blobs.iter()) {
+        let dg = match Datagram::decode(raw, &graph) {
+            Ok(d) => d,
+            Err(_) => return Ok(None),
+        };
+        decoded.insert(*id, dg);
+    }
+
+    let (q_tri, q_tri_norm) = if use_semantic {
+        crate::retrieval::packed_trigrams(&content_query_str)
+    } else {
+        (std::collections::HashMap::new(), 0.0)
+    };
+    let mut tri_scratch: std::collections::HashMap<u32, u32> =
+        std::collections::HashMap::with_capacity(256);
+
+    struct FinalHit {
+        id: u32,
+        score: f64,
+        lex: f64,
+        sem: f64,
+        matched: Vec<String>,
+        path: Vec<u32>,
+        via_graph: bool,
+    }
+    let mut final_map: Map<u32, FinalHit> = Map::new();
+    for (_, id, bm25, matched) in pool {
+        let Some(node) = decoded.get(&id) else {
+            continue;
+        };
+        let lex_norm = if max_bm25 > 0.0 { bm25 / max_bm25 } else { 0.0 };
+        let sem = if use_semantic {
+            let mut parts: Vec<&str> = Vec::with_capacity(8);
+            parts.push(node.payload.as_str());
+            if let Some(src) = graph.sources.get(&node.source) {
+                parts.push(src.as_str());
+            }
+            if let Some(ctx) = graph.nodes.get(&id) {
+                for lid in &ctx.labels {
+                    if let Some(name) = graph.labels.get(lid) {
+                        parts.push(name.as_str());
+                    }
+                }
+            }
+            crate::retrieval::packed_trigram_cosine(&q_tri, q_tri_norm, &parts, &mut tri_scratch)
+        } else {
+            0.0
+        };
+        let score = if use_semantic {
+            (0.70 * lex_norm + 0.30 * sem).clamp(0.0, 1.0)
+        } else {
+            lex_norm
+        };
+        final_map.insert(
+            id,
+            FinalHit {
+                id,
+                score,
+                lex: bm25,
+                sem,
+                matched,
+                path: vec![id],
+                via_graph: false,
+            },
+        );
+    }
+    for (nbr, (prop, path)) in hop_hits {
+        let improve = final_map.get(&nbr).is_none_or(|e| prop > e.score);
+        if improve {
+            final_map.insert(
+                nbr,
+                FinalHit {
+                    id: nbr,
+                    score: prop,
+                    lex: 0.0,
+                    sem: prop,
+                    matched: Vec::new(),
+                    path,
+                    via_graph: true,
+                },
+            );
+        }
+    }
+
+    let mut ranked: Vec<FinalHit> = final_map.into_values().collect();
+    ranked.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| b.lex.total_cmp(&a.lex))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+
+    let items: Vec<Value> = ranked
+        .into_iter()
+        .take(limit)
+        .filter_map(|h| {
+            let node = decoded.get(&h.id)?;
+            let ctx = graph.nodes.get(&h.id)?;
+            let labels: Vec<&str> = ctx
+                .labels
+                .iter()
+                .filter_map(|lid| graph.labels.get(lid).map(String::as_str))
+                .collect();
+            Some(json!({
+                "id": h.id,
+                "score": (h.score * 10000.0).round() / 10000.0,
+                "lexical_score": (h.lex * 10000.0).round() / 10000.0,
+                "semantic_score": (h.sem * 10000.0).round() / 10000.0,
+                "matched_terms": h.matched,
+                "matched_via_graph": h.via_graph,
+                "graph_path": h.path,
+                "payload": node.payload,
+                "source": graph.sources.get(&node.source),
+                "time": graph.times.get(&node.time),
+                "labels": labels,
+            }))
+        })
+        .collect();
+
+    Ok(Some((total_candidates, items)))
 }

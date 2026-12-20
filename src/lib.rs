@@ -15,6 +15,7 @@ pub mod mascot;
 pub mod pr_publish;
 pub mod retrieval;
 pub mod review;
+pub mod scale_store;
 pub mod store;
 pub mod sync;
 pub mod upgrade;

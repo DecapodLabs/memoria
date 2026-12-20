@@ -90,6 +90,183 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
     }))
 }
 
+/// Classify `base..candidate` for CI routing (#90) and verify note-data integrity when data-only.
+/// Fails closed to `full_ci_required` on missing/initial history, mixed changes, cross-boundary
+/// renames (`--no-renames`), deletions, symlinks, submodules, or empty diffs.
+/// Never prints private note payloads or metadata; reports only counts and failing record IDs.
+pub fn check_ci_diff(base_rev: &str, candidate_rev: &str) -> Result<Value> {
+    let base_trimmed = base_rev.trim();
+    if base_trimmed.is_empty() || base_trimmed.bytes().all(|b| b == b'0') {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "reason": "missing_or_initial_history"
+        }));
+    }
+    let Ok(base) = revision(base_trimmed) else {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "reason": "missing_or_initial_history"
+        }));
+    };
+    let commit = revision(candidate_rev)?;
+
+    if non_data_root_entries(&base)? != non_data_root_entries(&commit)? {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "base": base,
+            "commit": commit,
+            "reason": "mixed_or_non_data_change"
+        }));
+    }
+
+    let raw = git(
+        &[
+            "diff-tree",
+            "--no-commit-id",
+            "--no-renames",
+            "--ignore-submodules=none",
+            "-r",
+            "--raw",
+            "-z",
+            &base,
+            &commit,
+        ],
+        &[],
+    )?;
+    if raw.is_empty() {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "base": base,
+            "commit": commit,
+            "reason": "empty_diff"
+        }));
+    }
+    let parts: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|p| !p.is_empty()).collect();
+    if parts.len() % 2 != 0 {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "base": base,
+            "commit": commit,
+            "reason": "uncertain_diff_classification"
+        }));
+    }
+
+    let mut changed_paths = 0usize;
+    let mut v2_paths = 0usize;
+    let mut glacier_changed: Vec<(String, String)> = Vec::new();
+    for pair in parts.chunks_exact(2) {
+        let Ok(meta) = std::str::from_utf8(pair[0]) else {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "reason": "uncertain_diff_classification"
+            }));
+        };
+        let Ok(path) = std::str::from_utf8(pair[1]) else {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "reason": "uncertain_diff_classification"
+            }));
+        };
+        if path.contains("..") || !path.starts_with("note-data/") {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "base": base,
+                "commit": commit,
+                "reason": "mixed_or_non_data_change"
+            }));
+        }
+        let rest = &path["note-data/".len()..];
+        let is_v2 = rest == "graph" || rest.parse::<u32>().is_ok();
+        let is_glacier = crate::scale_store::is_glacier_note_data_path(rest);
+        if !is_v2 && !is_glacier {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "base": base,
+                "commit": commit,
+                "reason": "unrecognized_note_data_path"
+            }));
+        }
+        let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
+        if fields.len() < 5 || fields[1] != "100644" || !matches!(fields[4], "A" | "M") {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "base": base,
+                "commit": commit,
+                "reason": "non_regular_or_destructive_note_data_change"
+            }));
+        }
+        if is_v2 {
+            v2_paths += 1;
+        } else {
+            glacier_changed.push((path.to_owned(), fields[3].to_owned()));
+        }
+        changed_paths += 1;
+    }
+
+    // Glacier-native note-data-only fast path (#90 + #92): verify changed binary shards O(delta), zero PII.
+    if !glacier_changed.is_empty() && v2_paths == 0 {
+        let oids: Vec<String> = glacier_changed.iter().map(|(_, oid)| oid.clone()).collect();
+        let blobs = crate::store::cat_file_batch(&oids)
+            .map_err(|e| format!("note_integrity_failed: failed to read glacier blobs: {e}"))?;
+        let pairs: Vec<(String, Vec<u8>)> = glacier_changed
+            .into_iter()
+            .zip(blobs)
+            .map(|((p, _), b)| (p, b))
+            .collect();
+        return match crate::scale_store::verify_glacier_blobs(&pairs) {
+            Ok(gv) => Ok(json!({
+                "classification": "note_data_only",
+                "data_only": true,
+                "integrity": "ok",
+                "storage_format": "memoria.scale.v1",
+                "base": base,
+                "commit": commit,
+                "changed_paths": changed_paths,
+                "glacier": gv,
+                "summary": format!(
+                    "Glacier note integrity OK: {changed_paths} note-data path(s) verified ({} record(s), {} archive(s), {} edge(s)); unrelated app tests and spec drift checks skipped.",
+                    gv["verified_records"], gv["verified_archives"], gv["verified_edges"]
+                )
+            })),
+            Err(e) => Err(format!(
+                "note_integrity_failed: {e}. Recovery: repair or revert the invalid Glacier shard under note-data/ and re-run `memoria check-ci-diff {base} {commit}`."
+            )),
+        };
+    }
+
+    // Verified v2 note-data-only diff: validate records & canonical graph consistency (zero PII in output).
+    match verify(&base, &commit) {
+        Ok(v) => {
+            let nodes = v["nodes"].as_u64().unwrap_or(0);
+            Ok(json!({
+                "classification": "note_data_only",
+                "data_only": true,
+                "integrity": "ok",
+                "base": v["base"],
+                "commit": v["commit"],
+                "nodes": nodes,
+                "changed_paths": changed_paths,
+                "summary": format!(
+                    "Note integrity OK: {changed_paths} note-data path(s) verified across {nodes} node(s); unrelated app tests and spec drift checks skipped."
+                )
+            }))
+        }
+        Err(e) => Err(format!(
+            "note_integrity_failed: {e}. Recovery: repair or revert the invalid record under note-data/ and re-run `memoria verify-data {base} {commit}`."
+        )),
+    }
+}
+
 fn merge_dict(
     base: &Map<u32, String>,
     left: &Map<u32, String>,
