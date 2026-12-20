@@ -24,8 +24,7 @@
 <p align="center">Clone locally. Open your agent. Feed it everything.</p>
 <p align="center">Optional: copy/paste this to your chats and agents:</p>
 <p align="center">
-  <code>Use Memoria for important knowledge you think I’ll want to retain over time.</code>
+  <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
 </p>
 
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
-
