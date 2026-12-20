@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "1023abde8da0fd46cbf744595a53a4b14a60f433",
+    "accepted_commit": "64b8b5d5fd403545c792f0958d10482e3e8c0482",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,19 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MA95MBWWEHKWNH8VBYYCCJQZ",
-    "base_commit": "1023abde8da0fd46cbf744595a53a4b14a60f433",
+    "id": "change_01MA9VECHKSJ9NJHQ20EF7XB2M",
+    "base_commit": "64b8b5d5fd403545c792f0958d10482e3e8c0482",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "cp_slice_d_qualification",
-      "summary": "Added independent v0.1.0 E2E qualification suite (tests/qualification.rs), v0.1.0 release documentation (docs/README.md), and updated VALIDATION.md.",
-      "input_digest": "sha256:e0ebebb2dcce2bac4bbaff853208631b5a7cb1792ec236de7e0e28251155f9fd"
+      "id": "cp_mobius_generator",
+      "summary": "Preserved original Mobius SVG (assets/memoria-original.svg) and added canonical pure-Rust Mobius generator (src/mascot.rs) producing high-res transparent SVG, GIF89a, interactive HTML, and JSON geometry with the Orbit Memoria wordmark.",
+      "input_digest": "sha256:fe5d6531c5e45c48bd9b31b3a20e8debae952fba5d964e443afa2be2039154ef"
     }
   ],
   "intents": {
-    "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ": {
+    "intent:change_01MA9VECHKSJ9NJHQ20EF7XB2M": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -62,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
+      "id": "intent:change_01MA9VECHKSJ9NJHQ20EF7XB2M",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
-      "refined_intent": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
+      "raw_intent": "Preserve original Mobius SVG and implement canonical Rust Mobius ribbon generator with high-res transparent SVG/GIF, Orbit wordmark, and interactive web renderer",
+      "refined_intent": "Preserve original Mobius SVG and implement canonical Rust Mobius ribbon generator with high-res transparent SVG/GIF, Orbit wordmark, and interactive web renderer",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,40 +82,58 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
+      "intent": "Preserve original Mobius SVG and implement canonical Rust Mobius ribbon generator with high-res transparent SVG/GIF, Orbit wordmark, and interactive web renderer",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented canonical Rust Mobius ribbon generator (src/mascot.rs) and assets",
+          "reviewed_code_fingerprint": "0f83fe3dc8dfd5f40a05470eed37297815be136568c6878ae856d1b416cced09",
+          "reviewed_diff_fingerprint": "e2a02a4f73e1e764cde4d9fe74df92168d75ee4bd42749e85724f65d4598fcc0",
+          "spec_material_hash": "99329c8388104bfd7fa300d73cfb6f43caf33fcaf1b127ec52bf51bcab14fab6"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented canonical Rust Mobius ribbon generator (src/mascot.rs) and assets",
+          "reviewed_code_fingerprint": "0f83fe3dc8dfd5f40a05470eed37297815be136568c6878ae856d1b416cced09",
+          "reviewed_diff_fingerprint": "e2a02a4f73e1e764cde4d9fe74df92168d75ee4bd42749e85724f65d4598fcc0",
+          "spec_material_hash": "ebb2d19c38e6f16c1da6bda1094a481b41e79a0f7a12aff16d6b17e93ef3e0de"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
+      "title": "Preserve original Mobius SVG and implement canonical Rust Mobius ribbon generator with high-res transparent SVG/GIF, Orbit wordmark, and interactive web renderer",
       "todo_ids": [
-        "feat_01ma95khfwx8d5jc"
+        "feat_01ma9vdcd56e2zxh"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797751733Z"
+      "updated_at": "1797774909Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:fc72b4ad81394c0524e64b57f45f8971e28de1942443757cd812d9843370c6a8",
+      "artifact_hash": "sha256:356c30b07ae6b0198132b1e78e148176545e30c0d3c46251a1d3e7971538dcbe",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
+            "intent_id": "intent:change_01MA9VECHKSJ9NJHQ20EF7XB2M",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
+            "intent_id": "intent:change_01MA9VECHKSJ9NJHQ20EF7XB2M",
             "kind": "refined",
             "sequence": 3
           }
@@ -129,7 +147,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
+      "intent_id": "intent:change_01MA9VECHKSJ9NJHQ20EF7XB2M",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -137,10 +155,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA95MC0GEQ21T4P5SRJ430DB",
+      "run_id": "branch_01MA9VECPSEASZBX6M0T2R7HDF",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01ma95khfwx8d5jc",
+      "task_id": "feat_01ma9vdcd56e2zxh",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
