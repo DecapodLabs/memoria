@@ -38,6 +38,11 @@
       "statement": "Each required fixture maps to locked Rust tests and the template contains no obsolete runner references.",
       "falsifier": "Stale references or removed proof coverage.",
       "status": "open"
+    },
+    "rust-config": {
+      "statement": "All three required fixtures in config.toml use locked Cargo tests. The proof digests match agent.init and only proof settings change.",
+      "falsifier": "Legacy interpreter remains, required command dropped, or either digest differs.",
+      "status": "open"
     }
   },
   "checkpoints": [
@@ -45,6 +50,11 @@
       "id": "rust-proof-review",
       "summary": "Replace unrelated toolchain examples with the Rust proof obligations. Record the protected configuration admission failure separately from tested Rust behavior.",
       "input_digest": "sha256:a639dae8ea1a792a5a574b0df2ac4b0cc13281ffcfe858d03a2cb9127d015f28"
+    },
+    {
+      "id": "rust-config-review",
+      "summary": "Replace three obsolete fixture invocations with sorted locked Cargo checks. Map the Memoria workflow to local checks and bind both reviewed digests. Preserve all non-proof settings.",
+      "input_digest": "sha256:2b6f501bb154345102e45d5a5eb55dd8e1496db49b249c30751494a537a510b9"
     }
   ],
   "intents": {
@@ -130,20 +140,33 @@
     },
     "trajectory": {
       "active_boundaries": [
-        "No change to trust or authority"
+        "No change to trust or authority",
+        "Owner specifically directed this manual proof configuration edit on the review branch. Keep trust, security, governance, canonical target and execution gates unchanged. The optional mediated write was denied. The proposed transition requires independent target acceptance."
       ],
-      "artifact_hash": "sha256:434208f9064a7e8d25cbc9de9878809a251206ab9c3ba11c4de4e57482cd4b24",
+      "artifact_hash": "sha256:ef67c4354e3c528b4a7d2cfeedc557981ed32f4c4e58cc381d7b8b8eb6438a07",
       "blockers": [
         "Protected writes require independent scoped approval for config.toml and OVERRIDE.md. No change to accepted commands has been applied."
       ],
       "checks": [
         {
+          "name": "Cooperative profile with optional confined execution and no required witness",
+          "status": "passed"
+        },
+        {
           "name": "Locked Rust suite at merged source 16 tests",
+          "status": "passed"
+        },
+        {
+          "name": "No legacy interpreter or missing fixture script reference in config.toml",
           "status": "passed"
         },
         {
           "name": "Proof and override admission",
           "status": "failed"
+        },
+        {
+          "name": "User-directed proof-only proposal matches agent.init inventory and contract digests",
+          "status": "passed"
         }
       ],
       "custody": {
@@ -166,10 +189,17 @@
             "intent_id": "intent:rust-proof",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:rust-proof",
+            "event_id": "event:5",
+            "intent_id": "intent:rust-proof",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "rust-proof": {
@@ -195,12 +225,32 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod action status",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".decapod/config.toml"
+                ],
+                "proof_refs": [
+                  "Cooperative profile with optional confined execution and no required witness",
+                  "User-directed proof-only proposal matches agent.init inventory and contract digests",
+                  "No legacy interpreter or missing fixture script reference in config.toml"
+                ],
+                "scope": [
+                  "proof configuration, override and living specifications"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
+        "decapod action status",
+        "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh"
       ],
       "evidence": [],
@@ -210,6 +260,7 @@
       ],
       "intent_id": "intent:rust-proof",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/specs/README.md"
       ],
       "repo_scope": [

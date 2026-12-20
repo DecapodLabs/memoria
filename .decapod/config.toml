@@ -31,64 +31,101 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:32a916e263a8f5d5d7f8f9a4d3a75a64d46abcb1fe306f3d228a6cef07448e5f"
+reviewed_sources_digest = "sha256:ac6edc32d387db346b231402e236c5ec93f9db2623c0d9ec4f0fa69e9c06e910"
 
 [[proof.commands]]
-name = "memoria-schema-fixtures"
-command = "/usr/bin/python3"
-args = ["tests/run_fixtures.py", "--suite", "schema"]
+name = "memoria-journey-fixture"
+command = "cargo"
+args = ["test","--locked"]
 required = true
 
 [[proof.commands]]
 name = "memoria-retrieval-fixture"
-command = "/usr/bin/python3"
-args = ["tests/run_fixtures.py", "--suite", "retrieval"]
+command = "cargo"
+args = ["test","--locked","--test","journey","frozen_retrieval_corpus","--","--exact"]
 required = true
 
 [[proof.commands]]
-name = "memoria-journey-fixture"
-command = "/usr/bin/python3"
-args = ["tests/run_fixtures.py", "--suite", "journey"]
+name = "memoria-schema-fixtures"
+command = "cargo"
+args = ["test","--locked","--test","datagram","--test","metadata","--test","history"]
 required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:31697e1e8f68fdff8eae39a49f0cc224282076d6abd6f44602e1d0f20103bcf1"
+reviewed_commands_digest = "sha256:40e0fb1a9530c6cf5521e13c59cd0ff1c55cf937cea2a0f6ca1078909e1ed61e"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
 ci_only = true
 reason = "GitHub Actions runs decapod validate in ci_local scope for contributors and cannot establish full publication readiness. The release proof path for this solo local repository is the offline canonical local Git target: required local commands execute against the exact candidate on the accepted local branch."
 
-[proof.repository_contract.executions.memoria-schema-fixtures]
-program = "/usr/bin/python3"
-directory = "."
-timeout_seconds = 120
-environment = { MEMORIA_GIT_BIN = "/usr/bin/git" }
-
-[proof.repository_contract.executions.memoria-schema-fixtures.toolchain_files]
-python3 = "/usr/bin/python3"
-git = "/usr/bin/git"
-
-[proof.repository_contract.executions.memoria-retrieval-fixture]
-program = "/usr/bin/python3"
-directory = "."
-timeout_seconds = 120
-environment = { MEMORIA_GIT_BIN = "/usr/bin/git" }
-
-[proof.repository_contract.executions.memoria-retrieval-fixture.toolchain_files]
-python3 = "/usr/bin/python3"
-git = "/usr/bin/git"
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/memoria.yml"
+commands = ["memoria-journey-fixture","memoria-retrieval-fixture","memoria-schema-fixtures"]
 
 [proof.repository_contract.executions.memoria-journey-fixture]
-program = "/usr/bin/python3"
 directory = "."
 timeout_seconds = 600
-environment = { MEMORIA_GIT_BIN = "/usr/bin/git" }
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/homebrew/opt/rust/bin:/usr/local/opt/rust/bin:/usr/bin:/bin" }
 
-[proof.repository_contract.executions.memoria-journey-fixture.toolchain_files]
-python3 = "/usr/bin/python3"
-git = "/usr/bin/git"
+[proof.repository_contract.executions.memoria-journey-fixture.platforms.linux-aarch64]
+program = "/usr/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-journey-fixture.platforms.linux-x86_64]
+program = "/usr/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-journey-fixture.platforms.macos-aarch64]
+program = "/opt/homebrew/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/opt/homebrew/opt/rust/bin/rustc", rustdoc = "/opt/homebrew/opt/rust/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-journey-fixture.platforms.macos-x86_64]
+program = "/usr/local/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc", rustdoc = "/usr/local/opt/rust/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-retrieval-fixture]
+directory = "."
+timeout_seconds = 600
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/homebrew/opt/rust/bin:/usr/local/opt/rust/bin:/usr/bin:/bin" }
+
+[proof.repository_contract.executions.memoria-retrieval-fixture.platforms.linux-aarch64]
+program = "/usr/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-retrieval-fixture.platforms.linux-x86_64]
+program = "/usr/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-retrieval-fixture.platforms.macos-aarch64]
+program = "/opt/homebrew/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/opt/homebrew/opt/rust/bin/rustc", rustdoc = "/opt/homebrew/opt/rust/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-retrieval-fixture.platforms.macos-x86_64]
+program = "/usr/local/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc", rustdoc = "/usr/local/opt/rust/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-schema-fixtures]
+directory = "."
+timeout_seconds = 600
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/homebrew/opt/rust/bin:/usr/local/opt/rust/bin:/usr/bin:/bin" }
+
+[proof.repository_contract.executions.memoria-schema-fixtures.platforms.linux-aarch64]
+program = "/usr/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-schema-fixtures.platforms.linux-x86_64]
+program = "/usr/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-schema-fixtures.platforms.macos-aarch64]
+program = "/opt/homebrew/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/opt/homebrew/opt/rust/bin/rustc", rustdoc = "/opt/homebrew/opt/rust/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-schema-fixtures.platforms.macos-x86_64]
+program = "/usr/local/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc", rustdoc = "/usr/local/opt/rust/bin/rustdoc" }
 
 [repo]
 architecture_direction = "Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, connectors or custom binary in the MVP"
