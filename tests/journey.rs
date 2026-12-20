@@ -384,3 +384,52 @@ fn frozen_retrieval_corpus() {
     }
     cli(p, &["lookup", "HEAD", "absent", "0"], &Value::Null, false);
 }
+
+#[test]
+fn discovery_status_and_paging_pin_history() {
+    let fixture = new_repo();
+    let p = &fixture.0;
+    let schema = cli(p, &["discover"], &Value::Null, true);
+    assert_eq!(schema["version"], 2);
+    let empty = cli(p, &["status", "HEAD"], &Value::Null, true);
+    assert_eq!(empty["empty"], true);
+    let node = |id| {
+        json!({"id":id,"payload":"private content","metadata":{},
+        "context":{"labels":[1],"provenance":"synthetic"}})
+    };
+    let first = commit_data(
+        p,
+        json!({"branch":"start","labels":{"1":"Atlas"},
+        "nodes":[node(30),node(10),node(20)]}),
+    );
+    let status = cli(p, &["status", "HEAD"], &Value::Null, true);
+    assert_eq!(status["nodes"], 3);
+    assert_eq!(status["commit"], first);
+    assert!(!status.to_string().contains("private content"));
+    let mut query = schema["query_example"].clone();
+    query["limit"] = json!(2);
+    let page = cli(p, &["query"], &query, true);
+    assert_eq!(ids(&page), [10, 20]);
+    assert_eq!(page["next_after"], 20);
+    commit_data(p, json!({"branch":"newer","nodes":[node(25)]}));
+    query["after"] = page["next_after"].clone();
+    cli(p, &["query"], &query, false);
+    query["revision"] = page["commit"].clone();
+    let last = cli(p, &["query"], &query, true);
+    assert_eq!(ids(&last), [30]);
+    assert_eq!(last["next_after"], Value::Null);
+    assert_eq!(last["commit"], first);
+    for (key, value) in [
+        ("version", json!(3)),
+        ("limit", json!(0)),
+        ("limit", json!(257)),
+        ("limit", Value::Null),
+        ("after", json!(25)),
+        ("version", Value::Null),
+    ] {
+        let mut invalid = query.clone();
+        invalid[key] = value;
+        assert!(cli(p, &["query"], &invalid, false)["error"].is_string());
+    }
+    cli(p, &["status", "invalid-ref"], &Value::Null, false);
+}

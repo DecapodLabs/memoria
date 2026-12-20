@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 use memoria::{
-    store::{capture, lookup, query, recover, resurface, snapshot, verify},
-    Field, Predicate,
+    store::{capture, discover, lookup, query_page, recover, resurface, snapshot, status, verify},
+    Field, Predicate, VERSION,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -48,11 +48,18 @@ impl Filter {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {
+    #[serde(default = "current_version")]
+    version: u8,
+    limit: Option<usize>,
+    after: Option<u32>,
     revision: String,
     label: String,
     hops: u8,
     time: Option<u32>,
     filter: Filter,
+}
+fn current_version() -> u8 {
+    VERSION
 }
 fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
     let mut bytes = Vec::new();
@@ -68,22 +75,36 @@ fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
 fn run() -> Result<Value, String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [op] if op == "discover" => Ok(discover()),
+        [op, rev] if op == "status" => status(rev),
         [op] if op == "capture" => capture(input()?),
         [op] if op == "query" => {
             let q: Query = input()?;
-            query(&q.revision, &q.label, q.hops, &q.filter.compile()?, q.time)
+            if q.version != VERSION {
+                return Err("unsupported query version".into());
+            }
+            query_page(
+                &q.revision,
+                &q.label,
+                q.hops,
+                &q.filter.compile()?,
+                q.time,
+                q.limit,
+                q.after,
+            )
         }
         [op, rev, label, hops] if op == "lookup" => {
             lookup(rev, label, hops.parse().map_err(|_| "invalid hops")?)
         }
         [op, base, candidate] if op == "verify" => verify(base, candidate),
-        [op, rev, name] if op=="snapshot" => snapshot(rev,name),
-        [op, rev, tree] if op=="recover" => recover(rev,tree),
-        [op, rev, label, now] if op=="resurface" => resurface(rev,label,now.parse().map_err(|_|"invalid Unix timestamp")?),
-        _ => Err(
-            "expected capture or query on stdin, lookup REV LABEL HOPS, verify BASE CANDIDATE, snapshot REV NAME, recover REV TREE, or resurface REV LABEL UNIX_SECONDS"
-                .into(),
+        [op, rev, name] if op == "snapshot" => snapshot(rev, name),
+        [op, rev, tree] if op == "recover" => recover(rev, tree),
+        [op, rev, label, now] if op == "resurface" => resurface(
+            rev,
+            label,
+            now.parse().map_err(|_| "invalid Unix timestamp")?,
         ),
+        _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }
 fn main() {

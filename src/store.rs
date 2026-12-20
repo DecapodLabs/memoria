@@ -434,6 +434,29 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     Ok(json!({"base": base, "commit": commit, "nodes": after.records.len()}))
 }
 
+pub const MAX_PAGE: usize = 256;
+
+pub fn discover() -> Value {
+    json!({
+        "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
+        "commands": ["discover", "status REV", "capture", "query", "lookup REV LABEL HOPS",
+            "verify BASE CANDIDATE", "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE"],
+        "stdin": {"capture": ["version","base","branch"], "query": ["revision","label","hops","filter"]},
+        "query_example": {"version":VERSION,"revision":"HEAD","label":"Atlas","hops":0,"filter":{"all":[]},"limit":20},
+        "pagination": {"max_limit":MAX_PAGE, "continuation":"Use commit as revision and next_after as after until null"},
+        "max_hops":3, "max_datagram_bytes":256, "error_exit":1
+    })
+}
+
+pub fn status(rev: &str) -> Result<Value> {
+    let commit = revision(rev)?;
+    let snapshot = Snapshot::load(&commit)?;
+    Ok(
+        json!({"version":VERSION, "commit":commit,"nodes":snapshot.records.len(),
+        "labels":snapshot.graph.labels.len(), "empty":snapshot.records.is_empty()}),
+    )
+}
+
 pub fn lookup(rev: &str, label: &str, hops: u8) -> Result<Value> {
     query(rev, label, hops, &Predicate::All(vec![]), None)
 }
@@ -446,12 +469,42 @@ pub fn query(
     filter: &Predicate,
     time: Option<u32>,
 ) -> Result<Value> {
-    retrieve(rev, label, hops, filter, time, None)
+    query_page(rev, label, hops, filter, time, None, None)
+}
+
+pub fn query_page(
+    rev: &str,
+    label: &str,
+    hops: u8,
+    filter: &Predicate,
+    time: Option<u32>,
+    limit: Option<usize>,
+    after: Option<u32>,
+) -> Result<Value> {
+    let page = match (limit, after) {
+        (None, None) => Request::All,
+        (Some(limit @ 1..=MAX_PAGE), after) => Request::Page { limit, after },
+        _ => return Err("pagination requires a limit of 1 to 256".into()),
+    };
+    retrieve(rev, label, hops, filter, time, page)
+}
+
+enum Request {
+    All,
+    Page { limit: usize, after: Option<u32> },
+    Due(u64),
 }
 
 /// A caller-supplied clock makes replay deterministic. No background scheduling.
 pub fn resurface(rev: &str, label: &str, now: u64) -> Result<Value> {
-    retrieve(rev, label, 0, &Predicate::All(vec![]), None, Some(now))
+    retrieve(
+        rev,
+        label,
+        0,
+        &Predicate::All(vec![]),
+        None,
+        Request::Due(now),
+    )
 }
 
 fn retrieve(
@@ -460,7 +513,7 @@ fn retrieve(
     hops: u8,
     filter: &Predicate,
     time: Option<u32>,
-    now: Option<u64>,
+    request: Request,
 ) -> Result<Value> {
     if hops > 3 {
         return Err("hop limit".into());
@@ -482,9 +535,27 @@ fn retrieve(
         let n = &snapshot.records[id];
         filter.matches(n.metadata) && time.is_none_or(|t| n.time == t)
     });
-    if now.is_none() && ids.len() > 256 {
-        return Err("result limit exceeded".into());
-    }
+    let mut next_after = None;
+    let now = match request {
+        Request::All if ids.len() > MAX_PAGE => {
+            return Err("result limit exceeded, use paginated query".into())
+        }
+        Request::All => None,
+        Request::Due(clock) => Some(clock),
+        Request::Page { limit, after } => {
+            if let Some(cursor) = after {
+                if rev != commit || !ids.contains(&cursor) {
+                    return Err("continuation requires a full commit ID and matching node".into());
+                }
+                ids.retain(|id| *id > cursor);
+            }
+            if ids.len() > limit {
+                ids = ids.into_iter().take(limit).collect();
+                next_after = ids.last().copied();
+            }
+            None
+        }
+    };
     let mut nodes = Vec::new();
     for id in ids {
         let ctx = &g.nodes[&id];
@@ -523,7 +594,11 @@ fn retrieve(
             break;
         }
     }
-    Ok(json!({"version":VERSION,"commit":commit,"label_id":label_id,"nodes":nodes}))
+    let mut result = json!({"version":VERSION,"commit":commit,"label_id":label_id,"nodes":nodes});
+    if matches!(request, Request::Page { .. }) {
+        result["next_after"] = json!(next_after);
+    }
+    Ok(result)
 }
 
 fn checked_snapshot(rev: &str) -> Result<(String, String, usize)> {

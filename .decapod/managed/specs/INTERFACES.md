@@ -77,6 +77,10 @@ export enum ApiErrorCode {
 - Deprecation window and removal policy:
 
 ## CLI and Machine-Readable Contract
+Run `memoria discover` before opening a repository. Use `memoria status REV` to check the committed graph and count nodes without exposing note text. An empty graph is valid for first capture. Check repository privacy and Decapod readiness separately.
+
+`memoria query` accepts schema version 2, a revision, label, hop count, metadata filter and optional time ID. For pagination set `limit` to 1–256. Use the returned full commit as the next revision and pass `next_after` as `after` with the same filters. A null continuation ends the result set. Errors return JSON on stderr and exit 1.
+
 | Surface | Invocation/Shape | Reads | Writes | Output Stability | Proof |
 |---|---|---|---|---|---|
 | Human CLI | `memoria lookup REV LABEL HOPS` | Git revision, label and 0–3 hops | None | JSON | `tests/journey.rs` |
@@ -121,7 +125,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `8ba037b8d2aa855f5e7819601754265f0f7e1d8647db8d35c682dd2bcb9df43c`
+- Repository signal fingerprint: `ab39b12f4b8b21456ded5d3284a09939e582364fa6d2169cf11afe6db57f0686`
 - Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
