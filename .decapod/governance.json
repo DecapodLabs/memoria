@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "1ac467b568e0f1d3359ce14144c6231dea54358c",
+    "accepted_commit": "a283d98ad929b1d40793b15b1c177684b83ef668",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,19 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MA940EZW2W1J14JBX9XSCJ2D",
-    "base_commit": "1ac467b568e0f1d3359ce14144c6231dea54358c",
+    "id": "change_01MA94AW52XHE8Q35J08X9PXWX",
+    "base_commit": "a283d98ad929b1d40793b15b1c177684b83ef668",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "cp-ingest-01",
-      "summary": "Implement Slice B (#9-#14) with strict one-file-per-commit history",
-      "input_digest": "sha256:c66f2c9861ec14b17049a3d25ca2f1130bfa5772b0e41532f2d9b571c95413c3"
+      "id": "cp_slice_c_retrieval",
+      "summary": "Implemented offline BM25/hybrid ranking, contextual resurfacing, typed evidence contract, prompt-injection confinement, and frozen-corpus retrieval benchmark (#18, #20, #25, #29, #33); fixed tests/journey.rs BrokenPipe flake.",
+      "input_digest": "sha256:86bb0b4e40a311da00dd25b6e0cfebea04c923ab96b4be25b00cb885890b598a"
     }
   ],
   "intents": {
-    "intent:change_01MA940EZW2W1J14JBX9XSCJ2D": {
+    "intent:change_01MA94AW52XHE8Q35J08X9PXWX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -62,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
+      "id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement Slice B (#9-14: universal inbox, bookmark/chat/email import, safe URL validation, large blob custody)",
-      "refined_intent": "Implement Slice B (#9-14: universal inbox, bookmark/chat/email import, safe URL validation, large blob custody)",
+      "raw_intent": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
+      "refined_intent": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,141 +82,65 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement Slice B (#9-14: universal inbox, bookmark/chat/email import, safe URL validation, large blob custody)",
+      "intent": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented src/ingest.rs universal inbox, importers, safe URL checks, and large blob custody",
-          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
-          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
-          "spec_material_hash": "c125231e77c9f537a2e19b1d7c22bbabf041f7201f40bd17cae6a262fbcfc85d"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented inbox-list, import-bookmarks, import-messages, check-url, blob-put, and blob-verify CLI surfaces",
-          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
-          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
-          "spec_material_hash": "ab920f298ae5efa56b7932642cd63bd38052be71918fe55f7fb212fd3ae56fa6"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Staged inbox and blobs live outside note-data/ under <git-common-dir>/memoria/",
-          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
-          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
-          "spec_material_hash": "facda03caff256490e9d08011b77026cc23ccbe497438706ec79911e2265105e"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "URL validator blocks SSRF/private IPs/loopback/metadata/credentials/non-http schemes without performing network fetches; blobs capped at 64 MiB and SHA-256 verified",
-          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
-          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
-          "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement Slice B (#9-14: universal inbox, bookmark/chat/email import, safe URL validation, large blob custody)",
+      "title": "Implement retrieval ranking, contextual resurfacing, evidence contract, prompt-injection confinement, and retrieval benchmarks (#18, #20, #25, #29, #33)",
       "todo_ids": [
-        "feat_01ma93zf28xm09ty"
+        "feat_01ma94a1k9vv8k1m"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797750123Z"
+      "updated_at": "1797750379Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:efcb5ecf5cff2bdb164de4b63bc9de8cd978b8c32056502ed9325791d34aec72",
+      "artifact_hash": "sha256:0ff2b51972e1e088a1e90055e576c8dca12a41f7550985b26b3369d743a1fafc",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
+            "intent_id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
+            "intent_id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA940F3F9A0HDAWS1QWPKHFA",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA940F3F9A0HDAWS1QWPKHFA": {
-            "evidence_only": true,
-            "id": "branch_01MA940F3F9A0HDAWS1QWPKHFA",
-            "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "src/ingest.rs",
-                  "src/lib.rs",
-                  "src/store.rs",
-                  "src/main.rs",
-                  "tests/ingest.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "src/ingest.rs",
-        "src/lib.rs",
-        "src/main.rs",
-        "src/store.rs",
-        "tests/ingest.rs"
-      ],
+      "intent_id": "intent:change_01MA94AW52XHE8Q35J08X9PXWX",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA940F3F9A0HDAWS1QWPKHFA",
+      "run_id": "branch_01MA94AW916VX616DMCE2CHP3R",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01ma93zf28xm09ty",
+      "task_id": "feat_01ma94a1k9vv8k1m",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
