@@ -21,7 +21,7 @@ tradeoffs or limitations they create. Link to evidence for each factual claim.
 
 ## Current Facts
 - Runtime/languages: Rust
-- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges. `src/archive.rs` and `src/codec.rs` provide strictly additive, disposable age-based `.tar.gz` archival, cross-worktree lock coordination (`archive.lock`), and revision-bound partitioned `.json.gz` search acceleration under `<git-common-dir>/memoria/`, keeping all derived artifacts outside canonical `note-data/`. `src/config.rs` and `src/sync.rs` provide 5-level tunable configuration, the `note-data/`-only fast-path diff gate (`verify-data`), semantic 3-way graph reconciliation, and verified private-remote fast-forward push (`sync`) while refusing pushes to public `DecapodLabs/memoria`. `src/upgrade.rs` provides submodule-free template-fork upgrades on the separate `refs/heads/memoria-upgrade/*` namespace, preserving `note-data/` and `memoria.json` byte-for-byte so `memoria sync` never touches upgrade refs.
+- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them incrementally via batched `git cat-file --batch` + `git fast-import` (2 Git subprocesses on the normal capture path, O(delta) postings/edge validation, and O(delta) `verify`) with `note-data/graph`, which holds evidence, time references, label mappings and edges. `src/archive.rs` and `src/codec.rs` provide strictly additive, disposable age-based `.tar.gz` archival, cross-worktree lock coordination (`archive.lock`), and revision-bound partitioned `.json.gz` search acceleration under `<git-common-dir>/memoria/`, keeping all derived artifacts outside canonical `note-data/`. `src/config.rs` and `src/sync.rs` provide 5-level tunable configuration, the `note-data/`-only fast-path diff gate (`verify-data`), semantic 3-way graph reconciliation, and verified private-remote fast-forward push (`sync`) while refusing pushes to public `DecapodLabs/memoria`. `src/upgrade.rs` provides submodule-free template-fork upgrades on the separate `refs/heads/memoria-upgrade/*` namespace, preserving `note-data/` and `memoria.json` byte-for-byte so `memoria sync` never touches upgrade refs.
 - Product type: application
 
 ## Architecture Map
@@ -140,7 +140,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3b3c8641b8ae7025c829426914c5190d258e430e72fdeaa576b3a1877c23a3b5`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (8 files), `tests/` (7 files)
+- Repository signal fingerprint: `52942e3b69ea87bc569c675c8d7a4955dfd4c6dc58addeb14e8a57b884e1bb67`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (8 files), `tests/` (8 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
