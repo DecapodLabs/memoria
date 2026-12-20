@@ -3,6 +3,7 @@
 </p>
 
 <h1 align="center">Memoria</h1>
+<p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a></p>
 
 <p align="center"><strong>Your knowledge database. Operated by your agents.</strong></p>
 
@@ -13,10 +14,6 @@
 
 <p align="center">
   Open an agent in your Memoria directory and give it anything you come across — articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk.
-</p>
-
-<p align="center">
-  <a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a>
 </p>
 
 <p align="center">

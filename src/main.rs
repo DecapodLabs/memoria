@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 use memoria::{
-    store::{capture, lookup, query, recover, resurface, snapshot, verify},
-    Field, Predicate,
+    store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
+    Field, Predicate, VERSION,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -48,11 +48,27 @@ impl Filter {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {
+    #[serde(default)]
+    backlinks: bool,
+    #[serde(default = "current_version")]
+    version: u8,
+    limit: Option<usize>,
+    after: Option<u32>,
     revision: String,
-    label: String,
+    label: Option<Label>,
+    text: Option<String>,
     hops: u8,
     time: Option<u32>,
     filter: Filter,
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Label {
+    Name(String),
+    Id(u32),
+}
+fn current_version() -> u8 {
+    VERSION
 }
 fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
     let mut bytes = Vec::new();
@@ -68,22 +84,46 @@ fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
 fn run() -> Result<Value, String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [op] if op == "discover" => Ok(discover()),
+        [op, rev] if op == "status" => status(rev),
         [op] if op == "capture" => capture(input()?),
         [op] if op == "query" => {
             let q: Query = input()?;
-            query(&q.revision, &q.label, q.hops, &q.filter.compile()?, q.time)
+            if q.version != VERSION {
+                return Err("unsupported query version".into());
+            }
+            use memoria::store::Selector;
+            let selector = match (q.label.as_ref(), q.text.as_deref()) {
+                (Some(Label::Name(name)), None) => Selector::Name(name),
+                (Some(Label::Id(id)), None) => Selector::Id(*id),
+                (None, Some(text)) => Selector::Text(text),
+                _ => return Err("expected exactly one of label or text".into()),
+            };
+            search(
+                &q.revision,
+                selector,
+                q.hops,
+                &q.filter.compile()?,
+                q.time,
+                memoria::store::QueryOptions {
+                    limit: q.limit,
+                    after: q.after,
+                    backlinks: q.backlinks,
+                },
+            )
         }
         [op, rev, label, hops] if op == "lookup" => {
             lookup(rev, label, hops.parse().map_err(|_| "invalid hops")?)
         }
         [op, base, candidate] if op == "verify" => verify(base, candidate),
-        [op, rev, name] if op=="snapshot" => snapshot(rev,name),
-        [op, rev, tree] if op=="recover" => recover(rev,tree),
-        [op, rev, label, now] if op=="resurface" => resurface(rev,label,now.parse().map_err(|_|"invalid Unix timestamp")?),
-        _ => Err(
-            "expected capture or query on stdin, lookup REV LABEL HOPS, verify BASE CANDIDATE, snapshot REV NAME, recover REV TREE, or resurface REV LABEL UNIX_SECONDS"
-                .into(),
+        [op, rev, name] if op == "snapshot" => snapshot(rev, name),
+        [op, rev, tree] if op == "recover" => recover(rev, tree),
+        [op, rev, label, now] if op == "resurface" => resurface(
+            rev,
+            label,
+            now.parse().map_err(|_| "invalid Unix timestamp")?,
         ),
+        _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }
 fn main() {
