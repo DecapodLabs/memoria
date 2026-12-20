@@ -1078,3 +1078,141 @@ fn issue_86_context_budget_accounts_for_serialized_output_and_skips_oversized() 
     assert_eq!(too_small_for_items["items"].as_array().unwrap().len(), 0);
     assert_eq!(too_small_for_items["empty_reason"], "all_candidates_exceed_budget");
 }
+
+#[test]
+fn issue_85_freshness_design_investigation_age_vs_evidence_change() {
+    use memoria::codec::sha256_hex;
+    use memoria::retrieval::{
+        evaluate_evidence_freshness, EvidenceFreshnessInput, DEFAULT_STALE_AFTER_SECS,
+    };
+
+    let fx = init_repo("freshness-85");
+    let now = 1_750_000_000_u64;
+    let ten_years_ago = now - 10 * 365 * 86_400;
+    let two_hours_ago = now - 7_200;
+
+    // 1. Existing local artifacts and owner-supplied later versions.
+    let paper_bytes = b"Theorem 4.2: Deterministic state replication requires total order.\n";
+    let paper_sha = sha256_hex(paper_bytes);
+
+    let guide_v1 = b"Header: Deploy Guide\nCited: Run `deploy --safe` before cutover.\nFooter: v1\n";
+    let guide_v1_passage = b"Cited: Run `deploy --safe` before cutover.";
+    let guide_v1_sha = sha256_hex(guide_v1);
+    let guide_v1_passage_sha = sha256_hex(guide_v1_passage);
+
+    let guide_v2_cited_edited =
+        b"Header: Deploy Guide\nCited: Run `deploy --canary` before cutover.\nFooter: v1\n";
+    let guide_v2_cited_passage = b"Cited: Run `deploy --canary` before cutover.";
+
+    let guide_v2_footer_only =
+        b"Header: Deploy Guide\nCited: Run `deploy --safe` before cutover.\nFooter: v2 copyright\n";
+
+    // Case A: 10-year-old paper, identical bytes relocated to a new path.
+    let case_relocated = evaluate_evidence_freshness(&EvidenceFreshnessInput {
+        capture_time: ten_years_ago,
+        now,
+        stale_after_secs: DEFAULT_STALE_AFTER_SECS,
+        source_identity: "papers/2016/replication.txt".into(),
+        captured_content_sha256: Some(paper_sha.clone()),
+        captured_passage_sha256: None,
+        observed_source_path: Some("archive/2016/replication.txt".into()),
+        observed_content_bytes: Some(paper_bytes.to_vec()),
+        observed_passage_bytes: None,
+        last_observation_time: Some(now),
+    });
+    assert_eq!(case_relocated["age_flagged_stale"], true); // Age-only: FALSE ALARM!
+    assert_eq!(case_relocated["evidence_status"], "unchanged_relocated");
+    assert_eq!(case_relocated["warrants_uncertainty"], false);
+    assert_eq!(case_relocated["disproves_claim"], false);
+
+    // Case B: Morning deployment guide (2 hours old), edited in cited passage at same path.
+    let case_edited = evaluate_evidence_freshness(&EvidenceFreshnessInput {
+        capture_time: two_hours_ago,
+        now,
+        stale_after_secs: DEFAULT_STALE_AFTER_SECS,
+        source_identity: "runbooks/deploy-guide.md".into(),
+        captured_content_sha256: Some(guide_v1_sha.clone()),
+        captured_passage_sha256: Some(guide_v1_passage_sha.clone()),
+        observed_source_path: Some("runbooks/deploy-guide.md".into()),
+        observed_content_bytes: Some(guide_v2_cited_edited.to_vec()),
+        observed_passage_bytes: Some(guide_v2_cited_passage.to_vec()),
+        last_observation_time: Some(now),
+    });
+    assert_eq!(case_edited["age_flagged_stale"], false); // Age-only: MISSED CHANGE!
+    assert_eq!(case_edited["evidence_status"], "changed_cited_passage");
+    assert_eq!(case_edited["warrants_uncertainty"], true);
+    assert_eq!(case_edited["disproves_claim"], false); // Change alone does NOT disprove claim!
+
+    // Case C: Unrelated edit outside cited passage (footer changed, cited passage identical).
+    let case_outside = evaluate_evidence_freshness(&EvidenceFreshnessInput {
+        capture_time: two_hours_ago,
+        now,
+        stale_after_secs: DEFAULT_STALE_AFTER_SECS,
+        source_identity: "runbooks/deploy-guide.md".into(),
+        captured_content_sha256: Some(guide_v1_sha.clone()),
+        captured_passage_sha256: Some(guide_v1_passage_sha.clone()),
+        observed_source_path: Some("runbooks/deploy-guide.md".into()),
+        observed_content_bytes: Some(guide_v2_footer_only.to_vec()),
+        observed_passage_bytes: Some(guide_v1_passage.to_vec()),
+        last_observation_time: Some(now),
+    });
+    assert_eq!(case_outside["evidence_status"], "changed_outside_citation");
+    assert_eq!(case_outside["warrants_uncertainty"], false);
+    assert_eq!(case_outside["disproves_claim"], false);
+
+    // Case D: Missing / unavailable source -> remains honestly unverified.
+    let case_missing = evaluate_evidence_freshness(&EvidenceFreshnessInput {
+        capture_time: two_hours_ago,
+        now,
+        stale_after_secs: DEFAULT_STALE_AFTER_SECS,
+        source_identity: "external/deleted-doc.md".into(),
+        captured_content_sha256: Some(guide_v1_sha.clone()),
+        captured_passage_sha256: None,
+        observed_source_path: None,
+        observed_content_bytes: None,
+        observed_passage_bytes: None,
+        last_observation_time: None,
+    });
+    assert_eq!(case_missing["evidence_status"], "unverified_missing");
+    assert_eq!(case_missing["warrants_uncertainty"], true);
+    assert_eq!(case_missing["disproves_claim"], false);
+
+    // Case E: Offline historical query preserves original citation and answer as of pinned revision, zero mutation.
+    let commit = capture_nodes(
+        &fx.0,
+        "HEAD",
+        "freshness-hist",
+        json!([{
+            "payload": "Deploy guide requires running deploy --safe before cutover.",
+            "source": format!("runbooks/deploy-guide.md#sha256:{guide_v1_sha}"),
+            "time": two_hours_ago.to_string(),
+            "labels": ["deploy"],
+            "provenance": "owner-ingest"
+        }]),
+    );
+    let head_before = String::from_utf8(run(&fx.0, "git", &["rev-parse", "HEAD"], &[], true)).unwrap();
+    let ev = run_json(
+        &fx.0,
+        &["evidence", &commit, "deploy safe cutover", &now.to_string(), "1"],
+        None,
+        true,
+    );
+    let head_after = String::from_utf8(run(&fx.0, "git", &["rev-parse", "HEAD"], &[], true)).unwrap();
+    assert_eq!(head_before, head_after, "read-only query must not mutate Git state");
+    assert_eq!(
+        ev["remembered_facts"][0]["source"].as_str().unwrap(),
+        format!("runbooks/deploy-guide.md#sha256:{guide_v1_sha}")
+    );
+
+    // Empirical summary comparison (Age-only vs Evidence-digest-aware across ground truth):
+    // Ground truth: Case A = unchanged (no alert), Case B = changed (alert), Case C = outside citation (no alert).
+    let age_false_alarms = usize::from(case_relocated["age_flagged_stale"] == true);
+    let age_missed_changes = usize::from(case_edited["age_flagged_stale"] == false);
+    let ev_false_alarms = usize::from(case_relocated["warrants_uncertainty"] == true)
+        + usize::from(case_outside["warrants_uncertainty"] == true);
+    let ev_missed_changes = usize::from(case_edited["warrants_uncertainty"] == false);
+    assert_eq!(age_false_alarms, 1);
+    assert_eq!(age_missed_changes, 1);
+    assert_eq!(ev_false_alarms, 0);
+    assert_eq!(ev_missed_changes, 0);
+}

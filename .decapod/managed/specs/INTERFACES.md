@@ -102,7 +102,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Template upgrade | `memoria upgrade BASE UPSTREAM BRANCH` / `upgrade-dry-run BASE UPSTREAM` / `verify-upgrade BASE UPSTREAM CANDIDATE` | `HEAD` (`BASE`) and fetched `UPSTREAM` commit | Pending `refs/heads/memoria-upgrade/<BRANCH>` (isolated from `refs/heads/memoria/*`) | JSON with status, commit, `note_data_tree`, `preserved_paths`, `nodes` | `tests/upgrade.rs` |
 | Lifecycle ops | `memoria export REV FMT [OUT] [MAX_SENS]` / `privacy-audit REV` / `redact BASE ID BRANCH` / `dedupe REV` / `contradictions REV` | Pinned Git revision | None (or pending branch for `redact` / file for `export`) | JSON (or `.tar.gz` / Markdown exit bundle; filtered exports render from one `PermittedExportView`, failing closed on unset/invalid sensitivity and pruning excluded dictionaries/edges/aliases) | `tests/lifecycle.rs` |
 | Ingest & blobs | `memoria inbox-list` / `import-bookmarks PATH` / `import-messages PATH` / `check-url URL` / `blob-put PATH` / `blob-verify SHA256` | Local files / URLs (zero network) | Staged inbox & SHA-256 blobs under `<git-common-dir>/memoria/` (outside `note-data/`) | JSON | `tests/ingest.rs` |
-| Retrieval & security | `memoria rank` / `resurface-context` / `evidence REV QUERY NOW [LIMIT]` / `scan-injection REV [NODE_ID]` | Pinned Git revision (stdin JSON for `rank` / `resurface-context`) | None (read-only, offline) | JSON (typed evidence resolving explicit supersession/contradictions before selection (#82), serialized JSON byte-based context budgets with deterministic oversized skipping and `empty_reason` (#86), non-executable data envelopes) | `tests/retrieval.rs` |
+| Retrieval & security | `memoria rank` / `resurface-context` / `evidence REV QUERY NOW [LIMIT]` / `scan-injection REV [NODE_ID]` | Pinned Git revision (stdin JSON for `rank` / `resurface-context`; `rank` supports optional `time_from`, `time_to`, `labels`, `include_graph_hops`) | None (read-only, offline) | JSON (typed evidence resolving explicit supersession/contradictions before selection (#82), serialized JSON byte-based context budgets with deterministic oversized skipping and `empty_reason` (#86), offline stemming/synonym/temporal/graph hybrid ranking (#71), read-only evidence freshness evaluator (#85), non-executable data envelopes) | `tests/retrieval.rs`, `tests/paraphrase_benchmark.rs` |
 | Identity generator | `memoria mascot <svg\|gif\|html\|geometry\|all> [OUT]` | Canonical `MascotSpec` & spectral stops | Generated on demand, untracked by default: `assets/memoria.svg`, `assets/memoria.gif`, `assets/memoria-interactive.html` (or JSON stdout) | Deterministic SVG/GIF89a/HTML/JSON previews. The README uses separate Orbit assets. | `tests/mascot.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
@@ -144,8 +144,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
+- Repository signal fingerprint: `a588a975e1d591b41dc4c2b541c202f35fccf7cebd9c6f610b91a7340348fb51`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (15 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
