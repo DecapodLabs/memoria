@@ -31,7 +31,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:ac6edc32d387db346b231402e236c5ec93f9db2623c0d9ec4f0fa69e9c06e910"
+reviewed_sources_digest = "sha256:a8c37d6e0ffd829ab39ed5871ddb6f239f017e7642c82079ede6ee978305fdc1"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"
@@ -53,7 +53,7 @@ required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:40e0fb1a9530c6cf5521e13c59cd0ff1c55cf937cea2a0f6ca1078909e1ed61e"
+reviewed_commands_digest = "sha256:61c9f139ab4d01694bcb987f18781406d6553e9ce9c6b90463b5501a89911c7e"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -63,6 +63,11 @@ reason = "GitHub Actions runs decapod validate in ci_local scope for contributor
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/memoria.yml"
 commands = ["memoria-journey-fixture","memoria-retrieval-fixture","memoria-schema-fixtures"]
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/memoria-update.yml"
+ci_only = true
+reason = "Manual workflow_dispatch template-fork updater that runs only on downstream forks (guarded against running on DecapodLabs/memoria); its underlying CLI commands (memoria upgrade and verify-upgrade) are verified offline by memoria-journey-fixture (cargo test --locked)."
 
 [proof.repository_contract.executions.memoria-journey-fixture]
 directory = "."

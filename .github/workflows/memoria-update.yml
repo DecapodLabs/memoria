@@ -1,0 +1,123 @@
+name: Update Memoria
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_repo:
+        description: "Upstream Memoria repository (owner/name)"
+        required: false
+        default: "DecapodLabs/memoria"
+        type: string
+      upstream_ref:
+        description: "Upstream branch, tag, or commit SHA to sync"
+        required: false
+        default: "main"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Sync Memoria application and .decapod/managed/* from upstream
+    if: github.repository != (inputs.upstream_repo || 'DecapodLabs/memoria')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.MEMORIA_UPDATE_TOKEN || github.token }}
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Fetch upstream and build verified upgrade commit
+        id: upgrade
+        env:
+          UPSTREAM_REPO: ${{ inputs.upstream_repo || 'DecapodLabs/memoria' }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'main' }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "${UPSTREAM_REPO}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::Invalid upstream_repo '${UPSTREAM_REPO}' (expected owner/name)."
+            exit 1
+          fi
+          if [[ -z "${UPSTREAM_REF}" || "${UPSTREAM_REF}" == -* || "${UPSTREAM_REF}" =~ [[:space:]] ]]; then
+            echo "::error::Invalid upstream_ref '${UPSTREAM_REF}'."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch --no-tags --depth=1 --no-recurse-submodules \
+            "https://github.com/${UPSTREAM_REPO}.git" "${UPSTREAM_REF}"
+
+          UPSTREAM_SHA=$(git rev-parse --verify "FETCH_HEAD^{commit}")
+          SHORT_SHA="${UPSTREAM_SHA:0:12}"
+          BRANCH_SLUG="upgrade-${SHORT_SHA}"
+          FULL_BRANCH="refs/heads/memoria/${BRANCH_SLUG}"
+
+          RESULT=$(cargo run --locked -- upgrade HEAD "${UPSTREAM_SHA}" "${BRANCH_SLUG}")
+          STATUS=$(printf '%s' "${RESULT}" | jq -r '.status')
+          NODES=$(printf '%s' "${RESULT}" | jq -r '.nodes')
+          NOTE_TREE=$(printf '%s' "${RESULT}" | jq -r '.note_data_tree // "none"')
+
+          echo "status=${STATUS}" >> "${GITHUB_OUTPUT}"
+          echo "upstream_sha=${UPSTREAM_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "short_sha=${SHORT_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "branch=memoria/${BRANCH_SLUG}" >> "${GITHUB_OUTPUT}"
+          echo "nodes=${NODES}" >> "${GITHUB_OUTPUT}"
+          echo "note_tree=${NOTE_TREE}" >> "${GITHUB_OUTPUT}"
+
+          if [[ "${STATUS}" == "up_to_date" ]]; then
+            echo "Already up to date with ${UPSTREAM_REPO}@${UPSTREAM_SHA}."
+            exit 0
+          fi
+
+          cargo run --locked -- verify-upgrade HEAD "${UPSTREAM_SHA}" "${FULL_BRANCH}"
+          git diff --quiet HEAD "${FULL_BRANCH}" -- note-data
+
+      - name: Push upgrade branch and open pull request
+        if: steps.upgrade.outputs.status == 'pending'
+        env:
+          GH_TOKEN: ${{ secrets.MEMORIA_UPDATE_TOKEN || github.token }}
+          UPSTREAM_REPO: ${{ inputs.upstream_repo || 'DecapodLabs/memoria' }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'main' }}
+          UPSTREAM_SHA: ${{ steps.upgrade.outputs.upstream_sha }}
+          SHORT_SHA: ${{ steps.upgrade.outputs.short_sha }}
+          BRANCH: ${{ steps.upgrade.outputs.branch }}
+          NODES: ${{ steps.upgrade.outputs.nodes }}
+          NOTE_TREE: ${{ steps.upgrade.outputs.note_tree }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          if ! git push origin "refs/heads/${BRANCH}:refs/heads/${BRANCH}"; then
+            echo "::error::Failed to push ${BRANCH}. If upstream updated .github/workflows/*, GitHub's default GITHUB_TOKEN cannot push workflow edits. Either add a PAT with repo+workflow scopes as secret MEMORIA_UPDATE_TOKEN, or run locally:"
+            echo "  git fetch --no-tags --depth=1 https://github.com/${UPSTREAM_REPO}.git ${UPSTREAM_REF}"
+            echo "  cargo run --locked -- upgrade HEAD FETCH_HEAD upgrade-${SHORT_SHA}"
+            echo "  cargo run --locked -- verify-upgrade HEAD FETCH_HEAD refs/heads/memoria/upgrade-${SHORT_SHA}"
+            echo "  git merge --ff-only refs/heads/memoria/upgrade-${SHORT_SHA}"
+            exit 1
+          fi
+
+          if gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "Pull request already open for ${BRANCH}."
+            exit 0
+          fi
+
+          PR_BODY=$(printf '%s\n\n- **Upstream commit:** `%s`\n- **Preserved `note-data` tree:** `%s`\n- **Verified nodes:** `%s`\n- **Verification:** `memoria verify-upgrade` passed and `git diff HEAD..%s -- note-data` is empty.\n' \
+            "Updates Memoria application files, governance, and \`.decapod/managed/*\` from \`${UPSTREAM_REPO}@${UPSTREAM_SHA}\` (\`${UPSTREAM_REF}\`) while preserving \`note-data/\` byte-for-byte." \
+            "${UPSTREAM_SHA}" "${NOTE_TREE}" "${NODES}" "${BRANCH}")
+
+          gh pr create \
+            --base "${DEFAULT_BRANCH}" \
+            --head "${BRANCH}" \
+            --title "chore: update Memoria application to ${SHORT_SHA}" \
+            --body "${PR_BODY}"

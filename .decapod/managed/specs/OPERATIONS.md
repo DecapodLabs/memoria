@@ -21,6 +21,19 @@ Use the seeded context below as a starting point to verify against repository so
 ## Deployment Model
 Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root.
 
+### Updating an Existing Template Fork
+A GitHub template fork starts with an independent root commit and shares no Git history with `DecapodLabs/memoria`. Because all user data lives exclusively under `note-data/`, Memoria updates a template fork without Git submodules or history merges by composing a single pending commit whose tree combines upstream files outside `note-data/` (including `src/`, `tests/`, `.github/`, `AGENTS.md`, and `.decapod/managed/*`) with the user's existing `note-data/` tree preserved byte-for-byte:
+
+1. **Local CLI (recommended — works offline after fetch and updates `.github/workflows/*` with normal Git credentials):**
+   ```bash
+   git fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/DecapodLabs/memoria.git main
+   cargo run --locked -- upgrade HEAD FETCH_HEAD upstream-sync
+   cargo run --locked -- verify-upgrade HEAD FETCH_HEAD refs/heads/memoria/upstream-sync
+   git merge --ff-only refs/heads/memoria/upstream-sync
+   ```
+2. **GitHub Actions (`.github/workflows/memoria-update.yml`):**
+   Trigger **Update Memoria** (`workflow_dispatch`) from the Actions tab of the private fork. It fetches upstream shallowly with `--no-recurse-submodules`, runs `memoria upgrade` and `memoria verify-upgrade`, verifies `git diff HEAD..<branch> -- note-data` is empty, pushes `memoria/upgrade-<short-sha>`, and opens a pull request. If upstream changed `.github/workflows/*`, GitHub's default `GITHUB_TOKEN` cannot push workflow modifications; configure a PAT with `repo` and `workflow` scopes as repository secret `MEMORIA_UPDATE_TOKEN` or run the local CLI commands above.
+
 ## Service Level Objectives
 | SLI | SLO Target | Measurement Window | Owner |
 |---|---|---|---|
@@ -140,14 +153,14 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (2): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria.yml`
+- Operational/deployment/workflow surfaces (3): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ed55471a94b5a037879ec62594991bc884605b30d1f1eeb63a798c4bfaf3985e`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (5 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,11 +1,16 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a5837c5f61f52bbfffab9a812d9706af95925e46",
+    "accepted_commit": "802c37c24c759399ed1b2d2e2ac5b2e5f6c0287e",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
         "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
+        "status": "open"
+      },
+      "claim:proof-repair": {
+        "falsifier": "Stale references or removed proof coverage.",
+        "statement": "Each required fixture maps to locked Rust tests and the template contains no obsolete runner references.",
         "status": "open"
       },
       "claim:recall38": {
@@ -23,319 +28,194 @@
         "statement": "Replaying a pending batch returns the same verified ref while conflicting retries fail. Directed backlinks follow the selected revision and reject duplicate edges.",
         "status": "open"
       },
+      "claim:rust-config": {
+        "falsifier": "Legacy interpreter remains, required command dropped, or either digest differs.",
+        "statement": "All three required fixtures in config.toml use locked Cargo tests. The proof digests match agent.init and only proof settings change.",
+        "status": "open"
+      },
       "trajectory:0405a05ca3ad03b1": "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed.",
+      "trajectory:755e512778c81f5e": "Pending independent acceptance of the changed verifier and release-bound projection reconciliation. Previous optional mediated write denials preserved in Git history.",
       "trajectory:86f23a5b831957ae": "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
       "trajectory:be08da2d52b5faf4": "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled."
     }
   },
   "change": {
-    "id": "memoria-rust-proof",
-    "base_commit": "a5837c5f61f52bbfffab9a812d9706af95925e46",
+    "id": "change_01MA8XGSFNM1ST9MH4TSRQ6592",
+    "base_commit": "802c37c24c759399ed1b2d2e2ac5b2e5f6c0287e",
     "target_base": "origin/main"
-  },
-  "claims": {
-    "proof-repair": {
-      "statement": "Each required fixture maps to locked Rust tests and the template contains no obsolete runner references.",
-      "falsifier": "Stale references or removed proof coverage.",
-      "status": "open"
-    },
-    "rust-config": {
-      "statement": "All three required fixtures in config.toml use locked Cargo tests. The proof digests match agent.init and only proof settings change.",
-      "falsifier": "Legacy interpreter remains, required command dropped, or either digest differs.",
-      "status": "open"
-    }
   },
   "checkpoints": [
     {
-      "id": "rust-proof-review",
-      "summary": "Replace unrelated toolchain examples with the Rust proof obligations. Record the protected configuration admission failure separately from tested Rust behavior.",
-      "input_digest": "sha256:a639dae8ea1a792a5a574b0df2ac4b0cc13281ffcfe858d03a2cb9127d015f28"
-    },
-    {
-      "id": "rust-config-review",
-      "summary": "Replace three obsolete fixture invocations with sorted locked Cargo checks. Map the Memoria workflow to local checks and bind both reviewed digests. Preserve all non-proof settings.",
-      "input_digest": "sha256:2b6f501bb154345102e45d5a5eb55dd8e1496db49b249c30751494a537a510b9"
-    },
-    {
-      "id": "remove-placeholder",
-      "summary": "Delete the unused five-line language placeholder in the editable override area. No change to active overrides.",
-      "input_digest": "sha256:c071e0afdc6762a48d28bea3be64e61a1a22427e3e0338ba8c24c5a26ac8e8f6"
+      "id": "cp-upgrade-01",
+      "summary": "Add memoria upgrade/verify-upgrade CLI, GitHub Actions template-fork updater, offline integration tests, and updated living specs",
+      "input_digest": "sha256:4a62084737873c19fb6ff3b58340765eb2e0ed9b428955191b55986c23a6637b"
     }
   ],
   "intents": {
-    "intent:rust-proof": {
+    "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "No change to trust or authority"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "proof configuration, override and living specifications"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:rust-proof",
+      "id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Remove obsolete verifier references and publish the repair for review",
-      "refined_intent": "Preserve three required checks and canonical target while adopting the locked Rust suite",
+      "raw_intent": "Support upstream template updates for Memoria application and .decapod/managed/* outside note-data without submodules",
+      "refined_intent": "Support upstream template updates for Memoria application and .decapod/managed/* outside note-data without submodules",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "constraints": {
-        "file_touch_budget": null,
-        "forbidden_paths": []
-      },
-      "deferred_questions": [],
-      "human_questions": [],
-      "intent": "Replace all three inherited verifier commands and tool declarations with Rust tests, reconcile source coverage and remove obsolete language references from the template without reducing obligations.",
-      "phases": [],
+      "constraints": {},
+      "intent": "Support upstream template updates for Memoria application and .decapod/managed/* outside note-data without submodules",
       "proof_hooks": [
         "decapod validate"
       ],
-      "reflection": {
-        "custody_digest": "sha256:f35e665cd4205a6df00fc87d475d1c12b83e71e9979320bdb1de44c9aacd1cd0",
-        "receipts": [
-          {
-            "evidence": [],
-            "input_digest": "sha256:b6e869feb8e5198899fed28a90e3fb3d70c70f02cd7a8c7b0e8cb070d24dbef2",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:c7aa919f719dabb1a08700b2e16630e1d90a29e9af70ad3db03a0991875d5ec3",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "initial",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 2,
-              "round": 1,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:a3f6dde15d1b48d2d46a54313b8703b61d4ce7c8427e9e44c4954edbb395762e"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "rust-proof",
-            "touched_paths": [
-              ".decapod/config.toml",
-              ".decapod/managed/specs/readme.md",
-              ".decapod/override.md"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:98c923e56426b4f57ae48cff760062fa94c8993a478178b1dd3a625742e4ee7b",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:805f31595c9750cc67814dcea2d9d26826bbd40c55257db509a0f436229152c9",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 1,
-              "round": 2,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:c597a2aa8cb567fa4655ac50caed53c657bc73255301d5b0315707882c5e79cf"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "delete-unused-placeholder",
-            "touched_paths": [
-              ".decapod/config.toml",
-              ".decapod/managed/specs/readme.md",
-              ".decapod/override.md"
-            ]
-          }
-        ],
-        "task_id": "docs_01ma8n36n0jedbq8"
-      },
       "schema_version": "1.1.0",
-      "state": "APPROVED",
-      "stop_conditions": [],
-      "title": "Remove obsolete verifier references",
+      "state": "DRAFT",
+      "title": "Support upstream template updates for Memoria application and .decapod/managed/* outside note-data without submodules",
       "todo_ids": [
-        "docs_01ma8n36n0jedbq8"
+        "code_01ma8xezjdq2zh35"
       ],
-      "unknowns": [],
-      "unresolved_contradictions": [],
-      "updated_at": "1797738846Z"
+      "updated_at": "1797743208Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "No change to trust or authority",
-        "Owner specifically directed this manual proof configuration edit on the review branch. Keep trust, security, governance, canonical target and execution gates unchanged. The optional mediated write was denied. The proposed transition requires independent target acceptance."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2d1a8fed110811ed5a9e5016f397a648f7d550c85a47ae4375c10a89c16be422",
-      "blockers": [
-        "Pending independent acceptance of the changed verifier and release-bound projection reconciliation. Previous optional mediated write denials preserved in Git history."
-      ],
-      "checks": [
-        {
-          "name": "5c16aed accepted verifier migration and generated entrypoint drift",
-          "status": "failed"
-        },
-        {
-          "name": "Cooperative profile with optional confined execution and no required witness",
-          "status": "passed"
-        },
-        {
-          "name": "Locked Rust suite at merged source 16 tests",
-          "status": "passed"
-        },
-        {
-          "name": "No legacy interpreter or missing fixture script reference in config.toml",
-          "status": "passed"
-        },
-        {
-          "name": "Proof and override admission",
-          "status": "failed"
-        },
-        {
-          "name": "Rust checks for 5c16aed",
-          "status": "passed"
-        },
-        {
-          "name": "User-directed proof-only proposal matches agent.init inventory and contract digests",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:b1c9311617fcc9d222d9ad007b4cbe57eb44c9a1851c07713dcdd594766b70d7",
+      "checks": [],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:rust-proof",
+            "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:rust-proof",
+            "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:rust-proof",
+            "detail": "trajectory:branch_01MA8XGSKJYHWF4BQATC7TM6CR",
             "event_id": "event:4",
-            "intent_id": "intent:rust-proof",
+            "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:rust-proof",
+            "detail": "trajectory:branch_01MA8XGSKJYHWF4BQATC7TM6CR",
             "event_id": "event:5",
-            "intent_id": "intent:rust-proof",
+            "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
             "kind": "trajectory_step_recorded",
             "sequence": 5
-          },
-          {
-            "detail": "trajectory:rust-proof",
-            "event_id": "event:6",
-            "intent_id": "intent:rust-proof",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "rust-proof": {
+          "branch_01MA8XGSKJYHWF4BQATC7TM6CR": {
             "evidence_only": true,
-            "id": "rust-proof",
-            "intent_id": "intent:rust-proof",
+            "id": "branch_01MA8XGSKJYHWF4BQATC7TM6CR",
+            "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
             "steps": [
               {
                 "action": "trajectory.record",
-                "command": "decapod rpc --op specs.refresh",
                 "custody_event_id": "event:4",
                 "observations": [
+                  "src/main.rs",
+                  "src/store.rs",
                   ".decapod/config.toml",
-                  ".decapod/OVERRIDE.md",
-                  ".decapod/managed/specs/README.md"
+                  ".github/workflows/memoria.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  "tests/journey.rs"
                 ],
-                "proof_refs": [
-                  "Proof and override admission",
-                  "Locked Rust suite at merged source 16 tests"
-                ],
+                "proof_refs": [],
                 "scope": [
-                  "proof configuration, override and living specifications"
+                  "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
               },
               {
                 "action": "trajectory.record",
-                "command": "decapod action status",
                 "custody_event_id": "event:5",
                 "observations": [
-                  ".decapod/config.toml"
+                  "src/store.rs",
+                  "src/main.rs",
+                  ".github/workflows/memoria-update.yml",
+                  "tests/upgrade.rs",
+                  "docs/README.md",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md"
                 ],
-                "proof_refs": [
-                  "Cooperative profile with optional confined execution and no required witness",
-                  "User-directed proof-only proposal matches agent.init inventory and contract digests",
-                  "No legacy interpreter or missing fixture script reference in config.toml"
-                ],
+                "proof_refs": [],
                 "scope": [
-                  "proof configuration, override and living specifications"
+                  "root"
                 ],
                 "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod rpc --op specs.refresh",
-                "custody_event_id": "event:6",
-                "observations": [
-                  ".decapod/OVERRIDE.md"
-                ],
-                "proof_refs": [
-                  "Rust checks for 5c16aed",
-                  "5c16aed accepted verifier migration and generated entrypoint drift"
-                ],
-                "scope": [
-                  "proof configuration, override and living specifications"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "decapod action status",
-        "decapod rpc --op agent.init",
-        "decapod rpc --op specs.refresh"
-      ],
+      "declared_commands": [],
+      "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        ".decapod/OVERRIDE.md",
-        ".decapod/config.toml"
-      ],
-      "intent_id": "intent:rust-proof",
-      "modified_files": [
-        ".decapod/OVERRIDE.md",
         ".decapod/config.toml",
-        ".decapod/managed/specs/README.md"
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/memoria.yml",
+        "src/main.rs",
+        "src/store.rs",
+        "tests/journey.rs"
+      ],
+      "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
+      "modified_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".github/workflows/memoria-update.yml",
+        "docs/README.md",
+        "src/main.rs",
+        "src/store.rs",
+        "tests/upgrade.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "proof configuration, override and living specifications"
+        "root"
       ],
-      "run_id": "rust-proof",
+      "run_id": "branch_01MA8XGSKJYHWF4BQATC7TM6CR",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01ma8n36n0jedbq8",
+      "task_id": "code_01ma8xezjdq2zh35",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

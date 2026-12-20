@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 use memoria::{
-    store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
+    store::{
+        capture, discover, lookup, recover, resurface, search, snapshot, status, upgrade, verify,
+        verify_upgrade,
+    },
     Field, Predicate, VERSION,
 };
 use serde::Deserialize;
@@ -116,6 +119,10 @@ fn run() -> Result<Value, String> {
             lookup(rev, label, hops.parse().map_err(|_| "invalid hops")?)
         }
         [op, base, candidate] if op == "verify" => verify(base, candidate),
+        [op, base, upstream, branch] if op == "upgrade" => upgrade(base, upstream, branch),
+        [op, base, upstream, candidate] if op == "verify-upgrade" => {
+            verify_upgrade(base, upstream, candidate)
+        }
         [op, rev, name] if op == "snapshot" => snapshot(rev, name),
         [op, rev, tree] if op == "recover" => recover(rev, tree),
         [op, rev, label, now] if op == "resurface" => resurface(

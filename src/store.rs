@@ -334,6 +334,82 @@ impl Snapshot {
     }
 }
 
+fn validate_branch(branch: &str) -> Result<String> {
+    if branch.is_empty()
+        || branch.len() > 64
+        || !branch
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    {
+        return Err("invalid pending branch".into());
+    }
+    Ok(format!("refs/heads/memoria/{branch}"))
+}
+
+fn root_entries(commit: &str) -> Result<Vec<Vec<u8>>> {
+    Ok(git(&["ls-tree", "--full-tree", "-z", commit], &[])?
+        .split(|&b| b == 0)
+        .filter(|e| !e.is_empty())
+        .map(|e| e.to_vec())
+        .collect())
+}
+
+fn entry_name(entry: &[u8]) -> Result<&[u8]> {
+    entry
+        .splitn(2, |&b| b == b'\t')
+        .nth(1)
+        .ok_or_else(|| "invalid tree".into())
+}
+
+fn assert_no_submodules(commit: &str) -> Result<()> {
+    for entry in git(&["ls-tree", "--full-tree", "-rz", commit], &[])?
+        .split(|&b| b == 0)
+        .filter(|e| !e.is_empty())
+    {
+        if entry.starts_with(b"160000 ") || entry_name(entry)? == b".gitmodules" {
+            return Err("submodules are not supported".into());
+        }
+    }
+    Ok(())
+}
+
+fn note_data_entry(entries: &[Vec<u8>]) -> Result<Option<(Vec<u8>, String)>> {
+    for entry in entries {
+        if entry_name(entry)? == b"note-data" {
+            let header = entry
+                .splitn(2, |&b| b == b'\t')
+                .next()
+                .ok_or("invalid tree")?;
+            let hash = std::str::from_utf8(header)
+                .map_err(|_| "invalid tree")?
+                .strip_prefix("040000 tree ")
+                .ok_or("unexpected mode for note-data")?;
+            return Ok(Some((entry.clone(), hash.to_owned())));
+        }
+    }
+    Ok(None)
+}
+
+fn upgrade_tree(base: &str, upstream: &str) -> Result<(String, Option<String>)> {
+    assert_no_submodules(upstream)?;
+    let upstream_entries = root_entries(upstream)?;
+    let base_entries = root_entries(base)?;
+    let note_data = note_data_entry(&base_entries)?;
+    let mut root = Vec::new();
+    for entry in upstream_entries {
+        if entry_name(&entry)? != b"note-data" {
+            root.extend_from_slice(&entry);
+            root.push(0);
+        }
+    }
+    if let Some((entry, _)) = &note_data {
+        root.extend_from_slice(entry);
+        root.push(0);
+    }
+    let tree = oid(&["mktree", "-z"], &root)?;
+    Ok((tree, note_data.map(|(_, id)| id)))
+}
+
 /// Write immutable objects first. Verify the base and create a new pending ref in one transaction.
 pub fn capture(request: Capture) -> Result<Value> {
     if !git(&["rev-parse", "--show-prefix"], &[])?
@@ -346,16 +422,7 @@ pub fn capture(request: Capture) -> Result<Value> {
     if request.base != base {
         return Err("stale base".into());
     }
-    if request.branch.is_empty()
-        || request.branch.len() > 64
-        || !request
-            .branch
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
-    {
-        return Err("invalid pending branch".into());
-    }
-    let branch = format!("refs/heads/memoria/{}", request.branch);
+    let branch = validate_branch(&request.branch)?;
     let mut snapshot = Snapshot::load(&base)?;
     snapshot.apply(request)?;
     let tree = snapshot.tree(&base)?;
@@ -453,13 +520,115 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     Ok(json!({"base": base, "commit": commit, "nodes": after.records.len()}))
 }
 
+/// Replace all repository files outside `note-data/` with `upstream`, preserving `note-data/`
+/// byte-for-byte from `base` on a new pending branch without touching HEAD or the working tree.
+pub fn upgrade(base: &str, upstream: &str, branch: &str) -> Result<Value> {
+    if !git(&["rev-parse", "--show-prefix"], &[])?
+        .iter()
+        .all(u8::is_ascii_whitespace)
+    {
+        return Err("upgrade requires repository root".into());
+    }
+    let head = revision("HEAD")?;
+    let base = revision(base)?;
+    if base != head {
+        return Err("stale base".into());
+    }
+    let upstream = revision(upstream)?;
+    let branch = validate_branch(branch)?;
+    let before = Snapshot::load(&base)?;
+    let (tree, note_data_tree) = upgrade_tree(&base, &upstream)?;
+    let base_tree = oid(&["rev-parse", "--verify", &format!("{base}^{{tree}}")], &[])?;
+    if tree == base_tree {
+        return Ok(json!({
+            "status": "up_to_date",
+            "base": base,
+            "upstream": upstream,
+            "note_data_tree": note_data_tree,
+            "nodes": before.records.len()
+        }));
+    }
+    let msg = format!("Upgrade Memoria application to {upstream}");
+    let mut args = vec!["commit-tree", &tree, "-p", &base, "-m", &msg];
+    if git(&["config", "--bool", "--get", "commit.gpgsign"], &[]).as_deref() == Ok(b"true\n") {
+        args.push("-S");
+    }
+    let commit = oid(&args, &[])?;
+    verify_upgrade(&base, &upstream, &commit)?;
+    let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\n");
+    let commit = if git(&["update-ref", "--stdin"], txn.as_bytes()).is_ok() {
+        commit
+    } else {
+        let prior = revision(&branch)?;
+        if oid(
+            &["rev-parse", "--verify", &format!("{prior}^{{tree}}")],
+            &[],
+        )? != tree
+        {
+            return Err("pending branch contains a different upgrade".into());
+        }
+        verify_upgrade(&base, &upstream, &prior)?;
+        let check = format!("verify HEAD {base}\nverify {branch} {prior}\n");
+        git(&["update-ref", "--stdin"], check.as_bytes())?;
+        prior
+    };
+    Ok(json!({
+        "status": "pending",
+        "commit": commit,
+        "branch": branch,
+        "base": base,
+        "upstream": upstream,
+        "note_data_tree": note_data_tree,
+        "nodes": before.records.len()
+    }))
+}
+
+/// Verify a pending upgrade commit replaces only files outside `note-data/` from `upstream`,
+/// preserves `note-data/` byte-for-byte from `base`, and introduces no submodules.
+pub fn verify_upgrade(base: &str, upstream: &str, candidate: &str) -> Result<Value> {
+    let base = revision(base)?;
+    let upstream = revision(upstream)?;
+    let commit = revision(candidate)?;
+    let parents = git(&["rev-list", "--parents", "-n", "1", &commit], &[])?;
+    if parents != format!("{commit} {base}\n").as_bytes() {
+        return Err("expected a single upgrade based on the specified revision".into());
+    }
+    assert_no_submodules(&commit)?;
+    let (expected_tree, note_data_tree) = upgrade_tree(&base, &upstream)?;
+    let base_tree = oid(&["rev-parse", "--verify", &format!("{base}^{{tree}}")], &[])?;
+    let actual_tree = oid(
+        &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
+        &[],
+    )?;
+    if actual_tree != expected_tree {
+        return Err("upgrade tree does not match upstream application plus preserved note-data".into());
+    }
+    if actual_tree == base_tree {
+        return Err("upgrade produced no application changes".into());
+    }
+    let before = Snapshot::load(&base)?;
+    let after = Snapshot::load(&commit)?;
+    if before.records.len() != after.records.len() {
+        return Err("upgrade altered note-data graph".into());
+    }
+    Ok(json!({
+        "base": base,
+        "upstream": upstream,
+        "commit": commit,
+        "note_data_tree": note_data_tree,
+        "nodes": after.records.len()
+    }))
+}
+
 pub const MAX_PAGE: usize = 256;
 
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
         "commands": ["discover", "status REV", "capture", "query", "lookup REV LABEL HOPS",
-            "verify BASE CANDIDATE", "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE"],
+            "verify BASE CANDIDATE", "upgrade BASE UPSTREAM BRANCH",
+            "verify-upgrade BASE UPSTREAM CANDIDATE",
+            "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE"],
         "stdin": {"capture": ["version","base","branch"], "query": ["revision","hops","filter"]},
         "query_select_one":{"label":"Name, alias or integer label ID","text":"All words in the node payload"},
         "query_example": {"version":VERSION,"revision":"HEAD","label":"Atlas","hops":0,"filter":{"all":[]},"limit":20},

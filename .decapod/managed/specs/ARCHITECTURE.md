@@ -21,7 +21,7 @@ tradeoffs or limitations they create. Link to evidence for each factual claim.
 
 ## Current Facts
 - Runtime/languages: Rust
-- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges.
+- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges, and provides `upgrade`/`verify_upgrade` as the dual tree-composition path that updates all files outside `note-data/` (including `.decapod/managed/*`) from a fetched upstream commit while preserving `note-data/` byte-for-byte without submodules.
 - Product type: application
 
 ## Architecture Map
@@ -140,7 +140,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ed55471a94b5a037879ec62594991bc884605b30d1f1eeb63a798c4bfaf3985e`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (5 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

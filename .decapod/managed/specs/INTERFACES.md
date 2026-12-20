@@ -89,8 +89,15 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 |---|---|---|---|---|---|
 | Human CLI | `memoria lookup REV LABEL HOPS` | Git revision, label and 0–3 hops | None | JSON | `tests/journey.rs` |
 | JSON/automation | `memoria capture` | JSON on stdin and expected base | Pending branch | JSON with commit and branch | `tests/journey.rs` |
+| Template upgrade | `memoria upgrade BASE UPSTREAM BRANCH` | Local `HEAD` (`BASE`) and fetched `UPSTREAM` commit | Pending branch `refs/heads/memoria/<BRANCH>` (or none if `up_to_date`) | JSON with status, commit, upstream, `note_data_tree`, and `nodes` | `tests/upgrade.rs` |
+| Upgrade verification | `memoria verify-upgrade BASE UPSTREAM CANDIDATE` | `BASE`, `UPSTREAM`, and candidate commit | None | JSON with `base`, `upstream`, `commit`, `note_data_tree`, and `nodes` | `tests/upgrade.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
+
+### Template Fork Upgrade Contract
+`memoria upgrade BASE UPSTREAM BRANCH` (`src/store.rs::upgrade`, dispatched by `src/main.rs`) requires repository-root execution, validates `BASE == HEAD`, validates existing `note-data/` via `Snapshot::load`, rejects any upstream submodule (`160000` gitlink or `.gitmodules`), and builds a Git tree containing all `UPSTREAM` root entries except `note-data` plus `BASE`'s `note-data` tree OID verbatim. If the resulting tree equals `BASE^{tree}`, it returns `{"status":"up_to_date",...}` without creating a branch. Otherwise it commits a single-parent commit on `BASE`, verifies it with `verify_upgrade`, and atomically creates `refs/heads/memoria/<BRANCH>` without modifying `HEAD` or the working tree. Retrying with the same `BASE`, `UPSTREAM`, and `BRANCH` is idempotent; reusing the branch name for a different tree fails.
+
+`memoria verify-upgrade BASE UPSTREAM CANDIDATE` (`src/store.rs::verify_upgrade`) verifies that `CANDIDATE` has single parent `BASE`, introduces no submodules, matches the exact composed tree of `UPSTREAM` (outside `note-data/`) plus `BASE`'s `note-data/` tree OID, changes at least one non-`note-data` path, and loads the preserved `note-data/` graph cleanly.
 
 ### Local pilot
 Run `cargo test --locked --test journey` with Rust and Git. The test captures linked notes in a temporary repository, clones the pending branch and checks historical lookup offline. For private data, validate the pending branch with `memoria verify BASE CANDIDATE` before review. Capture leaves HEAD and the working tree unchanged.
@@ -129,7 +136,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ed55471a94b5a037879ec62594991bc884605b30d1f1eeb63a798c4bfaf3985e`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (5 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
