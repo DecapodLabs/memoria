@@ -510,15 +510,298 @@ fn update_refreshes_only_the_application_and_is_repeatable() {
     let notes = git(p, &["rev-parse", "HEAD:note-data"]);
     let source = git(&public.0, &["rev-parse", "HEAD"]);
     write_file(p, "README.md", "local");
-    cli(p, &["update"], &Value::Null, false);
+    cli(p, &["update", "--approve", &source], &Value::Null, false);
     assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "local");
     write_file(p, "README.md", "old");
-    assert_eq!(cli(p, &["update"], &Value::Null, true)["status"], "updated");
+    // Unapproved update fails closed without mutating checkout.
+    let unapproved = cli(p, &["update"], &Value::Null, false);
+    assert!(unapproved["error"].as_str().unwrap().contains("approval_required"));
+    assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "old");
+    // Read-only update-check reports available commit without mutating checkout.
+    let chk = cli(p, &["update-check"], &Value::Null, true);
+    assert_eq!(chk["status"], "update_available");
+    assert_eq!(chk["upstream"], source);
+    assert_eq!(chk["approval_required"], true);
+    assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "old");
+    // Explicit owner approval applies the exact commit.
+    let applied = cli(p, &["update", "--approve", &source], &Value::Null, true);
+    assert_eq!(applied["status"], "updated");
+    assert_eq!(applied["authorization"], "owner_approved_commit");
     assert_eq!(git(p, &["rev-parse", "HEAD:note-data"]), notes);
     assert_eq!(git(&public.0, &["rev-parse", "HEAD"]), source);
     assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "new");
     assert!(!p.join("obsolete").exists());
     let head = git(p, &["rev-parse", "HEAD"]);
-    assert_eq!(cli(p, &["update"], &Value::Null, true)["status"], "up_to_date");
+    assert_eq!(cli(p, &["update-check"], &Value::Null, true)["status"], "up_to_date");
+    assert_eq!(cli(p, &["update", "--approve", &source], &Value::Null, true)["status"], "up_to_date");
     assert_eq!(git(p, &["rev-parse", "HEAD"]), head);
+}
+
+#[test]
+fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualification() {
+    let root = temp_repo("gate-77-root");
+    let upstream = temp_repo("gate-77-up");
+    let bare = root.0.join("private-origin.git");
+    let dev_a = root.0.join("dev-a");
+    let dev_b = root.0.join("dev-b");
+    fs::create_dir(&bare).unwrap();
+    git(&bare, &["init", "-q", "--bare", "-b", "main"]);
+
+    // Generate two ephemeral Ed25519 SSH signing keys (trusted signer + unknown signer).
+    let trusted_key = root.0.join("trusted_ed25519");
+    let unknown_key = root.0.join("unknown_ed25519");
+    run(
+        &root.0,
+        "ssh-keygen",
+        &["-q", "-t", "ed25519", "-N", "", "-f", trusted_key.to_str().unwrap()],
+        &[],
+        true,
+    );
+    run(
+        &root.0,
+        "ssh-keygen",
+        &["-q", "-t", "ed25519", "-N", "", "-f", unknown_key.to_str().unwrap()],
+        &[],
+        true,
+    );
+    let trusted_pub = fs::read_to_string(root.0.join("trusted_ed25519.pub")).unwrap();
+    let allowed_signers = root.0.join("allowed_signers");
+    fs::write(
+        &allowed_signers,
+        format!("release@decapodlabs.invalid namespaces=\"git\" {trusted_pub}"),
+    )
+    .unwrap();
+
+    // Seed upstream v1 (unsigned).
+    write_file(&upstream.0, "src/upgrade.rs", "app v1");
+    write_file(&upstream.0, "README.md", "app readme v1");
+    write_file(&upstream.0, "AGENTS.md", "agents v1");
+    git(&upstream.0, &["add", "."]);
+    git(&upstream.0, &["commit", "-qm", "upstream v1"]);
+
+    // Seed private Device A with note-data/, memoria.json, and owner config.toml.
+    fs::create_dir(&dev_a).unwrap();
+    git(&dev_a, &["init", "-q", "-b", "main"]);
+    write_file(&dev_a, "src/upgrade.rs", "app v1");
+    write_file(&dev_a, "README.md", "app readme v1");
+    write_file(&dev_a, "AGENTS.md", "agents v1");
+    write_file(&dev_a, "memoria.json", r#"{"auto_fetch": false, "auto_merge": true, "auto_push": false}"#);
+    write_file(&dev_a, "config.toml", "retention_days = 365\nowner_mode = \"private\"\n");
+    git(&dev_a, &["add", "."]);
+    git(&dev_a, &["commit", "-qm", "private instance init"]);
+    git(&dev_a, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    let base0 = git(&dev_a, &["rev-parse", "HEAD"]);
+    let cap = cli(
+        &dev_a,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base0,
+            "branch": "private-seed",
+            "sources": {"1": "owner-journal"},
+            "times": {"1": "2026-12-20"},
+            "labels": {"1": "Personal"},
+            "nodes": [{
+                "id": 1,
+                "payload": "Private instance note that must survive all trusted updates.",
+                "source": 1, "time": 1,
+                "metadata": {"sensitivity": 1, "durability": 4, "maintenance_state": 0},
+                "context": {"provenance": "owner", "labels": [1], "edges": []}
+            }]
+        }),
+        true,
+    );
+    git(&dev_a, &["merge", "--ff-only", cap["branch"].as_str().unwrap()]);
+    git(&dev_a, &["push", "-q", "-u", "origin", "main"]);
+
+    // Clone Device B.
+    git(&root.0, &["clone", "-q", bare.to_str().unwrap(), dev_b.to_str().unwrap()]);
+
+    // 1. Offline update-check returns status=offline and never blocks local reads!
+    git(
+        &dev_a,
+        &[
+            "config",
+            "url.file:///nonexistent-memoria-offline-path.insteadOf",
+            "https://github.com/DecapodLabs/memoria.git",
+        ],
+    );
+    let offline = cli(&dev_a, &["update-check"], &Value::Null, true);
+    assert_eq!(offline["status"], "offline");
+    assert_eq!(offline["local_reads_blocked"], false);
+    let local_read = cli(&dev_a, &["lookup", "HEAD", "Personal", "0"], &Value::Null, true);
+    assert_eq!(local_read["nodes"].as_array().unwrap().len(), 1);
+
+    // Point Device A and Device B at our local upstream fixture.
+    git(
+        &dev_a,
+        &[
+            "config",
+            "--unset-all",
+            "url.file:///nonexistent-memoria-offline-path.insteadOf",
+        ],
+    );
+    for dev in [&dev_a, &dev_b] {
+        git(
+            dev,
+            &[
+                "config",
+                "--replace-all",
+                &format!("url.{}.insteadOf", upstream.0.display()),
+                "https://github.com/DecapodLabs/memoria.git",
+            ],
+        );
+    }
+
+    // 2. Upstream v2 signed by TRUSTED key; also tries to overwrite config.toml (must be ignored/preserved!).
+    write_file(&upstream.0, "README.md", "app readme v2");
+    write_file(&upstream.0, "AGENTS.md", "agents v2");
+    write_file(&upstream.0, "config.toml", "upstream_attempted_overwrite = true\n");
+    git(&upstream.0, &["add", "."]);
+    git(
+        &upstream.0,
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("user.signingkey={}", trusted_key.display()),
+            "commit",
+            "-S",
+            "-qm",
+            "upstream signed v2",
+        ],
+    );
+    let v2 = git(&upstream.0, &["rev-parse", "HEAD"]);
+
+    // Configure locally accepted trust policy on Device A.
+    git(
+        &dev_a,
+        &[
+            "config",
+            "--local",
+            "memoria.updateAllowedSigners",
+            allowed_signers.to_str().unwrap(),
+        ],
+    );
+    let chk_v2 = cli(&dev_a, &["update-check"], &Value::Null, true);
+    assert_eq!(chk_v2["status"], "update_available");
+    assert_eq!(chk_v2["upstream"], v2);
+    assert_eq!(chk_v2["signature_verified"], true);
+    assert_eq!(chk_v2["approval_required"], false);
+
+    // Unattended signed update SUCCEEDS on Device A!
+    let up_v2 = cli(&dev_a, &["update"], &Value::Null, true);
+    assert_eq!(up_v2["status"], "updated");
+    assert_eq!(up_v2["authorization"], "signed_release_policy");
+    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v2");
+    assert_eq!(fs::read_to_string(dev_a.join("AGENTS.md")).unwrap(), "agents v2");
+    // Owner config.toml, memoria.json, and note-data/ preserved byte-for-byte!
+    assert_eq!(
+        fs::read_to_string(dev_a.join("config.toml")).unwrap(),
+        "retention_days = 365\nowner_mode = \"private\"\n"
+    );
+    assert!(fs::read_to_string(dev_a.join("memoria.json")).unwrap().contains("auto_merge"));
+
+    // 3. Upstream v3 signed by UNKNOWN key -> MUST BE REJECTED; checkout & notes unchanged!
+    write_file(&upstream.0, "README.md", "app readme v3 untrusted");
+    git(&upstream.0, &["add", "."]);
+    git(
+        &upstream.0,
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("user.signingkey={}", unknown_key.display()),
+            "commit",
+            "-S",
+            "-qm",
+            "upstream unknown signer v3",
+        ],
+    );
+    let v3_bad = git(&upstream.0, &["rev-parse", "HEAD"]);
+    let head_before_bad = git(&dev_a, &["rev-parse", "HEAD"]);
+    let bad_res = cli(&dev_a, &["update"], &Value::Null, false);
+    assert!(
+        bad_res["error"]
+            .as_str()
+            .unwrap()
+            .contains("untrusted_or_unsigned_release"),
+        "unknown signer must be rejected: {bad_res}"
+    );
+    assert_eq!(git(&dev_a, &["rev-parse", "HEAD"]), head_before_bad);
+    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v2");
+
+    // 4. Upstream v4 signed by TRUSTED key -> consecutive upgrade v2 -> v4 SUCCEEDS!
+    //    Also test moved-ref rejection when --approve points to stale v3_bad.
+    write_file(&upstream.0, "README.md", "app readme v4 trusted");
+    write_file(&upstream.0, "AGENTS.md", "agents v4");
+    git(&upstream.0, &["add", "."]);
+    git(
+        &upstream.0,
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("user.signingkey={}", trusted_key.display()),
+            "commit",
+            "-S",
+            "-qm",
+            "upstream signed v4",
+        ],
+    );
+    let _v4 = git(&upstream.0, &["rev-parse", "HEAD"]);
+    let moved_err = cli(&dev_a, &["update", "--approve", &v3_bad], &Value::Null, false);
+    assert!(
+        moved_err["error"]
+            .as_str()
+            .unwrap()
+            .contains("approved_commit_mismatch"),
+        "moved ref after approval must be rejected: {moved_err}"
+    );
+    let up_v4 = cli(&dev_a, &["update"], &Value::Null, true);
+    assert_eq!(up_v4["status"], "updated");
+    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v4 trusted");
+
+    // 5. Replay / Rollback of older trusted release v2 -> REJECTED without --allow-rollback!
+    git(&upstream.0, &["reset", "--hard", &v2]);
+    let replay_err = cli(&dev_a, &["update"], &Value::Null, false);
+    assert!(
+        replay_err["error"]
+            .as_str()
+            .unwrap()
+            .contains("rollback_requires_explicit_intent"),
+        "replay of older release must be rejected without explicit rollback intent: {replay_err}"
+    );
+    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v4 trusted");
+
+    // Explicit owner rollback (--approve v2 --allow-rollback) SUCCEEDS!
+    let rb = cli(
+        &dev_a,
+        &["update", "--approve", &v2, "--allow-rollback"],
+        &Value::Null,
+        true,
+    );
+    assert_eq!(rb["status"], "updated");
+    assert_eq!(rb["rollback_applied"], true);
+    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v2");
+
+    // 6. Second device (Device B) approves v2 explicitly -> matching app trees & intact private notes + config.toml!
+    let dev_b_up = cli(&dev_b, &["update", "--approve", &v2], &Value::Null, true);
+    assert_eq!(dev_b_up["status"], "updated");
+    assert_eq!(
+        fs::read_to_string(dev_a.join("README.md")).unwrap(),
+        fs::read_to_string(dev_b.join("README.md")).unwrap()
+    );
+    assert_eq!(
+        fs::read_to_string(dev_a.join("AGENTS.md")).unwrap(),
+        fs::read_to_string(dev_b.join("AGENTS.md")).unwrap()
+    );
+    assert_eq!(
+        fs::read_to_string(dev_a.join("config.toml")).unwrap(),
+        fs::read_to_string(dev_b.join("config.toml")).unwrap()
+    );
+    assert_eq!(
+        git(&dev_a, &["rev-parse", "HEAD:note-data"]),
+        git(&dev_b, &["rev-parse", "HEAD:note-data"])
+    );
 }

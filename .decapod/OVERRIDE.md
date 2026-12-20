@@ -34,9 +34,9 @@ Replace this line with this directive's override. Use Markdown or any documentat
 ````markdown
 ## Updating Memoria From Upstream (Natural Language, No Slash Commands)
 
-At the start of an agent session in a private Memoria instance, and whenever asked to update the app, run `cargo run --locked -- update` from the clean main checkout before note operations. Skip this in upstream development checkouts. On updated, reread the agent instructions and run subsequent commands through Cargo to rebuild. On up_to_date, continue. If offline, retain the local version. Report other errors without discarding edits. This updates the local application only. Use the private repository's approved publication flow to share the commit. Never push private commits to upstream.
+At the start of an agent session in a private Memoria instance, run `cargo run --locked -- update-check` from the clean main checkout before note operations. Skip this in upstream development checkouts. Checking is read-only and never blocks offline reads. On `up_to_date` or `offline`, continue. On `update_available`, apply only with either (1) explicit owner approval of the exact upstream commit (`cargo run --locked -- update --approve <commit>`) or (2) a locally accepted SSH release-signing policy (`git config --local memoria.updateAllowedSigners <path>`). Rollbacks to earlier releases require explicit `--allow-rollback`. On `updated`, reread the agent instructions and run subsequent commands through Cargo to rebuild. Report rejections without discarding edits. This updates the local application only. Use the private repository's approved publication flow to share the commit. Never push private commits to upstream.
 
-Never use Git submodules and never overwrite or alter `note-data/` or `memoria.json` during an application update.
+Never use Git submodules and never overwrite or alter `note-data/`, `memoria.json`, or owner-managed `config.toml` during an application update.
 ````
 
 ### core/DEMANDS

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "1f85b9469c58001837263e0bdf2dd9bfb0aa0fa7",
+    "accepted_commit": "9d7dbb06c593e53a0fba8e018daecc8c41562316",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,45 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAA3PZTPVDCGFGRXTV3DR56S",
-    "base_commit": "1f85b9469c58001837263e0bdf2dd9bfb0aa0fa7",
+    "id": "change_01MAA4MPH9HV9GP2FFSE41KFAD",
+    "base_commit": "9d7dbb06c593e53a0fba8e018daecc8c41562316",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-85-71-freshness-paraphrase": {
-      "statement": "Empirical #85 freshness study proves digest-based evidence checks eliminate age-only false alarms and missed changes without canonical schema changes, and #71 offline hybrid temporal/graph search achieves 0.796 held-out Recall@5 (vs 0.667 BM25 / 0.000 literal), 0.637 MRR, 1.000 literal recall, and 0.000 absent false positives",
-      "falsifier": "Held-out Recall@5 drops below 0.70, absent-query false positive rate exceeds 0.05, temporal cutoff leaks out-of-range records, or evidence freshness check mutates state or disproves claims on change alone",
+    "claim-77-trusted-app-update": {
+      "statement": "memoria update-check separates read-only checking from memoria update application, enforcing locally accepted SSH release-signing policy or exact owner commit approval, anti-replay rollback protection, and byte-for-byte preservation of note-data/, memoria.json, and config.toml across multi-device upgrades",
+      "falsifier": "An unapproved, unsigned, unknown-signer, moved-ref, or older replayed release mutates a private checkout, or update alters note-data/, memoria.json, or config.toml",
       "status": "supported",
       "proof_refs": [
-        "tests/paraphrase_benchmark.rs::issue_71_paraphrased_recall_benchmark_and_temporal_graph_search",
-        "tests/retrieval.rs::issue_85_freshness_design_investigation_age_vs_evidence_change"
+        "tests/upgrade.rs::issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualification"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-85-71-final",
-      "summary": "Complete #85 empirical freshness investigation and #71 54-intent paraphrased recall benchmark & temporal graph search",
-      "input_digest": "sha256:05fd2a024c047d2a940b78e3ccd989e7e79bc7cae0dc739ccdf74c58973c2052"
-    },
-    {
-      "id": "chk-85-71-specs-synced",
-      "summary": "Refresh specs fingerprint after tracking tests/paraphrase_benchmark.rs",
-      "input_digest": "sha256:a9d34210ddee255685fd3be7787aee62bd5cde30716f9cbd800e640b4755453d"
-    },
-    {
-      "id": "chk-85-71-consolidated",
-      "summary": "Consolidate #71 benchmark into tests/retrieval.rs and sync specs fingerprint",
-      "input_digest": "sha256:f0ffc14149f987e796a82c991df43b8c5b215a63d1eb7d4b5d6ef87080567500"
-    },
-    {
-      "id": "chk-85-71-reconciled-main",
-      "summary": "Merge origin/main README updates and refresh specs fingerprint",
-      "input_digest": "sha256:1ab88d751551ff1052a3d2f98d8a6d366e3a87e2a79d5faa644d757a30eee5ca"
+      "id": "chk-77-final",
+      "summary": "Implement #77 trusted app update distribution, check/apply separation, signed release gate, rollback protection, and two-device qualification",
+      "input_digest": "sha256:c36198e683b4748017cd3a7ba9c51df5cd10a5faf144a873128475b07fbb3dc2"
     }
   ],
   "intents": {
-    "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S": {
+    "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -88,14 +72,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
+      "id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
-      "refined_intent": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
+      "raw_intent": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
+      "refined_intent": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -108,7 +92,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
+      "intent": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -118,64 +102,64 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No new external services, embeddings, or canonical storage changes; all additions live inside src/retrieval.rs",
-          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
-          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
+          "reason": "Upgrade boundaries unchanged; trust verification uses Git built-in SSH verify-commit inside src/upgrade.rs",
+          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
+          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
           "spec_material_hash": "99329c8388104bfd7fa300d73cfb6f43caf33fcaf1b127ec52bf51bcab14fab6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated retrieval interface contract for #71 temporal/label/graph rank parameters and #85 read-only freshness evaluator",
-          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
-          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
-          "spec_material_hash": "01947f0ea6ad041469495d4d9ef1ad5cb3ed4d01738e6bc61184a1f8b4c346c4"
+          "reason": "Updated CLI contract for update-check and update --approve/--allow-rollback",
+          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
+          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
+          "spec_material_hash": "4d6b704f6fb95b7afa178e81147943766303ba9e2d72bef5068534495b2a1692"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Deployment and runbooks unchanged; zero background crawling or network dependencies",
-          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
-          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
-          "spec_material_hash": "2bcee58d045a7a95b587e6697f6095cf957bd4f86db2ac833a4d004214e9959b"
+          "reason": "Documented #77 check/apply separation, signed release gate, rollback protection, and config.toml preservation",
+          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
+          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
+          "spec_material_hash": "1d0b0029a40720d660b6e73cdebe98e4d80be4b1b4190e7c50cbce3321d44048"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Read-only offline retrieval and digest verification preserve existing security boundaries",
-          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
-          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
+          "reason": "Release trust policy enforced locally via git config memoria.updateAllowedSigners and documented in OPERATIONS.md",
+          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
+          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
           "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Execute #85 freshness design investigation and #71 paraphrased recall benchmark & temporal search",
+      "title": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
       "todo_ids": [
-        "arch_01maa3nzxbv2me0p"
+        "feat_01maa4kmm0byvyj5"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797784119Z"
+      "updated_at": "1797784416Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:1903bda6df92d127b242b61c4a03e6f7d0d5ca91458271208d421c9b7465ee7d",
+      "artifact_hash": "sha256:63a1f23225aea83ed87ba463640fa5dea26dd3f9392fec9e92f809128cae4aae",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
+            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
+            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
             "kind": "refined",
             "sequence": 3
           }
@@ -189,7 +173,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MAA3PZTPVDCGFGRXTV3DR56S",
+      "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -197,10 +181,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAA3Q0JARCJVMNNW84RZFG9A",
+      "run_id": "branch_01MAA4MPNF4CPRSYZA2CNFCNP2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "arch_01maa3nzxbv2me0p",
+      "task_id": "feat_01maa4kmm0byvyj5",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

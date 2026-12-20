@@ -96,7 +96,24 @@ fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
 fn run() -> Result<Value, String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
-        [op] if op == "update" => memoria::upgrade::update(),
+        [op] if op == "update-check" => memoria::upgrade::update_check(),
+        [op] if op == "update" => memoria::upgrade::update_with_options(None, false),
+        [op, flag, commit] if op == "update" && flag == "--approve" => {
+            memoria::upgrade::update_with_options(Some(commit), false)
+        }
+        [op, flag1, commit, flag2]
+            if op == "update" && flag1 == "--approve" && flag2 == "--allow-rollback" =>
+        {
+            memoria::upgrade::update_with_options(Some(commit), true)
+        }
+        [op, flag1, flag2, commit]
+            if op == "update" && flag1 == "--allow-rollback" && flag2 == "--approve" =>
+        {
+            memoria::upgrade::update_with_options(Some(commit), true)
+        }
+        [op, flag] if op == "update" && flag == "--allow-rollback" => {
+            memoria::upgrade::update_with_options(None, true)
+        }
         [op] if op == "discover" => Ok(discover()),
         [op, rev] if op == "status" => status(rev),
         [op] if op == "capture" => capture(input()?),

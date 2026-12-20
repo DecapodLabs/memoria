@@ -144,9 +144,9 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7`
+- Repository signal fingerprint: `dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
-`memoria update` applies the latest upstream app locally on clean main and returns `updated` or `up_to_date` without publishing notes.
+`memoria update-check` performs a read-only upstream check (`update_available`, `up_to_date`, or `offline` without blocking local reads). `memoria update [--approve COMMIT] [--allow-rollback]` enforces the `#77` release gate (exact owner approval or locally configured SSH `memoria.updateAllowedSigners` verification plus anti-replay rollback protection), preserves `note-data/`, `memoria.json`, and `config.toml`, and returns `updated` or `up_to_date` without publishing notes.
