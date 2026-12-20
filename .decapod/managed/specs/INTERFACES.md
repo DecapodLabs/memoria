@@ -144,7 +144,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac`
+- Repository signal fingerprint: `2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (15 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -155,3 +155,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 - Root `config.toml` is declared under `[[external_configs]]` (`namespace = "memoria"`, `presence = "optional"`, `protect_on_upgrade = true`) in `.decapod/config.toml` alongside `[upgrade].preserve_paths = ["memoria.json", "note-data"]`.
 - `src/decapod_kernel.rs` delegates preservation lookup, upgrade planning, verification, fast-forward application, and external TOML resolution to `decapod v0.196.4` (`decapod config preservation`, `upgrade-plan`, `upgrade-verify`, `upgrade-apply`, `config external`) with zero duplicate TOML parser or independent policy engine, failing closed on unsupported kernel versions (`KERNEL_UNSUPPORTED`) or upstream policy removal (`UPGRADE_POLICY_DOWNGRADE`).
 - `memoria config --redacted`, `memoria migrate-config`, `memoria retention-preview REV [UNIX_SECONDS]`, and `memoria update --branch SLUG [--approve COMMIT]` extend PR #94's trusted release gate with deterministic 6-level config precedence, conflict reporting, reversible migration, safe read-only retention previews (`auto_purge_executed: false`, `history_retained_in_git: true`), and protected-branch upgrade delivery.
+
+## Config-Driven Auto-Update Flywheel (`memoria auto-update`)
+- Root `config.toml` `[updates]` (`check_on_session_start`, `auto_apply`, `channel`, `mode`, `check_interval_hours`) is declared under `[[external_configs]]` in `.decapod/config.toml` and resolved via Decapod v0.196.4.
+- `memoria auto-update` obeys `[updates]` (instant interval cache in `.git/memoria-last-update-check`, offline tolerance, `ff_only` or `branch_only` application).
+- When `updates.auto_apply = true`, `memoria sync` / `memoria capture` (`auto_merge: true`) runs the post-sync auto-update flywheel automatically after note durability is guaranteed, refreshing mainline template files (including `README.md`) while preserving `note-data/`, `config.toml`, and `memoria.json`.

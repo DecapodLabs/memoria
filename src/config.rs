@@ -54,6 +54,33 @@ impl Default for RetentionConfig {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct UpdatesConfig {
+    /// Automatically check for upstream app updates on session start / flywheel.
+    pub check_on_session_start: bool,
+    /// When true, `memoria auto-update` (and the post-capture sync flywheel) applies verified
+    /// updates on the fly without prompting. Defaults to false (notify-only).
+    pub auto_apply: bool,
+    /// Upstream channel: "main" (default) or "latest".
+    pub channel: String,
+    /// Application mode: "ff_only" (default) or "branch_only" (for protected branches).
+    pub mode: String,
+    /// Minimum hours between automatic update checks (0 = check every time).
+    pub check_interval_hours: u64,
+}
+
+impl Default for UpdatesConfig {
+    fn default() -> Self {
+        Self {
+            check_on_session_start: true,
+            auto_apply: false,
+            channel: "main".to_string(),
+            mode: "ff_only".to_string(),
+            check_interval_hours: 0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct FieldSources {
     pub auto_fetch: &'static str,
     pub auto_merge: &'static str,
@@ -62,6 +89,11 @@ pub struct FieldSources {
     pub retention_default_days: &'static str,
     pub retention_mode: &'static str,
     pub retention_auto_purge: &'static str,
+    pub updates_check_on_session_start: &'static str,
+    pub updates_auto_apply: &'static str,
+    pub updates_channel: &'static str,
+    pub updates_mode: &'static str,
+    pub updates_check_interval_hours: &'static str,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -79,6 +111,7 @@ pub struct EffectiveConfig {
     pub auto_push: bool,
     pub remote: String,
     pub retention: RetentionConfig,
+    pub updates: UpdatesConfig,
     pub conflicts: Vec<ConfigConflict>,
     pub sources: FieldSources,
 }
@@ -218,6 +251,7 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
         auto_push: true,
         remote: "origin".into(),
         retention: RetentionConfig::default(),
+        updates: UpdatesConfig::default(),
         conflicts: Vec::new(),
         sources: FieldSources {
             auto_fetch: "default",
@@ -227,6 +261,11 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
             retention_default_days: "default",
             retention_mode: "default",
             retention_auto_purge: "default",
+            updates_check_on_session_start: "default",
+            updates_auto_apply: "default",
+            updates_channel: "default",
+            updates_mode: "default",
+            updates_check_interval_hours: "default",
         },
     };
 
@@ -328,6 +367,37 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
                         cfg.sources.retention_auto_purge = "config.toml";
                     }
                 }
+                if let Some(upd_tbl) = values.get("updates").and_then(Value::as_object) {
+                    if let Some(v) = upd_tbl
+                        .get("check_on_session_start")
+                        .and_then(Value::as_bool)
+                    {
+                        cfg.updates.check_on_session_start = v;
+                        cfg.sources.updates_check_on_session_start = "config.toml";
+                    }
+                    if let Some(v) = upd_tbl.get("auto_apply").and_then(Value::as_bool) {
+                        cfg.updates.auto_apply = v;
+                        cfg.sources.updates_auto_apply = "config.toml";
+                    }
+                    if let Some(ch) = upd_tbl.get("channel").and_then(Value::as_str) {
+                        if !matches!(ch, "main" | "latest") {
+                            return Err(format!("invalid updates.channel '{ch}'"));
+                        }
+                        cfg.updates.channel = ch.to_owned();
+                        cfg.sources.updates_channel = "config.toml";
+                    }
+                    if let Some(mode) = upd_tbl.get("mode").and_then(Value::as_str) {
+                        if !matches!(mode, "ff_only" | "branch_only") {
+                            return Err(format!("invalid updates.mode '{mode}'"));
+                        }
+                        cfg.updates.mode = mode.to_owned();
+                        cfg.sources.updates_mode = "config.toml";
+                    }
+                    if let Some(hrs) = upd_tbl.get("check_interval_hours").and_then(Value::as_u64) {
+                        cfg.updates.check_interval_hours = hrs;
+                        cfg.sources.updates_check_interval_hours = "config.toml";
+                    }
+                }
             }
         }
     }
@@ -408,6 +478,7 @@ pub fn show_config_view(redacted: bool) -> Result<Value> {
         "remote_url": display_url,
         "public_push_blocked": public_blocked,
         "retention": cfg.retention,
+        "updates": cfg.updates,
         "conflicts": cfg.conflicts,
         "sources": cfg.sources,
         "precedence": PRECEDENCE,

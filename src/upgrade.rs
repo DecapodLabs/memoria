@@ -568,3 +568,130 @@ pub fn update_to_branch(slug: &str, approved_commit: Option<&str>) -> Result<Val
 pub fn update() -> Result<Value> {
     update_with_options(None, false)
 }
+
+fn update_check_stamp_path() -> Option<std::path::PathBuf> {
+    let raw = git(&["rev-parse", "--git-common-dir"], &[]).ok()?;
+    let dir = std::str::from_utf8(&raw).ok()?.trim();
+    (!dir.is_empty()).then(|| std::path::PathBuf::from(dir).join("memoria-last-update-check"))
+}
+
+fn now_unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn stamp_within_interval(interval_hours: u64) -> bool {
+    if interval_hours == 0 {
+        return false;
+    }
+    let Some(path) = update_check_stamp_path() else {
+        return false;
+    };
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return false;
+    };
+    let Ok(last) = raw.trim().parse::<u64>() else {
+        return false;
+    };
+    now_unix_secs().saturating_sub(last) < interval_hours.saturating_mul(3600)
+}
+
+fn write_update_check_stamp() {
+    if let Some(path) = update_check_stamp_path() {
+        let _ = std::fs::write(path, now_unix_secs().to_string());
+    }
+}
+
+/// Config-driven on-the-fly update command (`memoria auto-update`).
+///
+/// Obeys `[updates]` in root `config.toml` (resolved via Decapod `config external`):
+/// - `check_on_session_start = false` -> instant no-op (`disabled_by_config`)
+/// - `check_interval_hours > 0` -> instant no-op when checked recently (`skipped_interval`)
+/// - `auto_apply = false` (default) -> runs read-only `update-check` and reports availability
+/// - `auto_apply = true` -> applies seamlessly (`ff_only` or `branch_only`) while still enforcing
+///   Decapod v0.196.4 preservation, `UPGRADE_POLICY_DOWNGRADE`, rollback protection, and SSH signing
+///   if configured.
+pub fn auto_update() -> Result<Value> {
+    let cfg = crate::config::resolve(&crate::config::ConfigOverrides::default())?;
+    let upd = &cfg.updates;
+    if !upd.check_on_session_start {
+        return Ok(json!({
+            "status": "disabled_by_config",
+            "check_on_session_start": false,
+            "auto_apply": upd.auto_apply,
+            "mode": upd.mode,
+            "channel": upd.channel
+        }));
+    }
+    if stamp_within_interval(upd.check_interval_hours) {
+        return Ok(json!({
+            "status": "skipped_interval",
+            "check_interval_hours": upd.check_interval_hours,
+            "auto_apply": upd.auto_apply,
+            "mode": upd.mode,
+            "channel": upd.channel
+        }));
+    }
+
+    let check = update_check()?;
+    let status = check["status"].as_str().unwrap_or("unknown");
+    if status == "offline" {
+        return Ok(json!({
+            "status": "offline",
+            "local_reads_blocked": false,
+            "auto_apply": upd.auto_apply,
+            "mode": upd.mode,
+            "channel": upd.channel,
+            "check": check
+        }));
+    }
+
+    write_update_check_stamp();
+
+    if status != "update_available" {
+        return Ok(json!({
+            "status": status,
+            "auto_apply": upd.auto_apply,
+            "mode": upd.mode,
+            "channel": upd.channel,
+            "upstream": check["upstream"],
+            "base": check["base"],
+            "preserved_paths": check["preserved_paths"]
+        }));
+    }
+
+    let upstream = check["upstream"]
+        .as_str()
+        .ok_or("missing upstream sha in update-check")?;
+
+    if !upd.auto_apply {
+        return Ok(json!({
+            "status": "update_available",
+            "auto_apply": false,
+            "mode": upd.mode,
+            "channel": upd.channel,
+            "upstream": upstream,
+            "base": check["base"],
+            "changed_paths": check["changed_paths"],
+            "next_command": format!("cargo run --locked -- update --approve {upstream}")
+        }));
+    }
+
+    if upd.mode == "branch_only" {
+        let short = &upstream[..upstream.len().min(12)];
+        let slug = format!("auto-{short}");
+        let mut staged = update_to_branch(&slug, Some(upstream))?;
+        staged["auto_apply"] = json!(true);
+        staged["mode"] = json!("branch_only");
+        staged["channel"] = json!(upd.channel);
+        return Ok(staged);
+    }
+
+    let mut applied = update_with_options(Some(upstream), false)?;
+    applied["auto_apply"] = json!(true);
+    applied["mode"] = json!("ff_only");
+    applied["channel"] = json!(upd.channel);
+    Ok(applied)
+}
