@@ -70,6 +70,11 @@
       "id": "chk-85-71-consolidated",
       "summary": "Consolidate #71 benchmark into tests/retrieval.rs and sync specs fingerprint",
       "input_digest": "sha256:f0ffc14149f987e796a82c991df43b8c5b215a63d1eb7d4b5d6ef87080567500"
+    },
+    {
+      "id": "chk-85-71-reconciled-main",
+      "summary": "Merge origin/main README updates and refresh specs fingerprint",
+      "input_digest": "sha256:1ab88d751551ff1052a3d2f98d8a6d366e3a87e2a79d5faa644d757a30eee5ca"
     }
   ],
   "intents": {
@@ -114,32 +119,32 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "No new external services, embeddings, or canonical storage changes; all additions live inside src/retrieval.rs",
-          "reviewed_code_fingerprint": "e32246e2710c3981d9f8536caf47186f3935cfd5267a24768b48b3d7ae164c09",
-          "reviewed_diff_fingerprint": "84731b3244dbc0fbd41f411f8350b28c4e0415ba190ed382882f96e737936327",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
           "spec_material_hash": "99329c8388104bfd7fa300d73cfb6f43caf33fcaf1b127ec52bf51bcab14fab6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Updated retrieval interface contract for #71 temporal/label/graph rank parameters and #85 read-only freshness evaluator",
-          "reviewed_code_fingerprint": "e32246e2710c3981d9f8536caf47186f3935cfd5267a24768b48b3d7ae164c09",
-          "reviewed_diff_fingerprint": "84731b3244dbc0fbd41f411f8350b28c4e0415ba190ed382882f96e737936327",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
           "spec_material_hash": "01947f0ea6ad041469495d4d9ef1ad5cb3ed4d01738e6bc61184a1f8b4c346c4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Deployment and runbooks unchanged; zero background crawling or network dependencies",
-          "reviewed_code_fingerprint": "e32246e2710c3981d9f8536caf47186f3935cfd5267a24768b48b3d7ae164c09",
-          "reviewed_diff_fingerprint": "84731b3244dbc0fbd41f411f8350b28c4e0415ba190ed382882f96e737936327",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
           "spec_material_hash": "2bcee58d045a7a95b587e6697f6095cf957bd4f86db2ac833a4d004214e9959b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Read-only offline retrieval and digest verification preserve existing security boundaries",
-          "reviewed_code_fingerprint": "e32246e2710c3981d9f8536caf47186f3935cfd5267a24768b48b3d7ae164c09",
-          "reviewed_diff_fingerprint": "84731b3244dbc0fbd41f411f8350b28c4e0415ba190ed382882f96e737936327",
+          "reviewed_code_fingerprint": "0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7",
+          "reviewed_diff_fingerprint": "d2ef6166fe2fa600ffaad834ee30b70cf0cee6871edbffdd3224329463f043a7",
           "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
         }
       ],
@@ -151,7 +156,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797783991Z"
+      "updated_at": "1797784119Z"
     },
     "trajectory": {
       "active_boundaries": [
