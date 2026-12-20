@@ -1,5 +1,9 @@
 # Validation
 
+## Node metadata (#45)
+
+Verify every code and reserved bit, absent versus zero, single-field isolation, all field pairs including absence, selected higher-order scenarios, seeded round trips, competing writes and retrieval by Git revision. Never enumerate the full Cartesian product. Integration fixtures exercise synthetic Git trees and independent writers. Library tests alone cannot establish private repository qualification or release readiness.
+
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
@@ -144,3 +148,20 @@ flowchart LR
 - [ ] Integration tests cover key user flows.
 - [ ] Failure-path tests cover retries/timeouts.
 - [ ] Docs/diagram/changelog updates included.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- CI workflows (1): `.github/workflows/decapod-validate.yml`
+- Integration test targets (2): `tests/history.rs`, `tests/metadata.rs`
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

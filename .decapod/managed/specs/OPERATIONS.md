@@ -1,5 +1,9 @@
 # Operations
 
+## Node metadata (#45)
+
+Keep node records in `note-data/` with opaque extensionless paths. Resolve reads against pinned revisions. Validate all changes against the accepted base, reject mixed edits and retain pending branches on conflict. Require identical `.decapod/managed/specs` trees before and after data-only validation. Record substantive `unchanged-with-reason` reviews against each candidate as required. Recheck if the base changes. Engineering revisions to the schema require normal living spec review.
+
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
@@ -134,3 +138,19 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 - [ ] Auth/authz tests pass.
 - [ ] Dependency vulnerability scan reviewed.
 - [ ] No unresolved critical/high security findings.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Operational/deployment/workflow surfaces (1): `.github/workflows/decapod-validate.yml`
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

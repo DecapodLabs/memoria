@@ -1,5 +1,9 @@
 # Interfaces
 
+## Node metadata (#45)
+
+`Metadata` accepts only version 1 with canonical payload and presence bits. Use `Field` to address a dimension and typed `Value` variants to assign it. Decode a 13-byte record with `Metadata::decode`. Query `Predicate` trees using equality, inclusive ranges, explicit unknowns, conjunction and disjunction. An inverted interval matches nothing. Numeric comparisons use raw ordinal codes, so P0 is the most urgent. See SEMANTICS.md for the wire layout.
+
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
@@ -105,3 +109,20 @@ export enum ApiErrorCode {
 - [ ] Consumers can distinguish validation, authorization, conflict,
   dependency, and internal failures.
 - [ ] Backward compatibility or migration instructions are published.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- CLI/RPC/protocol surfaces (1): `src/lib.rs`
+- Manifest authority path: `.decapod/managed/.manifest.json`
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

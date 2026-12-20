@@ -1,4 +1,229 @@
 {
   "schema_version": "1.0.0",
-  "baseline": {}
+  "baseline": {
+    "accepted_commit": "152cf3ee77031c23a13d91577957538390a7def9"
+  },
+  "change": {
+    "id": "change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+    "base_commit": "152cf3ee77031c23a13d91577957538390a7def9",
+    "target_base": "origin/main"
+  },
+  "claims": {
+    "metadata": {
+      "statement": "Versioned Rust vector preserves independent field semantics and spec-neutral note histories",
+      "falsifier": "Invalid encoding accepted, field corruption, lost update or changed spec bytes",
+      "status": "open"
+    }
+  },
+  "checkpoints": [
+    {
+      "id": "metadata-v1",
+      "summary": "Define 29 typed metadata fields, canonical wire checks, predicates, concurrent merge and Git history fixtures",
+      "input_digest": "sha256:14cdc5a20ac1699ec139a1194e12419116ca7aac89109b82ef9e53112476091d"
+    }
+  ],
+  "intents": {
+    "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B": {
+      "acceptance_criteria": [],
+      "assumptions": [],
+      "boundaries": [
+        "Current claimed task and isolated work branch"
+      ],
+      "constraints": [
+        "root"
+      ],
+      "created_sequence": 1,
+      "id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+      "instruction_origin": {
+        "source_ref": "caller:unverified"
+      },
+      "out_of_scope": [],
+      "proof_requirements": [],
+      "raw_intent": "Memoria #45: qualify Rust 64-bit node metadata and metacognitive word for #35 with independent Git history and concurrency tests",
+      "refined_intent": "Memoria #45: qualify Rust 64-bit node metadata and metacognitive word for #35 with independent Git history and concurrency tests",
+      "status": "refined",
+      "updated_sequence": 3
+    }
+  },
+  "sections": {
+    "plan": {
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
+      "intent": "Memoria #45: qualify Rust 64-bit node metadata and metacognitive word for #35 with independent Git history and concurrency tests",
+      "phases": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
+      "reflection": {
+        "custody_digest": "sha256:4f8b8a20cd4b8ca45fc4a770c0608883f9f66059b94ab33a598d44816bede606",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:72870985d9171bc427b1cd5298b9f360fd2ba212a253b298897d89049c1425eb",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:dd0623b16b0a6eaa079055ff906c7fc3573483b5b4aec63ca39c908a828647ed",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:2aae07ff787ad59fd1ed8f8242f1d52a01316f785998162816ef25dd208ad307"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "node-metadata",
+            "touched_paths": [
+              ".decapod/managed/specs/semantics.md",
+              "cargo.toml",
+              "src/lib.rs",
+              "tests/metadata.rs"
+            ]
+          }
+        ],
+        "task_id": "test_01ma8bwe8d7chfjf"
+      },
+      "schema_version": "1.1.0",
+      "state": "APPROVED",
+      "stop_conditions": [],
+      "title": "Memoria #45: qualify Rust 64-bit node metadata and metacognitive word for #35 with independent Git history and concurrency tests",
+      "todo_ids": [
+        "test_01ma8bwe8d7chfjf"
+      ],
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797724755Z"
+    },
+    "trajectory": {
+      "active_boundaries": [
+        "Current claimed task and isolated work branch"
+      ],
+      "artifact_hash": "sha256:55766d48c1c5ee3cb2217d3111998d2b56c51df135961b1e4e6783a1310b7b2d",
+      "checks": [
+        {
+          "name": "format",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "intent",
+      "custody": {
+        "events": [
+          {
+            "event_id": "event:2",
+            "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+            "kind": "created",
+            "sequence": 2
+          },
+          {
+            "event_id": "event:3",
+            "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+            "kind": "refined",
+            "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA8BX2TWPEPS6A87X4YAB704",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA8BX2TWPEPS6A87X4YAB704",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          }
+        ],
+        "knowledge_candidates": [],
+        "next_sequence": 5,
+        "schema_version": "1.1.0",
+        "trajectories": {
+          "branch_01MA8BX2TWPEPS6A87X4YAB704": {
+            "evidence_only": true,
+            "id": "branch_01MA8BX2TWPEPS6A87X4YAB704",
+            "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  ".decapod/managed/specs/SEMANTICS.md"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "tool": "GitHub issues 45 35 6 38 41 42 43 44 updated before code",
+                "validation_findings": [
+                  "Retain importance 1 to 3 and define depth as hop budget"
+                ]
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo fmt --all -- --check; git diff --cached --check",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/lib.rs",
+                  "tests/history.rs",
+                  "tests/metadata.rs",
+                  "Cargo fmt and staged diff checks exited zero. Rust qualification pending."
+                ],
+                "proof_refs": [
+                  "format"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
+      },
+      "declared_commands": [
+        "cargo fmt --all -- --check; git diff --cached --check"
+      ],
+      "destination": "pull request",
+      "evidence": [
+        "Cargo fmt and staged diff checks exited zero. Rust qualification pending."
+      ],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+      "modified_files": [
+        ".decapod/managed/specs/SEMANTICS.md",
+        "src/lib.rs",
+        "tests/history.rs",
+        "tests/metadata.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
+      ],
+      "repo_scope": [
+        "root"
+      ],
+      "run_id": "branch_01MA8BX2TWPEPS6A87X4YAB704",
+      "schema_version": "1.1.0",
+      "shortcut_risk_signals": [],
+      "task_id": "test_01ma8bwe8d7chfjf",
+      "tool_calls": [
+        "GitHub issues 45 35 6 38 41 42 43 44 updated before code"
+      ],
+      "unresolved_assumptions": [
+        "Retain importance 1 to 3 and define depth as hop budget"
+      ]
+    }
+  }
 }
