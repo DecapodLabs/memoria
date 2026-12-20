@@ -44,6 +44,13 @@
     "base_commit": "1ac467b568e0f1d3359ce14144c6231dea54358c",
     "target_base": "origin/main"
   },
+  "checkpoints": [
+    {
+      "id": "cp-ingest-01",
+      "summary": "Implement Slice B (#9-#14) with strict one-file-per-commit history",
+      "input_digest": "sha256:c66f2c9861ec14b17049a3d25ca2f1130bfa5772b0e41532f2d9b571c95413c3"
+    }
+  ],
   "intents": {
     "intent:change_01MA940EZW2W1J14JBX9XSCJ2D": {
       "acceptance_criteria": [],
@@ -81,6 +88,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented src/ingest.rs universal inbox, importers, safe URL checks, and large blob custody",
+          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
+          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
+          "spec_material_hash": "c125231e77c9f537a2e19b1d7c22bbabf041f7201f40bd17cae6a262fbcfc85d"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented inbox-list, import-bookmarks, import-messages, check-url, blob-put, and blob-verify CLI surfaces",
+          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
+          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
+          "spec_material_hash": "ab920f298ae5efa56b7932642cd63bd38052be71918fe55f7fb212fd3ae56fa6"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Staged inbox and blobs live outside note-data/ under <git-common-dir>/memoria/",
+          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
+          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
+          "spec_material_hash": "facda03caff256490e9d08011b77026cc23ccbe497438706ec79911e2265105e"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "URL validator blocks SSRF/private IPs/loopback/metadata/credentials/non-http schemes without performing network fetches; blobs capped at 64 MiB and SHA-256 verified",
+          "reviewed_code_fingerprint": "9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2",
+          "reviewed_diff_fingerprint": "6705a70b71bbe5ea1e9d3e994c908f056d2a02bf3a5d4de07ac7dc11eb0867ad",
+          "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement Slice B (#9-14: universal inbox, bookmark/chat/email import, safe URL validation, large blob custody)",
@@ -89,13 +130,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797750030Z"
+      "updated_at": "1797750123Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:6d2a1096aab19feb9711c9963ca788173b1a06dfac54ad979035ce8361966b7e",
+      "artifact_hash": "sha256:efcb5ecf5cff2bdb164de4b63bc9de8cd978b8c32056502ed9325791d34aec72",
       "checks": [],
       "current_phase": "intent",
       "custody": {
@@ -111,19 +152,61 @@
             "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA940F3F9A0HDAWS1QWPKHFA",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MA940F3F9A0HDAWS1QWPKHFA": {
+            "evidence_only": true,
+            "id": "branch_01MA940F3F9A0HDAWS1QWPKHFA",
+            "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/ingest.rs",
+                  "src/lib.rs",
+                  "src/store.rs",
+                  "src/main.rs",
+                  "tests/ingest.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
       "intent_id": "intent:change_01MA940EZW2W1J14JBX9XSCJ2D",
-      "modified_files": [],
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "src/ingest.rs",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/store.rs",
+        "tests/ingest.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
