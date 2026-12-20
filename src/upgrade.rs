@@ -9,7 +9,9 @@ use serde_json::{json, Value};
 
 type Result<T> = std::result::Result<T, String>;
 
-const PRESERVED_ROOT_ENTRIES: [&[u8]; 2] = [b"note-data", b"memoria.json"];
+const PRESERVED_ROOT_ENTRIES: [&[u8]; 3] = [b"note-data", b"memoria.json", b"config.toml"];
+const UPSTREAM_SOURCE: &str = "https://github.com/DecapodLabs/memoria.git";
+const UPGRADE_MSG_PREFIX: &str = "Upgrade Memoria application to ";
 
 fn validate_upgrade_branch(branch: &str) -> Result<String> {
     if branch.is_empty()
@@ -249,35 +251,288 @@ pub fn verify_upgrade(base: &str, upstream: &str, candidate: &str) -> Result<Val
     }))
 }
 
-/// Refresh the application in a private checkout. Never push or merge public history.
-pub fn update() -> Result<Value> {
-    const SOURCE: &str = "https://github.com/DecapodLabs/memoria.git";
-    fn clean_main() -> Result<()> {
-        if git(&["symbolic-ref", "-q", "HEAD"], &[])? != b"refs/heads/main\n"
-            || !git(&["rev-parse", "--show-prefix"], &[])?.iter().all(u8::is_ascii_whitespace)
-            || !git(&["status", "--porcelain", "--untracked-files=normal"], &[])?.is_empty()
-        {
-            return Err("update requires a clean main checkout at the repository root".into());
-        }
-        Ok(())
+fn clean_main() -> Result<()> {
+    if git(&["symbolic-ref", "-q", "HEAD"], &[])? != b"refs/heads/main\n"
+        || !git(&["rev-parse", "--show-prefix"], &[])?
+            .iter()
+            .all(u8::is_ascii_whitespace)
+        || !git(&["status", "--porcelain", "--untracked-files=normal"], &[])?.is_empty()
+    {
+        return Err("update requires a clean main checkout at the repository root".into());
     }
+    Ok(())
+}
+
+/// Read the locally accepted SSH allowed-signers trust policy before touching any candidate tree.
+/// A candidate release can never authorize itself or replace this local trust policy (#77).
+fn local_allowed_signers_file() -> Option<String> {
+    git(&["config", "--local", "--get", "memoria.updateAllowedSigners"], &[])
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+}
+
+/// Verify an upstream commit signature offline using Git's built-in SSH allowed-signers verification.
+fn verify_commit_signature(commit: &str, allowed_signers: &str) -> bool {
+    git(
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("gpg.ssh.allowedSignersFile={allowed_signers}"),
+            "verify-commit",
+            commit,
+        ],
+        &[],
+    )
+    .is_ok()
+}
+
+/// Return all previously applied upstream commits recorded in HEAD's upgrade history (newest first).
+fn applied_upstream_history() -> Vec<String> {
+    let Ok(raw) = git(
+        &[
+            "log",
+            "--grep=^Upgrade Memoria application to ",
+            "--format=%s",
+            "HEAD",
+        ],
+        &[],
+    ) else {
+        return Vec::new();
+    };
+    let text = String::from_utf8_lossy(&raw);
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if let Some(sha) = line.strip_prefix(UPGRADE_MSG_PREFIX) {
+            let trimmed = sha.trim();
+            if trimmed.len() == 40 && trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
+                out.push(trimmed.to_owned());
+            }
+        }
+    }
+    out
+}
+
+fn is_rollback_or_replay(candidate: &str, history: &[String]) -> bool {
+    let Some(latest) = history.first() else {
+        return false;
+    };
+    if candidate == latest {
+        return false;
+    }
+    // Replay of any earlier applied upstream release recorded in HEAD history.
+    if history.iter().skip(1).any(|h| h == candidate) {
+        return true;
+    }
+    // Or candidate is a strict ancestor of the most recently applied upstream commit.
+    git(&["merge-base", "--is-ancestor", candidate, latest], &[]).is_ok()
+}
+
+fn fetch_upstream_channel() -> Result<(String, String)> {
+    // Isolate the public ref from concurrent private fetches and suppress local have advertisements.
+    let channel = format!("refs/memoria-app/incoming-{}", std::process::id());
+    let spec = format!("+refs/heads/main:{channel}");
+    git(
+        &[
+            "-c",
+            "fetch.negotiationAlgorithm=noop",
+            "fetch",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--no-recurse-submodules",
+            "--",
+            UPSTREAM_SOURCE,
+            &spec,
+        ],
+        &[],
+    )
+    .map_err(|_| "upstream unavailable; local application unchanged")?;
+    let source = revision(&channel)?;
+    Ok((channel, source))
+}
+
+/// Read-only check for available upstream application updates (#77).
+/// Never mutates HEAD, working tree, notes, or settings; handles offline gracefully.
+pub fn update_check() -> Result<Value> {
+    let base = revision("HEAD")?;
+    let history = applied_upstream_history();
+    let current_upstream = history.first().cloned();
+    let allowed_signers = local_allowed_signers_file();
+
+    let (channel, source) = match fetch_upstream_channel() {
+        Ok(pair) => pair,
+        Err(_) => {
+            return Ok(json!({
+                "status": "offline",
+                "channel": "main",
+                "upstream_source": UPSTREAM_SOURCE,
+                "base": base,
+                "current_upstream": current_upstream,
+                "local_reads_blocked": false,
+                "approval_required": allowed_signers.is_none(),
+                "signed_policy_configured": allowed_signers.is_some()
+            }));
+        }
+    };
+    let cleanup = || {
+        let _ = git(&["update-ref", "-d", &channel, &source], &[]);
+    };
+
+    if git(&["cat-file", "-e", &format!("{source}:src/upgrade.rs")], &[]).is_err() {
+        cleanup();
+        return Err(format!("invalid upstream release {source}: missing src/upgrade.rs"));
+    }
+
+    let signature_verified = allowed_signers
+        .as_deref()
+        .map(|policy| verify_commit_signature(&source, policy));
+    let rollback_detected = is_rollback_or_replay(&source, &history);
+    let preview = upgrade_dry_run(&base, &source);
+    cleanup();
+    let preview = preview?;
+
+    if preview["status"] == "up_to_date" {
+        return Ok(json!({
+            "status": "up_to_date",
+            "channel": "main",
+            "upstream_source": UPSTREAM_SOURCE,
+            "base": base,
+            "upstream": source,
+            "current_upstream": current_upstream,
+            "changed_paths": [],
+            "preserved_paths": preview["preserved_paths"],
+            "signature_verified": signature_verified,
+            "rollback_detected": false,
+            "approval_required": false,
+            "local_reads_blocked": false
+        }));
+    }
+
+    let apply_command = if rollback_detected {
+        format!("cargo run --locked -- update --approve {source} --allow-rollback")
+    } else if signature_verified == Some(true) {
+        "cargo run --locked -- update".to_owned()
+    } else {
+        format!("cargo run --locked -- update --approve {source}")
+    };
+
+    Ok(json!({
+        "status": "update_available",
+        "channel": "main",
+        "upstream_source": UPSTREAM_SOURCE,
+        "base": base,
+        "upstream": source,
+        "current_upstream": current_upstream,
+        "changed_paths": preview["changed_paths"],
+        "preserved_paths": preview["preserved_paths"],
+        "signature_verified": signature_verified,
+        "signed_policy_configured": allowed_signers.is_some(),
+        "rollback_detected": rollback_detected,
+        "approval_required": signature_verified != Some(true),
+        "apply_command": apply_command,
+        "local_reads_blocked": false
+    }))
+}
+
+/// Refresh the application in a private checkout under the #77 release gate.
+/// Requires either (a) a locally configured SSH `memoria.updateAllowedSigners` trust policy
+/// verifying the upstream commit signature, or (b) explicit owner `--approve <exact_commit>`.
+/// Rejects rollback/replay of older releases unless `--allow-rollback` is explicitly passed.
+/// Never pushes or merges public history; preserves `note-data/`, `memoria.json`, and `config.toml`.
+pub fn update_with_options(approved_commit: Option<&str>, allow_rollback: bool) -> Result<Value> {
     clean_main()?;
     let base = revision("HEAD")?;
     git(&["cat-file", "-e", "HEAD:src/upgrade.rs"], &[])?;
     if git(&["cat-file", "-e", "HEAD:notes-data"], &[]).is_ok() {
         return Err("unexpected notes-data directory; expected note-data".into());
     }
-    // Isolate the public ref from concurrent private fetches and suppress local have advertisements.
-    let channel = format!("refs/memoria-app/incoming-{}", std::process::id());
-    let spec = format!("+refs/heads/main:{channel}");
-    git(&["-c", "fetch.negotiationAlgorithm=noop", "fetch", "--no-tags",
-          "--no-write-fetch-head", "--no-recurse-submodules", "--", SOURCE, &spec], &[])
-        .map_err(|_| "upstream unavailable; local application unchanged")?;
-    let source = revision(&channel)?;
-    git(&["update-ref", "-d", &channel, &source], &[])?;
-    git(&["cat-file", "-e", &format!("{source}:src/upgrade.rs")], &[])?;
+    if let Some(approved) = approved_commit {
+        if approved.len() != 40 || !approved.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("invalid --approve commit: expected full 40-character commit ID".into());
+        }
+    }
+
+    // Read locally accepted trust policy and upgrade history BEFORE fetching or inspecting candidate.
+    let allowed_signers = local_allowed_signers_file();
+    let history = applied_upstream_history();
+
+    let (channel, source) = fetch_upstream_channel()?;
+    let cleanup = || {
+        let _ = git(&["update-ref", "-d", &channel, &source], &[]);
+    };
+
+    if git(&["cat-file", "-e", &format!("{source}:src/upgrade.rs")], &[]).is_err() {
+        cleanup();
+        return Err(format!("invalid upstream release {source}: missing src/upgrade.rs"));
+    }
+
+    // 1. Check whether the checkout is already up to date (idempotent no-op).
+    let dry = upgrade_dry_run(&base, &source);
+    match dry {
+        Ok(ref v) if v["status"] == "up_to_date" => {
+            cleanup();
+            return Ok(json!({
+                "status": "up_to_date",
+                "base": base,
+                "upstream": source,
+                "note_data_tree": v["note_data_tree"],
+                "preserved_paths": v["preserved_paths"],
+                "nodes": v["nodes"]
+            }));
+        }
+        Err(e) => {
+            cleanup();
+            return Err(e);
+        }
+        _ => {}
+    }
+
+    // 2. Enforce exact-commit owner approval if provided (rejects moved ref after approval).
+    if let Some(approved) = approved_commit {
+        if !source.eq_ignore_ascii_case(approved) {
+            cleanup();
+            return Err(format!(
+                "approved_commit_mismatch: upstream ref moved to {source} after approval of {approved}; checkout unchanged"
+            ));
+        }
+    }
+
+    // 3. Enforce anti-replay / rollback protection unless explicit owner rollback intent is given.
+    if is_rollback_or_replay(&source, &history) && !allow_rollback {
+        cleanup();
+        return Err(format!(
+            "rollback_requires_explicit_intent: upstream {source} is an older release; pass --allow-rollback with explicit approval to roll back"
+        ));
+    }
+
+    // 4. Enforce release trust gate: locally accepted signed policy OR explicit owner commit approval.
+    let authorization = if let Some(ref policy_path) = allowed_signers {
+        if !verify_commit_signature(&source, policy_path) {
+            cleanup();
+            return Err(format!(
+                "untrusted_or_unsigned_release: commit {source} failed verification against local memoria.updateAllowedSigners policy; checkout unchanged"
+            ));
+        }
+        if approved_commit.is_some() {
+            "signed_and_owner_approved"
+        } else {
+            "signed_release_policy"
+        }
+    } else if approved_commit.is_some() {
+        "owner_approved_commit"
+    } else {
+        cleanup();
+        return Err(format!(
+            "approval_required: upstream {source} is unapproved; run 'memoria update-check' and pass '--approve {source}' or configure local 'memoria.updateAllowedSigners'"
+        ));
+    };
+
     let name = format!("app-{}-{}", &base[..16], &source[..16]);
-    let mut result = upgrade(&base, &source, &name)?;
+    let res = upgrade(&base, &source, &name);
+    cleanup();
+    let mut result = res?;
     if result["status"] == "up_to_date" {
         return Ok(result);
     }
@@ -294,6 +549,13 @@ pub fn update() -> Result<Value> {
     let branch = validate_upgrade_branch(&name)?;
     let _ = git(&["update-ref", "-d", &branch, candidate], &[]);
     result["status"] = json!("updated");
+    result["authorization"] = json!(authorization);
+    result["rollback_applied"] = json!(allow_rollback);
     result.as_object_mut().unwrap().remove("branch");
     Ok(result)
+}
+
+/// Default `memoria update` entrypoint enforcing the #77 trust gate (requires local signed policy).
+pub fn update() -> Result<Value> {
+    update_with_options(None, false)
 }

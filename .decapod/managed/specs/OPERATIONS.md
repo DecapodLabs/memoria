@@ -21,8 +21,12 @@ Use the seeded context below as a starting point to verify against repository so
 ## Deployment Model
 Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root. On solo private instances, `memoria sync` (or `memoria capture` with `"auto_merge": true`) enforces the `note-data/`-only diff gate (`memoria verify-data`), reconciles pending `refs/heads/memoria/*` branches and remote advances, fast-forward pushes to the verified private remote (`git ls-remote` verified), falls back to zero-PII private PR publication (`src/pr_publish.rs`) when branch protection rejects direct push to `main` (verifying incorporation by `note-data` tree OID and keeping unknown visibility local), and refuses pushes to public `DecapodLabs/memoria`. Tunable via `memoria.json` < `git config memoria.*` < `MEMORIA_*` env < per-request JSON (`memoria config`).
 
-### Updating an Existing Template Fork
-Run `cargo run --locked -- update` once when opening a private instance on clean main. The command fetches DecapodLabs/memoria main (latest), snapshots the application including README and workflows, verifies the private note-data tree and memoria.json, then fast-forwards locally. It does not push. Committed customizations outside those protected paths are replaced. Uncommitted changes block the update. Run through Cargo again to use the new version. Older instances can bootstrap with the Update Memoria workflow. Note reconciliation remains a separate sync operation.
+### Updating an Existing Template Fork (#77)
+At session start in a private instance, run `cargo run --locked -- update-check` (read-only; never blocks offline reads, returning `status: "offline"` when upstream is unreachable). Checking is separated from applying:
+- **Owner-approved application**: `cargo run --locked -- update --approve <40-hex-commit>` verifies that `DecapodLabs/memoria` `main` still points to the exact approved commit (rejecting moved refs with `approved_commit_mismatch`).
+- **Signed unattended release gate**: When `git config --local memoria.updateAllowedSigners <path>` is configured locally (outside the candidate tree, so a candidate can never replace or authorize its own trust policy), `cargo run --locked -- update` verifies the upstream commit signature offline via Git's SSH `verify-commit` before applying; unsigned or unknown-signer releases fail closed (`untrusted_or_unsigned_release`) with checkout, instructions, notes, and settings unchanged.
+- **Anti-replay & rollback protection**: Replaying an older previously applied release fails closed (`rollback_requires_explicit_intent`) unless `--allow-rollback` is explicitly supplied with owner approval.
+- **Preserved private state**: Every upgrade preserves `note-data/`, `memoria.json`, and owner-managed `config.toml` byte-for-byte, never merges public history into private history, and never pushes private commits upstream. Run through Cargo again after `updated` to rebuild. Older instances can bootstrap with the Update Memoria workflow. Note reconciliation remains a separate `memoria sync` operation. Verified by `tests/upgrade.rs::issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualification`.
 
 ## Service Level Objectives
 | SLI | SLO Target | Measurement Window | Owner |
@@ -150,7 +154,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0a238e4c99a1b3fafe68ccd6ffb384474cd320c0f80a2de145bdd8e117f5bcf7`
+- Repository signal fingerprint: `dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

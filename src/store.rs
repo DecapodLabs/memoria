@@ -1130,7 +1130,7 @@ pub const MAX_PAGE: usize = 256;
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
-        "commands": ["discover", "update", "status REV", "capture", "query", "lookup REV LABEL HOPS",
+        "commands": ["discover", "update-check", "update [--approve COMMIT] [--allow-rollback]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
             "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "config", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
             "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
@@ -1147,8 +1147,11 @@ pub fn discover() -> Value {
             "ref": "main",
             "ref_namespace": "refs/heads/memoria-upgrade/",
             "submodules": false,
-            "preserves": ["note-data/", "memoria.json"],
-            "steps": ["cargo run --locked -- update"]
+            "preserves": ["note-data/", "memoria.json", "config.toml"],
+            "check_command": "cargo run --locked -- update-check",
+            "apply_command": "cargo run --locked -- update --approve <commit>",
+            "signed_policy_config": "git config --local memoria.updateAllowedSigners <path>",
+            "steps": ["cargo run --locked -- update-check", "cargo run --locked -- update --approve <commit>"]
         },
         "stdin": {"capture": ["version","base","branch"], "query": ["revision","hops","filter"]},
         "query_select_one":{"label":"Name, alias or integer label ID","text":"All words in the node payload"},
