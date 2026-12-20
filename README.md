@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/memoria.svg" alt="Memoria's animated datagram ribbon" width="440">
+  <img src="assets/memoria.gif" alt="Memoria's rotating datagram ribbon" width="440">
 </p>
 
 <h1 align="center">Memoria</h1>
