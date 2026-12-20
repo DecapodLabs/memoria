@@ -18,13 +18,21 @@ fn find_decapod_bin() -> Result<PathBuf> {
             return Ok(PathBuf::from(trimmed));
         }
     }
-    if let Ok(status) = Command::new("decapod").arg("--help").output() {
-        if status.status.success() {
-            return Ok(PathBuf::from("decapod"));
+    let bin_name = if cfg!(windows) {
+        "decapod.exe"
+    } else {
+        "decapod"
+    };
+    if let Some(path_env) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_env) {
+            let candidate = dir.join(bin_name);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
         }
     }
     if let Ok(home) = std::env::var("HOME") {
-        let candidate = PathBuf::from(home).join(".cargo/bin/decapod");
+        let candidate = PathBuf::from(home).join(".cargo/bin").join(bin_name);
         if candidate.is_file() {
             return Ok(candidate);
         }
@@ -36,7 +44,7 @@ fn find_decapod_bin() -> Result<PathBuf> {
         }
     }
     Err(
-        "KERNEL_UNSUPPORTED: decapod binary not found; install Decapod >= 0.197.0 (or set MEMORIA_DECAPOD_BIN)"
+        "KERNEL_UNSUPPORTED: decapod binary not found; install Decapod >= 0.196.4 (or set MEMORIA_DECAPOD_BIN)"
             .to_string(),
     )
 }

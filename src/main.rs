@@ -123,6 +123,19 @@ fn run() -> Result<Value, String> {
         {
             memoria::upgrade::update_to_branch(slug, Some(commit))
         }
+        [op, flag1, slug, flag2, commit, flag3]
+            if op == "update"
+                && flag1 == "--branch"
+                && flag2 == "--approve"
+                && flag3 == "--allow-rollback" =>
+        {
+            memoria::upgrade::update_to_branch_with_options(slug, Some(commit), true)
+        }
+        [op, flag1, slug, flag2]
+            if op == "update" && flag1 == "--branch" && flag2 == "--allow-rollback" =>
+        {
+            memoria::upgrade::update_to_branch_with_options(slug, None, true)
+        }
         [op] if op == "discover" => Ok(discover()),
         [op, rev] if op == "status" => status(rev),
         [op] if op == "capture" => capture(input()?),

@@ -187,7 +187,13 @@ fn read_external_config_via_decapod(include_values: bool) -> Result<Option<Value
     if !has_decapod_cfg && !has_root_cfg {
         return Ok(None);
     }
-    let report = decapod_kernel::external_config(include_values, !include_values, None)?;
+    let report = match decapod_kernel::external_config(include_values, !include_values, None) {
+        Ok(val) => val,
+        Err(err) if !has_root_cfg && err.starts_with("KERNEL_UNSUPPORTED:") => {
+            return Ok(None);
+        }
+        Err(err) => return Err(err),
+    };
     let entry = report["entries"]
         .as_array()
         .and_then(|arr| arr.first())

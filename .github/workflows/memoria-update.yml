@@ -125,7 +125,7 @@ jobs:
           fi
 
           PR_BODY=$(printf '%s\n\n- **Upstream commit:** `%s`\n- **Preserved `note-data` tree:** `%s`\n- **Verified nodes:** `%s`\n- **Verification:** `memoria verify-upgrade` passed and `git diff HEAD..%s -- note-data` is empty.\n' \
-            "Updates Memoria application files, governance, and \`.decapod/managed/*\` from \`${UPSTREAM_REPO}@${UPSTREAM_SHA}\` (\`${UPSTREAM_REF}\`) while preserving \`note-data/\` and \`memoria.json\` byte-for-byte." \
+            "Updates Memoria application files, governance, and \`.decapod/managed/*\` from \`${UPSTREAM_REPO}@${UPSTREAM_SHA}\` (\`${UPSTREAM_REF}\`) while preserving \`note-data/\`, \`config.toml\`, and \`memoria.json\` byte-for-byte." \
             "${UPSTREAM_SHA}" "${NOTE_TREE}" "${NODES}" "${BRANCH}")
 
           gh pr create \

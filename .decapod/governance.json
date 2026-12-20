@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a8cb8bf586096b2b44ed894cf7feec7f3469064e",
+    "accepted_commit": "2d81541466ec71b1c40bbfc5bd1ab55ff3e7c2da",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,29 +40,39 @@
     }
   },
   "change": {
-    "id": "change_01MAABMBPD0CVG4W62NFJWF5A1",
-    "base_commit": "a8cb8bf586096b2b44ed894cf7feec7f3469064e",
+    "id": "change_01MAAMNNRSYJES1KTT33BQ37KW",
+    "base_commit": "2d81541466ec71b1c40bbfc5bd1ab55ff3e7c2da",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim:memoria-auto-update-flywheel": {
-      "statement": "Root config.toml [updates] controls memoria auto-update and the post-capture/sync flywheel so writing a note automatically refreshes mainline template files (including README.md) while preserving note-data/, config.toml, and memoria.json.",
-      "falsifier": "A note capture fails when offline, ignores updates.auto_apply/check_interval_hours, or alters preserved paths.",
+    "claim-flywheel-hardening": {
+      "statement": "All nine P0/P1/P2 flywheel hardening fixes are implemented with unified release trust parity across update, update --branch, and auto-update, truthful sync push status, verified vX.Y.Z latest channel failing closed when untagged, /target gitignore, ls-remote fast path, post-success interval stamping, and graceful absent-config.toml fallback.",
+      "falsifier": "Any failure in cargo test --locked (including tests/external_config_and_two_device_releases.rs and tests/upgrade.rs) or decapod validate.",
       "status": "supported",
       "proof_refs": [
-        "tests/external_config_and_two_device_releases.rs::capture_flywheel_auto_updates_mainline_template_and_readme_by_config"
+        "cargo test --locked"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk_memoria_auto_update_flywheel",
-      "summary": "Add config-driven memoria auto-update and post-capture/sync flywheel",
-      "input_digest": "sha256:b453cefeb2d50161d4969c17f891bf5367a9dbe7ba16f400638d00e1e18e19e0"
+      "id": "chk-flywheel-hardening",
+      "summary": "Shipped all nine flywheel hardening fixes one file per commit with full regression tests and refreshed specs.",
+      "input_digest": "sha256:947fdcb7e59d7ebce87f8df1ea7424680e31f728b27ee877168a83a681f29a22"
+    },
+    {
+      "id": "chk-flywheel-hardening-claim",
+      "summary": "Recorded supported claim for all nine flywheel hardening fixes.",
+      "input_digest": "sha256:947fdcb7e59d7ebce87f8df1ea7424680e31f728b27ee877168a83a681f29a22"
+    },
+    {
+      "id": "chk-flywheel-hardening-final",
+      "summary": "All nine flywheel hardening fixes verified with full regression tests and supported claim.",
+      "input_digest": "sha256:a3f48e18f06b4322aca54d9f39e23479363c24909d0a746b7a055d0e7b7de9f1"
     }
   ],
   "intents": {
-    "intent:change_01MAABMBPD0CVG4W62NFJWF5A1": {
+    "intent:change_01MAAMNNRSYJES1KTT33BQ37KW": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -72,14 +82,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
+      "id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
-      "refined_intent": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
+      "raw_intent": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
+      "refined_intent": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -92,7 +102,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
+      "intent": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -100,56 +110,56 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reuses existing Decapod v0.196.4 kernel upgrade contract and external config resolution",
-          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
-          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
-          "spec_material_hash": "35214e35670cdc1d410175e68cd28b9522ec5ed8c8c43e034f142f30bc32080b"
+          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
+          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
+          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
+          "spec_material_hash": "b939e1e9d71ee1749a7250ad2303de093a246d1c85fa27c4d7834383895d6f53"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented [updates] config fields, memoria auto-update, and post-capture flywheel",
-          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
-          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
-          "spec_material_hash": "97bcd71428cc6b964b2f7726bdfa2d604aef27d9feec55189746b9093817b8dc"
+          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
+          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
+          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
+          "spec_material_hash": "2a520d390ab16ebaf5fb52b180598394b876ffce8f45d5995cad5641a0af8037"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented config-driven automated capture/sync update flywheel",
-          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
-          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
-          "spec_material_hash": "2973a347b8723de85d4abe32710ba9419733a7f98846407afb237f68d7746b88"
+          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
+          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
+          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
+          "spec_material_hash": "75e2692a162f45fa7630a293ca0c45955d8ec952cb051e54d590396d95d9c640"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserves fail-closed upgrade policy, public-push block, and application-only external config authority",
-          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
-          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
-          "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
+          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
+          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
+          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
+          "spec_material_hash": "faea364f4759c4283673d97c550ec4e2aa28dba5a51438333c717029e455d078"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
+      "title": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
       "todo_ids": [
-        "feat_01maabjxbyt1kvnn"
+        "test_01maamn06vm98cr7"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797791743Z"
+      "updated_at": "1797801628Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c0ea88b7973e484b482409a596ee4b1f89f22f802812c45f86907dd83807ce9b",
+      "artifact_hash": "sha256:4b121960ecd0bcb6899b4e15defb084ca0413569cba3d120b7a310335050626a",
       "checks": [
         {
-          "name": "cargo_test_locked",
+          "name": "cargo-test-locked",
           "status": "passed"
         }
       ],
@@ -158,20 +168,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
+            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
+            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAABMBV5Z2Q09R034EBWD74X",
+            "detail": "trajectory:branch_01MAAMNNWRJE1CWPCMG6GT17BA",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
+            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -180,27 +190,23 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAABMBV5Z2Q09R034EBWD74X": {
+          "branch_01MAAMNNWRJE1CWPCMG6GT17BA": {
             "evidence_only": true,
-            "id": "branch_01MAABMBV5Z2Q09R034EBWD74X",
-            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
+            "id": "branch_01MAAMNNWRJE1CWPCMG6GT17BA",
+            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/sync.rs",
-                  "src/upgrade.rs",
-                  ".decapod/config.toml",
-                  "src/config.rs",
                   "src/upgrade.rs",
                   "src/sync.rs",
-                  "src/main.rs",
                   "src/store.rs",
-                  "All 11 flywheel, upgrade, and sync tests passed against Decapod v0.196.4"
+                  "src/config.rs",
+                  "src/decapod_kernel.rs"
                 ],
                 "proof_refs": [
-                  "cargo_test_locked"
+                  "cargo-test-locked"
                 ],
                 "scope": [
                   "root"
@@ -214,32 +220,26 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "All 11 flywheel, upgrade, and sync tests passed against Decapod v0.196.4"
-      ],
+      "evidence": [],
       "inspected_files": [
-        "src/sync.rs",
-        "src/upgrade.rs"
-      ],
-      "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
-      "modified_files": [
-        ".decapod/config.toml",
         "src/config.rs",
-        "src/main.rs",
+        "src/decapod_kernel.rs",
         "src/store.rs",
         "src/sync.rs",
         "src/upgrade.rs"
       ],
+      "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAABMBV5Z2Q09R034EBWD74X",
+      "run_id": "branch_01MAAMNNWRJE1CWPCMG6GT17BA",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maabjxbyt1kvnn",
+      "task_id": "test_01maamn06vm98cr7",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

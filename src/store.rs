@@ -877,12 +877,29 @@ pub fn capture(request: Capture) -> Result<Value> {
     {
         return Err("invalid pending branch".into());
     }
-    let sync_requested = request.auto_merge == Some(true);
     let sync_overrides = crate::config::ConfigOverrides {
         auto_fetch: request.auto_fetch,
         auto_merge: request.auto_merge,
         auto_push: request.auto_push,
         remote: request.remote.clone(),
+    };
+    let sync_requested = match request.auto_merge {
+        Some(v) => v,
+        None => {
+            if std::path::Path::new("config.toml").exists()
+                || std::env::var_os("MEMORIA_AUTO_MERGE").is_some()
+            {
+                match crate::config::resolve(&sync_overrides) {
+                    Ok(cfg) => {
+                        matches!(cfg.sources.auto_merge, "config.toml" | "git_config" | "env")
+                            && cfg.auto_merge
+                    }
+                    Err(_) => false,
+                }
+            } else {
+                false
+            }
+        }
     };
     let branch = format!("refs/heads/memoria/{}", request.branch);
 
@@ -1158,15 +1175,16 @@ pub fn discover() -> Value {
             "upstream": "https://github.com/DecapodLabs/memoria.git",
             "ref": "main",
             "channel": "main",
-            "future_channel": "latest",
+            "channels": ["main", "latest"],
             "ref_namespace": "refs/heads/memoria-upgrade/",
             "submodules": false,
             "kernel_contract": "decapod.upgrade.preservation.v1",
             "preserves": ["note-data/", "memoria.json", "config.toml"],
+            "auto_update_command": "cargo run --locked -- auto-update",
             "check_command": "cargo run --locked -- update-check",
             "apply_command": "cargo run --locked -- update --approve <commit>",
             "signed_policy_config": "git config --local memoria.updateAllowedSigners <path>",
-            "steps": ["cargo run --locked -- update-check", "cargo run --locked -- update --approve <commit>"]
+            "steps": ["cargo run --locked -- auto-update", "cargo run --locked -- update-check", "cargo run --locked -- update --approve <commit>"]
         },
         "stdin": {"capture": ["version","base","branch"], "query": ["revision","hops","filter"]},
         "query_select_one":{"label":"Name, alias or integer label ID","text":"All words in the node payload"},

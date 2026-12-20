@@ -509,7 +509,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
     // Verified private-remote fast-forward push with race-retry and protected-branch PR fallback (#61).
     let mut remote_verified = false;
     let mut pr_info: Value = Value::Null;
-    let sync_state: String = if !cfg.auto_push || url.is_none() {
+    let mut sync_state: String = if !cfg.auto_push || url.is_none() {
         "local_only".into()
     } else if is_public_memoria_url(url.as_deref().unwrap_or("")) {
         return Err("refusing to push personal data to public DecapodLabs/memoria".into());
@@ -596,22 +596,79 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
     // in root `config.toml`, check and apply verified upstream app updates automatically on the fly
     // after note durability is guaranteed (never blocking note capture if offline, never pushing to public).
     let mut app_update = Value::Null;
+    let is_public_remote = url.as_deref().is_some_and(is_public_memoria_url);
+    let flywheel_eligible = if cfg.updates.mode == "branch_only" {
+        matches!(
+            sync_state.as_str(),
+            "remotely_integrated" | "local_only" | "pr_required" | "pr_opened" | "pr_branch_pushed"
+        )
+    } else {
+        matches!(sync_state.as_str(), "remotely_integrated" | "local_only")
+    };
     if cfg.updates.auto_apply
         && cfg.updates.check_on_session_start
-        && matches!(sync_state.as_str(), "remotely_integrated" | "local_only")
-        && !remote_url(&cfg.remote)
-            .ok()
-            .flatten()
-            .as_deref()
-            .is_some_and(is_public_memoria_url)
+        && flywheel_eligible
+        && !is_public_remote
     {
         match crate::upgrade::auto_update() {
-            Ok(upd_val) => {
-                if upd_val["status"].as_str() == Some("updated")
-                    && cfg.auto_push
-                    && sync_state == "remotely_integrated"
-                {
-                    let _ = git(&["push", "--", &cfg.remote, &branch], &[]);
+            Ok(mut upd_val) => {
+                match upd_val["status"].as_str() {
+                    Some("updated") if cfg.auto_push && sync_state == "remotely_integrated" => {
+                        let post_head = revision("HEAD")?;
+                        let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
+                        match git(&["push", "--", &cfg.remote, &refspec], &[]) {
+                            Ok(_) => {
+                                let verified = git(
+                                    &[
+                                        "ls-remote",
+                                        "--",
+                                        &cfg.remote,
+                                        &format!("refs/heads/{branch}"),
+                                    ],
+                                    &[],
+                                )
+                                .ok()
+                                .and_then(|bytes| {
+                                    let text = String::from_utf8_lossy(&bytes).into_owned();
+                                    text.split_whitespace().next().map(str::to_owned)
+                                })
+                                .as_deref()
+                                    == Some(post_head.as_str());
+                                if verified {
+                                    upd_val["push_status"] = json!("pushed");
+                                } else {
+                                    sync_state = "awaiting_push".into();
+                                    remote_verified = false;
+                                    upd_val["push_status"] = json!("push_unverified");
+                                }
+                            }
+                            Err(push_err) => {
+                                sync_state = "awaiting_push".into();
+                                remote_verified = false;
+                                upd_val["push_status"] = json!("push_failed");
+                                upd_val["push_error"] = json!(push_err);
+                            }
+                        }
+                    }
+                    Some("branch_ready") => {
+                        if cfg.auto_push && url.is_some() {
+                            if let Some(upgrade_branch) = upd_val["branch"].as_str() {
+                                let refspec = format!("{upgrade_branch}:{upgrade_branch}");
+                                match git(&["push", "--", &cfg.remote, &refspec], &[]) {
+                                    Ok(_) => {
+                                        upd_val["push_status"] = json!("branch_pushed");
+                                    }
+                                    Err(push_err) => {
+                                        upd_val["push_status"] = json!("branch_push_failed");
+                                        upd_val["push_error"] = json!(push_err);
+                                    }
+                                }
+                            }
+                        } else {
+                            upd_val["push_status"] = json!("local_only");
+                        }
+                    }
+                    _ => {}
                 }
                 app_update = upd_val;
             }
