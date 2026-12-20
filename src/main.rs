@@ -4,6 +4,7 @@ use memoria::{
     config::{show_config, ConfigOverrides},
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{sync_repo, verify_data_only},
+    upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
     Field, Predicate, VERSION,
 };
 use serde::Deserialize;
@@ -120,6 +121,11 @@ fn run() -> Result<Value, String> {
         }
         [op, base, candidate] if op == "verify" => verify(base, candidate),
         [op, base, candidate] if op == "verify-data" => verify_data_only(base, candidate),
+        [op, base, upstream, branch] if op == "upgrade" => upgrade(base, upstream, branch),
+        [op, base, upstream] if op == "upgrade-dry-run" => upgrade_dry_run(base, upstream),
+        [op, base, upstream, candidate] if op == "verify-upgrade" => {
+            verify_upgrade(base, upstream, candidate)
+        }
         [op] if op == "config" => show_config(),
         [op] if op == "sync" => {
             let mut bytes = Vec::new();
