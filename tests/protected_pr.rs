@@ -264,7 +264,7 @@ if [ "$1" = "repo" ]; then echo true; exit 0; fi
 if [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo '[{{"number":7,"url":"https://github.com/alice/private-memoria/pull/7","reviewDecision":"APPROVED"}}]'; exit 0; fi
 if [ "$1" = "pr" ] && [ "$2" = "merge" ]; then
   # Simulate provider squash-merge on bare remote creating a brand-new commit SHA with the PR branch's tree.
-  PR_REF=$(git --git-dir="{bare}" for-each-ref --format='%(refname)' refs/heads/memoria/pr- | head -n 1)
+  PR_REF=$(git --git-dir="{bare}" for-each-ref --format='%(refname)' refs/heads/memoria/ | head -n 1)
   TREE=$(git --git-dir="{bare}" rev-parse "$PR_REF^{{tree}}")
   PARENT=$(git --git-dir="{bare}" rev-parse refs/heads/main)
   SQUASH=$(GIT_AUTHOR_NAME=Bot GIT_AUTHOR_EMAIL=bot@example.invalid GIT_COMMITTER_NAME=Bot GIT_COMMITTER_EMAIL=bot@example.invalid git --git-dir="{bare}" commit-tree "$TREE" -p "$PARENT" -m "Squash PR #7")
