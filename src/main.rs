@@ -2,6 +2,9 @@
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
     config::{show_config, ConfigOverrides},
+    ingest::{
+        blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
+    },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{sync_repo, verify_data_only},
@@ -175,6 +178,12 @@ fn run() -> Result<Value, String> {
         ),
         [op, rev] if op == "dedupe" => find_duplicates(rev),
         [op, rev] if op == "contradictions" => find_contradictions(rev),
+        [op] if op == "inbox-list" => inbox_list(),
+        [op, path] if op == "import-bookmarks" => import_bookmarks(path),
+        [op, path] if op == "import-messages" => import_messages(path),
+        [op, url] if op == "check-url" => validate_safe_url(url),
+        [op, path] if op == "blob-put" => blob_put(path),
+        [op, sha] if op == "blob-verify" => blob_verify(sha),
         _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }
