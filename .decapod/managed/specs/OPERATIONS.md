@@ -74,7 +74,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 - Who owns the decision to continue, roll back, or stop:
 
 ### Mitigate and Recover
-`memoria snapshot REV NAME` creates a local tag. Preserve the commit and returned note tree ID independently. In a fresh clone, `memoria recover REV TREE` checks that tree and loads the graph without restoring Decapod runtime state.
+`memoria snapshot REV NAME` creates a local tag. Preserve the commit and returned note tree ID independently. In a fresh clone, `memoria recover REV TREE` checks that tree and loads the graph without restoring Decapod runtime state or derived archival/index artifacts under `<git-common-dir>/memoria/`. Missing, stale, incompatible, or corrupt derived search indexes fall back transparently to canonical Git with identical results.
 - Safe mitigation:
 - Rollback or forward-fix trigger:
 - Data repair/replay procedure:
@@ -147,7 +147,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ed55471a94b5a037879ec62594991bc884605b30d1f1eeb63a798c4bfaf3985e`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (5 files), `tests/` (5 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
