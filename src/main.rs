@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
+    config::{show_config, ConfigOverrides},
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
+    sync::{sync_repo, verify_data_only},
     Field, Predicate, VERSION,
 };
 use serde::Deserialize;
@@ -117,6 +119,21 @@ fn run() -> Result<Value, String> {
             lookup(rev, label, hops.parse().map_err(|_| "invalid hops")?)
         }
         [op, base, candidate] if op == "verify" => verify(base, candidate),
+        [op, base, candidate] if op == "verify-data" => verify_data_only(base, candidate),
+        [op] if op == "config" => show_config(),
+        [op] if op == "sync" => {
+            let mut bytes = Vec::new();
+            std::io::stdin()
+                .take(65537)
+                .read_to_end(&mut bytes)
+                .map_err(|_| "input error")?;
+            let overrides = if bytes.iter().all(u8::is_ascii_whitespace) {
+                ConfigOverrides::default()
+            } else {
+                serde_json::from_slice(&bytes).map_err(|_| "invalid sync JSON")?
+            };
+            sync_repo(&overrides)
+        }
         [op, rev, name] if op == "snapshot" => snapshot(rev, name),
         [op, rev, tree] if op == "recover" => recover(rev, tree),
         [op, rev, label, now] if op == "resurface" => resurface(

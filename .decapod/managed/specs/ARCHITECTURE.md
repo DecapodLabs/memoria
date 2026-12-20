@@ -21,7 +21,7 @@ tradeoffs or limitations they create. Link to evidence for each factual claim.
 
 ## Current Facts
 - Runtime/languages: Rust
-- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges. `src/archive.rs` and `src/codec.rs` provide strictly additive, disposable age-based `.tar.gz` archival, cross-worktree lock coordination (`archive.lock`), and revision-bound partitioned `.json.gz` search acceleration under `<git-common-dir>/memoria/`, keeping all derived artifacts outside canonical `note-data/`.
+- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges. `src/archive.rs` and `src/codec.rs` provide strictly additive, disposable age-based `.tar.gz` archival, cross-worktree lock coordination (`archive.lock`), and revision-bound partitioned `.json.gz` search acceleration under `<git-common-dir>/memoria/`, keeping all derived artifacts outside canonical `note-data/`. `src/config.rs` and `src/sync.rs` provide 5-level tunable configuration, the `note-data/`-only fast-path diff gate (`verify-data`), semantic 3-way graph reconciliation, and verified private-remote fast-forward push (`sync`) while refusing pushes to public `DecapodLabs/memoria`.
 - Product type: application
 
 ## Architecture Map
@@ -131,7 +131,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (5): `archive`, `codec`, `lib`, `main`, `store`
+- Core modules (7): `archive`, `codec`, `config`, `lib`, `main`, `store`, `sync`
 - Plugin/extension modules (0): none detected
 - Build manifests (1): `Cargo.toml`
 <!-- decapod:codebase-contract:end -->
@@ -140,7 +140,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (5 files), `tests/` (5 files)
+- Repository signal fingerprint: `7ce00b1ba557d1b33cc8cf60c7a53af57343699058edb841dc31baa6e1f85096`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (7 files), `tests/` (6 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -5,7 +5,9 @@ pub const VERSION: u8 = 2;
 pub const PRESENCE_MASK: u16 = 0x3fff;
 pub mod archive;
 pub mod codec;
+pub mod config;
 pub mod store;
+pub mod sync;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {

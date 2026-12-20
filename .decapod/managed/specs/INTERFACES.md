@@ -91,6 +91,8 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | JSON/automation | `memoria capture` | JSON on stdin and expected base (optional `archive_now`, `archive_age_secs`) | Pending branch (plus optional derived archive under `<git-common-dir>/memoria/`) | JSON with commit and branch | `tests/journey.rs`, `tests/archival.rs` |
 | Archival | `memoria archive REV NOW CUTOFF` / `memoria archive-status REV NOW CUTOFF` | Pinned revision and incremental Git commit timestamps (never `mtime`) | Atomic `.tar.gz` + `state.json` under `<git-common-dir>/memoria/` (never `note-data/`) | JSON with status, `eligible_count`, `next_due_ts`, `archive_path` | `tests/archival.rs` |
 | Selective index | `memoria index REV` | Pinned `note-data` tree | Disposable revision-bound `.json.gz` time partitions under `<git-common-dir>/memoria/index/<tree>/` | JSON with `partitions`, `nodes`, `index_bytes` | `tests/archival.rs` |
+| Configuration | `memoria config` | `memoria.json`, `git config memoria.*`, `MEMORIA_*` env | None | JSON with effective `auto_fetch`, `auto_merge`, `auto_push`, `remote`, per-field `sources`, and `precedence` | `tests/sync.rs` |
+| Data-only gate & sync | `memoria verify-data BASE CANDIDATE` / `memoria sync` | Pending `refs/heads/memoria/*` branches and verified private remote | Fast-forward/reconciled `main` and verified private-remote push (never public `DecapodLabs/memoria`) | JSON with `commit`, `nodes`, `labels`, `sync_state`, `drained`, `conflicts`, `remote_verified` | `tests/sync.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -131,7 +133,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (5 files), `tests/` (5 files)
+- Repository signal fingerprint: `7ce00b1ba557d1b33cc8cf60c7a53af57343699058edb841dc31baa6e1f85096`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (7 files), `tests/` (6 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -96,6 +96,14 @@ pub struct Capture {
     pub archive_now: Option<u64>,
     #[serde(default)]
     pub archive_age_secs: Option<u64>,
+    #[serde(default)]
+    pub auto_fetch: Option<bool>,
+    #[serde(default)]
+    pub auto_merge: Option<bool>,
+    #[serde(default)]
+    pub auto_push: Option<bool>,
+    #[serde(default)]
+    pub remote: Option<String>,
 }
 
 pub(crate) fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
@@ -231,7 +239,7 @@ impl Graph {
             .ok_or_else(|| "unknown label".into())
     }
 
-    fn index(&self) -> Result<Map<u32, Set<u32>>> {
+    pub(crate) fn index(&self) -> Result<Map<u32, Set<u32>>> {
         let mut postings = Map::<u32, Set<u32>>::new();
         for d in [&self.labels, &self.sources, &self.times] {
             if d.iter().any(|(&id, v)| id == 0 || v.trim().is_empty()) {
@@ -389,7 +397,7 @@ impl Snapshot {
         Ok(())
     }
 
-    fn tree(&self, base: &str) -> Result<String> {
+    pub(crate) fn tree(&self, base: &str) -> Result<String> {
         let mut files = Vec::new();
         let mut write_blob = |name: &str, bytes: &[u8]| -> Result<()> {
             let hash = oid(&["hash-object", "-w", "--stdin"], bytes)?;
@@ -448,6 +456,13 @@ pub fn capture(request: Capture) -> Result<Value> {
     {
         return Err("invalid pending branch".into());
     }
+    let sync_requested = request.auto_merge == Some(true);
+    let sync_overrides = crate::config::ConfigOverrides {
+        auto_fetch: request.auto_fetch,
+        auto_merge: request.auto_merge,
+        auto_push: request.auto_push,
+        remote: request.remote.clone(),
+    };
     let branch = format!("refs/heads/memoria/{}", request.branch);
     let mut snapshot = Snapshot::load(&base)?;
     snapshot.apply(request)?;
@@ -483,7 +498,12 @@ pub fn capture(request: Capture) -> Result<Value> {
         git(&["update-ref", "--stdin"], check.as_bytes())?;
         prior
     };
-    Ok(json!({"status":"pending","commit":commit,"branch":branch,"base":base}))
+    let mut result = json!({"status":"pending","commit":commit,"branch":branch,"base":base});
+    if sync_requested {
+        let sync = crate::sync::sync_repo(&sync_overrides)?;
+        result["sync"] = sync;
+    }
+    Ok(result)
 }
 
 /// Verify a single pending data commit without trusting the checkout or advancing any ref.
@@ -552,8 +572,10 @@ pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
         "commands": ["discover", "status REV", "capture", "query", "lookup REV LABEL HOPS",
-            "verify BASE CANDIDATE", "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
+            "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "config", "sync",
+            "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
+        "config_precedence": crate::config::PRECEDENCE,
         "stdin": {"capture": ["version","base","branch"], "query": ["revision","hops","filter"]},
         "query_select_one":{"label":"Name, alias or integer label ID","text":"All words in the node payload"},
         "query_example": {"version":VERSION,"revision":"HEAD","label":"Atlas","hops":0,"filter":{"all":[]},"limit":20},

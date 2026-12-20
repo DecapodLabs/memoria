@@ -1,0 +1,547 @@
+//! Data-only fast-path diff gate (#50), semantic 3-way graph reconciliation (#51),
+//! and automatic private-remote fetch/merge/push golden path (#52).
+
+use crate::{
+    config::{is_public_memoria_url, remote_url, resolve, ConfigOverrides},
+    store::{git, oid, revision, verify, Graph, Snapshot},
+    Datagram, Metadata,
+};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap as Map, BTreeSet as Set};
+
+type Result<T> = std::result::Result<T, String>;
+
+fn non_data_root_entries(commit: &str) -> Result<Vec<Vec<u8>>> {
+    Ok(git(&["ls-tree", "--full-tree", "-z", commit], &[])?
+        .split(|&b| b == 0)
+        .filter(|e| {
+            !e.is_empty()
+                && e.splitn(2, |&b| b == b'\t').nth(1) != Some(b"note-data".as_slice())
+        })
+        .map(|e| e.to_vec())
+        .collect())
+}
+
+/// Strictly classify `base..candidate` as a valid `note-data/`-only fast-path change (#50).
+/// Rejects symlinks, submodules, executables, deletions, path traversal, or any non-data edit.
+pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
+    let base = revision(base)?;
+    let commit = revision(candidate)?;
+
+    // 1. Non-data tree outside `note-data/` must be byte-for-byte identical.
+    if non_data_root_entries(&base)? != non_data_root_entries(&commit)? {
+        return Err("non-data paths changed; cannot use data-only fast path".into());
+    }
+
+    // 2. Inspect raw diff entries: only regular files (100644) under `note-data/graph` or `note-data/<u32>`.
+    let raw = git(
+        &[
+            "diff-tree",
+            "--no-commit-id",
+            "--no-renames",
+            "--ignore-submodules=none",
+            "-r",
+            "--raw",
+            "-z",
+            &base,
+            &commit,
+        ],
+        &[],
+    )?;
+    if raw.is_empty() {
+        return Err("empty data diff".into());
+    }
+    let parts: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|p| !p.is_empty()).collect();
+    if parts.len() % 2 != 0 {
+        return Err("malformed diff-tree output".into());
+    }
+    let mut changed_paths = 0usize;
+    for pair in parts.chunks_exact(2) {
+        let meta = std::str::from_utf8(pair[0]).map_err(|_| "invalid diff metadata")?;
+        let path = std::str::from_utf8(pair[1]).map_err(|_| "invalid diff path")?;
+        if path.contains("..") || !path.starts_with("note-data/") {
+            return Err("unsafe or non-data path in diff".into());
+        }
+        let rest = &path["note-data/".len()..];
+        if rest != "graph" && rest.parse::<u32>().is_err() {
+            return Err("unrecognized path under note-data/".into());
+        }
+        let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
+        if fields.len() < 5 {
+            return Err("malformed diff-tree entry".into());
+        }
+        let new_mode = fields[1];
+        let status = fields[4];
+        if new_mode != "100644" || !matches!(status, "A" | "M") {
+            return Err("only regular file additions/modifications under note-data/ are allowed".into());
+        }
+        changed_paths += 1;
+    }
+
+    // 3. Verify canonical Memoria graph & datagram invariants.
+    let v = verify(&base, &commit)?;
+    Ok(json!({
+        "fast_path_eligible": true,
+        "base": v["base"],
+        "commit": v["commit"],
+        "nodes": v["nodes"],
+        "changed_paths": changed_paths
+    }))
+}
+
+fn merge_dict(
+    base: &Map<u32, String>,
+    left: &Map<u32, String>,
+    right: &Map<u32, String>,
+    kind: &str,
+) -> Result<Map<u32, String>> {
+    let mut out = left.clone();
+    for (&id, r_val) in right {
+        let b_val = base.get(&id);
+        match out.get(&id) {
+            None => {
+                out.insert(id, r_val.clone());
+            }
+            Some(l_val) if l_val == r_val => {}
+            Some(l_val) if b_val == Some(l_val) => {
+                // Only right changed (e.g., label rename on right).
+                out.insert(id, r_val.clone());
+            }
+            Some(_) if b_val == Some(r_val) => {
+                // Only left changed; keep left.
+            }
+            Some(_) => {
+                return Err(format!("conflict merging {kind} dictionary entry {id}"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn merge_aliases(
+    base: &Map<String, u32>,
+    left: &Map<String, u32>,
+    right: &Map<String, u32>,
+) -> Result<Map<String, u32>> {
+    let mut out = left.clone();
+    for (alias, &r_id) in right {
+        match out.get(alias) {
+            None => {
+                out.insert(alias.clone(), r_id);
+            }
+            Some(&l_id) if l_id == r_id => {}
+            Some(&l_id) if base.get(alias) == Some(&l_id) => {
+                out.insert(alias.clone(), r_id);
+            }
+            Some(_) if base.get(alias) == Some(&r_id) => {}
+            Some(_) => return Err(format!("conflict merging alias '{alias}'")),
+        }
+    }
+    Ok(out)
+}
+
+/// Semantic 3-way reconciliation of two `note-data/` commits sharing `base`.
+/// Preserves `left`'s non-data tree byte-for-byte. Fails closed on genuine contradictions.
+pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Result<String> {
+    let base = revision(base_rev)?;
+    let left = revision(left_rev)?;
+    let right = revision(right_rev)?;
+
+    let b_snap = Snapshot::load(&base)?;
+    let l_snap = Snapshot::load(&left)?;
+    let r_snap = Snapshot::load(&right)?;
+
+    let mut merged = Graph {
+        sources: merge_dict(&b_snap.graph.sources, &l_snap.graph.sources, &r_snap.graph.sources, "sources")?,
+        times: merge_dict(&b_snap.graph.times, &l_snap.graph.times, &r_snap.graph.times, "times")?,
+        labels: merge_dict(&b_snap.graph.labels, &l_snap.graph.labels, &r_snap.graph.labels, "labels")?,
+        aliases: merge_aliases(&b_snap.graph.aliases, &l_snap.graph.aliases, &r_snap.graph.aliases)?,
+        postings: Map::new(),
+        nodes: Map::new(),
+        attention: l_snap.graph.attention.clone(),
+    };
+
+    for (&id, &r_att) in &r_snap.graph.attention {
+        let b_att = b_snap.graph.attention.get(&id).copied();
+        let l_att = merged.attention.get(&id).copied();
+        if l_att == Some(r_att) || b_att == Some(r_att) {
+            continue;
+        }
+        if l_att.is_none() || l_att == b_att {
+            merged.attention.insert(id, r_att);
+        } else {
+            return Err(format!("conflict merging attention on node {id}"));
+        }
+    }
+
+    let mut all_ids: Set<u32> = Set::new();
+    all_ids.extend(b_snap.records.keys().copied());
+    all_ids.extend(l_snap.records.keys().copied());
+    all_ids.extend(r_snap.records.keys().copied());
+
+    let mut records: Map<u32, Datagram> = Map::new();
+    for id in all_ids {
+        let b_rec = b_snap.records.get(&id);
+        let l_rec = l_snap.records.get(&id);
+        let r_rec = r_snap.records.get(&id);
+        let b_ctx = b_snap.graph.nodes.get(&id);
+        let l_ctx = l_snap.graph.nodes.get(&id);
+        let r_ctx = r_snap.graph.nodes.get(&id);
+
+        match (b_rec, l_rec, r_rec) {
+            (_, Some(l), None) => {
+                records.insert(id, l.clone());
+                merged.nodes.insert(id, l_ctx.unwrap().clone());
+            }
+            (_, None, Some(r)) => {
+                records.insert(id, r.clone());
+                merged.nodes.insert(id, r_ctx.unwrap().clone());
+            }
+            (None, Some(l), Some(r)) => {
+                if l == r && l_ctx == r_ctx {
+                    // Identical duplicate capture on both sides: deduplicate cleanly.
+                    records.insert(id, l.clone());
+                    merged.nodes.insert(id, l_ctx.unwrap().clone());
+                } else {
+                    return Err(format!("conflict: node {id} added with different content on both sides"));
+                }
+            }
+            (Some(b), Some(l), Some(r)) => {
+                if l == r && l_ctx == r_ctx {
+                    records.insert(id, l.clone());
+                    merged.nodes.insert(id, l_ctx.unwrap().clone());
+                } else if l == b && l_ctx == b_ctx {
+                    records.insert(id, r.clone());
+                    merged.nodes.insert(id, r_ctx.unwrap().clone());
+                } else if r == b && r_ctx == b_ctx {
+                    records.insert(id, l.clone());
+                    merged.nodes.insert(id, l_ctx.unwrap().clone());
+                } else if l.payload == r.payload
+                    && l.source == r.source
+                    && l.time == r.time
+                    && l_ctx == r_ctx
+                {
+                    let merged_meta = Metadata::merge(b.metadata, l.metadata, r.metadata)
+                        .map_err(|fields| format!("conflict merging metadata on node {id}: {fields:?}"))?;
+                    records.insert(
+                        id,
+                        Datagram {
+                            metadata: merged_meta,
+                            source: l.source,
+                            time: l.time,
+                            payload: l.payload.clone(),
+                        },
+                    );
+                    merged.nodes.insert(id, l_ctx.unwrap().clone());
+                } else {
+                    return Err(format!("conflict: contradictory edits to node {id}"));
+                }
+            }
+            (Some(_), None, None) => {
+                return Err(format!("node {id} missing from both sides"));
+            }
+            (None, None, None) => {}
+        }
+    }
+
+    merged.postings = merged.index()?;
+    let snap = Snapshot {
+        graph: merged,
+        records,
+    };
+    snap.tree(&left)
+}
+
+fn current_branch_name() -> Result<String> {
+    let raw = git(&["symbolic-ref", "--quiet", "--short", "HEAD"], &[])
+        .map_err(|_| "sync requires an active branch (not detached HEAD)")?;
+    let name = std::str::from_utf8(&raw)
+        .map_err(|_| "invalid branch name")?
+        .trim()
+        .to_owned();
+    if name.is_empty() {
+        return Err("sync requires an active branch".into());
+    }
+    Ok(name)
+}
+
+fn commit_tree_on(parent: &str, tree: &str, msg: &str) -> Result<String> {
+    let mut args = vec!["commit-tree", tree, "-p", parent, "-m", msg];
+    if git(&["config", "--bool", "--get", "commit.gpgsign"], &[]).as_deref() == Ok(b"true\n") {
+        args.push("-S");
+    }
+    oid(&args, &[])
+}
+
+fn advance_branch(branch: &str, old_head: &str, new_head: &str) -> Result<()> {
+    let full_ref = format!("refs/heads/{branch}");
+    let txn = format!("update {full_ref} {new_head} {old_head}\n");
+    git(&["update-ref", "--stdin"], txn.as_bytes())?;
+    // Sync index and working tree cleanly when worktree is clean (best-effort for bare/worktree).
+    let _ = git(&["read-tree", "-m", "-u", old_head, new_head], &[]);
+    Ok(())
+}
+
+fn list_pending_branches() -> Result<Vec<(String, String)>> {
+    let raw = git(
+        &[
+            "for-each-ref",
+            "--sort=committerdate",
+            "--format=%(refname) %(objectname)",
+            "refs/heads/memoria/",
+        ],
+        &[],
+    )?;
+    let mut out = Vec::new();
+    for line in String::from_utf8_lossy(&raw).lines() {
+        if let Some((refname, sha)) = line.split_once(' ') {
+            if !refname.is_empty() && !sha.is_empty() {
+                out.push((refname.to_owned(), sha.to_owned()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn is_ancestor(ancestor: &str, descendant: &str) -> bool {
+    git(&["merge-base", "--is-ancestor", ancestor, descendant], &[]).is_ok()
+}
+
+fn reconcile_with_remote(branch: &str, remote: &str) -> Result<bool> {
+    let remote_ref = format!("refs/remotes/{remote}/{branch}");
+    let Ok(remote_tip) = revision(&remote_ref) else {
+        return Ok(false);
+    };
+    let head = revision("HEAD")?;
+    if head == remote_tip || is_ancestor(&remote_tip, &head) {
+        return Ok(false);
+    }
+    if is_ancestor(&head, &remote_tip) {
+        advance_branch(branch, &head, &remote_tip)?;
+        return Ok(true);
+    }
+    // Diverged: semantic 3-way reconcile on top of remote_tip.
+    let base = oid(&["merge-base", &head, &remote_tip], &[])?;
+    let merged_tree = reconcile_commits(&base, &remote_tip, &head)?;
+    let remote_tree = oid(&["rev-parse", "--verify", &format!("{remote_tip}^{{tree}}")], &[])?;
+    let new_head = if merged_tree == remote_tree {
+        remote_tip
+    } else {
+        let c = commit_tree_on(
+            &remote_tip,
+            &merged_tree,
+            "Reconcile Memoria notes with remote",
+        )?;
+        verify_data_only(&remote_tip, &c)?;
+        c
+    };
+    advance_branch(branch, &head, &new_head)?;
+    Ok(true)
+}
+
+/// Optional auto-fetch helper for read commands (`status`/`lookup`/`query`) when enabled.
+/// Never fails offline-only repositories.
+pub fn maybe_auto_fetch(overrides: &ConfigOverrides) -> Result<String> {
+    let cfg = resolve(overrides)?;
+    if !cfg.auto_fetch {
+        return Ok("disabled".into());
+    }
+    let Ok(branch) = current_branch_name() else {
+        return Ok("detached".into());
+    };
+    let Some(_) = remote_url(&cfg.remote)? else {
+        return Ok("no_remote".into());
+    };
+    match git(
+        &[
+            "fetch",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--",
+            &cfg.remote,
+            &branch,
+        ],
+        &[],
+    ) {
+        Ok(_) => Ok("fetched".into()),
+        Err(_) => Ok("offline".into()),
+    }
+}
+
+/// Golden-path private-instance sync (#50, #51, #52):
+/// 1. Fetch verified remote (offline-tolerant)
+/// 2. Reconcile remote advances
+/// 3. Drain all compatible pending `refs/heads/memoria/*` branches via data-only fast path
+/// 4. Fast-forward push to verified private remote (refusing public `DecapodLabs/memoria`)
+///    with race-retry and `git ls-remote` verification.
+pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
+    if !git(&["rev-parse", "--show-prefix"], &[])?
+        .iter()
+        .all(u8::is_ascii_whitespace)
+    {
+        return Err("sync requires repository root".into());
+    }
+    let cfg = resolve(overrides)?;
+    let branch = current_branch_name()?;
+    let url = remote_url(&cfg.remote)?;
+
+    let mut fetch_status = if !cfg.auto_fetch {
+        "disabled".to_string()
+    } else if url.is_none() {
+        "no_remote".to_string()
+    } else {
+        match git(
+            &[
+                "fetch",
+                "--no-tags",
+                "--no-recurse-submodules",
+                "--",
+                &cfg.remote,
+                &branch,
+            ],
+            &[],
+        ) {
+            Ok(_) => "fetched".to_string(),
+            Err(_) => "offline".to_string(),
+        }
+    };
+
+    if fetch_status == "fetched" {
+        reconcile_with_remote(&branch, &cfg.remote)?;
+    }
+
+    let mut drained: Vec<String> = Vec::new();
+    let mut conflicts: Vec<Value> = Vec::new();
+
+    if cfg.auto_merge {
+        for (pending_ref, pending_sha) in list_pending_branches()? {
+            let head = revision("HEAD")?;
+            let Ok(pending_base) = oid(&["rev-parse", "--verify", &format!("{pending_sha}^1")], &[])
+            else {
+                conflicts.push(json!({"branch": pending_ref, "error": "missing parent commit"}));
+                continue;
+            };
+            if pending_base == head {
+                match verify_data_only(&head, &pending_sha) {
+                    Ok(_) => {
+                        advance_branch(&branch, &head, &pending_sha)?;
+                        let _ = git(&["update-ref", "-d", &pending_ref, &pending_sha], &[]);
+                        drained.push(pending_ref);
+                    }
+                    Err(e) => {
+                        conflicts.push(json!({"branch": pending_ref, "error": e}));
+                    }
+                }
+            } else {
+                // Pending branch was created against an older base (concurrent or offline).
+                // First verify the pending branch itself is strictly data-only against its own base.
+                if let Err(e) = verify_data_only(&pending_base, &pending_sha) {
+                    conflicts.push(json!({"branch": pending_ref, "error": e}));
+                    continue;
+                }
+                match reconcile_commits(&pending_base, &head, &pending_sha) {
+                    Ok(merged_tree) => {
+                        let head_tree =
+                            oid(&["rev-parse", "--verify", &format!("{head}^{{tree}}")], &[])?;
+                        if merged_tree != head_tree {
+                            let new_commit = commit_tree_on(
+                                &head,
+                                &merged_tree,
+                                "Integrate pending Memoria datagrams",
+                            )?;
+                            verify_data_only(&head, &new_commit)?;
+                            advance_branch(&branch, &head, &new_commit)?;
+                        }
+                        let _ = git(&["update-ref", "-d", &pending_ref, &pending_sha], &[]);
+                        drained.push(pending_ref);
+                    }
+                    Err(e) => {
+                        conflicts.push(json!({"branch": pending_ref, "error": e}));
+                    }
+                }
+            }
+        }
+    }
+
+    // Verified private-remote fast-forward push with race-retry.
+    let mut remote_verified = false;
+    let sync_state = if !cfg.auto_push || url.is_none() {
+        "local_only"
+    } else if is_public_memoria_url(url.as_deref().unwrap_or("")) {
+        return Err("refusing to push personal data to public DecapodLabs/memoria".into());
+    } else if !conflicts.is_empty() {
+        "awaiting_push"
+    } else {
+        let mut state = "awaiting_push";
+        for attempt in 0..3 {
+            let head = revision("HEAD")?;
+            let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
+            let push = git(&["push", "--", &cfg.remote, &refspec], &[]);
+            if push.is_ok() {
+                // Verify remote ref matches local HEAD via `git ls-remote`.
+                let ls = git(
+                    &["ls-remote", "--", &cfg.remote, &format!("refs/heads/{branch}")],
+                    &[],
+                );
+                if let Ok(bytes) = ls {
+                    let text = String::from_utf8_lossy(&bytes);
+                    if text.split_whitespace().next() == Some(head.as_str()) {
+                        remote_verified = true;
+                        state = "remotely_integrated";
+                        break;
+                    }
+                }
+                break;
+            }
+            // Push failed: check if remote raced ahead (re-fetch & reconcile) vs offline/protected.
+            if attempt < 2
+                && git(
+                    &[
+                        "fetch",
+                        "--no-tags",
+                        "--no-recurse-submodules",
+                        "--",
+                        &cfg.remote,
+                        &branch,
+                    ],
+                    &[],
+                )
+                .is_ok()
+            {
+                fetch_status = "fetched".to_string();
+                if reconcile_with_remote(&branch, &cfg.remote)? {
+                    continue;
+                }
+                // Fetch succeeded and remote did not advance: likely branch protection.
+                state = "pr_required";
+                break;
+            } else {
+                // Remote unreachable / offline.
+                fetch_status = "offline".to_string();
+                state = "awaiting_push";
+                break;
+            }
+        }
+        state
+    };
+
+    let final_head = revision("HEAD")?;
+    let snap = Snapshot::load(&final_head)?;
+    Ok(json!({
+        "commit": final_head,
+        "branch": branch,
+        "nodes": snap.records.len(),
+        "labels": snap.graph.labels.len(),
+        "sync_state": sync_state,
+        "fetch_status": fetch_status,
+        "drained": drained,
+        "conflicts": conflicts,
+        "remote_verified": remote_verified,
+        "config": {
+            "auto_fetch": cfg.auto_fetch,
+            "auto_merge": cfg.auto_merge,
+            "auto_push": cfg.auto_push,
+            "remote": cfg.remote
+        }
+    }))
+}
