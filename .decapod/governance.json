@@ -93,6 +93,11 @@
       "id": "chk_memoria_78_79_bound_traj",
       "summary": "Bind trajectory to current claimed task code_01ma9zzbk50at12z",
       "input_digest": "sha256:81bedbbbadcbd12aa69e06b330810333ce550241e10c9fa943c827ac86f8a079"
+    },
+    {
+      "id": "chk_memoria_78_79_plan_bound",
+      "summary": "Bind plan and trajectory to code_01ma9zzbk50at12z for Memoria #78 and #79",
+      "input_digest": "sha256:85c6ac4df5b685dbe2c8f4b9ab392305e4d75b515f65a9e0b0a011425987366c"
     }
   ],
   "intents": {
@@ -126,11 +131,9 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
+      "intent": "Declare root config.toml in .decapod/config.toml and consume Decapod v0.196.4 (#2601/#2602) across Memoria upgrades, config, retention preview, and workflows",
       "phases": [],
-      "proof_hooks": [
-        "decapod validate"
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
@@ -138,7 +141,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented Decapod v0.196.4 kernel contract integration via src/decapod_kernel.rs for #78 and #79",
           "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
+          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
           "spec_material_hash": "35214e35670cdc1d410175e68cd28b9522ec5ed8c8c43e034f142f30bc32080b"
         },
         {
@@ -146,7 +149,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented root config.toml declaration, config --redacted, migrate-config, retention-preview, and update --branch interfaces",
           "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
+          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
           "spec_material_hash": "669caad7305699be5027afd639949256acbc8f191a21c723b87b6c112a376970"
         },
         {
@@ -154,7 +157,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Documented root config.toml operations, reversible migration, retention preview, and protected-branch delivery",
           "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
+          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
           "spec_material_hash": "f74b5f3ae817d3c1da1ae43c9f2499c30e86d6f130147cfda699e26eb7759f9a"
         },
         {
@@ -162,19 +165,19 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "External config authority boundary and fail-closed policy downgrade enforcement are owned by Decapod v0.196.4 kernel contract",
           "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
+          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
           "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
+      "title": "Adopt Decapod external config and protected paths across Memoria updates (#78, #79)",
       "todo_ids": [
-        "feat_01maa4kmm0byvyj5"
+        "code_01ma9zzbk50at12z"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797790472Z"
+      "updated_at": "1797790958Z"
     },
     "trajectory": {
       "active_boundaries": [
