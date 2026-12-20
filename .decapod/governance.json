@@ -4,31 +4,26 @@
     "accepted_commit": "152cf3ee77031c23a13d91577957538390a7def9"
   },
   "change": {
-    "id": "change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+    "id": "change_01MA8N7363SS7R5VJS3ZGRFFMT",
     "base_commit": "152cf3ee77031c23a13d91577957538390a7def9",
     "target_base": "origin/main"
   },
   "claims": {
-    "integration": {
-      "statement": "README renders the original PR mascot and routes into managed specs, preserving PR and Rust commit ancestry",
-      "falsifier": "Missing ancestor, changed GIF bytes, broken local link or duplicate docs tree",
+    "restore": {
+      "statement": "README and mascot match PR #46 byte-for-byte. Integrated Rust history and all managed specs are retained.",
+      "falsifier": "Any blob mismatch or missing ancestor",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "pr46",
-      "summary": "Preserve PR 46 history and mascot and consolidate the README and local pilot guide",
-      "input_digest": "sha256:340faba5c7b3996e64865b506a5cf7d1330825fd0ebb52192c2cfd2ee2b23300"
-    },
-    {
-      "id": "pilot-docs",
-      "summary": "Integrate the signed Rust history, preserve the PR mascot and consolidate technical topics into managed specs",
-      "input_digest": "sha256:7831b2940442cf78f9874d66fbdb03b7cc3f6636d8e19b1ce387c10009cd4d50"
+      "id": "minimal-readme",
+      "summary": "Restore PR 46 minimal README and original installation link with a documentation index pointing to managed specs",
+      "input_digest": "sha256:03871ab8945eceac468fc8d86839a376813621c8d220b08520e30423b24d2cf1"
     }
   ],
   "intents": {
-    "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF": {
+    "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -38,14 +33,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+      "id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
-      "refined_intent": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
+      "raw_intent": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
+      "refined_intent": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -58,21 +53,21 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
+      "intent": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "reflection": {
-        "custody_digest": "sha256:9202ab482e59807d9596f84fc41c9d4f592de5199f78ca68aaccb56bd1cb7317",
+        "custody_digest": "sha256:98acc98305bb322246cb1b74796ecf23f047be49dab371561e40b67803c55905",
         "receipts": [
           {
             "evidence": [],
-            "input_digest": "sha256:402c567712f5e2c28600e58818ec9d9fdd0da1fd5ebc97714da09896dcbe0ba9",
+            "input_digest": "sha256:139ac27b884b3bcb4242e4c4962f44d1340f2d1c6da1c51546030f30bbbcd951",
             "outcome": {
               "challenge": null,
               "completion_proven": false,
-              "context_digest": "sha256:9e6a838f4f80760bcab6e8e0f26097f5b85a1d0179f4ce7887fd0b71033c1e54",
+              "context_digest": "sha256:7b8bd1d08c76efe89a089aaf7989707214ed6fa6adbe17ca34d240a844dd4715",
               "disposition": "proceed",
               "execution_blocked": false,
               "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
@@ -82,44 +77,41 @@
               "round": 1,
               "schema_version": "decapod.reflection.v1",
               "terminal": false,
-              "token": "sha256:6be415b004552aaf26771cd14755e937728bed743af286f788681988e983cf57"
+              "token": "sha256:390cb6b46c2149c50bc907e04ec5ef898263e48fcdb37cbfcd42b99392e527f3"
             },
             "pending_ids": [],
             "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
             "resolved_ids": [],
-            "submission_id": "readme-integration",
+            "submission_id": "release-v1",
             "touched_paths": [
-              ".decapod/managed/specs/readme.md",
+              ".decapod/config.toml",
+              ".decapod/managed/specs/operations.md",
               "assets/memoria.gif",
               "readme.md"
             ]
           }
         ],
-        "task_id": "docs_01ma8f4kv78f35ca"
+        "task_id": "docs_01ma8n36n0jedbq8"
       },
       "schema_version": "1.1.0",
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Integrate PR #46 mascot and README with #35 Rust pilot, consolidate documentation into managed specs, preserve both histories and push work branch",
+      "title": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
       "todo_ids": [
-        "docs_01ma8f4kv78f35ca"
+        "docs_01ma8n36n0jedbq8"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797728182Z"
+      "updated_at": "1797734515Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c1201027de665fba72fe514672bc6685c79510864d30006224de630d3dbbd11c",
+      "artifact_hash": "sha256:d07459e56e0d637c761304d429380e01fc3543784a44159a95dd9f516e60343b",
       "checks": [
         {
-          "name": "documentation-examples",
-          "status": "passed"
-        },
-        {
-          "name": "local-links",
+          "name": "original-blobs",
           "status": "passed"
         }
       ],
@@ -128,96 +120,66 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA8F5P7WM2YRQYME07HBR45P",
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MA8F5P7WM2YRQYME07HBR45P",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA8F5P7WM2YRQYME07HBR45P": {
+          "branch_01MA8N738WZHMH5TH9SDHJ4VX6": {
             "evidence_only": true,
-            "id": "branch_01MA8F5P7WM2YRQYME07HBR45P",
-            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "id": "branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
                   "README.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "PR 46 head 20e0072b2d49fb1d8041dad3bad9a9f087e6080d. Preserve mascot as supplied, move pilot instructions and topic links to specs."
+                  "docs/README.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  "git diff --cached --exit-code against 20e0072b2d49fb1d8041dad3bad9a9f087e6080d matched README and GIF. Documentation link resolves via docs/README.md into living specifications."
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "original-blobs"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "git merge --no-ff, specs.refresh, git diff --cached --check, memoria capture, lookup, query",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "README.md",
-                  "assets/memoria.gif",
-                  "33 relative links and anchors resolved. Two JSON blocks executed in an isolated synthetic repository. Lookup and query returned the same node 4102. GIF matches PR 46 byte for byte with 72 frame controls. Rust source, manifests and tests identical to 9c2ee66."
-                ],
-                "proof_refs": [
-                  "local-links",
-                  "documentation-examples"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "git merge --no-ff, specs.refresh, git diff --cached --check, memoria capture, lookup, query"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "33 relative links and anchors resolved. Two JSON blocks executed in an isolated synthetic repository. Lookup and query returned the same node 4102. GIF matches PR 46 byte for byte with 72 frame controls. Rust source, manifests and tests identical to 9c2ee66.",
-        "PR 46 head 20e0072b2d49fb1d8041dad3bad9a9f087e6080d. Preserve mascot as supplied, move pilot instructions and topic links to specs."
+        "git diff --cached --exit-code against 20e0072b2d49fb1d8041dad3bad9a9f087e6080d matched README and GIF. Documentation link resolves via docs/README.md into living specifications."
       ],
-      "inspected_files": [
-        "README.md"
-      ],
-      "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+      "inspected_files": [],
+      "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
       "modified_files": [
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/README.md",
+        ".decapod/managed/specs/OPERATIONS.md",
         "README.md",
-        "assets/memoria.gif"
+        "docs/README.md"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -225,10 +187,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA8F5P7WM2YRQYME07HBR45P",
+      "run_id": "branch_01MA8N738WZHMH5TH9SDHJ4VX6",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01ma8f4kv78f35ca",
+      "task_id": "docs_01ma8n36n0jedbq8",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

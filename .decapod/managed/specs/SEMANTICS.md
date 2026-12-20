@@ -63,7 +63,7 @@ See [the wire contract](https://github.com/DecapodLabs/memoria/issues/44) and [g
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6403a848d55e41d2434b88dcc61c3570275f2b55e7393c063dcf41853f5895e2`
-- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `7471b1a12fd9dc5806e844a0f85e91e60cae000ec3ec1d9a2a0dd30798b873a0`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `docs/` (1 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

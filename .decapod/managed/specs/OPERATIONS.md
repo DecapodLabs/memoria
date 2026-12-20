@@ -4,7 +4,7 @@
 
 The [local pilot](INTERFACES.md#local-pilot) is available for synthetic testing. [Private template installation](https://github.com/DecapodLabs/memoria/issues/4) still needs qualification. Never put personal knowledge in the public development repository or a public fork.
 
-The distribution target is a public template that creates independent private repositories, with a provider-independent local alternative. A clean distribution must include portable Decapod configuration, generated agent entrypoints and the living specs. Exclude development authority, task journals, credentials, runtime databases, workspaces and personal content.
+The README installation link opens GitHub’s new repository form. Verify the template is DecapodLabs/memoria, the owner is correct and visibility is Private before creating the repository. Check the resulting repository is independent and has no upstream push remote. The provider-independent alternative starts from a reviewed distribution tree in a fresh local Git repository without a remote. A clean distribution must include portable Decapod configuration, generated agent entrypoints and the living specs. Exclude development authority, task journals, credentials, runtime databases, workspaces and personal content.
 
 ### Private instance checklist
 
@@ -42,7 +42,7 @@ If capture is interrupted, inspect the pending branch before retrying. If the ba
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6403a848d55e41d2434b88dcc61c3570275f2b55e7393c063dcf41853f5895e2`
-- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `7471b1a12fd9dc5806e844a0f85e91e60cae000ec3ec1d9a2a0dd30798b873a0`
+- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `docs/` (1 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

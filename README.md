@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/memoria.gif" alt="Memoria’s rotating spectral ribbon" width="440" height="194">
+  <img src="assets/memoria.gif" alt="Memoria's rotating datagram ribbon" width="440">
 </p>
 
 <h1 align="center">Memoria</h1>
@@ -7,18 +7,12 @@
 <p align="center"><strong>Your knowledge database. Operated by your agents.</strong></p>
 
 <p align="center">
-  Memoria is a Git-native knowledge graph built in Rust.<br>
-  Your notes, their sources, and the connections between them travel with your repository.
+  An open-source, Git-native knowledge graph that persists across agents, models and devices.
+  Built in Rust. Owned by you.
 </p>
 
 <p align="center">
-  <em>“Remember that Atlas moved its engineering review to Thursday.”</em><br>
-  <em>“What changed about Atlas, and where did we learn it?”</em>
-</p>
-
-<p align="center">
-  An agent can save the decision, link it to the earlier schedule, and leave a record<br>
-  that another agent can recover from a fresh clone.
+  Open an agent in your Memoria directory and give it anything you come across — articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk.
 </p>
 
 <p align="center">
@@ -26,9 +20,10 @@
 </p>
 
 <p align="center">
-  <a href=".decapod/managed/specs/INTERFACES.md#local-pilot"><strong>Try the local pilot</strong></a>
-  · <a href=".decapod/managed/specs/README.md">Documentation</a>
-  · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a>
+  <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
 </p>
 
-<p align="center"><small>Private template installation is still being tested. Keep personal notes out of the public repository.</small></p>
+<p align="center">Open your agent. Feed it everything.</p>
+
+<p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
+
