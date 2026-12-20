@@ -131,7 +131,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (10): `archive`, `codec`, `config`, `lib`, `lifecycle`, `main`, `pr_publish`, `store`, `sync`, `upgrade`
+- Core modules (11): `archive`, `codec`, `config`, `ingest`, `lib`, `lifecycle`, `main`, `pr_publish`, `store`, `sync`, `upgrade`
 - Plugin/extension modules (0): none detected
 - Build manifests (1): `Cargo.toml`
 <!-- decapod:codebase-contract:end -->
@@ -140,7 +140,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `857e5d195cc5c364604526a1a64728b42f5f9c2b66e312f319bf5a7e919110f2`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (10 files), `tests/` (10 files)
+- Repository signal fingerprint: `9446bdd7f3c2ec43dbeda96ea4ff4d17a05e5aad2761644d8fff731f37d46bf2`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (11 files), `tests/` (11 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
