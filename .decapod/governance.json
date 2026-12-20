@@ -45,6 +45,11 @@
       "id": "pr46-contracts",
       "summary": "Fill existing domain rules and deployment guidance from issues 4, 36, 38, 44 and 45 with applicable PR 46 details.",
       "input_digest": "sha256:0d9835fb54deccc9d9ce23d7c69d73d189a46713007f6969ea5a8361da57a40c"
+    },
+    {
+      "id": "memoria-rust-ci",
+      "summary": "Run the Rust schema, retrieval and Git journey fixtures on the exact PR head and main. Retain the existing Decapod workflow and all publication checks.",
+      "input_digest": "sha256:80457009bc7aef85692b0f737748d62c238cf901fd1f774a2943a419d85aa87f"
     }
   ],
   "intents": {
@@ -193,15 +198,20 @@
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
-        "PR 47 preserves Rust, tests, README, mascot and history. Retain accepted specification sections and restrict proof migration to equivalent Rust verification."
+        "PR 47 preserves Rust, tests, README, mascot and history. Retain accepted specification sections and restrict proof migration to equivalent Rust verification.",
+        "Run the complete locked Rust suite as a PR check. No replacement for full Decapod release validation."
       ],
-      "artifact_hash": "sha256:0a93fa157ac19d8e60ac266313ef4b8a123915f02a2a81503717f1b4f53f779b",
+      "artifact_hash": "sha256:8135d44ca79742f42a1baff62926304e077757a2f6d47ada51636f5280a46b3e",
       "blockers": [
         "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
         "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled.",
         "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed."
       ],
       "checks": [
+        {
+          "name": "Existing Decapod workflow and accepted proof configuration preserved",
+          "status": "passed"
+        },
         {
           "name": "Remote PR 47 added baseline plus duplicate sections. Integrated history and retained one copy of each section",
           "status": "passed"
@@ -295,10 +305,17 @@
             "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "trajectory_step_recorded",
             "sequence": 9
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:10",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 10
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 9,
+        "next_sequence": 10,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8N738WZHMH5TH9SDHJ4VX6": {
@@ -412,6 +429,23 @@
                 ],
                 "sequence": 9,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:10",
+                "observations": [
+                  ".github/workflows/memoria.yml",
+                  ".decapod/managed/specs/VALIDATION.md"
+                ],
+                "proof_refs": [
+                  "Existing Decapod workflow and accepted proof configuration preserved"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
               }
             ]
           }
@@ -438,6 +472,8 @@
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        ".github/workflows/memoria.yml",
         "README.md",
         "docs/README.md",
         "src/main.rs",
