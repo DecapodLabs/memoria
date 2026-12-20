@@ -94,6 +94,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Configuration | `memoria config` | `memoria.json`, `git config memoria.*`, `MEMORIA_*` env | None | JSON with effective `auto_fetch`, `auto_merge`, `auto_push`, `remote`, per-field `sources`, and `precedence` | `tests/sync.rs` |
 | Data-only gate & sync | `memoria verify-data BASE CANDIDATE` / `memoria sync` | Pending `refs/heads/memoria/*` branches and verified private remote | Fast-forward/reconciled `main` and verified private-remote push (never public `DecapodLabs/memoria`) | JSON with `commit`, `nodes`, `labels`, `sync_state`, `drained`, `conflicts`, `remote_verified` | `tests/sync.rs` |
 | Template upgrade | `memoria upgrade BASE UPSTREAM BRANCH` / `upgrade-dry-run BASE UPSTREAM` / `verify-upgrade BASE UPSTREAM CANDIDATE` | `HEAD` (`BASE`) and fetched `UPSTREAM` commit | Pending `refs/heads/memoria-upgrade/<BRANCH>` (isolated from `refs/heads/memoria/*`) | JSON with status, commit, `note_data_tree`, `preserved_paths`, `nodes` | `tests/upgrade.rs` |
+| Lifecycle ops | `memoria export REV FMT [OUT] [MAX_SENS]` / `privacy-audit REV` / `redact BASE ID BRANCH` / `dedupe REV` / `contradictions REV` | Pinned Git revision | None (or pending branch for `redact` / file for `export`) | JSON (or `.tar.gz` / Markdown exit bundle) | `tests/lifecycle.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -134,7 +135,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2c0afed19313e9bd08e95320fcb06630f420c2f04781360e1c15446351bdc288`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (9 files), `tests/` (9 files)
+- Repository signal fingerprint: `857e5d195cc5c364604526a1a64728b42f5f9c2b66e312f319bf5a7e919110f2`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (10 files), `tests/` (10 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

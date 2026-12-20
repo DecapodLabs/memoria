@@ -2,6 +2,7 @@
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
     config::{show_config, ConfigOverrides},
+    lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{sync_repo, verify_data_only},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
@@ -158,6 +159,22 @@ fn run() -> Result<Value, String> {
             cutoff.parse().map_err(|_| "invalid cutoff seconds")?,
         ),
         [op, rev] if op == "index" => build_index(rev, DEFAULT_PARTITION_WINDOW_SECS),
+        [op, rev, fmt] if op == "export" => export_rev(rev, fmt, None, None),
+        [op, rev, fmt, out] if op == "export" => export_rev(rev, fmt, Some(out), None),
+        [op, rev, fmt, out, max_sens] if op == "export" => export_rev(
+            rev,
+            fmt,
+            Some(out),
+            Some(max_sens.parse().map_err(|_| "invalid max_sensitivity")?),
+        ),
+        [op, rev] if op == "privacy-audit" => privacy_audit(rev),
+        [op, base, node_id, branch] if op == "redact" => redact_node(
+            base,
+            node_id.parse().map_err(|_| "invalid node_id")?,
+            branch,
+        ),
+        [op, rev] if op == "dedupe" => find_duplicates(rev),
+        [op, rev] if op == "contradictions" => find_contradictions(rev),
         _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }

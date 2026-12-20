@@ -21,7 +21,7 @@ tradeoffs or limitations they create. Link to evidence for each factual claim.
 
 ## Current Facts
 - Runtime/languages: Rust
-- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them incrementally via batched `git cat-file --batch` + `git fast-import` (2 Git subprocesses on the normal capture path, O(delta) postings/edge validation, and O(delta) `verify`) with `note-data/graph`, which holds evidence, time references, label mappings and edges. `src/archive.rs` and `src/codec.rs` provide strictly additive, disposable age-based `.tar.gz` archival, cross-worktree lock coordination (`archive.lock`), and revision-bound partitioned `.json.gz` search acceleration under `<git-common-dir>/memoria/`, keeping all derived artifacts outside canonical `note-data/`. `src/config.rs`, `src/sync.rs`, and `src/pr_publish.rs` provide 5-level tunable configuration, the `note-data/`-only fast-path diff gate (`verify-data`), semantic 3-way graph reconciliation, verified private-remote fast-forward push (`sync`), and protected-branch private PR publication (verifying visibility, zero PII in PR metadata, auto-merge without bypass, and tree-OID incorporation verification across squash/rebase SHA changes) while refusing pushes to public `DecapodLabs/memoria`. `src/upgrade.rs` provides submodule-free template-fork upgrades on the separate `refs/heads/memoria-upgrade/*` namespace, preserving `note-data/` and `memoria.json` byte-for-byte so `memoria sync` never touches upgrade refs.
+- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them incrementally via batched `git cat-file --batch` + `git fast-import` (2 Git subprocesses on the normal capture path, O(delta) postings/edge validation, and O(delta) `verify`) with `note-data/graph`, which holds evidence, time references, label mappings and edges. `src/archive.rs` and `src/codec.rs` provide strictly additive, disposable age-based `.tar.gz` archival, cross-worktree lock coordination (`archive.lock`), and revision-bound partitioned `.json.gz` search acceleration under `<git-common-dir>/memoria/`, keeping all derived artifacts outside canonical `note-data/`. `src/config.rs`, `src/sync.rs`, and `src/pr_publish.rs` provide 5-level tunable configuration, the `note-data/`-only fast-path diff gate (`verify-data`), semantic 3-way graph reconciliation, verified private-remote fast-forward push (`sync`), and protected-branch private PR publication (verifying visibility, zero PII in PR metadata, auto-merge without bypass, and tree-OID incorporation verification across squash/rebase SHA changes) while refusing pushes to public `DecapodLabs/memoria`. `src/upgrade.rs` provides submodule-free template-fork upgrades on the separate `refs/heads/memoria-upgrade/*` namespace, preserving `note-data/` and `memoria.json` byte-for-byte so `memoria sync` never touches upgrade refs. `src/lifecycle.rs` provides portable exit exports (`json`, `markdown`, `.tar.gz` with sensitivity filtering), privacy audits and redaction, duplicate detection, and active contradiction/supersession anomaly detection.
 - Product type: application
 
 ## Architecture Map
@@ -131,7 +131,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (9): `archive`, `codec`, `config`, `lib`, `main`, `pr_publish`, `store`, `sync`, `upgrade`
+- Core modules (10): `archive`, `codec`, `config`, `lib`, `lifecycle`, `main`, `pr_publish`, `store`, `sync`, `upgrade`
 - Plugin/extension modules (0): none detected
 - Build manifests (1): `Cargo.toml`
 <!-- decapod:codebase-contract:end -->
@@ -140,7 +140,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2c0afed19313e9bd08e95320fcb06630f420c2f04781360e1c15446351bdc288`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (9 files), `tests/` (9 files)
+- Repository signal fingerprint: `857e5d195cc5c364604526a1a64728b42f5f9c2b66e312f319bf5a7e919110f2`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (10 files), `tests/` (10 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
