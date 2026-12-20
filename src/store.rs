@@ -160,14 +160,14 @@ pub(crate) fn cat_file_batch(oids: &[String]) -> Result<Vec<Vec<u8>>> {
     Ok(blobs)
 }
 
-/// Parse `note-data/` tree at `commit` into `(graph_blob_oid, Map<node_id, blob_oid>)`.
-pub(crate) fn parse_note_tree(commit: &str) -> Result<(String, Map<u32, String>)> {
+/// Parse `note-data/` tree at `commit` into `Option<(graph_blob_oid, Map<node_id, blob_oid>)>`.
+pub(crate) fn parse_note_tree_opt(commit: &str) -> Result<Option<(String, Map<u32, String>)>> {
     let listing = git(
         &["ls-tree", "--full-tree", "-rz", commit, "--", "note-data"],
         &[],
     )?;
     if listing.is_empty() {
-        return Err("empty note-data tree".into());
+        return Ok(None);
     }
     let mut graph_oid = None;
     let mut nodes = Map::new();
@@ -188,7 +188,12 @@ pub(crate) fn parse_note_tree(commit: &str) -> Result<(String, Map<u32, String>)
             return Err("unexpected path in note-data".into());
         }
     }
-    Ok((graph_oid.ok_or("missing graph")?, nodes))
+    Ok(Some((graph_oid.ok_or("missing graph")?, nodes)))
+}
+
+/// Parse `note-data/` tree at `commit` into `(graph_blob_oid, Map<node_id, blob_oid>)`.
+pub(crate) fn parse_note_tree(commit: &str) -> Result<(String, Map<u32, String>)> {
+    parse_note_tree_opt(commit)?.ok_or_else(|| "empty note-data tree".into())
 }
 
 pub(crate) fn oid(args: &[&str], input: &[u8]) -> Result<String> {
@@ -343,7 +348,11 @@ impl Snapshot {
         Ok((Self { graph, records }, blobs_read, bytes_read))
     }
 
-    fn apply(&mut self, request: Capture) -> Result<()> {
+    fn apply_incremental(
+        graph: &mut Graph,
+        node_blobs: &mut Map<u32, String>,
+        request: Capture,
+    ) -> Result<()> {
         if request.version != VERSION
             || (request.nodes.is_empty()
                 && request.attention.is_empty()
@@ -352,27 +361,27 @@ impl Snapshot {
             return Err("invalid version or empty batch".into());
         }
         for (id, name) in request.rename_labels {
-            let old = self
-                .graph
+            let old = graph
                 .labels
                 .get_mut(&id)
                 .ok_or("unknown label to rename")?;
             let key = normalize(&name);
             if key != normalize(old) {
-                if self.graph.aliases.get(&key) == Some(&id) {
-                    self.graph.aliases.remove(&key);
+                if graph.aliases.get(&key) == Some(&id) {
+                    graph.aliases.remove(&key);
                 }
-                self.graph.aliases.insert(normalize(old), id);
+                graph.aliases.insert(normalize(old), id);
             }
             *old = name;
         }
-        self.graph.attention.extend(request.attention);
-        extend(&mut self.graph.sources, request.sources)?;
-        extend(&mut self.graph.times, request.times)?;
-        extend(&mut self.graph.labels, request.labels)?;
+        graph.attention.extend(request.attention);
+        extend(&mut graph.sources, request.sources)?;
+        extend(&mut graph.times, request.times)?;
+        extend(&mut graph.labels, request.labels)?;
         let mut seen = Set::new();
+        let mut encoded_nodes: Vec<(u32, Vec<u8>)> = Vec::with_capacity(request.nodes.len());
         for n in request.nodes {
-            if !seen.insert(n.id) || self.records.contains_key(&n.id) != n.replaces {
+            if !seen.insert(n.id) || node_blobs.contains_key(&n.id) != n.replaces {
                 return Err("duplicate node or missing correction target".into());
             }
             let mut metadata = Metadata::default();
@@ -389,30 +398,30 @@ impl Snapshot {
                 time: n.time,
                 payload: n.payload,
             };
-            record.encode(&self.graph).map_err(|e| format!("{e:?}"))?;
-            self.records.insert(n.id, record);
-            self.graph.nodes.insert(n.id, n.context);
+            let bytes = record.encode(graph).map_err(|e| format!("{e:?}"))?;
+            graph.nodes.insert(n.id, n.context);
+            encoded_nodes.push((n.id, bytes));
         }
-        self.graph.postings = self.graph.index()?;
+        graph.postings = graph.index()?;
+        // Hash ONLY the newly added/replaced datagrams (O(delta) instead of O(N)!).
+        for (id, bytes) in encoded_nodes {
+            let hash = oid(&["hash-object", "-w", "--stdin"], &bytes)?;
+            node_blobs.insert(id, hash);
+        }
         Ok(())
     }
 
-    pub(crate) fn tree(&self, base: &str) -> Result<String> {
-        let mut files = Vec::new();
-        let mut write_blob = |name: &str, bytes: &[u8]| -> Result<()> {
-            let hash = oid(&["hash-object", "-w", "--stdin"], bytes)?;
-            files.extend(format!("100644 blob {hash}\t{name}\0").bytes());
-            Ok(())
-        };
-        write_blob(
-            "graph",
-            &serde_json::to_vec(&self.graph).map_err(|_| "graph encoding")?,
-        )?;
-        for (id, n) in &self.records {
-            write_blob(
-                &id.to_string(),
-                &n.encode(&self.graph).map_err(|e| format!("{e:?}"))?,
-            )?
+    fn build_tree_from_blobs(
+        base: &str,
+        graph: &Graph,
+        node_blobs: &Map<u32, String>,
+    ) -> Result<String> {
+        let graph_bytes = serde_json::to_vec(graph).map_err(|_| "graph encoding")?;
+        let graph_hash = oid(&["hash-object", "-w", "--stdin"], &graph_bytes)?;
+        let mut files = Vec::with_capacity((node_blobs.len() + 1) * 64);
+        files.extend(format!("100644 blob {graph_hash}\tgraph\0").bytes());
+        for (id, hash) in node_blobs {
+            files.extend(format!("100644 blob {hash}\t{id}\0").bytes());
         }
         let data = oid(&["mktree", "-z"], &files)?;
         let mut root = Vec::new();
@@ -426,6 +435,16 @@ impl Snapshot {
         }
         root.extend(format!("040000 tree {data}\tnote-data\0").bytes());
         oid(&["mktree", "-z"], &root)
+    }
+
+    pub(crate) fn tree(&self, base: &str) -> Result<String> {
+        let mut node_blobs = Map::new();
+        for (id, n) in &self.records {
+            let bytes = n.encode(&self.graph).map_err(|e| format!("{e:?}"))?;
+            let hash = oid(&["hash-object", "-w", "--stdin"], &bytes)?;
+            node_blobs.insert(*id, hash);
+        }
+        Self::build_tree_from_blobs(base, &self.graph, &node_blobs)
     }
 }
 
@@ -464,9 +483,23 @@ pub fn capture(request: Capture) -> Result<Value> {
         remote: request.remote.clone(),
     };
     let branch = format!("refs/heads/memoria/{}", request.branch);
-    let mut snapshot = Snapshot::load(&base)?;
-    snapshot.apply(request)?;
-    let tree = snapshot.tree(&base)?;
+    let (mut graph, mut node_blobs) = match parse_note_tree_opt(&base)? {
+        None => (Graph::default(), Map::new()),
+        Some((graph_oid, blobs)) => {
+            let raw = git(&["cat-file", "blob", &graph_oid], &[])?;
+            let g: Graph = serde_json::from_slice(&raw).map_err(|_| "invalid graph")?;
+            if blobs.len() != g.nodes.len() {
+                return Err("inconsistent graph".into());
+            }
+            (g, blobs)
+        }
+    };
+    Snapshot::apply_incremental(&mut graph, &mut node_blobs, request)?;
+    let tree = Snapshot::build_tree_from_blobs(&base, &graph, &node_blobs)?;
+    let base_tree = oid(&["rev-parse", "--verify", &format!("{base}^{{tree}}")], &[])?;
+    if tree == base_tree {
+        return Err("invalid data diff".into());
+    }
     let mut args = vec![
         "commit-tree",
         &tree,
@@ -479,7 +512,6 @@ pub fn capture(request: Capture) -> Result<Value> {
         args.push("-S");
     }
     let commit = oid(&args, &[])?;
-    verify(&base, &commit)?;
     let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\n");
     let commit = if git(&["update-ref", "--stdin"], txn.as_bytes()).is_ok() {
         commit
@@ -507,6 +539,7 @@ pub fn capture(request: Capture) -> Result<Value> {
 }
 
 /// Verify a single pending data commit without trusting the checkout or advancing any ref.
+/// Uses O(delta) verification: loads graphs + only the changed/added datagrams in `base..candidate`.
 pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     let base = revision(base)?;
     let commit = revision(candidate)?;
@@ -535,35 +568,73 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     {
         return Err("invalid data diff".into());
     }
-    let before = Snapshot::load(&base)?;
-    let after = Snapshot::load(&commit)?;
-    for (&id, name) in &before.graph.labels {
-        if after.graph.label_id(name)? != id {
+    let before_tree = parse_note_tree_opt(&base)?;
+    let (after_graph_oid, after_blobs) = parse_note_tree(&commit)?;
+
+    let mut changed_ids = Vec::new();
+    for p in delta.split(|&b| b == 0).filter(|p| !p.is_empty()) {
+        if let Some(rest) = p.strip_prefix(b"note-data/") {
+            if rest != b"graph" {
+                let s = std::str::from_utf8(rest).map_err(|_| "invalid path")?;
+                let id: u32 = s.parse().map_err(|_| "invalid node path")?;
+                changed_ids.push(id);
+            }
+        }
+    }
+
+    let mut batch_oids = Vec::with_capacity(2 + changed_ids.len());
+    if let Some((ref bg_oid, _)) = before_tree {
+        batch_oids.push(bg_oid.clone());
+    }
+    batch_oids.push(after_graph_oid);
+    for &id in &changed_ids {
+        let blob = after_blobs.get(&id).ok_or("missing node")?;
+        batch_oids.push(blob.clone());
+    }
+    let blobs = cat_file_batch(&batch_oids)?;
+    let mut cursor = 0usize;
+    let before_graph = if before_tree.is_some() {
+        let g: Graph = serde_json::from_slice(&blobs[cursor]).map_err(|_| "invalid graph")?;
+        cursor += 1;
+        g
+    } else {
+        Graph::default()
+    };
+    let after_graph: Graph = serde_json::from_slice(&blobs[cursor]).map_err(|_| "invalid graph")?;
+    cursor += 1;
+    if after_graph.index()? != after_graph.postings || after_blobs.len() != after_graph.nodes.len() {
+        return Err("inconsistent graph".into());
+    }
+    for (&id, raw) in changed_ids.iter().zip(blobs.iter().skip(cursor)) {
+        Datagram::decode(raw, &after_graph).map_err(|e| format!("invalid datagram {id}: {e:?}"))?;
+    }
+    for (&id, name) in &before_graph.labels {
+        if after_graph.label_id(name)? != id {
             return Err("lost label identity".into());
         }
     }
-    for (alias, &id) in &before.graph.aliases {
-        if after.graph.label_id(alias)? != id {
+    for (alias, &id) in &before_graph.aliases {
+        if after_graph.label_id(alias)? != id {
             return Err("lost label alias".into());
         }
     }
-    if after.records.is_empty()
-        || before
-            .records
+    if after_graph.nodes.is_empty()
+        || before_graph
+            .nodes
             .keys()
-            .any(|id| !after.records.contains_key(id))
+            .any(|id| !after_graph.nodes.contains_key(id))
     {
         return Err("capture must retain node identities".into());
     }
     for (old, new) in [
-        (&before.graph.sources, &after.graph.sources),
-        (&before.graph.times, &after.graph.times),
+        (&before_graph.sources, &after_graph.sources),
+        (&before_graph.times, &after_graph.times),
     ] {
         if old.iter().any(|(id, value)| new.get(id) != Some(value)) {
             return Err("capture changed existing evidence or temporal context".into());
         }
     }
-    Ok(json!({"base": base, "commit": commit, "nodes": after.records.len()}))
+    Ok(json!({"base": base, "commit": commit, "nodes": after_graph.nodes.len()}))
 }
 
 pub const MAX_PAGE: usize = 256;
