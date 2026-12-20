@@ -9,6 +9,7 @@ pub mod config;
 pub mod ingest;
 pub mod lifecycle;
 pub mod pr_publish;
+pub mod retrieval;
 pub mod store;
 pub mod sync;
 pub mod upgrade;
