@@ -31,7 +31,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:93fd7863c0885f7a8bce593f8b43964e3f4fc962ad2d1bb95ec1dc1747434c7d"
+reviewed_sources_digest = "sha256:0579ce4ad9e8f6fb09ee0cf1774cb685de4312543973fea6899dc5a5e4cf6c31"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"
@@ -146,3 +146,39 @@ product_type = "application"
 
 [tracker]
 provider = "decapod"
+
+[upgrade]
+preserve_paths = ["memoria.json", "note-data"]
+include_protected_paths = false
+
+[[external_configs]]
+namespace = "memoria"
+path = "config.toml"
+presence = "optional"
+precedence = 10
+protect_on_upgrade = true
+description = "Owner-managed root Memoria settings and retention policy (never distributed with private values)."
+
+[external_configs.fields."retention.default_days"]
+type = "integer"
+min = 0
+max = 36500
+
+[external_configs.fields."retention.mode"]
+type = "string"
+allowed_values = ["keep", "archive", "preview"]
+
+[external_configs.fields."retention.auto_purge"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_fetch"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_merge"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_push"]
+type = "boolean"
+
+[external_configs.fields."sync.remote"]
+type = "string"

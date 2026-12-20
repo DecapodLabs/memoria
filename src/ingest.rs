@@ -4,11 +4,7 @@
 //! — completely outside canonical `note-data/` — preserving Git speed, v2 datagram limits,
 //! and strict separation between untrusted raw intake and verified canonical notes.
 
-use crate::{
-    archive::memoria_derived_dir,
-    codec::sha256_hex,
-    store::words,
-};
+use crate::{archive::memoria_derived_dir, codec::sha256_hex, store::words};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -105,7 +101,12 @@ pub fn validate_safe_url(raw: &str) -> Result<Value> {
 }
 
 /// #9 Universal inbox: stage an untrusted intake item content-addressed by SHA-256 outside `note-data/`.
-pub fn inbox_stage(kind: &str, source_ref: &str, title: Option<&str>, raw_text: &str) -> Result<Value> {
+pub fn inbox_stage(
+    kind: &str,
+    source_ref: &str,
+    title: Option<&str>,
+    raw_text: &str,
+) -> Result<Value> {
     if kind.trim().is_empty() || raw_text.trim().is_empty() {
         return Err("inbox item requires non-empty kind and raw_text".into());
     }

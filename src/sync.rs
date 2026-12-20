@@ -15,8 +15,7 @@ fn non_data_root_entries(commit: &str) -> Result<Vec<Vec<u8>>> {
     Ok(git(&["ls-tree", "--full-tree", "-z", commit], &[])?
         .split(|&b| b == 0)
         .filter(|e| {
-            !e.is_empty()
-                && e.splitn(2, |&b| b == b'\t').nth(1) != Some(b"note-data".as_slice())
+            !e.is_empty() && e.splitn(2, |&b| b == b'\t').nth(1) != Some(b"note-data".as_slice())
         })
         .map(|e| e.to_vec())
         .collect())
@@ -73,7 +72,9 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
         let new_mode = fields[1];
         let status = fields[4];
         if new_mode != "100644" || !matches!(status, "A" | "M") {
-            return Err("only regular file additions/modifications under note-data/ are allowed".into());
+            return Err(
+                "only regular file additions/modifications under note-data/ are allowed".into(),
+            );
         }
         changed_paths += 1;
     }
@@ -152,10 +153,29 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
     let r_snap = Snapshot::load(&right)?;
 
     let mut merged = Graph {
-        sources: merge_dict(&b_snap.graph.sources, &l_snap.graph.sources, &r_snap.graph.sources, "sources")?,
-        times: merge_dict(&b_snap.graph.times, &l_snap.graph.times, &r_snap.graph.times, "times")?,
-        labels: merge_dict(&b_snap.graph.labels, &l_snap.graph.labels, &r_snap.graph.labels, "labels")?,
-        aliases: merge_aliases(&b_snap.graph.aliases, &l_snap.graph.aliases, &r_snap.graph.aliases)?,
+        sources: merge_dict(
+            &b_snap.graph.sources,
+            &l_snap.graph.sources,
+            &r_snap.graph.sources,
+            "sources",
+        )?,
+        times: merge_dict(
+            &b_snap.graph.times,
+            &l_snap.graph.times,
+            &r_snap.graph.times,
+            "times",
+        )?,
+        labels: merge_dict(
+            &b_snap.graph.labels,
+            &l_snap.graph.labels,
+            &r_snap.graph.labels,
+            "labels",
+        )?,
+        aliases: merge_aliases(
+            &b_snap.graph.aliases,
+            &l_snap.graph.aliases,
+            &r_snap.graph.aliases,
+        )?,
         postings: Map::new(),
         nodes: Map::new(),
         attention: l_snap.graph.attention.clone(),
@@ -212,7 +232,9 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
                     records.insert(id, l.clone());
                     merged.nodes.insert(id, l_ctx.unwrap().clone());
                 } else {
-                    return Err(format!("conflict: node {id} added with different content on both sides"));
+                    return Err(format!(
+                        "conflict: node {id} added with different content on both sides"
+                    ));
                 }
             }
             (Some(b), Some(l), Some(r)) => {
@@ -236,8 +258,10 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
                     && l.time == r.time
                     && l_ctx == r_ctx
                 {
-                    let merged_meta = Metadata::merge(b.metadata, l.metadata, r.metadata)
-                        .map_err(|fields| format!("conflict merging metadata on node {id}: {fields:?}"))?;
+                    let merged_meta =
+                        Metadata::merge(b.metadata, l.metadata, r.metadata).map_err(|fields| {
+                            format!("conflict merging metadata on node {id}: {fields:?}")
+                        })?;
                     records.insert(
                         id,
                         Datagram {
@@ -338,7 +362,10 @@ fn reconcile_with_remote(branch: &str, remote: &str) -> Result<bool> {
     // Diverged: semantic 3-way reconcile on top of remote_tip.
     let base = oid(&["merge-base", &head, &remote_tip], &[])?;
     let merged_tree = reconcile_commits(&base, &remote_tip, &head)?;
-    let remote_tree = oid(&["rev-parse", "--verify", &format!("{remote_tip}^{{tree}}")], &[])?;
+    let remote_tree = oid(
+        &["rev-parse", "--verify", &format!("{remote_tip}^{{tree}}")],
+        &[],
+    )?;
     let new_head = if merged_tree == remote_tree {
         remote_tip
     } else {
@@ -431,7 +458,8 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
     if cfg.auto_merge {
         for (pending_ref, pending_sha) in list_pending_branches()? {
             let head = revision("HEAD")?;
-            let Ok(pending_base) = oid(&["rev-parse", "--verify", &format!("{pending_sha}^1")], &[])
+            let Ok(pending_base) =
+                oid(&["rev-parse", "--verify", &format!("{pending_sha}^1")], &[])
             else {
                 conflicts.push(json!({"branch": pending_ref, "error": "missing parent commit"}));
                 continue;
@@ -496,7 +524,12 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
             if push.is_ok() {
                 // Verify remote ref matches local HEAD via `git ls-remote`.
                 let ls = git(
-                    &["ls-remote", "--", &cfg.remote, &format!("refs/heads/{branch}")],
+                    &[
+                        "ls-remote",
+                        "--",
+                        &cfg.remote,
+                        &format!("refs/heads/{branch}"),
+                    ],
                     &[],
                 );
                 if let Ok(bytes) = ls {

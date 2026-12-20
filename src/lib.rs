@@ -6,6 +6,7 @@ pub const PRESENCE_MASK: u16 = 0x3fff;
 pub mod archive;
 pub mod codec;
 pub mod config;
+pub mod decapod_kernel;
 pub mod ingest;
 pub mod lifecycle;
 pub mod mascot;

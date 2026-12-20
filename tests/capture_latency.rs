@@ -157,7 +157,13 @@ fn seed_nodes(p: &Path, count: u32) {
         .to_owned();
 
     let head = git(p, &["rev-parse", "HEAD"]);
-    let mut root = run(p, "git", &["ls-tree", "--full-tree", "-z", &head], &[], true);
+    let mut root = run(
+        p,
+        "git",
+        &["ls-tree", "--full-tree", "-z", &head],
+        &[],
+        true,
+    );
     root.extend(format!("040000 tree {data_tree}\tnote-data\0").bytes());
     let root_tree = String::from_utf8(run(p, "git", &["mktree", "-z"], &root, true))
         .unwrap()

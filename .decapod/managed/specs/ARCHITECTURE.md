@@ -131,7 +131,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (13): `archive`, `codec`, `config`, `ingest`, `lib`, `lifecycle`, `main`, `mascot`, `pr_publish`, `retrieval`, `store`, `sync`, `upgrade`
+- Core modules (14): `archive`, `codec`, `config`, `decapod_kernel`, `ingest`, `lib`, `lifecycle`, `main`, `mascot`, `pr_publish`, `retrieval`, `store`, `sync`, `upgrade`
 - Plugin/extension modules (0): none detected
 - Build manifests (1): `Cargo.toml`
 <!-- decapod:codebase-contract:end -->
@@ -140,7 +140,10 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
+- Repository signal fingerprint: `b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (15 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Decapod v0.196.4 Kernel Contract Integration (#77, #78, #79)
+Memoria consumes Decapod's `#2601` upgrade preservation and `#2602` external TOML configuration contracts via `src/decapod_kernel.rs`. Accepted local policy in `.decapod/config.toml` is resolved before integrating upstream; `note-data/`, root `config.toml`, and legacy `memoria.json` retain exact Git OIDs, modes, and absence across consecutive releases while application files, README, workflows, artwork, and managed specs advance cleanly. External `config.toml` settings carry `authority_boundary = "application_only_no_governance_authority"` and never grant kernel privileges or silently purge notes.

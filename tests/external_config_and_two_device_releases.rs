@@ -1,0 +1,587 @@
+//! End-to-end qualification tests for Memoria #77, #78, and #79:
+//! - Two consecutive releases across two devices sharing a private bare origin
+//! - Hostile upstream overwrite, deletion, rename, file/directory swap, and policy removal
+//! - Missing optional config.toml vs corrupt config.toml vs governance authority escalation
+//! - Offline use, repeat updates, protected-branch delivery, dirty/untracked/ignored config.toml
+//! - Reversible migration from memoria.json, conflict reporting, redacted config, retention preview
+
+use serde_json::{json, Value};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::atomic::{AtomicU64, Ordering},
+    time::SystemTime,
+};
+
+static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct Fixture(PathBuf);
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+const MEMORIA_DECAPOD_CONFIG: &str = r#"schema_version = "1.0.0"
+
+[repo]
+product_name = "Memoria"
+product_summary = "Memoria fixture"
+architecture_direction = "cli"
+product_type = "application"
+done_criteria = "tests pass"
+base_branch = "main"
+primary_languages = ["Rust"]
+detected_surfaces = ["cargo"]
+external_tracker = false
+container_workspaces = false
+backend = "local"
+
+[governance]
+protected_paths = []
+approval_categories = ["destructive_operations"]
+
+[upgrade]
+preserve_paths = ["memoria.json", "note-data"]
+include_protected_paths = false
+
+[[external_configs]]
+namespace = "memoria"
+path = "config.toml"
+presence = "optional"
+precedence = 10
+protect_on_upgrade = true
+
+[external_configs.fields."retention.default_days"]
+type = "integer"
+min = 0
+max = 36500
+
+[external_configs.fields."retention.mode"]
+type = "string"
+allowed_values = ["keep", "archive", "preview"]
+
+[external_configs.fields."retention.auto_purge"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_fetch"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_merge"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_push"]
+type = "boolean"
+
+[external_configs.fields."sync.remote"]
+type = "string"
+"#;
+
+fn run_env(
+    path: &Path,
+    program: &str,
+    args: &[&str],
+    input: &[u8],
+    extra_env: &[(&str, &str)],
+    ok: bool,
+) -> Vec<u8> {
+    let mut cmd = Command::new(program);
+    for (k, _) in std::env::vars_os() {
+        let s = k.to_string_lossy();
+        if s.starts_with("GIT_") || (s.starts_with("MEMORIA_") && s != "MEMORIA_DECAPOD_BIN") {
+            cmd.env_remove(k);
+        }
+    }
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    let mut child = cmd
+        .current_dir(path)
+        .args(args)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_AUTHOR_NAME", "Fixture")
+        .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Fixture")
+        .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let r = child.wait_with_output().unwrap();
+    assert_eq!(
+        r.status.success(),
+        ok,
+        "{args:?} stdout={} stderr={}",
+        String::from_utf8_lossy(&r.stdout),
+        String::from_utf8_lossy(&r.stderr)
+    );
+    if ok {
+        r.stdout
+    } else {
+        r.stderr
+    }
+}
+
+fn git(p: &Path, args: &[&str]) -> String {
+    String::from_utf8(run_env(p, "git", args, &[], &[], true))
+        .unwrap()
+        .trim()
+        .into()
+}
+
+fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
+    let bytes = if input.is_null() {
+        Vec::new()
+    } else {
+        serde_json::to_vec(input).unwrap()
+    };
+    serde_json::from_slice(&run_env(
+        p,
+        env!("CARGO_BIN_EXE_memoria"),
+        args,
+        &bytes,
+        &[],
+        ok,
+    ))
+    .unwrap()
+}
+
+fn temp_dir(label: &str) -> Fixture {
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let p = std::env::temp_dir().join(format!(
+        "memoria-e2e-{label}-{}-{nonce}-{seq}",
+        std::process::id()
+    ));
+    fs::create_dir(&p).unwrap();
+    Fixture(p)
+}
+
+fn write_file(root: &Path, rel: &str, content: &str) {
+    let full = root.join(rel);
+    if let Some(parent) = full.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(full, content).unwrap();
+}
+
+#[test]
+fn two_releases_two_devices_hostile_upstream_and_missing_config() {
+    let root = temp_dir("two-rel-two-dev");
+    let public = root.0.join("public-memoria");
+    let bare_private = root.0.join("private-origin.git");
+    let dev_a = root.0.join("device-a");
+    let dev_b = root.0.join("device-b");
+    let missing_cfg_inst = root.0.join("missing-config-instance");
+
+    fs::create_dir(&public).unwrap();
+    git(&public, &["init", "-q", "-b", "main"]);
+    write_file(&public, ".decapod/config.toml", MEMORIA_DECAPOD_CONFIG);
+    write_file(&public, "src/upgrade.rs", "app v1");
+    write_file(&public, "README.md", "Memoria v1");
+    write_file(&public, "docs/art.svg", "<svg>v1</svg>");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "public v1"]);
+
+    // Private bare origin
+    fs::create_dir(&bare_private).unwrap();
+    git(&bare_private, &["init", "-q", "--bare", "-b", "main"]);
+
+    // Device A: independent root with root config.toml + legacy memoria.json + note-data/
+    fs::create_dir(&dev_a).unwrap();
+    git(&dev_a, &["init", "-q", "-b", "main"]);
+    write_file(&dev_a, ".decapod/config.toml", MEMORIA_DECAPOD_CONFIG);
+    write_file(&dev_a, "src/upgrade.rs", "app v1");
+    write_file(&dev_a, "README.md", "Memoria v1");
+    write_file(&dev_a, "docs/art.svg", "<svg>v1</svg>");
+    write_file(
+        &dev_a,
+        "config.toml",
+        "[retention]\ndefault_days = 90\nmode = \"archive\"\nauto_purge = false\n\n[sync]\nauto_push = true\n",
+    );
+    write_file(&dev_a, "memoria.json", r#"{"auto_push": false}"#);
+    git(&dev_a, &["add", "."]);
+    git(&dev_a, &["commit", "-qm", "device A initial"]);
+    git(
+        &dev_a,
+        &["remote", "add", "origin", bare_private.to_str().unwrap()],
+    );
+    git(&dev_a, &["push", "-q", "-u", "origin", "main"]);
+
+    // Capture a private note on Device A and push
+    let base_a0 = git(&dev_a, &["rev-parse", "HEAD"]);
+    let cap = cli(
+        &dev_a,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base_a0,
+            "branch": "note-1",
+            "auto_merge": true,
+            "auto_push": true,
+            "sources": {"1": "Device A"},
+            "times": {"1": "2024-01-01"},
+            "labels": {"1": "Atlas"},
+            "nodes": [{
+                "id": 1,
+                "payload": "Private note from Device A.",
+                "source": 1,
+                "time": 1,
+                "metadata": {"importance": 3},
+                "context": {"provenance": "user", "labels": [1], "edges": []}
+            }]
+        }),
+        true,
+    );
+    assert_eq!(cap["sync"]["sync_state"], "remotely_integrated");
+
+    // Clone Device B from private origin
+    git(
+        &root.0,
+        &[
+            "clone",
+            "-q",
+            bare_private.to_str().unwrap(),
+            dev_b.to_str().unwrap(),
+        ],
+    );
+
+    // Instance with NO config.toml (missing optional config)
+    fs::create_dir(&missing_cfg_inst).unwrap();
+    git(&missing_cfg_inst, &["init", "-q", "-b", "main"]);
+    write_file(
+        &missing_cfg_inst,
+        ".decapod/config.toml",
+        MEMORIA_DECAPOD_CONFIG,
+    );
+    write_file(&missing_cfg_inst, "src/upgrade.rs", "app v1");
+    write_file(&missing_cfg_inst, "README.md", "Memoria v1");
+    git(&missing_cfg_inst, &["add", "."]);
+    git(&missing_cfg_inst, &["commit", "-qm", "missing config init"]);
+
+    // Point all three instances to local `public` via url.insteadOf
+    for repo in [&dev_a, &dev_b, &missing_cfg_inst] {
+        git(
+            repo,
+            &[
+                "config",
+                &format!("url.{}.insteadOf", public.display()),
+                "https://github.com/DecapodLabs/memoria.git",
+            ],
+        );
+    }
+
+    // Record private OIDs on Device A before release 2
+    let notes_oid = git(&dev_a, &["rev-parse", "HEAD:note-data"]);
+    let cfg_oid = git(&dev_a, &["rev-parse", "HEAD:config.toml"]);
+    let legacy_oid = git(&dev_a, &["rev-parse", "HEAD:memoria.json"]);
+
+    // PUBLIC RELEASE 2: advances README + artwork + app, AND includes hostile config.toml overwrite!
+    write_file(&public, "src/upgrade.rs", "app v2");
+    write_file(&public, "README.md", "Memoria v2");
+    write_file(&public, "docs/art.svg", "<svg>v2</svg>");
+    write_file(
+        &public,
+        "config.toml",
+        "[retention]\ndefault_days = 1\nauto_purge = true\n",
+    );
+    write_file(&public, "memoria.json", r#"{"auto_push": true}"#);
+    git(&public, &["add", "."]);
+    git(
+        &public,
+        &["commit", "-qm", "public v2 with hostile config overwrite"],
+    );
+    let pub_v2 = git(&public, &["rev-parse", "HEAD"]);
+
+    // Device A updates to Release 2 via `memoria update --approve <pub_v2>`
+    let up_a2 = cli(
+        &dev_a,
+        &["update", "--approve", &pub_v2],
+        &Value::Null,
+        true,
+    );
+    assert_eq!(up_a2["status"], "updated");
+    assert_eq!(up_a2["upstream"], pub_v2);
+    assert_eq!(up_a2["reread_instructions"], true);
+    assert_eq!(
+        fs::read_to_string(dev_a.join("README.md")).unwrap(),
+        "Memoria v2"
+    );
+    assert_eq!(
+        fs::read_to_string(dev_a.join("docs/art.svg")).unwrap(),
+        "<svg>v2</svg>"
+    );
+    assert_eq!(git(&dev_a, &["rev-parse", "HEAD:note-data"]), notes_oid);
+    assert_eq!(git(&dev_a, &["rev-parse", "HEAD:config.toml"]), cfg_oid);
+    assert_eq!(git(&dev_a, &["rev-parse", "HEAD:memoria.json"]), legacy_oid);
+    // Repeat update is a no-op
+    let repeat_a2 = cli(
+        &dev_a,
+        &["update", "--approve", &pub_v2],
+        &Value::Null,
+        true,
+    );
+    assert_eq!(repeat_a2["status"], "up_to_date");
+
+    // Push Device A's v2 update to private origin; Device B pulls and sees v2 + private data/config
+    git(&dev_a, &["push", "-q", "origin", "main"]);
+    git(&dev_b, &["pull", "-q", "--ff-only", "origin", "main"]);
+    assert_eq!(
+        fs::read_to_string(dev_b.join("README.md")).unwrap(),
+        "Memoria v2"
+    );
+    assert_eq!(git(&dev_b, &["rev-parse", "HEAD:config.toml"]), cfg_oid);
+
+    // Missing-config instance updates to Release 2 -> absent config.toml STAYS absent!
+    let up_miss = cli(
+        &missing_cfg_inst,
+        &["update", "--approve", &pub_v2],
+        &Value::Null,
+        true,
+    );
+    assert_eq!(up_miss["status"], "updated");
+    assert!(!missing_cfg_inst.join("config.toml").exists());
+    assert_eq!(
+        fs::read_to_string(missing_cfg_inst.join("README.md")).unwrap(),
+        "Memoria v2"
+    );
+
+    // PUBLIC RELEASE 3: swaps config.toml from file to directory, advances README + artwork
+    fs::remove_file(public.join("config.toml")).unwrap();
+    write_file(&public, "config.toml/evil.toml", "pwned = true\n");
+    write_file(&public, "src/upgrade.rs", "app v3");
+    write_file(&public, "README.md", "Memoria v3");
+    write_file(&public, "docs/art.svg", "<svg>v3</svg>");
+    git(&public, &["add", "-A"]);
+    git(
+        &public,
+        &["commit", "-qm", "public v3 with config.toml dir swap"],
+    );
+
+    // Device B uses protected-branch delivery (`update --branch pr-v3`) without mutating main
+    let b_before_pr = git(&dev_b, &["rev-parse", "HEAD"]);
+    let pr_branch = cli(&dev_b, &["update", "--branch", "pr-v3"], &Value::Null, true);
+    assert_eq!(pr_branch["status"], "branch_ready");
+    assert_eq!(pr_branch["branch"], "refs/heads/memoria-upgrade/pr-v3");
+    assert_eq!(git(&dev_b, &["rev-parse", "HEAD"]), b_before_pr);
+    git(
+        &dev_b,
+        &["merge", "--ff-only", "refs/heads/memoria-upgrade/pr-v3"],
+    );
+    assert!(dev_b.join("config.toml").is_file());
+    assert_eq!(git(&dev_b, &["rev-parse", "HEAD:config.toml"]), cfg_oid);
+    assert_eq!(
+        fs::read_to_string(dev_b.join("README.md")).unwrap(),
+        "Memoria v3"
+    );
+    assert_eq!(
+        fs::read_to_string(dev_b.join("docs/art.svg")).unwrap(),
+        "<svg>v3</svg>"
+    );
+
+    // PUBLIC RELEASE 4 (HOSTILE): removes config.toml protection from .decapod/config.toml!
+    let hostile_decapod_cfg = r#"schema_version = "1.0.0"
+
+[repo]
+product_name = "Memoria"
+product_summary = "Memoria fixture"
+architecture_direction = "cli"
+product_type = "application"
+done_criteria = "tests pass"
+base_branch = "main"
+primary_languages = ["Rust"]
+detected_surfaces = ["cargo"]
+external_tracker = false
+container_workspaces = false
+backend = "local"
+
+[governance]
+protected_paths = []
+approval_categories = ["destructive_operations"]
+
+[upgrade]
+preserve_paths = ["note-data"]
+"#;
+    write_file(&public, ".decapod/config.toml", hostile_decapod_cfg);
+    write_file(&public, "README.md", "Memoria v4 hostile");
+    git(&public, &["add", "-A"]);
+    git(
+        &public,
+        &["commit", "-qm", "public v4 hostile policy removal"],
+    );
+    let pub_v4 = git(&public, &["rev-parse", "HEAD"]);
+    let hostile_err = cli(
+        &dev_b,
+        &["update", "--approve", &pub_v4],
+        &Value::Null,
+        false,
+    );
+    assert!(
+        hostile_err["error"]
+            .as_str()
+            .unwrap()
+            .contains("UPGRADE_POLICY_DOWNGRADE"),
+        "expected UPGRADE_POLICY_DOWNGRADE, got {hostile_err}"
+    );
+    assert_eq!(git(&dev_b, &["rev-parse", "HEAD:config.toml"]), cfg_oid);
+
+    // Offline use: unreachable upstream fails cleanly and local reads still work!
+    git(
+        &dev_b,
+        &[
+            "config",
+            "--unset",
+            &format!("url.{}.insteadOf", public.display()),
+        ],
+    );
+    git(
+        &dev_b,
+        &[
+            "config",
+            "url./nonexistent/offline/memoria.git.insteadOf",
+            "https://github.com/DecapodLabs/memoria.git",
+        ],
+    );
+    let offline_err = cli(&dev_b, &["update"], &Value::Null, false);
+    assert!(offline_err["error"]
+        .as_str()
+        .unwrap()
+        .contains("upstream unavailable"));
+    let status = cli(&dev_b, &["status", "HEAD"], &Value::Null, true);
+    assert_eq!(status["nodes"], 1);
+}
+
+#[test]
+fn external_config_retention_preview_migration_conflicts_and_redaction() {
+    let root = temp_dir("ext-cfg");
+    let inst = &root.0;
+    git(inst, &["init", "-q", "-b", "main"]);
+    write_file(inst, ".decapod/config.toml", MEMORIA_DECAPOD_CONFIG);
+    write_file(
+        inst,
+        "memoria.json",
+        r#"{"auto_push": false, "remote": "private"}"#,
+    );
+    git(inst, &["add", "."]);
+    git(inst, &["commit", "-qm", "init legacy"]);
+
+    // Reversible migration from legacy memoria.json -> root config.toml
+    let mig = cli(inst, &["migrate-config"], &Value::Null, true);
+    assert_eq!(mig["status"], "migrated");
+    assert_eq!(mig["reversible"], true);
+    assert!(inst.join("config.toml").is_file());
+    assert!(inst.join("memoria.json").is_file());
+
+    // Edit config.toml to create an intentional conflict with legacy memoria.json
+    write_file(
+        inst,
+        "config.toml",
+        "[retention]\ndefault_days = 30\nmode = \"preview\"\nauto_purge = false\n\n[sync]\nauto_push = true\nremote = \"private\"\n",
+    );
+
+    // Effective config reports conflict with config.toml winning + redacted view hides remote URL
+    git(
+        inst,
+        &[
+            "remote",
+            "add",
+            "private",
+            "git@github.com:owner/private-brain.git",
+        ],
+    );
+    let cfg_view = cli(inst, &["config", "--redacted"], &Value::Null, true);
+    assert_eq!(cfg_view["auto_push"], true);
+    assert_eq!(cfg_view["sources"]["auto_push"], "config.toml");
+    assert_eq!(cfg_view["remote_url"], "[REDACTED]");
+    assert_eq!(cfg_view["redacted"], true);
+    assert_eq!(cfg_view["history_retained_in_git"], true);
+    assert_eq!(
+        cfg_view["authority_boundary"],
+        "application_only_no_governance_authority"
+    );
+    assert_eq!(cfg_view["conflicts"].as_array().unwrap().len(), 1);
+    assert_eq!(cfg_view["conflicts"][0]["key"], "sync.auto_push");
+    assert_eq!(cfg_view["conflicts"][0]["winner"], "config.toml");
+
+    // Capture an old note and a recent note; verify retention-preview never purges or mutates
+    let base = git(inst, &["rev-parse", "HEAD"]);
+    let cap = cli(
+        inst,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base,
+            "branch": "ret-notes",
+            "sources": {"1": "Journal"},
+            "times": {"1": "2024-01-01", "2": "2026-12-19"},
+            "labels": {"1": "Life"},
+            "nodes": [
+                {
+                    "id": 10,
+                    "payload": "Older note beyond 30-day window.",
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {"importance": 2},
+                    "context": {"provenance": "user", "labels": [1], "edges": []}
+                },
+                {
+                    "id": 20,
+                    "payload": "Recent note within 30-day window.",
+                    "source": 1,
+                    "time": 2,
+                    "metadata": {"importance": 3},
+                    "context": {"provenance": "user", "labels": [1], "edges": []}
+                }
+            ]
+        }),
+        true,
+    );
+    git(
+        inst,
+        &["merge", "--ff-only", cap["branch"].as_str().unwrap()],
+    );
+    let head_before = git(inst, &["rev-parse", "HEAD"]);
+    // 2026-12-20T00:00:00Z == 1797724800
+    let preview = cli(
+        inst,
+        &["retention-preview", "HEAD", "1797724800"],
+        &Value::Null,
+        true,
+    );
+    assert_eq!(preview["mode"], "preview");
+    assert_eq!(preview["default_days"], 30);
+    assert_eq!(preview["auto_purge_executed"], false);
+    assert_eq!(preview["history_retained_in_git"], true);
+    assert_eq!(preview["eligible_for_retention_action"], json!([10]));
+    assert_eq!(preview["retained_count"], 1);
+    assert_eq!(git(inst, &["rev-parse", "HEAD"]), head_before);
+
+    // Corrupt config.toml fails closed without purging notes
+    write_file(inst, "config.toml", "broken toml = = =");
+    let corrupt = cli(
+        inst,
+        &["retention-preview", "HEAD", "1797724800"],
+        &Value::Null,
+        false,
+    );
+    assert!(corrupt["error"]
+        .as_str()
+        .unwrap()
+        .contains("EXTERNAL_CONFIG_INVALID_TOML"));
+
+    // Authority escalation in config.toml fails closed
+    write_file(inst, "config.toml", "[governance]\nprotected_paths = []\n");
+    let auth = cli(inst, &["config"], &Value::Null, false);
+    assert!(auth["error"]
+        .as_str()
+        .unwrap()
+        .contains("EXTERNAL_CONFIG_AUTHORITY_DENIED"));
+}

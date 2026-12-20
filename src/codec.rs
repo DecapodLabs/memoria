@@ -158,9 +158,7 @@ fn deflate_fixed(data: &[u8]) -> Vec<u8> {
     let mut head = vec![u32::MAX; 1 << 15];
     let mut prev = vec![u32::MAX; data.len().min(1 << 15)];
     let hash3 = |i: usize| -> usize {
-        let v = (u32::from(data[i]) << 10)
-            ^ (u32::from(data[i + 1]) << 5)
-            ^ u32::from(data[i + 2]);
+        let v = (u32::from(data[i]) << 10) ^ (u32::from(data[i + 1]) << 5) ^ u32::from(data[i + 2]);
         (v as usize) & ((1 << 15) - 1)
     };
 
@@ -561,7 +559,13 @@ pub fn tar_extract(tar: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
         let computed: u32 = hdr
             .iter()
             .enumerate()
-            .map(|(i, &b)| if (148..156).contains(&i) { 32 } else { u32::from(b) })
+            .map(|(i, &b)| {
+                if (148..156).contains(&i) {
+                    32
+                } else {
+                    u32::from(b)
+                }
+            })
             .sum();
         if computed != expected {
             return Err("tar header checksum mismatch".into());

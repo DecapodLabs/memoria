@@ -24,7 +24,7 @@ fn run(path: &Path, program: &str, args: &[&str], input: &[u8], ok: bool) -> Vec
     let mut cmd = Command::new(program);
     for (k, _) in std::env::vars_os() {
         let s = k.to_string_lossy();
-        if s.starts_with("GIT_") || s.starts_with("MEMORIA_") {
+        if s.starts_with("GIT_") || (s.starts_with("MEMORIA_") && s != "MEMORIA_DECAPOD_BIN") {
             cmd.env_remove(k);
         }
     }
@@ -74,6 +74,37 @@ fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
     serde_json::from_slice(&run(p, env!("CARGO_BIN_EXE_memoria"), args, &bytes, ok)).unwrap()
 }
 
+const DECAPOD_POLICY_TOML: &str = r#"schema_version = "1.0.0"
+
+[repo]
+product_name = "Memoria"
+product_summary = "Fixture"
+architecture_direction = "cli"
+product_type = "application"
+done_criteria = "tests pass"
+base_branch = "main"
+primary_languages = ["Rust"]
+detected_surfaces = ["cargo"]
+external_tracker = false
+container_workspaces = false
+backend = "local"
+
+[governance]
+protected_paths = []
+approval_categories = ["destructive_operations"]
+
+[upgrade]
+preserve_paths = ["memoria.json", "note-data"]
+include_protected_paths = false
+
+[[external_configs]]
+namespace = "memoria"
+path = "config.toml"
+presence = "optional"
+precedence = 10
+protect_on_upgrade = true
+"#;
+
 fn temp_repo(label: &str) -> Fixture {
     let nonce = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -87,6 +118,7 @@ fn temp_repo(label: &str) -> Fixture {
     fs::create_dir(&p).unwrap();
     let fixture = Fixture(p.clone());
     git(&p, &["init", "-q", "-b", "main"]);
+    write_file(&p, ".decapod/config.toml", DECAPOD_POLICY_TOML);
     fixture
 }
 
@@ -138,7 +170,10 @@ fn upgrade_unrelated_template_fork_preserves_note_data_and_settings() {
         }),
         true,
     );
-    git(&fork.0, &["merge", "--ff-only", cap["branch"].as_str().unwrap()]);
+    git(
+        &fork.0,
+        &["merge", "--ff-only", cap["branch"].as_str().unwrap()],
+    );
     let fork_head = git(&fork.0, &["rev-parse", "HEAD"]);
     let orig_note_tree = git(&fork.0, &["rev-parse", "HEAD:note-data"]);
 
@@ -146,7 +181,11 @@ fn upgrade_unrelated_template_fork_preserves_note_data_and_settings() {
     write_file(&upstream.0, "AGENTS.md", "v2 agents");
     write_file(&upstream.0, ".decapod/managed/specs/INTENT.md", "v2 intent");
     write_file(&upstream.0, "src/new-feature.txt", "added in v2");
-    write_file(&upstream.0, "note-data/stray", "must never overwrite user data");
+    write_file(
+        &upstream.0,
+        "note-data/stray",
+        "must never overwrite user data",
+    );
     write_file(&upstream.0, "memoria.json", r#"{"auto_push": true}"#);
     fs::remove_file(upstream.0.join("src/obsolete.txt")).unwrap();
     git(&upstream.0, &["add", "-A"]);
@@ -179,7 +218,10 @@ fn upgrade_unrelated_template_fork_preserves_note_data_and_settings() {
         .unwrap()
         .iter()
         .any(|v| v == "AGENTS.md"));
-    assert_eq!(git(&fork.0, &["for-each-ref", "refs/heads/memoria-upgrade/"]), "");
+    assert_eq!(
+        git(&fork.0, &["for-each-ref", "refs/heads/memoria-upgrade/"]),
+        ""
+    );
 
     // Upgrade writes to refs/heads/memoria-upgrade/sync-v2 without mutating HEAD.
     let res = cli(
@@ -196,7 +238,12 @@ fn upgrade_unrelated_template_fork_preserves_note_data_and_settings() {
 
     // Idempotent retry returns identical commit.
     assert_eq!(
-        cli(&fork.0, &["upgrade", "HEAD", "FETCH_HEAD", "sync-v2"], &Value::Null, true),
+        cli(
+            &fork.0,
+            &["upgrade", "HEAD", "FETCH_HEAD", "sync-v2"],
+            &Value::Null,
+            true
+        ),
         res
     );
 
@@ -211,13 +258,27 @@ fn upgrade_unrelated_template_fork_preserves_note_data_and_settings() {
     // verify-upgrade succeeds, fast-forward merge applies cleanly, rollback restores pre-upgrade state.
     cli(
         &fork.0,
-        &["verify-upgrade", "HEAD", "FETCH_HEAD", "refs/heads/memoria-upgrade/sync-v2"],
+        &[
+            "verify-upgrade",
+            "HEAD",
+            "FETCH_HEAD",
+            "refs/heads/memoria-upgrade/sync-v2",
+        ],
         &Value::Null,
         true,
     );
-    git(&fork.0, &["merge", "--ff-only", "refs/heads/memoria-upgrade/sync-v2"]);
-    assert_eq!(git(&fork.0, &["rev-parse", "HEAD:note-data"]), orig_note_tree);
-    assert_eq!(fs::read_to_string(fork.0.join("AGENTS.md")).unwrap(), "v2 agents");
+    git(
+        &fork.0,
+        &["merge", "--ff-only", "refs/heads/memoria-upgrade/sync-v2"],
+    );
+    assert_eq!(
+        git(&fork.0, &["rev-parse", "HEAD:note-data"]),
+        orig_note_tree
+    );
+    assert_eq!(
+        fs::read_to_string(fork.0.join("AGENTS.md")).unwrap(),
+        "v2 agents"
+    );
     assert_eq!(
         fs::read_to_string(fork.0.join("memoria.json")).unwrap(),
         r#"{"auto_push": false}"#
@@ -236,9 +297,17 @@ fn upgrade_unrelated_template_fork_preserves_note_data_and_settings() {
 
     // Rollback to pre-upgrade commit preserves note-data intact.
     git(&fork.0, &["reset", "--hard", &fork_head]);
-    assert_eq!(git(&fork.0, &["rev-parse", "HEAD:note-data"]), orig_note_tree);
     assert_eq!(
-        cli(&fork.0, &["lookup", "HEAD", "Atlas", "0"], &Value::Null, true)["nodes"]
+        git(&fork.0, &["rev-parse", "HEAD:note-data"]),
+        orig_note_tree
+    );
+    assert_eq!(
+        cli(
+            &fork.0,
+            &["lookup", "HEAD", "Atlas", "0"],
+            &Value::Null,
+            true
+        )["nodes"]
             .as_array()
             .unwrap()
             .len(),
@@ -264,9 +333,14 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
 
     fs::create_dir(&dev_a).unwrap();
     git(&dev_a, &["init", "-q", "-b", "main"]);
+    write_file(&dev_a, ".decapod/config.toml", DECAPOD_POLICY_TOML);
     write_file(&dev_a, "AGENTS.md", "v1 agents");
     write_file(&dev_a, ".decapod/managed/specs/INTENT.md", "v1 intent");
-    write_file(&dev_a, "memoria.json", r#"{"auto_fetch": true, "auto_merge": true, "auto_push": true}"#);
+    write_file(
+        &dev_a,
+        "memoria.json",
+        r#"{"auto_fetch": true, "auto_merge": true, "auto_push": true}"#,
+    );
     git(&dev_a, &["add", "."]);
     git(&dev_a, &["commit", "-qm", "initial private instance"]);
     git(&dev_a, &["remote", "add", "origin", bare.to_str().unwrap()]);
@@ -300,7 +374,15 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
     cli(&dev_a, &["index", "HEAD"], &Value::Null, true);
 
     // Clone Device B.
-    git(&root.0, &["clone", "-q", bare.to_str().unwrap(), dev_b.to_str().unwrap()]);
+    git(
+        &root.0,
+        &[
+            "clone",
+            "-q",
+            bare.to_str().unwrap(),
+            dev_b.to_str().unwrap(),
+        ],
+    );
 
     // Advance upstream to v2.
     write_file(&upstream.0, "AGENTS.md", "v2 agents");
@@ -332,9 +414,20 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
     );
     git(
         &dev_a,
-        &["fetch", "--no-tags", "--depth=1", upstream.0.to_str().unwrap(), "main"],
+        &[
+            "fetch",
+            "--no-tags",
+            "--depth=1",
+            upstream.0.to_str().unwrap(),
+            "main",
+        ],
     );
-    let up_pending = cli(&dev_a, &["upgrade", "HEAD", "FETCH_HEAD", "v2"], &Value::Null, true);
+    let up_pending = cli(
+        &dev_a,
+        &["upgrade", "HEAD", "FETCH_HEAD", "v2"],
+        &Value::Null,
+        true,
+    );
     assert_eq!(up_pending["branch"], "refs/heads/memoria-upgrade/v2");
 
     // Meanwhile Device B captures & pushes a concurrent note (id 3) to origin/main.
@@ -391,7 +484,10 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
     );
     assert_eq!(up_fresh["status"], "pending");
     assert_eq!(up_fresh["nodes"], 3);
-    git(&dev_a, &["merge", "--ff-only", "refs/heads/memoria-upgrade/v2-fresh"]);
+    git(
+        &dev_a,
+        &["merge", "--ff-only", "refs/heads/memoria-upgrade/v2-fresh"],
+    );
     git(&dev_a, &["push", "-q", "origin", "main"]);
     // Refresh stale index cleanly after upgrade.
     let idx = cli(&dev_a, &["index", "HEAD"], &Value::Null, true);
@@ -423,8 +519,19 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
     assert_eq!(post_cap["sync"]["nodes"], 4);
 
     // Clean fresh clone (Device C) recalls all 4 notes and has v2 AGENTS.md + preserved memoria.json.
-    git(&root.0, &["clone", "-q", bare.to_str().unwrap(), dev_c.to_str().unwrap()]);
-    assert_eq!(fs::read_to_string(dev_c.join("AGENTS.md")).unwrap(), "v2 agents");
+    git(
+        &root.0,
+        &[
+            "clone",
+            "-q",
+            bare.to_str().unwrap(),
+            dev_c.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(
+        fs::read_to_string(dev_c.join("AGENTS.md")).unwrap(),
+        "v2 agents"
+    );
     assert!(fs::read_to_string(dev_c.join("memoria.json"))
         .unwrap()
         .contains("auto_push"));
@@ -447,7 +554,13 @@ fn upgrade_rejects_submodules_and_tampered_candidates() {
     git(&fork.0, &["commit", "-qm", "fork"]);
     git(
         &fork.0,
-        &["fetch", "--no-tags", "--depth=1", upstream.0.to_str().unwrap(), "main"],
+        &[
+            "fetch",
+            "--no-tags",
+            "--depth=1",
+            upstream.0.to_str().unwrap(),
+            "main",
+        ],
     );
 
     let err = cli(
@@ -482,8 +595,14 @@ fn update_refreshes_only_the_application_and_is_repeatable() {
         git(repo, &["commit", "-qm", "initial"]);
     }
     let p = &private.0;
-    git(p, &["config", &format!("url.{}.insteadOf", public.0.display()),
-             "https://github.com/DecapodLabs/memoria.git"]);
+    git(
+        p,
+        &[
+            "config",
+            &format!("url.{}.insteadOf", public.0.display()),
+            "https://github.com/DecapodLabs/memoria.git",
+        ],
+    );
     let base = git(p, &["rev-parse", "HEAD"]);
     let cap = cli(
         p,
@@ -515,7 +634,10 @@ fn update_refreshes_only_the_application_and_is_repeatable() {
     write_file(p, "README.md", "old");
     // Unapproved update fails closed without mutating checkout.
     let unapproved = cli(p, &["update"], &Value::Null, false);
-    assert!(unapproved["error"].as_str().unwrap().contains("approval_required"));
+    assert!(unapproved["error"]
+        .as_str()
+        .unwrap()
+        .contains("approval_required"));
     assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "old");
     // Read-only update-check reports available commit without mutating checkout.
     let chk = cli(p, &["update-check"], &Value::Null, true);
@@ -532,8 +654,14 @@ fn update_refreshes_only_the_application_and_is_repeatable() {
     assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "new");
     assert!(!p.join("obsolete").exists());
     let head = git(p, &["rev-parse", "HEAD"]);
-    assert_eq!(cli(p, &["update-check"], &Value::Null, true)["status"], "up_to_date");
-    assert_eq!(cli(p, &["update", "--approve", &source], &Value::Null, true)["status"], "up_to_date");
+    assert_eq!(
+        cli(p, &["update-check"], &Value::Null, true)["status"],
+        "up_to_date"
+    );
+    assert_eq!(
+        cli(p, &["update", "--approve", &source], &Value::Null, true)["status"],
+        "up_to_date"
+    );
     assert_eq!(git(p, &["rev-parse", "HEAD"]), head);
 }
 
@@ -553,14 +681,30 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
     run(
         &root.0,
         "ssh-keygen",
-        &["-q", "-t", "ed25519", "-N", "", "-f", trusted_key.to_str().unwrap()],
+        &[
+            "-q",
+            "-t",
+            "ed25519",
+            "-N",
+            "",
+            "-f",
+            trusted_key.to_str().unwrap(),
+        ],
         &[],
         true,
     );
     run(
         &root.0,
         "ssh-keygen",
-        &["-q", "-t", "ed25519", "-N", "", "-f", unknown_key.to_str().unwrap()],
+        &[
+            "-q",
+            "-t",
+            "ed25519",
+            "-N",
+            "",
+            "-f",
+            unknown_key.to_str().unwrap(),
+        ],
         &[],
         true,
     );
@@ -582,11 +726,20 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
     // Seed private Device A with note-data/, memoria.json, and owner config.toml.
     fs::create_dir(&dev_a).unwrap();
     git(&dev_a, &["init", "-q", "-b", "main"]);
+    write_file(&dev_a, ".decapod/config.toml", DECAPOD_POLICY_TOML);
     write_file(&dev_a, "src/upgrade.rs", "app v1");
     write_file(&dev_a, "README.md", "app readme v1");
     write_file(&dev_a, "AGENTS.md", "agents v1");
-    write_file(&dev_a, "memoria.json", r#"{"auto_fetch": false, "auto_merge": true, "auto_push": false}"#);
-    write_file(&dev_a, "config.toml", "retention_days = 365\nowner_mode = \"private\"\n");
+    write_file(
+        &dev_a,
+        "memoria.json",
+        r#"{"auto_fetch": false, "auto_merge": true, "auto_push": false}"#,
+    );
+    write_file(
+        &dev_a,
+        "config.toml",
+        "retention_days = 365\nowner_mode = \"private\"\n",
+    );
     git(&dev_a, &["add", "."]);
     git(&dev_a, &["commit", "-qm", "private instance init"]);
     git(&dev_a, &["remote", "add", "origin", bare.to_str().unwrap()]);
@@ -611,11 +764,22 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
         }),
         true,
     );
-    git(&dev_a, &["merge", "--ff-only", cap["branch"].as_str().unwrap()]);
+    git(
+        &dev_a,
+        &["merge", "--ff-only", cap["branch"].as_str().unwrap()],
+    );
     git(&dev_a, &["push", "-q", "-u", "origin", "main"]);
 
     // Clone Device B.
-    git(&root.0, &["clone", "-q", bare.to_str().unwrap(), dev_b.to_str().unwrap()]);
+    git(
+        &root.0,
+        &[
+            "clone",
+            "-q",
+            bare.to_str().unwrap(),
+            dev_b.to_str().unwrap(),
+        ],
+    );
 
     // 1. Offline update-check returns status=offline and never blocks local reads!
     git(
@@ -629,7 +793,12 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
     let offline = cli(&dev_a, &["update-check"], &Value::Null, true);
     assert_eq!(offline["status"], "offline");
     assert_eq!(offline["local_reads_blocked"], false);
-    let local_read = cli(&dev_a, &["lookup", "HEAD", "Personal", "0"], &Value::Null, true);
+    let local_read = cli(
+        &dev_a,
+        &["lookup", "HEAD", "Personal", "0"],
+        &Value::Null,
+        true,
+    );
     assert_eq!(local_read["nodes"].as_array().unwrap().len(), 1);
 
     // Point Device A and Device B at our local upstream fixture.
@@ -656,7 +825,11 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
     // 2. Upstream v2 signed by TRUSTED key; also tries to overwrite config.toml (must be ignored/preserved!).
     write_file(&upstream.0, "README.md", "app readme v2");
     write_file(&upstream.0, "AGENTS.md", "agents v2");
-    write_file(&upstream.0, "config.toml", "upstream_attempted_overwrite = true\n");
+    write_file(
+        &upstream.0,
+        "config.toml",
+        "upstream_attempted_overwrite = true\n",
+    );
     git(&upstream.0, &["add", "."]);
     git(
         &upstream.0,
@@ -693,14 +866,22 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
     let up_v2 = cli(&dev_a, &["update"], &Value::Null, true);
     assert_eq!(up_v2["status"], "updated");
     assert_eq!(up_v2["authorization"], "signed_release_policy");
-    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v2");
-    assert_eq!(fs::read_to_string(dev_a.join("AGENTS.md")).unwrap(), "agents v2");
+    assert_eq!(
+        fs::read_to_string(dev_a.join("README.md")).unwrap(),
+        "app readme v2"
+    );
+    assert_eq!(
+        fs::read_to_string(dev_a.join("AGENTS.md")).unwrap(),
+        "agents v2"
+    );
     // Owner config.toml, memoria.json, and note-data/ preserved byte-for-byte!
     assert_eq!(
         fs::read_to_string(dev_a.join("config.toml")).unwrap(),
         "retention_days = 365\nowner_mode = \"private\"\n"
     );
-    assert!(fs::read_to_string(dev_a.join("memoria.json")).unwrap().contains("auto_merge"));
+    assert!(fs::read_to_string(dev_a.join("memoria.json"))
+        .unwrap()
+        .contains("auto_merge"));
 
     // 3. Upstream v3 signed by UNKNOWN key -> MUST BE REJECTED; checkout & notes unchanged!
     write_file(&upstream.0, "README.md", "app readme v3 untrusted");
@@ -729,7 +910,10 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
         "unknown signer must be rejected: {bad_res}"
     );
     assert_eq!(git(&dev_a, &["rev-parse", "HEAD"]), head_before_bad);
-    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v2");
+    assert_eq!(
+        fs::read_to_string(dev_a.join("README.md")).unwrap(),
+        "app readme v2"
+    );
 
     // 4. Upstream v4 signed by TRUSTED key -> consecutive upgrade v2 -> v4 SUCCEEDS!
     //    Also test moved-ref rejection when --approve points to stale v3_bad.
@@ -750,7 +934,12 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
         ],
     );
     let _v4 = git(&upstream.0, &["rev-parse", "HEAD"]);
-    let moved_err = cli(&dev_a, &["update", "--approve", &v3_bad], &Value::Null, false);
+    let moved_err = cli(
+        &dev_a,
+        &["update", "--approve", &v3_bad],
+        &Value::Null,
+        false,
+    );
     assert!(
         moved_err["error"]
             .as_str()
@@ -760,7 +949,10 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
     );
     let up_v4 = cli(&dev_a, &["update"], &Value::Null, true);
     assert_eq!(up_v4["status"], "updated");
-    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v4 trusted");
+    assert_eq!(
+        fs::read_to_string(dev_a.join("README.md")).unwrap(),
+        "app readme v4 trusted"
+    );
 
     // 5. Replay / Rollback of older trusted release v2 -> REJECTED without --allow-rollback!
     git(&upstream.0, &["reset", "--hard", &v2]);
@@ -772,7 +964,10 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
             .contains("rollback_requires_explicit_intent"),
         "replay of older release must be rejected without explicit rollback intent: {replay_err}"
     );
-    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v4 trusted");
+    assert_eq!(
+        fs::read_to_string(dev_a.join("README.md")).unwrap(),
+        "app readme v4 trusted"
+    );
 
     // Explicit owner rollback (--approve v2 --allow-rollback) SUCCEEDS!
     let rb = cli(
@@ -783,7 +978,10 @@ fn issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualific
     );
     assert_eq!(rb["status"], "updated");
     assert_eq!(rb["rollback_applied"], true);
-    assert_eq!(fs::read_to_string(dev_a.join("README.md")).unwrap(), "app readme v2");
+    assert_eq!(
+        fs::read_to_string(dev_a.join("README.md")).unwrap(),
+        "app readme v2"
+    );
 
     // 6. Second device (Device B) approves v2 explicitly -> matching app trees & intact private notes + config.toml!
     let dev_b_up = cli(&dev_b, &["update", "--approve", &v2], &Value::Null, true);

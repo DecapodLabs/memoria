@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
-    config::{show_config, ConfigOverrides},
+    config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
@@ -114,6 +114,14 @@ fn run() -> Result<Value, String> {
         [op, flag] if op == "update" && flag == "--allow-rollback" => {
             memoria::upgrade::update_with_options(None, true)
         }
+        [op, flag, slug] if op == "update" && flag == "--branch" => {
+            memoria::upgrade::update_to_branch(slug, None)
+        }
+        [op, flag1, slug, flag2, commit]
+            if op == "update" && flag1 == "--branch" && flag2 == "--approve" =>
+        {
+            memoria::upgrade::update_to_branch(slug, Some(commit))
+        }
         [op] if op == "discover" => Ok(discover()),
         [op, rev] if op == "status" => status(rev),
         [op] if op == "capture" => capture(input()?),
@@ -153,6 +161,13 @@ fn run() -> Result<Value, String> {
             verify_upgrade(base, upstream, candidate)
         }
         [op] if op == "config" => show_config(),
+        [op, flag] if op == "config" && flag == "--redacted" => show_config_view(true),
+        [op] if op == "migrate-config" => migrate_config(),
+        [op, rev] if op == "retention-preview" => retention_preview(rev, None),
+        [op, rev, now] if op == "retention-preview" => retention_preview(
+            rev,
+            Some(now.parse().map_err(|_| "invalid unix timestamp")?),
+        ),
         [op] if op == "sync" => {
             let mut bytes = Vec::new();
             std::io::stdin()

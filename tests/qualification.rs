@@ -201,7 +201,10 @@ fn portable_governance_and_spec_isolation() {
         true,
     );
     let commit = cap["commit"].as_str().unwrap();
-    let specs_tree_after = git(p, &["rev-parse", &format!("{commit}:.decapod/managed/specs")]);
+    let specs_tree_after = git(
+        p,
+        &["rev-parse", &format!("{commit}:.decapod/managed/specs")],
+    );
     assert_eq!(specs_tree_before, specs_tree_after);
 
     // Data-only gate accepts the clean note-only commit.
@@ -323,7 +326,9 @@ fn two_harness_agent_first_onboarding_authority_and_lossless_custody() {
     let sync_a = cli(
         &agent_a.0,
         &["sync"],
-        Some(json!({"auto_fetch": true, "auto_merge": true, "auto_push": true, "remote": "origin"})),
+        Some(
+            json!({"auto_fetch": true, "auto_merge": true, "auto_push": true, "remote": "origin"}),
+        ),
         true,
     );
     assert_eq!(sync_a["sync_state"], "remotely_integrated");
@@ -353,7 +358,9 @@ fn two_harness_agent_first_onboarding_authority_and_lossless_custody() {
     let sync_b = cli(
         &agent_b.0,
         &["sync"],
-        Some(json!({"auto_fetch": true, "auto_merge": true, "auto_push": true, "remote": "origin"})),
+        Some(
+            json!({"auto_fetch": true, "auto_merge": true, "auto_push": true, "remote": "origin"}),
+        ),
         true,
     );
     assert_eq!(sync_b["sync_state"], "remotely_integrated");

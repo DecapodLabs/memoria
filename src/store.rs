@@ -348,10 +348,7 @@ impl Snapshot {
         Ok((Self { graph, records }, blobs_read, bytes_read))
     }
 
-    fn apply_delta_bytes(
-        graph: &mut Graph,
-        request: Capture,
-    ) -> Result<Vec<(u32, Vec<u8>)>> {
+    fn apply_delta_bytes(graph: &mut Graph, request: Capture) -> Result<Vec<(u32, Vec<u8>)>> {
         if request.version != VERSION
             || (request.nodes.is_empty()
                 && request.attention.is_empty()
@@ -360,10 +357,7 @@ impl Snapshot {
             return Err("invalid version or empty batch".into());
         }
         for (id, name) in request.rename_labels {
-            let old = graph
-                .labels
-                .get_mut(&id)
-                .ok_or("unknown label to rename")?;
+            let old = graph.labels.get_mut(&id).ok_or("unknown label to rename")?;
             let key = normalize(&name);
             if key != normalize(old) {
                 if graph.aliases.get(&key) == Some(&id) {
@@ -386,7 +380,11 @@ impl Snapshot {
             }
             if n.replaces && n.payload != "[REDACTED]" {
                 if let Ok(raw_old) = git(
-                    &["cat-file", "blob", &format!("{}:note-data/{}", request.base, n.id)],
+                    &[
+                        "cat-file",
+                        "blob",
+                        &format!("{}:note-data/{}", request.base, n.id),
+                    ],
                     &[],
                 ) {
                     if let Ok(old_rec) = Datagram::decode(&raw_old, graph) {
@@ -455,7 +453,11 @@ impl Snapshot {
                 }
             }
         }
-        if graph.attention.keys().any(|id| !graph.nodes.contains_key(id)) {
+        if graph
+            .attention
+            .keys()
+            .any(|id| !graph.nodes.contains_key(id))
+        {
             return Err("unknown attention target".into());
         }
         let mut names = Set::new();
@@ -526,7 +528,12 @@ fn committer_ident() -> Result<String> {
                     .unwrap_or(0);
                 format!("{secs} +0000")
             });
-            return Ok(format!("{} <{}> {}", name.trim(), email.trim(), date.trim()));
+            return Ok(format!(
+                "{} <{}> {}",
+                name.trim(),
+                email.trim(),
+                date.trim()
+            ));
         }
     }
     let raw = git(&["var", "GIT_COMMITTER_IDENT"], &[])?;
@@ -888,8 +895,8 @@ pub fn capture(request: Capture) -> Result<Value> {
             .iter()
             .position(|&b| b == b'\n')
             .ok_or("truncated git cat-file --batch")?;
-        let hdr = std::str::from_utf8(&out[*pos..*pos + nl])
-            .map_err(|_| "invalid cat-file header")?;
+        let hdr =
+            std::str::from_utf8(&out[*pos..*pos + nl]).map_err(|_| "invalid cat-file header")?;
         *pos += nl + 1;
         let parts: Vec<&str> = hdr.split_whitespace().collect();
         if parts.last() == Some(&"missing") {
@@ -1003,7 +1010,10 @@ pub fn capture(request: Capture) -> Result<Value> {
     let commit = if let Some(prior) = existing_branch {
         let _ = git(&["update-ref", "-d", &target_ref], &[]);
         // A previous attempt may have committed successfully before losing its response.
-        let tree = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
+        let tree = oid(
+            &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
+            &[],
+        )?;
         if oid(
             &["rev-parse", "--verify", &format!("{prior}^{{tree}}")],
             &[],
@@ -1090,7 +1100,8 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     };
     let after_graph: Graph = serde_json::from_slice(&blobs[cursor]).map_err(|_| "invalid graph")?;
     cursor += 1;
-    if after_graph.index()? != after_graph.postings || after_blobs.len() != after_graph.nodes.len() {
+    if after_graph.index()? != after_graph.postings || after_blobs.len() != after_graph.nodes.len()
+    {
         return Err("inconsistent graph".into());
     }
     for (&id, raw) in changed_ids.iter().zip(blobs.iter().skip(cursor)) {
@@ -1130,8 +1141,9 @@ pub const MAX_PAGE: usize = 256;
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
-        "commands": ["discover", "update-check", "update [--approve COMMIT] [--allow-rollback]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
-            "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "config", "sync",
+        "commands": ["discover", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
+            "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "config", "config --redacted", "migrate-config",
+            "retention-preview REV [UNIX_SECONDS]", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
             "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
             "export REV FORMAT [OUT_PATH]", "privacy-audit REV", "redact BASE NODE_ID BRANCH",
@@ -1145,8 +1157,11 @@ pub fn discover() -> Value {
         "upgrade": {
             "upstream": "https://github.com/DecapodLabs/memoria.git",
             "ref": "main",
+            "channel": "main",
+            "future_channel": "latest",
             "ref_namespace": "refs/heads/memoria-upgrade/",
             "submodules": false,
+            "kernel_contract": "decapod.upgrade.preservation.v1",
             "preserves": ["note-data/", "memoria.json", "config.toml"],
             "check_command": "cargo run --locked -- update-check",
             "apply_command": "cargo run --locked -- update --approve <commit>",
@@ -1266,14 +1281,7 @@ fn retrieve(
     }
     let commit = revision(rev)?;
     if let Some((val, _)) = crate::archive::try_indexed_retrieve(
-        rev,
-        &commit,
-        &selector,
-        hops,
-        filter,
-        time,
-        &request,
-        backlinks,
+        rev, &commit, &selector, hops, filter, time, &request, backlinks,
     )? {
         return Ok(val);
     }

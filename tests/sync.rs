@@ -159,7 +159,10 @@ fn config_precedence_and_public_remote_refusal() {
         p,
         &["config"],
         &Value::Null,
-        &[("MEMORIA_AUTO_PUSH", "false"), ("MEMORIA_AUTO_FETCH", "true")],
+        &[
+            ("MEMORIA_AUTO_PUSH", "false"),
+            ("MEMORIA_AUTO_FETCH", "true"),
+        ],
         true,
     );
     assert_eq!(e["auto_push"], false);
@@ -180,7 +183,12 @@ fn config_precedence_and_public_remote_refusal() {
     // 6. Hard refusal to push to public DecapodLabs/memoria.
     git(
         p,
-        &["remote", "add", "origin", "https://github.com/DecapodLabs/memoria.git"],
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/DecapodLabs/memoria.git",
+        ],
     );
     let pub_cfg = cli(p, &["config"], &Value::Null, true);
     assert_eq!(pub_cfg["public_push_blocked"], true);
@@ -234,7 +242,10 @@ fn data_only_fast_path_gate_rejects_mixed_and_unsafe_changes() {
     assert_eq!(ok["fast_path_eligible"], true);
 
     // Mixed edit touching README.md is rejected.
-    git(p, &["checkout", "-qb", "mixed", cap["branch"].as_str().unwrap()]);
+    git(
+        p,
+        &["checkout", "-qb", "mixed", cap["branch"].as_str().unwrap()],
+    );
     fs::write(p.join("README.md"), "tampered").unwrap();
     git(p, &["add", "README.md"]);
     git(p, &["commit", "--amend", "-qm", "mixed"]);
@@ -244,7 +255,15 @@ fn data_only_fast_path_gate_rejects_mixed_and_unsafe_changes() {
     assert!(err["error"].as_str().unwrap().contains("non-data"));
 
     // Unrecognized file under note-data/ is rejected.
-    git(p, &["checkout", "-qb", "badfile", cap["branch"].as_str().unwrap()]);
+    git(
+        p,
+        &[
+            "checkout",
+            "-qb",
+            "badfile",
+            cap["branch"].as_str().unwrap(),
+        ],
+    );
     fs::write(p.join("note-data/extra.txt"), "not a datagram").unwrap();
     git(p, &["add", "note-data/extra.txt"]);
     git(p, &["commit", "--amend", "-qm", "badfile"]);
@@ -270,13 +289,24 @@ fn offline_200_burst_duplicates_remote_race_conflict_and_single_shot_sync() {
     git(&dev_a, &["push", "-q", "-u", "origin", "main"]);
 
     // Clone device B from private bare remote.
-    git(&root.0, &["clone", "-q", bare.to_str().unwrap(), dev_b.to_str().unwrap()]);
+    git(
+        &root.0,
+        &[
+            "clone",
+            "-q",
+            bare.to_str().unwrap(),
+            dev_b.to_str().unwrap(),
+        ],
+    );
 
     let spec_before = fs::read(dev_a.join(".decapod/managed/specs/INTENT.md")).unwrap();
 
     // Simulate device A going offline (unreachable remote path).
     let dead_remote = root.0.join("offline-unreachable.git");
-    git(&dev_a, &["remote", "set-url", "origin", dead_remote.to_str().unwrap()]);
+    git(
+        &dev_a,
+        &["remote", "set-url", "origin", dead_remote.to_str().unwrap()],
+    );
 
     // Capture a burst of 200 datagrams across 4 batches (50 each) + 1 exact duplicate branch!
     let t_burst = Instant::now();
@@ -359,23 +389,42 @@ fn offline_200_burst_duplicates_remote_race_conflict_and_single_shot_sync() {
     assert_eq!(git(&dev_b, &["for-each-ref", "refs/heads/memoria/"]), "");
 
     // Reconnect device A and sync: automatically reconciles remote advance + pushes verified main!
-    git(&dev_a, &["remote", "set-url", "origin", bare.to_str().unwrap()]);
+    git(
+        &dev_a,
+        &["remote", "set-url", "origin", bare.to_str().unwrap()],
+    );
     let recon = cli(&dev_a, &["sync"], &Value::Null, true);
     assert_eq!(recon["sync_state"], "remotely_integrated");
     assert_eq!(recon["remote_verified"], true);
     assert_eq!(recon["nodes"], 205);
     assert_eq!(recon["labels"], 2);
-    assert_eq!(fs::read(dev_a.join(".decapod/managed/specs/INTENT.md")).unwrap(), spec_before);
+    assert_eq!(
+        fs::read(dev_a.join(".decapod/managed/specs/INTENT.md")).unwrap(),
+        spec_before
+    );
 
     // Verify git ls-remote matches device A HEAD.
     let remote_head = git(&dev_a, &["ls-remote", "origin", "refs/heads/main"]);
     assert!(remote_head.starts_with(recon["commit"].as_str().unwrap()));
 
     // Fresh clone (device C) recalls both device A and device B notes immediately.
-    git(&root.0, &["clone", "-q", bare.to_str().unwrap(), dev_c.to_str().unwrap()]);
+    git(
+        &root.0,
+        &[
+            "clone",
+            "-q",
+            bare.to_str().unwrap(),
+            dev_c.to_str().unwrap(),
+        ],
+    );
     let st_c = cli(&dev_c, &["status", "HEAD"], &Value::Null, true);
     assert_eq!(st_c["nodes"], 205);
-    let hit_b = cli(&dev_c, &["lookup", "HEAD", "Remote", "0"], &Value::Null, true);
+    let hit_b = cli(
+        &dev_c,
+        &["lookup", "HEAD", "Remote", "0"],
+        &Value::Null,
+        true,
+    );
     assert_eq!(hit_b["nodes"].as_array().unwrap().len(), 5);
 
     // Genuine conflicting edits to the same node fail closed without losing pending branch.

@@ -302,20 +302,23 @@ fn orbit_glyph_strokes(ch: char) -> &'static [&'static [(f64, f64)]] {
             (0.28, 0.94),
             (0.84, 0.94),
         ]],
-        'm' => &[&[
-            (0.06, 0.94),
-            (0.06, 0.42),
-            (0.16, 0.34),
-            (0.38, 0.34),
-            (0.48, 0.44),
-            (0.48, 0.94),
-        ], &[
-            (0.48, 0.44),
-            (0.58, 0.34),
-            (0.82, 0.34),
-            (0.92, 0.44),
-            (0.92, 0.94),
-        ]],
+        'm' => &[
+            &[
+                (0.06, 0.94),
+                (0.06, 0.42),
+                (0.16, 0.34),
+                (0.38, 0.34),
+                (0.48, 0.44),
+                (0.48, 0.94),
+            ],
+            &[
+                (0.48, 0.44),
+                (0.58, 0.34),
+                (0.82, 0.34),
+                (0.92, 0.44),
+                (0.92, 0.94),
+            ],
+        ],
         'o' | 'O' => &[&[
             (0.28, 0.34),
             (0.72, 0.34),
@@ -327,15 +330,16 @@ fn orbit_glyph_strokes(ch: char) -> &'static [&'static [(f64, f64)]] {
             (0.12, 0.48),
             (0.28, 0.34),
         ]],
-        'r' | 'R' => &[&[
-            (0.20, 0.94),
-            (0.20, 0.48),
-            (0.36, 0.34),
-            (0.82, 0.34),
-        ]],
+        'r' | 'R' => &[&[(0.20, 0.94), (0.20, 0.48), (0.36, 0.34), (0.82, 0.34)]],
         'i' | 'I' => &[
             &[(0.50, 0.38), (0.50, 0.94)],
-            &[(0.50, 0.14), (0.58, 0.22), (0.50, 0.30), (0.42, 0.22), (0.50, 0.14)],
+            &[
+                (0.50, 0.14),
+                (0.58, 0.22),
+                (0.50, 0.30),
+                (0.42, 0.22),
+                (0.50, 0.14),
+            ],
         ],
         'a' | 'A' => &[
             &[(0.20, 0.36), (0.72, 0.36), (0.86, 0.48), (0.86, 0.94)],
@@ -1073,8 +1077,7 @@ pub fn run_mascot_cmd(mode: &str, out_path: Option<&str>) -> Result<Value> {
             let html_path = dir.join("memoria-interactive.html");
             let svg_res = run_mascot_cmd("svg", Some(svg_path.to_str().ok_or("invalid path")?))?;
             let gif_res = run_mascot_cmd("gif", Some(gif_path.to_str().ok_or("invalid path")?))?;
-            let html_res =
-                run_mascot_cmd("html", Some(html_path.to_str().ok_or("invalid path")?))?;
+            let html_res = run_mascot_cmd("html", Some(html_path.to_str().ok_or("invalid path")?))?;
             Ok(json!({
                 "status": "ok",
                 "outputs": [svg_res, gif_res, html_res],
