@@ -31,7 +31,11 @@ fn run_gh(args: &[&str]) -> std::result::Result<String, String> {
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
         return Err(if stderr.is_empty() {
-            format!("gh {} exited with {}", args.first().copied().unwrap_or(""), out.status)
+            format!(
+                "gh {} exited with {}",
+                args.first().copied().unwrap_or(""),
+                out.status
+            )
         } else {
             stderr
         });
@@ -82,7 +86,15 @@ pub fn check_visibility(url: &str, slug: Option<&str>) -> Visibility {
     let Some(repo) = slug else {
         return Visibility::Unknown;
     };
-    match run_gh(&["repo", "view", repo, "--json", "isPrivate", "--jq", ".isPrivate"]) {
+    match run_gh(&[
+        "repo",
+        "view",
+        repo,
+        "--json",
+        "isPrivate",
+        "--jq",
+        ".isPrivate",
+    ]) {
         Ok(s) if s.trim() == "true" => Visibility::Private,
         Ok(s) if s.trim() == "false" => Visibility::Public,
         _ => Visibility::Unknown,
@@ -138,7 +150,12 @@ pub fn publish_protected_pr(
     if git(&["push", "--", remote, &refspec], &[]).is_err() {
         // Check if remote already has the exact same commit on pr_branch (idempotent retry).
         let ls = git(
-            &["ls-remote", "--", remote, &format!("refs/heads/{pr_branch}")],
+            &[
+                "ls-remote",
+                "--",
+                remote,
+                &format!("refs/heads/{pr_branch}"),
+            ],
             &[],
         );
         let already_present = ls
@@ -209,7 +226,11 @@ pub fn publish_protected_pr(
             &body,
         ])?;
         pr_url = Some(created.clone());
-        if let Some(num) = created.rsplit('/').next().and_then(|s| s.parse::<u64>().ok()) {
+        if let Some(num) = created
+            .rsplit('/')
+            .next()
+            .and_then(|s| s.parse::<u64>().ok())
+        {
             pr_number = Some(num);
         }
     }
@@ -219,13 +240,7 @@ pub fn publish_protected_pr(
         .map(|n| n.to_string())
         .unwrap_or_else(|| pr_branch.clone());
     let merge_res = run_gh(&[
-        "pr",
-        "merge",
-        &pr_target,
-        "--repo",
-        &repo,
-        "--auto",
-        "--merge",
+        "pr", "merge", &pr_target, "--repo", &repo, "--auto", "--merge",
     ]);
 
     // Verify incorporation on remote `base_branch` by comparing `note-data` tree OID

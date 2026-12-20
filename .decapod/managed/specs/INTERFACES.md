@@ -144,9 +144,14 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
+- Repository signal fingerprint: `b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (15 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
 `memoria update-check` performs a read-only upstream check (`update_available`, `up_to_date`, or `offline` without blocking local reads). `memoria update [--approve COMMIT] [--allow-rollback]` enforces the `#77` release gate (exact owner approval or locally configured SSH `memoria.updateAllowedSigners` verification plus anti-replay rollback protection), preserves `note-data/`, `memoria.json`, and `config.toml`, and returns `updated` or `up_to_date` without publishing notes.
+
+## External Root Configuration & Kernel-Governed Upgrades (#77, #78, #79)
+- Root `config.toml` is declared under `[[external_configs]]` (`namespace = "memoria"`, `presence = "optional"`, `protect_on_upgrade = true`) in `.decapod/config.toml` alongside `[upgrade].preserve_paths = ["memoria.json", "note-data"]`.
+- `src/decapod_kernel.rs` delegates preservation lookup, upgrade planning, verification, fast-forward application, and external TOML resolution to `decapod v0.196.4` (`decapod config preservation`, `upgrade-plan`, `upgrade-verify`, `upgrade-apply`, `config external`) with zero duplicate TOML parser or independent policy engine, failing closed on unsupported kernel versions (`KERNEL_UNSUPPORTED`) or upstream policy removal (`UPGRADE_POLICY_DOWNGRADE`).
+- `memoria config --redacted`, `memoria migrate-config`, `memoria retention-preview REV [UNIX_SECONDS]`, and `memoria update --branch SLUG [--approve COMMIT]` extend PR #94's trusted release gate with deterministic 6-level config precedence, conflict reporting, reversible migration, safe read-only retention previews (`auto_purge_executed: false`, `history_retained_in_git: true`), and protected-branch upgrade delivery.

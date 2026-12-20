@@ -4,12 +4,12 @@
 //! (which drains `refs/heads/memoria/*`) never publishes, deletes, or blocks on a pending
 //! application upgrade. Preserves `note-data/` and user-local `memoria.json` byte-for-byte.
 
+use crate::decapod_kernel;
 use crate::store::{git, oid, revision, Snapshot};
 use serde_json::{json, Value};
 
 type Result<T> = std::result::Result<T, String>;
 
-const PRESERVED_ROOT_ENTRIES: [&[u8]; 3] = [b"note-data", b"memoria.json", b"config.toml"];
 const UPSTREAM_SOURCE: &str = "https://github.com/DecapodLabs/memoria.git";
 const UPGRADE_MSG_PREFIX: &str = "Upgrade Memoria application to ";
 
@@ -25,73 +25,53 @@ fn validate_upgrade_branch(branch: &str) -> Result<String> {
     Ok(format!("refs/heads/memoria-upgrade/{branch}"))
 }
 
-fn root_entries(commit: &str) -> Result<Vec<Vec<u8>>> {
-    Ok(git(&["ls-tree", "--full-tree", "-z", commit], &[])?
-        .split(|&b| b == 0)
-        .filter(|e| !e.is_empty())
-        .map(|e| e.to_vec())
-        .collect())
-}
-
-fn entry_name(entry: &[u8]) -> Result<&[u8]> {
-    entry
+fn note_data_tree_oid(commit: &str) -> Result<Option<String>> {
+    let out = git(&["ls-tree", "-z", commit, "--", "note-data"], &[])?;
+    if out.is_empty() {
+        return Ok(None);
+    }
+    let entry = out.split(|&b| b == 0).next().unwrap_or(&[]);
+    let header = entry
         .splitn(2, |&b| b == b'\t')
-        .nth(1)
-        .ok_or_else(|| "invalid tree".into())
+        .next()
+        .ok_or("invalid tree")?;
+    let hash = std::str::from_utf8(header)
+        .map_err(|_| "invalid tree")?
+        .strip_prefix("040000 tree ")
+        .ok_or("unexpected mode for note-data")?;
+    Ok(Some(hash.to_owned()))
 }
 
-fn assert_no_submodules(commit: &str) -> Result<()> {
-    for entry in git(&["ls-tree", "--full-tree", "-rz", commit], &[])?
-        .split(|&b| b == 0)
-        .filter(|e| !e.is_empty())
-    {
-        if entry.starts_with(b"160000 ") || entry_name(entry)? == b".gitmodules" {
-            return Err("submodules are not supported".into());
-        }
+fn require_memoria_preservation(base: &str) -> Result<Value> {
+    let policy = decapod_kernel::preservation(Some(base))?;
+    let effective = policy["effective_paths"]
+        .as_array()
+        .ok_or("KERNEL_UNSUPPORTED: missing effective_paths in preservation report")?;
+    let has_path = |needle: &str| effective.iter().any(|v| v.as_str() == Some(needle));
+    if !has_path("note-data") || !has_path("config.toml") {
+        return Err(
+            "UPGRADE_POLICY_INCOMPLETE: accepted .decapod/config.toml must preserve both 'note-data' and 'config.toml'"
+                .into(),
+        );
     }
-    Ok(())
+    Ok(policy)
 }
 
-fn is_preserved_name(name: &[u8]) -> bool {
-    PRESERVED_ROOT_ENTRIES.contains(&name)
-}
-
-fn upgrade_tree(base: &str, upstream: &str) -> Result<(String, Option<String>, Vec<String>)> {
-    assert_no_submodules(upstream)?;
-    let upstream_entries = root_entries(upstream)?;
-    let base_entries = root_entries(base)?;
-
-    let mut note_data_tree = None;
-    let mut preserved_paths = Vec::new();
-    let mut root = Vec::new();
-
-    for entry in upstream_entries {
-        if !is_preserved_name(entry_name(&entry)?) {
-            root.extend_from_slice(&entry);
-            root.push(0);
-        }
-    }
-    for entry in base_entries {
-        let name = entry_name(&entry)?;
-        if is_preserved_name(name) {
-            if name == b"note-data" {
-                let header = entry
-                    .splitn(2, |&b| b == b'\t')
-                    .next()
-                    .ok_or("invalid tree")?;
-                let hash = std::str::from_utf8(header)
-                    .map_err(|_| "invalid tree")?
-                    .strip_prefix("040000 tree ")
-                    .ok_or("unexpected mode for note-data")?;
-                note_data_tree = Some(hash.to_owned());
-            }
-            preserved_paths.push(String::from_utf8_lossy(name).into_owned());
-            root.extend_from_slice(&entry);
-            root.push(0);
-        }
-    }
-    let tree = oid(&["mktree", "-z"], &root)?;
-    Ok((tree, note_data_tree, preserved_paths))
+fn preserved_path_names(kernel_report: &Value) -> Vec<String> {
+    kernel_report["preserved_paths"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    if item["present"].as_bool() == Some(true) {
+                        item["path"].as_str().map(String::from)
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Preview what an upgrade from `upstream` onto `base` would change without creating commits or refs.
@@ -102,52 +82,38 @@ pub fn upgrade_dry_run(base: &str, upstream: &str) -> Result<Value> {
         return Err("stale base".into());
     }
     let upstream = revision(upstream)?;
+    require_memoria_preservation(&base)?;
     let before = Snapshot::load(&base)?;
-    let (tree, note_data_tree, preserved_paths) = upgrade_tree(&base, &upstream)?;
-    let base_tree = oid(&["rev-parse", "--verify", &format!("{base}^{{tree}}")], &[])?;
-    if tree == base_tree {
+    let plan = decapod_kernel::upgrade_plan(&base, &upstream, None)?;
+    let note_data_tree = note_data_tree_oid(&base)?;
+    let preserved_paths = preserved_path_names(&plan);
+    if plan["status"].as_str() == Some("up_to_date") {
         return Ok(json!({
             "status": "up_to_date",
             "base": base,
             "upstream": upstream,
             "note_data_tree": note_data_tree,
             "preserved_paths": preserved_paths,
+            "preserved_snapshots": plan["preserved_paths"],
             "changed_paths": [],
             "nodes": before.records.len()
         }));
     }
-    let diff = git(
-        &[
-            "diff-tree",
-            "--no-commit-id",
-            "--no-renames",
-            "-r",
-            "--name-only",
-            "-z",
-            &base_tree,
-            &tree,
-        ],
-        &[],
-    )?;
-    let changed_paths: Vec<String> = diff
-        .split(|&b| b == 0)
-        .filter(|p| !p.is_empty())
-        .map(|p| String::from_utf8_lossy(p).into_owned())
-        .collect();
     Ok(json!({
         "status": "dry_run",
         "base": base,
         "upstream": upstream,
-        "target_tree": tree,
+        "target_tree": plan["planned_tree"],
         "note_data_tree": note_data_tree,
         "preserved_paths": preserved_paths,
-        "changed_paths": changed_paths,
+        "preserved_snapshots": plan["preserved_paths"],
+        "changed_paths": plan["changed_paths"],
         "nodes": before.records.len()
     }))
 }
 
-/// Replace all repository files outside `note-data/` and `memoria.json` with `upstream`,
-/// preserving `note-data/` and `memoria.json` byte-for-byte on `refs/heads/memoria-upgrade/<branch>`.
+/// Replace all repository files outside accepted preserved paths (`note-data/`, `config.toml`,
+/// and legacy `memoria.json`) with `upstream` on `refs/heads/memoria-upgrade/<branch>`.
 pub fn upgrade(base: &str, upstream: &str, branch: &str) -> Result<Value> {
     if !git(&["rev-parse", "--show-prefix"], &[])?
         .iter()
@@ -162,20 +128,27 @@ pub fn upgrade(base: &str, upstream: &str, branch: &str) -> Result<Value> {
     }
     let upstream = revision(upstream)?;
     let branch = validate_upgrade_branch(branch)?;
+    require_memoria_preservation(&base)?;
     let before = Snapshot::load(&base)?;
-    let (tree, note_data_tree, preserved_paths) = upgrade_tree(&base, &upstream)?;
-    let base_tree = oid(&["rev-parse", "--verify", &format!("{base}^{{tree}}")], &[])?;
-    if tree == base_tree {
+    let plan = decapod_kernel::upgrade_plan(&base, &upstream, None)?;
+    let note_data_tree = note_data_tree_oid(&base)?;
+    let preserved_paths = preserved_path_names(&plan);
+    if plan["status"].as_str() == Some("up_to_date") {
         return Ok(json!({
             "status": "up_to_date",
             "base": base,
             "upstream": upstream,
             "note_data_tree": note_data_tree,
             "preserved_paths": preserved_paths,
+            "preserved_snapshots": plan["preserved_paths"],
             "nodes": before.records.len()
         }));
     }
-    let msg = format!("Upgrade Memoria application to {upstream}");
+    let tree = plan["planned_tree"]
+        .as_str()
+        .ok_or("KERNEL_UNSUPPORTED: missing planned_tree")?
+        .to_owned();
+    let msg = format!("{UPGRADE_MSG_PREFIX}{upstream}");
     let mut args = vec!["commit-tree", &tree, "-p", &base, "-m", &msg];
     if git(&["config", "--bool", "--get", "commit.gpgsign"], &[]).as_deref() == Ok(b"true\n") {
         args.push("-S");
@@ -207,46 +180,33 @@ pub fn upgrade(base: &str, upstream: &str, branch: &str) -> Result<Value> {
         "upstream": upstream,
         "note_data_tree": note_data_tree,
         "preserved_paths": preserved_paths,
+        "preserved_snapshots": plan["preserved_paths"],
         "nodes": before.records.len()
     }))
 }
 
-/// Verify a pending upgrade commit replaces only files outside `note-data/` and `memoria.json`
-/// from `upstream`, preserves `note-data/` and `memoria.json` byte-for-byte, and has no submodules.
+/// Verify a pending upgrade commit through Decapod's kernel verifier (#2601) and confirm
+/// the note-data graph is untouched.
 pub fn verify_upgrade(base: &str, upstream: &str, candidate: &str) -> Result<Value> {
     let base = revision(base)?;
     let upstream = revision(upstream)?;
     let commit = revision(candidate)?;
-    let parents = git(&["rev-list", "--parents", "-n", "1", &commit], &[])?;
-    if parents != format!("{commit} {base}\n").as_bytes() {
-        return Err("expected a single upgrade based on the specified revision".into());
-    }
-    assert_no_submodules(&commit)?;
-    let (expected_tree, note_data_tree, preserved_paths) = upgrade_tree(&base, &upstream)?;
-    let base_tree = oid(&["rev-parse", "--verify", &format!("{base}^{{tree}}")], &[])?;
-    let actual_tree = oid(
-        &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
-        &[],
-    )?;
-    if actual_tree != expected_tree {
-        return Err(
-            "upgrade tree does not match upstream application plus preserved note-data".into(),
-        );
-    }
-    if actual_tree == base_tree {
-        return Err("upgrade produced no application changes".into());
-    }
+    require_memoria_preservation(&base)?;
+    let verified = decapod_kernel::upgrade_verify(&base, &upstream, &commit)?;
     let before = Snapshot::load(&base)?;
     let after = Snapshot::load(&commit)?;
     if before.records.len() != after.records.len() {
         return Err("upgrade altered note-data graph".into());
     }
+    let note_data_tree = note_data_tree_oid(&commit)?;
+    let preserved_paths = preserved_path_names(&verified);
     Ok(json!({
         "base": base,
         "upstream": upstream,
         "commit": commit,
         "note_data_tree": note_data_tree,
         "preserved_paths": preserved_paths,
+        "preserved_snapshots": verified["preserved_paths"],
         "nodes": after.records.len()
     }))
 }
@@ -266,11 +226,14 @@ fn clean_main() -> Result<()> {
 /// Read the locally accepted SSH allowed-signers trust policy before touching any candidate tree.
 /// A candidate release can never authorize itself or replace this local trust policy (#77).
 fn local_allowed_signers_file() -> Option<String> {
-    git(&["config", "--local", "--get", "memoria.updateAllowedSigners"], &[])
-        .ok()
-        .and_then(|b| String::from_utf8(b).ok())
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
+    git(
+        &["config", "--local", "--get", "memoria.updateAllowedSigners"],
+        &[],
+    )
+    .ok()
+    .and_then(|b| String::from_utf8(b).ok())
+    .map(|s| s.trim().to_owned())
+    .filter(|s| !s.is_empty())
 }
 
 /// Verify an upstream commit signature offline using Git's built-in SSH allowed-signers verification.
@@ -380,9 +343,16 @@ pub fn update_check() -> Result<Value> {
         let _ = git(&["update-ref", "-d", &channel, &source], &[]);
     };
 
-    if git(&["cat-file", "-e", &format!("{source}:src/upgrade.rs")], &[]).is_err() {
+    if git(
+        &["cat-file", "-e", &format!("{source}:src/upgrade.rs")],
+        &[],
+    )
+    .is_err()
+    {
         cleanup();
-        return Err(format!("invalid upstream release {source}: missing src/upgrade.rs"));
+        return Err(format!(
+            "invalid upstream release {source}: missing src/upgrade.rs"
+        ));
     }
 
     let signature_verified = allowed_signers
@@ -463,9 +433,16 @@ pub fn update_with_options(approved_commit: Option<&str>, allow_rollback: bool) 
         let _ = git(&["update-ref", "-d", &channel, &source], &[]);
     };
 
-    if git(&["cat-file", "-e", &format!("{source}:src/upgrade.rs")], &[]).is_err() {
+    if git(
+        &["cat-file", "-e", &format!("{source}:src/upgrade.rs")],
+        &[],
+    )
+    .is_err()
+    {
         cleanup();
-        return Err(format!("invalid upstream release {source}: missing src/upgrade.rs"));
+        return Err(format!(
+            "invalid upstream release {source}: missing src/upgrade.rs"
+        ));
     }
 
     // 1. Check whether the checkout is already up to date (idempotent no-op).
@@ -542,7 +519,7 @@ pub fn update_with_options(approved_commit: Option<&str>, allow_rollback: bool) 
     if revision("HEAD")? != base {
         return Err("checkout changed during update".into());
     }
-    git(&["merge", "--ff-only", "--no-overwrite-ignore", candidate], &[])?;
+    decapod_kernel::upgrade_apply(&base, &source, candidate)?;
     if revision("HEAD")? != candidate {
         return Err("checkout changed after update".into());
     }
@@ -551,7 +528,39 @@ pub fn update_with_options(approved_commit: Option<&str>, allow_rollback: bool) 
     result["status"] = json!("updated");
     result["authorization"] = json!(authorization);
     result["rollback_applied"] = json!(allow_rollback);
+    result["reread_instructions"] = json!(true);
     result.as_object_mut().unwrap().remove("branch");
+    Ok(result)
+}
+
+/// Stage a verified upgrade onto `refs/heads/memoria-upgrade/<slug>` without mutating `main`
+/// (for protected-branch PR delivery, #77/#79).
+pub fn update_to_branch(slug: &str, approved_commit: Option<&str>) -> Result<Value> {
+    clean_main()?;
+    let base = revision("HEAD")?;
+    git(&["cat-file", "-e", "HEAD:src/upgrade.rs"], &[])?;
+    require_memoria_preservation(&base)?;
+    let (channel, source) = fetch_upstream_channel()?;
+    let cleanup = || {
+        let _ = git(&["update-ref", "-d", &channel, &source], &[]);
+    };
+    if let Some(approved) = approved_commit {
+        if !source.eq_ignore_ascii_case(approved) {
+            cleanup();
+            return Err(format!(
+                "approved_commit_mismatch: upstream ref moved to {source} after approval of {approved}; checkout unchanged"
+            ));
+        }
+    }
+    let res = upgrade(&base, &source, slug);
+    cleanup();
+    let mut result = res?;
+    if result["status"] == "up_to_date" {
+        return Ok(result);
+    }
+    let candidate = result["commit"].as_str().ok_or("missing upgrade commit")?;
+    verify_upgrade(&base, &source, candidate)?;
+    result["status"] = json!("branch_ready");
     Ok(result)
 }
 

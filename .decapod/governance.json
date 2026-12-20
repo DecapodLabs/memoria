@@ -52,6 +52,15 @@
       "proof_refs": [
         "tests/upgrade.rs::issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualification"
       ]
+    },
+    "claim:memoria-external-config-upgrades-78-79": {
+      "statement": "Memoria declares root config.toml and preserve_paths in .decapod/config.toml and consumes Decapod v0.196.4 (#2601/#2602) across upgrade, upgrade-dry-run, verify-upgrade, update, config, migrate-config, retention-preview, and memoria-update.yml, preserving note-data/, config.toml, and legacy memoria.json while failing closed on unsupported kernels or upstream policy removal.",
+      "falsifier": "An upstream release alters or removes note-data/, config.toml, or memoria.json, or bypasses accepted local policy removal, or an external config grants governance authority or silently purges notes.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/external_config_and_two_device_releases.rs",
+        "tests/upgrade.rs"
+      ]
     }
   },
   "checkpoints": [
@@ -59,6 +68,11 @@
       "id": "chk-77-final",
       "summary": "Implement #77 trusted app update distribution, check/apply separation, signed release gate, rollback protection, and two-device qualification",
       "input_digest": "sha256:c36198e683b4748017cd3a7ba9c51df5cd10a5faf144a873128475b07fbb3dc2"
+    },
+    {
+      "id": "chk_memoria_78_79_v01964",
+      "summary": "Adopt Decapod v0.196.4 external config and upgrade preservation across Memoria (#78, #79)",
+      "input_digest": "sha256:bd4e051b01748fd6ea2ba95000a0a792305fb3fd256c429052b27ca4215485d7"
     }
   ],
   "intents": {
@@ -100,35 +114,35 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Upgrade boundaries unchanged; trust verification uses Git built-in SSH verify-commit inside src/upgrade.rs",
-          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
-          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
-          "spec_material_hash": "99329c8388104bfd7fa300d73cfb6f43caf33fcaf1b127ec52bf51bcab14fab6"
+          "reason": "Documented Decapod v0.196.4 kernel contract integration via src/decapod_kernel.rs for #78 and #79",
+          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
+          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
+          "spec_material_hash": "35214e35670cdc1d410175e68cd28b9522ec5ed8c8c43e034f142f30bc32080b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated CLI contract for update-check and update --approve/--allow-rollback",
-          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
-          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
-          "spec_material_hash": "4d6b704f6fb95b7afa178e81147943766303ba9e2d72bef5068534495b2a1692"
+          "reason": "Documented root config.toml declaration, config --redacted, migrate-config, retention-preview, and update --branch interfaces",
+          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
+          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
+          "spec_material_hash": "669caad7305699be5027afd639949256acbc8f191a21c723b87b6c112a376970"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented #77 check/apply separation, signed release gate, rollback protection, and config.toml preservation",
-          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
-          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
-          "spec_material_hash": "1d0b0029a40720d660b6e73cdebe98e4d80be4b1b4190e7c50cbce3321d44048"
+          "reason": "Documented root config.toml operations, reversible migration, retention preview, and protected-branch delivery",
+          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
+          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
+          "spec_material_hash": "f74b5f3ae817d3c1da1ae43c9f2499c30e86d6f130147cfda699e26eb7759f9a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Release trust policy enforced locally via git config memoria.updateAllowedSigners and documented in OPERATIONS.md",
-          "reviewed_code_fingerprint": "dd604b66a8f96b8d5724a566f60b967b3f79ec862c486cd221bb9e6633800553",
-          "reviewed_diff_fingerprint": "99391557cf2f3a0f7736bc7aea5224f1c622e8309c593c5d5884cc56902cc2b5",
+          "reason": "External config authority boundary and fail-closed policy downgrade enforcement are owned by Decapod v0.196.4 kernel contract",
+          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
+          "reviewed_diff_fingerprint": "e141eb0b6fc8c056a1a3a5185cbcaeb70893f6781c18ee93b1f3a20ffb70d6ce",
           "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
         }
       ],
@@ -140,7 +154,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797784416Z"
+      "updated_at": "1797790472Z"
     },
     "trajectory": {
       "active_boundaries": [

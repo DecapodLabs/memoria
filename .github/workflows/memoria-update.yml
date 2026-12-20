@@ -35,6 +35,12 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install cargo-binstall
+        uses: cargo-bins/cargo-binstall@main
+
+      - name: Install Decapod
+        run: cargo binstall --no-confirm decapod
+
       - name: Fetch upstream and build verified upgrade commit
         id: upgrade
         env:
@@ -82,6 +88,12 @@ jobs:
 
           cargo run --locked -- verify-upgrade HEAD "${UPSTREAM_SHA}" "${FULL_BRANCH}"
           git diff --quiet HEAD "${FULL_BRANCH}" -- note-data
+          if git cat-file -e HEAD:config.toml 2>/dev/null || git cat-file -e "${FULL_BRANCH}:config.toml" 2>/dev/null; then
+            git diff --quiet HEAD "${FULL_BRANCH}" -- config.toml
+          fi
+          if git cat-file -e HEAD:memoria.json 2>/dev/null || git cat-file -e "${FULL_BRANCH}:memoria.json" 2>/dev/null; then
+            git diff --quiet HEAD "${FULL_BRANCH}" -- memoria.json
+          fi
 
       - name: Push upgrade branch and open pull request
         if: steps.upgrade.outputs.status == 'pending'

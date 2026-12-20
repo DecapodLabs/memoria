@@ -126,9 +126,7 @@ pub fn memoria_derived_dir() -> Result<PathBuf> {
     let abs = if p.is_absolute() {
         p
     } else {
-        std::env::current_dir()
-            .map_err(|e| e.to_string())?
-            .join(p)
+        std::env::current_dir().map_err(|e| e.to_string())?.join(p)
     };
     Ok(abs.join("memoria"))
 }
@@ -521,7 +519,10 @@ pub fn archive_at(rev: &str, now: u64, cutoff_secs: u64) -> Result<Value> {
 
     state.archive_seq += 1;
     let short_rev = &commit[..commit.len().min(12)];
-    let filename = format!("memoria-archive-{utc}-{short_rev}-{:04}.tar.gz", state.archive_seq);
+    let filename = format!(
+        "memoria-archive-{utc}-{short_rev}-{:04}.tar.gz",
+        state.archive_seq
+    );
     let archive_path = archives_dir.join(&filename);
     atomic_write(&archive_path, &gz)?;
 
@@ -548,7 +549,11 @@ pub fn archive_at(rev: &str, now: u64, cutoff_secs: u64) -> Result<Value> {
 
 /// Called from `capture` when optional archival maintenance is enabled (`archive_now` & `archive_age_secs`).
 /// Cheap O(1) no-op when not due; blocks waiting writers via `ArchiveLock` when active archival is running.
-pub fn maybe_archive_before_capture(base_commit: &str, now: u64, cutoff_secs: u64) -> Result<Value> {
+pub fn maybe_archive_before_capture(
+    base_commit: &str,
+    now: u64,
+    cutoff_secs: u64,
+) -> Result<Value> {
     archive_at(base_commit, now, cutoff_secs)
 }
 
@@ -647,7 +652,8 @@ pub fn build_index(rev: &str, partition_window_secs: u64) -> Result<Value> {
         partition_window_secs,
         partitions: part_metas,
     };
-    let manifest_bytes = serde_json::to_vec_pretty(&manifest).map_err(|_| "encode index manifest")?;
+    let manifest_bytes =
+        serde_json::to_vec_pretty(&manifest).map_err(|_| "encode index manifest")?;
     total_index_bytes += manifest_bytes.len();
     atomic_write(&idx_dir.join("manifest.json"), &manifest_bytes)?;
 
@@ -885,7 +891,11 @@ pub(crate) fn try_indexed_retrieve(
                 .into_iter()
                 .filter_map(|f| n.metadata.get(f).map(|v| (f.name(), v.logical())))
                 .collect();
-            let labels: Map<_, _> = ctx.labels.iter().map(|lid| (*lid, &g.labels[lid])).collect();
+            let labels: Map<_, _> = ctx
+                .labels
+                .iter()
+                .map(|lid| (*lid, &g.labels[lid]))
+                .collect();
             nodes.push(json!({
                 "attention": attention, "resurface_reason": reason,
                 "id": id, "direct": direct.contains(id), "payload": n.payload,

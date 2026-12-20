@@ -270,7 +270,8 @@ pub fn export_rev(
     )
     .ok();
 
-    let view = PermittedExportView::build(commit.clone(), note_tree.clone(), &snap, max_sensitivity)?;
+    let view =
+        PermittedExportView::build(commit.clone(), note_tree.clone(), &snap, max_sensitivity)?;
     let export_doc = view.to_json();
     let exported_nodes = view.nodes.len();
     let excluded_by_sensitivity = view.excluded_by_sensitivity;
@@ -467,8 +468,8 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
 
     let exclusive_source_id = (existing.source != 0 && !other_sources.contains(&existing.source))
         .then_some(existing.source);
-    let shared_source_id =
-        (existing.source != 0 && other_sources.contains(&existing.source)).then_some(existing.source);
+    let shared_source_id = (existing.source != 0 && other_sources.contains(&existing.source))
+        .then_some(existing.source);
     let exclusive_time_id =
         (existing.time != 0 && !other_times.contains(&existing.time)).then_some(existing.time);
     let shared_time_id =
@@ -488,9 +489,17 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
 
     let mut metadata: Map<String, u8> = Field::ALL
         .into_iter()
-        .filter_map(|f| existing.metadata.get(f).map(|v| (f.name().to_owned(), v.logical())))
+        .filter_map(|f| {
+            existing
+                .metadata
+                .get(f)
+                .map(|v| (f.name().to_owned(), v.logical()))
+        })
         .collect();
-    metadata.insert("maintenance_state".into(), MaintenanceState::Superseded as u8);
+    metadata.insert(
+        "maintenance_state".into(),
+        MaintenanceState::Superseded as u8,
+    );
 
     let mut attention = Map::new();
     attention.insert(node_id, Attention::Dismissed);

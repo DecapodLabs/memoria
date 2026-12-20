@@ -1,17 +1,20 @@
-//! Tunable Memoria configuration with deterministic 5-level precedence (#52):
-//! `built-in defaults < memoria.json < git config memoria.* < MEMORIA_* env < per-request JSON`
-//! plus verified private-remote safety checks preventing accidental pushes to public Memoria.
+//! Tunable Memoria configuration with deterministic 6-level precedence (#52, #78, #79):
+//! `default < memoria.json (legacy) < config.toml (Decapod external config) < git config memoria.* < MEMORIA_* env < per-request JSON`
+//! plus verified private-remote safety checks, conflict reporting, reversible migration,
+//! redacted effective-settings output, and safe read-only retention previews.
 
-use crate::store::git;
+use crate::decapod_kernel;
+use crate::store::{git, Snapshot};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
 
 type Result<T> = std::result::Result<T, String>;
 
-pub const PRECEDENCE: [&str; 5] = [
+pub const PRECEDENCE: [&str; 6] = [
     "default",
     "memoria.json",
+    "config.toml",
     "git_config",
     "env",
     "request",
@@ -31,11 +34,42 @@ pub struct ConfigOverrides {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct RetentionConfig {
+    /// 0 means keep forever (no retention window).
+    pub default_days: u64,
+    /// One of: "keep" (default), "archive", "preview".
+    pub mode: String,
+    /// Always defaults to false; Memoria never silently purges notes or rewrites Git history.
+    pub auto_purge: bool,
+}
+
+impl Default for RetentionConfig {
+    fn default() -> Self {
+        Self {
+            default_days: 0,
+            mode: "keep".to_string(),
+            auto_purge: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct FieldSources {
     pub auto_fetch: &'static str,
     pub auto_merge: &'static str,
     pub auto_push: &'static str,
     pub remote: &'static str,
+    pub retention_default_days: &'static str,
+    pub retention_mode: &'static str,
+    pub retention_auto_purge: &'static str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ConfigConflict {
+    pub key: String,
+    pub legacy_value: Value,
+    pub config_toml_value: Value,
+    pub winner: &'static str,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -44,6 +78,8 @@ pub struct EffectiveConfig {
     pub auto_merge: bool,
     pub auto_push: bool,
     pub remote: String,
+    pub retention: RetentionConfig,
+    pub conflicts: Vec<ConfigConflict>,
     pub sources: FieldSources,
 }
 
@@ -109,6 +145,23 @@ fn read_memoria_json() -> Result<ConfigOverrides> {
     serde_json::from_slice(&bytes).map_err(|e| format!("invalid memoria.json: {e}"))
 }
 
+fn read_external_config_via_decapod(include_values: bool) -> Result<Option<Value>> {
+    let Some(root) = repo_root() else {
+        return Ok(None);
+    };
+    let has_decapod_cfg = root.join(".decapod/config.toml").is_file();
+    let has_root_cfg = root.join("config.toml").exists();
+    if !has_decapod_cfg && !has_root_cfg {
+        return Ok(None);
+    }
+    let report = decapod_kernel::external_config(include_values, !include_values, None)?;
+    let entry = report["entries"]
+        .as_array()
+        .and_then(|arr| arr.first())
+        .cloned();
+    Ok(entry)
+}
+
 fn parse_bool_str(val: &str) -> Result<bool> {
     match val.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "on" => Ok(true),
@@ -164,15 +217,20 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
         auto_merge: true,
         auto_push: true,
         remote: "origin".into(),
+        retention: RetentionConfig::default(),
+        conflicts: Vec::new(),
         sources: FieldSources {
             auto_fetch: "default",
             auto_merge: "default",
             auto_push: "default",
             remote: "default",
+            retention_default_days: "default",
+            retention_mode: "default",
+            retention_auto_purge: "default",
         },
     };
 
-    // Level 2: memoria.json
+    // Level 2: legacy memoria.json
     let file_cfg = read_memoria_json()?;
     if let Some(v) = file_cfg.auto_fetch {
         cfg.auto_fetch = v;
@@ -186,12 +244,95 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
         cfg.auto_push = v;
         cfg.sources.auto_push = "memoria.json";
     }
-    if let Some(v) = file_cfg.remote {
-        cfg.remote = v;
+    if let Some(ref v) = file_cfg.remote {
+        cfg.remote = v.clone();
         cfg.sources.remote = "memoria.json";
     }
 
-    // Level 3: git config memoria.*
+    // Level 3: root config.toml via Decapod external config contract (#2602, #78)
+    if let Some(ext_entry) = read_external_config_via_decapod(true)? {
+        if ext_entry["status"].as_str() == Some("present") {
+            if let Some(values) = ext_entry.get("values") {
+                if let Some(sync_tbl) = values.get("sync").and_then(Value::as_object) {
+                    if let Some(v) = sync_tbl.get("auto_fetch").and_then(Value::as_bool) {
+                        if let Some(legacy) = file_cfg.auto_fetch {
+                            if legacy != v {
+                                cfg.conflicts.push(ConfigConflict {
+                                    key: "sync.auto_fetch".into(),
+                                    legacy_value: json!(legacy),
+                                    config_toml_value: json!(v),
+                                    winner: "config.toml",
+                                });
+                            }
+                        }
+                        cfg.auto_fetch = v;
+                        cfg.sources.auto_fetch = "config.toml";
+                    }
+                    if let Some(v) = sync_tbl.get("auto_merge").and_then(Value::as_bool) {
+                        if let Some(legacy) = file_cfg.auto_merge {
+                            if legacy != v {
+                                cfg.conflicts.push(ConfigConflict {
+                                    key: "sync.auto_merge".into(),
+                                    legacy_value: json!(legacy),
+                                    config_toml_value: json!(v),
+                                    winner: "config.toml",
+                                });
+                            }
+                        }
+                        cfg.auto_merge = v;
+                        cfg.sources.auto_merge = "config.toml";
+                    }
+                    if let Some(v) = sync_tbl.get("auto_push").and_then(Value::as_bool) {
+                        if let Some(legacy) = file_cfg.auto_push {
+                            if legacy != v {
+                                cfg.conflicts.push(ConfigConflict {
+                                    key: "sync.auto_push".into(),
+                                    legacy_value: json!(legacy),
+                                    config_toml_value: json!(v),
+                                    winner: "config.toml",
+                                });
+                            }
+                        }
+                        cfg.auto_push = v;
+                        cfg.sources.auto_push = "config.toml";
+                    }
+                    if let Some(v) = sync_tbl.get("remote").and_then(Value::as_str) {
+                        if let Some(ref legacy) = file_cfg.remote {
+                            if legacy != v {
+                                cfg.conflicts.push(ConfigConflict {
+                                    key: "sync.remote".into(),
+                                    legacy_value: json!(legacy),
+                                    config_toml_value: json!(v),
+                                    winner: "config.toml",
+                                });
+                            }
+                        }
+                        cfg.remote = v.to_owned();
+                        cfg.sources.remote = "config.toml";
+                    }
+                }
+                if let Some(ret_tbl) = values.get("retention").and_then(Value::as_object) {
+                    if let Some(days) = ret_tbl.get("default_days").and_then(Value::as_u64) {
+                        cfg.retention.default_days = days;
+                        cfg.sources.retention_default_days = "config.toml";
+                    }
+                    if let Some(mode) = ret_tbl.get("mode").and_then(Value::as_str) {
+                        if !matches!(mode, "keep" | "archive" | "preview") {
+                            return Err(format!("invalid retention.mode '{mode}'"));
+                        }
+                        cfg.retention.mode = mode.to_owned();
+                        cfg.sources.retention_mode = "config.toml";
+                    }
+                    if let Some(auto_purge) = ret_tbl.get("auto_purge").and_then(Value::as_bool) {
+                        cfg.retention.auto_purge = auto_purge;
+                        cfg.sources.retention_auto_purge = "config.toml";
+                    }
+                }
+            }
+        }
+    }
+
+    // Level 4: git config memoria.*
     if let Some(v) = git_config_bool("memoria.autoFetch")? {
         cfg.auto_fetch = v;
         cfg.sources.auto_fetch = "git_config";
@@ -209,7 +350,7 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
         cfg.sources.remote = "git_config";
     }
 
-    // Level 4: MEMORIA_* env vars
+    // Level 5: MEMORIA_* env vars
     if let Some(v) = env_bool("MEMORIA_AUTO_FETCH")? {
         cfg.auto_fetch = v;
         cfg.sources.auto_fetch = "env";
@@ -227,7 +368,7 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
         cfg.sources.remote = "env";
     }
 
-    // Level 5: per-request JSON overrides
+    // Level 6: per-request JSON overrides
     if let Some(v) = request.auto_fetch {
         cfg.auto_fetch = v;
         cfg.sources.auto_fetch = "request";
@@ -249,18 +390,150 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
     Ok(cfg)
 }
 
-pub fn show_config() -> Result<Value> {
+pub fn show_config_view(redacted: bool) -> Result<Value> {
     let cfg = resolve(&ConfigOverrides::default())?;
     let url = remote_url(&cfg.remote)?;
     let public_blocked = url.as_deref().is_some_and(is_public_memoria_url);
+    let provenance = read_external_config_via_decapod(false)?;
+    let display_url = if redacted {
+        url.as_ref().map(|_| "[REDACTED]".to_string())
+    } else {
+        url
+    };
     Ok(json!({
         "auto_fetch": cfg.auto_fetch,
         "auto_merge": cfg.auto_merge,
         "auto_push": cfg.auto_push,
         "remote": cfg.remote,
-        "remote_url": url,
+        "remote_url": display_url,
         "public_push_blocked": public_blocked,
+        "retention": cfg.retention,
+        "conflicts": cfg.conflicts,
         "sources": cfg.sources,
-        "precedence": PRECEDENCE
+        "precedence": PRECEDENCE,
+        "authority_boundary": "application_only_no_governance_authority",
+        "history_retained_in_git": true,
+        "redacted": redacted,
+        "external_config_provenance": provenance
     }))
+}
+
+pub fn show_config() -> Result<Value> {
+    show_config_view(false)
+}
+
+/// Reversibly migrate legacy `memoria.json` into root `config.toml` while preserving
+/// `memoria.json` intact and reporting any conflicts.
+pub fn migrate_config() -> Result<Value> {
+    let root = repo_root().ok_or("migrate-config requires a Git repository")?;
+    let legacy_path = root.join("memoria.json");
+    let target_path = root.join("config.toml");
+
+    if !legacy_path.is_file() {
+        return Ok(json!({
+            "status": "no_legacy_config",
+            "config_toml_exists": target_path.exists(),
+            "reversible": true
+        }));
+    }
+
+    let legacy = read_memoria_json()?;
+    if target_path.exists() {
+        let effective = resolve(&ConfigOverrides::default())?;
+        return Ok(json!({
+            "status": "already_exists",
+            "config_toml": "config.toml",
+            "legacy_preserved": "memoria.json",
+            "conflicts": effective.conflicts,
+            "reversible": true
+        }));
+    }
+
+    let mut out = String::from(
+        "# Owner-managed Memoria instance configuration (never publish private values upstream).\n",
+    );
+    out.push_str("[retention]\ndefault_days = 0\nmode = \"keep\"\nauto_purge = false\n\n");
+    out.push_str("[sync]\n");
+    if let Some(v) = legacy.auto_fetch {
+        out.push_str(&format!("auto_fetch = {v}\n"));
+    }
+    if let Some(v) = legacy.auto_merge {
+        out.push_str(&format!("auto_merge = {v}\n"));
+    }
+    if let Some(v) = legacy.auto_push {
+        out.push_str(&format!("auto_push = {v}\n"));
+    }
+    if let Some(ref v) = legacy.remote {
+        validate_remote_name(v)?;
+        out.push_str(&format!("remote = \"{v}\"\n"));
+    }
+    fs::write(&target_path, &out).map_err(|e| format!("failed to write config.toml: {e}"))?;
+
+    // Validate the newly written config.toml through Decapod's kernel contract.
+    let provenance = read_external_config_via_decapod(false)?;
+    Ok(json!({
+        "status": "migrated",
+        "config_toml": "config.toml",
+        "legacy_preserved": "memoria.json",
+        "reversible": true,
+        "external_config_provenance": provenance
+    }))
+}
+
+/// Safe read-only preview of retention policy against a revision.
+/// Never purges notes or rewrites Git history.
+pub fn retention_preview(rev: &str, now_unix: Option<i64>) -> Result<Value> {
+    let cfg = resolve(&ConfigOverrides::default())?;
+    let snap = Snapshot::load(rev)?;
+    let now = now_unix.unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0)
+    });
+    let total_nodes = snap.records.len();
+    let window_secs = cfg.retention.default_days.saturating_mul(86_400) as i64;
+    let mut candidate_ids = Vec::new();
+    if cfg.retention.default_days > 0 {
+        for (&id, rec) in &snap.records {
+            if let Some(ts_str) = snap.graph.times.get(&rec.time) {
+                if let Some(ts_unix) = parse_iso_date_approx_unix(ts_str) {
+                    if now.saturating_sub(ts_unix) > window_secs {
+                        candidate_ids.push(id);
+                    }
+                }
+            }
+        }
+        candidate_ids.sort_unstable();
+    }
+    Ok(json!({
+        "revision": rev,
+        "mode": cfg.retention.mode,
+        "default_days": cfg.retention.default_days,
+        "auto_purge_configured": cfg.retention.auto_purge,
+        "auto_purge_executed": false,
+        "history_retained_in_git": true,
+        "total_nodes": total_nodes,
+        "eligible_for_retention_action": candidate_ids,
+        "retained_count": total_nodes.saturating_sub(candidate_ids.len())
+    }))
+}
+
+fn parse_iso_date_approx_unix(s: &str) -> Option<i64> {
+    let prefix = s.get(..10)?;
+    let mut parts = prefix.split('-');
+    let y: i64 = parts.next()?.parse().ok()?;
+    let m: i64 = parts.next()?.parse().ok()?;
+    let d: i64 = parts.next()?.parse().ok()?;
+    if !(1970..=2200).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    // Days since Unix epoch (Howard Hinnant's civil-from-days inverse).
+    let y_adj = y - i64::from(m <= 2);
+    let era = y_adj.div_euclid(400);
+    let yoe = y_adj.rem_euclid(400);
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400)
 }

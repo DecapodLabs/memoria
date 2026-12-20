@@ -130,7 +130,10 @@ fn capture_at_commit_time(p: &Path, mut req: Value, commit_unix: u64) -> String 
         p,
         &["capture"],
         &req,
-        &[("GIT_AUTHOR_DATE", &ts_env), ("GIT_COMMITTER_DATE", &ts_env)],
+        &[
+            ("GIT_AUTHOR_DATE", &ts_env),
+            ("GIT_COMMITTER_DATE", &ts_env),
+        ],
         true,
     );
     let branch = res["branch"].as_str().unwrap();
@@ -191,7 +194,8 @@ fn benchmark_and_selective_parity_frozen_corpus() {
             let id = id_counter;
             id_counter += 1;
             let payload = if m == 0 && i == 5 {
-                "Sparse distant quasar milestone recorded in early Atlas architecture review.".into()
+                "Sparse distant quasar milestone recorded in early Atlas architecture review."
+                    .into()
             } else if m == 4 && i == 12 {
                 "Out of order historical zephyr incident linked back to early Atlas design.".into()
             } else {
@@ -280,14 +284,70 @@ fn benchmark_and_selective_parity_frozen_corpus() {
 
     // Run queries BEFORE building index (canonical baseline) and AFTER building index (selective).
     let queries: Vec<(&str, &str, Selector<'_>, u8, bool, Predicate)> = vec![
-        ("zero_hits", &rev_after_correction, Selector::Text("nonexistenttoken"), 0, false, Predicate::All(vec![])),
-        ("sparse_post_correction_nova", &rev_after_correction, Selector::Text("nova"), 0, false, Predicate::All(vec![])),
-        ("stale_term_removed_quasar", &rev_after_correction, Selector::Text("quasar"), 0, false, Predicate::All(vec![])),
-        ("historical_quasar_still_found", &rev_before_correction, Selector::Text("quasar"), 0, false, Predicate::All(vec![])),
-        ("historical_month3_lookup", &rev_after_month3, Selector::Name("Atlas"), 0, false, Predicate::Equal(Field::Importance.logical(3).unwrap())),
-        ("out_of_order_zephyr_1hop", &rev_after_correction, Selector::Text("zephyr"), 1, false, Predicate::All(vec![])),
-        ("backlinks_to_1005", &rev_after_correction, Selector::Text("nova"), 1, true, Predicate::All(vec![])),
-        ("common_term_atlas_filtered", &rev_after_correction, Selector::Text("atlas"), 0, false, Predicate::Equal(Field::Importance.logical(3).unwrap())),
+        (
+            "zero_hits",
+            &rev_after_correction,
+            Selector::Text("nonexistenttoken"),
+            0,
+            false,
+            Predicate::All(vec![]),
+        ),
+        (
+            "sparse_post_correction_nova",
+            &rev_after_correction,
+            Selector::Text("nova"),
+            0,
+            false,
+            Predicate::All(vec![]),
+        ),
+        (
+            "stale_term_removed_quasar",
+            &rev_after_correction,
+            Selector::Text("quasar"),
+            0,
+            false,
+            Predicate::All(vec![]),
+        ),
+        (
+            "historical_quasar_still_found",
+            &rev_before_correction,
+            Selector::Text("quasar"),
+            0,
+            false,
+            Predicate::All(vec![]),
+        ),
+        (
+            "historical_month3_lookup",
+            &rev_after_month3,
+            Selector::Name("Atlas"),
+            0,
+            false,
+            Predicate::Equal(Field::Importance.logical(3).unwrap()),
+        ),
+        (
+            "out_of_order_zephyr_1hop",
+            &rev_after_correction,
+            Selector::Text("zephyr"),
+            1,
+            false,
+            Predicate::All(vec![]),
+        ),
+        (
+            "backlinks_to_1005",
+            &rev_after_correction,
+            Selector::Text("nova"),
+            1,
+            true,
+            Predicate::All(vec![]),
+        ),
+        (
+            "common_term_atlas_filtered",
+            &rev_after_correction,
+            Selector::Text("atlas"),
+            0,
+            false,
+            Predicate::Equal(Field::Importance.logical(3).unwrap()),
+        ),
     ];
 
     // Switch cwd temporarily via CLI for canonical baseline & indexed parity comparison.
@@ -295,9 +355,15 @@ fn benchmark_and_selective_parity_frozen_corpus() {
     for (name, rev, sel, hops, backlinks, pred) in &queries {
         let t_start = Instant::now();
         let req = match sel {
-            Selector::Name(s) => json!({"version":2,"revision":rev,"label":s,"hops":hops,"backlinks":backlinks,"filter":pred_json(pred),"limit":50}),
-            Selector::Id(i) => json!({"version":2,"revision":rev,"label":i,"hops":hops,"backlinks":backlinks,"filter":pred_json(pred),"limit":50}),
-            Selector::Text(s) => json!({"version":2,"revision":rev,"text":s,"hops":hops,"backlinks":backlinks,"filter":pred_json(pred),"limit":50}),
+            Selector::Name(s) => {
+                json!({"version":2,"revision":rev,"label":s,"hops":hops,"backlinks":backlinks,"filter":pred_json(pred),"limit":50})
+            }
+            Selector::Id(i) => {
+                json!({"version":2,"revision":rev,"label":i,"hops":hops,"backlinks":backlinks,"filter":pred_json(pred),"limit":50})
+            }
+            Selector::Text(s) => {
+                json!({"version":2,"revision":rev,"text":s,"hops":hops,"backlinks":backlinks,"filter":pred_json(pred),"limit":50})
+            }
         };
         let out = cli(p, &["query"], &req, true);
         let elapsed_us = t_start.elapsed().as_micros();
@@ -356,7 +422,15 @@ fn benchmark_and_selective_parity_frozen_corpus() {
     // Clone into a fresh repository: verify ZERO clone bloat and full recoverability without archives.
     let clone_fixture = temp_repo("clone-check");
     let clone_dir = clone_fixture.0.join("fresh");
-    git(p, &["clone", "-q", p.to_str().unwrap(), clone_dir.to_str().unwrap()]);
+    git(
+        p,
+        &[
+            "clone",
+            "-q",
+            p.to_str().unwrap(),
+            clone_dir.to_str().unwrap(),
+        ],
+    );
     let clone_git_bytes = dir_size(&clone_dir.join(".git"));
     assert!(!clone_dir.join(".git/memoria").exists());
     // Snapshot + recover parity on fresh clone without any archive artifacts.
@@ -384,7 +458,9 @@ fn pred_json(p: &Predicate) -> Value {
         Predicate::Any(v) => json!({"any": v.iter().map(pred_json).collect::<Vec<_>>()}),
         Predicate::Equal(v) => json!({"equal": [v.field().name(), v.logical()]}),
         Predicate::Unknown(f) => json!({"unknown": f.name()}),
-        Predicate::Between(a, b) => json!({"between": [a.field().name(), a.logical(), b.logical()]}),
+        Predicate::Between(a, b) => {
+            json!({"between": [a.field().name(), a.logical(), b.logical()]})
+        }
     }
 }
 
@@ -419,7 +495,12 @@ fn archival_cutoff_clock_skew_correction_interruption_and_worktree_coordination(
     // 1. Clock skew (now < commit_ts): never underflows, never archives prematurely.
     let skew = cli(
         p,
-        &["archive", "HEAD", &(t0 - 500).to_string(), &cutoff.to_string()],
+        &[
+            "archive",
+            "HEAD",
+            &(t0 - 500).to_string(),
+            &cutoff.to_string(),
+        ],
         &Value::Null,
         true,
     );
@@ -465,7 +546,12 @@ fn archival_cutoff_clock_skew_correction_interruption_and_worktree_coordination(
     // 5. Exact cutoff: archives node 10 atomically and removes stale temp.
     let exact = cli(
         p,
-        &["archive", "HEAD", &(t0 + cutoff).to_string(), &cutoff.to_string()],
+        &[
+            "archive",
+            "HEAD",
+            &(t0 + cutoff).to_string(),
+            &cutoff.to_string(),
+        ],
         &Value::Null,
         true,
     );
@@ -475,13 +561,21 @@ fn archival_cutoff_clock_skew_correction_interruption_and_worktree_coordination(
 
     // Canonical note-data/ tree and specs MUST be byte-identical across archive-only operations.
     assert_eq!(git(p, &["rev-parse", "HEAD:note-data"]), tree_before);
-    assert_eq!(fs::read(p.join(".decapod/managed/specs/INTENT.md")).unwrap(), spec_before);
+    assert_eq!(
+        fs::read(p.join(".decapod/managed/specs/INTENT.md")).unwrap(),
+        spec_before
+    );
     assert_eq!(git(p, &["status", "--porcelain"]), "");
 
     // 6. Repeat invocation at the same cutoff/time is a no-op (fast_path: true).
     let repeat = cli(
         p,
-        &["archive", "HEAD", &(t0 + cutoff).to_string(), &cutoff.to_string()],
+        &[
+            "archive",
+            "HEAD",
+            &(t0 + cutoff).to_string(),
+            &cutoff.to_string(),
+        ],
         &Value::Null,
         true,
     );
@@ -561,12 +655,23 @@ fn archival_cutoff_clock_skew_correction_interruption_and_worktree_coordination(
     assert_eq!(stale_err["error"], "stale base");
 
     // 10. Simultaneous writers across two local Git worktrees serialize cleanly via archive.lock.
-    let wt_dir = p.parent().unwrap().join(format!(
-        "{}-wt2",
-        p.file_name().unwrap().to_str().unwrap()
-    ));
+    let wt_dir = p
+        .parent()
+        .unwrap()
+        .join(format!("{}-wt2", p.file_name().unwrap().to_str().unwrap()));
     let _wt_cleanup = Fixture(wt_dir.clone());
-    git(p, &["worktree", "add", "-q", "-b", "wt2-branch", wt_dir.to_str().unwrap(), "HEAD"]);
+    git(
+        p,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "wt2-branch",
+            wt_dir.to_str().unwrap(),
+            "HEAD",
+        ],
+    );
 
     // Add one unarchived node on HEAD and make it due at `t_due`.
     let head_now = capture_at_commit_time(
@@ -644,7 +749,10 @@ fn archival_cutoff_clock_skew_correction_interruption_and_worktree_coordination(
     eprintln!(
         "COORDINATION no_contention_ms={no_contention_ms} two_worktree_contention_ms={contention_ms}"
     );
-    git(p, &["worktree", "remove", "--force", wt_dir.to_str().unwrap()]);
+    git(
+        p,
+        &["worktree", "remove", "--force", wt_dir.to_str().unwrap()],
+    );
 }
 
 #[test]

@@ -258,18 +258,31 @@ const SYNONYM_GROUPS: &[&[&str]] = &[
     &["ship", "deploy", "releas", "launch", "rollout", "cutov"],
     &["backup", "snapshot", "archiv", "restor", "recover"],
     &["outag", "incid", "crash", "fail", "downtim", "broken"],
-    &["timeout", "slow", "latenc", "stall", "hang", "starv", "lock"],
+    &[
+        "timeout", "slow", "latenc", "stall", "hang", "starv", "lock",
+    ],
     &["secret", "credenti", "token", "key", "password", "auth"],
-    &["prompt", "inspir", "motiv", "spark", "caus", "origin", "reason"],
+    &[
+        "prompt", "inspir", "motiv", "spark", "caus", "origin", "reason",
+    ],
     &["chat", "messag", "slack", "thread", "convers", "email"],
     &["bug", "defect", "error", "issu", "fault", "problem"],
     &["config", "set", "prefer", "option", "polic", "rule"],
     &["delet", "redact", "eras", "remov", "purg", "hid"],
     &["sync", "reconcil", "merg", "push", "fetch", "replic"],
-    &["schedul", "cadenc", "weekly", "daily", "night", "cron", "meet", "standup"],
+    &[
+        "schedul", "cadenc", "weekly", "daily", "night", "cron", "meet", "standup",
+    ],
     &["databas", "storag", "sqlite", "index", "disk", "wal"],
     &["upgrad", "updat", "refresh", "migrat", "patch"],
-    &["encrypt", "cryptograph", "cipher", "sign", "attest", "verif"],
+    &[
+        "encrypt",
+        "cryptograph",
+        "cipher",
+        "sign",
+        "attest",
+        "verif",
+    ],
     &["budget", "limit", "cap", "quota", "window", "token"],
     &["cost", "pric", "spend", "bill", "expens"],
     &["oncall", "rotat", "pager", "alert", "escal"],
@@ -523,9 +536,7 @@ fn score_corpus_filtered(
                     let df_t = *df.get(syn).unwrap_or(&0) as f64;
                     let idf = ((n_docs - df_t + 0.5) / (df_t + 0.5) + 1.0).ln();
                     let tf_f = tf as f64;
-                    bm25 += 0.65
-                        * idf
-                        * (tf_f * (k1 + 1.0))
+                    bm25 += 0.65 * idf * (tf_f * (k1 + 1.0))
                         / (tf_f + k1 * (1.0 - b + b * (dl / avgdl)));
                     matched.push(format!("~{syn}"));
                 }
@@ -757,14 +768,8 @@ pub fn evaluate_evidence_freshness(input: &EvidenceFreshnessInput) -> Value {
     let (age_freshness, age_flagged_stale) =
         classify_freshness(Some(age_secs), input.stale_after_secs);
 
-    let observed_content_sha256 = input
-        .observed_content_bytes
-        .as_ref()
-        .map(|b| sha256_hex(b));
-    let observed_passage_sha256 = input
-        .observed_passage_bytes
-        .as_ref()
-        .map(|b| sha256_hex(b));
+    let observed_content_sha256 = input.observed_content_bytes.as_ref().map(|b| sha256_hex(b));
+    let observed_passage_sha256 = input.observed_passage_bytes.as_ref().map(|b| sha256_hex(b));
 
     let (evidence_status, warrants_uncertainty, detail) = match (
         input.captured_content_sha256.as_deref(),
@@ -1137,7 +1142,9 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
             entry.reasons.extend(reasons.iter().copied());
             if term_id != id {
                 entry.reasons.insert("resolved_supersession");
-                entry.superseded_from.extend(resolution.superseded_from.iter().copied());
+                entry
+                    .superseded_from
+                    .extend(resolution.superseded_from.iter().copied());
             }
             if let Some(peers) = resolution.disputed_peers.get(&term_id) {
                 if !peers.is_empty() {
@@ -1422,7 +1429,9 @@ pub fn evidence_query(
             }
             entry.matched_terms.extend(h.matched_terms.iter().cloned());
             if term_id != h.id {
-                entry.superseded_from.extend(res.superseded_from.iter().copied());
+                entry
+                    .superseded_from
+                    .extend(res.superseded_from.iter().copied());
             }
             if let Some(peers) = res.disputed_peers.get(&term_id) {
                 entry.disputed_with.extend(peers.iter().copied());
@@ -1485,10 +1494,8 @@ pub fn evidence_query(
     let mut selected_set: Set<u32> = Set::new();
     let mut selected_meta: Map<u32, ResolvedEvidence> = Map::new();
 
-    let mut all_by_id: Map<u32, ResolvedEvidence> = resolved_list
-        .into_iter()
-        .map(|r| (r.id, r))
-        .collect();
+    let mut all_by_id: Map<u32, ResolvedEvidence> =
+        resolved_list.into_iter().map(|r| (r.id, r)).collect();
 
     let mut ordered_ids: Vec<u32> = all_by_id.keys().copied().collect();
     ordered_ids.sort_by(|a, b| {
@@ -1510,14 +1517,16 @@ pub fn evidence_query(
                 if selected_set.contains(&peer_id) || !snap.records.contains_key(&peer_id) {
                     continue;
                 }
-                let peer_ev = all_by_id.remove(&peer_id).unwrap_or_else(|| ResolvedEvidence {
-                    id: peer_id,
-                    relevance_score: base_score,
-                    matched_terms: Set::new(),
-                    superseded_from: Set::new(),
-                    disputed_with: [id].into_iter().collect(),
-                    chain_uncertain: false,
-                });
+                let peer_ev = all_by_id
+                    .remove(&peer_id)
+                    .unwrap_or_else(|| ResolvedEvidence {
+                        id: peer_id,
+                        relevance_score: base_score,
+                        matched_terms: Set::new(),
+                        superseded_from: Set::new(),
+                        disputed_with: [id].into_iter().collect(),
+                        chain_uncertain: false,
+                    });
                 selected_ids.push(peer_id);
                 selected_set.insert(peer_id);
                 selected_meta.insert(peer_id, peer_ev);

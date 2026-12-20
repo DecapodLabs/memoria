@@ -296,7 +296,10 @@ fn filtered_export_enforces_privacy_boundary_across_all_surfaces() {
         }),
         true,
     );
-    git(p, &["merge", "--ff-only", rename["branch"].as_str().unwrap()]);
+    git(
+        p,
+        &["merge", "--ff-only", rename["branch"].as_str().unwrap()],
+    );
 
     let canaries = [
         "canary-restricted-source.invalid",
@@ -324,8 +327,14 @@ fn filtered_export_enforces_privacy_boundary_across_all_surfaces() {
     let json_cmd_str = serde_json::to_string(&json_cmd).unwrap();
     let json_body = fs::read_to_string(&json_path).unwrap();
     for canary in &canaries {
-        assert!(!json_cmd_str.contains(canary), "JSON cmd leaked canary: {canary}");
-        assert!(!json_body.contains(canary), "JSON export leaked canary: {canary}");
+        assert!(
+            !json_cmd_str.contains(canary),
+            "JSON cmd leaked canary: {canary}"
+        );
+        assert!(
+            !json_body.contains(canary),
+            "JSON export leaked canary: {canary}"
+        );
     }
     let parsed: Value = serde_json::from_str(&json_body).unwrap();
     assert_eq!(parsed["exported_nodes"], 2);
@@ -360,8 +369,14 @@ fn filtered_export_enforces_privacy_boundary_across_all_surfaces() {
     let md_cmd_str = serde_json::to_string(&md_cmd).unwrap();
     let md_body = fs::read_to_string(&md_path).unwrap();
     for canary in &canaries {
-        assert!(!md_cmd_str.contains(canary), "MD cmd leaked canary: {canary}");
-        assert!(!md_body.contains(canary), "MD export leaked canary: {canary}");
+        assert!(
+            !md_cmd_str.contains(canary),
+            "MD cmd leaked canary: {canary}"
+        );
+        assert!(
+            !md_body.contains(canary),
+            "MD export leaked canary: {canary}"
+        );
     }
     assert!(md_body.contains("Public architecture note referencing shared topic."));
     assert!(md_body.contains("SharedTopicRenamed"));
@@ -378,7 +393,10 @@ fn filtered_export_enforces_privacy_boundary_across_all_surfaces() {
     );
     let tar_cmd_str = serde_json::to_string(&tar_cmd).unwrap();
     for canary in &canaries {
-        assert!(!tar_cmd_str.contains(canary), "tar cmd leaked canary: {canary}");
+        assert!(
+            !tar_cmd_str.contains(canary),
+            "tar cmd leaked canary: {canary}"
+        );
     }
     let raw_tar = gzip_decompress(&fs::read(&tar_path).unwrap()).unwrap();
     let members = tar_extract(&raw_tar).unwrap();
@@ -443,7 +461,10 @@ fn filtered_export_enforces_privacy_boundary_across_all_surfaces() {
         &Value::Null,
         false,
     );
-    assert!(bad_err["error"].as_str().unwrap().contains("max_sensitivity"));
+    assert!(bad_err["error"]
+        .as_str()
+        .unwrap()
+        .contains("max_sensitivity"));
 
     // 6. Unfiltered export preserves full fidelity (all 4 nodes, all dictionaries, all edges).
     let full = cli(p, &["export", "HEAD", "json"], &Value::Null, true);
@@ -542,7 +563,12 @@ fn issue_84_redaction_durability_across_recall_export_index_archive_and_sync() {
     let rev_before = git(p, &["rev-parse", "HEAD"]);
 
     // Create a pre-redaction archive and derived index to simulate older derived state.
-    let _arch = cli(p, &["archive", &rev_before, &now.to_string(), "0"], &Value::Null, true);
+    let _arch = cli(
+        p,
+        &["archive", &rev_before, &now.to_string(), "0"],
+        &Value::Null,
+        true,
+    );
     let _idx0 = cli(p, &["index", &rev_before], &Value::Null, true);
 
     // Offline stale writer branches from rev_before BEFORE redaction:
@@ -596,9 +622,15 @@ fn issue_84_redaction_durability_across_recall_export_index_archive_and_sync() {
     assert!(!red_str.contains("SECRET_84_PAYLOAD"));
     assert!(!red_str.contains("secret-84-exclusive-source.invalid"));
     let deps = red["unresolved_dependent_copies"].as_array().unwrap();
-    assert!(deps.iter().any(|d| d["node_id"] == 2), "must report linked summary node 2: {red}");
+    assert!(
+        deps.iter().any(|d| d["node_id"] == 2),
+        "must report linked summary node 2: {red}"
+    );
     assert_eq!(red["redaction_boundary"]["hides_payload"], true);
-    assert_eq!(red["redaction_boundary"]["suppresses_from_current_use"], true);
+    assert_eq!(
+        red["redaction_boundary"]["suppresses_from_current_use"],
+        true
+    );
     assert_eq!(red["redaction_boundary"]["permanent_deletion"], false);
     assert_eq!(red["redaction_boundary"]["history_retained_in_git"], true);
     git(p, &["merge", "--ff-only", red["branch"].as_str().unwrap()]);
@@ -630,15 +662,29 @@ fn issue_84_redaction_durability_across_recall_export_index_archive_and_sync() {
         }),
         true,
     );
-    assert!(rank["hits"].as_array().unwrap().iter().all(|h| h["id"] != 1));
+    assert!(rank["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|h| h["id"] != 1));
 
     let ev = cli(
         p,
-        &["evidence", &rev_after, "SECRET_84_PAYLOAD", &now.to_string(), "5"],
+        &[
+            "evidence",
+            &rev_after,
+            "SECRET_84_PAYLOAD",
+            &now.to_string(),
+            "5",
+        ],
         &Value::Null,
         true,
     );
-    assert!(ev["remembered_facts"].as_array().unwrap().iter().all(|f| f["node_id"] != 1));
+    assert!(ev["remembered_facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["node_id"] != 1));
 
     let res = cli(
         p,
@@ -653,17 +699,30 @@ fn issue_84_redaction_durability_across_recall_export_index_archive_and_sync() {
         }),
         true,
     );
-    assert!(res["items"].as_array().unwrap().iter().all(|i| i["id"] != 1));
+    assert!(res["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|i| i["id"] != 1));
 
     // Graph traversal from summary node 2 -> node 1 sees only [REDACTED] payload/provenance and detached source/labels.
-    let trav = cli(p, &["lookup", &rev_after, "SharedTeam", "1"], &Value::Null, true);
+    let trav = cli(
+        p,
+        &["lookup", &rev_after, "SharedTeam", "1"],
+        &Value::Null,
+        true,
+    );
     let trav_str = serde_json::to_string(&trav).unwrap();
     assert!(!trav_str.contains("SECRET_84_PAYLOAD"));
     assert!(!trav_str.contains("SECRET_84_PROVENANCE"));
     assert!(!trav_str.contains("secret-84-exclusive-source.invalid"));
     assert!(trav_str.contains("Unrelated team standup is at 10:00 daily."));
     // Independent summary node 2 is preserved (never auto-deleted!).
-    assert!(trav["nodes"].as_array().unwrap().iter().any(|n| n["id"] == 2));
+    assert!(trav["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|n| n["id"] == 2));
 
     // Export (both filtered and unfiltered) must not leak secret payload, provenance, exclusive source, exclusive label, or exclusive alias!
     let exp_unfiltered = cli(p, &["export", &rev_after, "json"], &Value::Null, true);
@@ -675,7 +734,10 @@ fn issue_84_redaction_durability_across_recall_export_index_archive_and_sync() {
         "SECRET_84_EXCLUSIVE_LABEL",
         "SECRET_84_EXCLUSIVE_RENAMED",
     ] {
-        assert!(!exp_u_str.contains(secret), "unfiltered export leaked {secret}");
+        assert!(
+            !exp_u_str.contains(secret),
+            "unfiltered export leaked {secret}"
+        );
     }
     // Shared label and shared source remain intact for unrelated notes!
     assert_eq!(exp_unfiltered["export"]["labels"]["1"], "SharedTeam");
@@ -717,7 +779,10 @@ fn issue_84_redaction_durability_across_recall_export_index_archive_and_sync() {
         false,
     );
     assert!(
-        restore_attempt["error"].as_str().unwrap().contains("redacted"),
+        restore_attempt["error"]
+            .as_str()
+            .unwrap()
+            .contains("redacted"),
         "restoring archived content over redacted node must fail closed: {restore_attempt}"
     );
 

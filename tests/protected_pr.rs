@@ -291,8 +291,22 @@ exit 0
     assert_eq!(done["remote_verified"], true);
 
     // 6. Fresh clone from bare remote recalls node 77 cleanly despite rewritten squash SHA!
-    git(&root.0, &["clone", "-q", bare.to_str().unwrap(), fresh.to_str().unwrap()]);
-    let recall = cli_env(&fresh, &["lookup", "HEAD", "Private", "0"], &Value::Null, &[], true);
+    git(
+        &root.0,
+        &[
+            "clone",
+            "-q",
+            bare.to_str().unwrap(),
+            fresh.to_str().unwrap(),
+        ],
+    );
+    let recall = cli_env(
+        &fresh,
+        &["lookup", "HEAD", "Private", "0"],
+        &Value::Null,
+        &[],
+        true,
+    );
     assert_eq!(recall["nodes"].as_array().unwrap().len(), 1);
     assert!(recall["nodes"][0]["payload"]
         .as_str()

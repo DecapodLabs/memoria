@@ -146,3 +146,39 @@ product_type = "application"
 
 [tracker]
 provider = "decapod"
+
+[upgrade]
+preserve_paths = ["memoria.json", "note-data"]
+include_protected_paths = false
+
+[[external_configs]]
+namespace = "memoria"
+path = "config.toml"
+presence = "optional"
+precedence = 10
+protect_on_upgrade = true
+description = "Owner-managed root Memoria settings and retention policy (never distributed with private values)."
+
+[external_configs.fields."retention.default_days"]
+type = "integer"
+min = 0
+max = 36500
+
+[external_configs.fields."retention.mode"]
+type = "string"
+allowed_values = ["keep", "archive", "preview"]
+
+[external_configs.fields."retention.auto_purge"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_fetch"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_merge"]
+type = "boolean"
+
+[external_configs.fields."sync.auto_push"]
+type = "boolean"
+
+[external_configs.fields."sync.remote"]
+type = "string"
