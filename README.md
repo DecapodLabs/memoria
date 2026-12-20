@@ -23,10 +23,10 @@
 
 ## Quickstart
 
-[![Install Memoria](https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DecapodLabs/memoria/generate)
+[![Install Memoria](https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me)
 
-Select **Private**, then clone and open your new repository with your agent.
+Create your private Memoria repository, then clone and open it with your agent.
 
 > I came across something interesting today...
 
-*Pre-release: template installation is not yet enabled.*
+*Pre-release: installation is not yet enabled. Confirm the Memoria template and private visibility before creating your repository.*
