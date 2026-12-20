@@ -78,6 +78,11 @@
       "id": "chk_memoria_78_79_v01964_heal",
       "summary": "Commit v0.196.4 healed entrypoints and manifest",
       "input_digest": "sha256:e34b3f6094e590cbdcd4e8c6da13069e39bc96b77fef5e68c2759048de140d8a"
+    },
+    {
+      "id": "chk_memoria_78_79_digest",
+      "summary": "Update reviewed_sources_digest for updated memoria.yml and memoria-update.yml workflows",
+      "input_digest": "sha256:e19279be1c093243d575cbcd75e62e097d968f8976f527bd58be4afcabe93f03"
     }
   ],
   "intents": {
