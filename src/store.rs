@@ -379,9 +379,13 @@ impl Snapshot {
         extend(&mut graph.labels, request.labels)?;
         let mut seen = Set::new();
         let mut encoded_nodes: Vec<(u32, Vec<u8>)> = Vec::with_capacity(request.nodes.len());
+        let mut touched_ids = Vec::with_capacity(request.nodes.len());
         for n in request.nodes {
             if !seen.insert(n.id) || graph.nodes.contains_key(&n.id) != n.replaces {
                 return Err("duplicate node or missing correction target".into());
+            }
+            if n.id == 0 || n.context.provenance.trim().is_empty() {
+                return Err("missing identity or provenance".into());
             }
             let mut metadata = Metadata::default();
             for (key, val) in n.metadata {
@@ -398,10 +402,58 @@ impl Snapshot {
                 payload: n.payload,
             };
             let bytes = record.encode(graph).map_err(|e| format!("{e:?}"))?;
+            // Remove old label postings if replacing an existing node.
+            if let Some(old_ctx) = graph.nodes.get(&n.id) {
+                for &old_lbl in &old_ctx.labels {
+                    if let Some(set) = graph.postings.get_mut(&old_lbl) {
+                        set.remove(&n.id);
+                        if set.is_empty() {
+                            graph.postings.remove(&old_lbl);
+                        }
+                    }
+                }
+            }
+            for &lbl in &n.context.labels {
+                if !graph.labels.contains_key(&lbl) {
+                    return Err("unknown label".into());
+                }
+                graph.postings.entry(lbl).or_default().insert(n.id);
+            }
             graph.nodes.insert(n.id, n.context);
+            touched_ids.push(n.id);
             encoded_nodes.push((n.id, bytes));
         }
-        graph.postings = graph.index()?;
+        // Validate edges on newly added/replaced nodes (after all batch node IDs are inserted)
+        // plus dictionary/label/alias/attention invariants in O(delta + labels).
+        for id in touched_ids {
+            let mut edges = Set::new();
+            for e in &graph.nodes[&id].edges {
+                if !edges.insert((&e.kind, e.target)) {
+                    return Err("duplicate edge".into());
+                }
+                if e.kind.trim().is_empty() || !graph.nodes.contains_key(&e.target) {
+                    return Err("invalid edge".into());
+                }
+            }
+        }
+        if graph.attention.keys().any(|id| !graph.nodes.contains_key(id)) {
+            return Err("unknown attention target".into());
+        }
+        let mut names = Set::new();
+        for name in graph.labels.values() {
+            if !names.insert(normalize(name)) {
+                return Err("ambiguous label".into());
+            }
+        }
+        for (alias, id) in &graph.aliases {
+            if alias.is_empty()
+                || *alias != normalize(alias)
+                || !graph.labels.contains_key(id)
+                || !names.insert(alias.clone())
+            {
+                return Err("invalid or ambiguous alias".into());
+            }
+        }
         Ok(encoded_nodes)
     }
 
