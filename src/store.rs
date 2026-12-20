@@ -1179,7 +1179,7 @@ pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
         "commands": ["discover", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
-            "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "config", "config --redacted", "migrate-config",
+            "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "check-ci-diff BASE CANDIDATE", "config", "config --redacted", "migrate-config",
             "retention-preview REV [UNIX_SECONDS]", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
             "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
