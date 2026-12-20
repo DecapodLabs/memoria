@@ -28,14 +28,7 @@ Each datagram carries a 32-bit descriptor spanning 14 dimensions of importance, 
 
 Complex knowledge is represented by connected datagrams rather than truncated. Original evidence can be retained separately.
 
-| Capture volume | Knowledge datagrams | Estimated logical storage |
-|---|---:|---:|
-| One working day | 200 | 85.5 KiB |
-| One year | 52,000 | 21.7 MiB |
-| Ten years | 520,000 | 217 MiB |
-| Thirty years | 1,560,000 | 652 MiB |
-
-Capacity projections assume 260 working days annually and 438 bytes per datagram including illustrative shared graph overhead. Git history, filesystem allocation and retained original artifacts are additional. Actual performance and repository footprint remain subject to [qualification](https://github.com/DecapodLabs/memoria/issues/33).
+Designed to accommodate millions of knowledge datagrams within a single Git repository, with actual storage and performance subject to [benchmark qualification](https://github.com/DecapodLabs/memoria/issues/33).
 
 ## Infrastructure
 
