@@ -193,7 +193,11 @@ impl Graph {
                 }
                 postings.entry(label).or_default().insert(id);
             }
+            let mut edges = Set::new();
             for e in &ctx.edges {
+                if !edges.insert((&e.kind, e.target)) {
+                    return Err("duplicate edge".into());
+                }
                 if e.kind.trim().is_empty() || !self.nodes.contains_key(&e.target) {
                     return Err("invalid edge".into());
                 }
@@ -369,8 +373,23 @@ pub fn capture(request: Capture) -> Result<Value> {
     let commit = oid(&args, &[])?;
     verify(&base, &commit)?;
     let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\n");
-    git(&["update-ref", "--stdin"], txn.as_bytes())
-        .map_err(|_| "stale base or branch already exists")?;
+    let commit = if git(&["update-ref", "--stdin"], txn.as_bytes()).is_ok() {
+        commit
+    } else {
+        // A previous attempt may have committed successfully before losing its response.
+        let prior = revision(&branch)?;
+        if oid(
+            &["rev-parse", "--verify", &format!("{prior}^{{tree}}")],
+            &[],
+        )? != tree
+        {
+            return Err("pending branch contains a different capture".into());
+        }
+        verify(&base, &prior)?;
+        let check = format!("verify HEAD {base}\nverify {branch} {prior}\n");
+        git(&["update-ref", "--stdin"], check.as_bytes())?;
+        prior
+    };
     Ok(json!({"status":"pending","commit":commit,"branch":branch,"base":base}))
 }
 
@@ -444,6 +463,7 @@ pub fn discover() -> Value {
         "stdin": {"capture": ["version","base","branch"], "query": ["revision","label","hops","filter"]},
         "query_example": {"version":VERSION,"revision":"HEAD","label":"Atlas","hops":0,"filter":{"all":[]},"limit":20},
         "pagination": {"max_limit":MAX_PAGE, "continuation":"Use commit as revision and next_after as after until null"},
+        "backlinks":"Set backlinks to true to follow incoming edges instead of outgoing edges",
         "max_hops":3, "max_datagram_bytes":256, "error_exit":1
     })
 }
@@ -469,7 +489,14 @@ pub fn query(
     filter: &Predicate,
     time: Option<u32>,
 ) -> Result<Value> {
-    query_page(rev, label, hops, filter, time, None, None)
+    query_page(rev, label, hops, filter, time, QueryOptions::default())
+}
+
+#[derive(Default)]
+pub struct QueryOptions {
+    pub limit: Option<usize>,
+    pub after: Option<u32>,
+    pub backlinks: bool,
 }
 
 pub fn query_page(
@@ -478,15 +505,14 @@ pub fn query_page(
     hops: u8,
     filter: &Predicate,
     time: Option<u32>,
-    limit: Option<usize>,
-    after: Option<u32>,
+    options: QueryOptions,
 ) -> Result<Value> {
-    let page = match (limit, after) {
+    let page = match (options.limit, options.after) {
         (None, None) => Request::All,
         (Some(limit @ 1..=MAX_PAGE), after) => Request::Page { limit, after },
         _ => return Err("pagination requires a limit of 1 to 256".into()),
     };
-    retrieve(rev, label, hops, filter, time, page)
+    retrieve(rev, label, hops, filter, time, page, options.backlinks)
 }
 
 enum Request {
@@ -504,6 +530,7 @@ pub fn resurface(rev: &str, label: &str, now: u64) -> Result<Value> {
         &Predicate::All(vec![]),
         None,
         Request::Due(now),
+        false,
     )
 }
 
@@ -514,6 +541,7 @@ fn retrieve(
     filter: &Predicate,
     time: Option<u32>,
     request: Request,
+    backlinks: bool,
 ) -> Result<Value> {
     if hops > 3 {
         return Err("hop limit".into());
@@ -524,12 +552,25 @@ fn retrieve(
     let label_id = g.label_id(label)?;
     let direct = g.postings.get(&label_id).cloned().unwrap_or_default();
     let mut ids = direct.clone();
+    let mut frontier = direct.clone();
     for _ in 0..hops {
-        let next: Vec<_> = ids
-            .iter()
-            .flat_map(|id| g.nodes[id].edges.iter().map(|e| e.target))
-            .collect();
-        ids.extend(next);
+        let mut next = Set::new();
+        if backlinks {
+            for (&id, ctx) in &g.nodes {
+                if ctx.edges.iter().any(|e| frontier.contains(&e.target)) {
+                    next.insert(id);
+                }
+            }
+        } else {
+            for id in &frontier {
+                next.extend(g.nodes[id].edges.iter().map(|e| e.target));
+            }
+        }
+        next.retain(|id| ids.insert(*id));
+        if next.is_empty() {
+            break;
+        }
+        frontier = next;
     }
     ids.retain(|id| {
         let n = &snapshot.records[id];

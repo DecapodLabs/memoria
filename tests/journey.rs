@@ -110,7 +110,14 @@ fn capture_classify_commit_clone_lookup_recover() {
     assert_eq!(result["status"], "pending");
     assert_eq!(git(&p, &["rev-parse", "HEAD"]), base);
     assert_eq!(git(&p, &["status", "--porcelain"]), "");
-    cli(&p, &["capture"], &request, false);
+    assert_eq!(cli(&p, &["capture"], &request, true), result);
+    let mut collision = request.clone();
+    collision["nodes"][0]["payload"] = json!("different capture");
+    cli(&p, &["capture"], &collision, false);
+    assert_eq!(
+        git(&p, &["rev-parse", "refs/heads/memoria/atlas"]),
+        result["commit"]
+    );
     git(
         &p,
         &[
@@ -432,4 +439,45 @@ fn discovery_status_and_paging_pin_history() {
         assert!(cli(p, &["query"], &invalid, false)["error"].is_string());
     }
     cli(p, &["status", "invalid-ref"], &Value::Null, false);
+}
+
+#[test]
+fn offline_link_and_revision_bound_backlinks() {
+    let fixture = new_repo();
+    let p = &fixture.0;
+    let link = "https://example.invalid/$(touch unwanted)";
+    let mut body = json!({"base":git(p,&["rev-parse","HEAD"]),"branch":"links","version":2,
+        "sources":{"1":link}, "labels":{"1":"Origin"},"nodes":[
+        {"id":1,"payload":link,"metadata":{},"source":1,
+          "context":{"labels":[1],"provenance":"link only","edges":[{"kind":"cites","target":2}]}},
+        {"id":2,"payload":"second","metadata":{},"context":{"provenance":"archive","edges":[{"kind":"cites","target":3}]}},
+        {"id":3,"payload":"third","metadata":{},"context":{"provenance":"archive","edges":[{"kind":"related","target":1}]}}
+    ]});
+    let mut invalid = body.clone();
+    invalid["nodes"][0]["context"]["edges"] =
+        json!([{"kind":"cites","target":2},{"kind":"cites","target":2}]);
+    cli(p, &["capture"], &invalid, false);
+    let rev = commit_data(p, body.take());
+    let mut q = json!({"revision":rev,"hops":1,"filter":{"all":[]},"label":"Origin"});
+    let forward = cli(p, &["query"], &q, true);
+    assert_eq!(ids(&forward), [1, 2]);
+    assert_eq!(forward["nodes"][0]["source"], link);
+    assert_eq!(forward["nodes"][0]["payload"], link);
+    assert!(!p.join("unwanted").exists());
+    q["backlinks"] = json!(true);
+    let reverse = cli(p, &["query"], &q, true);
+    assert_eq!(ids(&reverse), [1, 3]);
+    assert_eq!(
+        reverse["nodes"][1]["edges"][0],
+        json!({"kind":"related","target":1})
+    );
+    q["hops"] = json!(3);
+    assert_eq!(ids(&cli(p, &["query"], &q, true)), [1, 2, 3]);
+    commit_data(
+        p,
+        json!({"branch":"correction","nodes":[{"id":3,"replaces":true,"payload":"third","metadata":{},"context":{"provenance":"corrected"}}]}),
+    );
+    assert_eq!(ids(&cli(p, &["query"], &q, true)), [1, 2, 3]);
+    q["revision"] = json!("HEAD");
+    assert_eq!(ids(&cli(p, &["query"], &q, true)), [1]);
 }

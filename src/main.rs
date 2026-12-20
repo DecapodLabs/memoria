@@ -48,6 +48,8 @@ impl Filter {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {
+    #[serde(default)]
+    backlinks: bool,
     #[serde(default = "current_version")]
     version: u8,
     limit: Option<usize>,
@@ -89,8 +91,11 @@ fn run() -> Result<Value, String> {
                 q.hops,
                 &q.filter.compile()?,
                 q.time,
-                q.limit,
-                q.after,
+                memoria::store::QueryOptions {
+                    limit: q.limit,
+                    after: q.after,
+                    backlinks: q.backlinks,
+                },
             )
         }
         [op, rev, label, hops] if op == "lookup" => {

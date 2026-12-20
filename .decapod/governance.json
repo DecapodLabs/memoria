@@ -23,6 +23,11 @@
       "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
       "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
       "status": "open"
+    },
+    "retry-graph": {
+      "statement": "Replaying a pending batch returns the same verified ref while conflicting retries fail. Directed backlinks follow the selected revision and reject duplicate edges.",
+      "falsifier": "Ref changes, cycles repeat nodes, or correction changes historical results.",
+      "status": "open"
     }
   },
   "checkpoints": [
@@ -30,6 +35,11 @@
       "id": "agent-interface",
       "summary": "Bind the post-47 work to the merged main baseline. Add offline discovery, graph status and revision-pinned paged queries with Rust integration coverage. Position the Decapod badge at line six.",
       "input_digest": "sha256:eaba24e753144fb77ae65d86fd796c607ee4042e09a8be887dcabb87a69abe11"
+    },
+    {
+      "id": "retry-graph",
+      "summary": "Reject duplicate edge identities, preserve pending ref identity across retries and support bounded historical backlinks with offline source tests.",
+      "input_digest": "sha256:d2b7b0112ad4442d170d844018f91f42fa7dee0f78003eef8df2b10ce7e1b9d6"
     }
   ],
   "intents": {
@@ -102,6 +112,35 @@
               "src/store.rs",
               "tests/journey.rs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:297f43893e4423be3a830e363db8bea8f551c87987984095f78b5d323028f8e4",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:0c024df75c0444871299fe549ecfac9ed40ce8d32c1d7a130b56fae0bfe70b62",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:113460e35030c0d398f690680b60b6dbdf85fd6a09143f6ef1876f88d123d10b"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "rust-proof-repair",
+            "touched_paths": [
+              ".decapod/config.toml",
+              ".decapod/managed/specs/interfaces.md",
+              "src/store.rs",
+              "tests/journey.rs"
+            ]
           }
         ],
         "task_id": "docs_01ma8n36n0jedbq8"
@@ -123,8 +162,16 @@
       "active_boundaries": [
         "No private data or self-approval. Retain all proof obligations."
       ],
-      "artifact_hash": "sha256:c18082b0367260b4f57d4db34861ea470e723741c24c8f20fa0edc425d49fbd8",
+      "artifact_hash": "sha256:6be8ac6e17bbc71e06f278114f1cb60250c3c6bb0b4e436c0f20e46a7d947412",
       "checks": [
+        {
+          "name": "37b9da7 decapod validate ordering and source inventory",
+          "status": "failed"
+        },
+        {
+          "name": "37b9da7 independent source export cargo test --offline --locked 14 Rust tests",
+          "status": "passed"
+        },
         {
           "name": "Decapod init dry run detects stale source inventory",
           "status": "failed"
@@ -154,10 +201,17 @@
             "intent_id": "intent:memoria-mvp-followup",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:memoria-mvp-followup",
+            "event_id": "event:5",
+            "intent_id": "intent:memoria-mvp-followup",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "memoria-mvp-followup": {
@@ -185,6 +239,26 @@
                   "src,tests,README.md,managed specifications,proof"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/store.rs",
+                  "src/main.rs",
+                  "tests/journey.rs",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "37b9da7 independent source export cargo test --offline --locked 14 Rust tests",
+                  "37b9da7 decapod validate ordering and source inventory"
+                ],
+                "scope": [
+                  "src,tests,README.md,managed specifications,proof"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
