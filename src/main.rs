@@ -6,6 +6,7 @@ use memoria::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
+    mascot::run_mascot_cmd,
     retrieval::{
         evidence_query, rank_search, resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
     },
@@ -207,6 +208,8 @@ fn run() -> Result<Value, String> {
         [op, rev, node_id] if op == "scan-injection" => {
             scan_injection(rev, Some(node_id.parse().map_err(|_| "invalid node_id")?))
         }
+        [op, mode] if op == "mascot" => run_mascot_cmd(mode, None),
+        [op, mode, out] if op == "mascot" => run_mascot_cmd(mode, Some(out)),
         _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }
