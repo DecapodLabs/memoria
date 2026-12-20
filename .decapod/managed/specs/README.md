@@ -30,7 +30,7 @@ These files are the project-local contract for humans and agents.
 
 ## Canonical `.decapod/` Layout
 - `.decapod/data/`: canonical control-plane state (SQLite + ledgers).
-- `.decapod/managed/Dockerfile.decapod`: Decapod's project-specific execution image; Decapod runs inside it and may add project build dependencies such as Go, Python, or system packages. Glibc is the default; `--image-profile alpine` selects the GHCR `-alpine`-tagged musl image.
+- `.decapod/managed/Dockerfile.decapod`: Decapod's project-specific execution image; Memoria uses Cargo with the committed lockfile and Git for repository fixtures. The required Rust suites cover datagrams and metadata, frozen retrieval queries and end-to-end Git journeys. Glibc is the default; `--image-profile alpine` selects the GHCR `-alpine`-tagged musl image.
 - `.decapod/managed/specs/`: **Living project specs** for humans and agents.
 - `Dockerfile` at the project root remains the product application's container image and is the artifact users package and deploy.
 - `.decapod/managed/context/`: ignored, current-run deterministic context capsules.
