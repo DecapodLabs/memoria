@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "aebb3bec96aff52d4520976847188757a8500f32",
+    "accepted_commit": "1d56debcb9f31444c8e07be021a96af6015d17c1",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,39 +40,30 @@
     }
   },
   "change": {
-    "id": "change_01MAA1VT54VHVQQ9MKV8RVWPCK",
-    "base_commit": "aebb3bec96aff52d4520976847188757a8500f32",
+    "id": "change_01MAA2J1DTVRXSZS9DNVPJCEXD",
+    "base_commit": "1d56debcb9f31444c8e07be021a96af6015d17c1",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-83-filtered-export": {
-      "statement": "Filtered exports render from a single PermittedExportView, fail closed on unset or invalid sensitivity, and omit all restricted-only dictionaries, aliases, and cross-boundary edges across JSON, Markdown, tar.gz members, and CLI output",
-      "falsifier": "Any restricted or unclassified canary appears in filtered JSON, Markdown, tar.gz members, or CLI output, or unfiltered export loses fidelity",
+    "claim-82-86-truth-budget": {
+      "statement": "evidence_query and resurface_context resolve explicit supersession/contradiction chains before answer selection (#82) and enforce exact serialized JSON byte-based context budgets with deterministic oversized skipping (#86)",
+      "falsifier": "An obsolete or disputed note surfaces as a settled current fact at K=1 or K=5, or resurface_context exceeds token_budget or breaks early on an oversized middle item",
       "status": "supported",
       "proof_refs": [
-        "tests/lifecycle.rs::filtered_export_enforces_privacy_boundary_across_all_surfaces"
+        "tests/retrieval.rs::issue_82_supersession_contradictions_disputes_and_pinned_history",
+        "tests/retrieval.rs::issue_86_context_budget_accounts_for_serialized_output_and_skips_oversized"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-83-filtered-export",
-      "summary": "Enforce single PermittedExportView for filtered exports (#83) with fail-closed unset sensitivity and canary-free regression proofs",
-      "input_digest": "sha256:d195d81651f95bc834cc1f06ef3c985916db39bec0efa5e7129e0f3fbe2c0b7c"
-    },
-    {
-      "id": "chk-83-final",
-      "summary": "Single PermittedExportView for filtered exports (#83) with fail-closed unset sensitivity and canary-free regression proofs",
-      "input_digest": "sha256:9ca36984262278816b1017bea1ca09e7fa3bfda4644aee209b80a32231404be8"
-    },
-    {
-      "id": "chk-83-validated",
-      "summary": "Reviewed all publication specs and finalized #83 filtered export privacy boundary",
-      "input_digest": "sha256:4ce1e11272fd3f85cec6c8a9b4d707e7c5c7df2265597885772382f8d4335547"
+      "id": "chk-82-86-final",
+      "summary": "Implement #82 truth/dispute resolution and #86 serialized context budget accounting with regression proofs",
+      "input_digest": "sha256:956f659d5e6e2becdca88598366929ff6eb3be3d97738d4eb37990a2a8412e61"
     }
   ],
   "intents": {
-    "intent:change_01MAA1VT54VHVQQ9MKV8RVWPCK": {
+    "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -82,14 +73,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAA1VT54VHVQQ9MKV8RVWPCK",
+      "id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #83: Keep excluded knowledge out of every part of a filtered export",
-      "refined_intent": "Implement #83: Keep excluded knowledge out of every part of a filtered export",
+      "raw_intent": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
+      "refined_intent": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -102,7 +93,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #83: Keep excluded knowledge out of every part of a filtered export",
+      "intent": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -112,64 +103,64 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Component boundaries unchanged; PermittedExportView is internal to src/lifecycle.rs",
-          "reviewed_code_fingerprint": "2b1936b0070eb6474d7d1ceebb6f001a7da5cefddf32efbf978ef959246f45ae",
-          "reviewed_diff_fingerprint": "f5556043efe2c6f3fd927a0102ecc1f197cc9bb3f459e405baf3c5729403bc7c",
+          "reason": "Component boundaries unchanged; TruthIndex and serialized budget estimator live inside src/retrieval.rs",
+          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
+          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
           "spec_material_hash": "99329c8388104bfd7fa300d73cfb6f43caf33fcaf1b127ec52bf51bcab14fab6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated lifecycle export interface contract for #83 filtered export boundary",
-          "reviewed_code_fingerprint": "2b1936b0070eb6474d7d1ceebb6f001a7da5cefddf32efbf978ef959246f45ae",
-          "reviewed_diff_fingerprint": "f5556043efe2c6f3fd927a0102ecc1f197cc9bb3f459e405baf3c5729403bc7c",
-          "spec_material_hash": "93c94e075457f278463db342bb2b42c45aaa304875365fbd71b23d0f188d4703"
+          "reason": "Updated retrieval/resurfacing interface contracts for #82 truth resolution and #86 serialized context budgets",
+          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
+          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
+          "spec_material_hash": "9017962ea9fdc38eab7a9cdc4ae4a62dd5ed7223a703d90c5889fd420da672a7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Deployment and runbook unchanged by #83",
-          "reviewed_code_fingerprint": "2b1936b0070eb6474d7d1ceebb6f001a7da5cefddf32efbf978ef959246f45ae",
-          "reviewed_diff_fingerprint": "f5556043efe2c6f3fd927a0102ecc1f197cc9bb3f459e405baf3c5729403bc7c",
+          "reason": "Operational deployment and runbooks unchanged by #82 and #86",
+          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
+          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
           "spec_material_hash": "2bcee58d045a7a95b587e6697f6095cf957bd4f86db2ac833a4d004214e9959b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #83 PermittedExportView privacy boundary and fail-closed sensitivity filtering",
-          "reviewed_code_fingerprint": "2b1936b0070eb6474d7d1ceebb6f001a7da5cefddf32efbf978ef959246f45ae",
-          "reviewed_diff_fingerprint": "f5556043efe2c6f3fd927a0102ecc1f197cc9bb3f459e405baf3c5729403bc7c",
+          "reason": "Security trust boundaries unchanged by #82 and #86",
+          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
+          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
           "spec_material_hash": "342ecb88de6612594824a157ab109e56da4a34fc03b35d3ab3a845c9341a8b30"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #83: Keep excluded knowledge out of every part of a filtered export",
+      "title": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
       "todo_ids": [
-        "feat_01maa1tjhx0y8qes"
+        "feat_01maa2h1nyjefqww"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797781702Z"
+      "updated_at": "1797782313Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c133b5786cc9747b63c27ba6392f157c3b63c842454de8d02d5e91bd35f07244",
+      "artifact_hash": "sha256:338db5a193a5b9ea903f92f513882d06b98535c636a5fa6b873c53e02e54a01a",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAA1VT54VHVQQ9MKV8RVWPCK",
+            "intent_id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAA1VT54VHVQQ9MKV8RVWPCK",
+            "intent_id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
             "kind": "refined",
             "sequence": 3
           }
@@ -183,7 +174,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MAA1VT54VHVQQ9MKV8RVWPCK",
+      "intent_id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -191,10 +182,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAA1VT93T2GMZQKN3E18N5EV",
+      "run_id": "branch_01MAA2J1JCXF5SKHTXF1JHYB9X",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maa1tjhx0y8qes",
+      "task_id": "feat_01maa2h1nyjefqww",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

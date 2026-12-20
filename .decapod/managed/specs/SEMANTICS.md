@@ -47,6 +47,8 @@ record that it is not applicable; this example is not a replay guarantee.
 - Preserve scope, units, dates and negation. Split compound claims into linked datagrams and retain authorized evidence separately (#44).
 - In the u32 descriptor, bits 0–15 hold weights, 16–29 classify the node and 30–31 track maintenance. P0 is immediate, P1 normal and P2 deferred (#45).
 - Resolve names and aliases to stable numeric label IDs. Pin the Git revision when reproducing a lookup (#38).
+- **Explicit truth and dispute resolution (#82)**: `src/retrieval.rs` (`TruthIndex::resolve_claim`, `evidence_query`, `resurface_context`) resolves explicit `supersedes`/`corrects` chains (bounded to 16 hops / 64 visited nodes, cycle-safe) and active `contradicts`/`disputes` edges plus `MaintenanceState`/`Attention` at the requested revision before final answer selection. Ranking relevance (`relevance_score`) remains distinct from factual certainty (`factual_status`: `current`, `disputed`, `uncertain_chain`); active disputes surface both conflicting claims even at `limit=1` (`status="disputed"`), broken/cyclic chains report `status="uncertain"`, and raw historical search remains available at pinned revisions. Never infer corrections from recency or lexical rank alone.
+- **Serialized context budget accounting (#86)**: `src/retrieval.rs::resurface_context` applies one deterministic offline estimator (`ceil(utf8_bytes / 4)` over compact serialized JSON, distinguished from model-specific tokenizers via `budget_estimator` and `estimator_note`) across both the fixed response envelope (`envelope_tokens`) and complete selected item objects (including `source`, `time`, `reasons`, `revision`, escaped characters, and multilingual UTF-8). Whole evidence and citations are preserved without truncation; oversized candidates are skipped deterministically so smaller eligible candidates still fit, and empty results report a machine-readable `empty_reason`.
 
 ## Idempotency Contracts
 | Operation | Idempotency Key | Duplicate Behavior |
@@ -93,7 +95,7 @@ record that it is not applicable; this example is not a replay guarantee.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2b1936b0070eb6474d7d1ceebb6f001a7da5cefddf32efbf978ef959246f45ae`
+- Repository signal fingerprint: `762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

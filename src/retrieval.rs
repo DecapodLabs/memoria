@@ -6,7 +6,7 @@
 
 use crate::{
     store::{revision, Attention, Snapshot},
-    VERSION,
+    Field, MaintenanceState, VERSION,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -16,6 +16,8 @@ type Result<T> = std::result::Result<T, String>;
 
 pub const DEFAULT_STALE_AFTER_SECS: u64 = 90 * 86_400;
 pub const FRESH_WINDOW_SECS: u64 = 7 * 86_400;
+const MAX_SUPERSESSION_HOPS: usize = 16;
+const MAX_SUPERSESSION_VISITED: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -391,14 +393,165 @@ fn classify_freshness(age_secs: Option<u64>, stale_after_secs: u64) -> (&'static
     }
 }
 
-fn estimate_tokens(text: &str) -> usize {
-    (text.len().div_ceil(4)) + 16
+fn estimate_serialized_tokens(utf8_bytes: usize) -> usize {
+    utf8_bytes.div_ceil(4)
 }
 
-/// #18 Contextual resurfacing with interruption and token budgets, dismissal, and freshness/staleness.
+/// Explicit graph-level supersession and contradiction index at a pinned revision (#82).
+/// Never infers corrections from recency or lexical rank alone.
+struct TruthIndex {
+    superseded_by: Map<u32, Vec<u32>>,
+    contradicts: Map<u32, Set<u32>>,
+}
+
+#[derive(Default, Debug)]
+struct ClaimResolution {
+    terminals: Set<u32>,
+    superseded_from: Set<u32>,
+    disputed_peers: Map<u32, Set<u32>>,
+    cycle_detected: bool,
+    budget_exceeded: bool,
+    broken_chain: bool,
+}
+
+impl TruthIndex {
+    fn from_snapshot(snap: &Snapshot) -> Self {
+        let mut superseded_by: Map<u32, Vec<u32>> = Map::new();
+        let mut contradicts: Map<u32, Set<u32>> = Map::new();
+        for (&id, ctx) in &snap.graph.nodes {
+            for edge in &ctx.edges {
+                let kind = edge.kind.to_ascii_lowercase();
+                if kind == "supersedes" || kind == "corrects" {
+                    superseded_by.entry(edge.target).or_default().push(id);
+                } else if kind == "contradicts" || kind == "disputes" {
+                    contradicts.entry(id).or_default().insert(edge.target);
+                    contradicts.entry(edge.target).or_default().insert(id);
+                }
+            }
+        }
+        for list in superseded_by.values_mut() {
+            list.sort_unstable();
+            list.dedup();
+        }
+        Self {
+            superseded_by,
+            contradicts,
+        }
+    }
+
+    fn is_suppressed_record(snap: &Snapshot, id: u32) -> bool {
+        let Some(node) = snap.records.get(&id) else {
+            return true;
+        };
+        if node.payload == "[REDACTED]" {
+            return true;
+        }
+        if matches!(
+            snap.graph.attention.get(&id),
+            Some(Attention::Dismissed | Attention::Resolved)
+        ) {
+            return true;
+        }
+        matches!(
+            node.metadata.get(Field::MaintenanceState),
+            Some(v) if v == MaintenanceState::Superseded.into()
+        )
+    }
+
+    fn has_live_supersessor(&self, snap: &Snapshot, id: u32) -> bool {
+        self.superseded_by
+            .get(&id)
+            .is_some_and(|nexts| nexts.iter().any(|nid| snap.records.contains_key(nid)))
+    }
+
+    fn is_active_claim(&self, snap: &Snapshot, id: u32) -> bool {
+        !Self::is_suppressed_record(snap, id) && !self.has_live_supersessor(snap, id)
+    }
+
+    fn walk_supersession(
+        &self,
+        snap: &Snapshot,
+        curr: u32,
+        depth: usize,
+        path: &mut Vec<u32>,
+        visited_count: &mut usize,
+        res: &mut ClaimResolution,
+    ) {
+        if *visited_count >= MAX_SUPERSESSION_VISITED || depth > MAX_SUPERSESSION_HOPS {
+            res.budget_exceeded = true;
+            return;
+        }
+        *visited_count += 1;
+
+        let nexts: Vec<u32> = self
+            .superseded_by
+            .get(&curr)
+            .map(|v| {
+                v.iter()
+                    .copied()
+                    .filter(|nid| snap.records.contains_key(nid))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        if !nexts.is_empty() {
+            res.superseded_from.insert(curr);
+            for nxt in nexts {
+                if path.contains(&nxt) {
+                    res.cycle_detected = true;
+                    continue;
+                }
+                path.push(nxt);
+                self.walk_supersession(snap, nxt, depth + 1, path, visited_count, res);
+                path.pop();
+            }
+            return;
+        }
+
+        if Self::is_suppressed_record(snap, curr) {
+            res.broken_chain = true;
+            return;
+        }
+        res.terminals.insert(curr);
+    }
+
+    fn resolve_claim(&self, snap: &Snapshot, start_id: u32) -> ClaimResolution {
+        let mut res = ClaimResolution::default();
+        let mut path = vec![start_id];
+        let mut visited_count = 0usize;
+        self.walk_supersession(snap, start_id, 0, &mut path, &mut visited_count, &mut res);
+
+        // Detect active contradictions for every resolved terminal claim.
+        let terminals_vec: Vec<u32> = res.terminals.iter().copied().collect();
+        for &t in &terminals_vec {
+            if let Some(peers) = self.contradicts.get(&t) {
+                for &peer in peers {
+                    if peer != t && self.is_active_claim(snap, peer) {
+                        res.disputed_peers.entry(t).or_default().insert(peer);
+                    }
+                }
+            }
+        }
+        // Branching supersession (one obsolete node superseded by >=2 distinct active claims) is also a dispute.
+        if terminals_vec.len() > 1 {
+            for &a in &terminals_vec {
+                for &b in &terminals_vec {
+                    if a != b {
+                        res.disputed_peers.entry(a).or_default().insert(b);
+                    }
+                }
+            }
+        }
+        res
+    }
+}
+
+/// #18 + #82 + #86 Contextual resurfacing with truth resolution, accurate serialized token budgets,
+/// deterministic oversized skipping, dismissal, and freshness/staleness.
 pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
     let commit = revision(&req.revision)?;
     let snap = Snapshot::load(&commit)?;
+    let truth = TruthIndex::from_snapshot(&snap);
     let dismissed: Set<u32> = req.dismissed_ids.iter().copied().collect();
     let target_labels: Set<String> = req.labels.iter().map(|l| l.to_ascii_lowercase()).collect();
 
@@ -411,28 +564,30 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
     struct Candidate {
         id: u32,
         relevance: f64,
-        reasons: Vec<&'static str>,
+        reasons: Set<&'static str>,
+        superseded_from: Set<u32>,
+        disputed_with: Set<u32>,
+        chain_uncertain: bool,
         age_secs: Option<u64>,
         freshness: &'static str,
         stale: bool,
-        tokens: usize,
     }
 
-    let mut candidates = Vec::new();
-    for (&id, node) in &snap.records {
+    let mut merged: Map<u32, Candidate> = Map::new();
+    for (&id, _node) in &snap.records {
         if dismissed.contains(&id) {
             continue;
         }
         let ctx = &snap.graph.nodes[&id];
         let mut relevance = 0.0_f64;
-        let mut reasons = Vec::new();
+        let mut reasons: Set<&'static str> = Set::new();
 
         if let Some(hit) = scored_map.get(&id) {
             relevance += hit.score;
             if !hit.matched_terms.is_empty() {
-                reasons.push("term_overlap");
+                reasons.insert("term_overlap");
             } else if hit.semantic_score >= 0.12 {
-                reasons.push("subword_similarity");
+                reasons.insert("subword_similarity");
             }
         }
 
@@ -445,7 +600,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
         let label_matches = target_labels.intersection(&node_labels).count();
         if label_matches > 0 {
             relevance += 0.35 * (label_matches as f64).min(3.0) / 3.0;
-            reasons.push("label_overlap");
+            reasons.insert("label_overlap");
         }
 
         match snap.graph.attention.get(&id) {
@@ -453,7 +608,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
             Some(Attention::Deferred(due)) if *due > req.now => continue,
             Some(Attention::Deferred(due)) if *due <= req.now => {
                 relevance += 0.20;
-                reasons.push("due_attention");
+                reasons.insert("due_attention");
             }
             _ => {}
         }
@@ -463,76 +618,248 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
             continue;
         }
 
-        let node_ts = parse_node_timestamp(&snap, node.time);
-        let age_secs = node_ts.map(|ts| req.now.saturating_sub(ts));
-        let (freshness, stale) = classify_freshness(age_secs, req.stale_after_secs);
-        if stale {
-            reasons.push("dormant_stale_record");
-        } else if age_secs.is_some_and(|a| a > FRESH_WINDOW_SECS) {
-            reasons.push("dormant_relevant");
-        }
+        // Resolve explicit supersession, contradiction, and maintenance state (#82).
+        let resolution = truth.resolve_claim(&snap, id);
+        for &term_id in &resolution.terminals {
+            if dismissed.contains(&term_id) {
+                continue;
+            }
+            if matches!(
+                snap.graph.attention.get(&term_id),
+                Some(Attention::Dismissed | Attention::Resolved)
+            ) {
+                continue;
+            }
+            if let Some(Attention::Deferred(due)) = snap.graph.attention.get(&term_id) {
+                if *due > req.now {
+                    continue;
+                }
+            }
+            let term_node = &snap.records[&term_id];
+            let node_ts = parse_node_timestamp(&snap, term_node.time);
+            let age_secs = node_ts.map(|ts| req.now.saturating_sub(ts));
+            let (freshness, stale) = classify_freshness(age_secs, req.stale_after_secs);
 
-        candidates.push(Candidate {
-            id,
-            relevance,
-            reasons,
-            age_secs,
-            freshness,
-            stale,
-            tokens: estimate_tokens(&node.payload),
-        });
+            let entry = merged.entry(term_id).or_insert_with(|| Candidate {
+                id: term_id,
+                relevance: 0.0,
+                reasons: Set::new(),
+                superseded_from: Set::new(),
+                disputed_with: Set::new(),
+                chain_uncertain: false,
+                age_secs,
+                freshness,
+                stale,
+            });
+            if relevance > entry.relevance {
+                entry.relevance = relevance;
+            }
+            entry.reasons.extend(reasons.iter().copied());
+            if term_id != id {
+                entry.reasons.insert("resolved_supersession");
+                entry.superseded_from.extend(resolution.superseded_from.iter().copied());
+            }
+            if let Some(peers) = resolution.disputed_peers.get(&term_id) {
+                if !peers.is_empty() {
+                    entry.reasons.insert("active_contradiction");
+                    entry.disputed_with.extend(peers.iter().copied());
+                }
+            }
+            if resolution.cycle_detected || resolution.budget_exceeded {
+                entry.chain_uncertain = true;
+                entry.reasons.insert("supersession_chain_uncertain");
+            }
+            if stale {
+                entry.reasons.insert("dormant_stale_record");
+            } else if age_secs.is_some_and(|a| a > FRESH_WINDOW_SECS) {
+                entry.reasons.insert("dormant_relevant");
+            }
+        }
     }
 
+    let mut candidates: Vec<Candidate> = merged.into_values().collect();
     candidates.sort_by(|a, b| {
         b.relevance
             .total_cmp(&a.relevance)
             .then_with(|| a.id.cmp(&b.id))
     });
 
+    const ESTIMATOR_NAME: &str = "utf8_bytes_div_4_ceil_serialized_json";
+    const ESTIMATOR_NOTE: &str = "Deterministic offline byte-based estimate (ceil(utf8_bytes / 4)) over serialized JSON; not a model-specific tokenizer guarantee.";
+
+    let build_envelope = |items: Vec<Value>,
+                          tokens_used: usize,
+                          envelope_tokens: usize,
+                          items_tokens: usize,
+                          skipped_oversized_count: usize,
+                          empty_reason: Option<&str>| {
+        json!({
+            "version": VERSION,
+            "revision": commit,
+            "now": req.now,
+            "query": req.query,
+            "interruption_budget": req.max_items,
+            "token_budget": req.max_tokens,
+            "tokens_used": tokens_used,
+            "envelope_tokens": envelope_tokens,
+            "items_tokens": items_tokens,
+            "budget_estimator": ESTIMATOR_NAME,
+            "estimator_note": ESTIMATOR_NOTE,
+            "empty_reason": empty_reason,
+            "skipped_oversized_count": skipped_oversized_count,
+            "dismissed_count": dismissed.len(),
+            "items": items,
+        })
+    };
+
+    // Measure fixed envelope overhead using the exact serialized JSON shape with empty items (#86).
+    let envelope_stub = build_envelope(
+        Vec::new(),
+        req.max_tokens,
+        999,
+        req.max_tokens,
+        candidates.len(),
+        None,
+    );
+    let envelope_bytes = serde_json::to_string(&envelope_stub)
+        .map_err(|_| "encode envelope")?
+        .len();
+    let envelope_tokens = estimate_serialized_tokens(envelope_bytes);
+
+    if req.max_tokens == 0 {
+        return Ok(build_envelope(
+            Vec::new(),
+            0,
+            envelope_tokens,
+            0,
+            candidates.len(),
+            Some("zero_token_budget"),
+        ));
+    }
+    if req.max_items == 0 {
+        return Ok(build_envelope(
+            Vec::new(),
+            envelope_tokens.min(req.max_tokens),
+            envelope_tokens,
+            0,
+            0,
+            Some("zero_item_budget"),
+        ));
+    }
+    if envelope_tokens > req.max_tokens {
+        return Ok(build_envelope(
+            Vec::new(),
+            0,
+            envelope_tokens,
+            0,
+            candidates.len(),
+            Some("envelope_exceeds_budget"),
+        ));
+    }
+
     let mut selected = Vec::new();
-    let mut tokens_used = 0usize;
+    let mut running_bytes = envelope_bytes;
+    let mut items_bytes = 0usize;
+    let mut skipped_oversized_count = 0usize;
+
     for c in candidates {
         if selected.len() >= req.max_items {
             break;
         }
-        if tokens_used + c.tokens > req.max_tokens && !selected.is_empty() {
-            break;
-        }
-        if tokens_used + c.tokens > req.max_tokens && selected.is_empty() {
-            // Respect strict token budget even on first item.
-            continue;
-        }
-        tokens_used += c.tokens;
         let node = &snap.records[&c.id];
-        selected.push(json!({
-            "id": c.id,
-            "revision": commit,
-            "relevance_score": (c.relevance * 10000.0).round() / 10000.0,
-            "reasons": c.reasons,
-            "source": snap.graph.sources.get(&node.source),
-            "time": snap.graph.times.get(&node.time),
-            "age_secs": c.age_secs,
-            "freshness": c.freshness,
-            "stale": c.stale,
-            "estimated_tokens": c.tokens,
-            "payload": node.payload,
-        }));
+        let factual_status = if !c.disputed_with.is_empty() {
+            "disputed"
+        } else if c.chain_uncertain {
+            "uncertain_chain"
+        } else {
+            "current"
+        };
+        let reasons_vec: Vec<&str> = c.reasons.into_iter().collect();
+        let superseded_vec: Vec<u32> = c.superseded_from.into_iter().collect();
+        let disputed_vec: Vec<u32> = c.disputed_with.into_iter().collect();
+
+        let make_item = |est_tokens: usize| {
+            let mut obj = json!({
+                "id": c.id,
+                "revision": commit,
+                "relevance_score": (c.relevance * 10000.0).round() / 10000.0,
+                "factual_status": factual_status,
+                "reasons": reasons_vec,
+                "source": snap.graph.sources.get(&node.source),
+                "time": snap.graph.times.get(&node.time),
+                "age_secs": c.age_secs,
+                "freshness": c.freshness,
+                "stale": c.stale,
+                "estimated_tokens": est_tokens,
+                "payload": node.payload,
+            });
+            if !superseded_vec.is_empty() {
+                obj["superseded_from_node_ids"] = json!(superseded_vec);
+            }
+            if !disputed_vec.is_empty() {
+                obj["disputed_with"] = json!(disputed_vec);
+            }
+            obj
+        };
+
+        // Converge item serialized byte length (whole evidence & citations preserved intact).
+        let mut item = make_item(0);
+        let bytes_pass1 = serde_json::to_string(&item)
+            .map_err(|_| "encode item")?
+            .len();
+        let est1 = estimate_serialized_tokens(bytes_pass1);
+        item = make_item(est1);
+        let item_bytes = serde_json::to_string(&item)
+            .map_err(|_| "encode item")?
+            .len();
+        let est2 = estimate_serialized_tokens(item_bytes);
+        if est2 != est1 {
+            item = make_item(est2);
+        }
+        let final_item_bytes = serde_json::to_string(&item)
+            .map_err(|_| "encode item")?
+            .len();
+        let delta_bytes = final_item_bytes + usize::from(!selected.is_empty());
+        let projected_tokens = estimate_serialized_tokens(running_bytes + delta_bytes);
+
+        if projected_tokens <= req.max_tokens {
+            running_bytes += delta_bytes;
+            items_bytes += delta_bytes;
+            selected.push(item);
+        } else {
+            // Skip oversized item deterministically and continue evaluating smaller candidates (#86).
+            skipped_oversized_count += 1;
+        }
     }
 
-    Ok(json!({
-        "version": VERSION,
-        "revision": commit,
-        "now": req.now,
-        "query": req.query,
-        "interruption_budget": req.max_items,
-        "token_budget": req.max_tokens,
-        "tokens_used": tokens_used,
-        "dismissed_count": dismissed.len(),
-        "items": selected,
-    }))
+    let items_tokens = if items_bytes == 0 {
+        0
+    } else {
+        estimate_serialized_tokens(items_bytes)
+    };
+    let tokens_used = estimate_serialized_tokens(running_bytes);
+    let empty_reason = if selected.is_empty() {
+        if skipped_oversized_count > 0 {
+            Some("all_candidates_exceed_budget")
+        } else {
+            Some("no_matching_candidates")
+        }
+    } else {
+        None
+    };
+
+    Ok(build_envelope(
+        selected,
+        tokens_used,
+        envelope_tokens,
+        items_tokens,
+        skipped_oversized_count,
+        empty_reason,
+    ))
 }
 
-/// #25 Query and answer evidence contract: typed facts, inferences, suggestions, uncertainty, and abstention.
+/// #25 + #82 Query and answer evidence contract: resolves explicit supersession, contradiction,
+/// and maintenance state before final answer selection; keeps ranking relevance distinct from factual certainty.
 pub fn evidence_query(
     rev: &str,
     query: &str,
@@ -542,16 +869,16 @@ pub fn evidence_query(
 ) -> Result<Value> {
     let commit = revision(rev)?;
     let snap = Snapshot::load(&commit)?;
+    let truth = TruthIndex::from_snapshot(&snap);
     let hits = score_corpus(&snap, query, true);
     let min_threshold = 0.15_f64;
 
-    let qualifying: Vec<ScoredHit> = hits
+    let raw_qualifying: Vec<ScoredHit> = hits
         .into_iter()
         .filter(|h| h.score >= min_threshold)
-        .take(limit.max(1))
         .collect();
 
-    if qualifying.is_empty() {
+    if raw_qualifying.is_empty() {
         return Ok(json!({
             "version": VERSION,
             "revision": commit,
@@ -560,6 +887,8 @@ pub fn evidence_query(
             "uncertainty": "insufficient_evidence",
             "uncertainty_reasons": ["no_matching_records_above_threshold"],
             "llm_invoked": false,
+            "matched_original_ids": [],
+            "disputes": [],
             "remembered_facts": [],
             "inferences": [],
             "suggestions": [{
@@ -570,66 +899,289 @@ pub fn evidence_query(
         }));
     }
 
+    let matched_original_ids: Vec<u32> = raw_qualifying.iter().map(|h| h.id).collect();
+
+    struct ResolvedEvidence {
+        id: u32,
+        relevance_score: f64,
+        matched_terms: Set<String>,
+        superseded_from: Set<u32>,
+        disputed_with: Set<u32>,
+        chain_uncertain: bool,
+    }
+
+    let mut resolved_map: Map<u32, ResolvedEvidence> = Map::new();
+    let mut any_cycle = false;
+    let mut any_budget_exceeded = false;
+    let mut any_broken_chain = false;
+
+    for h in &raw_qualifying {
+        let res = truth.resolve_claim(&snap, h.id);
+        if res.cycle_detected {
+            any_cycle = true;
+        }
+        if res.budget_exceeded {
+            any_budget_exceeded = true;
+        }
+        if res.broken_chain && res.terminals.is_empty() {
+            any_broken_chain = true;
+        }
+        for &term_id in &res.terminals {
+            let entry = resolved_map
+                .entry(term_id)
+                .or_insert_with(|| ResolvedEvidence {
+                    id: term_id,
+                    relevance_score: 0.0,
+                    matched_terms: Set::new(),
+                    superseded_from: Set::new(),
+                    disputed_with: Set::new(),
+                    chain_uncertain: false,
+                });
+            if h.score > entry.relevance_score {
+                entry.relevance_score = h.score;
+            }
+            entry.matched_terms.extend(h.matched_terms.iter().cloned());
+            if term_id != h.id {
+                entry.superseded_from.extend(res.superseded_from.iter().copied());
+            }
+            if let Some(peers) = res.disputed_peers.get(&term_id) {
+                entry.disputed_with.extend(peers.iter().copied());
+            }
+            if res.cycle_detected || res.budget_exceeded {
+                entry.chain_uncertain = true;
+            }
+        }
+    }
+
+    let mut resolved_list: Vec<ResolvedEvidence> = resolved_map.into_values().collect();
+    resolved_list.sort_by(|a, b| {
+        b.relevance_score
+            .total_cmp(&a.relevance_score)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+
+    if resolved_list.is_empty() {
+        let mut uncertainty_reasons = Vec::new();
+        if any_cycle {
+            uncertainty_reasons.push("supersession_cycle");
+        }
+        if any_budget_exceeded {
+            uncertainty_reasons.push("supersession_depth_exceeded");
+        }
+        if any_broken_chain {
+            uncertainty_reasons.push("superseded_without_replacement");
+        }
+        if uncertainty_reasons.is_empty() {
+            uncertainty_reasons.push("no_active_current_records");
+        }
+        return Ok(json!({
+            "version": VERSION,
+            "revision": commit,
+            "query": query,
+            "status": "uncertain",
+            "uncertainty": "high",
+            "uncertainty_reasons": uncertainty_reasons,
+            "llm_invoked": false,
+            "matched_original_ids": matched_original_ids,
+            "disputes": [],
+            "remembered_facts": [],
+            "inferences": [{
+                "kind": "inference",
+                "statement": "Matched records are obsolete, redacted, or part of an unresolved supersession cycle/broken chain; withholding a settled answer.",
+                "supporting_node_ids": [],
+                "confidence": 0.0
+            }],
+            "suggestions": [{
+                "kind": "suggestion",
+                "action": "inspect_supersession_chain",
+                "detail": "Inspect historical revisions or repair the supersession graph before presenting a current answer."
+            }],
+        }));
+    }
+
+    // Select top `limit` resolved claims, then expand any active dispute clusters even when limit == 1 (#82).
+    let primary_limit = limit.max(1);
+    let mut selected_ids: Vec<u32> = Vec::new();
+    let mut selected_set: Set<u32> = Set::new();
+    let mut selected_meta: Map<u32, ResolvedEvidence> = Map::new();
+
+    let mut all_by_id: Map<u32, ResolvedEvidence> = resolved_list
+        .into_iter()
+        .map(|r| (r.id, r))
+        .collect();
+
+    let mut ordered_ids: Vec<u32> = all_by_id.keys().copied().collect();
+    ordered_ids.sort_by(|a, b| {
+        all_by_id[b]
+            .relevance_score
+            .total_cmp(&all_by_id[a].relevance_score)
+            .then_with(|| a.cmp(b))
+    });
+
+    for id in ordered_ids.into_iter().take(primary_limit) {
+        if let Some(ev) = all_by_id.remove(&id) {
+            let peers: Vec<u32> = ev.disputed_with.iter().copied().collect();
+            let base_score = ev.relevance_score;
+            selected_ids.push(id);
+            selected_set.insert(id);
+            selected_meta.insert(id, ev);
+
+            for peer_id in peers {
+                if selected_set.contains(&peer_id) || !snap.records.contains_key(&peer_id) {
+                    continue;
+                }
+                let peer_ev = all_by_id.remove(&peer_id).unwrap_or_else(|| ResolvedEvidence {
+                    id: peer_id,
+                    relevance_score: base_score,
+                    matched_terms: Set::new(),
+                    superseded_from: Set::new(),
+                    disputed_with: [id].into_iter().collect(),
+                    chain_uncertain: false,
+                });
+                selected_ids.push(peer_id);
+                selected_set.insert(peer_id);
+                selected_meta.insert(peer_id, peer_ev);
+            }
+        }
+    }
+
     let mut facts = Vec::new();
     let mut stale_count = 0usize;
     let mut supporting_ids = Vec::new();
-    for h in &qualifying {
-        let node = &snap.records[&h.id];
+    let mut dispute_pairs: Set<(u32, u32)> = Set::new();
+    let mut any_selected_chain_uncertain = false;
+
+    for &id in &selected_ids {
+        let ev = &selected_meta[&id];
+        let node = &snap.records[&id];
         let node_ts = parse_node_timestamp(&snap, node.time);
         let age_secs = node_ts.map(|ts| now.saturating_sub(ts));
         let (freshness, stale) = classify_freshness(age_secs, stale_after_secs);
         if stale {
             stale_count += 1;
         }
-        supporting_ids.push(h.id);
+        if ev.chain_uncertain {
+            any_selected_chain_uncertain = true;
+        }
+        for &peer in &ev.disputed_with {
+            let pair = if id < peer { (id, peer) } else { (peer, id) };
+            dispute_pairs.insert(pair);
+        }
+        supporting_ids.push(id);
+        let factual_status = if !ev.disputed_with.is_empty() {
+            "disputed"
+        } else if ev.chain_uncertain {
+            "uncertain_chain"
+        } else {
+            "current"
+        };
+        let rel_rounded = (ev.relevance_score * 10000.0).round() / 10000.0;
+        let matched_terms_vec: Vec<&str> = ev.matched_terms.iter().map(String::as_str).collect();
+        let superseded_vec: Vec<u32> = ev.superseded_from.iter().copied().collect();
+        let disputed_vec: Vec<u32> = ev.disputed_with.iter().copied().collect();
+
         facts.push(json!({
             "kind": "remembered_fact",
-            "node_id": h.id,
+            "node_id": id,
             "revision": commit,
             "source": snap.graph.sources.get(&node.source),
             "time": snap.graph.times.get(&node.time),
             "freshness": freshness,
             "stale": stale,
-            "confidence": (h.score * 10000.0).round() / 10000.0,
-            "matched_terms": h.matched_terms,
+            "factual_status": factual_status,
+            "relevance_score": rel_rounded,
+            "confidence": rel_rounded,
+            "matched_terms": matched_terms_vec,
+            "superseded_from_node_ids": superseded_vec,
+            "disputed_with": disputed_vec,
             "payload": node.payload,
         }));
     }
 
-    let top_score = qualifying[0].score;
+    let disputes: Vec<Value> = dispute_pairs
+        .iter()
+        .map(|&(a, b)| {
+            json!({
+                "claim_a": a,
+                "claim_b": b,
+                "reason": "active_unresolved_contradiction"
+            })
+        })
+        .collect();
+
+    let top_ev = &selected_meta[&selected_ids[0]];
+    let top_score = top_ev.relevance_score;
     let mut uncertainty_reasons = Vec::new();
-    if stale_count == qualifying.len() {
+    if !disputes.is_empty() {
+        uncertainty_reasons.push("unresolved_contradiction");
+    }
+    if any_cycle || any_selected_chain_uncertain {
+        uncertainty_reasons.push("supersession_cycle");
+    }
+    if any_budget_exceeded {
+        uncertainty_reasons.push("supersession_depth_exceeded");
+    }
+    if stale_count == selected_ids.len() {
         uncertainty_reasons.push("all_evidence_stale");
     } else if stale_count > 0 {
         uncertainty_reasons.push("partial_stale_sources");
     }
-    if qualifying[0].matched_terms.is_empty() {
+    if top_ev.matched_terms.is_empty() {
         uncertainty_reasons.push("subword_match_only_no_exact_term");
     }
     if top_score < 0.35 {
         uncertainty_reasons.push("low_relevance_score");
     }
 
-    let uncertainty = if stale_count == qualifying.len() || top_score < 0.35 {
+    let status = if !disputes.is_empty() {
+        "disputed"
+    } else if any_selected_chain_uncertain {
+        "uncertain"
+    } else {
+        "grounded"
+    };
+
+    let uncertainty = if !disputes.is_empty()
+        || any_selected_chain_uncertain
+        || stale_count == selected_ids.len()
+        || top_score < 0.35
+    {
         "high"
-    } else if stale_count > 0 || qualifying[0].matched_terms.is_empty() {
+    } else if stale_count > 0 || top_ev.matched_terms.is_empty() {
         "medium"
     } else {
         "low"
     };
 
-    let inferences = vec![json!({
-        "kind": "inference",
-        "statement": format!(
+    let inference_stmt = if !disputes.is_empty() {
+        format!(
+            "Unresolved dispute across {} active conflicting record(s) at revision {}; withholding a definitive answer.",
+            supporting_ids.len(),
+            &commit[..12.min(commit.len())]
+        )
+    } else {
+        format!(
             "{} grounded record(s) at revision {} match query terms.",
             supporting_ids.len(),
             &commit[..12.min(commit.len())]
-        ),
+        )
+    };
+
+    let inferences = vec![json!({
+        "kind": "inference",
+        "statement": inference_stmt,
         "supporting_node_ids": supporting_ids,
-        "confidence": (top_score * 10000.0).round() / 10000.0,
+        "confidence": if !disputes.is_empty() { 0.0 } else { (top_score * 10000.0).round() / 10000.0 },
     })];
 
     let mut suggestions = Vec::new();
+    if !disputes.is_empty() {
+        suggestions.push(json!({
+            "kind": "suggestion",
+            "action": "resolve_contradiction",
+            "detail": format!("{} unresolved contradiction(s) detected; record an explicit superseding note before treating either claim as settled.", disputes.len()),
+        }));
+    }
     if stale_count > 0 {
         suggestions.push(json!({
             "kind": "suggestion",
@@ -642,10 +1194,12 @@ pub fn evidence_query(
         "version": VERSION,
         "revision": commit,
         "query": query,
-        "status": "grounded",
+        "status": status,
         "uncertainty": uncertainty,
         "uncertainty_reasons": uncertainty_reasons,
         "llm_invoked": false,
+        "matched_original_ids": matched_original_ids,
+        "disputes": disputes,
         "remembered_facts": facts,
         "inferences": inferences,
         "suggestions": suggestions,
