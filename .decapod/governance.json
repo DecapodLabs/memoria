@@ -49,6 +49,11 @@
       "id": "chk-flywheel-hardening",
       "summary": "Shipped all nine flywheel hardening fixes one file per commit with full regression tests and refreshed specs.",
       "input_digest": "sha256:947fdcb7e59d7ebce87f8df1ea7424680e31f728b27ee877168a83a681f29a22"
+    },
+    {
+      "id": "chk-flywheel-hardening-claim",
+      "summary": "Recorded supported claim for all nine flywheel hardening fixes.",
+      "input_digest": "sha256:947fdcb7e59d7ebce87f8df1ea7424680e31f728b27ee877168a83a681f29a22"
     }
   ],
   "intents": {
