@@ -6,6 +6,7 @@ pub const PRESENCE_MASK: u16 = 0x3fff;
 pub mod archive;
 pub mod codec;
 pub mod config;
+pub mod lifecycle;
 pub mod pr_publish;
 pub mod store;
 pub mod sync;
