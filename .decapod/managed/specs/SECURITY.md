@@ -126,7 +126,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
-- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Repository signal fingerprint: `ad455cf5c7ab912031e660e9609bedd59a8bb1b0009d8aadebb3fb4d93a713f5`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

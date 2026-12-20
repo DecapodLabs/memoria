@@ -1,8 +1,10 @@
 # Architecture
 
-## Node metadata (#45)
+## Knowledge datagrams (#44 and #45)
 
-The Git-native graph owns node identity, evidence and metadata history. The Rust library in `src/lib.rs` operates on individual metadata records. Its field table defines shifts, masks and allowed values. Encoding is independent of storage engine and index selection. Three-way merge works at field granularity and returns every conflict before a caller can publish a result.
+For #44 use one extensionless file per node and a tracked graph sidecar for the pilot. This keeps identity stable across edits. Each tree entry adds framing overhead beyond the datagram. Sharding trades fewer entries for larger conflict domains. Measure both before release. Reuse Git objects, branch history and clone for transport and recovery. Never merge opaque bytes by OR.
+
+The upstream repositories were checked on 2026-12-19. [Quit Store](https://github.com/AKSW/QuitStore) versions RDF quads in Git (GPL-3.0, Python, last push 2024). [GitDocumentDB](https://github.com/sosuisen/git-documentdb) syncs documents through Git (MPL-2.0, TypeScript, 2023). [TerminusDB](https://github.com/terminusdb/terminusdb) has graph queries and historical revisions (Apache-2.0, Prolog, 2026). [DumboDB](https://github.com/dolthub/dumbodb) serves versioned documents through a MongoDB interface (Apache-2.0, Go, 2026). The first two require foreign runtimes and the latter two use their own versioned storage. None directly supplies this Rust datagram and ordinary Git tree contract. Keep evidence, effective time, explicit edges and numeric label postings recoverable from the same commit.
 
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
@@ -135,7 +137,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (1): `lib`
+- Core modules (3): `lib`, `main`, `store`
 - Plugin/extension modules (0): none detected
 - Build manifests (1): `Cargo.toml`
 <!-- decapod:codebase-contract:end -->
@@ -144,7 +146,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
-- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Repository signal fingerprint: `ad455cf5c7ab912031e660e9609bedd59a8bb1b0009d8aadebb3fb4d93a713f5`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

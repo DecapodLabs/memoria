@@ -1,46 +1,27 @@
 # Semantics
 
-## Node metadata v1 (#45)
+## Knowledge datagrams (#44 and #45)
 
-Count from the least significant bit of a Rust `u64`. Bits 0–47 hold 21 knowledge weights. Bits 48–63 are the **metacognitive word**. Each row's mask is ((1u64 << width) - 1) << offset. The row number is the presence bit. Codes increase from left to right.
+Count from bit zero. Each optional dimension has one presence bit. Clear slots must contain zero. Presence bits 14 and 15 are reserved. Durability uses logical values 1–4 encoded as 0–3. Importance uses 1–3 and priority uses P0 immediate, P1 normal and P2 deferred. Other rows start at zero. Rows 8–13 are categorical.
 
-| Bit in presence | Dimension | Offset | Width | Codes | Meanings |
-|---:|---|---:|---:|---|---|
-| 0 | importance | 0 | 2 | 1–3 | Minor, Useful, Essential |
-| 1 | priority | 2 | 2 | 0–2 | P0, P1, P2 |
-| 2 | relation_weight | 4 | 3 | 0–5 | Incidental, Mention, Reference, Recurring, Central, Anchor |
-| 3 | relation_depth | 7 | 2 | 0–3 | SelfOnly, OneHop, TwoHops, ThreeHops |
-| 4 | source_value | 9 | 3 | 0–5 | Negligible, Minor, Useful, Significant, Precious, Irreplaceable |
-| 5 | source_reliability | 12 | 3 | 0–5 | Untrusted, Dubious, Weak, Plausible, Reliable, Authoritative |
-| 6 | confidence | 15 | 3 | 0–5 | Unsupported, Speculative, Weak, Plausible, Strong, Verified |
-| 7 | specificity | 18 | 2 | 0–3 | General, Topical, Focused, Exact |
-| 8 | completeness | 20 | 2 | 0–3 | Fragment, Partial, Substantial, Complete |
-| 9 | durability | 22 | 2 | 0–3 | Fleeting, ShortTerm, LongTerm, Enduring |
-| 10 | novelty | 24 | 2 | 0–2 | Familiar, Incremental, New |
-| 11 | actionability | 26 | 2 | 0–3 | Informational, Possible, Planned, Ready |
-| 12 | sensitivity | 28 | 2 | 0–3 | Public, Internal, Confidential, Restricted |
-| 13 | replaceability | 30 | 2 | 0–2 | Unique, Recoverable, Replaceable |
-| 14 | complexity | 32 | 2 | 0–3 | Simple, Composite, Complex, Intricate |
-| 15 | dependency | 34 | 2 | 0–3 | Independent, Optional, Required, Critical |
-| 16 | influence | 36 | 3 | 0–5 | Negligible, Individual, Group, Project, Organization, Broad |
-| 17 | applicability | 39 | 2 | 0–3 | Narrow, Local, General, Universal |
-| 18 | maturity | 41 | 2 | 0–3 | Draft, Emerging, Established, Proven |
-| 19 | controversy | 43 | 2 | 0–3 | Consensus, Debated, Disputed, Polarized |
-| 20 | resurfacing_value | 45 | 3 | 0–5 | Negligible, Low, Occasional, Useful, High, Essential |
-| 21 | processing_state | 48 | 2 | 0–3 | Raw, Catalogued, Enriched, Reconciled |
-| 22 | epistemic_state | 50 | 2 | 0–3 | Observed, Reported, Inferred, Corroborated |
-| 23 | retrieval_role | 52 | 2 | 0–3 | Standalone, Supporting, Contextual, Foundational |
-| 24 | maintenance_state | 54 | 2 | 0–3 | Current, ReviewNeeded, Stale, Superseded |
-| 25 | conflict_state | 56 | 2 | 0–3 | NoneKnown, Suspected, Detected, Resolved |
-| 26 | resolution_state | 58 | 2 | 0–3 | Unresolved, Partial, Resolved, Reopened |
-| 27 | context_state | 60 | 2 | 0–3 | Isolated, Linked, Contextualized, Integrated |
-| 28 | attention_state | 62 | 2 | 0–3 | Dormant, Available, Active, Pinned |
+| Presence | Field | Offset | Width | Values |
+|---|---|---|---|---|
+| 0 | importance | 0 | 2 | Minor, Useful, Essential |
+| 1 | priority | 2 | 2 | P0, P1, P2 |
+| 2 | relation_weight | 4 | 2 | Incidental, Related, ValuableReference, Foundational |
+| 3 | relation_depth | 6 | 2 | SelfOnly, OneHop, TwoHops, ThreeHops |
+| 4 | source_value | 8 | 2 | Incidental, Useful, Significant, Irreplaceable |
+| 5 | confidence | 10 | 2 | Unsupported, Plausible, Strong, Verified |
+| 6 | durability | 12 | 2 | Fleeting, ShortTerm, LongTerm, Enduring |
+| 7 | sensitivity | 14 | 2 | PublicSafe, Internal, Confidential, Restricted |
+| 8 | node_kind | 16 | 4 | Note, Fact, Idea, Question, Task, Event, Reference, Collection, Decision, Obligation, Instruction, Observation, Hypothesis, Preference, Goal, Principle |
+| 9 | source_kind | 20 | 3 | Personal, Conversation, Document, Publication, Media, Observation, System, Other |
+| 10 | knowledge_kind | 23 | 3 | Declarative, Procedural, Conceptual, Experiential, Relational, Causal, Conditional, Predictive |
+| 11 | temporal_kind | 26 | 2 | Timeless, Historical, Current, Prospective |
+| 12 | derivation_kind | 28 | 2 | Original, Extracted, Synthesized, Inferred |
+| 13 | maintenance_state | 30 | 2 | Current, ReviewNeeded, Stale, Superseded |
 
-Importance includes utility, source value includes sentimental value, durability increases as volatility falls and confidence increases as verification need falls. P0 means critical/immediate, P1 normal and P2 deferred. Relation depth is a hop budget. Relation weight describes the node's referential value. Source reliability concerns the source, confidence concerns the assertion. Operational states are categorical. No weight or state grants access or constitutes evidence.
-
-Use a separate version byte (1) and a u32 presence map with bits 29–31 clear. Absent slots must contain zero. Reject unsupported versions, reserved codes and noncanonical encodings. The Rust exchange record is 13 bytes in version, presence, payload order with little-endian integers. This decision does not fix the graph database format. Preserve immutable evidence and assignment provenance independently.
-
-Compare known values explicitly, including literal zero. Test absence separately. Combine predicates with AND and OR, filter only the selected revision, and keep labels, edges and ranking policies independent. Three-way merge compares each optional field against its base. Accept disjoint or identical edits, report conflicting fields atomically and retry on a moved Git base. Never merge packed values by bitwise OR.
+Use little-endian descriptor u32 at byte 0, mask u16 at 4, source and temporal dictionary IDs u32 at 6 and 10 (zero means absent), version 2 at 14, byte length at 15, exact unpadded UTF-8 from 16. Reject v1, invalid references, blank text, surplus bytes and truncation. Reclassify legacy nodes from evidence under explicit review. No automatic reinterpretation. Keep IDs stable, merge optional values independently and reject divergent concurrent edits. Confidence and sensitivity confer no authority.
 
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
@@ -134,7 +115,7 @@ record that it is not applicable; this example is not a replay guarantee.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
-- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Repository signal fingerprint: `ad455cf5c7ab912031e660e9609bedd59a8bb1b0009d8aadebb3fb4d93a713f5`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

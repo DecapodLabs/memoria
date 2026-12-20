@@ -1,14 +1,8 @@
 use memoria::*;
 use Predicate::*;
 
-const OFFSETS: [u32; 29] = [
-    0, 2, 4, 7, 9, 12, 15, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 39, 41, 43, 45, 48, 50, 52, 54,
-    56, 58, 60, 62,
-];
-const MAX: [u8; 29] = [
-    3, 2, 5, 3, 5, 5, 5, 3, 3, 3, 2, 3, 3, 2, 3, 3, 5, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 3,
-];
-
+const OFFSETS: [u32; 14] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 23, 26, 28, 30];
+const MAX: [u8; 14] = [3, 2, 3, 3, 3, 3, 3, 3, 15, 7, 7, 3, 3, 3];
 fn options(f: Field) -> impl Iterator<Item = Option<Value>> {
     let min = u8::from(f == Field::Importance);
     std::iter::once(None).chain((min..=MAX[f as usize]).map(move |c| Some(f.value(c).unwrap())))
@@ -19,10 +13,10 @@ fn put(node: &mut Metadata, f: Field, v: Option<Value>) {
         None => node.clear(f),
     }
 }
-fn raw(p: u32, b: u64) -> [u8; 13] {
-    let mut bytes = [1; 13];
-    bytes[1..5].copy_from_slice(&p.to_le_bytes());
-    bytes[5..].copy_from_slice(&b.to_le_bytes());
+fn raw(p: u16, b: u32) -> [u8; 6] {
+    let mut bytes = [0; 6];
+    bytes[4..].copy_from_slice(&p.to_le_bytes());
+    bytes[..4].copy_from_slice(&b.to_le_bytes());
     bytes
 }
 
@@ -36,17 +30,17 @@ fn wire_contract_and_all_invalid_codes() {
         assert_eq!(f.presence(), 1 << i);
         assert_eq!(used & f.mask(), 0);
         used |= f.mask();
-        if i == 20 {
-            assert_eq!(used, WEIGHT_MASK);
+        if i == 7 {
+            assert_eq!(used, 0xffff);
         }
         full.set(f.value(MAX[i]).unwrap());
         for code in 0..=u8::MAX {
             let valid = (u8::from(i == 0)..=MAX[i]).contains(&code);
             assert_eq!(f.value(code).is_ok(), valid);
-            if u64::from(code) >= 1 << f.width() {
+            if u32::from(code) >= 1 << f.width() {
                 continue;
             }
-            let bits = u64::from(code) << OFFSETS[i];
+            let bits = u32::from(code) << OFFSETS[i];
             let decoded = Metadata::decode(raw(1 << i, bits));
             if valid {
                 let node = decoded.unwrap();
@@ -63,20 +57,13 @@ fn wire_contract_and_all_invalid_codes() {
             }
         }
     }
-    assert_eq!(used, u64::MAX);
-    assert_eq!(full.metacognitive_word(), u16::MAX);
+    assert_eq!(used, u32::MAX);
+    assert_eq!(full.encode(), [0xfb, 255, 255, 255, 255, 63]);
     assert_eq!(full.presence(), PRESENCE_MASK);
-    for v in 0..=255 {
-        if v != 1 {
-            let mut b = full.encode();
-            b[0] = v;
-            assert_eq!(Metadata::decode(b), Err(Error::Version(v)));
-        }
-    }
-    for reserved in 1..8 {
+    for reserved in 1..4 {
         assert_eq!(
-            Metadata::decode(raw(reserved << 29, 0)),
-            Err(Error::ReservedPresence(reserved << 29))
+            Metadata::decode(raw(reserved << 14, 0)),
+            Err(Error::ReservedPresence(reserved << 14))
         );
     }
     for f in Field::ALL {
@@ -118,21 +105,21 @@ fn priorities_and_state_interactions() {
         Equal(Priority::P0.into()),
         Between(Confidence::Strong.into(), Confidence::Verified.into()),
         Any(vec![
-            Unknown(Field::ConflictState),
-            Equal(ConflictState::Resolved.into()),
+            Unknown(Field::MaintenanceState),
+            Equal(MaintenanceState::Current.into()),
         ]),
-        Equal(AttentionState::Pinned.into()),
+        Equal(NodeKind::Task.into()),
     ]);
     n.set(Confidence::Strong);
-    n.set(AttentionState::Pinned);
+    n.set(NodeKind::Task);
     assert!(!urgent.matches(n));
     let before = n.bits();
     n.set(Priority::P0);
     assert_eq!(before, n.bits());
     assert!(urgent.matches(n));
-    n.set(ConflictState::Detected);
+    n.set(MaintenanceState::Stale);
     assert!(!urgent.matches(n));
-    n.set(ConflictState::Resolved);
+    n.set(MaintenanceState::Current);
     assert!(urgent.matches(n));
     n.set(Priority::P2);
     assert!(!urgent.matches(n));
@@ -145,7 +132,7 @@ fn seeded_records_match_unpacked_reference() {
     let mut seed = 0x17af0988u32;
     for sample in 0..1024 {
         let mut n = Metadata::default();
-        let mut expected = [None; 29];
+        let mut expected = [None; 14];
         for f in Field::ALL {
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             let count = options(f).count();
@@ -165,14 +152,11 @@ fn seeded_records_match_unpacked_reference() {
         }
         let query = All(vec![
             Between(Confidence::Plausible.into(), Confidence::Verified.into()),
-            Any(vec![
-                Unknown(Field::Priority),
-                Equal(ProcessingState::Enriched.into()),
-            ]),
+            Any(vec![Unknown(Field::Priority), Equal(NodeKind::Idea.into())]),
         ]);
         assert_eq!(
             query.matches(read),
-            expected[6] >= Some(3) && (expected[1].is_none() || expected[21] == Some(2))
+            expected[5] >= Some(1) && (expected[1].is_none() || expected[8] == Some(2))
         );
     }
 }
@@ -181,16 +165,16 @@ fn seeded_records_match_unpacked_reference() {
 fn simultaneous_updates_are_atomic() {
     let mut base = Metadata::default();
     base.set(Priority::P1);
-    base.set(ResolutionState::Partial);
+    base.set(MaintenanceState::ReviewNeeded);
     let mut left = base;
     left.clear(Field::Priority);
-    left.set(ResolutionState::Resolved);
+    left.set(MaintenanceState::Current);
     let mut right = base;
     right.set(Priority::P0);
-    right.set(ResolutionState::Reopened);
+    right.set(MaintenanceState::Superseded);
     assert_eq!(
         Metadata::merge(base, left, right),
-        Err(vec![Field::Priority, Field::ResolutionState])
+        Err(vec![Field::Priority, Field::MaintenanceState])
     );
     assert_eq!(Metadata::merge(base, left, left), Ok(left));
     assert_eq!(Metadata::merge(base, base, left), Ok(left));

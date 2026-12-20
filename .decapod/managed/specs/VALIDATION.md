@@ -1,8 +1,8 @@
 # Validation
 
-## Node metadata (#45)
+## Knowledge datagrams (#44 and #45)
 
-Verify every code and reserved bit, absent versus zero, single-field isolation, all field pairs including absence, selected higher-order scenarios, seeded round trips, competing writes and retrieval by Git revision. Never enumerate the full Cartesian product. Integration fixtures exercise synthetic Git trees and independent writers. Library tests alone cannot establish private repository qualification or release readiness.
+Require exact header bytes, masked unknowns, reserved encodings, all 91 pairs with absence, ordinal bounds, categorical equality, semantic field conflicts, dictionary integrity, malformed frames and Git history. Verify byte-identical specs and recovery of a 256-byte record from a fresh clone. The superseded version 1 tests do not qualify schema 2.
 
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
@@ -154,14 +154,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (1): `.github/workflows/decapod-validate.yml`
-- Integration test targets (2): `tests/history.rs`, `tests/metadata.rs`
+- Integration test targets (4): `tests/datagram.rs`, `tests/history.rs`, `tests/journey.rs`, `tests/metadata.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
-- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Repository signal fingerprint: `ad455cf5c7ab912031e660e9609bedd59a8bb1b0009d8aadebb3fb4d93a713f5`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

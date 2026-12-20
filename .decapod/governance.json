@@ -9,6 +9,11 @@
     "target_base": "origin/main"
   },
   "claims": {
+    "datagram-v2": {
+      "statement": "Fresh Git clone recovers a classified 256-byte v2 node, labels and typed relationships from a pinned revision",
+      "falsifier": "Lost data, stale references, changed specs or unrecognized invalid framing",
+      "status": "open"
+    },
     "metadata": {
       "statement": "Versioned Rust vector preserves independent field semantics and spec-neutral note histories",
       "falsifier": "Invalid encoding accepted, field corruption, lost update or changed spec bytes",
@@ -20,6 +25,11 @@
       "id": "metadata-v1",
       "summary": "Define 29 typed metadata fields, canonical wire checks, predicates, concurrent merge and Git history fixtures",
       "input_digest": "sha256:14cdc5a20ac1699ec139a1194e12419116ca7aac89109b82ef9e53112476091d"
+    },
+    {
+      "id": "datagram-v2",
+      "summary": "Supersede u64 with 256-byte schema 2 datagrams and restore linked records via actual Git CLI",
+      "input_digest": "sha256:0ae16361edd383d6d006135552e765db971f8d1e3ed6be4ecadcb7fa8f1345de"
     }
   ],
   "intents": {
@@ -53,7 +63,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Memoria #45: qualify Rust 64-bit node metadata and metacognitive word for #35 with independent Git history and concurrency tests",
+      "intent": "Qualify #44/#45 schema 2 u32 and 256-byte datagrams through actual Git capture and fresh-agent retrieval, preserving all #35 gates.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -89,6 +99,39 @@
               "src/lib.rs",
               "tests/metadata.rs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:9fedef467769b89a7c82b0f30ddc4e3bdff523608a62cfb3798ca1a06732df80",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:16bef2de28b43b696c5f05d3536fc1692593a44521d56188ccf0536d6fd5b77e",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:1efc3bb5caa1a3c725e489389dcd4febe8db9aced3320f7dc826258d1429b9cf"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "v2-datagram",
+            "touched_paths": [
+              ".decapod/managed/specs/semantics.md",
+              "cargo.lock",
+              "cargo.toml",
+              "src/lib.rs",
+              "src/main.rs",
+              "src/store.rs",
+              "tests/history.rs",
+              "tests/metadata.rs"
+            ]
           }
         ],
         "task_id": "test_01ma8bwe8d7chfjf"
@@ -102,16 +145,37 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797724755Z"
+      "updated_at": "1797725772Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:55766d48c1c5ee3cb2217d3111998d2b56c51df135961b1e4e6783a1310b7b2d",
+      "artifact_hash": "sha256:f157a75062d48bf128b39483b239f02682f7f6d91853a53097966cd8ee32f905",
+      "blockers": [
+        "Guided init proof commands must have non-empty sorted unique names and commands",
+        "PROOF_PROFILE_RECONCILIATION_REQUIRED: source inventory differs from the reviewed declaration or the source adapter requires reconciliation",
+        "policy.control denied GRANT_TRUST_INSUFFICIENT basic below core. No approval to replace accepted proof commands."
+      ],
       "checks": [
         {
           "name": "format",
+          "status": "passed"
+        },
+        {
+          "name": "independent-recovery",
+          "status": "passed"
+        },
+        {
+          "name": "publication",
+          "status": "failed"
+        },
+        {
+          "name": "rust-library",
+          "status": "passed"
+        },
+        {
+          "name": "v2-integration",
           "status": "passed"
         }
       ],
@@ -143,10 +207,24 @@
             "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA8BX2TWPEPS6A87X4YAB704",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MA8BX2TWPEPS6A87X4YAB704",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8BX2TWPEPS6A87X4YAB704": {
@@ -188,27 +266,75 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate; decapod validate --format json; cargo test --locked --offline --tests on exact Rust source archive",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "7600ecc11f722dbef7318d459e966a0f63ecac10 tests/metadata.rs 5 passed (11288 pair cases, 1024 seeded records and extrema), tests/history.rs 1 passed including CAS race and clean clone. Independent export only. Decapod 193 passed 3 failure entries including policy summary."
+                ],
+                "proof_refs": [
+                  "rust-library",
+                  "publication"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo test --offline --locked --tests on isolated source export; memoria capture; git clone --no-local; memoria lookup HEAD Atlas 1; git verify-commit HEAD",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "src/lib.rs",
+                  "src/store.rs",
+                  "src/main.rs",
+                  "tests/journey.rs",
+                  "tests/datagram.rs",
+                  "Schema 2 fixture commit 213a1dd27e7c23b3a990a9fadcdae428518cf125 with 256 byte record 4102. Independent agent recovered labels 42,53, source 81, time 57 and supersedes edge to 4101. Parent and capture specs f599432e3eb8b472549ef2a8a60f704a5baab2c1. 11 current integration tests passed with Rust CLI. Synthetic local instance only."
+                ],
+                "proof_refs": [
+                  "v2-integration",
+                  "independent-recovery"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
-        "cargo fmt --all -- --check; git diff --cached --check"
+        "cargo fmt --all -- --check; git diff --cached --check",
+        "cargo test --offline --locked --tests on isolated source export; memoria capture; git clone --no-local; memoria lookup HEAD Atlas 1; git verify-commit HEAD",
+        "decapod validate; decapod validate --format json; cargo test --locked --offline --tests on exact Rust source archive"
       ],
       "destination": "pull request",
       "evidence": [
-        "Cargo fmt and staged diff checks exited zero. Rust qualification pending."
+        "7600ecc11f722dbef7318d459e966a0f63ecac10 tests/metadata.rs 5 passed (11288 pair cases, 1024 seeded records and extrema), tests/history.rs 1 passed including CAS race and clean clone. Independent export only. Decapod 193 passed 3 failure entries including policy summary.",
+        "Cargo fmt and staged diff checks exited zero. Rust qualification pending.",
+        "Schema 2 fixture commit 213a1dd27e7c23b3a990a9fadcdae428518cf125 with 256 byte record 4102. Independent agent recovered labels 42,53, source 81, time 57 and supersedes edge to 4101. Parent and capture specs f599432e3eb8b472549ef2a8a60f704a5baab2c1. 11 current integration tests passed with Rust CLI. Synthetic local instance only."
       ],
       "inspected_files": [],
       "intent_id": "intent:change_01MA8BX2R6GSX5K46ZVPGX5C8B",
       "modified_files": [
         ".decapod/managed/specs/SEMANTICS.md",
         "src/lib.rs",
+        "src/main.rs",
+        "src/store.rs",
+        "tests/datagram.rs",
         "tests/history.rs",
+        "tests/journey.rs",
         "tests/metadata.rs"
       ],
       "next_transitions": [
+        "Reconcile protected proof commands and source inventory before release. Preserve exact candidate, independent checks and all merge gates.",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [

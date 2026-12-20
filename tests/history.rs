@@ -8,6 +8,15 @@ use std::{
     time::SystemTime,
 };
 
+struct Empty;
+impl References for Empty {
+    fn source(&self, _: u32) -> bool {
+        false
+    }
+    fn time(&self, _: u32) -> bool {
+        false
+    }
+}
 const NODE: &str = "note-data/0001";
 const REF: &str = "refs/heads/main";
 
@@ -53,7 +62,18 @@ impl Repo {
         String::from_utf8(self.git(args)).unwrap().trim().to_owned()
     }
     fn revision(&self, metadata: Metadata, parents: &[&str]) -> String {
-        fs::write(self.0.join(NODE), metadata.encode()).unwrap();
+        fs::write(
+            self.0.join(NODE),
+            Datagram {
+                metadata,
+                source: 0,
+                time: 0,
+                payload: "Synthetic".into(),
+            }
+            .encode(&Empty)
+            .unwrap(),
+        )
+        .unwrap();
         self.git(&["add", "--", NODE]);
         let tree = self.text(&["write-tree"]);
         let mut args = vec!["commit-tree", &tree, "-m", "synthetic data"];
@@ -63,12 +83,9 @@ impl Repo {
         self.text(&args)
     }
     fn read(&self, rev: &str) -> Metadata {
-        Metadata::decode(
-            self.git(&["show", &format!("{rev}:{NODE}")])
-                .try_into()
-                .unwrap(),
-        )
-        .unwrap()
+        Datagram::decode(&self.git(&["show", &format!("{rev}:{NODE}")]), &Empty)
+            .unwrap()
+            .metadata
     }
 }
 #[test]
@@ -93,7 +110,7 @@ fn concurrent_writers_retry_against_the_actual_winner_and_clone_history() {
     let mut a = base;
     a.set(Priority::P0);
     let mut b = base;
-    b.set(AttentionState::Active);
+    b.set(NodeKind::Event);
     let left = repo.revision(a, &[&initial]);
     let right = repo.revision(b, &[&initial]);
     repo.git(&["update-ref", "refs/heads/left", &left]);
@@ -121,7 +138,7 @@ fn concurrent_writers_retry_against_the_actual_winner_and_clone_history() {
     let clone = Repo(repo.0.join("replica"));
     let query = Predicate::All(vec![
         Predicate::Equal(Priority::P0.into()),
-        Predicate::Equal(AttentionState::Active.into()),
+        Predicate::Equal(NodeKind::Event.into()),
     ]);
     for id in [&initial, &left, &right, &final_id] {
         assert_eq!(query.matches(clone.read(id)), id == &final_id);

@@ -1,15 +1,19 @@
-//! Versioned Memoria node metadata. See SEMANTICS.md for the v1 contract.
+//! Versioned Memoria node metadata. See SEMANTICS.md for the v2 contract.
 #![forbid(unsafe_code)]
 
-pub const VERSION: u8 = 1;
-pub const WEIGHT_MASK: u64 = (1u64 << 48) - 1;
-pub const METACOGNITIVE_MASK: u64 = !WEIGHT_MASK;
-pub const PRESENCE_MASK: u32 = (1 << 29) - 1;
+pub const VERSION: u8 = 2;
+pub const PRESENCE_MASK: u16 = 0x3fff;
+pub mod store;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Version(u8),
-    ReservedPresence(u32),
+    ReservedPresence(u16),
+    Length,
+    Empty,
+    Utf8,
+    MissingSource,
+    MissingTime,
     ReservedCode(Field, u8),
     AbsentWithPayload(Field),
 }
@@ -36,11 +40,11 @@ macro_rules! dimensions {
         pub enum Value { $($name($name)),+ }
 
         impl Field {
-            pub const ALL: [Self; 29] = [$(Self::$name),+];
+            pub const ALL: [Self; 14] = [$(Self::$name),+];
             pub const fn offset(self) -> u32 { match self { $(Self::$name => $shift),+ } }
             pub const fn width(self) -> u32 { match self { $(Self::$name => $width),+ } }
-            pub const fn mask(self) -> u64 { ((1u64 << self.width()) - 1) << self.offset() }
-            pub const fn presence(self) -> u32 { 1 << self as u8 }
+            pub const fn mask(self) -> u32 { ((1u32 << self.width()) - 1) << self.offset() }
+            pub const fn presence(self) -> u16 { 1 << self as u8 }
             pub fn value(self, code: u8) -> Result<Value, Error> {
                 match (self, code) {
                     $($( (Self::$name, $code) => Ok(Value::$name($name::$variant)), )+)+
@@ -58,52 +62,68 @@ macro_rules! dimensions {
 dimensions! {
     Importance = 0 @ 0 / 2 { Minor = 1, Useful = 2, Essential = 3 }
     Priority = 1 @ 2 / 2 { P0 = 0, P1 = 1, P2 = 2 }
-    RelationWeight = 2 @ 4 / 3 { Incidental = 0, Mention = 1, Reference = 2, Recurring = 3, Central = 4, Anchor = 5 }
-    RelationDepth = 3 @ 7 / 2 { SelfOnly = 0, OneHop = 1, TwoHops = 2, ThreeHops = 3 }
-    SourceValue = 4 @ 9 / 3 { Negligible = 0, Minor = 1, Useful = 2, Significant = 3, Precious = 4, Irreplaceable = 5 }
-    SourceReliability = 5 @ 12 / 3 { Untrusted = 0, Dubious = 1, Weak = 2, Plausible = 3, Reliable = 4, Authoritative = 5 }
-    Confidence = 6 @ 15 / 3 { Unsupported = 0, Speculative = 1, Weak = 2, Plausible = 3, Strong = 4, Verified = 5 }
-    Specificity = 7 @ 18 / 2 { General = 0, Topical = 1, Focused = 2, Exact = 3 }
-    Completeness = 8 @ 20 / 2 { Fragment = 0, Partial = 1, Substantial = 2, Complete = 3 }
-    Durability = 9 @ 22 / 2 { Fleeting = 0, ShortTerm = 1, LongTerm = 2, Enduring = 3 }
-    Novelty = 10 @ 24 / 2 { Familiar = 0, Incremental = 1, New = 2 }
-    Actionability = 11 @ 26 / 2 { Informational = 0, Possible = 1, Planned = 2, Ready = 3 }
-    Sensitivity = 12 @ 28 / 2 { Public = 0, Internal = 1, Confidential = 2, Restricted = 3 }
-    Replaceability = 13 @ 30 / 2 { Unique = 0, Recoverable = 1, Replaceable = 2 }
-    Complexity = 14 @ 32 / 2 { Simple = 0, Composite = 1, Complex = 2, Intricate = 3 }
-    Dependency = 15 @ 34 / 2 { Independent = 0, Optional = 1, Required = 2, Critical = 3 }
-    Influence = 16 @ 36 / 3 { Negligible = 0, Individual = 1, Group = 2, Project = 3, Organization = 4, Broad = 5 }
-    Applicability = 17 @ 39 / 2 { Narrow = 0, Local = 1, General = 2, Universal = 3 }
-    Maturity = 18 @ 41 / 2 { Draft = 0, Emerging = 1, Established = 2, Proven = 3 }
-    Controversy = 19 @ 43 / 2 { Consensus = 0, Debated = 1, Disputed = 2, Polarized = 3 }
-    ResurfacingValue = 20 @ 45 / 3 { Negligible = 0, Low = 1, Occasional = 2, Useful = 3, High = 4, Essential = 5 }
-    ProcessingState = 21 @ 48 / 2 { Raw = 0, Catalogued = 1, Enriched = 2, Reconciled = 3 }
-    EpistemicState = 22 @ 50 / 2 { Observed = 0, Reported = 1, Inferred = 2, Corroborated = 3 }
-    RetrievalRole = 23 @ 52 / 2 { Standalone = 0, Supporting = 1, Contextual = 2, Foundational = 3 }
-    MaintenanceState = 24 @ 54 / 2 { Current = 0, ReviewNeeded = 1, Stale = 2, Superseded = 3 }
-    ConflictState = 25 @ 56 / 2 { NoneKnown = 0, Suspected = 1, Detected = 2, Resolved = 3 }
-    ResolutionState = 26 @ 58 / 2 { Unresolved = 0, Partial = 1, Resolved = 2, Reopened = 3 }
-    ContextState = 27 @ 60 / 2 { Isolated = 0, Linked = 1, Contextualized = 2, Integrated = 3 }
-    AttentionState = 28 @ 62 / 2 { Dormant = 0, Available = 1, Active = 2, Pinned = 3 }
+    RelationWeight = 2 @ 4 / 2 { Incidental = 0, Related = 1, ValuableReference = 2, Foundational = 3 }
+    RelationDepth = 3 @ 6 / 2 { SelfOnly = 0, OneHop = 1, TwoHops = 2, ThreeHops = 3 }
+    SourceValue = 4 @ 8 / 2 { Incidental = 0, Useful = 1, Significant = 2, Irreplaceable = 3 }
+    Confidence = 5 @ 10 / 2 { Unsupported = 0, Plausible = 1, Strong = 2, Verified = 3 }
+    Durability = 6 @ 12 / 2 { Fleeting = 0, ShortTerm = 1, LongTerm = 2, Enduring = 3 }
+    Sensitivity = 7 @ 14 / 2 { PublicSafe = 0, Internal = 1, Confidential = 2, Restricted = 3 }
+    NodeKind = 8 @ 16 / 4 { Note = 0, Fact = 1, Idea = 2, Question = 3, Task = 4, Event = 5, Reference = 6, Collection = 7, Decision = 8, Obligation = 9, Instruction = 10, Observation = 11, Hypothesis = 12, Preference = 13, Goal = 14, Principle = 15 }
+    SourceKind = 9 @ 20 / 3 { Personal = 0, Conversation = 1, Document = 2, Publication = 3, Media = 4, Observation = 5, System = 6, Other = 7 }
+    KnowledgeKind = 10 @ 23 / 3 { Declarative = 0, Procedural = 1, Conceptual = 2, Experiential = 3, Relational = 4, Causal = 5, Conditional = 6, Predictive = 7 }
+    TemporalKind = 11 @ 26 / 2 { Timeless = 0, Historical = 1, Current = 2, Prospective = 3 }
+    DerivationKind = 12 @ 28 / 2 { Original = 0, Extracted = 1, Synthesized = 2, Inferred = 3 }
+    MaintenanceState = 13 @ 30 / 2 { Current = 0, ReviewNeeded = 1, Stale = 2, Superseded = 3 }
+}
+impl Field {
+    pub fn name(self) -> &'static str {
+        [
+            "importance",
+            "priority",
+            "relation_weight",
+            "relation_depth",
+            "source_value",
+            "confidence",
+            "durability",
+            "sensitivity",
+            "node_kind",
+            "source_kind",
+            "knowledge_kind",
+            "temporal_kind",
+            "derivation_kind",
+            "maintenance_state",
+        ][self as usize]
+    }
+    pub fn logical(self, n: u8) -> Result<Value, Error> {
+        let code = if self == Self::Durability {
+            n.checked_sub(1).ok_or(Error::ReservedCode(self, n))?
+        } else {
+            n
+        };
+        self.value(code)
+    }
+}
+impl Value {
+    pub fn logical(self) -> u8 {
+        self.code() + u8::from(self.field() == Field::Durability)
+    }
 }
 
 /// Construct through checked decoding or typed setters. Unknown fields have zero payload.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Metadata {
-    bits: u64,
-    present: u32,
+    bits: u32,
+    present: u16,
 }
 
 impl Metadata {
-    pub const fn bits(self) -> u64 {
+    pub const fn bits(self) -> u32 {
         self.bits
     }
-    pub const fn presence(self) -> u32 {
+    pub const fn presence(self) -> u16 {
         self.present
     }
-    pub const fn metacognitive_word(self) -> u16 {
-        (self.bits >> 48) as u16
-    }
+
     fn code(self, field: Field) -> u8 {
         ((self.bits & field.mask()) >> field.offset()) as u8
     }
@@ -119,7 +139,7 @@ impl Metadata {
     pub fn set(&mut self, value: impl Into<Value>) {
         let value = value.into();
         let field = value.field();
-        self.bits = (self.bits & !field.mask()) | (u64::from(value.code()) << field.offset());
+        self.bits = (self.bits & !field.mask()) | (u32::from(value.code()) << field.offset());
         self.present |= field.presence();
     }
 
@@ -128,25 +148,20 @@ impl Metadata {
         self.present &= !field.presence();
     }
 
-    pub fn encode(self) -> [u8; 13] {
-        let mut bytes = [0; 13];
-        bytes[0] = VERSION;
-        bytes[1..5].copy_from_slice(&self.present.to_le_bytes());
-        bytes[5..].copy_from_slice(&self.bits.to_le_bytes());
-        bytes
+    pub fn encode(self) -> [u8; 6] {
+        let mut b = [0; 6];
+        b[..4].copy_from_slice(&self.bits.to_le_bytes());
+        b[4..].copy_from_slice(&self.present.to_le_bytes());
+        b
     }
-
-    pub fn decode(bytes: [u8; 13]) -> Result<Self, Error> {
-        if bytes[0] != VERSION {
-            return Err(Error::Version(bytes[0]));
-        }
-        let present = u32::from_le_bytes(bytes[1..5].try_into().unwrap());
+    pub fn decode(bytes: [u8; 6]) -> Result<Self, Error> {
+        let present = u16::from_le_bytes([bytes[4], bytes[5]]);
         if present & !PRESENCE_MASK != 0 {
             return Err(Error::ReservedPresence(present));
         }
         let record = Self {
             present,
-            bits: u64::from_le_bytes(bytes[5..].try_into().unwrap()),
+            bits: u32::from_le_bytes(bytes[..4].try_into().unwrap()),
         };
         for field in Field::ALL {
             let code = record.code(field);
@@ -201,7 +216,8 @@ impl Predicate {
             Self::Equal(v) => node.get(v.field()) == Some(*v),
             Self::Unknown(f) => node.get(*f).is_none(),
             Self::Between(lo, hi) => {
-                lo.field() == hi.field()
+                (lo.field() as u8) < 8
+                    && lo.field() == hi.field()
                     && node
                         .get(lo.field())
                         .is_some_and(|v| (lo.code()..=hi.code()).contains(&v.code()))
@@ -209,5 +225,66 @@ impl Predicate {
             Self::All(terms) => terms.iter().all(|p| p.matches(node)),
             Self::Any(terms) => terms.iter().any(|p| p.matches(node)),
         }
+    }
+}
+
+pub trait References {
+    fn source(&self, id: u32) -> bool;
+    fn time(&self, id: u32) -> bool;
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Datagram {
+    pub metadata: Metadata,
+    pub source: u32,
+    pub time: u32,
+    pub payload: String,
+}
+impl Datagram {
+    fn validate(&self, refs: &impl References) -> Result<(), Error> {
+        if self.payload.len() > 240 {
+            return Err(Error::Length);
+        }
+        if self
+            .payload
+            .chars()
+            .all(|c| c.is_whitespace() || c.is_control())
+        {
+            return Err(Error::Empty);
+        }
+        if self.source != 0 && !refs.source(self.source) {
+            return Err(Error::MissingSource);
+        }
+        if self.time != 0 && !refs.time(self.time) {
+            return Err(Error::MissingTime);
+        }
+        Ok(())
+    }
+    pub fn encode(&self, refs: &impl References) -> Result<Vec<u8>, Error> {
+        self.validate(refs)?;
+        let mut out = Vec::with_capacity(16 + self.payload.len());
+        out.extend(self.metadata.encode());
+        out.extend(self.source.to_le_bytes());
+        out.extend(self.time.to_le_bytes());
+        out.extend([VERSION, self.payload.len() as u8]);
+        out.extend(self.payload.as_bytes());
+        Ok(out)
+    }
+    pub fn decode(bytes: &[u8], refs: &impl References) -> Result<Self, Error> {
+        if !(16..=256).contains(&bytes.len()) || bytes.len() != 16 + usize::from(bytes[15]) {
+            return Err(Error::Length);
+        }
+        if bytes[14] != VERSION {
+            return Err(Error::Version(bytes[14]));
+        }
+        let n = Self {
+            metadata: Metadata::decode(bytes[..6].try_into().unwrap())?,
+            source: u32::from_le_bytes(bytes[6..10].try_into().unwrap()),
+            time: u32::from_le_bytes(bytes[10..14].try_into().unwrap()),
+            payload: std::str::from_utf8(&bytes[16..])
+                .map_err(|_| Error::Utf8)?
+                .to_owned(),
+        };
+        n.validate(refs)?;
+        Ok(n)
     }
 }

@@ -1,0 +1,90 @@
+#![forbid(unsafe_code)]
+use memoria::{
+    store::{capture, lookup, query},
+    Field, Predicate,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::io::Read;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Filter {
+    Equal(String, u8),
+    Between(String, u8, u8),
+    Unknown(String),
+    All(Vec<Filter>),
+    Any(Vec<Filter>),
+}
+impl Filter {
+    fn compile(self) -> Result<Predicate, String> {
+        let field = |name: String| {
+            Field::ALL
+                .into_iter()
+                .find(|f| f.name() == name)
+                .ok_or_else(|| "unknown field".to_string())
+        };
+        let val = |f: Field, n| f.logical(n).map_err(|e| format!("{e:?}"));
+        Ok(match self {
+            Self::Equal(name, n) => Predicate::Equal(val(field(name)?, n)?),
+            Self::Unknown(name) => Predicate::Unknown(field(name)?),
+            Self::Between(name, a, b) => {
+                let f = field(name)?;
+                if f as u8 >= 8 || a > b {
+                    return Err("invalid ordinal range".into());
+                }
+                Predicate::Between(val(f, a)?, val(f, b)?)
+            }
+            Self::All(v) => {
+                Predicate::All(v.into_iter().map(Self::compile).collect::<Result<_, _>>()?)
+            }
+            Self::Any(v) => {
+                Predicate::Any(v.into_iter().map(Self::compile).collect::<Result<_, _>>()?)
+            }
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Query {
+    revision: String,
+    label: String,
+    hops: u8,
+    time: Option<u32>,
+    filter: Filter,
+}
+fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .take(1048577)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "input error")?;
+    if bytes.len() > 1048576 {
+        return Err("input exceeds 1 MiB".into());
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "invalid request JSON".into())
+}
+fn run() -> Result<Value, String> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [op] if op == "capture" => capture(input()?),
+        [op] if op == "query" => {
+            let q: Query = input()?;
+            query(&q.revision, &q.label, q.hops, &q.filter.compile()?, q.time)
+        }
+        [op, rev, label, hops] if op == "lookup" => {
+            lookup(rev, label, hops.parse().map_err(|_| "invalid hops")?)
+        }
+        _ => Err("expected capture or query on stdin, or lookup REV LABEL HOPS".into()),
+    }
+}
+fn main() {
+    match run() {
+        Ok(v) => println!("{v}"),
+        Err(e) => {
+            eprintln!("{}", json!({"error":e}));
+            std::process::exit(1)
+        }
+    }
+}

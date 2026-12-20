@@ -1,8 +1,8 @@
 # Interfaces
 
-## Node metadata (#45)
+## Knowledge datagrams (#44 and #45)
 
-`Metadata` accepts only version 1 with canonical payload and presence bits. Use `Field` to address a dimension and typed `Value` variants to assign it. Decode a 13-byte record with `Metadata::decode`. Query `Predicate` trees using equality, inclusive ranges, explicit unknowns, conjunction and disjunction. An inverted interval matches nothing. Numeric comparisons use raw ordinal codes, so P0 is the most urgent. See SEMANTICS.md for the wire layout.
+Schema 2 uses a 16-byte header and 1–240 UTF-8 payload bytes. No empty node kind is defined. Agents submit typed classifications and evidence through JSON on stdin. Capture creates a pending Git branch. Lookup pins a commit and returns labels, evidence, temporal context and typed links. See README.md for invocation.
 
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
@@ -114,7 +114,7 @@ export enum ApiErrorCode {
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (1): `src/lib.rs`
+- CLI/RPC/protocol surfaces (2): `src/lib.rs`, `src/main.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -122,7 +122,7 @@ export enum ApiErrorCode {
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d42b60afad486dada3fcd4d6ebf5deffb195c54e3bceeb48b6c62a949b2ebca2`
-- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (1 files), `tests/` (2 files)
+- Repository signal fingerprint: `ad455cf5c7ab912031e660e9609bedd59a8bb1b0009d8aadebb3fb4d93a713f5`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
