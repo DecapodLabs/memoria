@@ -506,7 +506,10 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
         true,
     );
     let rev1 = single["commit"].as_str().unwrap().to_string();
-    git(p, &["merge", "--ff-only", single["branch"].as_str().unwrap()]);
+    git(
+        p,
+        &["merge", "--ff-only", single["branch"].as_str().unwrap()],
+    );
     let chk1 = cli(p, &["check-ci-diff", &base0, &rev1], &Value::Null, true);
     let chk1_str = serde_json::to_string(&chk1).unwrap();
     assert_eq!(chk1["classification"], "note_data_only");
@@ -547,7 +550,10 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
         true,
     );
     let rev2 = batch["commit"].as_str().unwrap().to_string();
-    git(p, &["merge", "--ff-only", batch["branch"].as_str().unwrap()]);
+    git(
+        p,
+        &["merge", "--ff-only", batch["branch"].as_str().unwrap()],
+    );
     let chk2 = cli(p, &["check-ci-diff", &rev1, &rev2], &Value::Null, true);
     assert_eq!(chk2["classification"], "note_data_only");
     assert_eq!(chk2["integrity"], "ok");
@@ -559,11 +565,22 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
     git(p, &["add", "note-data/3"]);
     git(p, &["commit", "-qm", "corrupt record 3"]);
     let rev_corrupt = git(p, &["rev-parse", "HEAD"]);
-    let corrupt_err = cli(p, &["check-ci-diff", &rev2, &rev_corrupt], &Value::Null, false);
+    let corrupt_err = cli(
+        p,
+        &["check-ci-diff", &rev2, &rev_corrupt],
+        &Value::Null,
+        false,
+    );
     let err_msg = corrupt_err["error"].as_str().unwrap();
     assert!(err_msg.contains("note_integrity_failed"), "{err_msg}");
-    assert!(err_msg.contains("3"), "must identify failing record ID 3: {err_msg}");
-    assert!(err_msg.contains("Recovery:"), "must provide actionable recovery step: {err_msg}");
+    assert!(
+        err_msg.contains("3"),
+        "must identify failing record ID 3: {err_msg}"
+    );
+    assert!(
+        err_msg.contains("Recovery:"),
+        "must provide actionable recovery step: {err_msg}"
+    );
     assert!(!err_msg.contains("PRIVATE_PAYLOAD_CANARY_90"));
 
     // 4. Cross-boundary rename (note-data/3 -> leaked.txt) -> MUST route to full_ci_required!
@@ -572,7 +589,12 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
     git(p, &["mv", "note-data/3", "leaked.txt"]);
     git(p, &["commit", "-qm", "cross-boundary rename"]);
     let rev_rename = git(p, &["rev-parse", "HEAD"]);
-    let chk_rename = cli(p, &["check-ci-diff", &rev2, &rev_rename], &Value::Null, true);
+    let chk_rename = cli(
+        p,
+        &["check-ci-diff", &rev2, &rev_rename],
+        &Value::Null,
+        true,
+    );
     assert_eq!(chk_rename["classification"], "full_ci_required");
     assert_eq!(chk_rename["data_only"], false);
 
@@ -590,22 +612,96 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
     // 6. Missing / initial all-zeros base history -> fails closed to full_ci_required!
     let chk_zero = cli(
         p,
-        &["check-ci-diff", "0000000000000000000000000000000000000000", &rev2],
+        &[
+            "check-ci-diff",
+            "0000000000000000000000000000000000000000",
+            &rev2,
+        ],
         &Value::Null,
         true,
     );
     assert_eq!(chk_zero["classification"], "full_ci_required");
     assert_eq!(chk_zero["reason"], "missing_or_initial_history");
 
-    // 7. Verify both GitHub workflows enforce --no-renames, handle PR & push, preserve job names, and call check-ci-diff!
+    // 7. Glacier-native note-data-only commit -> lightweight zero-PII verification, and corrupt archive blocks!
+    git(p, &["checkout", "-q", "main"]);
+    git(p, &["checkout", "-q", "-b", "glacier-ci"]);
+    let g_base = git(p, &["rev-parse", "HEAD"]);
+    let g_store = memoria::scale_store::ScaleStore::open(p.join("note-data")).unwrap();
+    g_store
+        .capture_one(memoria::scale_store::ScaleRecord {
+            id: 500,
+            time_unix: 1_797_800_000,
+            source_id: 1,
+            labels: vec![1],
+            payload: "GLACIER_PRIVATE_CANARY_90 never print in CI output.".into(),
+        })
+        .unwrap();
+    git(p, &["add", "note-data/active/segment.bin"]);
+    git(p, &["commit", "-qm", "glacier active capture"]);
+    let g_rev1 = git(p, &["rev-parse", "HEAD"]);
+    let g_chk = cli(p, &["check-ci-diff", &g_base, &g_rev1], &Value::Null, true);
+    let g_chk_str = serde_json::to_string(&g_chk).unwrap();
+    assert_eq!(g_chk["classification"], "note_data_only");
+    assert_eq!(g_chk["storage_format"], "memoria.scale.v1");
+    assert_eq!(g_chk["integrity"], "ok");
+    assert_eq!(g_chk["glacier"]["verified_records"], 1);
+    assert!(!g_chk_str.contains("GLACIER_PRIVATE_CANARY_90"));
+
+    // Corrupt Glacier archive blob -> blocks with exit 1 and zero PII!
+    fs::create_dir_all(p.join("note-data/archives/00")).unwrap();
+    fs::write(p.join("note-data/archives/00/00000000.mba"), b"corrupt-mba").unwrap();
+    git(p, &["add", "note-data/archives/00/00000000.mba"]);
+    git(p, &["commit", "-qm", "corrupt glacier mba"]);
+    let g_corrupt = git(p, &["rev-parse", "HEAD"]);
+    let g_err = cli(
+        p,
+        &["check-ci-diff", &g_rev1, &g_corrupt],
+        &Value::Null,
+        false,
+    );
+    assert!(g_err["error"]
+        .as_str()
+        .unwrap()
+        .contains("note_integrity_failed"));
+    assert!(!g_err["error"]
+        .as_str()
+        .unwrap()
+        .contains("GLACIER_PRIVATE_CANARY_90"));
+
+    // 8. Verify both GitHub workflows enforce --no-renames, bounded fetch (no unconditional fetch-depth: 0),
+    //    Glacier-native paths, PR & push triggers, and call check-ci-diff!
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let memoria_yml = fs::read_to_string(repo_root.join(".github/workflows/memoria.yml")).unwrap();
     let validate_yml =
         fs::read_to_string(repo_root.join(".github/workflows/decapod-validate.yml")).unwrap();
-    for (name, yml) in [("memoria.yml", memoria_yml), ("decapod-validate.yml", validate_yml)] {
-        assert!(yml.contains("--no-renames"), "{name} must inspect both sides of renames");
-        assert!(yml.contains("check-ci-diff"), "{name} must invoke check-ci-diff");
-        assert!(yml.contains("pull_request:") && yml.contains("push:"), "{name} must cover PRs and pushes");
-        assert!(yml.contains("fetch-depth: 0"), "{name} must fetch full history for diff classification");
+    for (name, yml) in [
+        ("memoria.yml", memoria_yml),
+        ("decapod-validate.yml", validate_yml),
+    ] {
+        assert!(
+            yml.contains("--no-renames"),
+            "{name} must inspect both sides of renames"
+        );
+        assert!(
+            yml.contains("check-ci-diff"),
+            "{name} must invoke check-ci-diff"
+        );
+        assert!(
+            yml.contains("pull_request:") && yml.contains("push:"),
+            "{name} must cover PRs and pushes"
+        );
+        assert!(
+            yml.contains("fetch-depth: 2"),
+            "{name} must use bounded shallow checkout"
+        );
+        assert!(
+            yml.contains("git fetch --no-tags --depth=1"),
+            "{name} must fetch only exact base commit"
+        );
+        assert!(
+            yml.contains("note-data/active/segment.bin"),
+            "{name} must support Glacier-native paths"
+        );
     }
 }
