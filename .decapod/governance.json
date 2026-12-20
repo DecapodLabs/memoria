@@ -44,6 +44,13 @@
     "base_commit": "0891d8ae9c72188c6eb680a254287cfe01706acd",
     "target_base": "origin/main"
   },
+  "checkpoints": [
+    {
+      "id": "cp-upgrade-sync-01",
+      "summary": "Implement #31 and #62 with strict one-file-per-commit history and two-device qualification",
+      "input_digest": "sha256:598e644ce1b8fc77a439b4727abd636df3b727d338ceac3faedd449c8b59fc5a"
+    }
+  ],
   "intents": {
     "intent:change_01MA92E4G41H489GTYBSX75YHA": {
       "acceptance_criteria": [],
@@ -81,6 +88,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented src/upgrade.rs and separate refs/heads/memoria-upgrade/* namespace",
+          "reviewed_code_fingerprint": "3b3c8641b8ae7025c829426914c5190d258e430e72fdeaa576b3a1877c23a3b5",
+          "reviewed_diff_fingerprint": "d703e528f425dbdf3b505e748534b610844e1db160a164aff197d961823b9e40",
+          "spec_material_hash": "7a604c1989f03cde9f2f54a72759d297778e635d097251b5ce2328af5a4fad8a"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented upgrade, upgrade-dry-run, and verify-upgrade contracts matching src/upgrade.rs and tests/upgrade.rs",
+          "reviewed_code_fingerprint": "3b3c8641b8ae7025c829426914c5190d258e430e72fdeaa576b3a1877c23a3b5",
+          "reviewed_diff_fingerprint": "d703e528f425dbdf3b505e748534b610844e1db160a164aff197d961823b9e40",
+          "spec_material_hash": "27e014d7fd25194cf2d13aed31091e97bd7eba9bc6afe73f60441b1cb65b1847"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Documented template-fork upgrade runbook, natural-language OVERRIDE.md flow, and workflow_dispatch updater",
+          "reviewed_code_fingerprint": "3b3c8641b8ae7025c829426914c5190d258e430e72fdeaa576b3a1877c23a3b5",
+          "reviewed_diff_fingerprint": "d703e528f425dbdf3b505e748534b610844e1db160a164aff197d961823b9e40",
+          "spec_material_hash": "56968e0158a51b940280c7a1cf87828f1b2f119ee1421ed50916e6c8139becf2"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Upgrade rejects submodules, preserves note-data and memoria.json, isolates refs/heads/memoria-upgrade/*, and workflow sanitizes inputs via env vars",
+          "reviewed_code_fingerprint": "3b3c8641b8ae7025c829426914c5190d258e430e72fdeaa576b3a1877c23a3b5",
+          "reviewed_diff_fingerprint": "d703e528f425dbdf3b505e748534b610844e1db160a164aff197d961823b9e40",
+          "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Land #31 and #62 (superseding PR #53): submodule-free template upgrades with refs/heads/memoria-upgrade/* namespace and two-device sync+archival qualification",
@@ -89,13 +130,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797748384Z"
+      "updated_at": "1797748573Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:532ad26f00f82b12e64fe45c7ad27b4981143d934534d54d37d238e41fa146dd",
+      "artifact_hash": "sha256:77e9629453d19eeb393a5d35549863a2629670f6e9424359802f0665b017a782",
       "checks": [],
       "current_phase": "intent",
       "custody": {
@@ -111,19 +152,71 @@
             "intent_id": "intent:change_01MA92E4G41H489GTYBSX75YHA",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA92E4M9TGYNRCJG1ZZ15Z4S",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA92E4G41H489GTYBSX75YHA",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MA92E4M9TGYNRCJG1ZZ15Z4S": {
+            "evidence_only": true,
+            "id": "branch_01MA92E4M9TGYNRCJG1ZZ15Z4S",
+            "intent_id": "intent:change_01MA92E4G41H489GTYBSX75YHA",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/upgrade.rs",
+                  "src/lib.rs",
+                  "src/store.rs",
+                  "src/main.rs",
+                  ".github/workflows/memoria-update.yml",
+                  ".decapod/OVERRIDE.md",
+                  ".decapod/config.toml",
+                  "docs/README.md",
+                  "tests/upgrade.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
       "intent_id": "intent:change_01MA92E4G41H489GTYBSX75YHA",
-      "modified_files": [],
+      "modified_files": [
+        ".decapod/OVERRIDE.md",
+        ".decapod/config.toml",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".github/workflows/memoria-update.yml",
+        "docs/README.md",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/store.rs",
+        "src/upgrade.rs",
+        "tests/upgrade.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
