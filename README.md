@@ -1,6 +1,6 @@
 # Memoria
 
-**The knowledge database for agents.**
+**Your knowledge database through agents.**
 
 Memoria is an open-source, Git-native temporal graph database designed for persistent agent memory. Built in Rust, governed by [Decapod](https://github.com/DecapodLabs/decapod), and independent of any model or agent provider.
 
