@@ -54,6 +54,11 @@
       "id": "cp-upgrade-02",
       "summary": "Approve governed plan and refresh artifacts for final validation",
       "input_digest": "sha256:a66cc8153f00afc2c33fa2af5c060d038f1854ae919e5748b75cdaa5dbf8d183"
+    },
+    {
+      "id": "cp-upgrade-03",
+      "summary": "Record explicit living-spec reviews for INTERFACES, OPERATIONS, ARCHITECTURE, and SECURITY",
+      "input_digest": "sha256:b324ce97d38425a682679f7d215ea44797cc10a180dbb8b8a5f0fc0eba97c150"
     }
   ],
   "intents": {
@@ -93,6 +98,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented dual tree-composition boundary between capture and upgrade/verify_upgrade in src/store.rs",
+          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
+          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
+          "spec_material_hash": "904260a9d464e9d264f1aa20b26b9d0e590f7d2f0ce11e059841a4e7ff472b93"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented memoria upgrade and verify-upgrade CLI contracts, idempotency, up_to_date no-op semantics, and submodule rejection matching src/main.rs, src/store.rs, and tests/upgrade.rs",
+          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
+          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
+          "spec_material_hash": "bbfeb63057cfa65ca9cbc952bbc811d6a5630a5f35dc98faf07f178a51fb3f1a"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Documented template-fork upgrade runbook for both local CLI and .github/workflows/memoria-update.yml including MEMORIA_UPDATE_TOKEN workflow-scope handling",
+          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
+          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
+          "spec_material_hash": "5e10d5ee1cfe7ba224325244616fa54cf9939422b4697fdf20d294ff2dd1f8dc"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Upgrade stays strictly offline in Rust, rejects submodules and tampered trees, preserves note-data byte-for-byte, and the GitHub workflow sanitizes inputs via env vars without shell interpolation",
+          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
+          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
+          "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Support upstream template updates for Memoria application and .decapod/managed/* outside note-data without submodules",
@@ -101,7 +140,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797743531Z"
+      "updated_at": "1797743682Z"
     },
     "trajectory": {
       "active_boundaries": [
