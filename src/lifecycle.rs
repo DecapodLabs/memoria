@@ -22,45 +22,234 @@ fn node_sensitivity(n: &crate::Datagram) -> Option<u8> {
     n.metadata.get(Field::Sensitivity).map(|v| v.code())
 }
 
-fn render_export_markdown(commit: &str, snap: &Snapshot, max_sensitivity: Option<u8>) -> String {
-    let mut out = format!("# Memoria Export\n\n- Revision: `{commit}`\n\n");
-    for (&id, n) in &snap.records {
-        if let (Some(max_s), Some(s)) = (max_sensitivity, node_sensitivity(n)) {
-            if s > max_s {
-                continue;
-            }
-        }
-        let ctx = &snap.graph.nodes[&id];
-        let labels: Vec<&str> = ctx
-            .labels
-            .iter()
-            .filter_map(|lid| snap.graph.labels.get(lid).map(String::as_str))
-            .collect();
-        out.push_str(&format!("## Node {id}\n\n{}\n\n", n.payload));
-        out.push_str(&format!("- Provenance: {}\n", ctx.provenance));
-        if let Some(src) = snap.graph.sources.get(&n.source) {
-            out.push_str(&format!("- Source ({}): {src}\n", n.source));
-        }
-        if let Some(t) = snap.graph.times.get(&n.time) {
-            out.push_str(&format!("- Time ({}): {t}\n", n.time));
-        }
-        if !labels.is_empty() {
-            out.push_str(&format!("- Labels: {}\n", labels.join(", ")));
-        }
-        if !ctx.edges.is_empty() {
-            let links: Vec<String> = ctx
-                .edges
-                .iter()
-                .map(|e| format!("{} -> {}", e.kind, e.target))
-                .collect();
-            out.push_str(&format!("- Edges: {}\n", links.join(", ")));
-        }
-        out.push('\n');
-    }
-    out
+const MAX_SENSITIVITY_CODE: u8 = 3;
+
+struct PermittedExportNode {
+    id: u32,
+    payload: String,
+    source_id: u32,
+    source: Option<String>,
+    time_id: u32,
+    time: Option<String>,
+    metadata: Map<&'static str, u8>,
+    labels: Map<u32, String>,
+    edges: Vec<crate::store::Edge>,
+    provenance: String,
+    attention: Attention,
 }
 
-/// Export canonical graph at `rev` as lossless JSON, human-readable Markdown, or portable `.tar.gz` (#30).
+struct PermittedExportView {
+    commit: String,
+    note_data_tree: Option<String>,
+    max_sensitivity: Option<u8>,
+    excluded_by_sensitivity: usize,
+    sources: Map<u32, String>,
+    times: Map<u32, String>,
+    labels: Map<u32, String>,
+    aliases: Map<String, u32>,
+    nodes: Vec<PermittedExportNode>,
+}
+
+impl PermittedExportView {
+    fn build(
+        commit: String,
+        note_data_tree: Option<String>,
+        snap: &Snapshot,
+        max_sensitivity: Option<u8>,
+    ) -> Result<Self> {
+        if let Some(max_s) = max_sensitivity {
+            if max_s > MAX_SENSITIVITY_CODE {
+                return Err(format!(
+                    "invalid max_sensitivity {max_s} (expected 0..={MAX_SENSITIVITY_CODE})"
+                ));
+            }
+        }
+
+        let mut permitted_ids = Set::new();
+        for (&id, n) in &snap.records {
+            let allowed = match max_sensitivity {
+                None => true,
+                // Fail closed when sensitivity filter is active: unset sensitivity is excluded.
+                Some(max_s) => node_sensitivity(n).is_some_and(|s| s <= max_s),
+            };
+            if allowed {
+                permitted_ids.insert(id);
+            }
+        }
+        let excluded_by_sensitivity = snap.records.len().saturating_sub(permitted_ids.len());
+
+        let (sources, times, labels, aliases) = if max_sensitivity.is_some() {
+            let mut used_sources = Set::new();
+            let mut used_times = Set::new();
+            let mut used_labels = Set::new();
+            for &id in &permitted_ids {
+                let n = &snap.records[&id];
+                if snap.graph.sources.contains_key(&n.source) {
+                    used_sources.insert(n.source);
+                }
+                if snap.graph.times.contains_key(&n.time) {
+                    used_times.insert(n.time);
+                }
+                if let Some(ctx) = snap.graph.nodes.get(&id) {
+                    for &lid in &ctx.labels {
+                        if snap.graph.labels.contains_key(&lid) {
+                            used_labels.insert(lid);
+                        }
+                    }
+                }
+            }
+            let sources = snap
+                .graph
+                .sources
+                .iter()
+                .filter(|(k, _)| used_sources.contains(k))
+                .map(|(&k, v)| (k, v.clone()))
+                .collect();
+            let times = snap
+                .graph
+                .times
+                .iter()
+                .filter(|(k, _)| used_times.contains(k))
+                .map(|(&k, v)| (k, v.clone()))
+                .collect();
+            let labels = snap
+                .graph
+                .labels
+                .iter()
+                .filter(|(k, _)| used_labels.contains(k))
+                .map(|(&k, v)| (k, v.clone()))
+                .collect();
+            let aliases = snap
+                .graph
+                .aliases
+                .iter()
+                .filter(|(_, lid)| used_labels.contains(lid))
+                .map(|(k, &v)| (k.clone(), v))
+                .collect();
+            (sources, times, labels, aliases)
+        } else {
+            (
+                snap.graph.sources.clone(),
+                snap.graph.times.clone(),
+                snap.graph.labels.clone(),
+                snap.graph.aliases.clone(),
+            )
+        };
+
+        let mut nodes = Vec::with_capacity(permitted_ids.len());
+        for &id in &permitted_ids {
+            let n = &snap.records[&id];
+            let ctx = &snap.graph.nodes[&id];
+            let metadata: Map<_, _> = Field::ALL
+                .into_iter()
+                .filter_map(|f| n.metadata.get(f).map(|v| (f.name(), v.logical())))
+                .collect();
+            let node_labels: Map<_, _> = ctx
+                .labels
+                .iter()
+                .filter_map(|lid| labels.get(lid).map(|name| (*lid, name.clone())))
+                .collect();
+            let edges: Vec<_> = ctx
+                .edges
+                .iter()
+                .filter(|e| max_sensitivity.is_none() || permitted_ids.contains(&e.target))
+                .cloned()
+                .collect();
+            nodes.push(PermittedExportNode {
+                id,
+                payload: n.payload.clone(),
+                source_id: n.source,
+                source: sources.get(&n.source).cloned(),
+                time_id: n.time,
+                time: times.get(&n.time).cloned(),
+                metadata,
+                labels: node_labels,
+                edges,
+                provenance: ctx.provenance.clone(),
+                attention: snap.graph.attention.get(&id).copied().unwrap_or_default(),
+            });
+        }
+
+        Ok(Self {
+            commit,
+            note_data_tree,
+            max_sensitivity,
+            excluded_by_sensitivity,
+            sources,
+            times,
+            labels,
+            aliases,
+            nodes,
+        })
+    }
+
+    fn to_json(&self) -> Value {
+        let nodes_json: Vec<Value> = self
+            .nodes
+            .iter()
+            .map(|n| {
+                json!({
+                    "id": n.id,
+                    "payload": n.payload,
+                    "source_id": n.source_id,
+                    "source": n.source,
+                    "time_id": n.time_id,
+                    "time": n.time,
+                    "metadata": n.metadata,
+                    "labels": n.labels,
+                    "edges": n.edges,
+                    "provenance": n.provenance,
+                    "attention": n.attention
+                })
+            })
+            .collect();
+        json!({
+            "schema_version": 1,
+            "datagram_version": VERSION,
+            "commit": self.commit,
+            "note_data_tree": self.note_data_tree,
+            "filtered": self.max_sensitivity.is_some(),
+            "max_sensitivity": self.max_sensitivity,
+            "exported_nodes": self.nodes.len(),
+            "excluded_by_sensitivity": self.excluded_by_sensitivity,
+            "sources": self.sources,
+            "times": self.times,
+            "labels": self.labels,
+            "aliases": self.aliases,
+            "nodes": nodes_json
+        })
+    }
+
+    fn to_markdown(&self) -> String {
+        let mut out = format!("# Memoria Export\n\n- Revision: `{}`\n\n", self.commit);
+        for n in &self.nodes {
+            let label_names: Vec<&str> = n.labels.values().map(String::as_str).collect();
+            out.push_str(&format!("## Node {}\n\n{}\n\n", n.id, n.payload));
+            out.push_str(&format!("- Provenance: {}\n", n.provenance));
+            if let Some(src) = &n.source {
+                out.push_str(&format!("- Source ({}): {src}\n", n.source_id));
+            }
+            if let Some(t) = &n.time {
+                out.push_str(&format!("- Time ({}): {t}\n", n.time_id));
+            }
+            if !label_names.is_empty() {
+                out.push_str(&format!("- Labels: {}\n", label_names.join(", ")));
+            }
+            if !n.edges.is_empty() {
+                let links: Vec<String> = n
+                    .edges
+                    .iter()
+                    .map(|e| format!("{} -> {}", e.kind, e.target))
+                    .collect();
+                out.push_str(&format!("- Edges: {}\n", links.join(", ")));
+            }
+            out.push('\n');
+        }
+        out
+    }
+}
+
+/// Export canonical graph at `rev` as lossless JSON, human-readable Markdown, or portable `.tar.gz` (#30, #83).
 pub fn export_rev(
     rev: &str,
     format: &str,
@@ -75,53 +264,10 @@ pub fn export_rev(
     )
     .ok();
 
-    let mut nodes = Vec::new();
-    let mut excluded_by_sensitivity = 0usize;
-    for (&id, n) in &snap.records {
-        if let (Some(max_s), Some(s)) = (max_sensitivity, node_sensitivity(n)) {
-            if s > max_s {
-                excluded_by_sensitivity += 1;
-                continue;
-            }
-        }
-        let ctx = &snap.graph.nodes[&id];
-        let metadata: Map<_, _> = Field::ALL
-            .into_iter()
-            .filter_map(|f| n.metadata.get(f).map(|v| (f.name(), v.logical())))
-            .collect();
-        let labels: Map<_, _> = ctx
-            .labels
-            .iter()
-            .map(|lid| (*lid, &snap.graph.labels[lid]))
-            .collect();
-        nodes.push(json!({
-            "id": id,
-            "payload": n.payload,
-            "source_id": n.source,
-            "source": snap.graph.sources.get(&n.source),
-            "time_id": n.time,
-            "time": snap.graph.times.get(&n.time),
-            "metadata": metadata,
-            "labels": labels,
-            "edges": ctx.edges,
-            "provenance": ctx.provenance,
-            "attention": snap.graph.attention.get(&id).copied().unwrap_or_default()
-        }));
-    }
-
-    let export_doc = json!({
-        "schema_version": 1,
-        "datagram_version": VERSION,
-        "commit": commit,
-        "note_data_tree": note_tree,
-        "exported_nodes": nodes.len(),
-        "excluded_by_sensitivity": excluded_by_sensitivity,
-        "sources": snap.graph.sources,
-        "times": snap.graph.times,
-        "labels": snap.graph.labels,
-        "aliases": snap.graph.aliases,
-        "nodes": nodes
-    });
+    let view = PermittedExportView::build(commit.clone(), note_tree.clone(), &snap, max_sensitivity)?;
+    let export_doc = view.to_json();
+    let exported_nodes = view.nodes.len();
+    let excluded_by_sensitivity = view.excluded_by_sensitivity;
 
     match format {
         "json" => {
@@ -135,18 +281,22 @@ pub fn export_rev(
                     "path": p,
                     "bytes": bytes.len(),
                     "sha256": digest,
-                    "exported_nodes": nodes.len(),
+                    "filtered": max_sensitivity.is_some(),
+                    "max_sensitivity": max_sensitivity,
+                    "exported_nodes": exported_nodes,
                     "excluded_by_sensitivity": excluded_by_sensitivity
                 }));
             }
             Ok(json!({
                 "format": "json",
                 "sha256": digest,
+                "filtered": max_sensitivity.is_some(),
+                "max_sensitivity": max_sensitivity,
                 "export": export_doc
             }))
         }
         "markdown" => {
-            let md = render_export_markdown(&commit, &snap, max_sensitivity);
+            let md = view.to_markdown();
             let digest = sha256_hex(md.as_bytes());
             if let Some(p) = out_path {
                 fs::write(p, md.as_bytes()).map_err(|e| format!("write markdown: {e}"))?;
@@ -156,7 +306,9 @@ pub fn export_rev(
                     "path": p,
                     "bytes": md.len(),
                     "sha256": digest,
-                    "exported_nodes": nodes.len(),
+                    "filtered": max_sensitivity.is_some(),
+                    "max_sensitivity": max_sensitivity,
+                    "exported_nodes": exported_nodes,
                     "excluded_by_sensitivity": excluded_by_sensitivity
                 }));
             }
@@ -164,7 +316,9 @@ pub fn export_rev(
                 "format": "markdown",
                 "commit": commit,
                 "sha256": digest,
-                "exported_nodes": nodes.len(),
+                "filtered": max_sensitivity.is_some(),
+                "max_sensitivity": max_sensitivity,
+                "exported_nodes": exported_nodes,
                 "excluded_by_sensitivity": excluded_by_sensitivity,
                 "markdown": md
             }))
@@ -172,12 +326,14 @@ pub fn export_rev(
         "tar.gz" => {
             let p = out_path.ok_or("tar.gz export requires an output path")?;
             let json_bytes = serde_json::to_vec_pretty(&export_doc).map_err(|_| "encode json")?;
-            let md_bytes = render_export_markdown(&commit, &snap, max_sensitivity).into_bytes();
+            let md_bytes = view.to_markdown().into_bytes();
             let manifest = json!({
                 "schema_version": 1,
                 "commit": commit,
                 "note_data_tree": note_tree,
-                "exported_nodes": nodes.len(),
+                "filtered": max_sensitivity.is_some(),
+                "max_sensitivity": max_sensitivity,
+                "exported_nodes": exported_nodes,
                 "excluded_by_sensitivity": excluded_by_sensitivity,
                 "files": {
                     "export.json": sha256_hex(&json_bytes),
@@ -203,7 +359,9 @@ pub fn export_rev(
                 "path": p,
                 "bytes": gz.len(),
                 "sha256": sha256_hex(&gz),
-                "exported_nodes": nodes.len(),
+                "filtered": max_sensitivity.is_some(),
+                "max_sensitivity": max_sensitivity,
+                "exported_nodes": exported_nodes,
                 "excluded_by_sensitivity": excluded_by_sensitivity
             }))
         }

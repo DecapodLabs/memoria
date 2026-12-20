@@ -50,6 +50,12 @@ flowchart LR
 ## Sensitive Data Handling
 Keep private evidence and datagrams out of the public template. Git retains earlier revisions after a correction. `src/store.rs` limits data-only changes to `note-data/`, and reviewers must still check the proposed diff and enforce repository access controls.
 
+### Filtered Export Privacy Boundary (#83)
+`src/lifecycle.rs` (`PermittedExportView::build`, `export_rev`) enforces a single sensitivity-governed permitted view before rendering JSON, Markdown, or `.tar.gz` bundles (`manifest.json`, `export.json`, `export.md`) and CLI command output:
+- **Fail-closed policy evaluation**: `max_sensitivity` must be in `0..=3` (`public_safe`, `internal`, `confidential`, `restricted`); out-of-range values fail closed. When a sensitivity limit is active, notes with unset sensitivity are excluded rather than leaked.
+- **Reference and graph closure**: Filtered exports emit only `sources`, `times`, `labels`, and `aliases` referenced by permitted records, preserving legitimately shared references while omitting restricted-only or unclassified-only entries. Cross-boundary outgoing edges targeting excluded records are removed so no dangling target IDs or edge kinds survive.
+- **Counts and unfiltered fidelity**: Aggregate counts (`exported_nodes`, `excluded_by_sensitivity`) carry no excluded identifiers. Unfiltered exports (`max_sensitivity = None`) preserve complete canonical dictionaries, unclassified nodes, and all edges without modifying canonical `note-data/` or Git history. Verified by `tests/lifecycle.rs::filtered_export_enforces_privacy_boundary_across_all_surfaces`.
+
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -128,7 +134,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3ec4e570a285b7e4e001114fdee97d6e7b6e4a92d9884dec9d55f063a4f5a998`
+- Repository signal fingerprint: `2b1936b0070eb6474d7d1ceebb6f001a7da5cefddf32efbf978ef959246f45ae`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
