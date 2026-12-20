@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "e1491e7851bd2f1e292228ec4caa34e3325c5454",
+    "accepted_commit": "1621473d0ee9c3d65b94205f4c7727f7a7f0e8df",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,19 +40,12 @@
     }
   },
   "change": {
-    "id": "change_01MA92R1JK6MQ2YYTWEG0MVX6X",
-    "base_commit": "e1491e7851bd2f1e292228ec4caa34e3325c5454",
+    "id": "change_01MA93CAGKQ2PA42JBJZVGZ90G",
+    "base_commit": "1621473d0ee9c3d65b94205f4c7727f7a7f0e8df",
     "target_base": "origin/main"
   },
-  "checkpoints": [
-    {
-      "id": "cp-fast-capture-01",
-      "summary": "Implement #60 O(delta) fast-import capture, incremental verify, and 52k-node benchmark",
-      "input_digest": "sha256:49870904417643fa5ee642388546d0a0d3acf9a7bab9cd441782061d4339db64"
-    }
-  ],
   "intents": {
-    "intent:change_01MA92R1JK6MQ2YYTWEG0MVX6X": {
+    "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -62,14 +55,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA92R1JK6MQ2YYTWEG0MVX6X",
+      "id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #60: incremental O(delta) capture and verify reducing single-note durable capture below 100ms p95 on 52k nodes",
-      "refined_intent": "Implement #60: incremental O(delta) capture and verify reducing single-note durable capture below 100ms p95 on 52k nodes",
+      "raw_intent": "Implement #61: protected-branch private PR publication from pr_required through verified private main",
+      "refined_intent": "Implement #61: protected-branch private PR publication from pr_required through verified private main",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,133 +75,65 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #60: incremental O(delta) capture and verify reducing single-note durable capture below 100ms p95 on 52k nodes",
+      "intent": "Implement #61: protected-branch private PR publication from pr_required through verified private main",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented O(delta) batched cat-file + git fast-import capture and incremental verify in src/store.rs",
-          "reviewed_code_fingerprint": "52942e3b69ea87bc569c675c8d7a4955dfd4c6dc58addeb14e8a57b884e1bb67",
-          "reviewed_diff_fingerprint": "940bc31011bcb81b92b5dd52666923634be24b008e49e18c9aeb0b57d2a45323",
-          "spec_material_hash": "8fcc5e930fdb71122c5082d27da1299324484c98c5f14327a3d3e426d00d8ee9"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Capture and verify CLI contracts and v2 wire format are unchanged",
-          "reviewed_code_fingerprint": "52942e3b69ea87bc569c675c8d7a4955dfd4c6dc58addeb14e8a57b884e1bb67",
-          "reviewed_diff_fingerprint": "940bc31011bcb81b92b5dd52666923634be24b008e49e18c9aeb0b57d2a45323",
-          "spec_material_hash": "27e014d7fd25194cf2d13aed31091e97bd7eba9bc6afe73f60441b1cb65b1847"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational contract changes; capture remains offline and daemonless",
-          "reviewed_code_fingerprint": "52942e3b69ea87bc569c675c8d7a4955dfd4c6dc58addeb14e8a57b884e1bb67",
-          "reviewed_diff_fingerprint": "940bc31011bcb81b92b5dd52666923634be24b008e49e18c9aeb0b57d2a45323",
-          "spec_material_hash": "56968e0158a51b940280c7a1cf87828f1b2f119ee1421ed50916e6c8139becf2"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All validation invariants and atomic ref checks preserved",
-          "reviewed_code_fingerprint": "52942e3b69ea87bc569c675c8d7a4955dfd4c6dc58addeb14e8a57b884e1bb67",
-          "reviewed_diff_fingerprint": "940bc31011bcb81b92b5dd52666923634be24b008e49e18c9aeb0b57d2a45323",
-          "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #60: incremental O(delta) capture and verify reducing single-note durable capture below 100ms p95 on 52k nodes",
+      "title": "Implement #61: protected-branch private PR publication from pr_required through verified private main",
       "todo_ids": [
-        "feat_01ma92q30cbtwmby"
+        "feat_01ma93bbmqmyjs8v"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797749221Z"
+      "updated_at": "1797749371Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:56531c7685bfc77cb2ff8c352ae178feb133fb881db1c36804fd833808188500",
+      "artifact_hash": "sha256:beef20e09b8a84837efd3f0c83764f5725d0b9ca6704ef774187a82ca3f55033",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA92R1JK6MQ2YYTWEG0MVX6X",
+            "intent_id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA92R1JK6MQ2YYTWEG0MVX6X",
+            "intent_id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MA92R1PTQVZ070RDCA0DJRH5",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MA92R1JK6MQ2YYTWEG0MVX6X",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MA92R1PTQVZ070RDCA0DJRH5": {
-            "evidence_only": true,
-            "id": "branch_01MA92R1PTQVZ070RDCA0DJRH5",
-            "intent_id": "intent:change_01MA92R1JK6MQ2YYTWEG0MVX6X",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "src/store.rs",
-                  "tests/capture_latency.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA92R1JK6MQ2YYTWEG0MVX6X",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        "src/store.rs",
-        "tests/capture_latency.rs"
-      ],
+      "intent_id": "intent:change_01MA93CAGKQ2PA42JBJZVGZ90G",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA92R1PTQVZ070RDCA0DJRH5",
+      "run_id": "branch_01MA93CANYS27DFSAVGY743T1K",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01ma92q30cbtwmby",
+      "task_id": "feat_01ma93bbmqmyjs8v",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
