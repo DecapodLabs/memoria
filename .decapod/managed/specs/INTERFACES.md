@@ -94,6 +94,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Configuration | `memoria config` | `memoria.json`, `git config memoria.*`, `MEMORIA_*` env | None | JSON with effective `auto_fetch`, `auto_merge`, `auto_push`, `remote`, per-field `sources`, and `precedence` | `tests/sync.rs` |
 | Data-only gate & sync | `memoria verify-data BASE CANDIDATE` / `memoria sync` | Pending `refs/heads/memoria/*` branches and verified private remote | Fast-forward/reconciled `main` and verified private-remote push (never public `DecapodLabs/memoria`) | JSON with `commit`, `nodes`, `labels`, `sync_state`, `drained`, `conflicts`, `remote_verified` | `tests/sync.rs` |
 | Template upgrade | `memoria upgrade BASE UPSTREAM BRANCH` / `upgrade-dry-run BASE UPSTREAM` / `verify-upgrade BASE UPSTREAM CANDIDATE` | `HEAD` (`BASE`) and fetched `UPSTREAM` commit | Pending `refs/heads/memoria-upgrade/<BRANCH>` (isolated from `refs/heads/memoria/*`) | JSON with status, commit, `note_data_tree`, `preserved_paths`, `nodes` | `tests/upgrade.rs` |
+| Lifecycle ops | `memoria export REV FMT [OUT] [MAX_SENS]` / `privacy-audit REV` / `redact BASE ID BRANCH` / `dedupe REV` / `contradictions REV` | Pinned Git revision | None (or pending branch for `redact` / file for `export`) | JSON (or `.tar.gz` / Markdown exit bundle) | `tests/lifecycle.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
