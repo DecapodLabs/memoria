@@ -60,6 +60,11 @@
       "id": "chk-85-71-final",
       "summary": "Complete #85 empirical freshness investigation and #71 54-intent paraphrased recall benchmark & temporal graph search",
       "input_digest": "sha256:05fd2a024c047d2a940b78e3ccd989e7e79bc7cae0dc739ccdf74c58973c2052"
+    },
+    {
+      "id": "chk-85-71-specs-synced",
+      "summary": "Refresh specs fingerprint after tracking tests/paraphrase_benchmark.rs",
+      "input_digest": "sha256:a9d34210ddee255685fd3be7787aee62bd5cde30716f9cbd800e640b4755453d"
     }
   ],
   "intents": {
@@ -141,7 +146,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797783591Z"
+      "updated_at": "1797783835Z"
     },
     "trajectory": {
       "active_boundaries": [
