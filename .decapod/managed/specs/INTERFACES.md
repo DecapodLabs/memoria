@@ -5,7 +5,7 @@ Git-native, agent-curated private second brain: capture, catalogue, retrieve, co
 
 ## Public README navigation
 
-The Orbit wordmark in README.md links to https://decapodlabs.ai/#memoria. GitHub renders the repository asset `assets/memoria-orbit.gif` as a single linked image. The transparent 780 × 582 animation fits the white Memoria lettering to the moving orange opening over 72 frames. The copyable prompt below the installer is optional and asks agents to retain important knowledge selectively. The website handles the moving target inside the ribbon and links back to the public Memoria repository.
+The Orbit wordmark in README.md links to https://decapodlabs.ai/#memoria. GitHub renders the repository asset `assets/memoria-orbit.gif` as a single linked image. The README uses a commit-specific raw image URL so cached copies of earlier ribbons cannot mask a release. Update the URL when publishing a replacement. The transparent 780 × 582 animation fits the white Memoria lettering to the moving orange opening over 72 frames. The copyable prompt below the installer is optional and asks agents to retain important knowledge selectively. The website handles the moving target inside the ribbon and links back to the public Memoria repository.
 
 The link has a fixed destination. It carries no private repository name, note identifiers or query content. Installation remains a separate action through the Install Memoria link. Reading the README and using Memoria locally require no request to decapodlabs.ai.
 
@@ -144,7 +144,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `adcefe064902671b2c7a348747ad1e76b8dd73baceee12fe4d339561e6458e2e`
+- Repository signal fingerprint: `cb57567b0b34a256b380c3ed8d863c819d045a19524f40bc72940b9b5ba693b9`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

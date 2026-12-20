@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://decapodlabs.ai/#memoria"><img src="assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></a>
+  <a href="https://decapodlabs.ai/#memoria"><img src="https://raw.githubusercontent.com/DecapodLabs/memoria/cea18d83417c5311958348007e7c5970439f34a0/assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></a>
 </p>
 
 <h1 align="center">Memoria</h1>
