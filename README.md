@@ -8,7 +8,8 @@
 
 <p align="center">
   An open-source, Git-native knowledge graph that persists across agents, models and devices.
-  Built in Rust. Owned by you.
+  Built in Rust.
+  Owned by you.
 </p>
 
 <p align="center">
