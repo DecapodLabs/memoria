@@ -26,17 +26,82 @@ pub const BLOCKS_PER_ARCHIVE: usize = 16;
 pub const ARCHIVE_CAPACITY: usize = BLOCK_SIZE * BLOCKS_PER_ARCHIVE; // 4,096 records
 pub const TERM_ROUTING_SHARDS: usize = 256;
 pub const ADJ_SHARDS: usize = 4096;
+/// Preserves Memoria's canonical 256-byte datagram contract (16-byte header + <=240-byte payload).
+pub const MAX_DATAGRAM_PAYLOAD_BYTES: usize = 240;
 
 const MBA_MAGIC: &[u8; 8] = b"MMBA0001";
 const LED_MAGIC: &[u8; 8] = b"MLED0001";
 const RTG_MAGIC: &[u8; 8] = b"MRTG0001";
-const ADJ_MAGIC: &[u8; 8] = b"MADJ0001";
+const ADJ_MAGIC: &[u8; 8] = b"MADJ0002";
+const ADJ_MAGIC_V1: &[u8; 8] = b"MADJ0001";
 const ID_DIR_ROW: usize = 48; // archive_id(4) + min_id(4) + max_id(4) + count(4) + sha256(32)
 const BLOCK_DIR_ROW: usize = 28; // min_id(4) + max_id(4) + off(4) + comp_len(4) + raw_len(4) + cnt(4) + crc(4)
 const RTG_DIR_ROW: usize = 14; // key_off(4) + key_len(2) + post_off(4) + post_cnt(4)
 
 pub const NS_WORD: u8 = 0;
 pub const NS_LABEL: u8 = 1;
+
+/// Semantic relationship class (#101): strictly distinguishes explicit dependencies from
+/// truth-maintenance relations and informational citations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DependencyClass {
+    /// Required dependency whose change warrants revisiting the dependent decision
+    /// (`depends_on`, `derived_from`, `supported_by`, `verified_by`).
+    ExplicitDependency,
+    /// Truth-maintenance relation (`supersedes`, `contradicts`).
+    TruthRelation,
+    /// Informational citation (`informed_by`, `cites`, or other non-dependency links).
+    /// Never triggers reverse-dependency reconsideration on its own.
+    InformationalCitation,
+}
+
+impl DependencyClass {
+    pub fn classify_kind(kind: &str) -> Self {
+        match kind.trim().to_ascii_lowercase().as_str() {
+            "depends_on" | "derived_from" | "supported_by" | "verified_by" => {
+                Self::ExplicitDependency
+            }
+            "supersedes" | "contradicts" => Self::TruthRelation,
+            _ => Self::InformationalCitation,
+        }
+    }
+}
+
+/// Occurrence identity for historical revision tracing (#100) across active & sealed archives.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RevisionOccurrence {
+    pub revision: String,
+    pub note_id: u32,
+    pub content_sha256: String,
+    pub storage_tier: &'static str,
+    pub time_unix: u64,
+    pub source_id: u32,
+    pub reverted_to_prior_bytes: bool,
+}
+
+/// One reverse-dependency reconsideration candidate (#102) with exact path and provenance.
+/// Advisory only: never invalidates decisions or alters authority automatically.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReverseDepHit {
+    pub decision_id: u32,
+    pub dependency_path: Vec<u32>,
+    pub edge_kinds: Vec<String>,
+    pub depth: u8,
+    pub asserted_by: String,
+    pub source_revision: String,
+    pub evidence_ref: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReverseDepReport {
+    pub changed_note_id: u32,
+    pub candidates: Vec<ReverseDepHit>,
+    pub partial_coverage: bool,
+    pub max_hops: u8,
+    pub max_results: usize,
+    pub auto_invalidated: bool,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScaleRecord {
@@ -75,6 +140,18 @@ pub struct EdgeRecord {
     pub kind: String,
     pub version: u32,
     pub active: bool,
+    #[serde(default)]
+    pub source_revision: String,
+    #[serde(default)]
+    pub asserted_by: String,
+    #[serde(default)]
+    pub evidence_ref: String,
+}
+
+impl EdgeRecord {
+    pub fn dependency_class(&self) -> DependencyClass {
+        DependencyClass::classify_kind(&self.kind)
+    }
 }
 
 #[inline]
@@ -296,8 +373,16 @@ impl ScaleStore {
     }
 
     /// O(1) durable single-note capture into the bounded active window.
-    /// Automatically seals an immutable 4,096-record block archive on rollover.
+    /// Enforces Memoria's 256-byte datagram payload limit (<=240 bytes) and automatically
+    /// seals an immutable 4,096-record block archive on rollover.
     pub fn capture_one(&self, rec: ScaleRecord) -> Result<(bool, IoStats)> {
+        if rec.payload.len() > MAX_DATAGRAM_PAYLOAD_BYTES {
+            return Err(format!(
+                "datagram payload exceeds 256-byte contract (max {} payload bytes, got {})",
+                MAX_DATAGRAM_PAYLOAD_BYTES,
+                rec.payload.len()
+            ));
+        }
         let mut stats = IoStats::default();
         let mut active = self.load_active(&mut stats)?;
         active.push(rec);
@@ -813,6 +898,317 @@ impl ScaleStore {
         }
         Ok((visited.into_iter().collect(), stats))
     }
+
+    /// Reverse-dependency reconsideration (#102) across active and archived records at scale.
+    /// Walks ONLY declared `DependencyClass::ExplicitDependency` edges (`depends_on`,
+    /// `derived_from`, `supported_by`, `verified_by`) in reverse across 4,096 adjacency shards
+    /// with ZERO payload reads, bounded hop/result limits (`partial_coverage` flag), and
+    /// `auto_invalidated = false` (advisory only; never mutates authority or invalidates notes).
+    pub fn reverse_dependencies(
+        &self,
+        changed_note_id: u32,
+        max_hops: u8,
+        max_results: usize,
+    ) -> Result<(ReverseDepReport, IoStats)> {
+        let mut stats = IoStats::default();
+        let mut shard_cache: HashMap<usize, Vec<EdgeRecord>> = HashMap::new();
+        let mut visited: BTreeSet<u32> = BTreeSet::new();
+        visited.insert(changed_note_id);
+        let mut candidates: Vec<ReverseDepHit> = Vec::new();
+        let mut partial_coverage = false;
+
+        // Frontier item: (current_target_id, path_from_changed, edge_kinds, root_edge_meta)
+        let mut frontier: Vec<(u32, Vec<u32>, Vec<String>)> =
+            vec![(changed_note_id, vec![changed_note_id], Vec::new())];
+
+        let hop_cap = max_hops.min(6);
+        for depth in 1..=hop_cap {
+            let mut next_frontier = Vec::new();
+            for (cur_dst, path, kinds) in frontier {
+                let b = adj_bucket(cur_dst);
+                if !shard_cache.contains_key(&b) {
+                    let p = self.adj_shard_path(b);
+                    let list = if p.exists() {
+                        let raw = fs::read(&p).map_err(|e| e.to_string())?;
+                        stats.adjacency_shards_opened += 1;
+                        stats.bytes_read += raw.len() as u64;
+                        decode_adj_shard(&raw)?
+                    } else {
+                        Vec::new()
+                    };
+                    shard_cache.insert(b, list);
+                }
+                if let Some(edges) = shard_cache.get(&b) {
+                    for e in edges {
+                        if !e.active
+                            || e.dst != cur_dst
+                            || e.dependency_class() != DependencyClass::ExplicitDependency
+                        {
+                            continue;
+                        }
+                        if !visited.insert(e.src) {
+                            continue;
+                        }
+                        if candidates.len() >= max_results {
+                            partial_coverage = true;
+                            continue;
+                        }
+                        let mut new_path = path.clone();
+                        new_path.push(e.src);
+                        let mut new_kinds = kinds.clone();
+                        new_kinds.push(e.kind.clone());
+                        candidates.push(ReverseDepHit {
+                            decision_id: e.src,
+                            dependency_path: new_path.clone(),
+                            edge_kinds: new_kinds.clone(),
+                            depth,
+                            asserted_by: e.asserted_by.clone(),
+                            source_revision: e.source_revision.clone(),
+                            evidence_ref: e.evidence_ref.clone(),
+                        });
+                        next_frontier.push((e.src, new_path, new_kinds));
+                    }
+                }
+            }
+            if next_frontier.is_empty() {
+                break;
+            }
+            if depth == hop_cap {
+                // Check if any frontier node still has unexpanded explicit dependents -> partial_coverage
+                for (cur_dst, _, _) in &next_frontier {
+                    let b = adj_bucket(*cur_dst);
+                    if !shard_cache.contains_key(&b) {
+                        let p = self.adj_shard_path(b);
+                        let list = if p.exists() {
+                            let raw = fs::read(&p).map_err(|e| e.to_string())?;
+                            stats.adjacency_shards_opened += 1;
+                            stats.bytes_read += raw.len() as u64;
+                            decode_adj_shard(&raw)?
+                        } else {
+                            Vec::new()
+                        };
+                        shard_cache.insert(b, list);
+                    }
+                    if let Some(edges) = shard_cache.get(&b) {
+                        if edges.iter().any(|e| {
+                            e.active
+                                && e.dst == *cur_dst
+                                && e.dependency_class() == DependencyClass::ExplicitDependency
+                                && !visited.contains(&e.src)
+                        }) {
+                            partial_coverage = true;
+                            break;
+                        }
+                    }
+                }
+                break;
+            }
+            frontier = next_frontier;
+        }
+
+        candidates.sort_by_key(|c| (c.depth, c.decision_id));
+        Ok((
+            ReverseDepReport {
+                changed_note_id,
+                candidates,
+                partial_coverage,
+                max_hops: hop_cap,
+                max_results,
+                auto_invalidated: false,
+            },
+            stats,
+        ))
+    }
+
+    /// Trace a note's committed revisions across active and sealed archive tiers (#100),
+    /// identifying content hashes and detecting identical-byte recurrence after a revert.
+    pub fn trace_revisions(
+        revisions: &[(&str, &ScaleStore)],
+        note_id: u32,
+    ) -> Result<Vec<RevisionOccurrence>> {
+        let mut out = Vec::new();
+        let mut seen_hashes: HashSet<String> = HashSet::new();
+        let mut last_hash: Option<String> = None;
+
+        for &(rev_name, store) in revisions {
+            let mut stats = IoStats::default();
+            let active = store.load_active(&mut stats)?;
+            let found = if let Some(r) = active.into_iter().find(|r| r.id == note_id) {
+                Some((r, "active"))
+            } else {
+                store.get_by_id(note_id)?.0.map(|r| (r, "sealed_archive"))
+            };
+            if let Some((rec, tier)) = found {
+                let hash = sha256_hex(rec.payload.as_bytes());
+                let reverted =
+                    last_hash.as_deref() != Some(hash.as_str()) && seen_hashes.contains(&hash);
+                seen_hashes.insert(hash.clone());
+                last_hash = Some(hash.clone());
+                out.push(RevisionOccurrence {
+                    revision: rev_name.to_owned(),
+                    note_id,
+                    content_sha256: hash,
+                    storage_tier: tier,
+                    time_unix: rec.time_unix,
+                    source_id: rec.source_id,
+                    reverted_to_prior_bytes: reverted,
+                });
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// Returns true iff `rest` (the path under `note-data/`) is a recognized Glacier-native
+/// `memoria.scale.v1` storage path (#90 + #92 integration).
+pub fn is_glacier_note_data_path(rest: &str) -> bool {
+    if rest == "active/segment.bin" || rest == "routing/id_directory.bin" {
+        return true;
+    }
+    if let Some(sub) = rest.strip_prefix("archives/") {
+        let mut parts = sub.split('/');
+        let (Some(shard), Some(file), None) = (parts.next(), parts.next(), parts.next()) else {
+            return false;
+        };
+        let shard_ok = shard.len() == 2 && shard.bytes().all(|b| b.is_ascii_hexdigit());
+        let stem = file
+            .strip_suffix(".mba")
+            .or_else(|| file.strip_suffix(".led"));
+        return shard_ok
+            && stem.is_some_and(|s| s.len() == 8 && s.bytes().all(|b| b.is_ascii_digit()));
+    }
+    if let Some(sub) = rest.strip_prefix("routing/terms/") {
+        return sub
+            .strip_suffix(".rtg")
+            .is_some_and(|s| s.len() == 2 && s.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+    if let Some(sub) = rest.strip_prefix("edges/") {
+        let mut parts = sub.split('/');
+        let (Some(shard), Some(file), None) = (parts.next(), parts.next(), parts.next()) else {
+            return false;
+        };
+        let shard_ok = shard.len() == 2 && shard.bytes().all(|b| b.is_ascii_hexdigit());
+        let file_ok = file
+            .strip_suffix(".adj")
+            .is_some_and(|s| s.len() == 3 && s.bytes().all(|b| b.is_ascii_hexdigit()));
+        return shard_ok && file_ok;
+    }
+    false
+}
+
+/// Zero-PII O(delta) integrity verifier for changed Glacier-native blobs in CI (#90 + #92).
+/// Validates headers, gzip block decompression, 256-byte datagram payload limits, `.led`↔`.mba`
+/// SHA-256 bindings, routing shards, adjacency shards, and `id_directory.bin` alignment.
+/// Never prints private note payloads or metadata.
+pub fn verify_glacier_blobs(changed: &[(String, Vec<u8>)]) -> Result<serde_json::Value> {
+    let mut verified_records = 0usize;
+    let mut verified_archives = 0usize;
+    let mut verified_ledgers = 0usize;
+    let mut verified_routing = 0usize;
+    let mut verified_edges = 0usize;
+    let mut mba_hashes: HashMap<String, [u8; 32]> = HashMap::new();
+    let mut led_expected: Vec<(String, [u8; 32])> = Vec::new();
+
+    for (path, bytes) in changed {
+        let rest = path
+            .strip_prefix("note-data/")
+            .ok_or_else(|| format!("non-data path '{path}'"))?;
+        if rest == "active/segment.bin" {
+            let recs = decode_records(bytes)
+                .map_err(|e| format!("corrupt active segment ({path}): {e}"))?;
+            if recs.len() > ARCHIVE_CAPACITY {
+                return Err(format!(
+                    "active segment exceeds bounded capacity {ARCHIVE_CAPACITY}"
+                ));
+            }
+            for r in &recs {
+                if r.payload.len() > MAX_DATAGRAM_PAYLOAD_BYTES {
+                    return Err(format!(
+                        "record {} exceeds 256-byte datagram payload limit",
+                        r.id
+                    ));
+                }
+            }
+            verified_records += recs.len();
+        } else if rest == "routing/id_directory.bin" {
+            if bytes.len() % ID_DIR_ROW != 0 {
+                return Err(format!("corrupt id_directory.bin length in {path}"));
+            }
+            verified_routing += 1;
+        } else if rest.ends_with(".mba") {
+            if bytes.len() < 20 || &bytes[0..8] != MBA_MAGIC {
+                return Err(format!("invalid mba header in {path}"));
+            }
+            let block_count = u32::from_le_bytes(bytes[16..20].try_into().unwrap()) as usize;
+            let dir_end = 20 + block_count * BLOCK_DIR_ROW;
+            if dir_end > bytes.len() {
+                return Err(format!("truncated mba block directory in {path}"));
+            }
+            for bidx in 0..block_count {
+                let row = &bytes[20 + bidx * BLOCK_DIR_ROW..20 + (bidx + 1) * BLOCK_DIR_ROW];
+                let off = u32::from_le_bytes(row[8..12].try_into().unwrap()) as usize;
+                let clen = u32::from_le_bytes(row[12..16].try_into().unwrap()) as usize;
+                let comp = bytes
+                    .get(off..off + clen)
+                    .ok_or_else(|| format!("truncated mba block {bidx} in {path}"))?;
+                let raw = gzip_decompress(comp)
+                    .map_err(|e| format!("corrupt gzip block {bidx} in {path}: {e}"))?;
+                let recs = decode_records(&raw)
+                    .map_err(|e| format!("corrupt record in {path} block {bidx}: {e}"))?;
+                for r in &recs {
+                    if r.payload.len() > MAX_DATAGRAM_PAYLOAD_BYTES {
+                        return Err(format!(
+                            "record {} in {path} exceeds 256-byte datagram payload limit",
+                            r.id
+                        ));
+                    }
+                }
+                verified_records += recs.len();
+            }
+            let stem = path.trim_end_matches(".mba").to_owned();
+            mba_hashes.insert(stem, sha256_bytes32(bytes));
+            verified_archives += 1;
+        } else if rest.ends_with(".led") {
+            let (_, ids_end) =
+                ledger_header_and_ids(bytes).map_err(|e| format!("corrupt ledger {path}: {e}"))?;
+            let (_, _, _, _) = parse_word_section(bytes, ids_end)
+                .map_err(|e| format!("corrupt ledger {path}: {e}"))?;
+            let mut expected = [0u8; 32];
+            expected.copy_from_slice(&bytes[16..48]);
+            let stem = path.trim_end_matches(".led").to_owned();
+            led_expected.push((stem, expected));
+            verified_ledgers += 1;
+        } else if rest.ends_with(".rtg") {
+            decode_routing_shard(bytes)
+                .map_err(|e| format!("corrupt routing shard {path}: {e}"))?;
+            verified_routing += 1;
+        } else if rest.ends_with(".adj") {
+            let edges = decode_adj_shard(bytes)
+                .map_err(|e| format!("corrupt adjacency shard {path}: {e}"))?;
+            verified_edges += edges.len();
+        } else {
+            return Err(format!("unrecognized glacier path '{path}'"));
+        }
+    }
+
+    for (stem, exp_sha) in led_expected {
+        if let Some(actual_sha) = mba_hashes.get(&stem) {
+            if actual_sha != &exp_sha {
+                return Err(format!(
+                    "ledger_mba_sha256_mismatch for archive '{stem}.mba'"
+                ));
+            }
+        }
+    }
+
+    Ok(serde_json::json!({
+        "storage_format": "memoria.scale.v1",
+        "verified_records": verified_records,
+        "verified_archives": verified_archives,
+        "verified_ledgers": verified_ledgers,
+        "verified_routing_shards": verified_routing,
+        "verified_edges": verified_edges
+    }))
 }
 
 // ---------- Binary codecs for `.led`, `.rtg`, `.adj` ----------
@@ -1072,48 +1468,80 @@ fn routing_shard_binary_search(raw: &[u8], ns: u8, key: &[u8]) -> Result<Vec<(u3
 }
 
 fn encode_adj_shard(edges: &[EdgeRecord]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(12 + edges.len() * 24);
+    let mut out = Vec::with_capacity(12 + edges.len() * 48);
     out.extend_from_slice(ADJ_MAGIC);
     out.extend_from_slice(&(edges.len() as u32).to_le_bytes());
+    let push_str = |buf: &mut Vec<u8>, s: &str| {
+        let b = s.as_bytes();
+        let len = b.len().min(u16::MAX as usize) as u16;
+        buf.extend_from_slice(&len.to_le_bytes());
+        buf.extend_from_slice(&b[..len as usize]);
+    };
     for e in edges {
         out.extend_from_slice(&e.src.to_le_bytes());
         out.extend_from_slice(&e.dst.to_le_bytes());
         out.extend_from_slice(&e.version.to_le_bytes());
         out.push(u8::from(e.active));
-        let kb = e.kind.as_bytes();
-        out.extend_from_slice(&(kb.len() as u16).to_le_bytes());
-        out.extend_from_slice(kb);
+        push_str(&mut out, &e.kind);
+        push_str(&mut out, &e.source_revision);
+        push_str(&mut out, &e.asserted_by);
+        push_str(&mut out, &e.evidence_ref);
     }
     out
 }
 
+fn read_len_str(raw: &[u8], pos: &mut usize) -> Result<String> {
+    if *pos + 2 > raw.len() {
+        return Err("truncated adj string len".into());
+    }
+    let len = u16::from_le_bytes(raw[*pos..*pos + 2].try_into().unwrap()) as usize;
+    *pos += 2;
+    if *pos + len > raw.len() {
+        return Err("truncated adj string body".into());
+    }
+    let s = std::str::from_utf8(&raw[*pos..*pos + len])
+        .map_err(|_| "invalid adj utf8")?
+        .to_owned();
+    *pos += len;
+    Ok(s)
+}
+
 fn decode_adj_shard(raw: &[u8]) -> Result<Vec<EdgeRecord>> {
-    if raw.len() < 12 || &raw[0..8] != ADJ_MAGIC {
+    if raw.len() < 12 || (&raw[0..8] != ADJ_MAGIC && &raw[0..8] != ADJ_MAGIC_V1) {
         return Err("invalid adj shard".into());
     }
+    let is_v2 = &raw[0..8] == ADJ_MAGIC;
     let cnt = u32::from_le_bytes(raw[8..12].try_into().unwrap()) as usize;
     let mut pos = 12usize;
     let mut out = Vec::with_capacity(cnt);
     for _ in 0..cnt {
-        if pos + 15 > raw.len() {
+        if pos + 13 > raw.len() {
             return Err("truncated adj edge".into());
         }
         let src = u32::from_le_bytes(raw[pos..pos + 4].try_into().unwrap());
         let dst = u32::from_le_bytes(raw[pos + 4..pos + 8].try_into().unwrap());
         let version = u32::from_le_bytes(raw[pos + 8..pos + 12].try_into().unwrap());
         let active = raw[pos + 12] != 0;
-        let klen = u16::from_le_bytes(raw[pos + 13..pos + 15].try_into().unwrap()) as usize;
-        pos += 15;
-        let kind = std::str::from_utf8(&raw[pos..pos + klen])
-            .map_err(|_| "invalid edge kind")?
-            .to_owned();
-        pos += klen;
+        pos += 13;
+        let kind = read_len_str(raw, &mut pos)?;
+        let (source_revision, asserted_by, evidence_ref) = if is_v2 {
+            (
+                read_len_str(raw, &mut pos)?,
+                read_len_str(raw, &mut pos)?,
+                read_len_str(raw, &mut pos)?,
+            )
+        } else {
+            (String::new(), String::new(), String::new())
+        };
         out.push(EdgeRecord {
             src,
             dst,
             kind,
             version,
             active,
+            source_revision,
+            asserted_by,
+            evidence_ref,
         });
     }
     Ok(out)

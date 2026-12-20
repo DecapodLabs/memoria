@@ -278,6 +278,9 @@ fn scale_engine_invariants_ci() {
             kind: "cites".into(),
             version: 1,
             active: true,
+            source_revision: "rev-ci-1".into(),
+            asserted_by: "owner".into(),
+            evidence_ref: "note:active_a".into(),
         })
         .unwrap();
     let _ = store
@@ -287,6 +290,9 @@ fn scale_engine_invariants_ci() {
             kind: "depends_on".into(),
             version: 1,
             active: true,
+            source_revision: "rev-ci-1".into(),
+            asserted_by: "owner".into(),
+            evidence_ref: "note:cross_b".into(),
         })
         .unwrap();
     // Archive directory & payload hashes MUST remain byte-for-byte unchanged!
@@ -313,6 +319,9 @@ fn scale_engine_invariants_ci() {
             kind: "closes_loop".into(),
             version: 1,
             active: true,
+            source_revision: "rev-ci-2".into(),
+            asserted_by: "owner".into(),
+            evidence_ref: "note:cross_c".into(),
         })
         .unwrap();
     let (cyc, _) = store.traverse_ids(active_a, 3, true).unwrap();
@@ -326,10 +335,196 @@ fn scale_engine_invariants_ci() {
             kind: "depends_on".into(),
             version: 2,
             active: false,
+            source_revision: "rev-ci-3".into(),
+            asserted_by: "owner".into(),
+            evidence_ref: "note:cross_b".into(),
         })
         .unwrap();
     let (after_rm, _) = store.traverse_ids(cross_b, 1, false).unwrap();
     assert_eq!(after_rm, vec![cross_b]);
+}
+
+/// #100–#103 at-scale qualification on `ScaleStore` (#92/#93):
+/// Seeds 10,000+ notes (including 1,000 decisions and 100 assumptions across active & sealed
+/// archives), verifying:
+/// - Exact 1.000 precision & 1.000 recall on explicit dependency paths (`depends_on`,
+///   `derived_from`, `supported_by`, `verified_by`) with 0 false positives from informational
+///   citations (`informed_by`, `cites`) or `contradicts`/`supersedes`
+/// - `partial_coverage` flag under bounded hop/result limits and `auto_invalidated == false`
+/// - ZERO compressed archive payload reads (`blocks_inflated == 0`) during reverse-dependency lookup
+/// - 256-byte datagram contract enforcement (>240 payload bytes rejected)
+/// - Historical revision tracing (#100) across active -> sealed -> edit -> revert back to identical bytes.
+#[test]
+fn scale_history_dependencies_and_provenance_qualification_10k() {
+    let fix = temp_dir("dep-10k");
+    let store = ScaleStore::open(&fix.0).unwrap();
+    // Seed 10,000 notes (2 sealed archives = 8,192 + 1,808 active notes)
+    populate_store(&store, 10_000);
+
+    // 1. 256-byte datagram contract enforced strictly on capture (>240 payload bytes fails closed)
+    let oversize = store.capture_one(ScaleRecord {
+        id: 999_999,
+        time_unix: 1_797_800_000,
+        source_id: 1,
+        labels: vec![1],
+        payload: "x".repeat(241),
+    });
+    assert!(oversize.is_err());
+
+    // 2. Wire 100 assumptions (sealed archive 0: IDs 3*i+3 for i in 0..100) to 1,000 decisions
+    //    (spanning sealed archive 1 + active window):
+    //    - Each assumption i has 5 explicit direct dependents (`depends_on`, `derived_from`,
+    //      `supported_by`, `verified_by`, plus a 2-hop transitive dependent) -> 500 explicit paths
+    //    - Plus 5 informational citations (`informed_by`, `cites`) and 1 `contradicts` edge
+    //      that MUST NEVER trigger reverse-dependency reconsideration!
+    let mut expected_for_a0 = std::collections::BTreeSet::new();
+    for i in 0..100u32 {
+        let assumption_id = 3 * i + 3; // in sealed archive 0
+        for d in 0..4u32 {
+            let dec_id = 3 * (5000 + i * 10 + d) + 3; // sealed archive 1 & active window
+            let kind = match d {
+                0 => "depends_on",
+                1 => "derived_from",
+                2 => "supported_by",
+                _ => "verified_by",
+            };
+            store
+                .upsert_edge(EdgeRecord {
+                    src: dec_id,
+                    dst: assumption_id,
+                    kind: kind.into(),
+                    version: 1,
+                    active: true,
+                    source_revision: format!("commit-a{i}"),
+                    asserted_by: "architect".into(),
+                    evidence_ref: format!("adr-{i}-{d}"),
+                })
+                .unwrap();
+            if i == 0 {
+                expected_for_a0.insert(dec_id);
+            }
+        }
+        // 2-hop transitive decision depending on direct decision d=0
+        let hop1_dec = 3 * (5000 + i * 10) + 3;
+        let hop2_dec = 3 * (5000 + i * 10 + 4) + 3;
+        store
+            .upsert_edge(EdgeRecord {
+                src: hop2_dec,
+                dst: hop1_dec,
+                kind: "depends_on".into(),
+                version: 1,
+                active: true,
+                source_revision: format!("commit-a{i}-hop2"),
+                asserted_by: "architect".into(),
+                evidence_ref: format!("adr-{i}-hop2"),
+            })
+            .unwrap();
+        if i == 0 {
+            expected_for_a0.insert(hop2_dec);
+        }
+
+        // Negative controls: 5 informational citations + 1 truth relation (MUST NOT appear!)
+        for c in 5..10u32 {
+            let cite_id = 3 * (5000 + i * 10 + c) + 3;
+            let kind = if c % 2 == 0 { "informed_by" } else { "cites" };
+            store
+                .upsert_edge(EdgeRecord {
+                    src: cite_id,
+                    dst: assumption_id,
+                    kind: kind.into(),
+                    version: 1,
+                    active: true,
+                    source_revision: "commit-cite".into(),
+                    asserted_by: "reader".into(),
+                    evidence_ref: "reading-note".into(),
+                })
+                .unwrap();
+        }
+        store
+            .upsert_edge(EdgeRecord {
+                src: 3 * (6500 + i) + 3,
+                dst: assumption_id,
+                kind: "contradicts".into(),
+                version: 1,
+                active: true,
+                source_revision: "commit-dispute".into(),
+                asserted_by: "reviewer".into(),
+                evidence_ref: "dispute-note".into(),
+            })
+            .unwrap();
+    }
+
+    // 3. Query reverse dependencies of sealed assumption 0 (ID = 3) with max_hops = 2:
+    let (rep, st) = store.reverse_dependencies(3, 2, 100).unwrap();
+    let got: std::collections::BTreeSet<u32> =
+        rep.candidates.iter().map(|c| c.decision_id).collect();
+    assert_eq!(
+        got, expected_for_a0,
+        "exact 1.000 precision & recall required"
+    );
+    assert!(!rep.partial_coverage);
+    assert!(!rep.auto_invalidated);
+    assert_eq!(
+        st.blocks_inflated, 0,
+        "reverse dependency lookup must read 0 archive payloads"
+    );
+    assert_eq!(st.payloads_decoded, 0);
+    assert!(rep
+        .candidates
+        .iter()
+        .all(|c| c.asserted_by == "architect" && !c.evidence_ref.is_empty()));
+
+    // 4. Verify `partial_coverage` triggers cleanly when max_hops=1 cuts off the 2-hop dependent!
+    let (bounded_rep, _) = store.reverse_dependencies(3, 1, 100).unwrap();
+    assert_eq!(bounded_rep.candidates.len(), 4);
+    assert!(bounded_rep.partial_coverage);
+
+    // 5. Historical revision tracing (#100): active -> sealed -> modified -> reverted to identical bytes!
+    let r1 = temp_dir("hist-r1");
+    let r2 = temp_dir("hist-r2");
+    let r3 = temp_dir("hist-r3");
+    let s1 = ScaleStore::open(&r1.0).unwrap();
+    let s2 = ScaleStore::open(&r2.0).unwrap();
+    let s3 = ScaleStore::open(&r3.0).unwrap();
+
+    s1.capture_one(ScaleRecord {
+        id: 42,
+        time_unix: 1000,
+        source_id: 1,
+        labels: vec![1],
+        payload: "Original assumption v1.".into(),
+    })
+    .unwrap();
+    // Revision 2: sealed in archive 0 with updated payload
+    let mut batch2 = vec![ScaleRecord {
+        id: 42,
+        time_unix: 2000,
+        source_id: 1,
+        labels: vec![1],
+        payload: "Revised assumption v2.".into(),
+    }];
+    s2.seal_archive(0, &mut batch2, &mut IoStats::default())
+        .unwrap();
+    // Revision 3: reverted back to exact original bytes in active tier!
+    s3.capture_one(ScaleRecord {
+        id: 42,
+        time_unix: 3000,
+        source_id: 1,
+        labels: vec![1],
+        payload: "Original assumption v1.".into(),
+    })
+    .unwrap();
+
+    let trace =
+        ScaleStore::trace_revisions(&[("rev1", &s1), ("rev2", &s2), ("rev3", &s3)], 42).unwrap();
+    assert_eq!(trace.len(), 3);
+    assert_eq!(trace[0].storage_tier, "active");
+    assert!(!trace[0].reverted_to_prior_bytes);
+    assert_eq!(trace[1].storage_tier, "sealed_archive");
+    assert_ne!(trace[1].content_sha256, trace[0].content_sha256);
+    assert_eq!(trace[2].storage_tier, "active");
+    assert_eq!(trace[2].content_sha256, trace[0].content_sha256);
+    assert!(trace[2].reverted_to_prior_bytes);
 }
 
 /// Opt-in progressive scaling-curve qualification across checkpoints (50K -> 500K -> 1M -> 5M -> 50M).
@@ -456,6 +651,9 @@ fn benchmark_progressive_scaling_50k_to_50m() {
                 kind: "cites".into(),
                 version: 1,
                 active: true,
+                source_revision: "scale-rev-1".into(),
+                asserted_by: "bench".into(),
+                evidence_ref: "ref:a".into(),
             })
             .unwrap();
         let edge_us = t_edge.elapsed().as_secs_f64() * 1_000_000.0;
@@ -466,6 +664,9 @@ fn benchmark_progressive_scaling_50k_to_50m() {
                 kind: "cites".into(),
                 version: 1,
                 active: true,
+                source_revision: "scale-rev-1".into(),
+                asserted_by: "bench".into(),
+                evidence_ref: "ref:b".into(),
             })
             .unwrap();
         let t_trav = Instant::now();

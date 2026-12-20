@@ -96,9 +96,7 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
 /// Never prints private note payloads or metadata; reports only counts and failing record IDs.
 pub fn check_ci_diff(base_rev: &str, candidate_rev: &str) -> Result<Value> {
     let base_trimmed = base_rev.trim();
-    if base_trimmed.is_empty()
-        || base_trimmed.bytes().all(|b| b == b'0')
-    {
+    if base_trimmed.is_empty() || base_trimmed.bytes().all(|b| b == b'0') {
         return Ok(json!({
             "classification": "full_ci_required",
             "data_only": false,
@@ -159,6 +157,8 @@ pub fn check_ci_diff(base_rev: &str, candidate_rev: &str) -> Result<Value> {
     }
 
     let mut changed_paths = 0usize;
+    let mut v2_paths = 0usize;
+    let mut glacier_changed: Vec<(String, String)> = Vec::new();
     for pair in parts.chunks_exact(2) {
         let Ok(meta) = std::str::from_utf8(pair[0]) else {
             return Ok(json!({
@@ -184,7 +184,9 @@ pub fn check_ci_diff(base_rev: &str, candidate_rev: &str) -> Result<Value> {
             }));
         }
         let rest = &path["note-data/".len()..];
-        if rest != "graph" && rest.parse::<u32>().is_err() {
+        let is_v2 = rest == "graph" || rest.parse::<u32>().is_ok();
+        let is_glacier = crate::scale_store::is_glacier_note_data_path(rest);
+        if !is_v2 && !is_glacier {
             return Ok(json!({
                 "classification": "full_ci_required",
                 "data_only": false,
@@ -203,10 +205,46 @@ pub fn check_ci_diff(base_rev: &str, candidate_rev: &str) -> Result<Value> {
                 "reason": "non_regular_or_destructive_note_data_change"
             }));
         }
+        if is_v2 {
+            v2_paths += 1;
+        } else {
+            glacier_changed.push((path.to_owned(), fields[3].to_owned()));
+        }
         changed_paths += 1;
     }
 
-    // Verified note-data-only diff: validate records & canonical graph consistency (zero PII in output).
+    // Glacier-native note-data-only fast path (#90 + #92): verify changed binary shards O(delta), zero PII.
+    if !glacier_changed.is_empty() && v2_paths == 0 {
+        let oids: Vec<String> = glacier_changed.iter().map(|(_, oid)| oid.clone()).collect();
+        let blobs = crate::store::cat_file_batch(&oids)
+            .map_err(|e| format!("note_integrity_failed: failed to read glacier blobs: {e}"))?;
+        let pairs: Vec<(String, Vec<u8>)> = glacier_changed
+            .into_iter()
+            .zip(blobs)
+            .map(|((p, _), b)| (p, b))
+            .collect();
+        return match crate::scale_store::verify_glacier_blobs(&pairs) {
+            Ok(gv) => Ok(json!({
+                "classification": "note_data_only",
+                "data_only": true,
+                "integrity": "ok",
+                "storage_format": "memoria.scale.v1",
+                "base": base,
+                "commit": commit,
+                "changed_paths": changed_paths,
+                "glacier": gv,
+                "summary": format!(
+                    "Glacier note integrity OK: {changed_paths} note-data path(s) verified ({} record(s), {} archive(s), {} edge(s)); unrelated app tests and spec drift checks skipped.",
+                    gv["verified_records"], gv["verified_archives"], gv["verified_edges"]
+                )
+            })),
+            Err(e) => Err(format!(
+                "note_integrity_failed: {e}. Recovery: repair or revert the invalid Glacier shard under note-data/ and re-run `memoria check-ci-diff {base} {commit}`."
+            )),
+        };
+    }
+
+    // Verified v2 note-data-only diff: validate records & canonical graph consistency (zero PII in output).
     match verify(&base, &commit) {
         Ok(v) => {
             let nodes = v["nodes"].as_u64().unwrap_or(0);

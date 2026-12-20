@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "8a272a3198fbfa6d084a5e0fd1bde6b21117461b",
+    "accepted_commit": "ece5fdfd6f419e9bdda5cf1f5cded662634c2711",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,29 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAAT89QAGFYFQ8PJDVZ4W55E",
-    "base_commit": "8a272a3198fbfa6d084a5e0fd1bde6b21117461b",
+    "id": "change_01MAAVJYPNF84EQMN3KH66EJ8T",
+    "base_commit": "ece5fdfd6f419e9bdda5cf1f5cded662634c2711",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-90-note-data-ci": {
-      "statement": "Verified note-data-only PRs and pushes run a single zero-PII Note integrity check (memoria check-ci-diff) preserving required check names and skipping unrelated app tests and spec drift checks, while cross-boundary renames, mixed changes, and missing history fail closed to full CI",
-      "falsifier": "A note-data-only diff runs full app tests/spec drift, prints private note payloads, leaves required checks pending, or allows a cross-boundary rename or mixed app change to bypass full CI",
+    "claim-glacier-ci-and-dep-scale": {
+      "statement": "Glacier-native note-data changes receive lightweight zero-PII O(delta) integrity validation via check-ci-diff (verify_glacier_blobs) and bounded shallow Git fetches (fetch-depth: 2 + targeted base fetch) without triggering unrelated app CI; ScaleStore enforces the 256-byte datagram contract and qualifies #100-#103 historical revision tracing, explicit dependency vs citation classification, reverse-dependency reconsideration with 0 payload reads, and provenance across 10,000+ active and archived records.",
+      "falsifier": "Any failure in cargo test --locked (tests/sync.rs, tests/scale_qualification_50m.rs) or decapod validate.",
       "status": "supported",
       "proof_refs": [
-        "tests/sync.rs::issue_90_note_data_ci_integrity_routing_and_boundaries"
+        "cargo test --locked --test sync --test scale_qualification_50m"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-90-final",
-      "summary": "Implement #90 note-data-only CI integrity check with fail-closed --no-renames classification and zero-PII output",
-      "input_digest": "sha256:2a3f575e534fcfefb0a52b6323340e4b173429a3a730a5870036fc8b74fbe305"
+      "id": "chk-glacier-ci-and-dep-scale",
+      "summary": "Integrated PR #107 Glacier-native CI integrity + bounded fetch and qualified #100-#103 history/dependency/provenance in ScaleStore.",
+      "input_digest": "sha256:50648d74fe637f5ea2939c8339e6bad731908682418887d2f801c3783fb70105"
     }
   ],
   "intents": {
-    "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E": {
+    "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -72,14 +72,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
+      "id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
-      "refined_intent": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
+      "raw_intent": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
+      "refined_intent": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -92,7 +92,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
+      "intent": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -100,80 +100,127 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Component boundaries unchanged; check_ci_diff reuses src/sync.rs verify_data_only and src/store.rs verify",
-          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
-          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
-          "spec_material_hash": "59558479b466480d2f909e41ef1e3a7e7a68e1762976b6471784a0b163afa54e"
+          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
+          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
+          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
+          "spec_material_hash": "5410c29db49619a34557cec56e35ccc0c7fd713ab12bee8bdec6001bb910a11a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria check-ci-diff CLI contract for #90",
-          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
-          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
+          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
+          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
+          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
           "spec_material_hash": "556e301d3d1fbafbd3ea45069c894101f7bb3fd07984df54fa663abaf3591e54"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented #90 note-data-only CI integrity fast path, fail-closed diff classification, and runner-availability vs corrupt-data triage",
-          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
-          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
+          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
+          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
+          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
           "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Zero-PII invariant preserved; check-ci-diff emits only counts and failing record IDs without payloads or metadata",
-          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
-          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
+          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
+          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
+          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
           "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
+      "title": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
       "todo_ids": [
-        "feat_01maat79q4qrydw5"
+        "cicd_01maavjbztme8zgw"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797807082Z"
+      "updated_at": "1797808536Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:20118510d1f43f19480d95eeff98c05d0c95c32425366df0513a462833824662",
-      "checks": [],
+      "artifact_hash": "sha256:9637feedbc3bd05e2ebf91531ddbb6a3b819c87736e29fcd2378ffe71712f456",
+      "checks": [
+        {
+          "name": "cargo-test-sync-and-scale-10k",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
+            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
+            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAAVJYTCDBPS422FQ6HGVBMY",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAAVJYTCDBPS422FQ6HGVBMY": {
+            "evidence_only": true,
+            "id": "branch_01MAAVJYTCDBPS422FQ6HGVBMY",
+            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/scale_store.rs",
+                  "src/sync.rs",
+                  ".github/workflows/memoria.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  "tests/scale_qualification_50m.rs",
+                  "tests/sync.rs"
+                ],
+                "proof_refs": [
+                  "cargo-test-sync-and-scale-10k"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
+      "inspected_files": [
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/memoria.yml",
+        "src/scale_store.rs",
+        "src/sync.rs",
+        "tests/scale_qualification_50m.rs",
+        "tests/sync.rs"
+      ],
+      "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -181,10 +228,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAAT89TCWVZYYMAHE60C2V2E",
+      "run_id": "branch_01MAAVJYTCDBPS422FQ6HGVBMY",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maat79q4qrydw5",
+      "task_id": "cicd_01maavjbztme8zgw",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
