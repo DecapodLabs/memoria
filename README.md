@@ -13,14 +13,14 @@
 </p>
 
 <p align="center">
-  Open an agent in your Memoria directory and give it anything you come across — articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk.
+  Open an agent in your Memoria directory and give it anything you come across: articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk. Ask it ambiguous questions and it will hunt down your answer from your note entries.
 </p>
 
 <p align="center">
   <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
 </p>
 
-<p align="center">Open your agent. Feed it everything.</p>
+<p align="center">Clone locally. Open your agent. Feed it everything.</p>
 
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
 
