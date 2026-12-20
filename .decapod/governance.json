@@ -88,10 +88,15 @@
       "id": "chk_memoria_78_79_traj",
       "summary": "Record trajectory checks and evidence for Memoria #78 and #79",
       "input_digest": "sha256:fcb5e729cc905d140f3cdfbeabd94b690c518d3dc148b35a107eae715cb85b6a"
+    },
+    {
+      "id": "chk_memoria_78_79_bound_traj",
+      "summary": "Bind trajectory to current claimed task code_01ma9zzbk50at12z",
+      "input_digest": "sha256:81bedbbbadcbd12aa69e06b330810333ce550241e10c9fa943c827ac86f8a079"
     }
   ],
   "intents": {
-    "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD": {
+    "intent:branch_01ma9zzbk50at12z": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -101,14 +106,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+      "id": "intent:branch_01ma9zzbk50at12z",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
-      "refined_intent": "Implement #77: Trusted app update distribution, check/apply separation, signed release gate, and multi-device qualification",
+      "raw_intent": "Adopt Decapod external config and protected paths across Memoria updates (#78, #79)",
+      "refined_intent": "Declare root config.toml in .decapod/config.toml and consume Decapod v0.196.4 (#2601/#2602) across Memoria upgrades, config, retention preview, and workflows",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -175,32 +180,31 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:7ab9e5520154058fee50dcb1b254de935866f5b3400e05dbd24500f3508ddc76",
+      "artifact_hash": "sha256:c3cba8b175b975932835b000e55bf2756591d95a0a6de463ecc2f337cdb181f2",
       "checks": [
         {
           "name": "cargo_test_locked",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+            "intent_id": "intent:branch_01ma9zzbk50at12z",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+            "intent_id": "intent:branch_01ma9zzbk50at12z",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAA4MPNF4CPRSYZA2CNFCNP2",
+            "detail": "trajectory:branch_01ma9zzbk50at12z",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+            "intent_id": "intent:branch_01ma9zzbk50at12z",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -209,10 +213,10 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAA4MPNF4CPRSYZA2CNFCNP2": {
+          "branch_01ma9zzbk50at12z": {
             "evidence_only": true,
-            "id": "branch_01MAA4MPNF4CPRSYZA2CNFCNP2",
-            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+            "id": "branch_01ma9zzbk50at12z",
+            "intent_id": "intent:branch_01ma9zzbk50at12z",
             "steps": [
               {
                 "action": "trajectory.record",
@@ -240,7 +244,6 @@
         }
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [
         "All 43 Memoria tests passed against Decapod v0.196.4"
       ],
@@ -248,23 +251,20 @@
         "src/config.rs",
         "src/upgrade.rs"
       ],
-      "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+      "intent_id": "intent:branch_01ma9zzbk50at12z",
       "modified_files": [
         ".decapod/config.toml",
         "src/config.rs",
         "src/decapod_kernel.rs",
         "src/upgrade.rs"
       ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
-      ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAA4MPNF4CPRSYZA2CNFCNP2",
+      "run_id": "branch_01ma9zzbk50at12z",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maa4kmm0byvyj5",
+      "task_id": "code_01ma9zzbk50at12z",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
