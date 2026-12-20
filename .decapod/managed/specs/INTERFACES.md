@@ -103,7 +103,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Lifecycle ops | `memoria export REV FMT [OUT] [MAX_SENS]` / `privacy-audit REV` / `redact BASE ID BRANCH` / `dedupe REV` / `contradictions REV` | Pinned Git revision | None (or pending branch for `redact` / file for `export`) | JSON (or `.tar.gz` / Markdown exit bundle) | `tests/lifecycle.rs` |
 | Ingest & blobs | `memoria inbox-list` / `import-bookmarks PATH` / `import-messages PATH` / `check-url URL` / `blob-put PATH` / `blob-verify SHA256` | Local files / URLs (zero network) | Staged inbox & SHA-256 blobs under `<git-common-dir>/memoria/` (outside `note-data/`) | JSON | `tests/ingest.rs` |
 | Retrieval & security | `memoria rank` / `resurface-context` / `evidence REV QUERY NOW [LIMIT]` / `scan-injection REV [NODE_ID]` | Pinned Git revision (stdin JSON for `rank` / `resurface-context`) | None (read-only, offline) | JSON (typed evidence, budgets, non-executable data envelopes) | `tests/retrieval.rs` |
-| Identity generator | `memoria mascot <svg\|gif\|html\|geometry\|all> [OUT]` | Canonical `MascotSpec` & spectral stops | `assets/memoria.svg`, `assets/memoria.gif`, `assets/memoria-interactive.html` (or JSON stdout) | Deterministic transparent SVG/GIF89a/HTML/JSON with Orbit wordmark | `tests/mascot.rs` |
+| Identity generator | `memoria mascot <svg\|gif\|html\|geometry\|all> [OUT]` | Canonical `MascotSpec` & spectral stops | Generated on demand, untracked by default: `assets/memoria.svg`, `assets/memoria.gif`, `assets/memoria-interactive.html` (or JSON stdout) | Deterministic SVG/GIF89a/HTML/JSON previews. The README uses separate Orbit assets. | `tests/mascot.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -144,7 +144,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `69fe9b8ae29b47d178461dedf83b6f3ec2154a3aa056e00d76554e046c537286`
+- Repository signal fingerprint: `3ec4e570a285b7e4e001114fdee97d6e7b6e4a92d9884dec9d55f063a4f5a998`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
