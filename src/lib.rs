@@ -8,6 +8,7 @@ pub mod codec;
 pub mod config;
 pub mod store;
 pub mod sync;
+pub mod upgrade;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
