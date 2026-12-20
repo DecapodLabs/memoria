@@ -30,6 +30,11 @@
       "id": "attention-recovery",
       "summary": "Exercise attention, aliases, immutable snapshot creation, historical recall and disconnected recovery",
       "input_digest": "sha256:e95108978a76e635673c0b0cea82b9ea6c3e63e4f79528a62cbeb5ea81b29ee2"
+    },
+    {
+      "id": "pr47-spec-baseline",
+      "summary": "Restore all main specification sections and record Rust implementation facts in place. Preserve reviewed configuration and refresh only required projections.",
+      "input_digest": "sha256:13b332928fe5e822f523d448432ea57125580714255d6e99e60d67fc8cce67fb"
     }
   ],
   "intents": {
@@ -177,14 +182,20 @@
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Current claimed task and isolated work branch",
+        "PR 47 preserves Rust, tests, README, mascot and history. Retain accepted specification sections and restrict proof migration to equivalent Rust verification."
       ],
-      "artifact_hash": "sha256:71abc91d3e6e8aa085db41769dee18d7cc1768eca8352cb71da5e8de05b90a2a",
+      "artifact_hash": "sha256:200d400c0a37c3dfdfd489dba4a8bb4bf31c96734fbca28e45107b77b9022b46",
       "blockers": [
         "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
-        "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled."
+        "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled.",
+        "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed."
       ],
       "checks": [
+        {
+          "name": "baseline section order and unchanged release sources",
+          "status": "passed"
+        },
         {
           "name": "original-blobs",
           "status": "passed"
@@ -245,10 +256,17 @@
             "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8N738WZHMH5TH9SDHJ4VX6": {
@@ -314,6 +332,23 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:7",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "baseline section order and unchanged release sources"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -321,6 +356,7 @@
       },
       "declared_commands": [
         "Rust offline tests in isolated export, two synthetic private pending captures and remote checkpoint clones, verify, snapshot, recover, resurface, historical lookup",
+        "decapod rpc --op specs.refresh",
         "memoria verify HEAD^ HEAD and offline Rust integration tests on clean source export"
       ],
       "destination": "pull request",
@@ -329,9 +365,12 @@
         "Two independent private GitHub template repositories generated from 152cf3e. Distinct root commits, no forks. Each recovered its own synthetic label, 256-byte record, edge and source from a fresh private clone and a verified bundle. Specs unchanged. Both passed Rust commit verification. Eleven tests passed including negative controls for stale base, edited evidence, invalid graph, and mixed files.",
         "git diff --cached --exit-code against 20e0072b2d49fb1d8041dad3bad9a9f087e6080d matched README and GIF. Documentation link resolves via docs/README.md into living specifications."
       ],
-      "inspected_files": [],
+      "inspected_files": [
+        ".decapod/config.toml"
+      ],
       "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
       "modified_files": [
+        ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
         "README.md",
         "docs/README.md",
