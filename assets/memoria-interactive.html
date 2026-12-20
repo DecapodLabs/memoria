@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Memoria — Canonical Möbius Datagram Ribbon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbit&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: transparent; --fg: #8a96ae; --panel: rgba(21,25,35,0.78); --border: rgba(152,188,246,0.22); }
+    body.dark { --bg: #0d1117; --fg: #e2e8f0; }
+    body.light { --bg: #ffffff; --fg: #1e293b; --panel: rgba(248,250,252,0.88); --border: rgba(30,41,59,0.16); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--fg); font-family: 'Orbit', ui-sans-serif, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+    .stage { position: relative; display: flex; flex-direction: column; align-items: center; user-select: none; }
+    canvas { cursor: grab; max-width: 96vw; height: auto; }
+    canvas:active { cursor: grabbing; }
+    .wordmark { font-family: 'Orbit', ui-sans-serif, system-ui, sans-serif; font-size: clamp(1.6rem, 3.6vw, 2.6rem); letter-spacing: 0.42em; padding-left: 0.42em; margin-top: -0.6rem; background: linear-gradient(90deg, #7c66d8, #8a96ae, #5ee4cc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .controls { margin-top: 1.25rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; padding: 0.55rem 0.9rem; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); font-size: 0.78rem; }
+    .controls button { background: transparent; color: inherit; border: 1px solid var(--border); border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer; font-family: inherit; }
+    .controls label { display: inline-flex; align-items: center; gap: 0.35rem; }
+  </style>
+</head>
+<body class="dark">
+  <main class="stage">
+    <canvas id="memoria-canvas" width="880" height="376" aria-label="Interactive Memoria Möbius ribbon"></canvas>
+    <div class="wordmark">Memoria</div>
+    <div class="controls">
+      <button id="toggle-play" type="button">Pause</button>
+      <label>Speed <input id="speed" type="range" min="0" max="2" step="0.05" value="1"></label>
+      <label>Tessellation <input id="tess" type="range" min="48" max="144" step="12" value="96"></label>
+      <button id="toggle-theme" type="button">Light / Dark</button>
+      <button id="reset-view" type="button">Reset</button>
+    </div>
+  </main>
+  <script>
+    const SPEC = {"width":880,"height":440,"u_segments":96,"v_bands":9,"frames":72,"delay_cs":4,"major_radius":1.0,"half_width":0.37,"tile_inset":0.035,"tilt_x":0.9,"tilt_z":-0.15,"camera_dist":3.65,"ribbon_center_y":175.0,"ribbon_scale":660.0,"wordmark":"Memoria","wordmark_font":"Orbit"};
+    const STOPS = [[0.0,96,118,192],[0.16,138,114,232],[0.32,208,126,196],[0.47,246,178,144],[0.6,56,128,174],[0.76,98,236,212],[0.9,166,200,252],[1.0,96,118,192]];
+    const canvas = document.getElementById('memoria-canvas');
+    const ctx = canvas.getContext('2d');
+    let playing = true, speed = 1.0, phase = 0.0, uSegs = SPEC.u_segments;
+    let rotX = SPEC.tilt_x, rotZ = SPEC.tilt_z, drag = null;
+
+    function sampleSpectral(t) {
+      t = ((t % 1) + 1) % 1;
+      for (let i = 0; i < STOPS.length - 1; i++) {
+        const a = STOPS[i], b = STOPS[i + 1];
+        if (t >= a[0] && t <= b[0]) {
+          const f = (t - a[0]) / Math.max(1e-9, b[0] - a[0]);
+          const s = f * f * (3 - 2 * f);
+          return [
+            a[1] + (b[1] - a[1]) * s,
+            a[2] + (b[2] - a[2]) * s,
+            a[3] + (b[3] - a[3]) * s,
+          ];
+        }
+      }
+      return [STOPS[0][1], STOPS[0][2], STOPS[0][3]];
+    }
+
+    function mobius(u, v) {
+      const hu = u * 0.5, r = SPEC.major_radius + v * Math.cos(hu);
+      return [r * Math.cos(u), r * Math.sin(u), v * Math.sin(hu)];
+    }
+
+    function rot(p, ph) {
+      const sp = ph * Math.PI * 2, cs = Math.cos(sp), ss = Math.sin(sp);
+      const x1 = p[0] * cs - p[1] * ss, y1 = p[0] * ss + p[1] * cs, z1 = p[2];
+      const tx = rotX + 0.08 * Math.sin(sp), cx = Math.cos(tx), sx = Math.sin(tx);
+      const y2 = y1 * cx - z1 * sx, z2 = y1 * sx + z1 * cx;
+      const cz = Math.cos(rotZ), sz = Math.sin(rotZ);
+      return [x1 * cz - y2 * sz, x1 * sz + y2 * cz, z2];
+    }
+
+    function proj(p) {
+      const d = Math.max(0.5, SPEC.camera_dist - p[2]);
+      return [SPEC.width * 0.5 + (p[0] * SPEC.ribbon_scale) / d, SPEC.ribbon_center_y - (p[1] * SPEC.ribbon_scale) / d];
+    }
+
+    function renderFrame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const vBands = SPEC.v_bands, du = (Math.PI * 2) / uSegs, dv = (2 * SPEC.half_width) / vBands;
+      const iu = du * SPEC.tile_inset, iv = dv * SPEC.tile_inset;
+      const L = [-0.35, 0.55, 0.76], lLen = Math.hypot(...L);
+      const lx = L[0]/lLen, ly = L[1]/lLen, lz = L[2]/lLen;
+      const quads = [];
+      for (let ui = 0; ui < uSegs; ui++) {
+        const u0 = ui * du + iu, u1 = (ui + 1) * du - iu, um = (ui + 0.5) / uSegs;
+        for (let vi = 0; vi < vBands; vi++) {
+          const v0 = -SPEC.half_width + vi * dv + iv, v1 = -SPEC.half_width + (vi + 1) * dv - iv;
+          const vn = (vi + 0.5) / vBands;
+          const p00 = rot(mobius(u0, v0), phase), p10 = rot(mobius(u1, v0), phase);
+          const p11 = rot(mobius(u1, v1), phase), p01 = rot(mobius(u0, v1), phase);
+          const e1 = [p10[0]-p00[0], p10[1]-p00[1], p10[2]-p00[2]];
+          const e2 = [p01[0]-p00[0], p01[1]-p00[1], p01[2]-p00[2]];
+          const nx = e1[1]*e2[2]-e1[2]*e2[1], ny = e1[2]*e2[0]-e1[0]*e2[2], nz = e1[0]*e2[1]-e1[1]*e2[0];
+          const nLen = Math.hypot(nx, ny, nz) || 1;
+          const shade = 0.78 + 0.28 * Math.abs((nx*lx + ny*ly + nz*lz) / nLen);
+          const base = sampleSpectral(um + 0.14 * (vn - 0.5) - phase);
+          let pulse = 0;
+          if (vi === (vBands >> 1)) {
+            const d = Math.min(((um - phase) % 1 + 1) % 1, ((phase - um) % 1 + 1) % 1);
+            if (d < 0.08) { const k = 1 - d / 0.08; pulse = k * k * 0.38; }
+          }
+          const r = Math.min(255, Math.round(base[0] * shade + (255 - base[0]) * pulse));
+          const g = Math.min(255, Math.round(base[1] * shade + (255 - base[1]) * pulse));
+          const b = Math.min(255, Math.round(base[2] * shade + (255 - base[2]) * pulse));
+          quads.push({ z: (p00[2]+p10[2]+p11[2]+p01[2])*0.25, pts: [proj(p00), proj(p10), proj(p11), proj(p01)], fill: `rgb(${r},${g},${b})` });
+        }
+      }
+      quads.sort((a, b) => a.z - b.z);
+      ctx.lineWidth = 0.65; ctx.strokeStyle = '#151923'; ctx.lineJoin = 'round';
+      for (const q of quads) {
+        ctx.beginPath();
+        ctx.moveTo(q.pts[0][0], q.pts[0][1]);
+        ctx.lineTo(q.pts[1][0], q.pts[1][1]);
+        ctx.lineTo(q.pts[2][0], q.pts[2][1]);
+        ctx.lineTo(q.pts[3][0], q.pts[3][1]);
+        ctx.closePath();
+        ctx.fillStyle = q.fill; ctx.fill(); ctx.stroke();
+      }
+    }
+
+    let last = performance.now();
+    function tick(now) {
+      const dt = (now - last) / 1000; last = now;
+      if (playing) phase = (phase + dt * 0.34 * speed) % 1;
+      renderFrame();
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag) return;
+      rotZ += (e.clientX - drag[0]) * 0.008;
+      rotX += (e.clientY - drag[1]) * 0.008;
+      drag = [e.clientX, e.clientY];
+    });
+    canvas.addEventListener('pointerup', () => drag = null);
+    document.getElementById('toggle-play').onclick = e => { playing = !playing; e.target.textContent = playing ? 'Pause' : 'Play'; };
+    document.getElementById('speed').oninput = e => speed = parseFloat(e.target.value);
+    document.getElementById('tess').oninput = e => uSegs = parseInt(e.target.value, 10);
+    document.getElementById('toggle-theme').onclick = () => { document.body.classList.toggle('light'); document.body.classList.toggle('dark'); };
+    document.getElementById('reset-view').onclick = () => { rotX = SPEC.tilt_x; rotZ = SPEC.tilt_z; speed = 1; uSegs = SPEC.u_segments; document.getElementById('speed').value = 1; document.getElementById('tess').value = SPEC.u_segments; };
+  </script>
+</body>
+</html>

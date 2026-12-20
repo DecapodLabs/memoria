@@ -103,6 +103,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Lifecycle ops | `memoria export REV FMT [OUT] [MAX_SENS]` / `privacy-audit REV` / `redact BASE ID BRANCH` / `dedupe REV` / `contradictions REV` | Pinned Git revision | None (or pending branch for `redact` / file for `export`) | JSON (or `.tar.gz` / Markdown exit bundle) | `tests/lifecycle.rs` |
 | Ingest & blobs | `memoria inbox-list` / `import-bookmarks PATH` / `import-messages PATH` / `check-url URL` / `blob-put PATH` / `blob-verify SHA256` | Local files / URLs (zero network) | Staged inbox & SHA-256 blobs under `<git-common-dir>/memoria/` (outside `note-data/`) | JSON | `tests/ingest.rs` |
 | Retrieval & security | `memoria rank` / `resurface-context` / `evidence REV QUERY NOW [LIMIT]` / `scan-injection REV [NODE_ID]` | Pinned Git revision (stdin JSON for `rank` / `resurface-context`) | None (read-only, offline) | JSON (typed evidence, budgets, non-executable data envelopes) | `tests/retrieval.rs` |
+| Identity generator | `memoria mascot <svg\|gif\|html\|geometry\|all> [OUT]` | Canonical `MascotSpec` & spectral stops | `assets/memoria.svg`, `assets/memoria.gif`, `assets/memoria-interactive.html` (or JSON stdout) | Deterministic transparent SVG/GIF89a/HTML/JSON with Orbit wordmark | `tests/mascot.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -143,7 +144,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3c706ebc3a51245271e5824c07b2732f0b47b462b77a6431184417dc64856100`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (12 files), `tests/` (13 files)
+- Repository signal fingerprint: `0f83fe3dc8dfd5f40a05470eed37297815be136568c6878ae856d1b416cced09`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (13 files), `tests/` (14 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
