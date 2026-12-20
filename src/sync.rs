@@ -179,7 +179,17 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
         postings: Map::new(),
         nodes: Map::new(),
         attention: l_snap.graph.attention.clone(),
+        attachments: l_snap.graph.attachments.clone(),
     };
+
+    for (&id, r_atts) in &r_snap.graph.attachments {
+        let entry = merged.attachments.entry(id).or_default();
+        for att in r_atts {
+            if !entry.contains(att) {
+                entry.push(att.clone());
+            }
+        }
+    }
 
     for (&id, &r_att) in &r_snap.graph.attention {
         let b_att = b_snap.graph.attention.get(&id).copied();

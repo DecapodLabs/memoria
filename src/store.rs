@@ -27,6 +27,30 @@ pub enum Attention {
 pub struct Edge {
     pub kind: String,
     pub target: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asserted_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_revision: Option<String>,
+}
+
+/// Optional attachment kept completely separate from fixed 256-byte datagrams (#101).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Attachment {
+    pub kind: String,
+    pub content_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asserted_by: Option<String>,
+    #[serde(default)]
+    pub verified: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -51,6 +75,8 @@ pub(crate) struct Graph {
     pub(crate) attention: Map<u32, Attention>,
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub(crate) aliases: Map<String, u32>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub(crate) attachments: Map<u32, Vec<Attachment>>,
 }
 impl References for Graph {
     fn source(&self, id: u32) -> bool {
@@ -91,6 +117,8 @@ pub struct Capture {
     #[serde(default)]
     pub attention: Map<u32, Attention>,
     #[serde(default)]
+    pub attachments: Map<u32, Vec<Attachment>>,
+    #[serde(default)]
     pub nodes: Vec<Input>,
     #[serde(default)]
     pub archive_now: Option<u64>,
@@ -115,8 +143,29 @@ pub(crate) fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
-    let sent = child.stdin.take().unwrap().write_all(input);
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let mut stdin = child.stdin.take().unwrap();
+    let (sent, out) = if input.len() <= 32 * 1024 {
+        let sent = stdin.write_all(input);
+        drop(stdin);
+        let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        (sent, out)
+    } else {
+        std::thread::scope(|s| {
+            let writer = s.spawn(move || {
+                let res = stdin.write_all(input);
+                drop(stdin);
+                res
+            });
+            let out = child.wait_with_output().map_err(|e| e.to_string());
+            let sent = writer.join().unwrap_or_else(|_| {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::BrokenPipe,
+                    "stdin writer panicked",
+                ))
+            });
+            out.map(|o| (sent, o))
+        })?
+    };
     if !out.status.success() || sent.is_err() {
         return Err(format!("git {} failed", args[0]));
     }
@@ -254,6 +303,16 @@ impl Graph {
         if self.attention.keys().any(|id| !self.nodes.contains_key(id)) {
             return Err("unknown attention target".into());
         }
+        for (id, list) in &self.attachments {
+            if !self.nodes.contains_key(id) {
+                return Err("unknown attachment target".into());
+            }
+            for att in list {
+                if att.kind.trim().is_empty() || att.content_ref.trim().is_empty() {
+                    return Err("invalid attachment".into());
+                }
+            }
+        }
         let mut names = Set::new();
         for name in self.labels.values() {
             if !names.insert(normalize(name)) {
@@ -352,6 +411,7 @@ impl Snapshot {
         if request.version != VERSION
             || (request.nodes.is_empty()
                 && request.attention.is_empty()
+                && request.attachments.is_empty()
                 && request.rename_labels.is_empty())
         {
             return Err("invalid version or empty batch".into());
@@ -368,6 +428,14 @@ impl Snapshot {
             *old = name;
         }
         graph.attention.extend(request.attention);
+        for (id, list) in request.attachments {
+            for att in &list {
+                if att.kind.trim().is_empty() || att.content_ref.trim().is_empty() {
+                    return Err("invalid attachment".into());
+                }
+            }
+            graph.attachments.entry(id).or_default().extend(list);
+        }
         extend(&mut graph.sources, request.sources)?;
         extend(&mut graph.times, request.times)?;
         extend(&mut graph.labels, request.labels)?;
@@ -436,6 +504,9 @@ impl Snapshot {
                 }
                 graph.postings.entry(lbl).or_default().insert(n.id);
             }
+            if n.replaces && record.payload == "[REDACTED]" {
+                graph.attachments.remove(&n.id);
+            }
             graph.nodes.insert(n.id, n.context);
             touched_ids.push(n.id);
             encoded_nodes.push((n.id, bytes));
@@ -459,6 +530,13 @@ impl Snapshot {
             .any(|id| !graph.nodes.contains_key(id))
         {
             return Err("unknown attention target".into());
+        }
+        if graph
+            .attachments
+            .keys()
+            .any(|id| !graph.nodes.contains_key(id))
+        {
+            return Err("unknown attachment target".into());
         }
         let mut names = Set::new();
         for name in graph.labels.values() {
@@ -635,6 +713,7 @@ fn try_fast_append_graph(
         || request.version != VERSION
         || request.nodes.is_empty()
         || !request.attention.is_empty()
+        || !request.attachments.is_empty()
         || !request.rename_labels.is_empty()
     {
         return None;
@@ -692,6 +771,7 @@ fn try_fast_append_graph(
             }
             b"attention" => {}
             b"aliases" => has_aliases = true,
+            b"attachments" => {}
             _ => return None,
         }
         pos = end;
@@ -1167,7 +1247,8 @@ pub fn discover() -> Value {
             "dedupe REV", "contradictions REV",
             "inbox-list", "import-bookmarks PATH", "import-messages PATH", "check-url URL",
             "blob-put PATH", "blob-verify SHA256",
-            "rank", "resurface-context", "evidence REV QUERY UNIX_SECONDS [LIMIT]", "scan-injection REV [NODE_ID]",
+            "rank", "resurface-context", "evidence REV QUERY UNIX_SECONDS [LIMIT]", "evidence-v2",
+            "lineage", "edges", "review-dependencies", "scan-injection REV [NODE_ID]",
             "mascot MODE [OUT_PATH]",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "config_precedence": crate::config::PRECEDENCE,

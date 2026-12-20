@@ -520,6 +520,7 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
         labels: Map::new(),
         rename_labels: Map::new(),
         attention,
+        attachments: Map::new(),
         nodes: vec![Input {
             id: node_id,
             payload: "[REDACTED]".into(),
@@ -643,20 +644,29 @@ pub fn find_contradictions(rev: &str) -> Result<Value> {
 
     for (&id, ctx) in &snap.graph.nodes {
         for edge in &ctx.edges {
-            let kind = edge.kind.to_ascii_lowercase();
-            if kind == "contradicts" {
+            let classified = crate::edges::EdgeKind::classify(&edge.kind);
+            if classified.is_contradiction() {
                 let both_active = is_active(id) && is_active(edge.target);
                 if both_active {
                     active_contradictions.push(json!({
                         "source": id,
                         "target": edge.target,
-                        "kind": edge.kind
+                        "kind": edge.kind,
+                        "canonical_kind": classified.canonical_name(),
+                        "reason": edge.reason,
+                        "asserted_by": edge.asserted_by,
+                        "evidence_ref": edge.evidence_ref,
                     }));
                 }
-            } else if kind == "supersedes" {
+            } else if classified.is_supersession() {
                 supersession_chains.push(json!({
                     "newer": id,
-                    "older": edge.target
+                    "older": edge.target,
+                    "kind": edge.kind,
+                    "canonical_kind": classified.canonical_name(),
+                    "reason": edge.reason,
+                    "asserted_by": edge.asserted_by,
+                    "evidence_ref": edge.evidence_ref,
                 }));
                 if is_active(edge.target) {
                     supersession_anomalies.push(json!({

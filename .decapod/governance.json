@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "ac47edf053b5c674ea09a292e9c117b8868ac6b6",
+    "accepted_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,46 +40,54 @@
     }
   },
   "change": {
-    "id": "change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
-    "base_commit": "ac47edf053b5c674ea09a292e9c117b8868ac6b6",
+    "id": "change-memoria-100-103-v2",
+    "base_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-issue-98-trust": {
-      "statement": "Unattended auto-update requires an independent owner-pinned SSH trust anchor outside the replaceable repository tree, enforces channel-bound signed-commit (main) and signed-annotated-tag + tag-name + target-commit (latest) verification reusing the exact fetched object, rejects tag substitution/rollback/revoked/wrong/unsigned candidates, reports trust state in memoria-update.yml, and preserves note-data/, config.toml, and memoria.json.",
-      "falsifier": "Any failure in tests/unattended_update_trust.rs, tests/external_config_and_two_device_releases.rs, tests/upgrade.rs, or decapod validate.",
+    "claim-memoria-100-103": {
+      "statement": "Implemented and qualified #100 offline Git-native note lineage, #101 explicit edge semantics/optional attachments/evidence-v2, #102 read-only reverse-dependency review, and #103 10k-note precision=1.0/recall=1.0 + parity + 52k-node capture p95 (-2.93% vs baseline)",
+      "falsifier": "Any failure in cargo test --locked, precision/recall != 1.0, parity mismatch, datagram >256B, restricted leak, or 52k p95 regression >5%",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test unattended_update_trust --test external_config_and_two_device_releases --test upgrade"
+        "tests/capture_latency.rs",
+        "tests/dependency_review.rs",
+        "tests/lineage_and_edges.rs",
+        "tests/lineage_qualification.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-issue-98",
-      "summary": "Implemented and qualified Issue #98 unattended update trust with disposable Ed25519 signing fixtures.",
-      "input_digest": "sha256:cb07d3128fa3e9697c6f2d7b2f127e2268c6603860eb95139c4fd241b655ce6a"
+      "id": "cp-memoria-100-103",
+      "summary": "Implement and qualify DecapodLabs/memoria#100, #101, #102, #103 on origin/main",
+      "input_digest": "sha256:44ea683a2868f6a8a398f02b2d4943bca5fd368e8cc1d31bab742800c86aac72"
+    },
+    {
+      "id": "cp-memoria-100-103-reviewed",
+      "summary": "Recorded spec reviews for #100-#103 living specs",
+      "input_digest": "sha256:83757a64df8ce1eca7c3447ad1c38b57ead45d79ebd1d453f662878c737b0fe9"
     }
   ],
   "intents": {
-    "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK": {
+    "intent:memoria-100-103-v2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Preserve 256-byte datagrams, serde/serde_json-only deps, forbid(unsafe_code), zero daemon/network/second-ledger/compulsory-signing, <=5% p95 regression"
       ],
       "constraints": [
-        "root"
+        "src/, tests/, .decapod/managed/specs/"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+      "id": "intent:memoria-100-103-v2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
-      "refined_intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
+      "raw_intent": "Implement and qualify DecapodLabs/memoria#100, #101, #102, #103",
+      "refined_intent": "Add src/edges.rs, src/lineage.rs, src/review.rs, evidence-v2, scoped-thread git stdin fix, living specs, and qualification suites",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -92,7 +100,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
+      "intent": "Implement offline Git-native note lineage (#100), explicit edge semantics/optional attachments/evidence-v2 (#101), read-only reverse-dependency review (#102), and 10k-note precision/recall + parity + 52k-node benchmark qualification (#103)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -102,76 +110,87 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
-          "spec_material_hash": "b939e1e9d71ee1749a7250ad2303de093a246d1c85fa27c4d7834383895d6f53"
+          "reason": "Updated living spec with source-grounded architecture, CLI contracts, edge/lineage/review semantics, and #103 qualification harness for #100-#103",
+          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
+          "reviewed_diff_fingerprint": "22456405c430743efdd2505b125bd97d2bcf37f572194aa9dfce0550e30682e8",
+          "spec_material_hash": "df7b19acc6ab3317339aadc5ec74bf18b6350ee0aab8a28ae7dbc371046ae42f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
-          "spec_material_hash": "2a520d390ab16ebaf5fb52b180598394b876ffce8f45d5995cad5641a0af8037"
+          "reason": "Updated living spec with source-grounded architecture, CLI contracts, edge/lineage/review semantics, and #103 qualification harness for #100-#103",
+          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
+          "reviewed_diff_fingerprint": "22456405c430743efdd2505b125bd97d2bcf37f572194aa9dfce0550e30682e8",
+          "spec_material_hash": "c3d1a300db10b8bf35b24bc31dc38e560826cf84f8f25da346d798b4a29cb048"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
+          "reason": "Security posture (#83/#84 fail-closed disclosure, #29 injection quarantine, no compulsory signing, offline-only) and operational boundaries (zero daemon/network, disposable derived indexes) remain unchanged and are enforced by #100-#103",
+          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
+          "reviewed_diff_fingerprint": "22456405c430743efdd2505b125bd97d2bcf37f572194aa9dfce0550e30682e8",
           "spec_material_hash": "8f00fefdb02c8f7d5f21c15457a1b24c5a61027f3116878ca93e09a75d5de5d2"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
+          "reason": "Security posture (#83/#84 fail-closed disclosure, #29 injection quarantine, no compulsory signing, offline-only) and operational boundaries (zero daemon/network, disposable derived indexes) remain unchanged and are enforced by #100-#103",
+          "reviewed_code_fingerprint": "365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849",
+          "reviewed_diff_fingerprint": "22456405c430743efdd2505b125bd97d2bcf37f572194aa9dfce0550e30682e8",
           "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
+      "title": "Implement and qualify DecapodLabs/memoria#100, #101, #102, #103",
       "todo_ids": [
-        "bugs_01maaq6qz3gjggmq"
+        "feat_01maaqmbt7t94xjj"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797804140Z"
+      "updated_at": "1797805799Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Preserve 256-byte datagrams, serde/serde_json-only deps, forbid(unsafe_code), zero daemon/network/second-ledger/compulsory-signing, <=5% p95 regression"
       ],
-      "artifact_hash": "sha256:8b29968302383b4a227d2bb61e0aef956ee598c9803a13509bc37fd74ac83591",
+      "artifact_hash": "sha256:ea4c03c0c7a7604ff36d1b4b3894f59ca2e0f49a64d52b1f10c98e5fc2e12359",
       "checks": [
         {
-          "name": "cargo-test-98",
+          "name": "capture_latency_52k_bench",
+          "status": "passed"
+        },
+        {
+          "name": "dependency_review",
+          "status": "passed"
+        },
+        {
+          "name": "lineage_and_edges",
+          "status": "passed"
+        },
+        {
+          "name": "lineage_qualification_10k",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "intent_id": "intent:memoria-100-103-v2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "intent_id": "intent:memoria-100-103-v2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
+            "detail": "trajectory:memoria-100-103-v2",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "intent_id": "intent:memoria-100-103-v2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -180,24 +199,43 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K": {
+          "memoria-100-103-v2": {
             "evidence_only": true,
-            "id": "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "id": "memoria-100-103-v2",
+            "intent_id": "intent:memoria-100-103-v2",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/upgrade.rs",
-                  ".github/workflows/memoria-update.yml",
-                  "tests/unattended_update_trust.rs"
+                  "src/store.rs",
+                  "src/retrieval.rs",
+                  "src/lifecycle.rs",
+                  "src/edges.rs",
+                  "src/lineage.rs",
+                  "src/review.rs",
+                  "src/store.rs",
+                  "src/retrieval.rs",
+                  "src/lifecycle.rs",
+                  "src/sync.rs",
+                  "src/lib.rs",
+                  "src/main.rs",
+                  "tests/lineage_and_edges.rs",
+                  "tests/dependency_review.rs",
+                  "tests/lineage_qualification.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md"
                 ],
                 "proof_refs": [
-                  "cargo-test-98"
+                  "lineage_and_edges",
+                  "dependency_review",
+                  "lineage_qualification_10k",
+                  "capture_latency_52k_bench"
                 ],
                 "scope": [
-                  "root"
+                  "src/, tests/, .decapod/managed/specs/"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -207,25 +245,38 @@
         }
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        ".github/workflows/memoria-update.yml",
-        "src/upgrade.rs",
-        "tests/unattended_update_trust.rs"
+        "src/lifecycle.rs",
+        "src/retrieval.rs",
+        "src/store.rs"
       ],
-      "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
-      "modified_files": [],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+      "intent_id": "intent:memoria-100-103-v2",
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "src/edges.rs",
+        "src/lib.rs",
+        "src/lifecycle.rs",
+        "src/lineage.rs",
+        "src/main.rs",
+        "src/retrieval.rs",
+        "src/review.rs",
+        "src/store.rs",
+        "src/sync.rs",
+        "tests/dependency_review.rs",
+        "tests/lineage_and_edges.rs",
+        "tests/lineage_qualification.rs"
       ],
       "repo_scope": [
-        "root"
+        "src/, tests/, .decapod/managed/specs/"
       ],
-      "run_id": "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
+      "run_id": "memoria-100-103-v2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maaq6qz3gjggmq",
+      "task_id": "feat_01maaqmbt7t94xjj",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

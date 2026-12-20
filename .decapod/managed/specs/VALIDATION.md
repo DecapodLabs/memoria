@@ -14,7 +14,7 @@ Use the seeded context below as a starting point to verify against repository so
 > Validation is a release gate, not documentation theater.
 
 ## Validation Harness
-`cargo test --locked` exercises datagram boundaries (`tests/datagram.rs`), metadata combinations (`tests/metadata.rs`), historical retrieval (`tests/history.rs`), the capture-to-clone workflow (`tests/journey.rs`), archival and selective search (`tests/archival.rs`), capture latency regression (`tests/capture_latency.rs`), sync and protected-branch PR publication (`tests/sync.rs`, `tests/protected_pr.rs`), template-fork upgrades (`tests/upgrade.rs`), lifecycle/export/redaction (`tests/lifecycle.rs`), offline ingest and blob custody (`tests/ingest.rs`), ranked retrieval/evidence/confinement (`tests/retrieval.rs`), and independent v0.1.0 E2E qualification (`tests/qualification.rs`), plus canonical Möbius identity generator determinism (`tests/mascot.rs`). Data-only changes require `memoria verify-data BASE CANDIDATE` (or `memoria verify BASE CANDIDATE`) and applicable Decapod and merge checks.
+`cargo test --locked` exercises datagram boundaries (`tests/datagram.rs`), metadata combinations (`tests/metadata.rs`), historical retrieval (`tests/history.rs`), the capture-to-clone workflow (`tests/journey.rs`), archival and selective search (`tests/archival.rs`), capture latency regression (`tests/capture_latency.rs`), sync and protected-branch PR publication (`tests/sync.rs`, `tests/protected_pr.rs`), template-fork upgrades (`tests/upgrade.rs`), lifecycle/export/redaction (`tests/lifecycle.rs`), offline ingest and blob custody (`tests/ingest.rs`), ranked retrieval/evidence/confinement (`tests/retrieval.rs`), independent v0.1.0 E2E qualification (`tests/qualification.rs`), canonical Möbius identity generator determinism (`tests/mascot.rs`), offline Git-native note lineage and explicit edge/attachment semantics (`tests/lineage_and_edges.rs`), read-only reverse-dependency review (`tests/dependency_review.rs`), and parameterized precision/recall/parity/cost qualification (`tests/lineage_qualification.rs`, including the 10,000-note / 1,000-decision / 100-superseded-assumption release qualification checkpoint). Data-only changes require `memoria verify-data BASE CANDIDATE` (or `memoria verify BASE CANDIDATE`) and applicable Decapod and merge checks.
 Key features:
 - **Automated Tests**: Unit and integration test suites.
 - **Linting & Formatting**: Static analysis tools and checkers.
@@ -150,14 +150,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (3): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`
-- Integration test targets (16): `tests/archival.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/mascot.rs`, `tests/metadata.rs`, `tests/protected_pr.rs`, `tests/qualification.rs`, `tests/retrieval.rs`, `tests/sync.rs`, `tests/unattended_update_trust.rs`, `tests/upgrade.rs`
+- Integration test targets (19): `tests/archival.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/lineage_and_edges.rs`, `tests/lineage_qualification.rs`, `tests/mascot.rs`, `tests/metadata.rs`, `tests/protected_pr.rs`, `tests/qualification.rs`, `tests/retrieval.rs`, (+3 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (16 files)
+- Repository signal fingerprint: `365fb0326739f13097d8fe4bec0d00b7284bc68fcd56477edbf37913e879b849`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (19 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -2,14 +2,18 @@
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
+    edges::edge_inventory,
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
+    lineage::note_lineage,
     mascot::run_mascot_cmd,
     retrieval::{
-        evidence_query, rank_search, resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
+        evidence_query, evidence_query_v2, rank_search, resurface_context, scan_injection,
+        DEFAULT_STALE_AFTER_SECS,
     },
+    review::review_dependencies,
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{sync_repo, verify_data_only},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
@@ -251,6 +255,10 @@ fn run() -> Result<Value, String> {
             limit.parse().map_err(|_| "invalid limit")?,
             DEFAULT_STALE_AFTER_SECS,
         ),
+        [op] if op == "evidence-v2" => evidence_query_v2(&input()?),
+        [op] if op == "lineage" => note_lineage(&input()?),
+        [op] if op == "edges" => Ok(edge_inventory()),
+        [op] if op == "review-dependencies" => review_dependencies(&input()?),
         [op, rev] if op == "scan-injection" => scan_injection(rev, None),
         [op, rev, node_id] if op == "scan-injection" => {
             scan_injection(rev, Some(node_id.parse().map_err(|_| "invalid node_id")?))
