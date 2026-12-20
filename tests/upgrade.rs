@@ -465,3 +465,60 @@ fn upgrade_rejects_submodules_and_tampered_candidates() {
     );
     assert_eq!(schema["upgrade"]["submodules"], false);
 }
+
+#[test]
+fn update_refreshes_only_the_application_and_is_repeatable() {
+    let public = temp_repo("app");
+    let private = temp_repo("instance");
+    for repo in [&public.0, &private.0] {
+        write_file(repo, "src/upgrade.rs", "fixture");
+        write_file(repo, "README.md", "old");
+    }
+    write_file(&private.0, "obsolete", "removed upstream");
+    write_file(&public.0, "README.md", "new");
+    write_file(&public.0, "note-data/config.toml", "retention_days = 0\n");
+    for repo in [&public.0, &private.0] {
+        git(repo, &["add", "."]);
+        git(repo, &["commit", "-qm", "initial"]);
+    }
+    let p = &private.0;
+    git(p, &["config", &format!("url.{}.insteadOf", public.0.display()),
+             "https://github.com/DecapodLabs/memoria.git"]);
+    let base = git(p, &["rev-parse", "HEAD"]);
+    let cap = cli(
+        p,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base,
+            "branch": "first-note",
+            "sources": {"1": "Private journal"},
+            "times": {"1": "2026-12-19"},
+            "labels": {"10": "Atlas"},
+            "nodes": [{
+                "id": 100,
+                "payload": "Private user note that must survive upstream upgrades untouched.",
+                "source": 1,
+                "time": 1,
+                "metadata": {"importance": 3, "node_kind": 1},
+                "context": {"provenance": "user", "labels": [10], "edges": []}
+            }]
+        }),
+        true,
+    );
+    git(p, &["merge", "--ff-only", cap["branch"].as_str().unwrap()]);
+    let notes = git(p, &["rev-parse", "HEAD:note-data"]);
+    let source = git(&public.0, &["rev-parse", "HEAD"]);
+    write_file(p, "README.md", "local");
+    cli(p, &["update"], &Value::Null, false);
+    assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "local");
+    write_file(p, "README.md", "old");
+    assert_eq!(cli(p, &["update"], &Value::Null, true)["status"], "updated");
+    assert_eq!(git(p, &["rev-parse", "HEAD:note-data"]), notes);
+    assert_eq!(git(&public.0, &["rev-parse", "HEAD"]), source);
+    assert_eq!(fs::read_to_string(p.join("README.md")).unwrap(), "new");
+    assert!(!p.join("obsolete").exists());
+    let head = git(p, &["rev-parse", "HEAD"]);
+    assert_eq!(cli(p, &["update"], &Value::Null, true)["status"], "up_to_date");
+    assert_eq!(git(p, &["rev-parse", "HEAD"]), head);
+}
