@@ -1,11 +1,26 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "919789894c6b80490710dd9338a2d94bf5e982f1",
+    "accepted_commit": "a5837c5f61f52bbfffab9a812d9706af95925e46",
     "unresolved": {
+      "claim:discovery": {
+        "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
+        "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
+        "status": "open"
+      },
+      "claim:recall38": {
+        "falsifier": "The same label ID returns different records after rename or numeric words create label matches.",
+        "statement": "Numeric labels, names, aliases and lexical search resolve independently on immutable revisions, without cross-matching prose numbers as label IDs.",
+        "status": "open"
+      },
       "claim:restore": {
         "falsifier": "Any blob mismatch or missing ancestor",
         "statement": "README and mascot match PR #46 byte-for-byte. Integrated Rust history and all managed specs are retained.",
+        "status": "open"
+      },
+      "claim:retry-graph": {
+        "falsifier": "Ref changes, cycles repeat nodes, or correction changes historical results.",
+        "statement": "Replaying a pending batch returns the same verified ref while conflicting retries fail. Directed backlinks follow the selected revision and reject duplicate edges.",
         "status": "open"
       },
       "trajectory:0405a05ca3ad03b1": "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed.",
@@ -14,63 +29,43 @@
     }
   },
   "change": {
-    "id": "memoria-mvp-followup",
-    "base_commit": "919789894c6b80490710dd9338a2d94bf5e982f1",
+    "id": "memoria-rust-proof",
+    "base_commit": "a5837c5f61f52bbfffab9a812d9706af95925e46",
     "target_base": "origin/main"
   },
   "claims": {
-    "discovery": {
-      "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
-      "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
-      "status": "open"
-    },
-    "recall38": {
-      "statement": "Numeric labels, names, aliases and lexical search resolve independently on immutable revisions, without cross-matching prose numbers as label IDs.",
-      "falsifier": "The same label ID returns different records after rename or numeric words create label matches.",
-      "status": "open"
-    },
-    "retry-graph": {
-      "statement": "Replaying a pending batch returns the same verified ref while conflicting retries fail. Directed backlinks follow the selected revision and reject duplicate edges.",
-      "falsifier": "Ref changes, cycles repeat nodes, or correction changes historical results.",
+    "proof-repair": {
+      "statement": "Each required fixture maps to locked Rust tests and the template contains no obsolete runner references.",
+      "falsifier": "Stale references or removed proof coverage.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "agent-interface",
-      "summary": "Bind the post-47 work to the merged main baseline. Add offline discovery, graph status and revision-pinned paged queries with Rust integration coverage. Position the Decapod badge at line six.",
-      "input_digest": "sha256:eaba24e753144fb77ae65d86fd796c607ee4042e09a8be887dcabb87a69abe11"
-    },
-    {
-      "id": "retry-graph",
-      "summary": "Reject duplicate edge identities, preserve pending ref identity across retries and support bounded historical backlinks with offline source tests.",
-      "input_digest": "sha256:d2b7b0112ad4442d170d844018f91f42fa7dee0f78003eef8df2b10ce7e1b9d6"
-    },
-    {
-      "id": "lexical-recall",
-      "summary": "Separate numeric label IDs from names and revision-bound payload terms. Verify alias and evidence continuity, historical corrections and absent results.",
-      "input_digest": "sha256:1797cf80c90b06becccd04b0d9b8537cf3d57aefeec690b91cba7bf26a7fdd9c"
+      "id": "rust-proof-review",
+      "summary": "Replace unrelated toolchain examples with the Rust proof obligations. Record the protected configuration admission failure separately from tested Rust behavior.",
+      "input_digest": "sha256:a639dae8ea1a792a5a574b0df2ac4b0cc13281ffcfe858d03a2cb9127d015f28"
     }
   ],
   "intents": {
-    "intent:memoria-mvp-followup": {
+    "intent:rust-proof": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "No private data or self-approval. Retain all proof obligations."
+        "No change to trust or authority"
       ],
       "constraints": [
-        "src,tests,README.md,managed specifications,proof"
+        "proof configuration, override and living specifications"
       ],
       "created_sequence": 1,
-      "id": "intent:memoria-mvp-followup",
+      "id": "intent:rust-proof",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Complete remaining MVP issues and repair stale proof configuration.",
-      "refined_intent": "Rust discovery, status and bounded retrieval, data validation, supported migration, README badge at line six",
+      "raw_intent": "Remove obsolete verifier references and publish the repair for review",
+      "refined_intent": "Preserve three required checks and canonical target while adopting the locked Rust suite",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -83,22 +78,21 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Complete agent discovery, validated private repository status, bounded historical retrieval, data integrity and Rust-only proof reconciliation. Keep the Decapod badge on README line 6.",
+      "intent": "Replace all three inherited verifier commands and tool declarations with Rust tests, reconcile source coverage and remove obsolete language references from the template without reducing obligations.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "cargo test --locked"
+        "decapod validate"
       ],
       "reflection": {
-        "custody_digest": "sha256:3f44eac7277582868ef04896c9cd854095a6e6f11decb43526880e53af45fa0f",
+        "custody_digest": "sha256:f35e665cd4205a6df00fc87d475d1c12b83e71e9979320bdb1de44c9aacd1cd0",
         "receipts": [
           {
             "evidence": [],
-            "input_digest": "sha256:c38aed720a2a05145edabd0e24e8a03724fe67bb9370912094334ecd8df067d6",
+            "input_digest": "sha256:b6e869feb8e5198899fed28a90e3fb3d70c70f02cd7a8c7b0e8cb070d24dbef2",
             "outcome": {
               "challenge": null,
               "completion_proven": false,
-              "context_digest": "sha256:0c024df75c0444871299fe549ecfac9ed40ce8d32c1d7a130b56fae0bfe70b62",
+              "context_digest": "sha256:c7aa919f719dabb1a08700b2e16630e1d90a29e9af70ad3db03a0991875d5ec3",
               "disposition": "proceed",
               "execution_blocked": false,
               "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
@@ -108,48 +102,16 @@
               "round": 1,
               "schema_version": "decapod.reflection.v1",
               "terminal": false,
-              "token": "sha256:3a2207b9721b2dce672efa96ebf2740480cfc5bfad17d4dbb337628236be4179"
+              "token": "sha256:a3f6dde15d1b48d2d46a54313b8703b61d4ce7c8427e9e44c4954edbb395762e"
             },
             "pending_ids": [],
             "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
             "resolved_ids": [],
-            "submission_id": "post47",
-            "touched_paths": [
-              ".decapod/managed/specs/interfaces.md",
-              ".decapod/managed/specs/validation.md",
-              "readme.md",
-              "src/main.rs",
-              "src/store.rs",
-              "tests/journey.rs"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:297f43893e4423be3a830e363db8bea8f551c87987984095f78b5d323028f8e4",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:0c024df75c0444871299fe549ecfac9ed40ce8d32c1d7a130b56fae0bfe70b62",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 1,
-              "round": 2,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:113460e35030c0d398f690680b60b6dbdf85fd6a09143f6ef1876f88d123d10b"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "rust-proof-repair",
+            "submission_id": "rust-proof",
             "touched_paths": [
               ".decapod/config.toml",
-              ".decapod/managed/specs/interfaces.md",
-              "src/store.rs",
-              "tests/journey.rs"
+              ".decapod/managed/specs/readme.md",
+              ".decapod/override.md"
             ]
           }
         ],
@@ -157,96 +119,63 @@
       },
       "schema_version": "1.1.0",
       "state": "APPROVED",
-      "stop_conditions": [
-        "No release on failed validation or unauthorized policy migration"
-      ],
-      "title": "Memoria MVP after PR 47",
+      "stop_conditions": [],
+      "title": "Remove obsolete verifier references",
       "todo_ids": [
         "docs_01ma8n36n0jedbq8"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797737798Z"
+      "updated_at": "1797738846Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "No private data or self-approval. Retain all proof obligations."
+        "No change to trust or authority"
       ],
-      "artifact_hash": "sha256:653f2fc481eb45378c62c3051f7311b4997dc5d3ff6bc4b3b8a98502252a729b",
+      "artifact_hash": "sha256:434208f9064a7e8d25cbc9de9878809a251206ab9c3ba11c4de4e57482cd4b24",
+      "blockers": [
+        "Protected writes require independent scoped approval for config.toml and OVERRIDE.md. No change to accepted commands has been applied."
+      ],
       "checks": [
         {
-          "name": "37b9da7 decapod validate ordering and source inventory",
+          "name": "Locked Rust suite at merged source 16 tests",
+          "status": "passed"
+        },
+        {
+          "name": "Proof and override admission",
           "status": "failed"
-        },
-        {
-          "name": "37b9da7 independent source export cargo test --offline --locked 14 Rust tests",
-          "status": "passed"
-        },
-        {
-          "name": "Decapod init dry run detects stale source inventory",
-          "status": "failed"
-        },
-        {
-          "name": "c85667a decapod validate command ordering and source inventory",
-          "status": "failed"
-        },
-        {
-          "name": "c85667a independent source export cargo test --offline --locked 15 tests",
-          "status": "passed"
-        },
-        {
-          "name": "c85667a verify, status and second page in two disconnected private template clones",
-          "status": "passed"
-        },
-        {
-          "name": "git diff --check",
-          "status": "passed"
         }
       ],
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:memoria-mvp-followup",
+            "intent_id": "intent:rust-proof",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:memoria-mvp-followup",
+            "intent_id": "intent:rust-proof",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:memoria-mvp-followup",
+            "detail": "trajectory:rust-proof",
             "event_id": "event:4",
-            "intent_id": "intent:memoria-mvp-followup",
+            "intent_id": "intent:rust-proof",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:memoria-mvp-followup",
-            "event_id": "event:5",
-            "intent_id": "intent:memoria-mvp-followup",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:memoria-mvp-followup",
-            "event_id": "event:6",
-            "intent_id": "intent:memoria-mvp-followup",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "memoria-mvp-followup": {
+          "rust-proof": {
             "evidence_only": true,
-            "id": "memoria-mvp-followup",
-            "intent_id": "intent:memoria-mvp-followup",
+            "id": "rust-proof",
+            "intent_id": "intent:rust-proof",
             "steps": [
               {
                 "action": "trajectory.record",
@@ -254,61 +183,17 @@
                 "custody_event_id": "event:4",
                 "observations": [
                   ".decapod/config.toml",
-                  "src/store.rs",
-                  "src/main.rs",
-                  "tests/journey.rs",
-                  "README.md",
-                  ".decapod/managed/specs/INTERFACES.md"
+                  ".decapod/OVERRIDE.md",
+                  ".decapod/managed/specs/README.md"
                 ],
                 "proof_refs": [
-                  "git diff --check",
-                  "Decapod init dry run detects stale source inventory"
+                  "Proof and override admission",
+                  "Locked Rust suite at merged source 16 tests"
                 ],
                 "scope": [
-                  "src,tests,README.md,managed specifications,proof"
+                  "proof configuration, override and living specifications"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod rpc --op specs.refresh",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/store.rs",
-                  "src/main.rs",
-                  "tests/journey.rs",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "37b9da7 independent source export cargo test --offline --locked 14 Rust tests",
-                  "37b9da7 decapod validate ordering and source inventory"
-                ],
-                "scope": [
-                  "src,tests,README.md,managed specifications,proof"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod rpc --op specs.refresh",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "src/store.rs",
-                  "src/main.rs",
-                  "tests/journey.rs",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "c85667a independent source export cargo test --offline --locked 15 tests",
-                  "c85667a verify, status and second page in two disconnected private template clones",
-                  "c85667a decapod validate command ordering and source inventory"
-                ],
-                "scope": [
-                  "src,tests,README.md,managed specifications,proof"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -316,25 +201,21 @@
         }
       },
       "declared_commands": [
-        "decapod rpc --op specs.refresh",
-        "rustfmt --edition 2021 src/main.rs src/store.rs tests/journey.rs"
+        "decapod rpc --op specs.refresh"
       ],
       "evidence": [],
       "inspected_files": [
+        ".decapod/OVERRIDE.md",
         ".decapod/config.toml"
       ],
-      "intent_id": "intent:memoria-mvp-followup",
+      "intent_id": "intent:rust-proof",
       "modified_files": [
-        ".decapod/managed/specs/INTERFACES.md",
-        "README.md",
-        "src/main.rs",
-        "src/store.rs",
-        "tests/journey.rs"
+        ".decapod/managed/specs/README.md"
       ],
       "repo_scope": [
-        "src,tests,README.md,managed specifications,proof"
+        "proof configuration, override and living specifications"
       ],
-      "run_id": "memoria-mvp-followup",
+      "run_id": "rust-proof",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
       "task_id": "docs_01ma8n36n0jedbq8",
