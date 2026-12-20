@@ -8,6 +8,7 @@ pub mod codec;
 pub mod config;
 pub mod ingest;
 pub mod lifecycle;
+pub mod mascot;
 pub mod pr_publish;
 pub mod retrieval;
 pub mod store;
