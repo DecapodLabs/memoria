@@ -83,6 +83,11 @@
       "id": "chk_memoria_78_79_digest",
       "summary": "Update reviewed_sources_digest for updated memoria.yml and memoria-update.yml workflows",
       "input_digest": "sha256:e19279be1c093243d575cbcd75e62e097d968f8976f527bd58be4afcabe93f03"
+    },
+    {
+      "id": "chk_memoria_78_79_traj",
+      "summary": "Record trajectory checks and evidence for Memoria #78 and #79",
+      "input_digest": "sha256:fcb5e729cc905d140f3cdfbeabd94b690c518d3dc148b35a107eae715cb85b6a"
     }
   ],
   "intents": {
@@ -170,8 +175,13 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:63a1f23225aea83ed87ba463640fa5dea26dd3f9392fec9e92f809128cae4aae",
-      "checks": [],
+      "artifact_hash": "sha256:7ab9e5520154058fee50dcb1b254de935866f5b3400e05dbd24500f3508ddc76",
+      "checks": [
+        {
+          "name": "cargo_test_locked",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
@@ -186,19 +196,65 @@
             "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAA4MPNF4CPRSYZA2CNFCNP2",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAA4MPNF4CPRSYZA2CNFCNP2": {
+            "evidence_only": true,
+            "id": "branch_01MAA4MPNF4CPRSYZA2CNFCNP2",
+            "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/upgrade.rs",
+                  "src/config.rs",
+                  "src/decapod_kernel.rs",
+                  "src/upgrade.rs",
+                  "src/config.rs",
+                  ".decapod/config.toml",
+                  "All 43 Memoria tests passed against Decapod v0.196.4"
+                ],
+                "proof_refs": [
+                  "cargo_test_locked"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
+      "evidence": [
+        "All 43 Memoria tests passed against Decapod v0.196.4"
+      ],
+      "inspected_files": [
+        "src/config.rs",
+        "src/upgrade.rs"
+      ],
       "intent_id": "intent:change_01MAA4MPH9HV9GP2FFSE41KFAD",
-      "modified_files": [],
+      "modified_files": [
+        ".decapod/config.toml",
+        "src/config.rs",
+        "src/decapod_kernel.rs",
+        "src/upgrade.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
