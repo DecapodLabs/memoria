@@ -46,6 +46,7 @@ jobs:
         env:
           UPSTREAM_REPO: ${{ inputs.upstream_repo || 'DecapodLabs/memoria' }}
           UPSTREAM_REF: ${{ inputs.upstream_ref || 'main' }}
+          ALLOWED_SIGNERS: ${{ secrets.MEMORIA_UPDATE_ALLOWED_SIGNERS || vars.MEMORIA_UPDATE_ALLOWED_SIGNERS || '' }}
         run: |
           set -euo pipefail
 
@@ -64,10 +65,25 @@ jobs:
           git fetch --no-tags --depth=1 --no-recurse-submodules \
             "https://github.com/${UPSTREAM_REPO}.git" "${UPSTREAM_REF}"
 
+          FETCHED_OBJ=$(git rev-parse --verify FETCH_HEAD)
+          FETCHED_TYPE=$(git cat-file -t "${FETCHED_OBJ}")
           UPSTREAM_SHA=$(git rev-parse --verify "FETCH_HEAD^{commit}")
           SHORT_SHA="${UPSTREAM_SHA:0:12}"
           BRANCH_SLUG="upgrade-${SHORT_SHA}"
           FULL_BRANCH="refs/heads/memoria-upgrade/${BRANCH_SLUG}"
+
+          TRUST_STATE="UNVERIFIED_MANUAL_REVIEW_REQUIRED"
+          if [[ -n "${ALLOWED_SIGNERS}" ]]; then
+            SIGNERS_FILE="${RUNNER_TEMP}/memoria-allowed-signers"
+            printf '%s\n' "${ALLOWED_SIGNERS}" > "${SIGNERS_FILE}"
+            if [[ "${FETCHED_TYPE}" == "tag" ]]; then
+              git -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=${SIGNERS_FILE}" verify-tag "${FETCHED_OBJ}"
+              TRUST_STATE="VERIFIED_SIGNED_TAG"
+            else
+              git -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=${SIGNERS_FILE}" verify-commit "${UPSTREAM_SHA}"
+              TRUST_STATE="VERIFIED_SIGNED_COMMIT"
+            fi
+          fi
 
           RESULT=$(cargo run --locked -- upgrade HEAD "${UPSTREAM_SHA}" "${BRANCH_SLUG}")
           STATUS=$(printf '%s' "${RESULT}" | jq -r '.status')
@@ -80,6 +96,7 @@ jobs:
           echo "branch=memoria-upgrade/${BRANCH_SLUG}" >> "${GITHUB_OUTPUT}"
           echo "nodes=${NODES}" >> "${GITHUB_OUTPUT}"
           echo "note_tree=${NOTE_TREE}" >> "${GITHUB_OUTPUT}"
+          echo "trust_state=${TRUST_STATE}" >> "${GITHUB_OUTPUT}"
 
           if [[ "${STATUS}" == "up_to_date" ]]; then
             echo "Already up to date with ${UPSTREAM_REPO}@${UPSTREAM_SHA}."
@@ -106,6 +123,7 @@ jobs:
           BRANCH: ${{ steps.upgrade.outputs.branch }}
           NODES: ${{ steps.upgrade.outputs.nodes }}
           NOTE_TREE: ${{ steps.upgrade.outputs.note_tree }}
+          TRUST_STATE: ${{ steps.upgrade.outputs.trust_state }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
@@ -124,9 +142,9 @@ jobs:
             exit 0
           fi
 
-          PR_BODY=$(printf '%s\n\n- **Upstream commit:** `%s`\n- **Preserved `note-data` tree:** `%s`\n- **Verified nodes:** `%s`\n- **Verification:** `memoria verify-upgrade` passed and `git diff HEAD..%s -- note-data` is empty.\n' \
+          PR_BODY=$(printf '%s\n\n- **Upstream commit:** `%s`\n- **Trust state:** `%s`\n- **Preserved `note-data` tree:** `%s`\n- **Verified nodes:** `%s`\n- **Verification:** `memoria verify-upgrade` passed and `git diff HEAD..%s -- note-data` is empty.\n' \
             "Updates Memoria application files, governance, and \`.decapod/managed/*\` from \`${UPSTREAM_REPO}@${UPSTREAM_SHA}\` (\`${UPSTREAM_REF}\`) while preserving \`note-data/\`, \`config.toml\`, and \`memoria.json\` byte-for-byte." \
-            "${UPSTREAM_SHA}" "${NOTE_TREE}" "${NODES}" "${BRANCH}")
+            "${UPSTREAM_SHA}" "${TRUST_STATE}" "${NOTE_TREE}" "${NODES}" "${BRANCH}")
 
           gh pr create \
             --base "${DEFAULT_BRANCH}" \

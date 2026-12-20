@@ -150,14 +150,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (3): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`
-- Integration test targets (15): `tests/archival.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/mascot.rs`, `tests/metadata.rs`, `tests/protected_pr.rs`, `tests/qualification.rs`, `tests/retrieval.rs`, `tests/sync.rs`, `tests/upgrade.rs`
+- Integration test targets (16): `tests/archival.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/mascot.rs`, `tests/metadata.rs`, `tests/protected_pr.rs`, `tests/qualification.rs`, `tests/retrieval.rs`, `tests/sync.rs`, `tests/unattended_update_trust.rs`, `tests/upgrade.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (15 files)
+- Repository signal fingerprint: `7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (16 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "2d81541466ec71b1c40bbfc5bd1ab55ff3e7c2da",
+    "accepted_commit": "ac47edf053b5c674ea09a292e9c117b8868ac6b6",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,39 +40,22 @@
     }
   },
   "change": {
-    "id": "change_01MAAMNNRSYJES1KTT33BQ37KW",
-    "base_commit": "2d81541466ec71b1c40bbfc5bd1ab55ff3e7c2da",
+    "id": "change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+    "base_commit": "ac47edf053b5c674ea09a292e9c117b8868ac6b6",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-flywheel-hardening": {
-      "statement": "All nine P0/P1/P2 flywheel hardening fixes are implemented with unified release trust parity across update, update --branch, and auto-update, truthful sync push status, verified vX.Y.Z latest channel failing closed when untagged, /target gitignore, ls-remote fast path, post-success interval stamping, and graceful absent-config.toml fallback.",
-      "falsifier": "Any failure in cargo test --locked (including tests/external_config_and_two_device_releases.rs and tests/upgrade.rs) or decapod validate.",
+    "claim-issue-98-trust": {
+      "statement": "Unattended auto-update requires an independent owner-pinned SSH trust anchor outside the replaceable repository tree, enforces channel-bound signed-commit (main) and signed-annotated-tag + tag-name + target-commit (latest) verification reusing the exact fetched object, rejects tag substitution/rollback/revoked/wrong/unsigned candidates, reports trust state in memoria-update.yml, and preserves note-data/, config.toml, and memoria.json.",
+      "falsifier": "Any failure in tests/unattended_update_trust.rs, tests/external_config_and_two_device_releases.rs, tests/upgrade.rs, or decapod validate.",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked"
+        "cargo test --locked --test unattended_update_trust --test external_config_and_two_device_releases --test upgrade"
       ]
     }
   },
-  "checkpoints": [
-    {
-      "id": "chk-flywheel-hardening",
-      "summary": "Shipped all nine flywheel hardening fixes one file per commit with full regression tests and refreshed specs.",
-      "input_digest": "sha256:947fdcb7e59d7ebce87f8df1ea7424680e31f728b27ee877168a83a681f29a22"
-    },
-    {
-      "id": "chk-flywheel-hardening-claim",
-      "summary": "Recorded supported claim for all nine flywheel hardening fixes.",
-      "input_digest": "sha256:947fdcb7e59d7ebce87f8df1ea7424680e31f728b27ee877168a83a681f29a22"
-    },
-    {
-      "id": "chk-flywheel-hardening-final",
-      "summary": "All nine flywheel hardening fixes verified with full regression tests and supported claim.",
-      "input_digest": "sha256:a3f48e18f06b4322aca54d9f39e23479363c24909d0a746b7a055d0e7b7de9f1"
-    }
-  ],
   "intents": {
-    "intent:change_01MAAMNNRSYJES1KTT33BQ37KW": {
+    "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -82,14 +65,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
+      "id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
-      "refined_intent": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
+      "raw_intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
+      "refined_intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -102,7 +85,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
+      "intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -112,54 +95,54 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
-          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
-          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
+          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
+          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
+          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
           "spec_material_hash": "b939e1e9d71ee1749a7250ad2303de093a246d1c85fa27c4d7834383895d6f53"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
-          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
-          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
+          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
+          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
+          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
           "spec_material_hash": "2a520d390ab16ebaf5fb52b180598394b876ffce8f45d5995cad5641a0af8037"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
-          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
-          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
-          "spec_material_hash": "75e2692a162f45fa7630a293ca0c45955d8ec952cb051e54d590396d95d9c640"
+          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
+          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
+          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
+          "spec_material_hash": "8f00fefdb02c8f7d5f21c15457a1b24c5a61027f3116878ca93e09a75d5de5d2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated living spec with source-grounded prose for all nine flywheel hardening fixes.",
-          "reviewed_code_fingerprint": "ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b",
-          "reviewed_diff_fingerprint": "840d40afb6b4b1d0f7c7bd71cf42dc769e2d0235145b92c936a48fe6e4a109f9",
-          "spec_material_hash": "faea364f4759c4283673d97c550ec4e2aa28dba5a51438333c717029e455d078"
+          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
+          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
+          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
+          "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Harden Memoria auto-update flywheel: target gitignore, ls-remote fast path, branch_only trust/push parity, latest release channel, truthful sync, OVERRIDE.md",
+      "title": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
       "todo_ids": [
-        "test_01maamn06vm98cr7"
+        "bugs_01maaq6qz3gjggmq"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797801628Z"
+      "updated_at": "1797804140Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4b121960ecd0bcb6899b4e15defb084ca0413569cba3d120b7a310335050626a",
+      "artifact_hash": "sha256:8b29968302383b4a227d2bb61e0aef956ee598c9803a13509bc37fd74ac83591",
       "checks": [
         {
-          "name": "cargo-test-locked",
+          "name": "cargo-test-98",
           "status": "passed"
         }
       ],
@@ -168,20 +151,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
+            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
+            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAAMNNWRJE1CWPCMG6GT17BA",
+            "detail": "trajectory:branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
+            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -190,23 +173,21 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAAMNNWRJE1CWPCMG6GT17BA": {
+          "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K": {
             "evidence_only": true,
-            "id": "branch_01MAAMNNWRJE1CWPCMG6GT17BA",
-            "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
+            "id": "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
+            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
                   "src/upgrade.rs",
-                  "src/sync.rs",
-                  "src/store.rs",
-                  "src/config.rs",
-                  "src/decapod_kernel.rs"
+                  ".github/workflows/memoria-update.yml",
+                  "tests/unattended_update_trust.rs"
                 ],
                 "proof_refs": [
-                  "cargo-test-locked"
+                  "cargo-test-98"
                 ],
                 "scope": [
                   "root"
@@ -222,13 +203,11 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "src/config.rs",
-        "src/decapod_kernel.rs",
-        "src/store.rs",
-        "src/sync.rs",
-        "src/upgrade.rs"
+        ".github/workflows/memoria-update.yml",
+        "src/upgrade.rs",
+        "tests/unattended_update_trust.rs"
       ],
-      "intent_id": "intent:change_01MAAMNNRSYJES1KTT33BQ37KW",
+      "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -236,10 +215,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAAMNNWRJE1CWPCMG6GT17BA",
+      "run_id": "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01maamn06vm98cr7",
+      "task_id": "bugs_01maaq6qz3gjggmq",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

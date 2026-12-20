@@ -608,12 +608,71 @@ fn external_config_retention_preview_migration_conflicts_and_redaction() {
         .contains("EXTERNAL_CONFIG_AUTHORITY_DENIED"));
 }
 
+fn gen_disposable_ssh_signer(dir: &Path, name: &str) -> (PathBuf, PathBuf) {
+    let key = dir.join(name);
+    run_env(
+        dir,
+        "ssh-keygen",
+        &["-q", "-t", "ed25519", "-N", "", "-f", key.to_str().unwrap()],
+        &[],
+        &[],
+        true,
+    );
+    let pub_key = fs::read_to_string(dir.join(format!("{name}.pub")))
+        .unwrap()
+        .trim()
+        .to_owned();
+    let signers = dir.join(format!("{name}_allowed_signers"));
+    fs::write(
+        &signers,
+        format!("release@decapodlabs.invalid namespaces=\"git\" {pub_key}\n"),
+    )
+    .unwrap();
+    (key, signers)
+}
+
+fn signed_commit(repo: &Path, key: &Path, msg: &str) -> String {
+    git(
+        repo,
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("user.signingkey={}", key.display()),
+            "commit",
+            "-q",
+            "-S",
+            "-m",
+            msg,
+        ],
+    );
+    git(repo, &["rev-parse", "HEAD"])
+}
+
+fn signed_tag(repo: &Path, key: &Path, tag: &str, msg: &str) {
+    git(
+        repo,
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("user.signingkey={}", key.display()),
+            "tag",
+            "-s",
+            "-m",
+            msg,
+            tag,
+        ],
+    );
+}
+
 #[test]
 fn capture_flywheel_auto_updates_mainline_template_and_readme_by_config() {
     let root = temp_dir("flywheel");
     let public = root.0.join("public-memoria");
     let bare_private = root.0.join("private-origin.git");
     let inst = root.0.join("user-instance");
+    let (signing_key, allowed_signers) = gen_disposable_ssh_signer(&root.0, "flywheel_key");
 
     let policy_with_updates = format!(
         "{MEMORIA_DECAPOD_CONFIG}\n[external_configs.fields.\"updates.check_on_session_start\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.auto_apply\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.channel\"]\ntype = \"string\"\nallowed_values = [\"main\", \"latest\"]\n\n[external_configs.fields.\"updates.mode\"]\ntype = \"string\"\nallowed_values = [\"ff_only\", \"branch_only\"]\n\n[external_configs.fields.\"updates.check_interval_hours\"]\ntype = \"integer\"\nmin = 0\nmax = 720\n"
@@ -656,12 +715,21 @@ fn capture_flywheel_auto_updates_mainline_template_and_readme_by_config() {
         ],
     );
 
-    // Advance public mainline README + app
+    git(
+        &inst,
+        &[
+            "config",
+            "--local",
+            "memoria.updateAllowedSigners",
+            allowed_signers.to_str().unwrap(),
+        ],
+    );
+
+    // Advance public mainline README + app (SSH-signed by owner-trusted key)
     write_file(&public, "src/upgrade.rs", "app v2");
     write_file(&public, "README.md", "Mainline README v2");
     git(&public, &["add", "."]);
-    git(&public, &["commit", "-qm", "public v2"]);
-    let pub_v2 = git(&public, &["rev-parse", "HEAD"]);
+    let pub_v2 = signed_commit(&public, &signing_key, "public v2");
 
     let cfg_oid = git(&inst, &["rev-parse", "HEAD:config.toml"]);
 
@@ -729,6 +797,7 @@ fn flywheel_hardening_target_gitignore_fast_path_latest_channel_branch_only_and_
     let public = root.0.join("public-memoria");
     let bare_private = root.0.join("private-origin.git");
     let inst = root.0.join("user-instance");
+    let (signing_key, allowed_signers) = gen_disposable_ssh_signer(&root.0, "hardening_key");
 
     let policy_with_updates = format!(
         "{MEMORIA_DECAPOD_CONFIG}\n[external_configs.fields.\"updates.check_on_session_start\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.auto_apply\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.channel\"]\ntype = \"string\"\nallowed_values = [\"main\", \"latest\"]\n\n[external_configs.fields.\"updates.mode\"]\ntype = \"string\"\nallowed_values = [\"ff_only\", \"branch_only\"]\n\n[external_configs.fields.\"updates.check_interval_hours\"]\ntype = \"integer\"\nmin = 0\nmax = 720\n"
@@ -773,6 +842,16 @@ fn flywheel_hardening_target_gitignore_fast_path_latest_channel_branch_only_and_
         ],
     );
 
+    git(
+        &inst,
+        &[
+            "config",
+            "--local",
+            "memoria.updateAllowedSigners",
+            allowed_signers.to_str().unwrap(),
+        ],
+    );
+
     // 1. P0: Untracked Cargo `target/` directory must NOT block clean_main() or auto-update.
     write_file(&inst, "target/debug/memoria", "compiled-binary-stub");
     assert!(git(&inst, &["status", "--porcelain"]).is_empty());
@@ -789,20 +868,18 @@ fn flywheel_hardening_target_gitignore_fast_path_latest_channel_branch_only_and_
     );
     assert!(!inst.join(".git/memoria-last-update-check").exists());
 
-    // Tag v0.1.0 (lightweight) and v0.2.0 (annotated) + a non-semver v0.3.0-rc.1 on public.
+    // Tag v0.1.0 and v0.2.0 (SSH-signed annotated tags) + a non-semver v0.3.0-rc.1 on public.
     write_file(&public, "src/upgrade.rs", "app v0.1.0");
     write_file(&public, "README.md", "Release v0.1.0");
     git(&public, &["add", "."]);
-    git(&public, &["commit", "-qm", "release 0.1.0"]);
-    let sha_010 = git(&public, &["rev-parse", "HEAD"]);
-    git(&public, &["tag", "v0.1.0"]);
+    let sha_010 = signed_commit(&public, &signing_key, "release 0.1.0");
+    signed_tag(&public, &signing_key, "v0.1.0", "Release 0.1.0");
 
     write_file(&public, "src/upgrade.rs", "app v0.2.0");
     write_file(&public, "README.md", "Release v0.2.0");
     git(&public, &["add", "."]);
-    git(&public, &["commit", "-qm", "release 0.2.0"]);
-    let sha_020 = git(&public, &["rev-parse", "HEAD"]);
-    git(&public, &["tag", "-a", "v0.2.0", "-m", "Release 0.2.0"]);
+    let sha_020 = signed_commit(&public, &signing_key, "release 0.2.0");
+    signed_tag(&public, &signing_key, "v0.2.0", "Release 0.2.0");
 
     write_file(&public, "src/upgrade.rs", "app v0.3.0-rc.1");
     git(&public, &["add", "."]);
@@ -902,9 +979,8 @@ fn flywheel_hardening_target_gitignore_fast_path_latest_channel_branch_only_and_
     write_file(&public, "src/upgrade.rs", "app v0.3.0");
     write_file(&public, "README.md", "Release v0.3.0");
     git(&public, &["add", "."]);
-    git(&public, &["commit", "-qm", "release 0.3.0"]);
-    let sha_030 = git(&public, &["rev-parse", "HEAD"]);
-    git(&public, &["tag", "v0.3.0"]);
+    let sha_030 = signed_commit(&public, &signing_key, "release 0.3.0");
+    signed_tag(&public, &signing_key, "v0.3.0", "Release 0.3.0");
 
     write_file(
         &inst,
@@ -936,8 +1012,8 @@ fn flywheel_hardening_target_gitignore_fast_path_latest_channel_branch_only_and_
     write_file(&public, "src/upgrade.rs", "app v0.4.0");
     write_file(&public, "README.md", "Release v0.4.0");
     git(&public, &["add", "."]);
-    git(&public, &["commit", "-qm", "release 0.4.0"]);
-    git(&public, &["tag", "v0.4.0"]);
+    let _sha_040 = signed_commit(&public, &signing_key, "release 0.4.0");
+    signed_tag(&public, &signing_key, "v0.4.0", "Release 0.4.0");
 
     write_file(
         &inst,
