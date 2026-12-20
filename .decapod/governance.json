@@ -55,6 +55,11 @@
       "id": "rust-config-review",
       "summary": "Replace three obsolete fixture invocations with sorted locked Cargo checks. Map the Memoria workflow to local checks and bind both reviewed digests. Preserve all non-proof settings.",
       "input_digest": "sha256:2b6f501bb154345102e45d5a5eb55dd8e1496db49b249c30751494a537a510b9"
+    },
+    {
+      "id": "remove-placeholder",
+      "summary": "Delete the unused five-line language placeholder in the editable override area. No change to active overrides.",
+      "input_digest": "sha256:c071e0afdc6762a48d28bea3be64e61a1a22427e3e0338ba8c24c5a26ac8e8f6"
     }
   ],
   "intents": {
@@ -123,6 +128,34 @@
               ".decapod/managed/specs/readme.md",
               ".decapod/override.md"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:98c923e56426b4f57ae48cff760062fa94c8993a478178b1dd3a625742e4ee7b",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:805f31595c9750cc67814dcea2d9d26826bbd40c55257db509a0f436229152c9",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:c597a2aa8cb567fa4655ac50caed53c657bc73255301d5b0315707882c5e79cf"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "delete-unused-placeholder",
+            "touched_paths": [
+              ".decapod/config.toml",
+              ".decapod/managed/specs/readme.md",
+              ".decapod/override.md"
+            ]
           }
         ],
         "task_id": "docs_01ma8n36n0jedbq8"
@@ -143,11 +176,15 @@
         "No change to trust or authority",
         "Owner specifically directed this manual proof configuration edit on the review branch. Keep trust, security, governance, canonical target and execution gates unchanged. The optional mediated write was denied. The proposed transition requires independent target acceptance."
       ],
-      "artifact_hash": "sha256:ef67c4354e3c528b4a7d2cfeedc557981ed32f4c4e58cc381d7b8b8eb6438a07",
+      "artifact_hash": "sha256:2d1a8fed110811ed5a9e5016f397a648f7d550c85a47ae4375c10a89c16be422",
       "blockers": [
-        "Protected writes require independent scoped approval for config.toml and OVERRIDE.md. No change to accepted commands has been applied."
+        "Pending independent acceptance of the changed verifier and release-bound projection reconciliation. Previous optional mediated write denials preserved in Git history."
       ],
       "checks": [
+        {
+          "name": "5c16aed accepted verifier migration and generated entrypoint drift",
+          "status": "failed"
+        },
         {
           "name": "Cooperative profile with optional confined execution and no required witness",
           "status": "passed"
@@ -163,6 +200,10 @@
         {
           "name": "Proof and override admission",
           "status": "failed"
+        },
+        {
+          "name": "Rust checks for 5c16aed",
+          "status": "passed"
         },
         {
           "name": "User-directed proof-only proposal matches agent.init inventory and contract digests",
@@ -196,10 +237,17 @@
             "intent_id": "intent:rust-proof",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:rust-proof",
+            "event_id": "event:6",
+            "intent_id": "intent:rust-proof",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "rust-proof": {
@@ -243,6 +291,23 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:6",
+                "observations": [
+                  ".decapod/OVERRIDE.md"
+                ],
+                "proof_refs": [
+                  "Rust checks for 5c16aed",
+                  "5c16aed accepted verifier migration and generated entrypoint drift"
+                ],
+                "scope": [
+                  "proof configuration, override and living specifications"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -260,6 +325,7 @@
       ],
       "intent_id": "intent:rust-proof",
       "modified_files": [
+        ".decapod/OVERRIDE.md",
         ".decapod/config.toml",
         ".decapod/managed/specs/README.md"
       ],
