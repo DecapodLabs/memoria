@@ -21,12 +21,10 @@
   <a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a>
 </p>
 
-## Quickstart
+<p align="center">
+  <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
+</p>
 
-[![Install Memoria](https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me)
+<p align="center">Open your agent. Feed it everything.</p>
 
-Create your private Memoria repository, then clone and open it with your agent.
-
-> I came across something interesting today...
-
-*Pre-release: installation is not yet enabled. Confirm the Memoria template and private visibility before creating your repository.*
+<p align="center"><sub>Pre-release: installation is not yet enabled.</sub></p>
