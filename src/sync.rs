@@ -90,6 +90,145 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
     }))
 }
 
+/// Classify `base..candidate` for CI routing (#90) and verify note-data integrity when data-only.
+/// Fails closed to `full_ci_required` on missing/initial history, mixed changes, cross-boundary
+/// renames (`--no-renames`), deletions, symlinks, submodules, or empty diffs.
+/// Never prints private note payloads or metadata; reports only counts and failing record IDs.
+pub fn check_ci_diff(base_rev: &str, candidate_rev: &str) -> Result<Value> {
+    let base_trimmed = base_rev.trim();
+    if base_trimmed.is_empty()
+        || base_trimmed.bytes().all(|b| b == b'0')
+    {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "reason": "missing_or_initial_history"
+        }));
+    }
+    let Ok(base) = revision(base_trimmed) else {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "reason": "missing_or_initial_history"
+        }));
+    };
+    let commit = revision(candidate_rev)?;
+
+    if non_data_root_entries(&base)? != non_data_root_entries(&commit)? {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "base": base,
+            "commit": commit,
+            "reason": "mixed_or_non_data_change"
+        }));
+    }
+
+    let raw = git(
+        &[
+            "diff-tree",
+            "--no-commit-id",
+            "--no-renames",
+            "--ignore-submodules=none",
+            "-r",
+            "--raw",
+            "-z",
+            &base,
+            &commit,
+        ],
+        &[],
+    )?;
+    if raw.is_empty() {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "base": base,
+            "commit": commit,
+            "reason": "empty_diff"
+        }));
+    }
+    let parts: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|p| !p.is_empty()).collect();
+    if parts.len() % 2 != 0 {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "base": base,
+            "commit": commit,
+            "reason": "uncertain_diff_classification"
+        }));
+    }
+
+    let mut changed_paths = 0usize;
+    for pair in parts.chunks_exact(2) {
+        let Ok(meta) = std::str::from_utf8(pair[0]) else {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "reason": "uncertain_diff_classification"
+            }));
+        };
+        let Ok(path) = std::str::from_utf8(pair[1]) else {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "reason": "uncertain_diff_classification"
+            }));
+        };
+        if path.contains("..") || !path.starts_with("note-data/") {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "base": base,
+                "commit": commit,
+                "reason": "mixed_or_non_data_change"
+            }));
+        }
+        let rest = &path["note-data/".len()..];
+        if rest != "graph" && rest.parse::<u32>().is_err() {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "base": base,
+                "commit": commit,
+                "reason": "unrecognized_note_data_path"
+            }));
+        }
+        let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
+        if fields.len() < 5 || fields[1] != "100644" || !matches!(fields[4], "A" | "M") {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "base": base,
+                "commit": commit,
+                "reason": "non_regular_or_destructive_note_data_change"
+            }));
+        }
+        changed_paths += 1;
+    }
+
+    // Verified note-data-only diff: validate records & canonical graph consistency (zero PII in output).
+    match verify(&base, &commit) {
+        Ok(v) => {
+            let nodes = v["nodes"].as_u64().unwrap_or(0);
+            Ok(json!({
+                "classification": "note_data_only",
+                "data_only": true,
+                "integrity": "ok",
+                "base": v["base"],
+                "commit": v["commit"],
+                "nodes": nodes,
+                "changed_paths": changed_paths,
+                "summary": format!(
+                    "Note integrity OK: {changed_paths} note-data path(s) verified across {nodes} node(s); unrelated app tests and spec drift checks skipped."
+                )
+            }))
+        }
+        Err(e) => Err(format!(
+            "note_integrity_failed: {e}. Recovery: repair or revert the invalid record under note-data/ and re-run `memoria verify-data {base} {commit}`."
+        )),
+    }
+}
+
 fn merge_dict(
     base: &Map<u32, String>,
     left: &Map<u32, String>,

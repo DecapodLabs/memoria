@@ -14,9 +14,70 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Classify diff (note-data-only vs full governance)
+        id: classify
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CHANGE_BASE}" ] || [ "${CHANGE_BASE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "data_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "${CHANGE_BASE}^{commit}" 2>/dev/null || ! git cat-file -e "${CHANGE_HEAD}^{commit}" 2>/dev/null; then
+            echo "data_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          DIFF_LINES=$(git diff-tree --no-commit-id --no-renames --ignore-submodules=none -r --raw "${CHANGE_BASE}" "${CHANGE_HEAD}")
+          if [ -z "${DIFF_LINES}" ]; then
+            echo "data_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          DATA_ONLY=true
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            meta="${line%%	*}"
+            path="${line#*	}"
+            mode=$(printf '%s\n' "$meta" | awk '{print $2}')
+            status=$(printf '%s\n' "$meta" | awk '{print $5}')
+            case "$path" in
+              note-data/graph) ;;
+              note-data/*)
+                rest="${path#note-data/}"
+                if ! printf '%s' "$rest" | grep -Eq '^[0-9]+$'; then
+                  DATA_ONLY=false
+                  break
+                fi
+                ;;
+              *)
+                DATA_ONLY=false
+                break
+                ;;
+            esac
+            if [ "$mode" != "100644" ] || { [ "$status" != "A" ] && [ "$status" != "M" ]; }; then
+              DATA_ONLY=false
+              break
+            fi
+          done <<< "${DIFF_LINES}"
+          echo "data_only=${DATA_ONLY}" >> "$GITHUB_OUTPUT"
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+      - name: Note integrity (note-data-only fast path)
+        if: steps.classify.outputs.data_only == 'true'
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          OUT=$(cargo run --locked -- check-ci-diff "${CHANGE_BASE}" "${CHANGE_HEAD}")
+          echo "${OUT}"
+          echo "### Note integrity (governance fast path)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "${OUT}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
       - name: Cache cargo-binstall and Decapod
+        if: steps.classify.outputs.data_only != 'true'
         id: cache_decapod_tools
         uses: actions/cache@v4
         with:
@@ -25,12 +86,13 @@ jobs:
             ~/.cargo/bin/decapod
           key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}
       - name: Install cargo-binstall
-        if: steps.cache_decapod_tools.outputs.cache-hit != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         uses: cargo-bins/cargo-binstall@main
       - name: Install Decapod
-        if: steps.cache_decapod_tools.outputs.cache-hit != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         run: cargo binstall --no-confirm decapod
       - name: Decapod Validate
+        if: steps.classify.outputs.data_only != 'true'
         env:
           # Bind validation to the immutable provider range. Never substitute
           # branch names, HEAD^, or a PR merge checkout for the event's head.
@@ -48,7 +110,7 @@ jobs:
           fi
           decapod validate --refresh-specs
       - name: Ensure no spec or entrypoint drift
-        if: github.event_name == 'pull_request'
+        if: steps.classify.outputs.data_only != 'true' && github.event_name == 'pull_request'
         # validate rewrites generated_at every run; that is not semantic drift.
         # Normalize it to HEAD before the exit-code check so only real content,
         # entrypoint, Dockerfile, or manifest hash drift fails CI.

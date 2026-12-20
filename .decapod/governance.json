@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "f624f2151ecc26c93010fd06c8ce3e5bd842c11f",
+    "accepted_commit": "8a272a3198fbfa6d084a5e0fd1bde6b21117461b",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,29 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
-    "base_commit": "f624f2151ecc26c93010fd06c8ce3e5bd842c11f",
+    "id": "change_01MAAT89QAGFYFQ8PJDVZ4W55E",
+    "base_commit": "8a272a3198fbfa6d084a5e0fd1bde6b21117461b",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-50m-unified-scale-engine": {
-      "statement": "Unified memoria.scale.v1 engine (src/scale_store.rs) eliminates every O(N) capture, exact-ID, rare-term, and bounded-traversal bottleneck and is progressively qualified live across 50K, 500K, 1M, 5M, and 50,000,000 records (503 MB peak RSS, 0.71ms exact-ID hit p95, 0.30ms sparse miss p95 with 0 blocks inflated, 2.28ms rare word+label p95 skipping 12,206/12,207 archives, 33.6us 2-hop backlink traversal with 0 payload reads, 0.45ms single-note capture p95).",
-      "falsifier": "Any failure in cargo test --locked (including tests/scale_qualification_50m.rs) or decapod validate.",
+    "claim-90-note-data-ci": {
+      "statement": "Verified note-data-only PRs and pushes run a single zero-PII Note integrity check (memoria check-ci-diff) preserving required check names and skipping unrelated app tests and spec drift checks, while cross-boundary renames, mixed changes, and missing history fail closed to full CI",
+      "falsifier": "A note-data-only diff runs full app tests/spec drift, prints private note payloads, leaves required checks pending, or allows a cross-boundary rename or mixed app change to bypass full CI",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test scale_qualification_50m"
+        "tests/sync.rs::issue_90_note_data_ci_integrity_routing_and_boundaries"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-50m-unified-engine",
-      "summary": "Implemented unified memoria.scale.v1 engine and qualified live across 50K, 500K, 1M, 5M, and 50,000,000 records.",
-      "input_digest": "sha256:964eaffd6199439a7bc86bcbae6d2bd372896e8120516da866189813af51eb16"
+      "id": "chk-90-final",
+      "summary": "Implement #90 note-data-only CI integrity check with fail-closed --no-renames classification and zero-PII output",
+      "input_digest": "sha256:2a3f575e534fcfefb0a52b6323340e4b173429a3a730a5870036fc8b74fbe305"
     }
   ],
   "intents": {
-    "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6": {
+    "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -72,14 +72,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
+      "id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
-      "refined_intent": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
+      "raw_intent": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
+      "refined_intent": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -92,7 +92,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
+      "intent": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -100,131 +100,80 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
-          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
-          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
+          "reason": "Component boundaries unchanged; check_ci_diff reuses src/sync.rs verify_data_only and src/store.rs verify",
+          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
+          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
           "spec_material_hash": "59558479b466480d2f909e41ef1e3a7e7a68e1762976b6471784a0b163afa54e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
-          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
-          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
-          "spec_material_hash": "2a520d390ab16ebaf5fb52b180598394b876ffce8f45d5995cad5641a0af8037"
+          "reason": "Documented memoria check-ci-diff CLI contract for #90",
+          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
+          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
+          "spec_material_hash": "556e301d3d1fbafbd3ea45069c894101f7bb3fd07984df54fa663abaf3591e54"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
-          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
-          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
-          "spec_material_hash": "95d6caf8c7d0745aad81bef2d80136488412c4158f89b4e6610137f3dc25d01d"
+          "reason": "Documented #90 note-data-only CI integrity fast path, fail-closed diff classification, and runner-availability vs corrupt-data triage",
+          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
+          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
+          "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated living specs for unified 50M-capable memoria.scale.v1 engine and progressive 50K->500K->1M->5M->50M qualification curves.",
-          "reviewed_code_fingerprint": "c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372",
-          "reviewed_diff_fingerprint": "fa3bcccc59d80e33939415801713259769eea9ac55ed8b173cb7d09d6f459ed6",
+          "reason": "Zero-PII invariant preserved; check-ci-diff emits only counts and failing record IDs without payloads or metadata",
+          "reviewed_code_fingerprint": "de846142155bf725b5560d5b2a164e1f89bc8adff429a1542c56ba6daab944e6",
+          "reviewed_diff_fingerprint": "887f9740c9bde11c7cdec38de5016de21b785498c5bec61217085db5256619e7",
           "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Issues #92/#93/#99: Unified 50M-capable sharded/paged immutable-archive engine with incremental routing, independent adjacency shards, and progressive 50K->500K->1M->5M->50M qualification",
+      "title": "Implement #90: Give note-data-only PRs and pushes a single, lightweight integrity check",
       "todo_ids": [
-        "bugs_01maase8by8pe6pf"
+        "feat_01maat79q4qrydw5"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797806757Z"
+      "updated_at": "1797807082Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f0b93068952b3ce682918a894b834dc1edd0dba828c7fdca3311bd82c4e0f69e",
-      "checks": [
-        {
-          "name": "bench-50k-to-5m-progressive",
-          "status": "passed"
-        },
-        {
-          "name": "bench-50m-live",
-          "status": "passed"
-        },
-        {
-          "name": "cargo-test-scale-50m-ci",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:20118510d1f43f19480d95eeff98c05d0c95c32425366df0513a462833824662",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
+            "intent_id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
+            "intent_id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MAASEZS3GDKD88XPPK9A7PB8",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MAASEZS3GDKD88XPPK9A7PB8": {
-            "evidence_only": true,
-            "id": "branch_01MAASEZS3GDKD88XPPK9A7PB8",
-            "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "src/scale_store.rs",
-                  "tests/scale_qualification_50m.rs",
-                  "docs/benchmarks/scale-50m-architecture-and-curves.md"
-                ],
-                "proof_refs": [
-                  "cargo-test-scale-50m-ci",
-                  "bench-50k-to-5m-progressive",
-                  "bench-50m-live"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        "docs/benchmarks/scale-50m-architecture-and-curves.md",
-        "src/scale_store.rs",
-        "tests/scale_qualification_50m.rs"
-      ],
-      "intent_id": "intent:change_01MAASEZG3XRNJQP2ZXWQ9ZNG6",
+      "inspected_files": [],
+      "intent_id": "intent:change_01MAAT89QAGFYFQ8PJDVZ4W55E",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -232,10 +181,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAASEZS3GDKD88XPPK9A7PB8",
+      "run_id": "branch_01MAAT89TCWVZYYMAHE60C2V2E",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maase8by8pe6pf",
+      "task_id": "feat_01maat79q4qrydw5",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
