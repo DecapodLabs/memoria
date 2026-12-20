@@ -59,6 +59,11 @@
       "id": "cp-upgrade-03",
       "summary": "Record explicit living-spec reviews for INTERFACES, OPERATIONS, ARCHITECTURE, and SECURITY",
       "input_digest": "sha256:b324ce97d38425a682679f7d215ea44797cc10a180dbb8b8a5f0fc0eba97c150"
+    },
+    {
+      "id": "cp-upgrade-04",
+      "summary": "Add natural-language upgrade instructions in OVERRIDE.md and memoria discover recipe",
+      "input_digest": "sha256:af727a283a5a6e98c7779fdf016182ba76f36fdf460bb3aeb8b77f011eb18d91"
     }
   ],
   "intents": {
@@ -102,33 +107,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented dual tree-composition boundary between capture and upgrade/verify_upgrade in src/store.rs",
-          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
-          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
+          "reason": "Dual tree-composition boundary between capture and upgrade/verify_upgrade remains accurate",
+          "reviewed_code_fingerprint": "d22b8698a115eed3f6d25274060f43b9fa04233a66486f86422c6040207feeaf",
+          "reviewed_diff_fingerprint": "af5ccdd661c82c230b2e6c0930a4e5509cb319353a7206716911d19d8d4d5d08",
           "spec_material_hash": "904260a9d464e9d264f1aa20b26b9d0e590f7d2f0ce11e059841a4e7ff472b93"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria upgrade and verify-upgrade CLI contracts, idempotency, up_to_date no-op semantics, and submodule rejection matching src/main.rs, src/store.rs, and tests/upgrade.rs",
-          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
-          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
+          "reason": "Verified memoria discover upgrade recipe and upgrade/verify-upgrade CLI contracts against src/main.rs, src/store.rs, and tests/upgrade.rs",
+          "reviewed_code_fingerprint": "d22b8698a115eed3f6d25274060f43b9fa04233a66486f86422c6040207feeaf",
+          "reviewed_diff_fingerprint": "af5ccdd661c82c230b2e6c0930a4e5509cb319353a7206716911d19d8d4d5d08",
           "spec_material_hash": "bbfeb63057cfa65ca9cbc952bbc811d6a5630a5f35dc98faf07f178a51fb3f1a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented template-fork upgrade runbook for both local CLI and .github/workflows/memoria-update.yml including MEMORIA_UPDATE_TOKEN workflow-scope handling",
-          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
-          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
-          "spec_material_hash": "5e10d5ee1cfe7ba224325244616fa54cf9939422b4697fdf20d294ff2dd1f8dc"
+          "reason": "Documented natural-language agent upgrade flow via .decapod/OVERRIDE.md and memoria discover without slash commands",
+          "reviewed_code_fingerprint": "d22b8698a115eed3f6d25274060f43b9fa04233a66486f86422c6040207feeaf",
+          "reviewed_diff_fingerprint": "af5ccdd661c82c230b2e6c0930a4e5509cb319353a7206716911d19d8d4d5d08",
+          "spec_material_hash": "a1202488809912205b5d8851811f46cecdccbbc7ce041eef6be7eaf3c81a5f8d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Upgrade stays strictly offline in Rust, rejects submodules and tampered trees, preserves note-data byte-for-byte, and the GitHub workflow sanitizes inputs via env vars without shell interpolation",
-          "reviewed_code_fingerprint": "823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0",
-          "reviewed_diff_fingerprint": "20278d6bb071cfe10b1b81e5fdbbd3c4d2a3dea4b0b91808a608cf5017f6dbef",
+          "reason": "Upgrade stays strictly offline in Rust, forbids submodules, preserves note-data byte-for-byte, and sanitizes GitHub Action inputs",
+          "reviewed_code_fingerprint": "d22b8698a115eed3f6d25274060f43b9fa04233a66486f86422c6040207feeaf",
+          "reviewed_diff_fingerprint": "af5ccdd661c82c230b2e6c0930a4e5509cb319353a7206716911d19d8d4d5d08",
           "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
         }
       ],
@@ -140,13 +145,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797743682Z"
+      "updated_at": "1797744131Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b1c9311617fcc9d222d9ad007b4cbe57eb44c9a1851c07713dcdd594766b70d7",
+      "artifact_hash": "sha256:34e9a2d867ea37a7014d9c9e4b13d5ec1dfc6df2f6648745cb89351f0f64e10f",
       "checks": [],
       "current_phase": "intent",
       "custody": {
@@ -176,10 +181,17 @@
             "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA8XGSKJYHWF4BQATC7TM6CR",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8XGSKJYHWF4BQATC7TM6CR": {
@@ -228,6 +240,22 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  ".decapod/OVERRIDE.md",
+                  "src/store.rs",
+                  "tests/upgrade.rs",
+                  ".decapod/managed/specs/OPERATIONS.md"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -249,6 +277,7 @@
       ],
       "intent_id": "intent:change_01MA8XGSFNM1ST9MH4TSRQ6592",
       "modified_files": [
+        ".decapod/OVERRIDE.md",
         ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTERFACES.md",

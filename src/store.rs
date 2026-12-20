@@ -634,6 +634,18 @@ pub fn discover() -> Value {
         "query_example": {"version":VERSION,"revision":"HEAD","label":"Atlas","hops":0,"filter":{"all":[]},"limit":20},
         "pagination": {"max_limit":MAX_PAGE, "continuation":"Use commit as revision and next_after as after until null"},
         "backlinks":"Set backlinks to true to follow incoming edges instead of outgoing edges",
+        "upgrade": {
+            "upstream": "https://github.com/DecapodLabs/memoria.git",
+            "ref": "main",
+            "submodules": false,
+            "preserves": "note-data/",
+            "steps": [
+                "git fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/DecapodLabs/memoria.git main",
+                "cargo run --locked -- upgrade HEAD FETCH_HEAD upstream-sync",
+                "cargo run --locked -- verify-upgrade HEAD FETCH_HEAD refs/heads/memoria/upstream-sync",
+                "git merge --ff-only refs/heads/memoria/upstream-sync"
+            ]
+        },
         "max_hops":3, "max_datagram_bytes":256, "error_exit":1
     })
 }

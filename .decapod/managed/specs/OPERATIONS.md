@@ -22,7 +22,9 @@ Use the seeded context below as a starting point to verify against repository so
 Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root.
 
 ### Updating an Existing Template Fork
-A GitHub template fork starts with an independent root commit and shares no Git history with `DecapodLabs/memoria`. Because all user data lives exclusively under `note-data/`, Memoria updates a template fork without Git submodules or history merges by composing a single pending commit whose tree combines upstream files outside `note-data/` (including `src/`, `tests/`, `.github/`, `AGENTS.md`, and `.decapod/managed/*`) with the user's existing `note-data/` tree preserved byte-for-byte:
+A GitHub template fork starts with an independent root commit and shares no Git history with `DecapodLabs/memoria`. Because all user data lives exclusively under `note-data/`, Memoria updates a template fork without Git submodules or history merges by composing a single pending commit whose tree combines upstream files outside `note-data/` (including `src/`, `tests/`, `.github/`, `AGENTS.md`, and `.decapod/managed/*`) with the user's existing `note-data/` tree preserved byte-for-byte.
+
+Users do not need slash commands or custom scripts: simply tell any agent opened in your Memoria repository to *"update Memoria"* or *"fetch the latest Memoria updates"*. The agent reads `.decapod/OVERRIDE.md` (`core/DECAPOD`) and `memoria discover` (`upgrade.steps`) and runs the local upgrade flow below automatically:
 
 1. **Local CLI (recommended — works offline after fetch and updates `.github/workflows/*` with normal Git credentials):**
    ```bash
@@ -160,7 +162,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `823b1bba0b89e68daeb98effbb7112a6f1bc487da9ae8621d1213d1e2e1fcef0`
+- Repository signal fingerprint: `d22b8698a115eed3f6d25274060f43b9fa04233a66486f86422c6040207feeaf`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (5 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

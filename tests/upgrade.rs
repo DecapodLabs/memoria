@@ -370,7 +370,7 @@ fn upgrade_rejects_submodules_bad_inputs_and_tampered_candidates() {
     );
     assert!(verify_err["error"].as_str().unwrap().contains("upgrade tree"));
 
-    // Discover advertises upgrade and verify-upgrade.
+    // Discover advertises upgrade, verify-upgrade, and the submodule-free upstream recipe.
     let schema = cli(&fork.0, &["discover"], &Value::Null, true);
     let cmds: Vec<&str> = schema["commands"]
         .as_array()
@@ -380,4 +380,11 @@ fn upgrade_rejects_submodules_bad_inputs_and_tampered_candidates() {
         .collect();
     assert!(cmds.contains(&"upgrade BASE UPSTREAM BRANCH"));
     assert!(cmds.contains(&"verify-upgrade BASE UPSTREAM CANDIDATE"));
+    assert_eq!(
+        schema["upgrade"]["upstream"],
+        "https://github.com/DecapodLabs/memoria.git"
+    );
+    assert_eq!(schema["upgrade"]["submodules"], false);
+    assert_eq!(schema["upgrade"]["preserves"], "note-data/");
+    assert_eq!(schema["upgrade"]["steps"].as_array().unwrap().len(), 4);
 }
