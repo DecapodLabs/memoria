@@ -86,7 +86,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 - Who owns the decision to continue, roll back, or stop:
 
 ### Mitigate and Recover
-`memoria snapshot REV NAME` creates a local tag. Preserve the commit and returned note tree ID independently. In a fresh clone, `memoria recover REV TREE` checks that tree and loads the graph without restoring Decapod runtime state or derived archival/index artifacts under `<git-common-dir>/memoria/`. Missing, stale, incompatible, or corrupt derived search indexes (including `rank.bin`) fall back transparently to canonical Git with identical results. Offline ranked retrieval (`memoria rank`), contextual resurfacing (`memoria resurface-context`), and evidence queries (`memoria evidence`) operate purely against pinned Git revisions without external vector databases or ambient network calls; remote BYOK modes refuse execution without explicit `remote_consent=true` and fall back offline. Production-path 50,000-record offline retrieval and disconnected local-model (`qwen3-coder:30b`) benchmarks are published in `docs/benchmarks/issue-99-report.md` and `tests/offline_recall_bench.rs` (with 1M/5M scales explicitly labeled blocked on #92 sharded/sealed storage).
+`memoria snapshot REV NAME` creates a local tag. Preserve the commit and returned note tree ID independently. In a fresh clone, `memoria recover REV TREE` checks that tree and loads the graph without restoring Decapod runtime state or derived archival/index artifacts under `<git-common-dir>/memoria/`. Missing, stale, incompatible, or corrupt derived search indexes (including `rank.bin`) fall back transparently to canonical Git with identical results. Offline ranked retrieval (`memoria rank`), contextual resurfacing (`memoria resurface-context`), and evidence queries (`memoria evidence`) operate purely against pinned Git revisions without external vector databases or ambient network calls; remote BYOK modes refuse execution without explicit `remote_consent=true` and fall back offline. Production-path 50,000-record offline retrieval and disconnected local-model (`qwen3-coder:30b`) benchmarks are published in `docs/benchmarks/issue-99-report.md` and `tests/offline_recall_bench.rs`; unified 50M-capable scaling curves (50K → 500K → 1M → 5M → 50M records, 503 MB peak RSS, 0.71 ms exact-ID hit p95, 2.28 ms rare word+label p95, 33.6 µs 2-hop backlink traversal) are published in `docs/benchmarks/scale-50m-architecture-and-curves.md` and `tests/scale_qualification_50m.rs`.
 - Safe mitigation:
 - Rollback or forward-fix trigger:
 - Data repair/replay procedure:
@@ -159,8 +159,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (17 files)
+- Repository signal fingerprint: `c02267f32bb3d1ef80ccda2424c8a5cc737b04073afe80724862bb674f453372`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (15 files), `tests/` (18 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
