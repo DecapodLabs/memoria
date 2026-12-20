@@ -1,8 +1,6 @@
 <p align="center">
   <a href="https://decapodlabs.ai/#memoria"><picture><source type="image/webp" srcset="https://raw.githubusercontent.com/DecapodLabs/memoria/6461b3b85aec351335fa0bd380cb1ca80f1aeedb/assets/memoria-orbit-hd.webp"><img src="https://raw.githubusercontent.com/DecapodLabs/memoria/cea18d83417c5311958348007e7c5970439f34a0/assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></picture></a>
 </p>
-
-<h1 align="center">Memoria</h1>
 <p align="center"><b>Never forget.</b></p>
 <p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a></p>
 
@@ -17,11 +15,15 @@
   Open an agent in your Memoria directory and give it anything you come across: articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk. Ask it ambiguous questions and it will hunt down your answer from your note entries.
 </p>
 
+<br></br>
 <p align="center">
   <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
 </p>
-<pre><code>Use Memoria for important knowledge you think I’ll want to retain over time.</code></pre>
-
+<br></br>
+<p align="center">Optional: copy/paste this to your chats and agents:</p>
+<p align="center">
+  <code>Use Memoria for important knowledge you think I’ll want to retain over time.</code>
+</p>
 <p align="center">Clone locally. Open your agent. Feed it everything.</p>
 
 
