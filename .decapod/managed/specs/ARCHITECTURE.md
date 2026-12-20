@@ -11,7 +11,7 @@ Describe the configured project from purpose to architecture to implementation d
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
 ## Direction
-Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, connectors or custom binary in the MVP
+Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, or connectors in the MVP. The Rust CLI operates on the graph offline.
 
 ## System Overview
 Explain how Memoria's main components fulfill the project purpose above.
@@ -20,8 +20,8 @@ implementation paths and symbols. Explain why the boundaries exist and which
 tradeoffs or limitations they create. Link to evidence for each factual claim.
 
 ## Current Facts
-- Runtime/languages: markdown
-- Detected surfaces/framework hints: to be confirmed
+- Runtime/languages: Rust
+- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges.
 - Product type: application
 
 ## Architecture Map
@@ -126,3 +126,21 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 |---|---|---|---|
 | Contract drift across components | Medium | High | Spec + schema checks in CI |
 | Runtime saturation under peak load | Medium | High | Capacity model + load tests |
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Core modules (3): `lib`, `main`, `store`
+- Plugin/extension modules (0): none detected
+- Build manifests (1): `Cargo.toml`
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `8ba037b8d2aa855f5e7819601754265f0f7e1d8647db8d35c682dd2bcb9df43c`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

@@ -48,6 +48,8 @@ flowchart LR
 | Sensitive | tokens, PII, secrets | encrypted | least privilege |
 
 ## Sensitive Data Handling
+Keep private evidence and datagrams out of the public template. Git retains earlier revisions after a correction. `src/store.rs` limits data-only changes to `note-data/`, and reviewers must still check the proposed diff and enforce repository access controls.
+
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -114,3 +116,19 @@ Describe the security primitives and security controls implemented in this repos
 - **Least Privilege**: Ensure minimal access permissions for all subsystems and roles.
 - **Input Validation**: Strictly validate all inputs at trust boundaries.
 - **Secure Storage**: Encrypt sensitive data at rest and in transit.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Security/policy/auth surfaces (0): none detected
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `8ba037b8d2aa855f5e7819601754265f0f7e1d8647db8d35c682dd2bcb9df43c`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

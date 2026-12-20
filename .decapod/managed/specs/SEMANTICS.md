@@ -18,7 +18,8 @@ the agent's task lifecycle for the product's state model.
 ## Invariants
 | Invariant | Scope | Implementation Source | Proof or Gap |
 |---|---|---|---|
-| Identify a project-specific invariant | | | |
+| Schema 2 has a 16-byte little-endian header and 1–240 UTF-8 payload bytes | `note-data/<id>` | `src/lib.rs` stores a u32 descriptor, u16 presence mask, u32 source and time IDs, u8 version and u8 length | `tests/datagram.rs` |
+| The mask distinguishes unknown values from zero across 14 dimensions | Node metadata | `src/lib.rs` reserves mask bits 14–15 and rejects nonzero absent fields | `tests/metadata.rs` |
 
 ## Event Sourcing Schema
 Only applicable if the repository actually implements event sourcing. Otherwise
@@ -43,9 +44,9 @@ record that it is not applicable; this example is not a replay guarantee.
 - Mapping to retry/degrade behavior:
 
 ## Domain Rules
-- Business rule 1:
-- Business rule 2:
-- Business rule 3:
+- Preserve scope, units, dates and negation. Split compound claims into linked datagrams and retain authorized evidence separately (#44).
+- In the u32 descriptor, bits 0–15 hold weights, 16–29 classify the node and 30–31 track maintenance. P0 is immediate, P1 normal and P2 deferred (#45).
+- Resolve names and aliases to stable numeric label IDs. Pin the Git revision when reproducing a lookup (#38).
 
 ## Idempotency Contracts
 | Operation | Idempotency Key | Duplicate Behavior |
@@ -67,7 +68,7 @@ record that it is not applicable; this example is not a replay guarantee.
 ## Determinism and Replay Boundary
 - Inputs included in a replay:
 - Inputs deliberately excluded (wall clock, randomness, external state):
-- Ordering and conflict resolution:
+- Ordering and conflict resolution in `src/lib.rs` use three-way comparison per optional field. Identical or disjoint edits merge. Divergent changes to the same field return a conflict, including clear versus set.
 - Snapshot/checkpoint policy:
 - Proof that replay is equivalent to the original outcome:
 
@@ -79,4 +80,20 @@ record that it is not applicable; this example is not a replay guarantee.
 - Rollback behavior if migration or replay fails:
 
 ## Language Note
-- Primary language inferred: markdown
+- Primary language inferred: Rust
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- State/schema/migration modules (0): none detected
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `8ba037b8d2aa855f5e7819601754265f0f7e1d8647db8d35c682dd2bcb9df43c`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

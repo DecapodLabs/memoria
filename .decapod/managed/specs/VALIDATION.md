@@ -14,7 +14,7 @@ Use the seeded context below as a starting point to verify against repository so
 > Validation is a release gate, not documentation theater.
 
 ## Validation Harness
-Define the test and verification harness used by this project.
+`cargo test --locked` exercises datagram boundaries (`tests/datagram.rs`), metadata combinations (`tests/metadata.rs`), historical retrieval (`tests/history.rs`) and the capture-to-clone workflow (`tests/journey.rs`). Data-only changes require `memoria verify BASE CANDIDATE` and applicable Decapod and merge checks.
 Key features:
 - **Automated Tests**: Unit and integration test suites.
 - **Linting & Formatting**: Static analysis tools and checkers.
@@ -100,7 +100,7 @@ flowchart LR
 ## Proof Surfaces
 - `decapod validate`
 - Required test commands:
-- Add repository-specific test command(s) here.
+- `.github/workflows/memoria.yml` runs `cargo test --locked` on the exact pull request head and on pushes to main. The Rust check covers schema and metadata, frozen retrieval queries, concurrent writes and offline recovery. Decapod validation remains a separate promotion gate.
 - Required integration/e2e commands:
 
 ## Promotion Gates
@@ -144,3 +144,20 @@ flowchart LR
 - [ ] Integration tests cover key user flows.
 - [ ] Failure-path tests cover retries/timeouts.
 - [ ] Docs/diagram/changelog updates included.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- CI workflows (2): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria.yml`
+- Integration test targets (4): `tests/datagram.rs`, `tests/history.rs`, `tests/journey.rs`, `tests/metadata.rs`
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `8ba037b8d2aa855f5e7819601754265f0f7e1d8647db8d35c682dd2bcb9df43c`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

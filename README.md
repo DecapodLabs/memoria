@@ -1,27 +1,29 @@
-# Memoria
+<p align="center">
+  <img src="assets/memoria.gif" alt="Memoria's rotating datagram ribbon" width="440">
+</p>
 
-[![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626)](https://github.com/DecapodLabs/decapod)
+<h1 align="center">Memoria</h1>
 
-*memoria... memoria... memoria... (come as you are)*
+<p align="center"><strong>Your knowledge database. Operated by your agents.</strong></p>
 
-A Git-native, agent-curated second brain, governed by [Decapod](https://github.com/DecapodLabs/decapod).
+<p align="center">
+  An open-source, Git-native knowledge graph that persists across agents, models and devices.
+  Built in Rust. Owned by you.
+</p>
 
-Open tabs, bookmarks, unread emails, saved posts, Slack messages, notes. We keep collecting information we intend to revisit, only to lose it in the collection itself.
+<p align="center">
+  Open an agent in your Memoria directory and give it anything you come across — articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk.
+</p>
 
-Memoria is an open-source repository template for your own private knowledge base. Bring your existing agent and feed it the things you come across. Let it catalogue, connect, index and retrieve them when they matter.
+<p align="center">
+  <a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a>
+</p>
 
-## The idea
+<p align="center">
+  <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
+</p>
 
-- Your knowledge lives in a repository you own, with versioned history and periodic snapshots.
-- Your agent handles capture, cataloguing and retrieval, with source provenance and temporal search.
-- Information moves between active and dormant attention without being forgotten merely because it is old.
-- Decapod governs the work across agents and sessions; Memoria owns the personal knowledge experience.
-- Search indexes are rebuildable. No mandatory hosted service, model provider or subscription.
+<p align="center">Open your agent. Feed it everything.</p>
 
-The intended workflow is simple: use the public template to create your own private repository, initialize Decapod, and start talking to your preferred agent.
+<p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
 
-**The agent is replaceable. Your memory persists.**
-
-## Status
-
-Early development. The architecture and implementation plan are tracked in [the founding epic](https://github.com/DecapodLabs/memoria/issues/1) and [engineering issues](https://github.com/DecapodLabs/memoria/issues). The workflow described above is the intended design, not a claim of shipped functionality.

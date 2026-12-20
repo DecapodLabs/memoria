@@ -19,7 +19,7 @@ Use the seeded context below as a starting point to verify against repository so
 - [ ] Capacity guardrails documented.
 
 ## Deployment Model
-Describe the operational runtime model, scheduling, and system deployment architecture.
+Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root.
 
 ## Service Level Objectives
 | SLI | SLO Target | Measurement Window | Owner |
@@ -74,6 +74,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 - Who owns the decision to continue, roll back, or stop:
 
 ### Mitigate and Recover
+`memoria snapshot REV NAME` creates a local tag. Preserve the commit and returned note tree ID independently. In a fresh clone, `memoria recover REV TREE` checks that tree and loads the graph without restoring Decapod runtime state.
 - Safe mitigation:
 - Rollback or forward-fix trigger:
 - Data repair/replay procedure:
@@ -134,3 +135,19 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 - [ ] Auth/authz tests pass.
 - [ ] Dependency vulnerability scan reviewed.
 - [ ] No unresolved critical/high security findings.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Operational/deployment/workflow surfaces (2): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria.yml`
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `8ba037b8d2aa855f5e7819601754265f0f7e1d8647db8d35c682dd2bcb9df43c`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

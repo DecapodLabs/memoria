@@ -41,7 +41,7 @@ Generated interface specs should include:
 - API / RPC entrypoints:
 - CLI surfaces:
 - Event/webhook consumers:
-- Repository-detected surfaces: not detected yet
+- Repository-detected surfaces: Rust CLI (`src/main.rs`)
 
 ## Data Ownership
 - Source-of-truth tables/collections:
@@ -79,10 +79,13 @@ export enum ApiErrorCode {
 ## CLI and Machine-Readable Contract
 | Surface | Invocation/Shape | Reads | Writes | Output Stability | Proof |
 |---|---|---|---|---|---|
-| Human CLI | | | | | |
-| JSON/automation | | | | | |
+| Human CLI | `memoria lookup REV LABEL HOPS` | Git revision, label and 0–3 hops | None | JSON | `tests/journey.rs` |
+| JSON/automation | `memoria capture` | JSON on stdin and expected base | Pending branch | JSON with commit and branch | `tests/journey.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
+
+### Local pilot
+Run `cargo test --locked --test journey` with Rust and Git. The test captures linked notes in a temporary repository, clones the pending branch and checks historical lookup offline. For private data, validate the pending branch with `memoria verify BASE CANDIDATE` before review. Capture leaves HEAD and the working tree unchanged.
 
 ## Compatibility Matrix
 | Contract | Current Version | Consumers | Additive Changes | Breaking Changes | Migration Trigger |
@@ -105,3 +108,20 @@ export enum ApiErrorCode {
 - [ ] Consumers can distinguish validation, authorization, conflict,
   dependency, and internal failures.
 - [ ] Backward compatibility or migration instructions are published.
+
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- CLI/RPC/protocol surfaces (2): `src/lib.rs`, `src/main.rs`
+- Manifest authority path: `.decapod/managed/.manifest.json`
+<!-- decapod:codebase-contract:end -->
+
+<!-- decapod:codebase-attestation:start -->
+
+## Codebase Attestation
+
+- Repository signal fingerprint: `8ba037b8d2aa855f5e7819601754265f0f7e1d8647db8d35c682dd2bcb9df43c`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Refreshed from the current codebase by `decapod rpc --op specs.refresh`
+<!-- decapod:codebase-attestation:end -->

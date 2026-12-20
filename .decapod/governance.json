@@ -1,4 +1,497 @@
 {
   "schema_version": "1.0.0",
-  "baseline": {}
+  "baseline": {
+    "accepted_commit": "152cf3ee77031c23a13d91577957538390a7def9"
+  },
+  "change": {
+    "id": "change_01MA8N7363SS7R5VJS3ZGRFFMT",
+    "base_commit": "152cf3ee77031c23a13d91577957538390a7def9",
+    "target_base": "origin/main"
+  },
+  "claims": {
+    "restore": {
+      "statement": "README and mascot match PR #46 byte-for-byte. Integrated Rust history and all managed specs are retained.",
+      "falsifier": "Any blob mismatch or missing ancestor",
+      "status": "open"
+    }
+  },
+  "checkpoints": [
+    {
+      "id": "minimal-readme",
+      "summary": "Restore PR 46 minimal README and original installation link with a documentation index pointing to managed specs",
+      "input_digest": "sha256:03871ab8945eceac468fc8d86839a376813621c8d220b08520e30423b24d2cf1"
+    },
+    {
+      "id": "private-verify",
+      "summary": "Verify pending data commits against a pinned parent and preserve evidence, node identity and data-only boundaries",
+      "input_digest": "sha256:ffc8fd6cc1751d9c09fce0dc05d7d7bce5bb63be43c10e19ebbf5ec2d2a917e7"
+    },
+    {
+      "id": "attention-recovery",
+      "summary": "Exercise attention, aliases, immutable snapshot creation, historical recall and disconnected recovery",
+      "input_digest": "sha256:e95108978a76e635673c0b0cea82b9ea6c3e63e4f79528a62cbeb5ea81b29ee2"
+    },
+    {
+      "id": "pr47-spec-baseline",
+      "summary": "Restore all main specification sections and record Rust implementation facts in place. Preserve reviewed configuration and refresh only required projections.",
+      "input_digest": "sha256:13b332928fe5e822f523d448432ea57125580714255d6e99e60d67fc8cce67fb"
+    },
+    {
+      "id": "pr47-integrate",
+      "summary": "Integrate concurrent PR 47 restoration ffb1f29 without duplicating the original sections or modifying Rust and proof policy.",
+      "input_digest": "sha256:3e573535d7167c0711b85f6981a566172a1145780befcf94fe0b389418f3ce39"
+    },
+    {
+      "id": "pr46-contracts",
+      "summary": "Fill existing domain rules and deployment guidance from issues 4, 36, 38, 44 and 45 with applicable PR 46 details.",
+      "input_digest": "sha256:0d9835fb54deccc9d9ce23d7c69d73d189a46713007f6969ea5a8361da57a40c"
+    },
+    {
+      "id": "memoria-rust-ci",
+      "summary": "Run the Rust schema, retrieval and Git journey fixtures on the exact PR head and main. Retain the existing Decapod workflow and all publication checks.",
+      "input_digest": "sha256:80457009bc7aef85692b0f737748d62c238cf901fd1f774a2943a419d85aa87f"
+    }
+  ],
+  "intents": {
+    "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT": {
+      "acceptance_criteria": [],
+      "assumptions": [],
+      "boundaries": [
+        "Current claimed task and isolated work branch"
+      ],
+      "constraints": [
+        "root"
+      ],
+      "created_sequence": 1,
+      "id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+      "instruction_origin": {
+        "source_ref": "caller:unverified"
+      },
+      "out_of_scope": [],
+      "proof_requirements": [],
+      "raw_intent": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
+      "refined_intent": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
+      "status": "refined",
+      "updated_sequence": 3
+    }
+  },
+  "sections": {
+    "plan": {
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
+      "intent": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
+      "phases": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
+      "reflection": {
+        "custody_digest": "sha256:98acc98305bb322246cb1b74796ecf23f047be49dab371561e40b67803c55905",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:139ac27b884b3bcb4242e4c4962f44d1340f2d1c6da1c51546030f30bbbcd951",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:7b8bd1d08c76efe89a089aaf7989707214ed6fa6adbe17ca34d240a844dd4715",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:390cb6b46c2149c50bc907e04ec5ef898263e48fcdb37cbfcd42b99392e527f3"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "release-v1",
+            "touched_paths": [
+              ".decapod/config.toml",
+              ".decapod/managed/specs/operations.md",
+              "assets/memoria.gif",
+              "readme.md"
+            ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:e124972d2bf5b7d155fac407800f9abb6d02eba8791b8d8d2322ea368422cefb",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:7b8bd1d08c76efe89a089aaf7989707214ed6fa6adbe17ca34d240a844dd4715",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:3c9439bb89c6d4a82f0b3abd01e64b3d567dfe1411dfff101584a886343af319"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "data-qualification",
+            "touched_paths": [
+              ".decapod/managed/specs/interfaces.md",
+              ".decapod/managed/specs/validation.md",
+              "src/main.rs",
+              "src/store.rs",
+              "tests/journey.rs"
+            ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:9bb7e04e433b3bac0671142f96d0cada17dc001e7e5275d14414eeada21ba760",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:7b8bd1d08c76efe89a089aaf7989707214ed6fa6adbe17ca34d240a844dd4715",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 0,
+              "round": 3,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:8bdd67671dd9250d38a79ecc03997469c27da11d11e8608ec96862dd38dfcbcd"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "complete-mvp",
+            "touched_paths": [
+              ".decapod/managed/specs/interfaces.md",
+              ".decapod/managed/specs/semantics.md",
+              ".decapod/managed/specs/validation.md",
+              "src/main.rs",
+              "src/store.rs",
+              "tests/journey.rs"
+            ]
+          }
+        ],
+        "task_id": "docs_01ma8n36n0jedbq8"
+      },
+      "schema_version": "1.1.0",
+      "state": "APPROVED",
+      "stop_conditions": [],
+      "title": "Release qualification for Memoria #35: restore minimal README at PR #46, qualify private template and resolve supported proof transitions",
+      "todo_ids": [
+        "docs_01ma8n36n0jedbq8"
+      ],
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797734515Z"
+    },
+    "trajectory": {
+      "active_boundaries": [
+        "Current claimed task and isolated work branch",
+        "PR 47 preserves Rust, tests, README, mascot and history. Retain accepted specification sections and restrict proof migration to equivalent Rust verification.",
+        "Run the complete locked Rust suite as a PR check. No replacement for full Decapod release validation."
+      ],
+      "artifact_hash": "sha256:8135d44ca79742f42a1baff62926304e077757a2f6d47ada51636f5280a46b3e",
+      "blockers": [
+        "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
+        "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled.",
+        "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed."
+      ],
+      "checks": [
+        {
+          "name": "Existing Decapod workflow and accepted proof configuration preserved",
+          "status": "passed"
+        },
+        {
+          "name": "Remote PR 47 added baseline plus duplicate sections. Integrated history and retained one copy of each section",
+          "status": "passed"
+        },
+        {
+          "name": "baseline section order and unchanged release sources",
+          "status": "passed"
+        },
+        {
+          "name": "main section preservation and PR 46 README and mascot equality",
+          "status": "passed"
+        },
+        {
+          "name": "original-blobs",
+          "status": "passed"
+        },
+        {
+          "name": "private-recovery",
+          "status": "passed"
+        },
+        {
+          "name": "private-release",
+          "status": "partial"
+        },
+        {
+          "name": "rust-journeys",
+          "status": "passed"
+        },
+        {
+          "name": "template-isolation",
+          "status": "passed"
+        },
+        {
+          "name": "verification",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "intent",
+      "custody": {
+        "events": [
+          {
+            "event_id": "event:2",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "created",
+            "sequence": 2
+          },
+          {
+            "event_id": "event:3",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "refined",
+            "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:9",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 9
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:10",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 10
+          }
+        ],
+        "knowledge_candidates": [],
+        "next_sequence": 10,
+        "schema_version": "1.1.0",
+        "trajectories": {
+          "branch_01MA8N738WZHMH5TH9SDHJ4VX6": {
+            "evidence_only": true,
+            "id": "branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "README.md",
+                  "docs/README.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  "git diff --cached --exit-code against 20e0072b2d49fb1d8041dad3bad9a9f087e6080d matched README and GIF. Documentation link resolves via docs/README.md into living specifications."
+                ],
+                "proof_refs": [
+                  "original-blobs"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "memoria verify HEAD^ HEAD and offline Rust integration tests on clean source export",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/journey.rs",
+                  "Two independent private GitHub template repositories generated from 152cf3e. Distinct root commits, no forks. Each recovered its own synthetic label, 256-byte record, edge and source from a fresh private clone and a verified bundle. Specs unchanged. Both passed Rust commit verification. Eleven tests passed including negative controls for stale base, edited evidence, invalid graph, and mixed files."
+                ],
+                "proof_refs": [
+                  "verification",
+                  "template-isolation",
+                  "private-release"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "Rust offline tests in isolated export, two synthetic private pending captures and remote checkpoint clones, verify, snapshot, recover, resurface, historical lookup",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/journey.rs",
+                  "13 Rust integration tests passed. Ten frozen 20-record queries matched expectations. Both private GitHub repositories returned exact snapshot trees, 2 nodes, due-time boundary and prior active state after disconnection. All data-only changes kept the .decapod tree intact. No remote default updates. Runtime backup and protected merge qualification still outstanding."
+                ],
+                "proof_refs": [
+                  "rust-journeys",
+                  "private-recovery"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:7",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "baseline section order and unchanged release sources"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit ffb1f29",
+                "custody_event_id": "event:8",
+                "observations": [],
+                "proof_refs": [
+                  "Remote PR 47 added baseline plus duplicate sections. Integrated history and retained one copy of each section"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "Compare PR 46 documentation against issues 4, 36, 38, 44, 45 and Rust codec",
+                "custody_event_id": "event:9",
+                "observations": [
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/OPERATIONS.md"
+                ],
+                "proof_refs": [
+                  "main section preservation and PR 46 README and mascot equality"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 9,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:10",
+                "observations": [
+                  ".github/workflows/memoria.yml",
+                  ".decapod/managed/specs/VALIDATION.md"
+                ],
+                "proof_refs": [
+                  "Existing Decapod workflow and accepted proof configuration preserved"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
+      },
+      "declared_commands": [
+        "Compare PR 46 documentation against issues 4, 36, 38, 44, 45 and Rust codec",
+        "Rust offline tests in isolated export, two synthetic private pending captures and remote checkpoint clones, verify, snapshot, recover, resurface, historical lookup",
+        "decapod rpc --op specs.refresh",
+        "git merge --no-commit ffb1f29",
+        "memoria verify HEAD^ HEAD and offline Rust integration tests on clean source export"
+      ],
+      "destination": "pull request",
+      "evidence": [
+        "13 Rust integration tests passed. Ten frozen 20-record queries matched expectations. Both private GitHub repositories returned exact snapshot trees, 2 nodes, due-time boundary and prior active state after disconnection. All data-only changes kept the .decapod tree intact. No remote default updates. Runtime backup and protected merge qualification still outstanding.",
+        "Two independent private GitHub template repositories generated from 152cf3e. Distinct root commits, no forks. Each recovered its own synthetic label, 256-byte record, edge and source from a fresh private clone and a verified bundle. Specs unchanged. Both passed Rust commit verification. Eleven tests passed including negative controls for stale base, edited evidence, invalid graph, and mixed files.",
+        "git diff --cached --exit-code against 20e0072b2d49fb1d8041dad3bad9a9f087e6080d matched README and GIF. Documentation link resolves via docs/README.md into living specifications."
+      ],
+      "inspected_files": [
+        ".decapod/config.toml"
+      ],
+      "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+      "modified_files": [
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        ".github/workflows/memoria.yml",
+        "README.md",
+        "docs/README.md",
+        "src/main.rs",
+        "src/store.rs",
+        "tests/journey.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
+      ],
+      "repo_scope": [
+        "root"
+      ],
+      "run_id": "branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+      "schema_version": "1.1.0",
+      "shortcut_risk_signals": [],
+      "task_id": "docs_01ma8n36n0jedbq8",
+      "tool_calls": [],
+      "unresolved_assumptions": []
+    }
+  }
 }
