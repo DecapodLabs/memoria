@@ -96,6 +96,7 @@ fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
 fn run() -> Result<Value, String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [op] if op == "update" => memoria::upgrade::update(),
         [op] if op == "discover" => Ok(discover()),
         [op, rev] if op == "status" => status(rev),
         [op] if op == "capture" => capture(input()?),
