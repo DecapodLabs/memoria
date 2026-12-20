@@ -3,6 +3,12 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Public README navigation
+
+The Orbit wordmark in README.md links to https://decapodlabs.ai/#memoria. GitHub renders the repository asset `assets/memoria-orbit.gif` as a single linked image. The website handles the moving target inside the ribbon and links back to the public Memoria repository.
+
+The link has a fixed destination. It carries no private repository name, note identifiers or query content. Installation remains a separate action through the Install Memoria link. Reading the README and using Memoria locally require no request to decapodlabs.ai.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -137,7 +143,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `caea73dc4c4c9ea3dca49155a023c4b13e2c90c404950e251d9a9c61d037b5e1`
+- Repository signal fingerprint: `3c706ebc3a51245271e5824c07b2732f0b47b462b77a6431184417dc64856100`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (12 files), `tests/` (13 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
