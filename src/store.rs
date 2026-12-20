@@ -115,8 +115,28 @@ pub(crate) fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
-    let sent = child.stdin.take().unwrap().write_all(input);
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let mut stdin = child.stdin.take().unwrap();
+    let (sent, out) = if input.len() <= 32 * 1024 {
+        let s = stdin.write_all(input);
+        drop(stdin);
+        let o = child.wait_with_output().map_err(|e| e.to_string());
+        (s, o)
+    } else {
+        std::thread::scope(|scope| {
+            let writer = scope.spawn(move || {
+                let res = stdin.write_all(input);
+                drop(stdin);
+                res
+            });
+            let out = child.wait_with_output().map_err(|e| e.to_string());
+            let sent = writer
+                .join()
+                .map_err(|_| std::io::Error::other("git stdin writer thread panicked"))
+                .and_then(|r| r);
+            (sent, out)
+        })
+    };
+    let out = out?;
     if !out.status.success() || sent.is_err() {
         return Err(format!("git {} failed", args[0]));
     }
