@@ -17,8 +17,6 @@
 
 <p align="center">
   <a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a>
-  <br>
-  <a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a>
 </p>
 
 <p align="center">
@@ -27,4 +25,7 @@
 
 <p align="center">Open your agent. Feed it everything.</p>
 
-<p align="center"><sub>Pre-release: installation is not yet enabled.</sub></p>
+<p align="center"><sub>Select <strong>SHA-256</strong> when creating your private repository.</sub></p>
+
+<p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
+
