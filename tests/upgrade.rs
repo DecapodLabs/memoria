@@ -307,6 +307,7 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
     write_file(&upstream.0, ".decapod/managed/specs/INTENT.md", "v2 intent");
     git(&upstream.0, &["add", "."]);
     git(&upstream.0, &["commit", "-qm", "up v2"]);
+    let upstream_v2 = git(&upstream.0, &["rev-parse", "HEAD"]);
 
     // On Device A: create (1) pending offline note on refs/heads/memoria/* AND
     // (2) pending upgrade on refs/heads/memoria-upgrade/v2.
@@ -373,10 +374,10 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
     );
     assert_eq!(git(&dev_a, &["remote", "get-url", "origin"]), orig_url);
 
-    // Old upgrade commit is now stale against the new HEAD -> verify-upgrade rejects stale base!
+    // Old upgrade commit is now stale against the new HEAD -> upgrade rejects stale base!
     cli(
         &dev_a,
-        &["upgrade", &a_head, "FETCH_HEAD", "v2-stale"],
+        &["upgrade", &a_head, &upstream_v2, "v2-stale"],
         &Value::Null,
         false,
     );
@@ -384,10 +385,11 @@ fn two_device_upgrade_sync_and_archival_coexist_in_both_orders() {
     // Fresh upgrade on new HEAD preserves all 3 notes + memoria.json and updates AGENTS.md to v2.
     let up_fresh = cli(
         &dev_a,
-        &["upgrade", "HEAD", "FETCH_HEAD", "v2-fresh"],
+        &["upgrade", "HEAD", &upstream_v2, "v2-fresh"],
         &Value::Null,
         true,
     );
+    assert_eq!(up_fresh["status"], "pending");
     assert_eq!(up_fresh["nodes"], 3);
     git(&dev_a, &["merge", "--ff-only", "refs/heads/memoria-upgrade/v2-fresh"]);
     git(&dev_a, &["push", "-q", "origin", "main"]);
