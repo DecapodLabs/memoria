@@ -516,6 +516,328 @@ fn committer_ident() -> Result<String> {
 
 /// Write immutable objects first via `git fast-import` (O(delta), 2 git calls on fast path).
 /// Verify the base and create a new pending ref in one transaction.
+struct DictRefs<'a> {
+    sources: &'a Dict,
+    times: &'a Dict,
+}
+impl References for DictRefs<'_> {
+    fn source(&self, id: u32) -> bool {
+        self.sources.contains_key(&id)
+    }
+    fn time(&self, id: u32) -> bool {
+        self.times.contains_key(&id)
+    }
+}
+
+/// Scan a JSON object starting at `start` (`raw[start] == b'{'`).
+/// Returns `(end_exclusive, max_u32_top_level_key)`.
+fn scan_json_object_max_key(raw: &[u8], start: usize) -> Option<(usize, u32)> {
+    if raw.get(start) != Some(&b'{') {
+        return None;
+    }
+    let mut i = start;
+    let mut depth = 0usize;
+    let mut in_str = false;
+    let mut esc = false;
+    let mut expect_key = false;
+    let mut max_key = 0u32;
+    let mut cur_str_start = 0usize;
+    while i < raw.len() {
+        let b = raw[i];
+        if in_str {
+            if esc {
+                esc = false;
+            } else if b == b'\\' {
+                esc = true;
+            } else if b == b'"' {
+                in_str = false;
+                if depth == 1 && expect_key {
+                    let mut val = 0u32;
+                    let mut ok = i > cur_str_start;
+                    for &d in &raw[cur_str_start..i] {
+                        if d.is_ascii_digit() {
+                            val = val.saturating_mul(10).saturating_add((d - b'0') as u32);
+                        } else {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if ok && val > max_key {
+                        max_key = val;
+                    }
+                    expect_key = false;
+                }
+            }
+        } else {
+            match b {
+                b'"' => {
+                    in_str = true;
+                    cur_str_start = i + 1;
+                }
+                b'{' => {
+                    depth += 1;
+                    if depth == 1 {
+                        expect_key = true;
+                    }
+                }
+                b'}' => {
+                    depth = depth.checked_sub(1)?;
+                    if depth == 0 {
+                        return Some((i + 1, max_key));
+                    }
+                }
+                b',' if depth == 1 => {
+                    expect_key = true;
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Fast-path append splice for `note-data/graph` JSON (any top-level key order).
+/// Avoids 52k-node DOM deserialization and re-serialization while enforcing every v2 invariant.
+/// Returns `None` to fall back to full `serde_json` `Graph` round-trip when not a pure append.
+fn try_fast_append_graph(
+    raw: &[u8],
+    request: &Capture,
+) -> Option<Result<(Vec<u8>, Vec<(u32, Vec<u8>)>)>> {
+    if raw.len() < 2
+        || raw[0] != b'{'
+        || request.version != VERSION
+        || request.nodes.is_empty()
+        || !request.attention.is_empty()
+        || !request.rename_labels.is_empty()
+    {
+        return None;
+    }
+    let mut prev_req_id = 0u32;
+    for n in &request.nodes {
+        if n.replaces || n.id == 0 || n.id <= prev_req_id || !n.context.edges.is_empty() {
+            return None;
+        }
+        prev_req_id = n.id;
+    }
+
+    // Locate all top-level sections in a single pass regardless of key order.
+    let mut pos = 1usize;
+    let mut src_range = None;
+    let mut times_range = None;
+    let mut labels_range = None;
+    let mut postings_range = None;
+    let mut nodes_range = None;
+    let mut max_existing_id = 0u32;
+    let mut has_aliases = false;
+
+    while pos < raw.len() {
+        while pos < raw.len() && raw[pos].is_ascii_whitespace() {
+            pos += 1;
+        }
+        if raw.get(pos) == Some(&b'}') {
+            break;
+        }
+        if raw.get(pos) == Some(&b',') {
+            pos += 1;
+            while pos < raw.len() && raw[pos].is_ascii_whitespace() {
+                pos += 1;
+            }
+        }
+        if raw.get(pos) != Some(&b'"') {
+            return None;
+        }
+        let ks = pos + 1;
+        let ke = ks + raw[ks..].iter().position(|&b| b == b'"')?;
+        let key = &raw[ks..ke];
+        pos = ke + 1;
+        while pos < raw.len() && (raw[pos].is_ascii_whitespace() || raw[pos] == b':') {
+            pos += 1;
+        }
+        let (end, max_k) = scan_json_object_max_key(raw, pos)?;
+        match key {
+            b"sources" => src_range = Some((pos, end)),
+            b"times" => times_range = Some((pos, end)),
+            b"labels" => labels_range = Some((pos, end)),
+            b"postings" => postings_range = Some((pos, end)),
+            b"nodes" => {
+                nodes_range = Some((pos, end));
+                max_existing_id = max_k;
+            }
+            b"attention" => {}
+            b"aliases" => has_aliases = true,
+            _ => return None,
+        }
+        pos = end;
+    }
+
+    let (src_start, src_end) = src_range?;
+    let (times_start, times_end) = times_range?;
+    let (labels_start, labels_end) = labels_range?;
+    let (postings_start, postings_end) = postings_range?;
+    let (nodes_start, nodes_end) = nodes_range?;
+
+    if has_aliases && !request.labels.is_empty() {
+        return None;
+    }
+    if request.nodes[0].id <= max_existing_id {
+        return None;
+    }
+
+    // Parse only the tiny dictionaries (`sources`, `times`, `labels`).
+    let mut sources: Dict = serde_json::from_slice(&raw[src_start..src_end]).ok()?;
+    let mut times: Dict = serde_json::from_slice(&raw[times_start..times_end]).ok()?;
+    let mut labels: Dict = serde_json::from_slice(&raw[labels_start..labels_end]).ok()?;
+
+    if let Err(e) = extend(&mut sources, request.sources.clone()) {
+        return Some(Err(e));
+    }
+    if let Err(e) = extend(&mut times, request.times.clone()) {
+        return Some(Err(e));
+    }
+    if let Err(e) = extend(&mut labels, request.labels.clone()) {
+        return Some(Err(e));
+    }
+    if !request.labels.is_empty() {
+        let mut names = Set::new();
+        for name in labels.values() {
+            if !names.insert(normalize(name)) {
+                return Some(Err("ambiguous label".into()));
+            }
+        }
+    }
+
+    // Encode datagrams and collect posting additions.
+    let refs = DictRefs {
+        sources: &sources,
+        times: &times,
+    };
+    let mut encoded_nodes: Vec<(u32, Vec<u8>)> = Vec::with_capacity(request.nodes.len());
+    let mut postings_add: Map<u32, Vec<u32>> = Map::new();
+    for n in &request.nodes {
+        if n.context.provenance.trim().is_empty() {
+            return Some(Err("missing identity or provenance".into()));
+        }
+        let mut metadata = Metadata::default();
+        for (key, &val) in &n.metadata {
+            let field = match Field::ALL.into_iter().find(|f| f.name() == key) {
+                Some(f) => f,
+                None => return Some(Err("unknown field".into())),
+            };
+            let lv = match field.logical(val) {
+                Ok(v) => v,
+                Err(e) => return Some(Err(format!("{e:?}"))),
+            };
+            metadata.set(lv);
+        }
+        let record = Datagram {
+            metadata,
+            source: n.source,
+            time: n.time,
+            payload: n.payload.clone(),
+        };
+        let bytes = match record.encode(&refs) {
+            Ok(b) => b,
+            Err(e) => return Some(Err(format!("{e:?}"))),
+        };
+        for &lbl in &n.context.labels {
+            if !labels.contains_key(&lbl) {
+                return Some(Err("unknown label".into()));
+            }
+            postings_add.entry(lbl).or_default().push(n.id);
+        }
+        encoded_nodes.push((n.id, bytes));
+    }
+
+    // Build sorted byte-range replacements `(start, end, replacement_bytes)`.
+    let mut edits: Vec<(usize, usize, Vec<u8>)> = Vec::with_capacity(postings_add.len() + 4);
+    if !request.sources.is_empty() {
+        edits.push((src_start, src_end, serde_json::to_vec(&sources).ok()?));
+    }
+    if !request.times.is_empty() {
+        edits.push((times_start, times_end, serde_json::to_vec(&times).ok()?));
+    }
+    if !request.labels.is_empty() {
+        edits.push((labels_start, labels_end, serde_json::to_vec(&labels).ok()?));
+    }
+
+    if !postings_add.is_empty() {
+        let pbytes = &raw[postings_start..postings_end];
+        let mut i = 1usize; // skip '{'
+        let mut found = 0usize;
+        while i < pbytes.len() && pbytes[i] != b'}' {
+            if pbytes[i] == b',' {
+                i += 1;
+            }
+            if pbytes.get(i) != Some(&b'"') {
+                return None;
+            }
+            let ks = i + 1;
+            let ke = ks + pbytes[ks..].iter().position(|&b| b == b'"')?;
+            let lid: u32 = std::str::from_utf8(&pbytes[ks..ke]).ok()?.parse().ok()?;
+            if pbytes.get(ke + 1..ke + 3) != Some(b":[") {
+                return None;
+            }
+            let arr_start = ke + 3;
+            let arr_end = arr_start + pbytes[arr_start..].iter().position(|&b| b == b']')?;
+            if let Some(new_ids) = postings_add.get(&lid) {
+                let arr_slice = &pbytes[arr_start..arr_end];
+                if !arr_slice.is_empty() {
+                    let last_num_start = arr_slice
+                        .iter()
+                        .rposition(|&b| b == b',')
+                        .map(|p| p + 1)
+                        .unwrap_or(0);
+                    let last_id: u32 = std::str::from_utf8(&arr_slice[last_num_start..])
+                        .ok()?
+                        .parse()
+                        .ok()?;
+                    if new_ids[0] <= last_id {
+                        return None;
+                    }
+                }
+                let mut ins = Vec::with_capacity(new_ids.len() * 10);
+                for (idx, nid) in new_ids.iter().enumerate() {
+                    if !arr_slice.is_empty() || idx > 0 {
+                        ins.push(b',');
+                    }
+                    let _ = write!(ins, "{nid}");
+                }
+                edits.push((postings_start + arr_end, postings_start + arr_end, ins));
+                found += 1;
+            }
+            i = arr_end + 1;
+        }
+        if found != postings_add.len() {
+            return None;
+        }
+    }
+
+    let mut nodes_ins = Vec::with_capacity(request.nodes.len() * 160);
+    let mut need_comma = nodes_end - nodes_start > 2;
+    for n in &request.nodes {
+        if need_comma {
+            nodes_ins.push(b',');
+        }
+        let _ = write!(nodes_ins, "\"{}\":", n.id);
+        nodes_ins.extend_from_slice(&serde_json::to_vec(&n.context).ok()?);
+        need_comma = true;
+    }
+    edits.push((nodes_end - 1, nodes_end - 1, nodes_ins));
+    edits.sort_by_key(|(s, _, _)| *s);
+
+    let mut out = Vec::with_capacity(raw.len() + request.nodes.len() * 160 + 256);
+    let mut cursor = 0usize;
+    for (s, e, rep) in edits {
+        out.extend_from_slice(&raw[cursor..s]);
+        out.extend_from_slice(&rep);
+        cursor = e;
+    }
+    out.extend_from_slice(&raw[cursor..]);
+
+    Some(Ok((out, encoded_nodes)))
+}
+
 pub fn capture(request: Capture) -> Result<Value> {
     if !std::path::Path::new(".git").exists() {
         return Err("capture requires repository root".into());
@@ -573,11 +895,9 @@ pub fn capture(request: Capture) -> Result<Value> {
     if request.base != base {
         return Err("stale base".into());
     }
-    let mut graph = match next_item(&mut pos)? {
-        Some((_, kind, raw)) if kind == "blob" => {
-            serde_json::from_slice(&raw).map_err(|_| "invalid graph")?
-        }
-        _ => Graph::default(),
+    let raw_graph = match next_item(&mut pos)? {
+        Some((_, kind, raw)) if kind == "blob" => Some(raw),
+        _ => None,
     };
     let existing_branch = next_item(&mut pos)?.map(|(oid, _, _)| oid);
 
@@ -588,8 +908,21 @@ pub fn capture(request: Capture) -> Result<Value> {
         }
     }
 
-    let encoded_nodes = Snapshot::apply_delta_bytes(&mut graph, request)?;
-    let graph_bytes = serde_json::to_vec(&graph).map_err(|_| "graph encoding")?;
+    let (graph_bytes, encoded_nodes) = match raw_graph
+        .as_deref()
+        .and_then(|raw| try_fast_append_graph(raw, &request))
+    {
+        Some(res) => res?,
+        None => {
+            let mut graph: Graph = match raw_graph {
+                Some(raw) => serde_json::from_slice(&raw).map_err(|_| "invalid graph")?,
+                None => Graph::default(),
+            };
+            let encoded = Snapshot::apply_delta_bytes(&mut graph, request)?;
+            let bytes = serde_json::to_vec(&graph).map_err(|_| "graph encoding")?;
+            (bytes, encoded)
+        }
+    };
 
     // 2nd git call: `git fast-import` writes ONLY the delta blobs + updated graph onto `base`.
     let ident = committer_ident()?;
@@ -628,7 +961,18 @@ pub fn capture(request: Capture) -> Result<Value> {
     }
     stream.extend_from_slice(b"get-mark :1\ndone\n");
 
-    let fi_out = git(&["fast-import", "--quiet", "--done"], &stream)?;
+    let fi_out = git(
+        &[
+            "-c",
+            "pack.compression=1",
+            "-c",
+            "core.compression=1",
+            "fast-import",
+            "--quiet",
+            "--done",
+        ],
+        &stream,
+    )?;
     let commit = std::str::from_utf8(&fi_out)
         .map_err(|_| "invalid fast-import output")?
         .trim()
