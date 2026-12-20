@@ -1,42 +1,32 @@
-# Memoria
+<p align="center">
+  <img src="docs/memoria.svg" alt="Memoria's animated datagram ribbon" width="440">
+</p>
 
-[![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626)](https://github.com/DecapodLabs/decapod)
+<h1 align="center">Memoria</h1>
 
-**A personal knowledge database for the agentic era.**
+<p align="center"><strong>Your knowledge database. Operated by your agents.</strong></p>
 
-Memoria gives you a persistent knowledge base through the AI agents you already use. Collect information from anywhere, establish connections across sources, and retrieve it in context.
+<p align="center">
+  An open-source, Git-native knowledge graph that persists across agents, models and devices.
+  Built in Rust. Owned by you.
+</p>
 
-Your knowledge is independent of your agent, model, device and provider. It lives in a Git repository you own.
+<p align="center">
+  <a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a>
+  <br>
+  <a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a>
+</p>
 
-## Overview
+## Quickstart
 
-Memoria is an open-source temporal graph database written in Rust. Agents handle the capture, semantic compression, classification and retrieval of knowledge through a structured local interface.
+1. Create your own **private repository** from the Memoria template.
+2. Clone it and open your preferred agent in the repository.
+3. Start a conversation.
 
-- **Capture** — articles, conversations, observations, ideas, decisions and references.
-- **Connect** — discover related knowledge through labels, classifications and typed relationships.
-- **Query** — retrieve relevant knowledge with temporal context and source provenance.
-- **Evolve** — correct, extend and revisit knowledge without losing its history.
+> Remember this. Connect it to anything relevant in Memoria.
 
-No separate application, mandatory cloud service or subscription.
+> What do I already know about this?
 
-## Architecture
+Your agent handles capture, classification, relationships and retrieval. Git preserves the history.
 
-The repository is the database.
-
-Memoria stores knowledge as atomic datagrams of up to 256 bytes, each carrying a 32-bit descriptor across 14 metadata dimensions. Shared dictionaries, inverted indexes and typed edges form a compact, queryable graph.
-
-The architecture is designed to accommodate millions of interconnected knowledge records in a single repository.
-
-Git provides canonical persistence and revision history. Rust provides the storage and query machinery. Decapod governs transactions and coordination across agents.
-
-## Distribution
-
-Memoria is designed for independent private instantiation from a public repository template, with an equivalent local-only deployment path. Bring your own agent and inference provider.
-
-## Development
-
-Memoria is under active development. The complete workflow and v0.1.0 are not yet qualified.
-
-[MVP](https://github.com/DecapodLabs/memoria/issues/35) · [Storage architecture](https://github.com/DecapodLabs/memoria/issues/43) · [Datagrams](https://github.com/DecapodLabs/memoria/issues/44) · [Metadata](https://github.com/DecapodLabs/memoria/issues/45) · [Benchmarks](https://github.com/DecapodLabs/memoria/issues/33)
-
-*memoria... memoria... memoria... (come as you are)*
+*Pre-release: the private-template workflow is under development and has not yet shipped.*
