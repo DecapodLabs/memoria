@@ -1111,7 +1111,7 @@ pub const MAX_PAGE: usize = 256;
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
-        "commands": ["discover", "status REV", "capture", "query", "lookup REV LABEL HOPS",
+        "commands": ["discover", "update", "status REV", "capture", "query", "lookup REV LABEL HOPS",
             "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "config", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
             "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
@@ -1129,12 +1129,7 @@ pub fn discover() -> Value {
             "ref_namespace": "refs/heads/memoria-upgrade/",
             "submodules": false,
             "preserves": ["note-data/", "memoria.json"],
-            "steps": [
-                "git fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/DecapodLabs/memoria.git main",
-                "cargo run --locked -- upgrade HEAD FETCH_HEAD upstream-sync",
-                "cargo run --locked -- verify-upgrade HEAD FETCH_HEAD refs/heads/memoria-upgrade/upstream-sync",
-                "git merge --ff-only refs/heads/memoria-upgrade/upstream-sync"
-            ]
+            "steps": ["cargo run --locked -- update"]
         },
         "stdin": {"capture": ["version","base","branch"], "query": ["revision","hops","filter"]},
         "query_select_one":{"label":"Name, alias or integer label ID","text":"All words in the node payload"},

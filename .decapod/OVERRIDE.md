@@ -34,17 +34,7 @@ Replace this line with this directive's override. Use Markdown or any documentat
 ````markdown
 ## Updating Memoria From Upstream (Natural Language, No Slash Commands)
 
-When a user asks in plain language to update, sync, or fetch updates for Memoria (for example, "update Memoria", "pull the latest Memoria updates", or "sync with upstream Memoria"), do not require slash commands or special syntax. Execute the submodule-free upgrade flow directly:
-
-1. Fetch upstream shallowly without submodules:
-   `git fetch --no-tags --depth=1 --no-recurse-submodules https://github.com/DecapodLabs/memoria.git main`
-2. Build a verified pending upgrade commit on `refs/heads/memoria-upgrade/upstream-sync` (separate from `refs/heads/memoria/*` note branches) that replaces everything outside `note-data/` and `memoria.json` while preserving both byte-for-byte:
-   `cargo run --locked -- upgrade HEAD FETCH_HEAD upstream-sync`
-3. If the returned JSON has `"status": "up_to_date"`, tell the user Memoria is already up to date.
-4. Otherwise (`"status": "pending"`), verify the upgrade commit and confirm zero diff in `note-data/`:
-   `cargo run --locked -- verify-upgrade HEAD FETCH_HEAD refs/heads/memoria-upgrade/upstream-sync`
-   `git diff --quiet HEAD refs/heads/memoria-upgrade/upstream-sync -- note-data`
-5. Apply the verified upgrade with `git merge --ff-only refs/heads/memoria-upgrade/upstream-sync` (or push the branch and open a pull request if the user's repository enforces protected-branch PRs).
+At the start of an agent session in a private Memoria instance, and whenever asked to update the app, run `cargo run --locked -- update` from the clean main checkout before note operations. Skip this in upstream development checkouts. On updated, reread the agent instructions and run subsequent commands through Cargo to rebuild. On up_to_date, continue. If offline, retain the local version. Report other errors without discarding edits. This updates the local application only. Use the private repository's approved publication flow to share the commit. Never push private commits to upstream.
 
 Never use Git submodules and never overwrite or alter `note-data/` or `memoria.json` during an application update.
 ````

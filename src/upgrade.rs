@@ -248,3 +248,52 @@ pub fn verify_upgrade(base: &str, upstream: &str, candidate: &str) -> Result<Val
         "nodes": after.records.len()
     }))
 }
+
+/// Refresh the application in a private checkout. Never push or merge public history.
+pub fn update() -> Result<Value> {
+    const SOURCE: &str = "https://github.com/DecapodLabs/memoria.git";
+    fn clean_main() -> Result<()> {
+        if git(&["symbolic-ref", "-q", "HEAD"], &[])? != b"refs/heads/main\n"
+            || !git(&["rev-parse", "--show-prefix"], &[])?.iter().all(u8::is_ascii_whitespace)
+            || !git(&["status", "--porcelain", "--untracked-files=normal"], &[])?.is_empty()
+        {
+            return Err("update requires a clean main checkout at the repository root".into());
+        }
+        Ok(())
+    }
+    clean_main()?;
+    let base = revision("HEAD")?;
+    git(&["cat-file", "-e", "HEAD:src/upgrade.rs"], &[])?;
+    if git(&["cat-file", "-e", "HEAD:notes-data"], &[]).is_ok() {
+        return Err("unexpected notes-data directory; expected note-data".into());
+    }
+    // Isolate the public ref from concurrent private fetches and suppress local have advertisements.
+    let channel = format!("refs/memoria-app/incoming-{}", std::process::id());
+    let spec = format!("+refs/heads/main:{channel}");
+    git(&["-c", "fetch.negotiationAlgorithm=noop", "fetch", "--no-tags",
+          "--no-write-fetch-head", "--no-recurse-submodules", "--", SOURCE, &spec], &[])
+        .map_err(|_| "upstream unavailable; local application unchanged")?;
+    let source = revision(&channel)?;
+    git(&["update-ref", "-d", &channel, &source], &[])?;
+    git(&["cat-file", "-e", &format!("{source}:src/upgrade.rs")], &[])?;
+    let name = format!("app-{}-{}", &base[..16], &source[..16]);
+    let mut result = upgrade(&base, &source, &name)?;
+    if result["status"] == "up_to_date" {
+        return Ok(result);
+    }
+    let candidate = result["commit"].as_str().ok_or("missing upgrade commit")?;
+    verify_upgrade(&base, &source, candidate)?;
+    clean_main()?;
+    if revision("HEAD")? != base {
+        return Err("checkout changed during update".into());
+    }
+    git(&["merge", "--ff-only", "--no-overwrite-ignore", candidate], &[])?;
+    if revision("HEAD")? != candidate {
+        return Err("checkout changed after update".into());
+    }
+    let branch = validate_upgrade_branch(&name)?;
+    let _ = git(&["update-ref", "-d", &branch, candidate], &[]);
+    result["status"] = json!("updated");
+    result.as_object_mut().unwrap().remove("branch");
+    Ok(result)
+}
