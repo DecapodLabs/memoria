@@ -69,8 +69,8 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - Retention + deletion policy:
 
 ## Supply Chain Security
-- **Release trust parity across all update paths**: `src/upgrade.rs::enforce_release_trust_gate` enforces identical verification across `memoria update`, `memoria update --branch`, and `memoria auto-update` / `src/sync.rs::sync_repo` flywheel paths: locally configured `git config --local memoria.updateAllowedSigners <path>` is verified offline via Git SSH `verify-commit` (a candidate release can never replace or authorize its own trust policy), anti-replay/rollback detection blocks older releases without explicit `--allow-rollback`, and exact-commit approval rejects moved refs (`approved_commit_mismatch`).
-- **Verified release channel (`latest`)**: `updates.channel = "latest"` resolves only strict semver `vX.Y.Z` tags via `git ls-remote` (dereferencing annotated tags) and fails closed (`latest_release_unavailable`) when no release tags exist.
+- **Unattended update trust gate (#98)**: Enabling `[updates] auto_apply = true` never authorizes unsigned upstream code. `src/upgrade.rs::local_allowed_signers_file` enforces that `memoria.updateAllowedSigners` resides outside the replaceable repository working tree (`trust_anchor_inside_repo_rejected` otherwise), and `auto_update()` refuses unattended application (`status: "trust_anchor_required"`, `applied: false`) whenever no independent owner trust anchor is pinned.
+- **Channel-bound release verification & trust parity (#77, #98)**: `src/upgrade.rs::enforce_release_trust_gate` and `verify_fetched_signature` enforce identical verification across `update`, `update --branch`, and `auto-update` / `sync` flywheel paths while reusing the exact fetched object without re-resolving moving refs: `main` verifies signed commits (`verify-commit`); `latest` verifies signed annotated `vX.Y.Z` tags (`verify-tag`), rejects lightweight tags, binds embedded tag name + target commit OID (`tag_substitution_detected`), and never silently falls back to `main`. Anti-replay/rollback detection blocks older releases without explicit `--allow-rollback`. Qualified offline with disposable Ed25519 keys in `tests/unattended_update_trust.rs`.
 - **Decapod kernel preservation & authority boundary**: `src/decapod_kernel.rs` delegates `config external`, `config preservation`, and `config upgrade-plan|verify|apply` to the Decapod kernel CLI (`>= 0.196.4`), failing closed on `EXTERNAL_CONFIG_AUTHORITY_DENIED`, `EXTERNAL_CONFIG_INVALID_TOML`, and `UPGRADE_POLICY_DOWNGRADE`. Private pushes and `branch_only` upgrade branches are strictly refused against public `DecapodLabs/memoria`.
 
 ## Secrets Management
@@ -134,14 +134,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (2): `src/retrieval.rs`, `tests/retrieval.rs`
+- Security/policy/auth surfaces (3): `src/retrieval.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (15 files)
+- Repository signal fingerprint: `7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (16 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

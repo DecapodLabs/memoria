@@ -223,17 +223,57 @@ fn clean_main() -> Result<()> {
     Ok(())
 }
 
-/// Read the locally accepted SSH allowed-signers trust policy before touching any candidate tree.
-/// A candidate release can never authorize itself or replace this local trust policy (#77).
-fn local_allowed_signers_file() -> Option<String> {
-    git(
+/// Read and validate the locally accepted SSH allowed-signers trust policy before touching any
+/// candidate tree. A candidate release can never authorize itself or replace this local trust
+/// policy (#77, #98). Rejects paths inside the replaceable repository working tree (outside `.git/`).
+fn local_allowed_signers_file() -> Result<Option<String>> {
+    let raw = git(
         &["config", "--local", "--get", "memoria.updateAllowedSigners"],
         &[],
     )
     .ok()
     .and_then(|b| String::from_utf8(b).ok())
     .map(|s| s.trim().to_owned())
-    .filter(|s| !s.is_empty())
+    .filter(|s| !s.is_empty());
+    let Some(path_str) = raw else {
+        return Ok(None);
+    };
+    let top_raw = git(&["rev-parse", "--show-toplevel"], &[])?;
+    let repo_root = std::path::PathBuf::from(
+        std::str::from_utf8(&top_raw)
+            .map_err(|_| "invalid repo root")?
+            .trim(),
+    );
+    let git_dir_raw = git(&["rev-parse", "--git-common-dir"], &[])?;
+    let git_dir_str = std::str::from_utf8(&git_dir_raw)
+        .map_err(|_| "invalid git-common-dir")?
+        .trim();
+    let git_dir = if std::path::Path::new(git_dir_str).is_absolute() {
+        std::path::PathBuf::from(git_dir_str)
+    } else {
+        repo_root.join(git_dir_str)
+    };
+    let path = if std::path::Path::new(&path_str).is_absolute() {
+        std::path::PathBuf::from(&path_str)
+    } else {
+        repo_root.join(&path_str)
+    };
+    if !path.is_file() {
+        return Err(format!(
+            "trust_anchor_missing: configured memoria.updateAllowedSigners '{path_str}' does not exist"
+        ));
+    }
+    let canon_path = std::fs::canonicalize(&path)
+        .map_err(|e| format!("trust_anchor_invalid: failed to resolve '{path_str}': {e}"))?;
+    let canon_root = std::fs::canonicalize(&repo_root).unwrap_or(repo_root);
+    let canon_git = std::fs::canonicalize(&git_dir).unwrap_or(git_dir);
+    if canon_path.starts_with(&canon_root) && !canon_path.starts_with(&canon_git) {
+        return Err(
+            "trust_anchor_inside_repo_rejected: memoria.updateAllowedSigners must reside outside the replaceable repository tree (e.g. ~/.config/memoria/allowed_signers or inside .git/) so a candidate release cannot replace or bootstrap its own trust policy"
+                .into(),
+        );
+    }
+    Ok(Some(canon_path.to_string_lossy().into_owned()))
 }
 
 /// Verify an upstream commit signature offline using Git's built-in SSH allowed-signers verification.
@@ -250,6 +290,68 @@ fn verify_commit_signature(commit: &str, allowed_signers: &str) -> bool {
         &[],
     )
     .is_ok()
+}
+
+/// Verify an annotated SSH-signed release tag offline and bind both its embedded tag name
+/// and its target commit OID (rejecting lightweight tags and tag substitution, #98).
+fn verify_signed_tag_binding(
+    tag_object_oid: &str,
+    expected_ref: &str,
+    expected_commit: &str,
+    allowed_signers: &str,
+) -> Result<()> {
+    let expected_tag_name = expected_ref
+        .strip_prefix("refs/tags/")
+        .ok_or("latest channel requires a refs/tags/ release ref")?;
+    let obj_type = git(&["cat-file", "-t", tag_object_oid], &[])?;
+    if obj_type.trim_ascii() != b"tag" {
+        return Err(format!(
+            "untrusted_or_unsigned_release: release tag {expected_tag_name} is not a signed annotated tag; checkout unchanged"
+        ));
+    }
+    let raw_tag = git(&["cat-file", "tag", tag_object_oid], &[])?;
+    let text = String::from_utf8_lossy(&raw_tag);
+    let mut embedded_object: Option<&str> = None;
+    let mut embedded_tag: Option<&str> = None;
+    for line in text.lines() {
+        if line.is_empty() {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix("object ") {
+            embedded_object = Some(rest.trim());
+        } else if let Some(rest) = line.strip_prefix("tag ") {
+            embedded_tag = Some(rest.trim());
+        }
+    }
+    if embedded_tag != Some(expected_tag_name) {
+        return Err(format!(
+            "tag_substitution_detected: fetched tag object for '{expected_tag_name}' carries embedded tag name '{}'; checkout unchanged",
+            embedded_tag.unwrap_or("<missing>")
+        ));
+    }
+    if !embedded_object.is_some_and(|obj| obj.eq_ignore_ascii_case(expected_commit)) {
+        return Err(format!(
+            "tag_substitution_detected: release tag '{expected_tag_name}' target '{}' does not match verified commit '{expected_commit}'; checkout unchanged",
+            embedded_object.unwrap_or("<missing>")
+        ));
+    }
+    git(
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("gpg.ssh.allowedSignersFile={allowed_signers}"),
+            "verify-tag",
+            tag_object_oid,
+        ],
+        &[],
+    )
+    .map_err(|_| {
+        format!(
+            "untrusted_or_unsigned_release: release tag {expected_tag_name} ({tag_object_oid}) failed verification against local memoria.updateAllowedSigners policy; checkout unchanged"
+        )
+    })?;
+    Ok(())
 }
 
 /// Return all previously applied upstream commits recorded in HEAD's upgrade history (newest first).
@@ -394,10 +496,31 @@ fn ls_remote_channel(channel: &str) -> Result<(String, String)> {
     }
 }
 
-fn fetch_upstream_ref(remote_ref: &str) -> Result<(String, String)> {
+struct FetchedUpstream {
+    channel: String,
+    remote_ref: String,
+    local_ref: String,
+    object_oid: String,
+    commit_oid: String,
+}
+
+impl FetchedUpstream {
+    fn cleanup(&self) {
+        let _ = git(
+            &["update-ref", "-d", &self.local_ref, &self.object_oid],
+            &[],
+        );
+    }
+}
+
+fn fetch_upstream_ref(
+    channel_name: &str,
+    remote_ref: &str,
+    expected_commit: Option<&str>,
+) -> Result<FetchedUpstream> {
     // Isolate the public ref from concurrent private fetches and suppress local have advertisements.
-    let channel = format!("refs/memoria-app/incoming-{}", std::process::id());
-    let spec = format!("+{remote_ref}:{channel}");
+    let local_ref = format!("refs/memoria-app/incoming-{}", std::process::id());
+    let spec = format!("+{remote_ref}:{local_ref}");
     git(
         &[
             "-c",
@@ -413,8 +536,47 @@ fn fetch_upstream_ref(remote_ref: &str) -> Result<(String, String)> {
         &[],
     )
     .map_err(|_| "upstream unavailable; local application unchanged")?;
-    let source = revision(&format!("{channel}^{{commit}}"))?;
-    Ok((channel, source))
+    let object_oid = oid(&["rev-parse", "--verify", &local_ref], &[])?;
+    let commit_oid = revision(&format!("{local_ref}^{{commit}}"))?;
+    let fetched = FetchedUpstream {
+        channel: channel_name.to_owned(),
+        remote_ref: remote_ref.to_owned(),
+        local_ref,
+        object_oid,
+        commit_oid,
+    };
+    if let Some(expected) = expected_commit {
+        if !fetched.commit_oid.eq_ignore_ascii_case(expected) {
+            let actual = fetched.commit_oid.clone();
+            fetched.cleanup();
+            return Err(format!(
+                "upstream_ref_moved_during_fetch: {remote_ref} moved from {expected} to {actual}; checkout unchanged"
+            ));
+        }
+    }
+    Ok(fetched)
+}
+
+fn verify_fetched_signature(
+    fetched: &FetchedUpstream,
+    allowed_signers: &str,
+) -> Result<&'static str> {
+    if fetched.channel == "latest" {
+        verify_signed_tag_binding(
+            &fetched.object_oid,
+            &fetched.remote_ref,
+            &fetched.commit_oid,
+            allowed_signers,
+        )?;
+        Ok("signed_tag")
+    } else if verify_commit_signature(&fetched.commit_oid, allowed_signers) {
+        Ok("signed_commit")
+    } else {
+        Err(format!(
+            "untrusted_or_unsigned_release: commit {} failed verification against local memoria.updateAllowedSigners policy; checkout unchanged",
+            fetched.commit_oid
+        ))
+    }
 }
 
 fn validate_approved_commit_format(approved_commit: Option<&str>) -> Result<()> {
@@ -427,14 +589,16 @@ fn validate_approved_commit_format(approved_commit: Option<&str>) -> Result<()> 
 }
 
 /// Shared release trust gate enforced identically across `update`, `update --branch`,
-/// and `auto-update` / post-capture flywheel paths.
+/// and `auto-update` / post-capture flywheel paths (#77, #98).
+/// Returns `(authorization, verification_kind)`.
 fn enforce_release_trust_gate(
-    source: &str,
+    fetched: &FetchedUpstream,
     approved_commit: Option<&str>,
     allow_rollback: bool,
     allowed_signers: Option<&str>,
     history: &[String],
-) -> Result<&'static str> {
+) -> Result<(&'static str, &'static str)> {
+    let source = fetched.commit_oid.as_str();
     if git(
         &["cat-file", "-e", &format!("{source}:src/upgrade.rs")],
         &[],
@@ -464,23 +628,36 @@ fn enforce_release_trust_gate(
 
     // 3. Enforce release trust gate: locally accepted signed policy OR explicit owner commit approval.
     if let Some(policy_path) = allowed_signers {
-        if !verify_commit_signature(source, policy_path) {
-            return Err(format!(
-                "untrusted_or_unsigned_release: commit {source} failed verification against local memoria.updateAllowedSigners policy; checkout unchanged"
-            ));
-        }
+        let kind = verify_fetched_signature(fetched, policy_path)?;
         if approved_commit.is_some() {
-            Ok("signed_and_owner_approved")
+            Ok(("signed_and_owner_approved", kind))
         } else {
-            Ok("signed_release_policy")
+            Ok(("signed_release_policy", kind))
         }
     } else if approved_commit.is_some() {
-        Ok("owner_approved_commit")
+        Ok(("owner_approved_commit", "owner_approved_commit"))
     } else {
         Err(format!(
             "approval_required: upstream {source} is unapproved; run 'memoria update-check' and pass '--approve {source}' or configure local 'memoria.updateAllowedSigners'"
         ))
     }
+}
+
+fn trust_binding_json(
+    fetched: &FetchedUpstream,
+    verification_kind: &str,
+    trust_anchor_configured: bool,
+    signature_verified: Option<bool>,
+) -> Value {
+    json!({
+        "channel": fetched.channel,
+        "upstream_ref": fetched.remote_ref,
+        "verified_commit": fetched.commit_oid,
+        "verified_object": fetched.object_oid,
+        "verification_kind": verification_kind,
+        "trust_anchor_configured": trust_anchor_configured,
+        "signature_verified": signature_verified
+    })
 }
 
 fn fast_path_preserved_paths(base: &str) -> Result<Vec<String>> {
@@ -495,14 +672,14 @@ fn fast_path_preserved_paths(base: &str) -> Result<Vec<String>> {
         .unwrap_or_default())
 }
 
-/// Read-only check for available upstream application updates (#77).
+/// Read-only check for available upstream application updates (#77, #98).
 /// Uses a lightweight `git ls-remote` pre-check to avoid packfile downloads when already up to date.
 /// Never mutates HEAD, working tree, notes, or settings; handles offline gracefully.
 pub fn update_check() -> Result<Value> {
     let base = revision("HEAD")?;
     let history = applied_upstream_history();
     let current_upstream = history.first().cloned();
-    let allowed_signers = local_allowed_signers_file();
+    let allowed_signers = local_allowed_signers_file()?;
     let channel_name = configured_update_channel()?;
 
     let (remote_ref, remote_sha) = match ls_remote_channel(&channel_name) {
@@ -541,9 +718,9 @@ pub fn update_check() -> Result<Value> {
         }));
     }
 
-    let (channel, source) = match fetch_upstream_ref(&remote_ref) {
-        Ok(pair) => pair,
-        Err(_) => {
+    let fetched = match fetch_upstream_ref(&channel_name, &remote_ref, Some(&remote_sha)) {
+        Ok(f) => f,
+        Err(err) if err.contains("upstream unavailable") => {
             return Ok(json!({
                 "status": "offline",
                 "channel": channel_name,
@@ -556,10 +733,9 @@ pub fn update_check() -> Result<Value> {
                 "signed_policy_configured": allowed_signers.is_some()
             }));
         }
+        Err(err) => return Err(err),
     };
-    let cleanup = || {
-        let _ = git(&["update-ref", "-d", &channel, &source], &[]);
-    };
+    let source = fetched.commit_oid.clone();
 
     if git(
         &["cat-file", "-e", &format!("{source}:src/upgrade.rs")],
@@ -567,18 +743,30 @@ pub fn update_check() -> Result<Value> {
     )
     .is_err()
     {
-        cleanup();
+        fetched.cleanup();
         return Err(format!(
             "invalid upstream release {source}: missing src/upgrade.rs"
         ));
     }
 
-    let signature_verified = allowed_signers
+    let sig_result = allowed_signers
         .as_deref()
-        .map(|policy| verify_commit_signature(&source, policy));
+        .map(|policy| verify_fetched_signature(&fetched, policy));
+    let signature_verified = sig_result.as_ref().map(|r| r.is_ok());
+    let verification_kind = match sig_result {
+        Some(Ok(kind)) => kind,
+        Some(Err(_)) => "untrusted",
+        None => "unconfigured",
+    };
     let rollback_detected = is_rollback_or_replay(&source, &history);
     let preview = upgrade_dry_run(&base, &source);
-    cleanup();
+    let trust = trust_binding_json(
+        &fetched,
+        verification_kind,
+        allowed_signers.is_some(),
+        signature_verified,
+    );
+    fetched.cleanup();
     let preview = preview?;
 
     if preview["status"] == "up_to_date" {
@@ -593,6 +781,7 @@ pub fn update_check() -> Result<Value> {
             "changed_paths": [],
             "preserved_paths": preview["preserved_paths"],
             "signature_verified": signature_verified,
+            "trust": trust,
             "rollback_detected": false,
             "approval_required": false,
             "local_reads_blocked": false
@@ -619,6 +808,7 @@ pub fn update_check() -> Result<Value> {
         "preserved_paths": preview["preserved_paths"],
         "signature_verified": signature_verified,
         "signed_policy_configured": allowed_signers.is_some(),
+        "trust": trust,
         "rollback_detected": rollback_detected,
         "approval_required": signature_verified != Some(true),
         "apply_command": apply_command,
@@ -628,12 +818,13 @@ pub fn update_check() -> Result<Value> {
 
 fn apply_update_from_source(
     base: &str,
-    source: &str,
+    fetched: &FetchedUpstream,
     approved_commit: Option<&str>,
     allow_rollback: bool,
     allowed_signers: Option<&str>,
     history: &[String],
 ) -> Result<Value> {
+    let source = fetched.commit_oid.as_str();
     if git(
         &["cat-file", "-e", &format!("{source}:src/upgrade.rs")],
         &[],
@@ -657,8 +848,8 @@ fn apply_update_from_source(
         }));
     }
 
-    let authorization = enforce_release_trust_gate(
-        source,
+    let (authorization, verification_kind) = enforce_release_trust_gate(
+        fetched,
         approved_commit,
         allow_rollback,
         allowed_signers,
@@ -684,6 +875,12 @@ fn apply_update_from_source(
     let _ = git(&["update-ref", "-d", &branch, candidate], &[]);
     result["status"] = json!("updated");
     result["authorization"] = json!(authorization);
+    result["trust"] = trust_binding_json(
+        fetched,
+        verification_kind,
+        allowed_signers.is_some(),
+        allowed_signers.map(|_| true),
+    );
     result["rollback_applied"] = json!(allow_rollback);
     result["reread_instructions"] = json!(true);
     result.as_object_mut().unwrap().remove("branch");
@@ -692,13 +889,14 @@ fn apply_update_from_source(
 
 fn apply_update_to_branch_from_source(
     base: &str,
-    source: &str,
+    fetched: &FetchedUpstream,
     slug: &str,
     approved_commit: Option<&str>,
     allow_rollback: bool,
     allowed_signers: Option<&str>,
     history: &[String],
 ) -> Result<Value> {
+    let source = fetched.commit_oid.as_str();
     if git(
         &["cat-file", "-e", &format!("{source}:src/upgrade.rs")],
         &[],
@@ -722,8 +920,8 @@ fn apply_update_to_branch_from_source(
         }));
     }
 
-    let authorization = enforce_release_trust_gate(
-        source,
+    let (authorization, verification_kind) = enforce_release_trust_gate(
+        fetched,
         approved_commit,
         allow_rollback,
         allowed_signers,
@@ -738,13 +936,19 @@ fn apply_update_to_branch_from_source(
     verify_upgrade(base, source, candidate)?;
     result["status"] = json!("branch_ready");
     result["authorization"] = json!(authorization);
+    result["trust"] = trust_binding_json(
+        fetched,
+        verification_kind,
+        allowed_signers.is_some(),
+        allowed_signers.map(|_| true),
+    );
     result["rollback_applied"] = json!(allow_rollback);
     Ok(result)
 }
 
-/// Refresh the application in a private checkout under the #77 release gate.
+/// Refresh the application in a private checkout under the #77/#98 release gate.
 /// Requires either (a) a locally configured SSH `memoria.updateAllowedSigners` trust policy
-/// verifying the upstream commit signature, or (b) explicit owner `--approve <exact_commit>`.
+/// verifying the upstream commit/tag signature, or (b) explicit owner `--approve <exact_commit>`.
 /// Rejects rollback/replay of older releases unless `--allow-rollback` is explicitly passed.
 /// Never pushes or merges public history; preserves `note-data/`, `memoria.json`, and `config.toml`.
 pub fn update_with_options(approved_commit: Option<&str>, allow_rollback: bool) -> Result<Value> {
@@ -756,8 +960,8 @@ pub fn update_with_options(approved_commit: Option<&str>, allow_rollback: bool) 
     }
     validate_approved_commit_format(approved_commit)?;
 
-    // Read locally accepted trust policy and upgrade history BEFORE fetching or inspecting candidate.
-    let allowed_signers = local_allowed_signers_file();
+    // Read and validate locally accepted trust policy BEFORE fetching or inspecting candidate.
+    let allowed_signers = local_allowed_signers_file()?;
     let history = applied_upstream_history();
     let channel_name = configured_update_channel()?;
     let (remote_ref, remote_sha) = ls_remote_channel(&channel_name)?;
@@ -780,24 +984,21 @@ pub fn update_with_options(approved_commit: Option<&str>, allow_rollback: bool) 
         }));
     }
 
-    let (channel, source) = fetch_upstream_ref(&remote_ref)?;
-    let cleanup = || {
-        let _ = git(&["update-ref", "-d", &channel, &source], &[]);
-    };
+    let fetched = fetch_upstream_ref(&channel_name, &remote_ref, Some(&remote_sha))?;
     let res = apply_update_from_source(
         &base,
-        &source,
+        &fetched,
         approved_commit,
         allow_rollback,
         allowed_signers.as_deref(),
         &history,
     );
-    cleanup();
+    fetched.cleanup();
     res
 }
 
 /// Stage a verified upgrade onto `refs/heads/memoria-upgrade/<slug>` without mutating `main`
-/// (for protected-branch PR delivery, #77/#79), enforcing identical release trust, SSH signing,
+/// (for protected-branch PR delivery, #77/#79/#98), enforcing identical release trust, SSH signing,
 /// and anti-rollback guarantees as `update_with_options`.
 pub fn update_to_branch_with_options(
     slug: &str,
@@ -813,7 +1014,7 @@ pub fn update_to_branch_with_options(
     validate_approved_commit_format(approved_commit)?;
     require_memoria_preservation(&base)?;
 
-    let allowed_signers = local_allowed_signers_file();
+    let allowed_signers = local_allowed_signers_file()?;
     let history = applied_upstream_history();
     let channel_name = configured_update_channel()?;
     let (remote_ref, remote_sha) = ls_remote_channel(&channel_name)?;
@@ -836,20 +1037,17 @@ pub fn update_to_branch_with_options(
         }));
     }
 
-    let (channel, source) = fetch_upstream_ref(&remote_ref)?;
-    let cleanup = || {
-        let _ = git(&["update-ref", "-d", &channel, &source], &[]);
-    };
+    let fetched = fetch_upstream_ref(&channel_name, &remote_ref, Some(&remote_sha))?;
     let res = apply_update_to_branch_from_source(
         &base,
-        &source,
+        &fetched,
         slug,
         approved_commit,
         allow_rollback,
         allowed_signers.as_deref(),
         &history,
     );
-    cleanup();
+    fetched.cleanup();
     res
 }
 
@@ -858,7 +1056,7 @@ pub fn update_to_branch(slug: &str, approved_commit: Option<&str>) -> Result<Val
     update_to_branch_with_options(slug, approved_commit, false)
 }
 
-/// Default `memoria update` entrypoint enforcing the #77 trust gate (requires local signed policy).
+/// Default `memoria update` entrypoint enforcing the #77/#98 trust gate (requires local signed policy).
 pub fn update() -> Result<Value> {
     update_with_options(None, false)
 }
@@ -898,15 +1096,20 @@ fn write_update_check_stamp() {
     }
 }
 
-/// Config-driven on-the-fly update command (`memoria auto-update`).
+/// Config-driven on-the-fly update command (`memoria auto-update`, #98).
 ///
 /// Obeys `[updates]` in root `config.toml` (resolved via Decapod `config external`):
 /// - `check_on_session_start = false` -> instant no-op (`disabled_by_config`)
 /// - `check_interval_hours > 0` -> instant no-op when checked recently (`skipped_interval`)
 /// - Uses `git ls-remote` pre-check (zero packfile download when up to date) and fetches at most once
 /// - `auto_apply = false` (default) -> reports availability without mutating checkout
-/// - `auto_apply = true` -> applies seamlessly (`ff_only` or `branch_only`) while still enforcing
-///   Decapod preservation, `UPGRADE_POLICY_DOWNGRADE`, rollback protection, and SSH signing if configured.
+/// - `auto_apply = true` WITHOUT an independent owner trust anchor (`memoria.updateAllowedSigners`
+///   outside the replaceable repo tree) -> NEVER applies unsigned upstream code; returns
+///   `status: "trust_anchor_required"` with actionable setup and manual approval instructions,
+///   leaving the installation completely unchanged.
+/// - `auto_apply = true` WITH a valid local trust anchor -> verifies signed commit (`main`) or
+///   signed annotated tag + exact target (`latest`) and applies seamlessly (`ff_only` or
+///   `branch_only`) reusing the exact verified object without re-resolving moving refs.
 /// - Stamps `.git/memoria-last-update-check` only after the check/apply succeeds.
 pub fn auto_update() -> Result<Value> {
     let cfg = crate::config::resolve(&crate::config::ConfigOverrides::default())?;
@@ -933,7 +1136,7 @@ pub fn auto_update() -> Result<Value> {
     let base = revision("HEAD")?;
     let history = applied_upstream_history();
     let current_upstream = history.first().cloned();
-    let allowed_signers = local_allowed_signers_file();
+    let allowed_signers = local_allowed_signers_file()?;
 
     let (remote_ref, remote_sha) = match ls_remote_channel(&upd.channel) {
         Ok(pair) => pair,
@@ -967,10 +1170,10 @@ pub fn auto_update() -> Result<Value> {
         }));
     }
 
-    // Single fetch shared across check and optional apply (no double-fetch).
-    let (channel, source) = match fetch_upstream_ref(&remote_ref) {
-        Ok(pair) => pair,
-        Err(_) => {
+    // Single fetch shared across check and optional apply (no double-fetch, no re-resolution).
+    let fetched = match fetch_upstream_ref(&upd.channel, &remote_ref, Some(&remote_sha)) {
+        Ok(f) => f,
+        Err(err) if err.contains("upstream unavailable") => {
             return Ok(json!({
                 "status": "offline",
                 "local_reads_blocked": false,
@@ -982,10 +1185,9 @@ pub fn auto_update() -> Result<Value> {
                 "current_upstream": current_upstream
             }));
         }
+        Err(err) => return Err(err),
     };
-    let cleanup = || {
-        let _ = git(&["update-ref", "-d", &channel, &source], &[]);
-    };
+    let source = fetched.commit_oid.clone();
 
     if git(
         &["cat-file", "-e", &format!("{source}:src/upgrade.rs")],
@@ -993,7 +1195,7 @@ pub fn auto_update() -> Result<Value> {
     )
     .is_err()
     {
-        cleanup();
+        fetched.cleanup();
         return Err(format!(
             "invalid upstream release {source}: missing src/upgrade.rs"
         ));
@@ -1002,13 +1204,13 @@ pub fn auto_update() -> Result<Value> {
     let preview = match upgrade_dry_run(&base, &source) {
         Ok(p) => p,
         Err(e) => {
-            cleanup();
+            fetched.cleanup();
             return Err(e);
         }
     };
 
     if preview["status"] == "up_to_date" {
-        cleanup();
+        fetched.cleanup();
         write_update_check_stamp();
         return Ok(json!({
             "status": "up_to_date",
@@ -1023,7 +1225,7 @@ pub fn auto_update() -> Result<Value> {
     }
 
     if !upd.auto_apply {
-        cleanup();
+        fetched.cleanup();
         write_update_check_stamp();
         return Ok(json!({
             "status": "update_available",
@@ -1035,46 +1237,71 @@ pub fn auto_update() -> Result<Value> {
             "base": base,
             "changed_paths": preview["changed_paths"],
             "preserved_paths": preview["preserved_paths"],
+            "trust_anchor_configured": allowed_signers.is_some(),
             "next_command": format!("cargo run --locked -- update --approve {source}")
         }));
     }
 
+    // #98: An owner enabling auto_apply = true NEVER implicitly authorizes unsigned upstream code.
+    let Some(ref signers_path) = allowed_signers else {
+        let trust = trust_binding_json(&fetched, "unconfigured", false, None);
+        fetched.cleanup();
+        return Ok(json!({
+            "status": "trust_anchor_required",
+            "applied": false,
+            "auto_apply": true,
+            "auto_apply_blocked": true,
+            "mode": upd.mode,
+            "channel": upd.channel,
+            "upstream_ref": remote_ref,
+            "upstream": source,
+            "base": base,
+            "changed_paths": preview["changed_paths"],
+            "preserved_paths": preview["preserved_paths"],
+            "trust_anchor_configured": false,
+            "trust": trust,
+            "next_command": format!("cargo run --locked -- update --approve {source}"),
+            "trust_setup_instructions": "Pin an independent SSH allowed_signers file outside the repository tree (e.g. ~/.config/memoria/allowed_signers) and run: git config --local memoria.updateAllowedSigners ~/.config/memoria/allowed_signers"
+        }));
+    };
+
     if let Err(e) = clean_main() {
-        cleanup();
+        fetched.cleanup();
         return Err(e);
     }
     if let Err(e) = git(&["cat-file", "-e", "HEAD:src/upgrade.rs"], &[]) {
-        cleanup();
+        fetched.cleanup();
         return Err(e);
     }
     if git(&["cat-file", "-e", "HEAD:notes-data"], &[]).is_ok() {
-        cleanup();
+        fetched.cleanup();
         return Err("unexpected notes-data directory; expected note-data".into());
     }
 
+    // Pass approved_commit = None so unattended auto-apply strictly requires signed_release_policy!
     let res = if upd.mode == "branch_only" {
         let short = &source[..source.len().min(12)];
         let slug = format!("auto-{short}");
         apply_update_to_branch_from_source(
             &base,
-            &source,
+            &fetched,
             &slug,
-            Some(&source),
+            None,
             false,
-            allowed_signers.as_deref(),
+            Some(signers_path.as_str()),
             &history,
         )
     } else {
         apply_update_from_source(
             &base,
-            &source,
-            Some(&source),
+            &fetched,
+            None,
             false,
-            allowed_signers.as_deref(),
+            Some(signers_path.as_str()),
             &history,
         )
     };
-    cleanup();
+    fetched.cleanup();
     let mut applied = res?;
     write_update_check_stamp();
     applied["auto_apply"] = json!(true);
