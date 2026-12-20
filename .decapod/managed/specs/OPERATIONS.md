@@ -19,7 +19,7 @@ Use the seeded context below as a starting point to verify against repository so
 - [ ] Capacity guardrails documented.
 
 ## Deployment Model
-Generate an independent private repository from the template or initialize a private local Git repository. Check access and merge protections before capture. Run the CLI from the repository root.
+Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root.
 
 ## Service Level Objectives
 | SLI | SLO Target | Measurement Window | Owner |

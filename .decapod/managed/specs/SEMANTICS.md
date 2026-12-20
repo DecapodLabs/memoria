@@ -44,9 +44,9 @@ record that it is not applicable; this example is not a replay guarantee.
 - Mapping to retry/degrade behavior:
 
 ## Domain Rules
-- Business rule 1:
-- Business rule 2:
-- Business rule 3:
+- Preserve scope, units, dates and negation. Split compound claims into linked datagrams and retain authorized evidence separately (#44).
+- In the u32 descriptor, bits 0–15 hold weights, 16–29 classify the node and 30–31 track maintenance. P0 is immediate, P1 normal and P2 deferred (#45).
+- Resolve names and aliases to stable numeric label IDs. Pin the Git revision when reproducing a lookup (#38).
 
 ## Idempotency Contracts
 | Operation | Idempotency Key | Duplicate Behavior |
@@ -68,7 +68,7 @@ record that it is not applicable; this example is not a replay guarantee.
 ## Determinism and Replay Boundary
 - Inputs included in a replay:
 - Inputs deliberately excluded (wall clock, randomness, external state):
-- Ordering and conflict resolution:
+- Ordering and conflict resolution in `src/lib.rs` use three-way comparison per optional field. Identical or disjoint edits merge. Divergent changes to the same field return a conflict, including clear versus set.
 - Snapshot/checkpoint policy:
 - Proof that replay is equivalent to the original outcome:
 

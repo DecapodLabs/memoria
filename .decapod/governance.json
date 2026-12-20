@@ -40,6 +40,11 @@
       "id": "pr47-integrate",
       "summary": "Integrate concurrent PR 47 restoration ffb1f29 without duplicating the original sections or modifying Rust and proof policy.",
       "input_digest": "sha256:3e573535d7167c0711b85f6981a566172a1145780befcf94fe0b389418f3ce39"
+    },
+    {
+      "id": "pr46-contracts",
+      "summary": "Fill existing domain rules and deployment guidance from issues 4, 36, 38, 44 and 45 with applicable PR 46 details.",
+      "input_digest": "sha256:0d9835fb54deccc9d9ce23d7c69d73d189a46713007f6969ea5a8361da57a40c"
     }
   ],
   "intents": {
@@ -190,7 +195,7 @@
         "Current claimed task and isolated work branch",
         "PR 47 preserves Rust, tests, README, mascot and history. Retain accepted specification sections and restrict proof migration to equivalent Rust verification."
       ],
-      "artifact_hash": "sha256:e3a7ff0e2712d70c46fc72b260f91016b6bf19ed966926f69ad487659d324ab7",
+      "artifact_hash": "sha256:0a93fa157ac19d8e60ac266313ef4b8a123915f02a2a81503717f1b4f53f779b",
       "blockers": [
         "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
         "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled.",
@@ -203,6 +208,10 @@
         },
         {
           "name": "baseline section order and unchanged release sources",
+          "status": "passed"
+        },
+        {
+          "name": "main section preservation and PR 46 README and mascot equality",
           "status": "passed"
         },
         {
@@ -279,10 +288,17 @@
             "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "trajectory_step_recorded",
             "sequence": 8
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:9",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 9
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 8,
+        "next_sequence": 9,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8N738WZHMH5TH9SDHJ4VX6": {
@@ -379,12 +395,30 @@
                 ],
                 "sequence": 8,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "Compare PR 46 documentation against issues 4, 36, 38, 44, 45 and Rust codec",
+                "custody_event_id": "event:9",
+                "observations": [
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/OPERATIONS.md"
+                ],
+                "proof_refs": [
+                  "main section preservation and PR 46 README and mascot equality"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 9,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
+        "Compare PR 46 documentation against issues 4, 36, 38, 44, 45 and Rust codec",
         "Rust offline tests in isolated export, two synthetic private pending captures and remote checkpoint clones, verify, snapshot, recover, resurface, historical lookup",
         "decapod rpc --op specs.refresh",
         "git merge --no-commit ffb1f29",
@@ -403,6 +437,7 @@
       "modified_files": [
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SEMANTICS.md",
         "README.md",
         "docs/README.md",
         "src/main.rs",
