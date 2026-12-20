@@ -54,6 +54,13 @@
       ]
     }
   },
+  "checkpoints": [
+    {
+      "id": "chk-issue-98",
+      "summary": "Implemented and qualified Issue #98 unattended update trust with disposable Ed25519 signing fixtures.",
+      "input_digest": "sha256:cb07d3128fa3e9697c6f2d7b2f127e2268c6603860eb95139c4fd241b655ce6a"
+    }
+  ],
   "intents": {
     "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK": {
       "acceptance_criteria": [],
