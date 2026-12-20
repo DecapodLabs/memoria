@@ -1,0 +1,393 @@
+//! Git object storage. Only a new pending branch becomes visible on capture.
+use crate::{Datagram, Field, Metadata, Predicate, References, VERSION};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap as Map, BTreeSet as Set},
+    io::Write,
+    process::{Command, Stdio},
+};
+
+type Result<T> = std::result::Result<T, String>;
+type Dict = Map<u32, String>;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Edge {
+    pub kind: String,
+    pub target: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Context {
+    pub provenance: String,
+    #[serde(default)]
+    pub labels: Set<u32>,
+    #[serde(default)]
+    pub edges: Vec<Edge>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Graph {
+    sources: Dict,
+    times: Dict,
+    labels: Dict,
+    postings: Map<u32, Set<u32>>,
+    nodes: Map<u32, Context>,
+}
+impl References for Graph {
+    fn source(&self, id: u32) -> bool {
+        self.sources.contains_key(&id)
+    }
+    fn time(&self, id: u32) -> bool {
+        self.times.contains_key(&id)
+    }
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Input {
+    pub id: u32,
+    pub payload: String,
+    #[serde(default)]
+    pub source: u32,
+    #[serde(default)]
+    pub time: u32,
+    pub metadata: Map<String, u8>,
+    pub context: Context,
+    #[serde(default)]
+    pub replaces: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Capture {
+    pub version: u8,
+    pub base: String,
+    pub branch: String,
+    #[serde(default)]
+    pub sources: Dict,
+    #[serde(default)]
+    pub times: Dict,
+    #[serde(default)]
+    pub labels: Dict,
+    pub nodes: Vec<Input>,
+}
+
+fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+    let mut child = Command::new("git")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let sent = child.stdin.take().unwrap().write_all(input);
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !out.status.success() || sent.is_err() {
+        return Err(format!("git {} failed", args[0]));
+    }
+    Ok(out.stdout)
+}
+fn oid(args: &[&str], input: &[u8]) -> Result<String> {
+    let bytes = git(args, input)?;
+    let s = std::str::from_utf8(&bytes)
+        .map_err(|_| "invalid git output")?
+        .trim();
+    if !matches!(s.len(), 40 | 64) || !s.bytes().all(|x| x.is_ascii_hexdigit()) {
+        return Err("invalid object id".into());
+    }
+    Ok(s.to_owned())
+}
+fn revision(rev: &str) -> Result<String> {
+    oid(
+        &[
+            "rev-parse",
+            "--verify",
+            "--end-of-options",
+            &format!("{rev}^{{commit}}"),
+        ],
+        &[],
+    )
+}
+fn extend(dict: &mut Dict, entries: Dict) -> Result<()> {
+    for (id, value) in entries {
+        if id == 0 || value.trim().is_empty() || dict.get(&id).is_some_and(|v| v != &value) {
+            return Err("dictionary collision or invalid entry".into());
+        }
+        dict.insert(id, value);
+    }
+    Ok(())
+}
+fn normalize(s: &str) -> String {
+    s.trim().to_lowercase()
+}
+impl Graph {
+    fn index(&self) -> Result<Map<u32, Set<u32>>> {
+        let mut postings = Map::<u32, Set<u32>>::new();
+        for d in [&self.labels, &self.sources, &self.times] {
+            if d.iter().any(|(&id, v)| id == 0 || v.trim().is_empty()) {
+                return Err("invalid dictionary".into());
+            }
+        }
+        if self
+            .labels
+            .values()
+            .map(|s| normalize(s))
+            .collect::<Set<_>>()
+            .len()
+            != self.labels.len()
+        {
+            return Err("ambiguous label".into());
+        }
+        for (&id, ctx) in &self.nodes {
+            if id == 0 || ctx.provenance.trim().is_empty() {
+                return Err("missing identity or provenance".into());
+            }
+            for &label in &ctx.labels {
+                if !self.labels.contains_key(&label) {
+                    return Err("unknown label".into());
+                }
+                postings.entry(label).or_default().insert(id);
+            }
+            for e in &ctx.edges {
+                if e.kind.trim().is_empty() || !self.nodes.contains_key(&e.target) {
+                    return Err("invalid edge".into());
+                }
+            }
+        }
+        Ok(postings)
+    }
+}
+#[derive(Default)]
+struct Snapshot {
+    graph: Graph,
+    records: Map<u32, Datagram>,
+}
+impl Snapshot {
+    fn load(commit: &str) -> Result<Self> {
+        let listing = git(
+            &["ls-tree", "--full-tree", "-rz", commit, "--", "note-data"],
+            &[],
+        )?;
+        if listing.is_empty() {
+            return Ok(Self::default());
+        }
+        let mut files = Map::new();
+        for entry in listing.split(|&b| b == 0).filter(|e| !e.is_empty()) {
+            let (header, path) = std::str::from_utf8(entry)
+                .map_err(|_| "invalid path")?
+                .split_once('\t')
+                .ok_or("invalid tree")?;
+            let hash = header
+                .strip_prefix("100644 blob ")
+                .ok_or("unexpected mode")?;
+            files.insert(path, hash);
+        }
+        let sidecar = files.remove("note-data/graph").ok_or("missing graph")?;
+        let graph: Graph = serde_json::from_slice(&git(&["cat-file", "blob", sidecar], &[])?)
+            .map_err(|_| "invalid graph")?;
+        if graph.index()? != graph.postings || files.len() != graph.nodes.len() {
+            return Err("inconsistent graph".into());
+        }
+        let mut records = Map::new();
+        for &id in graph.nodes.keys() {
+            let path = format!("note-data/{id}");
+            let hash = files.get(path.as_str()).ok_or("missing node")?;
+            let node = Datagram::decode(&git(&["cat-file", "blob", hash], &[])?, &graph)
+                .map_err(|e| format!("{e:?}"))?;
+            records.insert(id, node);
+        }
+        Ok(Self { graph, records })
+    }
+
+    fn apply(&mut self, request: Capture) -> Result<()> {
+        if request.version != VERSION || request.nodes.is_empty() {
+            return Err("invalid version or empty batch".into());
+        }
+        extend(&mut self.graph.sources, request.sources)?;
+        extend(&mut self.graph.times, request.times)?;
+        extend(&mut self.graph.labels, request.labels)?;
+        let mut seen = Set::new();
+        for n in request.nodes {
+            if !seen.insert(n.id) || self.records.contains_key(&n.id) != n.replaces {
+                return Err("duplicate node or missing correction target".into());
+            }
+            let mut metadata = Metadata::default();
+            for (key, val) in n.metadata {
+                let field = Field::ALL
+                    .into_iter()
+                    .find(|f| f.name() == key)
+                    .ok_or("unknown field")?;
+                metadata.set(field.logical(val).map_err(|e| format!("{e:?}"))?);
+            }
+            let record = Datagram {
+                metadata,
+                source: n.source,
+                time: n.time,
+                payload: n.payload,
+            };
+            record.encode(&self.graph).map_err(|e| format!("{e:?}"))?;
+            self.records.insert(n.id, record);
+            self.graph.nodes.insert(n.id, n.context);
+        }
+        self.graph.postings = self.graph.index()?;
+        Ok(())
+    }
+
+    fn tree(&self, base: &str) -> Result<String> {
+        let mut files = Vec::new();
+        let mut write_blob = |name: &str, bytes: &[u8]| -> Result<()> {
+            let hash = oid(&["hash-object", "-w", "--stdin"], bytes)?;
+            files.extend(format!("100644 blob {hash}\t{name}\0").bytes());
+            Ok(())
+        };
+        write_blob(
+            "graph",
+            &serde_json::to_vec(&self.graph).map_err(|_| "graph encoding")?,
+        )?;
+        for (id, n) in &self.records {
+            write_blob(
+                &id.to_string(),
+                &n.encode(&self.graph).map_err(|e| format!("{e:?}"))?,
+            )?
+        }
+        let data = oid(&["mktree", "-z"], &files)?;
+        let mut root = Vec::new();
+        for entry in git(&["ls-tree", "--full-tree", "-z", base], &[])?.split(|&b| b == 0) {
+            if !entry.is_empty()
+                && entry.splitn(2, |&b| b == b'\t').nth(1) != Some(b"note-data".as_slice())
+            {
+                root.extend_from_slice(entry);
+                root.push(0);
+            }
+        }
+        root.extend(format!("040000 tree {data}\tnote-data\0").bytes());
+        oid(&["mktree", "-z"], &root)
+    }
+}
+
+/// Write immutable objects first. Verify the base and create a new pending ref in one transaction.
+pub fn capture(request: Capture) -> Result<Value> {
+    if !git(&["rev-parse", "--show-prefix"], &[])?
+        .iter()
+        .all(u8::is_ascii_whitespace)
+    {
+        return Err("capture requires repository root".into());
+    }
+    let base = revision("HEAD")?;
+    if request.base != base {
+        return Err("stale base".into());
+    }
+    if request.branch.is_empty()
+        || request.branch.len() > 64
+        || !request
+            .branch
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    {
+        return Err("invalid pending branch".into());
+    }
+    let branch = format!("refs/heads/memoria/{}", request.branch);
+    let mut snapshot = Snapshot::load(&base)?;
+    snapshot.apply(request)?;
+    let tree = snapshot.tree(&base)?;
+    let mut args = vec![
+        "commit-tree",
+        &tree,
+        "-p",
+        &base,
+        "-m",
+        "Capture Memoria datagrams",
+    ];
+    if git(&["config", "--bool", "--get", "commit.gpgsign"], &[]).as_deref() == Ok(b"true\n") {
+        args.push("-S");
+    }
+    let commit = oid(&args, &[])?;
+    let delta = git(
+        &[
+            "diff-tree",
+            "--no-commit-id",
+            "--no-renames",
+            "-r",
+            "--name-only",
+            "-z",
+            &base,
+            &commit,
+        ],
+        &[],
+    )?;
+    if delta.is_empty()
+        || delta
+            .split(|&b| b == 0)
+            .any(|p| !p.is_empty() && !p.starts_with(b"note-data/"))
+    {
+        return Err("invalid data diff".into());
+    }
+    let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\n");
+    git(&["update-ref", "--stdin"], txn.as_bytes())
+        .map_err(|_| "stale base or branch already exists")?;
+    Ok(json!({"status":"pending","commit":commit,"branch":branch,"base":base}))
+}
+
+pub fn lookup(rev: &str, label: &str, hops: u8) -> Result<Value> {
+    query(rev, label, hops, &Predicate::All(vec![]), None)
+}
+
+/// Apply metadata and time constraints to the reachable set, including the starting nodes.
+pub fn query(
+    rev: &str,
+    label: &str,
+    hops: u8,
+    filter: &Predicate,
+    time: Option<u32>,
+) -> Result<Value> {
+    if hops > 3 {
+        return Err("hop limit".into());
+    }
+    let commit = revision(rev)?;
+    let snapshot = Snapshot::load(&commit)?;
+    let g = &snapshot.graph;
+    let key = normalize(label);
+    let label_id = g
+        .labels
+        .iter()
+        .find(|(_, s)| normalize(s) == key)
+        .map(|(&id, _)| id)
+        .ok_or("unknown label")?;
+    let direct = g.postings.get(&label_id).cloned().unwrap_or_default();
+    let mut ids = direct.clone();
+    for _ in 0..hops {
+        let next: Vec<_> = ids
+            .iter()
+            .flat_map(|id| g.nodes[id].edges.iter().map(|e| e.target))
+            .collect();
+        ids.extend(next);
+    }
+    ids.retain(|id| {
+        let n = &snapshot.records[id];
+        filter.matches(n.metadata) && time.is_none_or(|t| n.time == t)
+    });
+    if ids.len() > 256 {
+        return Err("result limit exceeded".into());
+    }
+    let mut nodes = Vec::new();
+    for id in ids {
+        let ctx = &g.nodes[&id];
+        let n = &snapshot.records[&id];
+        let metadata: Map<_, _> = Field::ALL
+            .into_iter()
+            .filter_map(|f| n.metadata.get(f).map(|v| (f.name(), v.logical())))
+            .collect();
+        let labels: Map<_, _> = ctx.labels.iter().map(|id| (*id, &g.labels[id])).collect();
+        nodes.push(json!({
+            "id": id, "direct": direct.contains(&id), "payload": n.payload,
+            "bytes": 16 + n.payload.len(), "metadata": metadata,
+            "descriptor": n.metadata.bits(), "presence": n.metadata.presence(),
+            "labels": labels, "edges": ctx.edges, "provenance": ctx.provenance,
+            "source_id": n.source, "source": g.sources.get(&n.source),
+            "time_id": n.time, "time": g.times.get(&n.time)
+        }));
+    }
+    Ok(json!({"version":VERSION,"commit":commit,"label_id":label_id,"nodes":nodes}))
+}

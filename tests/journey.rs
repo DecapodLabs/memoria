@@ -1,0 +1,175 @@
+//! Exercise the actual executable and a disconnected Git clone.
+use serde_json::{json, Value};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::SystemTime,
+};
+
+struct Fixture(PathBuf);
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+fn run(path: &Path, program: &str, args: &[&str], input: &[u8], ok: bool) -> Vec<u8> {
+    let mut cmd = Command::new(program);
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with("GIT_") {
+            cmd.env_remove(k);
+        }
+    }
+    let mut child = cmd
+        .current_dir(path)
+        .args(args)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_AUTHOR_NAME", "Fixture")
+        .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Fixture")
+        .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let r = child.wait_with_output().unwrap();
+    assert_eq!(
+        r.status.success(),
+        ok,
+        "{args:?} {}",
+        String::from_utf8_lossy(&r.stderr)
+    );
+    if ok {
+        r.stdout
+    } else {
+        r.stderr
+    }
+}
+fn git(p: &Path, args: &[&str]) -> String {
+    String::from_utf8(run(p, "git", args, &[], true))
+        .unwrap()
+        .trim()
+        .into()
+}
+fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
+    serde_json::from_slice(&run(
+        p,
+        env!("CARGO_BIN_EXE_memoria"),
+        args,
+        &serde_json::to_vec(input).unwrap(),
+        ok,
+    ))
+    .unwrap()
+}
+
+#[test]
+fn capture_classify_commit_clone_lookup_recover() {
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let p = std::env::temp_dir().join(format!("memoria-journey-{}-{nonce}", std::process::id()));
+    fs::create_dir(&p).unwrap();
+    let _fixture = Fixture(p.clone());
+    git(&p, &["init", "-q", "-b", "main"]);
+    fs::create_dir_all(p.join(".decapod/managed/specs")).unwrap();
+    fs::write(p.join(".decapod/managed/specs/INTENT.md"), "fixture").unwrap();
+    git(&p, &["add", "."]);
+    git(&p, &["commit", "-qm", "initial"]);
+    let base = git(&p, &["rev-parse", "HEAD"]);
+    let mut request = json!({"version":2,"branch":"atlas","sources":{"81":"On 2026-12-19, the Atlas team decided to move the weekly reviews from Tuesday to Thursday at 09:30 Pacific, starting 2027-01-07. The change applies only to the engineering group and does not affect the Tuesday safety review for field staff. The earlier engineering schedule was Tuesday at 09:30 Pacific."},"times":{"56":"2026-12-19","57":"2027-01-07"},"labels":{"42":"Atlas","53":"Scheduling","77":"Former schedule"},"nodes":[{"id":4102,"payload":"On 2026-12-19, the Atlas team decided to move the weekly reviews from Tuesday to Thursday at 09:30 Pacific, starting 2027-01-07. The change applies only to the engineering group and does not affect the Tuesday safety review for field staff.","metadata":{"importance":3,"priority":0,"relation_weight":2,"relation_depth":1,"source_value":3,"confidence":2,"durability":3,"sensitivity":1,"node_kind":8,"source_kind":2,"knowledge_kind":6,"temporal_kind":3,"derivation_kind":1,"maintenance_state":0},"source":81,"time":57,"context":{"provenance":"Synthetic meeting minutes, 2026-12-19. Classified by capture agent.","labels":[42,53],"edges":[{"kind":"supersedes","target":4101}]}},{"id":4101,"payload":"The earlier engineering schedule was Tuesday at 09:30 Pacific.","source":81,"time":56,"metadata":{"node_kind":1,"maintenance_state":3},"context":{"provenance":"Earlier schedule in synthetic meeting minutes.","labels":[77],"edges":[]}}]});
+    request["base"] = json!(base);
+    for (path, bad) in [
+        ("/version", json!(1)),
+        ("/base", json!("stale")),
+        ("/nodes/0/source", json!(99)),
+        ("/nodes/0/time", json!(99)),
+        ("/nodes/0/context/edges/0/target", json!(999)),
+        ("/nodes/0/context/labels/0", json!(0)),
+        ("/nodes/0/metadata/priority", json!(3)),
+        ("/nodes/0/id", json!(4101)),
+        ("/nodes/0/payload", json!("x".repeat(241))),
+        ("/branch", json!("../main")),
+    ] {
+        let mut copy = request.clone();
+        *copy.pointer_mut(path).unwrap() = bad;
+        assert!(cli(&p, &["capture"], &copy, false)["error"].is_string());
+    }
+    assert_eq!(git(&p, &["branch", "--format=%(refname:short)"]), "main");
+    let result = cli(&p, &["capture"], &request, true);
+    assert_eq!(result["status"], "pending");
+    assert_eq!(git(&p, &["rev-parse", "HEAD"]), base);
+    assert_eq!(git(&p, &["status", "--porcelain"]), "");
+    cli(&p, &["capture"], &request, false);
+    git(
+        &p,
+        &[
+            "clone",
+            "--quiet",
+            "--no-local",
+            "--single-branch",
+            "-b",
+            "memoria/atlas",
+            ".",
+            "clone",
+        ],
+    );
+    let q = p.join("clone");
+    git(&q, &["remote", "remove", "origin"]);
+    assert_eq!(git(&q, &["rev-parse", "HEAD"]), result["commit"]);
+    assert_eq!(
+        git(&q, &["diff", "--name-only", "HEAD^", "HEAD"]),
+        "note-data/4101\nnote-data/4102\nnote-data/graph"
+    );
+    assert_eq!(git(&q, &["cat-file", "-s", "HEAD:note-data/4102"]), "256");
+    let direct = cli(&q, &["lookup", "HEAD", "ATLAS", "0"], &Value::Null, true);
+    assert_eq!(direct["nodes"].as_array().unwrap().len(), 1);
+    let recovered = cli(&q, &["lookup", "HEAD", "Atlas", "1"], &Value::Null, true);
+    assert_eq!(recovered["label_id"], 42);
+    let mut query = json!({"revision":"HEAD","label":"Atlas","hops":1,"time":57,
+        "filter":{"all":[{"equal":["node_kind",8]},{"between":["priority",0,1]},
+            {"any":[{"unknown":"confidence"},{"equal":["confidence",2]}]}]}});
+    assert_eq!(cli(&q, &["query"], &query, true), direct);
+    query["time"] = json!(56);
+    assert_eq!(cli(&q, &["query"], &query, true)["nodes"], json!([]));
+    query["filter"] = json!({"between":["node_kind",0,8]});
+    cli(&q, &["query"], &query, false);
+    let n = &recovered["nodes"][1];
+    assert_eq!(n["bytes"], 256);
+    assert_eq!(n["presence"], 16383);
+    assert_eq!(n["descriptor"], 522742627);
+    assert_eq!(n["payload"], request["nodes"][0]["payload"]);
+    assert_eq!(n["metadata"], request["nodes"][0]["metadata"]);
+    assert_eq!(n["labels"], json!({"42":"Atlas","53":"Scheduling"}));
+    assert_eq!(n["edges"], request["nodes"][0]["context"]["edges"]);
+    assert_eq!(n["source"], request["sources"]["81"]);
+    assert_eq!(n["time"], "2027-01-07");
+    assert_eq!(recovered["nodes"][0]["id"], 4101);
+    assert_eq!(recovered["nodes"][0]["direct"], false);
+    assert_eq!(git(&q, &["status", "--porcelain"]), "");
+    request["base"] = result["commit"].clone();
+    request["branch"] = json!("corrected");
+    request["nodes"].as_array_mut().unwrap().pop();
+    request["nodes"][0]["replaces"] = json!(true);
+    request["nodes"][0]["payload"] = json!("Correction pending confirmation of the new date.");
+    request["sources"]["81"] = json!("attempted overwrite");
+    cli(&q, &["capture"], &request, false);
+    request["sources"] = json!({});
+    let updated = cli(&q, &["capture"], &request, true);
+    let next = cli(
+        &q,
+        &["lookup", updated["commit"].as_str().unwrap(), "Atlas", "0"],
+        &Value::Null,
+        true,
+    );
+    assert_eq!(next["nodes"][0]["id"], 4102);
+    assert_eq!(next["nodes"][0]["payload"], request["nodes"][0]["payload"]);
+    assert_eq!(
+        cli(&q, &["lookup", "HEAD", "Atlas", "1"], &Value::Null, true),
+        recovered
+    );
+}

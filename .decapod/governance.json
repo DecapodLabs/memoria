@@ -20,6 +20,11 @@
       "id": "pr46",
       "summary": "Preserve PR 46 history and mascot and consolidate the README and local pilot guide",
       "input_digest": "sha256:340faba5c7b3996e64865b506a5cf7d1330825fd0ebb52192c2cfd2ee2b23300"
+    },
+    {
+      "id": "pilot-docs",
+      "summary": "Integrate the signed Rust history, preserve the PR mascot and consolidate technical topics into managed specs",
+      "input_digest": "sha256:7831b2940442cf78f9874d66fbdb03b7cc3f6636d8e19b1ce387c10009cd4d50"
     }
   ],
   "intents": {
@@ -107,8 +112,17 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f6641fa6a2449b267d7f343d1539412a786655bb1914625d0e5cfb4d5117ea0f",
-      "checks": [],
+      "artifact_hash": "sha256:c1201027de665fba72fe514672bc6685c79510864d30006224de630d3dbbd11c",
+      "checks": [
+        {
+          "name": "documentation-examples",
+          "status": "passed"
+        },
+        {
+          "name": "local-links",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
@@ -130,10 +144,17 @@
             "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA8F5P7WM2YRQYME07HBR45P",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8F5P7WM2YRQYME07HBR45P": {
@@ -156,14 +177,36 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-ff, specs.refresh, git diff --cached --check, memoria capture, lookup, query",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "README.md",
+                  "assets/memoria.gif",
+                  "33 relative links and anchors resolved. Two JSON blocks executed in an isolated synthetic repository. Lookup and query returned the same node 4102. GIF matches PR 46 byte for byte with 72 frame controls. Rust source, manifests and tests identical to 9c2ee66."
+                ],
+                "proof_refs": [
+                  "local-links",
+                  "documentation-examples"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "git merge --no-ff, specs.refresh, git diff --cached --check, memoria capture, lookup, query"
+      ],
       "destination": "pull request",
       "evidence": [
+        "33 relative links and anchors resolved. Two JSON blocks executed in an isolated synthetic repository. Lookup and query returned the same node 4102. GIF matches PR 46 byte for byte with 72 frame controls. Rust source, manifests and tests identical to 9c2ee66.",
         "PR 46 head 20e0072b2d49fb1d8041dad3bad9a9f087e6080d. Preserve mascot as supplied, move pilot instructions and topic links to specs."
       ],
       "inspected_files": [
@@ -172,7 +215,9 @@
       "intent_id": "intent:change_01MA8F5P4WB6FSZQZZRCYPQXEF",
       "modified_files": [
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/README.md"
+        ".decapod/managed/specs/README.md",
+        "README.md",
+        "assets/memoria.gif"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"

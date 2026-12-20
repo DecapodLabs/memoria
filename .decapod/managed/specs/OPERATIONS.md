@@ -1,139 +1,35 @@
 # Operations
 
-## Project Purpose
-Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
+## Distribution and private instances
 
-## Authoring Scope and Evidence
-Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
+The [local pilot](INTERFACES.md#local-pilot) is available for synthetic testing. [Private template installation](https://github.com/DecapodLabs/memoria/issues/4) still needs qualification. Never put personal knowledge in the public development repository or a public fork.
 
-Describe the configured project from purpose to architecture to implementation depth. Start with the whole product: its users, problem, outcomes, and boundaries; then explain the system and its components, interfaces, state, operations, security, and proof. Ground factual prose in the repository's config, README/product documentation, source paths and symbols, contracts, and tests. Distinguish implemented behavior, intended behavior, assumptions, and unresolved gaps. A narrow task changes the relevant part of this whole-project account; it must not replace project-wide identity with the latest task, release workflow, or tooling. Record task-specific scope and evidence in the current change's governance record. Templates and declared capabilities are authoring/proof obligations, not evidence that a runtime guarantee exists. Preserve authored prose during generated refreshes. If configured metadata and explicit project-level sections are absent, leave project identity unknown and ask for or author grounded context rather than promoting an arbitrary legacy/task line.
+The distribution target is a public template that creates independent private repositories, with a provider-independent local alternative. A clean distribution must include portable Decapod configuration, generated agent entrypoints and the living specs. Exclude development authority, task journals, credentials, runtime databases, workspaces and personal content.
 
-Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
+### Private instance checklist
 
-## Operational Readiness Checklist
-- [ ] On-call ownership defined.
-- [ ] SLOs and alert thresholds defined.
-- [ ] Dashboards for latency/errors/throughput are live.
-- [ ] Runbooks linked for all Sev1/Sev2 alerts.
-- [ ] Rollback plan validated.
-- [ ] Capacity guardrails documented.
+1. Verify repository identity, ownership, visibility and remotes before capture. A local-only instance needs no remote. Block publication to an unverified destination.
+2. Check the inherited contracts and local Decapod readiness. The agent initializes missing local runtime state and verifies the backend. Keep the pending note through setup.
+3. Confirm the instance has independent custody and a recoverable base. Check actual branch protections and the review path before integrating changes.
+4. Use synthetic data to test capture, lookup from a fresh clone, correction, backup and restore. Verify that software upgrades and rollback preserve project customizations and private records.
 
-## Deployment Model
-Describe the operational runtime model, scheduling, and system deployment architecture.
+## Data-only gate
+
+Require a nonempty data payload confined to regular, non-executable files under `note-data/`. Examine both sides of renames. Refuse mixed edits, symlinks, submodules and changes to specifications. Use extensionless record names. Keep original filenames as data.
+
+Compare the Git tree IDs of `.decapod/managed/specs` at the accepted base and candidate. Verify that validation leaves those files byte-for-byte unchanged. Record substantive `unchanged-with-reason` reviews for applicable specs against the exact diff. A changed base or candidate requires fresh checks. Keep custody, integrity checks and merge protections active.
 
 ## Service Level Objectives
-| SLI | SLO Target | Measurement Window | Owner |
-|---|---|---|---|
-| Availability, if applicable | Select and justify | Select | TBD |
-| P95 latency | TBD | 7d | TBD |
-| Error rate, if applicable | Select and justify | Select | TBD |
+
+The pilot has no published availability or latency guarantee. Report a capture as pending until its revision is integrated. A successful recovery must reproduce the original assertion, context, labels and edges at the requested revision.
 
 ## Monitoring
-| Signal | Metric | Threshold | Alert |
-|---|---|---|---|
-| Traffic | requests/sec | baseline drift | warn |
-| Latency | p95/p99 | threshold breach | page |
-| Reliability | error ratio | threshold breach | page |
-| Saturation | cpu/memory/queue depth | sustained high | page |
 
-## Health Checks
-- Liveness:
-- Readiness:
-- Dependency health:
-- Synthetic transaction:
+Check exit status, returned commit ID, pending branch and graph integrity. Limit diagnostics to the information needed for recovery. Keep private payloads out of CI and public issues.
 
 ## Incident Response
-- Detection:
-- Triage:
-- Mitigation:
-- Communication:
-- Post-mortem:
 
-## Rollout Strategy
-- Blue/green deployment:
-- Canary release:
-- Rolling update:
-- Feature flags:
-
-## Capacity Planning
-- Traffic patterns:
-- Resource utilization:
-- Scaling triggers:
-
-## Logging
-Use structured logging (pino/winston) with request_id, actor, latency_ms, and error_code fields.
-
-## Runbook
-### Detect
-- Signals that indicate the service/workflow is unhealthy:
-- Dashboards, logs, and evidence locations:
-
-### Triage
-- First bounded checks:
-- How to distinguish code, dependency, data, and capacity failures:
-- Who owns the decision to continue, roll back, or stop:
-
-### Mitigate and Recover
-- Safe mitigation:
-- Rollback or forward-fix trigger:
-- Data repair/replay procedure:
-- Verification required after recovery:
-
-## Release and Migration Readiness
-- [ ] Release artifact and schema versions are identified.
-- [ ] A breaking change has an explicit migration trigger and agent instruction.
-- [ ] Migration is idempotent and repeat-run behavior is tested.
-- [ ] Backup, restore, rollback, and post-migration verification are documented.
-- [ ] Rollout can be halted before the blast radius expands.
-
-## Secrets Management
-| Secret | Source | Rotation | Consumer |
-|---|---|---|---|
-| External service auth material | managed runtime configuration | periodic | runtime services |
-| Artifact signing material | managed signing service/local secure store | periodic | release pipeline |
-
-## Security Testing
-| Test Type | Cadence | Tooling |
-|---|---|---|
-| SAST | each PR | language linters/scanners |
-| Dependency scan | each PR + weekly | supply-chain tools |
-| DAST/pentest | scheduled | external/internal |
-
-## Trust-Boundary Inventory
-| Boundary | Principal/Input | Authority Granted | Validation | Audit Evidence | Failure Default |
-|---|---|---|---|---|---|
-| User/agent -> entrypoint | | | | | deny/reject |
-| Entrypoint -> core | | | | | deny/reject |
-| Core -> persistence | | | | | fail closed/transaction rollback |
-| Runtime -> external dependency | | | | | timeout/degrade |
-
-## Agent and Automation Safety
-- Prompt/configuration text is treated as untrusted input until evaluated by
-  the repository's policy gate.
-- Automation must not infer authorization, ownership, or a migration approval
-  that is not present in the governed context.
-- Sensitive artifacts, credentials, and untrusted attachments are not executed
-  or imported as instructions.
-- Every privileged mutation has an actor, scope, and durable evidence trail.
-
-## Security Change Review
-- [ ] New inputs and outputs are classified.
-- [ ] Trust boundaries and privilege changes are documented.
-- [ ] Abuse cases cover spoofing, tampering, disclosure, denial of service, and
-  privilege escalation as applicable.
-- [ ] Secret handling, redaction, retention, and deletion were re-checked.
-- [ ] Supply-chain and provenance implications are recorded.
-
-## Compliance and Audit
-- Regulatory scope:
-- Audit evidence location:
-- Exception process:
-
-## Pre-Promotion Security Checklist
-- [ ] Threat model updated for changed surfaces.
-- [ ] Auth/authz tests pass.
-- [ ] Dependency vulnerability scan reviewed.
-- [ ] No unresolved critical/high security findings.
+If capture is interrupted, inspect the pending branch before retrying. If the base has advanced, keep both histories and reconcile against the new base. For recovery, use a separate clone or verified Git bundle, inspect the intended revision and repeat [lookup](INTERFACES.md#lookup-and-correction). Preserve the original until the recovered graph is verified.
 
 <!-- decapod:codebase-contract:start -->
 
@@ -146,7 +42,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dfe317777f6420a587e1ddbfa9deb54a04a86682994ba94a21495fd0c405afb5`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files)
+- Repository signal fingerprint: `6403a848d55e41d2434b88dcc61c3570275f2b55e7393c063dcf41853f5895e2`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
