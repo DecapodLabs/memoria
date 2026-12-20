@@ -19,7 +19,9 @@
 
 ## Quickstart
 
-1. Create your own **private repository** from the Memoria template.
+[![Create your Memoria](https://img.shields.io/badge/Create_your_Memoria-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DecapodLabs/memoria/generate)
+
+1. Click the button above to create your own repository. Select **Private**.
 2. Clone it and open your preferred agent in the repository.
 3. Start a conversation.
 
@@ -29,4 +31,4 @@
 
 Your agent handles capture, classification, relationships and retrieval. Git preserves the history.
 
-*Pre-release: the private-template workflow is under development and has not yet shipped.*
+*Pre-release: template generation will become available once the private-instance workflow is qualified.*
