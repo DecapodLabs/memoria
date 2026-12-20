@@ -73,6 +73,11 @@
       "id": "chk_memoria_78_79_v01964",
       "summary": "Adopt Decapod v0.196.4 external config and upgrade preservation across Memoria (#78, #79)",
       "input_digest": "sha256:bd4e051b01748fd6ea2ba95000a0a792305fb3fd256c429052b27ca4215485d7"
+    },
+    {
+      "id": "chk_memoria_78_79_v01964_heal",
+      "summary": "Commit v0.196.4 healed entrypoints and manifest",
+      "input_digest": "sha256:e34b3f6094e590cbdcd4e8c6da13069e39bc96b77fef5e68c2759048de140d8a"
     }
   ],
   "intents": {
