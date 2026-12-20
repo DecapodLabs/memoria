@@ -463,16 +463,17 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
         }
     }
 
-    // Verified private-remote fast-forward push with race-retry.
+    // Verified private-remote fast-forward push with race-retry and protected-branch PR fallback (#61).
     let mut remote_verified = false;
-    let sync_state = if !cfg.auto_push || url.is_none() {
-        "local_only"
+    let mut pr_info: Value = Value::Null;
+    let sync_state: String = if !cfg.auto_push || url.is_none() {
+        "local_only".into()
     } else if is_public_memoria_url(url.as_deref().unwrap_or("")) {
         return Err("refusing to push personal data to public DecapodLabs/memoria".into());
     } else if !conflicts.is_empty() {
-        "awaiting_push"
+        "awaiting_push".into()
     } else {
-        let mut state = "awaiting_push";
+        let mut state = "awaiting_push".to_string();
         for attempt in 0..3 {
             let head = revision("HEAD")?;
             let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
@@ -487,7 +488,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                     let text = String::from_utf8_lossy(&bytes);
                     if text.split_whitespace().next() == Some(head.as_str()) {
                         remote_verified = true;
-                        state = "remotely_integrated";
+                        state = "remotely_integrated".into();
                         break;
                     }
                 }
@@ -512,13 +513,31 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                 if reconcile_with_remote(&branch, &cfg.remote)? {
                     continue;
                 }
-                // Fetch succeeded and remote did not advance: likely branch protection.
-                state = "pr_required";
+                // Fetch succeeded and remote did not advance: branch protection (`pr_required`).
+                let remote_ref = format!("refs/remotes/{}/{branch}", cfg.remote);
+                if let Ok(remote_tip) = revision(&remote_ref) {
+                    if remote_tip != head {
+                        let pr_res = crate::pr_publish::publish_protected_pr(
+                            &cfg.remote,
+                            &branch,
+                            &remote_tip,
+                            &head,
+                        )?;
+                        state = pr_res["sync_state"]
+                            .as_str()
+                            .unwrap_or("pr_required")
+                            .to_owned();
+                        remote_verified = pr_res["remote_verified"].as_bool().unwrap_or(false);
+                        pr_info = pr_res["pr"].clone();
+                        break;
+                    }
+                }
+                state = "pr_required".into();
                 break;
             } else {
                 // Remote unreachable / offline.
                 fetch_status = "offline".to_string();
-                state = "awaiting_push";
+                state = "awaiting_push".into();
                 break;
             }
         }
@@ -537,6 +556,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
         "drained": drained,
         "conflicts": conflicts,
         "remote_verified": remote_verified,
+        "pr": pr_info,
         "config": {
             "auto_fetch": cfg.auto_fetch,
             "auto_merge": cfg.auto_merge,
