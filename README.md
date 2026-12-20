@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://decapodlabs.ai/#memoria"><img src="https://raw.githubusercontent.com/DecapodLabs/memoria/cea18d83417c5311958348007e7c5970439f34a0/assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></a>
+  <a href="https://decapodlabs.ai/#memoria"><picture><source type="image/webp" srcset="https://raw.githubusercontent.com/DecapodLabs/memoria/6461b3b85aec351335fa0bd380cb1ca80f1aeedb/assets/memoria-orbit-hd.webp"><img src="https://raw.githubusercontent.com/DecapodLabs/memoria/cea18d83417c5311958348007e7c5970439f34a0/assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></picture></a>
 </p>
 
 <h1 align="center">Memoria</h1>
