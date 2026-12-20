@@ -3,6 +3,7 @@
 </p>
 
 <h1 align="center">Memoria</h1>
+<p align="center"><b>Never forget.</b></p>
 <p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a></p>
 
 <p align="center"><strong>Your knowledge database. Operated by your agents.</strong></p>
@@ -21,6 +22,7 @@
 </p>
 
 <p align="center">Clone locally. Open your agent. Feed it everything.</p>
+
 
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
 
