@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "1d56debcb9f31444c8e07be021a96af6015d17c1",
+    "accepted_commit": "bfb61f4171d990407ef32830a2cf18a998e192bb",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,30 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAA2J1DTVRXSZS9DNVPJCEXD",
-    "base_commit": "1d56debcb9f31444c8e07be021a96af6015d17c1",
+    "id": "change_01MAA32W4EFG5GVFRD322XH1XM",
+    "base_commit": "bfb61f4171d990407ef32830a2cf18a998e192bb",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-82-86-truth-budget": {
-      "statement": "evidence_query and resurface_context resolve explicit supersession/contradiction chains before answer selection (#82) and enforce exact serialized JSON byte-based context budgets with deterministic oversized skipping (#86)",
-      "falsifier": "An obsolete or disputed note surfaces as a settled current fact at K=1 or K=5, or resurface_context exceeds token_budget or breaks early on an oversized middle item",
+    "claim-84-redaction-durability": {
+      "statement": "Redaction detaches payload, provenance, source, time, labels, and edges, prunes orphaned exclusive metadata from exports, reports unresolved dependent copies without printing their contents, and blocks silent resurrection across archive restore and stale-writer sync",
+      "falsifier": "A synthetic secret survives ordinary search, rank, evidence, resurfacing, traversal, export, or index rebuild after redaction, or is silently resurrected by restore or stale-writer sync",
       "status": "supported",
       "proof_refs": [
-        "tests/retrieval.rs::issue_82_supersession_contradictions_disputes_and_pinned_history",
-        "tests/retrieval.rs::issue_86_context_budget_accounts_for_serialized_output_and_skips_oversized"
+        "tests/lifecycle.rs::issue_84_redaction_durability_across_recall_export_index_archive_and_sync"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-82-86-final",
-      "summary": "Implement #82 truth/dispute resolution and #86 serialized context budget accounting with regression proofs",
-      "input_digest": "sha256:956f659d5e6e2becdca88598366929ff6eb3be3d97738d4eb37990a2a8412e61"
+      "id": "chk-84-final",
+      "summary": "Implement #84 redaction durability across recall, export, index rebuild, archive restore, and stale-writer sync",
+      "input_digest": "sha256:d6a75cc926f0659f3db218d6319c5bbf42120576c81107d891d37eaddbae2102"
     }
   ],
   "intents": {
-    "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD": {
+    "intent:change_01MAA32W4EFG5GVFRD322XH1XM": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -73,14 +72,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
+      "id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
-      "refined_intent": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
+      "raw_intent": "Implement #84: Define what stays redacted after recall, restore and sync",
+      "refined_intent": "Implement #84: Define what stays redacted after recall, restore and sync",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -93,7 +92,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
+      "intent": "Implement #84: Define what stays redacted after recall, restore and sync",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -103,64 +102,64 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Component boundaries unchanged; TruthIndex and serialized budget estimator live inside src/retrieval.rs",
-          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
-          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
+          "reason": "Component boundaries unchanged; anti-resurrection enforced at capture and sync reconciliation boundaries",
+          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
+          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
           "spec_material_hash": "99329c8388104bfd7fa300d73cfb6f43caf33fcaf1b127ec52bf51bcab14fab6"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated retrieval/resurfacing interface contracts for #82 truth resolution and #86 serialized context budgets",
-          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
-          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
+          "reason": "Existing CLI command signatures unchanged; redact output adds redaction_boundary and unresolved_dependent_copies fields",
+          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
+          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
           "spec_material_hash": "9017962ea9fdc38eab7a9cdc4ae4a62dd5ed7223a703d90c5889fd420da672a7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational deployment and runbooks unchanged by #82 and #86",
-          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
-          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
+          "reason": "Operational runbooks unchanged; hard-delete export-and-reinit guidance preserved",
+          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
+          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
           "spec_material_hash": "2bcee58d045a7a95b587e6697f6095cf957bd4f86db2ac833a4d004214e9959b"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security trust boundaries unchanged by #82 and #86",
-          "reviewed_code_fingerprint": "762c863b5f618f2d7b7174edfab71341f6710fc1e23cb5cd8ff6e1d37e58eab5",
-          "reviewed_diff_fingerprint": "ed6e05a3f835b14ec12f25fdd949ffdf0c0de7550a8abb1542d3165e5c40cc9f",
-          "spec_material_hash": "342ecb88de6612594824a157ab109e56da4a34fc03b35d3ab3a845c9341a8b30"
+          "reason": "Documented #84 redaction durability boundary, anti-resurrection rules, dependent-copy reporting, and historical revision limits",
+          "reviewed_code_fingerprint": "93954e414b2d990a63b5bde9d38accfa704865ad273223a1451e68c416d3c9f0",
+          "reviewed_diff_fingerprint": "fe448c196add5d07c05ea782c8d59e9d89a98b1b13ad983465d90703a33d1a34",
+          "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #82 (truth/dispute resolution in evidence and resurfacing) and #86 (accurate serialized context budget)",
+      "title": "Implement #84: Define what stays redacted after recall, restore and sync",
       "todo_ids": [
-        "feat_01maa2h1nyjefqww"
+        "feat_01maa31vwsgs3kmh"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797782313Z"
+      "updated_at": "1797782861Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:338db5a193a5b9ea903f92f513882d06b98535c636a5fa6b873c53e02e54a01a",
+      "artifact_hash": "sha256:eb251de4774a3037359918981893ed37c891292bbce5462e388d03855c603a06",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
+            "intent_id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
+            "intent_id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
             "kind": "refined",
             "sequence": 3
           }
@@ -174,7 +173,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MAA2J1DTVRXSZS9DNVPJCEXD",
+      "intent_id": "intent:change_01MAA32W4EFG5GVFRD322XH1XM",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -182,10 +181,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAA2J1JCXF5SKHTXF1JHYB9X",
+      "run_id": "branch_01MAA32W9FEWYT4369GSHD5AF0",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maa2h1nyjefqww",
+      "task_id": "feat_01maa31vwsgs3kmh",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

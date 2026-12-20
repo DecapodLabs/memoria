@@ -454,3 +454,316 @@ fn filtered_export_enforces_privacy_boundary_across_all_surfaces() {
     assert_eq!(full["export"]["labels"].as_object().unwrap().len(), 4);
     assert_eq!(full["export"]["aliases"].as_object().unwrap().len(), 2);
 }
+
+#[test]
+fn issue_84_redaction_durability_across_recall_export_index_archive_and_sync() {
+    let fix = temp_repo("redaction-84");
+    let p = &fix.0;
+    let base0 = git(p, &["rev-parse", "HEAD"]);
+    let now = 1_750_000_000_u64;
+
+    // Seed:
+    // - Node 1: synthetic secret in payload, provenance, exclusive source, exclusive label + alias, shared label.
+    // - Node 2: linked summary referencing node 1 (independent record; must NOT be deleted, must be reported without printing its contents).
+    // - Node 3: unrelated clean note sharing label 1 ("SharedTeam") and source 1 ("shared-handbook").
+    let cap = cli(
+        p,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base0,
+            "branch": "seed-84",
+            "sources": {
+                "1": "shared-handbook",
+                "2": "https://secret-84-exclusive-source.invalid/vault"
+            },
+            "times": {
+                "1": "1749990000",
+                "2": "1749991111"
+            },
+            "labels": {
+                "1": "SharedTeam",
+                "2": "SECRET_84_EXCLUSIVE_LABEL"
+            },
+            "nodes": [
+                {
+                    "id": 1,
+                    "payload": "SECRET_84_PAYLOAD api key zeta-991",
+                    "source": 2, "time": 2,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {
+                        "provenance": "SECRET_84_PROVENANCE",
+                        "labels": [1, 2],
+                        "edges": []
+                    }
+                },
+                {
+                    "id": 2,
+                    "payload": "Summary note mentioning dependent copy of vault setup.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {
+                        "provenance": "summary-agent",
+                        "labels": [1],
+                        "edges": [{"kind": "summarizes", "target": 1}]
+                    }
+                },
+                {
+                    "id": 3,
+                    "payload": "Unrelated team standup is at 10:00 daily.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {
+                        "provenance": "clean-agent",
+                        "labels": [1],
+                        "edges": []
+                    }
+                }
+            ]
+        }),
+        true,
+    );
+    git(p, &["merge", "--ff-only", cap["branch"].as_str().unwrap()]);
+
+    // Rename exclusive label 2 so an alias ("secret_84_exclusive_label") also exists!
+    let base1 = git(p, &["rev-parse", "HEAD"]);
+    let ren = cli(
+        p,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base1,
+            "branch": "rename-84",
+            "rename_labels": {"2": "SECRET_84_EXCLUSIVE_RENAMED"}
+        }),
+        true,
+    );
+    git(p, &["merge", "--ff-only", ren["branch"].as_str().unwrap()]);
+    let rev_before = git(p, &["rev-parse", "HEAD"]);
+
+    // Create a pre-redaction archive and derived index to simulate older derived state.
+    let _arch = cli(p, &["archive", &rev_before, &now.to_string(), "0"], &Value::Null, true);
+    let _idx0 = cli(p, &["index", &rev_before], &Value::Null, true);
+
+    // Offline stale writer branches from rev_before BEFORE redaction:
+    // - Writer B1 edits unrelated node 3 (clean merge after redaction must keep node 1 redacted).
+    let stale_unrelated = cli(
+        p,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": rev_before,
+            "branch": "stale-unrelated",
+            "nodes": [{
+                "id": 4,
+                "payload": "New unrelated note from offline writer.",
+                "source": 1, "time": 1,
+                "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                "context": {"provenance": "offline-writer", "labels": [1], "edges": []}
+            }]
+        }),
+        true,
+    );
+    // - Writer B2 edits node 1 (trying to update metadata on the secret node -> must fail closed and never resurrect!).
+    let stale_resurrect = cli(
+        p,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": rev_before,
+            "branch": "stale-resurrect",
+            "nodes": [{
+                "id": 1,
+                "payload": "SECRET_84_PAYLOAD api key zeta-991",
+                "source": 2, "time": 2,
+                "metadata": {"sensitivity": 0, "durability": 4, "maintenance_state": 0},
+                "context": {
+                    "provenance": "SECRET_84_PROVENANCE",
+                    "labels": [1, 2],
+                    "edges": []
+                },
+                "replaces": true
+            }]
+        }),
+        true,
+    );
+
+    // Now redact node 1 on main!
+    let red = cli(p, &["redact", "HEAD", "1", "redact-84"], &Value::Null, true);
+    let red_str = serde_json::to_string(&red).unwrap();
+    // Redact response must report unresolved dependent copy (node 2) WITHOUT printing its payload or secret text!
+    assert!(!red_str.contains("Summary note mentioning dependent copy"));
+    assert!(!red_str.contains("SECRET_84_PAYLOAD"));
+    assert!(!red_str.contains("secret-84-exclusive-source.invalid"));
+    let deps = red["unresolved_dependent_copies"].as_array().unwrap();
+    assert!(deps.iter().any(|d| d["node_id"] == 2), "must report linked summary node 2: {red}");
+    assert_eq!(red["redaction_boundary"]["hides_payload"], true);
+    assert_eq!(red["redaction_boundary"]["suppresses_from_current_use"], true);
+    assert_eq!(red["redaction_boundary"]["permanent_deletion"], false);
+    assert_eq!(red["redaction_boundary"]["history_retained_in_git"], true);
+    git(p, &["merge", "--ff-only", red["branch"].as_str().unwrap()]);
+    let rev_after = git(p, &["rev-parse", "HEAD"]);
+
+    // 1. Ordinary lexical search, rank, evidence, resurface-context, traversal, and export must NOT leak secret!
+    let q_text = cli(
+        p,
+        &["query"],
+        &json!({
+            "version": 2,
+            "revision": rev_after,
+            "text": "SECRET_84_PAYLOAD",
+            "hops": 0,
+            "filter": {"all": []}
+        }),
+        true,
+    );
+    assert_eq!(q_text["nodes"].as_array().unwrap().len(), 0);
+
+    let rank = cli(
+        p,
+        &["rank"],
+        &json!({
+            "revision": rev_after,
+            "query": "SECRET_84_PAYLOAD zeta-991",
+            "mode": "local_hybrid",
+            "limit": 5
+        }),
+        true,
+    );
+    assert!(rank["hits"].as_array().unwrap().iter().all(|h| h["id"] != 1));
+
+    let ev = cli(
+        p,
+        &["evidence", &rev_after, "SECRET_84_PAYLOAD", &now.to_string(), "5"],
+        &Value::Null,
+        true,
+    );
+    assert!(ev["remembered_facts"].as_array().unwrap().iter().all(|f| f["node_id"] != 1));
+
+    let res = cli(
+        p,
+        &["resurface-context"],
+        &json!({
+            "revision": rev_after,
+            "now": now,
+            "query": "SECRET_84_PAYLOAD",
+            "labels": ["SharedTeam"],
+            "max_items": 5,
+            "max_tokens": 1024
+        }),
+        true,
+    );
+    assert!(res["items"].as_array().unwrap().iter().all(|i| i["id"] != 1));
+
+    // Graph traversal from summary node 2 -> node 1 sees only [REDACTED] payload/provenance and detached source/labels.
+    let trav = cli(p, &["lookup", &rev_after, "SharedTeam", "1"], &Value::Null, true);
+    let trav_str = serde_json::to_string(&trav).unwrap();
+    assert!(!trav_str.contains("SECRET_84_PAYLOAD"));
+    assert!(!trav_str.contains("SECRET_84_PROVENANCE"));
+    assert!(!trav_str.contains("secret-84-exclusive-source.invalid"));
+    assert!(trav_str.contains("Unrelated team standup is at 10:00 daily."));
+    // Independent summary node 2 is preserved (never auto-deleted!).
+    assert!(trav["nodes"].as_array().unwrap().iter().any(|n| n["id"] == 2));
+
+    // Export (both filtered and unfiltered) must not leak secret payload, provenance, exclusive source, exclusive label, or exclusive alias!
+    let exp_unfiltered = cli(p, &["export", &rev_after, "json"], &Value::Null, true);
+    let exp_u_str = serde_json::to_string(&exp_unfiltered).unwrap();
+    for secret in [
+        "SECRET_84_PAYLOAD",
+        "SECRET_84_PROVENANCE",
+        "secret-84-exclusive-source.invalid",
+        "SECRET_84_EXCLUSIVE_LABEL",
+        "SECRET_84_EXCLUSIVE_RENAMED",
+    ] {
+        assert!(!exp_u_str.contains(secret), "unfiltered export leaked {secret}");
+    }
+    // Shared label and shared source remain intact for unrelated notes!
+    assert_eq!(exp_unfiltered["export"]["labels"]["1"], "SharedTeam");
+    assert_eq!(exp_unfiltered["export"]["sources"]["1"], "shared-handbook");
+
+    // 2. Rebuild derived index after redaction -> secret absent!
+    let _idx1 = cli(p, &["index", &rev_after], &Value::Null, true);
+    let q_post_idx = cli(
+        p,
+        &["query"],
+        &json!({
+            "version": 2,
+            "revision": rev_after,
+            "text": "SECRET_84_PAYLOAD",
+            "hops": 0,
+            "filter": {"all": []}
+        }),
+        true,
+    );
+    assert_eq!(q_post_idx["nodes"].as_array().unwrap().len(), 0);
+
+    // 3. Attempting to restore archived pre-redaction node 1 into current graph via capture fails closed (prevents silent resurrection)!
+    let restore_attempt = cli(
+        p,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": rev_after,
+            "branch": "restore-old-1",
+            "nodes": [{
+                "id": 1,
+                "payload": "SECRET_84_PAYLOAD api key zeta-991",
+                "source": 2, "time": 2,
+                "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                "context": {"provenance": "SECRET_84_PROVENANCE", "labels": [1], "edges": []},
+                "replaces": true
+            }]
+        }),
+        false,
+    );
+    assert!(
+        restore_attempt["error"].as_str().unwrap().contains("redacted"),
+        "restoring archived content over redacted node must fail closed: {restore_attempt}"
+    );
+
+    // 4. Reconciling stale offline writers:
+    //    - Unrelated stale writer reconciles cleanly AND node 1 stays redacted!
+    //    - Stale writer modifying redacted node 1 fails closed with redaction conflict!
+    let sync_res = cli(
+        p,
+        &["sync"],
+        &json!({"auto_fetch": false, "auto_merge": true, "auto_push": false}),
+        true,
+    );
+    assert!(
+        sync_res["drained"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b == stale_unrelated["branch"].as_str().unwrap()),
+        "unrelated stale writer must reconcile cleanly: {sync_res}"
+    );
+    assert!(
+        sync_res["conflicts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["branch"] == stale_resurrect["branch"]
+                && c["error"].as_str().unwrap_or("").contains("redacted")),
+        "stale writer modifying redacted node must fail closed without resurrecting: {sync_res}"
+    );
+    // Verify node 1 is STILL redacted after sync!
+    let audit_post_sync = cli(p, &["privacy-audit", "HEAD"], &Value::Null, true);
+    assert_eq!(audit_post_sync["redacted_nodes"], json!([1]));
+
+    // 5. Pinned historical revision BEFORE redaction still reads original record from Git history (honest boundary).
+    let pinned = cli(
+        p,
+        &["query"],
+        &json!({
+            "version": 2,
+            "revision": rev_before,
+            "text": "SECRET_84_PAYLOAD",
+            "hops": 0,
+            "filter": {"all": []}
+        }),
+        true,
+    );
+    assert_eq!(pinned["nodes"].as_array().unwrap().len(), 1);
+    assert_eq!(pinned["nodes"][0]["id"], 1);
+}

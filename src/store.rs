@@ -384,6 +384,25 @@ impl Snapshot {
             if !seen.insert(n.id) || graph.nodes.contains_key(&n.id) != n.replaces {
                 return Err("duplicate node or missing correction target".into());
             }
+            if n.replaces && n.payload != "[REDACTED]" {
+                if let Ok(raw_old) = git(
+                    &["cat-file", "blob", &format!("{}:note-data/{}", request.base, n.id)],
+                    &[],
+                ) {
+                    if let Ok(old_rec) = Datagram::decode(&raw_old, graph) {
+                        let old_superseded = old_rec.metadata.get(Field::MaintenanceState)
+                            == Some(MaintenanceState::Superseded.into());
+                        let old_dismissed =
+                            graph.attention.get(&n.id) == Some(&Attention::Dismissed);
+                        if old_rec.payload == "[REDACTED]" && old_superseded && old_dismissed {
+                            return Err(format!(
+                                "cannot silently resurrect redacted node {}",
+                                n.id
+                            ));
+                        }
+                    }
+                }
+            }
             if n.id == 0 || n.context.provenance.trim().is_empty() {
                 return Err("missing identity or provenance".into());
             }
