@@ -1,5 +1,7 @@
 # Memoria
 
+[![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626)](https://github.com/DecapodLabs/decapod)
+
 **Your knowledge database. Your choice of agent.**
 
 Memoria is an open-source personal knowledge database operated entirely through AI agents. It turns the information you encounter into a persistent, interconnected body of knowledge that you can access across models, sessions and devices.
