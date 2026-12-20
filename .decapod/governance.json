@@ -44,6 +44,16 @@
     "base_commit": "2d81541466ec71b1c40bbfc5bd1ab55ff3e7c2da",
     "target_base": "origin/main"
   },
+  "claims": {
+    "claim-flywheel-hardening": {
+      "statement": "All nine P0/P1/P2 flywheel hardening fixes are implemented with unified release trust parity across update, update --branch, and auto-update, truthful sync push status, verified vX.Y.Z latest channel failing closed when untagged, /target gitignore, ls-remote fast path, post-success interval stamping, and graceful absent-config.toml fallback.",
+      "falsifier": "Any failure in cargo test --locked (including tests/external_config_and_two_device_releases.rs and tests/upgrade.rs) or decapod validate.",
+      "status": "supported",
+      "proof_refs": [
+        "cargo test --locked"
+      ]
+    }
+  },
   "checkpoints": [
     {
       "id": "chk-flywheel-hardening",
@@ -54,6 +64,11 @@
       "id": "chk-flywheel-hardening-claim",
       "summary": "Recorded supported claim for all nine flywheel hardening fixes.",
       "input_digest": "sha256:947fdcb7e59d7ebce87f8df1ea7424680e31f728b27ee877168a83a681f29a22"
+    },
+    {
+      "id": "chk-flywheel-hardening-final",
+      "summary": "All nine flywheel hardening fixes verified with full regression tests and supported claim.",
+      "input_digest": "sha256:a3f48e18f06b4322aca54d9f39e23479363c24909d0a746b7a055d0e7b7de9f1"
     }
   ],
   "intents": {
