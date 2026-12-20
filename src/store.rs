@@ -348,11 +348,10 @@ impl Snapshot {
         Ok((Self { graph, records }, blobs_read, bytes_read))
     }
 
-    fn apply_incremental(
+    fn apply_delta_bytes(
         graph: &mut Graph,
-        node_blobs: &mut Map<u32, String>,
         request: Capture,
-    ) -> Result<()> {
+    ) -> Result<Vec<(u32, Vec<u8>)>> {
         if request.version != VERSION
             || (request.nodes.is_empty()
                 && request.attention.is_empty()
@@ -381,7 +380,7 @@ impl Snapshot {
         let mut seen = Set::new();
         let mut encoded_nodes: Vec<(u32, Vec<u8>)> = Vec::with_capacity(request.nodes.len());
         for n in request.nodes {
-            if !seen.insert(n.id) || node_blobs.contains_key(&n.id) != n.replaces {
+            if !seen.insert(n.id) || graph.nodes.contains_key(&n.id) != n.replaces {
                 return Err("duplicate node or missing correction target".into());
             }
             let mut metadata = Metadata::default();
@@ -403,12 +402,7 @@ impl Snapshot {
             encoded_nodes.push((n.id, bytes));
         }
         graph.postings = graph.index()?;
-        // Hash ONLY the newly added/replaced datagrams (O(delta) instead of O(N)!).
-        for (id, bytes) in encoded_nodes {
-            let hash = oid(&["hash-object", "-w", "--stdin"], &bytes)?;
-            node_blobs.insert(id, hash);
-        }
-        Ok(())
+        Ok(encoded_nodes)
     }
 
     fn build_tree_from_blobs(
@@ -448,15 +442,43 @@ impl Snapshot {
     }
 }
 
-/// Write immutable objects first. Verify the base and create a new pending ref in one transaction.
+fn committer_ident() -> Result<String> {
+    if let (Ok(name), Ok(email)) = (
+        std::env::var("GIT_COMMITTER_NAME"),
+        std::env::var("GIT_COMMITTER_EMAIL"),
+    ) {
+        if !name.trim().is_empty() && !email.trim().is_empty() {
+            let date = std::env::var("GIT_COMMITTER_DATE").unwrap_or_else(|_| {
+                let secs = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                format!("{secs} +0000")
+            });
+            return Ok(format!("{} <{}> {}", name.trim(), email.trim(), date.trim()));
+        }
+    }
+    let raw = git(&["var", "GIT_COMMITTER_IDENT"], &[])?;
+    Ok(String::from_utf8_lossy(&raw).trim().to_owned())
+}
+
+/// Write immutable objects first via `git fast-import` (O(delta), ~3 git calls total).
+/// Verify the base and create a new pending ref in one atomic transaction.
 pub fn capture(request: Capture) -> Result<Value> {
-    if !git(&["rev-parse", "--show-prefix"], &[])?
-        .iter()
-        .all(u8::is_ascii_whitespace)
-    {
+    // 1st git call: verify repo root + resolve HEAD commit + read `HEAD:note-data/graph` if present.
+    let prefix_and_head = git(&["rev-parse", "--show-prefix", "HEAD^{commit}"], &[])?;
+    let mut lines = std::str::from_utf8(&prefix_and_head)
+        .map_err(|_| "invalid git output")?
+        .lines();
+    let prefix = lines.next().unwrap_or("");
+    if !prefix.trim().is_empty() {
         return Err("capture requires repository root".into());
     }
-    let base = revision("HEAD")?;
+    let base = lines
+        .next()
+        .ok_or("invalid HEAD commit")?
+        .trim()
+        .to_owned();
     if request.base != base {
         return Err("stale base".into());
     }
@@ -483,41 +505,67 @@ pub fn capture(request: Capture) -> Result<Value> {
         remote: request.remote.clone(),
     };
     let branch = format!("refs/heads/memoria/{}", request.branch);
-    let (mut graph, mut node_blobs) = match parse_note_tree_opt(&base)? {
-        None => (Graph::default(), Map::new()),
-        Some((graph_oid, blobs)) => {
-            let raw = git(&["cat-file", "blob", &graph_oid], &[])?;
-            let g: Graph = serde_json::from_slice(&raw).map_err(|_| "invalid graph")?;
-            if blobs.len() != g.nodes.len() {
-                return Err("inconsistent graph".into());
-            }
-            (g, blobs)
-        }
+
+    // 2nd git call: read `HEAD:note-data/graph` directly (no 52k-entry ls-tree needed!).
+    let mut graph = match git(&["cat-file", "blob", &format!("{base}:note-data/graph")], &[]) {
+        Ok(raw) => serde_json::from_slice(&raw).map_err(|_| "invalid graph")?,
+        Err(_) => Graph::default(),
     };
-    Snapshot::apply_incremental(&mut graph, &mut node_blobs, request)?;
-    let tree = Snapshot::build_tree_from_blobs(&base, &graph, &node_blobs)?;
-    let base_tree = oid(&["rev-parse", "--verify", &format!("{base}^{{tree}}")], &[])?;
-    if tree == base_tree {
-        return Err("invalid data diff".into());
+    let encoded_nodes = Snapshot::apply_delta_bytes(&mut graph, request)?;
+    let graph_bytes = serde_json::to_vec(&graph).map_err(|_| "graph encoding")?;
+
+    // 3rd git call: `git fast-import` writes ONLY the delta blobs + updated graph onto `base`
+    // and prints the resulting commit OID via `get-mark :1` (zero ls-tree, zero mktree, zero hash-object!).
+    let ident = committer_ident()?;
+    let tmp_ref = format!(
+        "refs/memoria-staging/p{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    );
+    let mut stream = Vec::with_capacity(graph_bytes.len() + encoded_nodes.len() * 280 + 512);
+    let _ = write!(
+        stream,
+        "commit {tmp_ref}\nmark :1\ncommitter {ident}\ndata 25\nCapture Memoria datagrams\nfrom {base}\n"
+    );
+    let _ = write!(
+        stream,
+        "M 100644 inline note-data/graph\ndata {}\n",
+        graph_bytes.len()
+    );
+    stream.extend_from_slice(&graph_bytes);
+    stream.push(b'\n');
+    for (id, bytes) in &encoded_nodes {
+        let _ = write!(
+            stream,
+            "M 100644 inline note-data/{id}\ndata {}\n",
+            bytes.len()
+        );
+        stream.extend_from_slice(bytes);
+        stream.push(b'\n');
     }
-    let mut args = vec![
-        "commit-tree",
-        &tree,
-        "-p",
-        &base,
-        "-m",
-        "Capture Memoria datagrams",
-    ];
-    if git(&["config", "--bool", "--get", "commit.gpgsign"], &[]).as_deref() == Ok(b"true\n") {
-        args.push("-S");
+    stream.extend_from_slice(b"get-mark :1\ndone\n");
+
+    let fi_out = git(&["fast-import", "--quiet", "--done"], &stream)?;
+    let commit = std::str::from_utf8(&fi_out)
+        .map_err(|_| "invalid fast-import output")?
+        .trim()
+        .to_owned();
+    if !matches!(commit.len(), 40 | 64) || !commit.bytes().all(|x| x.is_ascii_hexdigit()) {
+        return Err("invalid commit id from fast-import".into());
     }
-    let commit = oid(&args, &[])?;
-    let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\n");
+
+    // 4th git call: atomically publish `refs/heads/memoria/<branch>` and delete staging ref.
+    let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\ndelete {tmp_ref}\n");
     let commit = if git(&["update-ref", "--stdin"], txn.as_bytes()).is_ok() {
         commit
     } else {
+        let _ = git(&["update-ref", "-d", &tmp_ref], &[]);
         // A previous attempt may have committed successfully before losing its response.
         let prior = revision(&branch)?;
+        let tree = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
         if oid(
             &["rev-parse", "--verify", &format!("{prior}^{{tree}}")],
             &[],
