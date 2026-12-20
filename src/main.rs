@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 use memoria::{
+    archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     Field, Predicate, VERSION,
 };
@@ -123,6 +124,17 @@ fn run() -> Result<Value, String> {
             label,
             now.parse().map_err(|_| "invalid Unix timestamp")?,
         ),
+        [op, rev, now, cutoff] if op == "archive" => archive_at(
+            rev,
+            now.parse().map_err(|_| "invalid Unix timestamp")?,
+            cutoff.parse().map_err(|_| "invalid cutoff seconds")?,
+        ),
+        [op, rev, now, cutoff] if op == "archive-status" => archive_status(
+            rev,
+            now.parse().map_err(|_| "invalid Unix timestamp")?,
+            cutoff.parse().map_err(|_| "invalid cutoff seconds")?,
+        ),
+        [op, rev] if op == "index" => build_index(rev, DEFAULT_PARTITION_WINDOW_SECS),
         _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }

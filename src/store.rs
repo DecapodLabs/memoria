@@ -41,16 +41,16 @@ pub struct Context {
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Graph {
-    sources: Dict,
-    times: Dict,
-    labels: Dict,
-    postings: Map<u32, Set<u32>>,
-    nodes: Map<u32, Context>,
+pub(crate) struct Graph {
+    pub(crate) sources: Dict,
+    pub(crate) times: Dict,
+    pub(crate) labels: Dict,
+    pub(crate) postings: Map<u32, Set<u32>>,
+    pub(crate) nodes: Map<u32, Context>,
     #[serde(default, skip_serializing_if = "Map::is_empty")]
-    attention: Map<u32, Attention>,
+    pub(crate) attention: Map<u32, Attention>,
     #[serde(default, skip_serializing_if = "Map::is_empty")]
-    aliases: Map<String, u32>,
+    pub(crate) aliases: Map<String, u32>,
 }
 impl References for Graph {
     fn source(&self, id: u32) -> bool {
@@ -92,9 +92,13 @@ pub struct Capture {
     pub attention: Map<u32, Attention>,
     #[serde(default)]
     pub nodes: Vec<Input>,
+    #[serde(default)]
+    pub archive_now: Option<u64>,
+    #[serde(default)]
+    pub archive_age_secs: Option<u64>,
 }
 
-fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
     let mut child = Command::new("git")
         .arg("--no-replace-objects")
         .args(args)
@@ -110,7 +114,76 @@ fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
     }
     Ok(out.stdout)
 }
-fn oid(args: &[&str], input: &[u8]) -> Result<String> {
+
+/// Read an exact list of Git blob OIDs in a single `git cat-file --batch` subprocess.
+pub(crate) fn cat_file_batch(oids: &[String]) -> Result<Vec<Vec<u8>>> {
+    if oids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut input = Vec::with_capacity(oids.len() * 42);
+    for id in oids {
+        input.extend_from_slice(id.as_bytes());
+        input.push(b'\n');
+    }
+    let out = git(&["cat-file", "--batch"], &input)?;
+    let mut pos = 0usize;
+    let mut blobs = Vec::with_capacity(oids.len());
+    for _ in oids {
+        let nl = out[pos..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .ok_or("truncated git cat-file --batch header")?;
+        let header = std::str::from_utf8(&out[pos..pos + nl])
+            .map_err(|_| "invalid git cat-file --batch header")?;
+        pos += nl + 1;
+        let parts: Vec<&str> = header.split_whitespace().collect();
+        if parts.len() != 3 || parts[1] != "blob" {
+            return Err("missing or non-blob git object".into());
+        }
+        let size: usize = parts[2]
+            .parse()
+            .map_err(|_| "invalid blob size in git cat-file --batch")?;
+        if pos + size + 1 > out.len() {
+            return Err("truncated git cat-file --batch body".into());
+        }
+        blobs.push(out[pos..pos + size].to_vec());
+        pos += size + 1; // trailing newline
+    }
+    Ok(blobs)
+}
+
+/// Parse `note-data/` tree at `commit` into `(graph_blob_oid, Map<node_id, blob_oid>)`.
+pub(crate) fn parse_note_tree(commit: &str) -> Result<(String, Map<u32, String>)> {
+    let listing = git(
+        &["ls-tree", "--full-tree", "-rz", commit, "--", "note-data"],
+        &[],
+    )?;
+    if listing.is_empty() {
+        return Err("empty note-data tree".into());
+    }
+    let mut graph_oid = None;
+    let mut nodes = Map::new();
+    for entry in listing.split(|&b| b == 0).filter(|e| !e.is_empty()) {
+        let (header, path) = std::str::from_utf8(entry)
+            .map_err(|_| "invalid path")?
+            .split_once('\t')
+            .ok_or("invalid tree")?;
+        let hash = header
+            .strip_prefix("100644 blob ")
+            .ok_or("unexpected mode")?;
+        if path == "note-data/graph" {
+            graph_oid = Some(hash.to_owned());
+        } else if let Some(rest) = path.strip_prefix("note-data/") {
+            let id: u32 = rest.parse().map_err(|_| "invalid node path")?;
+            nodes.insert(id, hash.to_owned());
+        } else {
+            return Err("unexpected path in note-data".into());
+        }
+    }
+    Ok((graph_oid.ok_or("missing graph")?, nodes))
+}
+
+pub(crate) fn oid(args: &[&str], input: &[u8]) -> Result<String> {
     let bytes = git(args, input)?;
     let s = std::str::from_utf8(&bytes)
         .map_err(|_| "invalid git output")?
@@ -120,7 +193,7 @@ fn oid(args: &[&str], input: &[u8]) -> Result<String> {
     }
     Ok(s.to_owned())
 }
-fn revision(rev: &str) -> Result<String> {
+pub(crate) fn revision(rev: &str) -> Result<String> {
     oid(
         &[
             "rev-parse",
@@ -144,7 +217,7 @@ fn normalize(s: &str) -> String {
     s.trim().to_lowercase()
 }
 impl Graph {
-    fn label_id(&self, name: &str) -> Result<u32> {
+    pub(crate) fn label_id(&self, name: &str) -> Result<u32> {
         let key = normalize(name);
         self.aliases
             .get(&key)
@@ -207,18 +280,23 @@ impl Graph {
     }
 }
 #[derive(Default)]
-struct Snapshot {
-    graph: Graph,
-    records: Map<u32, Datagram>,
+pub(crate) struct Snapshot {
+    pub(crate) graph: Graph,
+    pub(crate) records: Map<u32, Datagram>,
 }
 impl Snapshot {
-    fn load(commit: &str) -> Result<Self> {
+    pub(crate) fn load(commit: &str) -> Result<Self> {
+        let (snap, _, _) = Self::load_with_counts(commit)?;
+        Ok(snap)
+    }
+
+    pub(crate) fn load_with_counts(commit: &str) -> Result<(Self, usize, usize)> {
         let listing = git(
             &["ls-tree", "--full-tree", "-rz", commit, "--", "note-data"],
             &[],
         )?;
         if listing.is_empty() {
-            return Ok(Self::default());
+            return Ok((Self::default(), 0, 0));
         }
         let mut files = Map::new();
         for entry in listing.split(|&b| b == 0).filter(|e| !e.is_empty()) {
@@ -232,20 +310,29 @@ impl Snapshot {
             files.insert(path, hash);
         }
         let sidecar = files.remove("note-data/graph").ok_or("missing graph")?;
-        let graph: Graph = serde_json::from_slice(&git(&["cat-file", "blob", sidecar], &[])?)
-            .map_err(|_| "invalid graph")?;
+        let graph_raw = git(&["cat-file", "blob", sidecar], &[])?;
+        let mut blobs_read = 1usize;
+        let mut bytes_read = graph_raw.len();
+        let graph: Graph = serde_json::from_slice(&graph_raw).map_err(|_| "invalid graph")?;
         if graph.index()? != graph.postings || files.len() != graph.nodes.len() {
             return Err("inconsistent graph".into());
         }
         let mut records = Map::new();
-        for &id in graph.nodes.keys() {
+        let ordered_ids: Vec<u32> = graph.nodes.keys().copied().collect();
+        let mut node_oids = Vec::with_capacity(ordered_ids.len());
+        for &id in &ordered_ids {
             let path = format!("note-data/{id}");
             let hash = files.get(path.as_str()).ok_or("missing node")?;
-            let node = Datagram::decode(&git(&["cat-file", "blob", hash], &[])?, &graph)
-                .map_err(|e| format!("{e:?}"))?;
+            node_oids.push((*hash).to_owned());
+        }
+        let raw_nodes = cat_file_batch(&node_oids)?;
+        blobs_read += raw_nodes.len();
+        for (id, raw) in ordered_ids.into_iter().zip(raw_nodes) {
+            bytes_read += raw.len();
+            let node = Datagram::decode(&raw, &graph).map_err(|e| format!("{e:?}"))?;
             records.insert(id, node);
         }
-        Ok(Self { graph, records })
+        Ok((Self { graph, records }, blobs_read, bytes_read))
     }
 
     fn apply(&mut self, request: Capture) -> Result<()> {
@@ -345,6 +432,12 @@ pub fn capture(request: Capture) -> Result<Value> {
     let base = revision("HEAD")?;
     if request.base != base {
         return Err("stale base".into());
+    }
+    if let (Some(now), Some(cutoff)) = (request.archive_now, request.archive_age_secs) {
+        crate::archive::maybe_archive_before_capture(&base, now, cutoff)?;
+        if revision("HEAD")? != base {
+            return Err("stale base".into());
+        }
     }
     if request.branch.is_empty()
         || request.branch.len() > 64
@@ -459,7 +552,8 @@ pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
         "commands": ["discover", "status REV", "capture", "query", "lookup REV LABEL HOPS",
-            "verify BASE CANDIDATE", "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE"],
+            "verify BASE CANDIDATE", "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
+            "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "stdin": {"capture": ["version","base","branch"], "query": ["revision","hops","filter"]},
         "query_select_one":{"label":"Name, alias or integer label ID","text":"All words in the node payload"},
         "query_example": {"version":VERSION,"revision":"HEAD","label":"Atlas","hops":0,"filter":{"all":[]},"limit":20},
@@ -499,7 +593,7 @@ pub enum Selector<'a> {
     Text(&'a str),
 }
 
-fn words(text: &str) -> Set<String> {
+pub(crate) fn words(text: &str) -> Set<String> {
     text.split(|ch: char| !ch.is_alphanumeric())
         .filter(|s| !s.is_empty())
         .map(str::to_lowercase)
@@ -540,7 +634,7 @@ pub fn search(
     retrieve(rev, selector, hops, filter, time, page, options.backlinks)
 }
 
-enum Request {
+pub(crate) enum Request {
     All,
     Page { limit: usize, after: Option<u32> },
     Due(u64),
@@ -572,7 +666,37 @@ fn retrieve(
         return Err("hop limit".into());
     }
     let commit = revision(rev)?;
-    let snapshot = Snapshot::load(&commit)?;
+    if let Some((val, _)) = crate::archive::try_indexed_retrieve(
+        rev,
+        &commit,
+        &selector,
+        hops,
+        filter,
+        time,
+        &request,
+        backlinks,
+    )? {
+        return Ok(val);
+    }
+    let (val, _, _) =
+        retrieve_canonical_with_counts(rev, selector, hops, filter, time, request, backlinks)?;
+    Ok(val)
+}
+
+pub(crate) fn retrieve_canonical_with_counts(
+    rev: &str,
+    selector: Selector<'_>,
+    hops: u8,
+    filter: &Predicate,
+    time: Option<u32>,
+    request: Request,
+    backlinks: bool,
+) -> Result<(Value, usize, usize)> {
+    if hops > 3 {
+        return Err("hop limit".into());
+    }
+    let commit = revision(rev)?;
+    let (snapshot, blobs_read, bytes_read) = Snapshot::load_with_counts(&commit)?;
     let g = &snapshot.graph;
     let by_id = |id| (Some(id), g.postings.get(&id).cloned().unwrap_or_default());
     let (label_id, direct) = match selector {
@@ -680,7 +804,7 @@ fn retrieve(
     if matches!(request, Request::Page { .. }) {
         result["next_after"] = json!(next_after);
     }
-    Ok(result)
+    Ok((result, blobs_read, bytes_read))
 }
 
 fn checked_snapshot(rev: &str) -> Result<(String, String, usize)> {

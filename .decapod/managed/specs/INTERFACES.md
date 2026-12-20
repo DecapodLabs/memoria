@@ -88,7 +88,9 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Surface | Invocation/Shape | Reads | Writes | Output Stability | Proof |
 |---|---|---|---|---|---|
 | Human CLI | `memoria lookup REV LABEL HOPS` | Git revision, label and 0–3 hops | None | JSON | `tests/journey.rs` |
-| JSON/automation | `memoria capture` | JSON on stdin and expected base | Pending branch | JSON with commit and branch | `tests/journey.rs` |
+| JSON/automation | `memoria capture` | JSON on stdin and expected base (optional `archive_now`, `archive_age_secs`) | Pending branch (plus optional derived archive under `<git-common-dir>/memoria/`) | JSON with commit and branch | `tests/journey.rs`, `tests/archival.rs` |
+| Archival | `memoria archive REV NOW CUTOFF` / `memoria archive-status REV NOW CUTOFF` | Pinned revision and incremental Git commit timestamps (never `mtime`) | Atomic `.tar.gz` + `state.json` under `<git-common-dir>/memoria/` (never `note-data/`) | JSON with status, `eligible_count`, `next_due_ts`, `archive_path` | `tests/archival.rs` |
+| Selective index | `memoria index REV` | Pinned `note-data` tree | Disposable revision-bound `.json.gz` time partitions under `<git-common-dir>/memoria/index/<tree>/` | JSON with `partitions`, `nodes`, `index_bytes` | `tests/archival.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -129,7 +131,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ed55471a94b5a037879ec62594991bc884605b30d1f1eeb63a798c4bfaf3985e`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (5 files), `tests/` (5 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

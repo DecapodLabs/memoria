@@ -21,7 +21,7 @@ tradeoffs or limitations they create. Link to evidence for each factual claim.
 
 ## Current Facts
 - Runtime/languages: Rust
-- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges.
+- Detected surfaces/framework hints: `src/main.rs` dispatches CLI requests. `src/lib.rs` encodes datagrams in `note-data/<id>`. `src/store.rs` commits them with `note-data/graph`, which holds evidence, time references, label mappings and edges. `src/archive.rs` and `src/codec.rs` provide strictly additive, disposable age-based `.tar.gz` archival, cross-worktree lock coordination (`archive.lock`), and revision-bound partitioned `.json.gz` search acceleration under `<git-common-dir>/memoria/`, keeping all derived artifacts outside canonical `note-data/`.
 - Product type: application
 
 ## Architecture Map
@@ -131,7 +131,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (3): `lib`, `main`, `store`
+- Core modules (5): `archive`, `codec`, `lib`, `main`, `store`
 - Plugin/extension modules (0): none detected
 - Build manifests (1): `Cargo.toml`
 <!-- decapod:codebase-contract:end -->
@@ -140,7 +140,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ed55471a94b5a037879ec62594991bc884605b30d1f1eeb63a798c4bfaf3985e`
-- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
+- Repository signal fingerprint: `225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad`
+- Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (5 files), `tests/` (5 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
