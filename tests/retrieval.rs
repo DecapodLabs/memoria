@@ -589,3 +589,492 @@ fn frozen_corpus_retrieval_benchmark_compares_chronological_vs_memoria() {
         "frozen corpus p50 lookup latency unexpectedly high: {p50_us} us"
     );
 }
+
+#[test]
+fn issue_82_supersession_contradictions_disputes_and_pinned_history() {
+    let fx = init_repo("truth-82");
+    let now = 1_750_000_000_u64;
+    let t1 = (now - 7200).to_string();
+    let t2 = (now - 3600).to_string();
+    let t3 = (now - 1800).to_string();
+
+    // Paired snapshot 1 (BEFORE correction): "Ship on Friday." + clean unrelated note.
+    let base0 = String::from_utf8(run(&fx.0, "git", &["rev-parse", "HEAD"], &[], true))
+        .unwrap()
+        .trim()
+        .to_string();
+    let cap1 = run_json(
+        &fx.0,
+        &["capture"],
+        Some(json!({
+            "version": 2,
+            "base": base0,
+            "branch": "step1",
+            "sources": {"1": "slack-release-channel", "2": "ops-handbook"},
+            "times": {"1": t1},
+            "labels": {"1": "release", "2": "ops"},
+            "nodes": [
+                {
+                    "id": 1,
+                    "payload": "Ship on Friday.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {"provenance": "agent-a", "labels": [1], "edges": []}
+                },
+                {
+                    "id": 10,
+                    "payload": "Database backups run nightly at 02:00 UTC.",
+                    "source": 2, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {"provenance": "agent-a", "labels": [2], "edges": []}
+                }
+            ]
+        })),
+        true,
+    );
+    let rev_before = cap1["commit"].as_str().unwrap().to_string();
+    run(&fx.0, "git", &["merge", "--ff-only", cap1["branch"].as_str().unwrap()], &[], true);
+
+    // At rev_before, asking "When do we ship?" recovers node 1 as grounded current fact.
+    let ev_before = run_json(
+        &fx.0,
+        &["evidence", &rev_before, "When do we ship?", &now.to_string(), "1"],
+        None,
+        true,
+    );
+    assert_eq!(ev_before["status"], "grounded");
+    assert_eq!(ev_before["remembered_facts"][0]["node_id"], 1);
+    assert_eq!(ev_before["remembered_facts"][0]["payload"], "Ship on Friday.");
+
+    // Paired snapshot 2 (AFTER explicit correction with ZERO shared terms):
+    // Node 2 "Moved to Monday." supersedes Node 1. Add distractors so Node 2 is outside lexical top K.
+    let cap2 = run_json(
+        &fx.0,
+        &["capture"],
+        Some(json!({
+            "version": 2,
+            "base": rev_before,
+            "branch": "step2",
+            "sources": {"3": "release-coordinator-update"},
+            "times": {"2": t2},
+            "nodes": [
+                {
+                    "id": 2,
+                    "payload": "Moved to Monday.",
+                    "source": 3, "time": 2,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {
+                        "provenance": "agent-b",
+                        "labels": [1],
+                        "edges": [{"kind": "supersedes", "target": 1}]
+                    }
+                }
+            ]
+        })),
+        true,
+    );
+    let rev_after_correction = cap2["commit"].as_str().unwrap().to_string();
+    run(&fx.0, "git", &["merge", "--ff-only", cap2["branch"].as_str().unwrap()], &[], true);
+
+    // Test both K=1 and K=5: zero obsolete claims presented as current; Monday is returned with source & chain!
+    for k in ["1", "5"] {
+        let ev = run_json(
+            &fx.0,
+            &["evidence", &rev_after_correction, "When do we ship?", &now.to_string(), k],
+            None,
+            true,
+        );
+        assert_eq!(ev["status"], "grounded", "K={k}: {ev}");
+        let facts = ev["remembered_facts"].as_array().unwrap();
+        assert!(!facts.is_empty());
+        assert!(
+            facts.iter().all(|f| f["node_id"] != 1),
+            "obsolete node 1 must not be presented as current (K={k}): {ev}"
+        );
+        let monday = facts.iter().find(|f| f["node_id"] == 2).expect("correction node 2 must be returned");
+        assert_eq!(monday["payload"], "Moved to Monday.");
+        assert_eq!(monday["source"], "release-coordinator-update");
+        assert_eq!(monday["factual_status"], "current");
+        assert!(monday["superseded_from_node_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == 1));
+    }
+
+    // Automatic context resurfacing must also resolve node 1 -> node 2 and NOT resurface obsolete node 1!
+    let res_after = run_json(
+        &fx.0,
+        &["resurface-context"],
+        Some(json!({
+            "revision": rev_after_correction,
+            "now": now,
+            "query": "Ship on Friday",
+            "labels": ["release"],
+            "max_items": 5,
+            "max_tokens": 1024
+        })),
+        true,
+    );
+    let r_items = res_after["items"].as_array().unwrap();
+    assert!(
+        r_items.iter().all(|i| i["id"] != 1),
+        "obsolete node 1 must not resurface as settled: {res_after}"
+    );
+    assert!(
+        r_items.iter().any(|i| i["id"] == 2),
+        "current correction node 2 must resurface: {res_after}"
+    );
+
+    // Pinned query BEFORE correction still recovers original note 1 cleanly; raw search still sees node 1.
+    let ev_pinned = run_json(
+        &fx.0,
+        &["evidence", &rev_before, "When do we ship?", &now.to_string(), "1"],
+        None,
+        true,
+    );
+    assert_eq!(ev_pinned["remembered_facts"][0]["node_id"], 1);
+    let raw_lookup = run_json(&fx.0, &["lookup", &rev_after_correction, "release", "1"], None, true);
+    assert!(raw_lookup["nodes"].as_array().unwrap().iter().any(|n| n["id"] == 1));
+
+    // Clean unrelated note remains completely unchanged.
+    let ev_clean = run_json(
+        &fx.0,
+        &["evidence", &rev_after_correction, "Database backups nightly", &now.to_string(), "1"],
+        None,
+        true,
+    );
+    assert_eq!(ev_clean["status"], "grounded");
+    assert_eq!(ev_clean["remembered_facts"][0]["node_id"], 10);
+
+    // Paired snapshot 3: Two-writer dispute after sync!
+    // Writer A adds node 3 ("Deploy freeze starts Wednesday"), Writer B adds node 4 ("No deploy freeze this week") contradicting node 3.
+    let cap_a = run_json(
+        &fx.0,
+        &["capture"],
+        Some(json!({
+            "version": 2,
+            "base": rev_after_correction,
+            "branch": "writer-a",
+            "sources": {"4": "writer-a-notes"},
+            "times": {"3": t3},
+            "nodes": [{
+                "id": 3,
+                "payload": "Deploy freeze starts Wednesday afternoon.",
+                "source": 4, "time": 3,
+                "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                "context": {"provenance": "writer-a", "labels": [1], "edges": []}
+            }]
+        })),
+        true,
+    );
+    run(&fx.0, "git", &["merge", "--ff-only", cap_a["branch"].as_str().unwrap()], &[], true);
+    let rev_w_a = cap_a["commit"].as_str().unwrap().to_string();
+
+    let cap_b = run_json(
+        &fx.0,
+        &["capture"],
+        Some(json!({
+            "version": 2,
+            "base": rev_w_a,
+            "branch": "writer-b",
+            "sources": {"5": "writer-b-notes"},
+            "nodes": [{
+                "id": 4,
+                "payload": "Cancelled: continuous shipping continues all week.",
+                "source": 5, "time": 3,
+                "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                "context": {
+                    "provenance": "writer-b",
+                    "labels": [1],
+                    "edges": [{"kind": "contradicts", "target": 3}]
+                }
+            }]
+        })),
+        true,
+    );
+    let rev_disputed = cap_b["commit"].as_str().unwrap().to_string();
+    run(&fx.0, "git", &["merge", "--ff-only", cap_b["branch"].as_str().unwrap()], &[], true);
+
+    // Even at K=1, unresolved dispute MUST surface BOTH sides and withhold a definitive grounded answer!
+    for k in ["1", "5"] {
+        let ev_disp = run_json(
+            &fx.0,
+            &["evidence", &rev_disputed, "Deploy freeze Wednesday", &now.to_string(), k],
+            None,
+            true,
+        );
+        assert_eq!(ev_disp["status"], "disputed", "K={k}: {ev_disp}");
+        assert_eq!(ev_disp["uncertainty"], "high");
+        assert!(ev_disp["uncertainty_reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r == "unresolved_contradiction"));
+        let disputes = ev_disp["disputes"].as_array().unwrap();
+        assert!(!disputes.is_empty());
+        let fact_ids: Vec<u64> = ev_disp["remembered_facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f["node_id"].as_u64())
+            .collect();
+        assert!(fact_ids.contains(&3) && fact_ids.contains(&4), "K={k}: {ev_disp}");
+    }
+
+    // Explicit resolution: node 5 supersedes both 3 and 4 -> dispute is resolved!
+    let cap_res = run_json(
+        &fx.0,
+        &["capture"],
+        Some(json!({
+            "version": 2,
+            "base": rev_disputed,
+            "branch": "resolve-dispute",
+            "sources": {"6": "vp-eng-decision"},
+            "nodes": [{
+                "id": 5,
+                "payload": "Final decision: deploy freeze starts Thursday morning.",
+                "source": 6, "time": 3,
+                "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                "context": {
+                    "provenance": "agent-c",
+                    "labels": [1],
+                    "edges": [
+                        {"kind": "supersedes", "target": 3},
+                        {"kind": "supersedes", "target": 4}
+                    ]
+                }
+            }]
+        })),
+        true,
+    );
+    let rev_resolved = cap_res["commit"].as_str().unwrap().to_string();
+    run(&fx.0, "git", &["merge", "--ff-only", cap_res["branch"].as_str().unwrap()], &[], true);
+
+    let ev_res = run_json(
+        &fx.0,
+        &["evidence", &rev_resolved, "Deploy freeze Wednesday", &now.to_string(), "1"],
+        None,
+        true,
+    );
+    assert_eq!(ev_res["status"], "grounded", "{ev_res}");
+    assert_eq!(ev_res["remembered_facts"][0]["node_id"], 5);
+
+    // Cycle safety: nodes 20 <-> 21 mutually supersede each other -> reports uncertainty without looping!
+    let cap_cyc = run_json(
+        &fx.0,
+        &["capture"],
+        Some(json!({
+            "version": 2,
+            "base": rev_resolved,
+            "branch": "cycle-test",
+            "nodes": [
+                {
+                    "id": 20,
+                    "payload": "Quorum threshold is 3 nodes.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {
+                        "provenance": "cyc-a",
+                        "labels": [2],
+                        "edges": [{"kind": "supersedes", "target": 21}]
+                    }
+                },
+                {
+                    "id": 21,
+                    "payload": "Quorum threshold is 5 nodes.",
+                    "source": 1, "time": 1,
+                    "metadata": {"sensitivity": 0, "durability": 3, "maintenance_state": 0},
+                    "context": {
+                        "provenance": "cyc-b",
+                        "labels": [2],
+                        "edges": [{"kind": "supersedes", "target": 20}]
+                    }
+                }
+            ]
+        })),
+        true,
+    );
+    let rev_cyc = cap_cyc["commit"].as_str().unwrap().to_string();
+    let ev_cyc = run_json(
+        &fx.0,
+        &["evidence", &rev_cyc, "Quorum threshold", &now.to_string(), "1"],
+        None,
+        true,
+    );
+    assert_eq!(ev_cyc["status"], "uncertain", "{ev_cyc}");
+    assert_eq!(ev_cyc["uncertainty"], "high");
+    assert!(ev_cyc["uncertainty_reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r == "supersession_cycle"));
+}
+
+#[test]
+fn issue_86_context_budget_accounts_for_serialized_output_and_skips_oversized() {
+    let fx = init_repo("budget-86");
+    let now = 1_750_000_000_u64;
+    let recent = (now - 1000).to_string();
+    let long_source = format!(
+        "https://docs.example.invalid/very/long/citation/{}",
+        "segment-".repeat(80)
+    );
+    let escaped_payload = "Alpha quote \"escaped\" \\backslash\\ \nnewline\t and multilingual 日本語テスト 🚀";
+
+    let commit = capture_nodes(
+        &fx.0,
+        "HEAD",
+        "budget",
+        json!([
+            {
+                "payload": "Alpha primary compact note.",
+                "source": "short-src-1",
+                "time": recent,
+                "labels": ["alpha"],
+                "provenance": "p1"
+            },
+            {
+                "payload": "Alpha short note with huge citation.",
+                "source": long_source,
+                "time": recent,
+                "labels": ["alpha"],
+                "provenance": "p2"
+            },
+            {
+                "payload": escaped_payload,
+                "source": "short-src-3",
+                "time": recent,
+                "labels": ["alpha"],
+                "provenance": "p3"
+            }
+        ]),
+    );
+
+    // 1. Zero token budget -> bounded empty result with machine-readable reason.
+    let zero = run_json(
+        &fx.0,
+        &["resurface-context"],
+        Some(json!({
+            "revision": commit,
+            "now": now,
+            "query": "Alpha",
+            "labels": ["alpha"],
+            "max_items": 5,
+            "max_tokens": 0
+        })),
+        true,
+    );
+    assert_eq!(zero["items"].as_array().unwrap().len(), 0);
+    assert_eq!(zero["tokens_used"], 0);
+    assert_eq!(zero["empty_reason"], "zero_token_budget");
+
+    // 2. Oversized middle result (node 2 with long_source) is skipped deterministically,
+    //    and smaller eligible node 3 STILL fits!
+    // First get full unconstrained result to measure exact serialized sizes.
+    let full = run_json(
+        &fx.0,
+        &["resurface-context"],
+        Some(json!({
+            "revision": commit,
+            "now": now,
+            "query": "Alpha",
+            "labels": ["alpha"],
+            "max_items": 5,
+            "max_tokens": 4096
+        })),
+        true,
+    );
+    let full_items = full["items"].as_array().unwrap();
+    assert_eq!(full_items.len(), 3);
+    // Verify serialized output estimator matches tokens_used!
+    let full_serialized = serde_json::to_string(&full).unwrap();
+    let full_actual_est = full_serialized.len().div_ceil(4) as u64;
+    let reported_tokens = full["tokens_used"].as_u64().unwrap();
+    assert!(
+        reported_tokens.abs_diff(full_actual_est) <= 2,
+        "reported tokens_used={reported_tokens} diverged from serialized actual={full_actual_est}"
+    );
+    // Node 2 with long_source must have significantly larger estimated_tokens than node 1.
+    let item1 = full_items.iter().find(|i| i["id"] == 1).unwrap();
+    let item2 = full_items.iter().find(|i| i["id"] == 2).unwrap();
+    let item3 = full_items.iter().find(|i| i["id"] == 3).unwrap();
+    let t1 = item1["estimated_tokens"].as_u64().unwrap();
+    let t2 = item2["estimated_tokens"].as_u64().unwrap();
+    let t3 = item3["estimated_tokens"].as_u64().unwrap();
+    let env_t = full["envelope_tokens"].as_u64().unwrap();
+    assert!(t2 > t1 + 100, "long source must inflate estimated_tokens: t1={t1}, t2={t2}");
+
+    // Choose budget large enough for envelope + item1 + item3, but TOO SMALL for item2!
+    let tight_budget = env_t + t1 + t3 + 4;
+    assert!(env_t + t1 + t2 > tight_budget, "budget must exclude oversized item2");
+
+    let skipped = run_json(
+        &fx.0,
+        &["resurface-context"],
+        Some(json!({
+            "revision": commit,
+            "now": now,
+            "query": "Alpha",
+            "labels": ["alpha"],
+            "max_items": 5,
+            "max_tokens": tight_budget
+        })),
+        true,
+    );
+    let s_ids: Vec<u64> = skipped["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i["id"].as_u64())
+        .collect();
+    assert!(s_ids.contains(&1), "item 1 must fit: {skipped}");
+    assert!(!s_ids.contains(&2), "oversized item 2 must be skipped: {skipped}");
+    assert!(s_ids.contains(&3), "smaller item 3 after oversized item 2 must still be considered and fit: {skipped}");
+    assert!(skipped["skipped_oversized_count"].as_u64().unwrap() >= 1);
+    assert!(skipped["tokens_used"].as_u64().unwrap() <= tight_budget);
+    // Whole evidence & multilingual/escaped payload preserved without truncation.
+    let sel3 = skipped["items"].as_array().unwrap().iter().find(|i| i["id"] == 3).unwrap();
+    assert_eq!(sel3["payload"], escaped_payload);
+
+    // 3. Exact fit test: using the same query, budget == envelope + first item fits exactly 1 item,
+    //    and budget == envelope_tokens (too small for any item) returns all_candidates_exceed_budget.
+    let exact_budget = env_t + t1;
+    let exact = run_json(
+        &fx.0,
+        &["resurface-context"],
+        Some(json!({
+            "revision": commit,
+            "now": now,
+            "query": "Alpha",
+            "labels": ["alpha"],
+            "max_items": 5,
+            "max_tokens": exact_budget
+        })),
+        true,
+    );
+    assert_eq!(exact["items"].as_array().unwrap().len(), 1, "{exact}");
+    assert_eq!(exact["items"][0]["id"], 1);
+    assert!(exact["tokens_used"].as_u64().unwrap() <= exact_budget);
+    let exact_serialized = serde_json::to_string(&exact).unwrap();
+    assert!(
+        (exact_serialized.len().div_ceil(4) as u64) <= exact_budget,
+        "actual serialized output exceeded exact_budget"
+    );
+
+    let too_small_for_items = run_json(
+        &fx.0,
+        &["resurface-context"],
+        Some(json!({
+            "revision": commit,
+            "now": now,
+            "query": "Alpha",
+            "labels": ["alpha"],
+            "max_items": 5,
+            "max_tokens": env_t
+        })),
+        true,
+    );
+    assert_eq!(too_small_for_items["items"].as_array().unwrap().len(), 0);
+    assert_eq!(too_small_for_items["empty_reason"], "all_candidates_exceed_budget");
+}
