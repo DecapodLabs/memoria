@@ -1,27 +1,62 @@
 # Memoria
 
-[![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626)](https://github.com/DecapodLabs/decapod)
+[![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-Governed-dc2626)](https://github.com/DecapodLabs/decapod)
 
 *memoria... memoria... memoria... (come as you are)*
 
-A Git-native, agent-curated second brain, governed by [Decapod](https://github.com/DecapodLabs/decapod).
+**Remember everything worth remembering. Bring your own agent.**
 
-Open tabs, bookmarks, unread emails, saved posts, Slack messages, notes. We keep collecting information we intend to revisit, only to lose it in the collection itself.
+Memoria is an open-source, Git-native personal knowledge graph built for agents, not humans.
 
-Memoria is an open-source repository template for your own private knowledge base. Bring your existing agent and feed it the things you come across. Let it catalogue, connect, index and retrieve them when they matter.
+Open tabs. Bookmarks. Unread emails. Saved posts. Conversations. Ideas you had three months ago. We collect information faster than we can organize it, and forget what we intended to revisit.
 
-## The idea
+What if you could simply give it all to your agent?
 
-- Your knowledge lives in a repository you own, with versioned history and periodic snapshots.
-- Your agent handles capture, cataloguing and retrieval, with source provenance and temporal search.
-- Information moves between active and dormant attention without being forgotten merely because it is old.
-- Decapod governs the work across agents and sessions; Memoria owns the personal knowledge experience.
-- Search indexes are rebuildable. No mandatory hosted service, model provider or subscription.
+> Remember this.
+>
+> What do I know about this?
+>
+> Have I come across anything related before?
+>
+> What has changed since then?
 
-The intended workflow is simple: use the public template to create your own private repository, initialize Decapod, and start talking to your preferred agent.
+No folders to organize. No tagging ritual. No new interface to learn. Your agent does the work.
 
-**The agent is replaceable. Your memory persists.**
+## Your repository is your memory
 
-## Status
+Memoria is a repository template for creating an independently owned, private knowledge graph. Git holds the knowledge and its history. Rust provides the machinery to capture, classify, connect, query and recover it. [Decapod](https://github.com/DecapodLabs/decapod) governs the work across agents and sessions.
 
-Early development. The architecture and implementation plan are tracked in [the founding epic](https://github.com/DecapodLabs/memoria/issues/1) and [engineering issues](https://github.com/DecapodLabs/memoria/issues). The workflow described above is the intended design, not a claim of shipped functionality.
+The agent is replaceable. Your memory persists.
+
+## Knowledge, not documents
+
+Rather than accumulating an endless collection of unstructured notes, Memoria is designed around atomic **knowledge datagrams**.
+
+Each datagram occupies at most 256 bytes: a 16-byte header and up to 240 bytes of semantically compressed UTF-8 knowledge. Agents decompose complex material into connected units, retaining material context and references to original evidence.
+
+A 32-bit integer descriptor encodes 14 dimensions of weighting, semantic classification and maintenance. A separate presence mask distinguishes unknown values from known zeroes.
+
+Shared numeric label dictionaries, inverted indexes, typed relationships, source references and temporal contexts live outside the datagram, in the same Git-owned graph. Knowledge can be retrieved by meaning, classification, relationship, provenance and time—not merely by matching words.
+
+## A lifetime of knowledge
+
+At 200 datagrams per working day, you would accumulate 52,000 nodes a year.
+
+An illustrative logical storage model, including shared metadata and graph structures, estimates approximately 22 MiB per year, or 652 MiB over thirty years. Actual Git history, filesystem overhead and retained source artifacts add to that footprint. These are design estimates, not measured repository sizes.
+
+The point is not to remember less. It is to make remembering inexpensive enough that you need not organize everything yourself.
+
+## Come as you are
+
+- Bring your existing agent, model and harness.
+- Create an independent private repository from the public template, or initialize locally.
+- Tell your agent what to remember.
+- Return with another agent, on another machine, and recover the same knowledge.
+
+No mandatory hosted service, account, subscription, embedding provider or external database. No human-facing application. No Markdown memory persistence. The implementation and tests are Rust.
+
+## Development status
+
+Memoria is in early development. The architecture above describes the intended product; the private-template workflow and v0.1.0 are not yet qualified or released.
+
+Follow the [MVP](https://github.com/DecapodLabs/memoria/issues/35), [datagram contract](https://github.com/DecapodLabs/memoria/issues/44), [descriptor](https://github.com/DecapodLabs/memoria/issues/45) and [engineering issues](https://github.com/DecapodLabs/memoria/issues).
