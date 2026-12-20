@@ -2,47 +2,41 @@
 
 [![🦀 Decapod](https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626)](https://github.com/DecapodLabs/decapod)
 
-**Your knowledge database. Your choice of agent.**
+**A personal knowledge database for the agentic era.**
 
-Memoria is an open-source personal knowledge database operated entirely through AI agents. It turns the information you encounter into a persistent, interconnected body of knowledge that you can access across models, sessions and devices.
+Memoria gives you a persistent knowledge base through the AI agents you already use. Collect information from anywhere, establish connections across sources, and retrieve it in context.
 
-Built in Rust. Stored in Git. Governed by [Decapod](https://github.com/DecapodLabs/decapod).
+Your knowledge is independent of your agent, model, device and provider. It lives in a Git repository you own.
 
-## Capture anything. Query everything.
+## Overview
 
-Give your agent an article, a conversation, a bookmark, an observation or an idea. The agent reduces it to meaningful units of knowledge, classifies them and establishes relationships with what you already know.
+Memoria is an open-source temporal graph database written in Rust. Agents handle the capture, semantic compression, classification and retrieval of knowledge through a structured local interface.
 
-Memoria provides the infrastructure to persist and retrieve that knowledge. You interact with your agent as you normally would.
+- **Capture** — articles, conversations, observations, ideas, decisions and references.
+- **Connect** — discover related knowledge through labels, classifications and typed relationships.
+- **Query** — retrieve relevant knowledge with temporal context and source provenance.
+- **Evolve** — correct, extend and revisit knowledge without losing its history.
 
-Change agents, models or machines without starting over.
+No separate application, mandatory cloud service or subscription.
 
-## A database of your own
+## Architecture
 
-Memoria is the repository itself. Your private Git repository contains your knowledge, its relationships, its sources and its history.
+The repository is the database.
 
-There is no separate database service to provision, no application to manage and no required inference provider. Your agent operates the database on your behalf.
+Memoria stores knowledge as atomic datagrams of up to 256 bytes, each carrying a 32-bit descriptor across 14 metadata dimensions. Shared dictionaries, inverted indexes and typed edges form a compact, queryable graph.
 
-## Engineered for continuous capture
+The architecture is designed to accommodate millions of interconnected knowledge records in a single repository.
 
-The fundamental unit of storage is a knowledge datagram: a maximum of 256 bytes, comprising a 16-byte header and up to 240 bytes of semantically compressed knowledge.
+Git provides canonical persistence and revision history. Rust provides the storage and query machinery. Decapod governs transactions and coordination across agents.
 
-Each datagram carries a 32-bit descriptor spanning 14 dimensions of importance, priority, classification, context and maintenance. Shared dictionaries and typed relationships connect datagrams into a temporal knowledge graph.
+## Distribution
 
-Complex knowledge is represented by connected datagrams rather than truncated. Original evidence can be retained separately.
+Memoria is designed for independent private instantiation from a public repository template, with an equivalent local-only deployment path. Bring your own agent and inference provider.
 
-Designed to accommodate millions of knowledge datagrams within a single Git repository, with actual storage and performance subject to [benchmark qualification](https://github.com/DecapodLabs/memoria/issues/33).
+## Development
 
-## Infrastructure
+Memoria is under active development. The complete workflow and v0.1.0 are not yet qualified.
 
-- **Git-native persistence:** versioned knowledge, stable identities, historical retrieval and recoverable state.
-- **Rust-native execution:** compact binary records, integer metadata, indexed queries and graph traversal.
-- **Decapod governance:** custody, transaction integrity and coordination across independent agents.
-- **Open distribution:** an independent private repository or local instance, without a mandatory hosted service or subscription.
-
-## Availability
-
-Memoria is under active development. The architecture and usage model described here are the intended design; the complete private-instance workflow and v0.1.0 have not yet been qualified.
-
-[Development roadmap](https://github.com/DecapodLabs/memoria/issues/35) · [Datagram specification](https://github.com/DecapodLabs/memoria/issues/44) · [Metadata specification](https://github.com/DecapodLabs/memoria/issues/45)
+[MVP](https://github.com/DecapodLabs/memoria/issues/35) · [Storage architecture](https://github.com/DecapodLabs/memoria/issues/43) · [Datagrams](https://github.com/DecapodLabs/memoria/issues/44) · [Metadata](https://github.com/DecapodLabs/memoria/issues/45) · [Benchmarks](https://github.com/DecapodLabs/memoria/issues/33)
 
 *memoria... memoria... memoria... (come as you are)*
