@@ -140,7 +140,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `65262b86874d5289bde8c32b7ad05e592290e94352dccce77aa2913afd31dde6`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (12 files), `tests/` (12 files)
+- Repository signal fingerprint: `caea73dc4c4c9ea3dca49155a023c4b13e2c90c404950e251d9a9c61d037b5e1`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (12 files), `tests/` (13 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

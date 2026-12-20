@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "789eb6eb2a04eb6b1f5654736613d50a4783b88b",
+    "accepted_commit": "1023abde8da0fd46cbf744595a53a4b14a60f433",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,19 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MA94S6RM37DE1TDWV09XEZ6F",
-    "base_commit": "789eb6eb2a04eb6b1f5654736613d50a4783b88b",
+    "id": "change_01MA95MBWWEHKWNH8VBYYCCJQZ",
+    "base_commit": "1023abde8da0fd46cbf744595a53a4b14a60f433",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "cp_perf_capture_splice",
-      "summary": "Reduced 52k-node 1,000-capture single-note latency from 214.26ms p95 to 158.48ms p95 (p50 141.34ms, 6.99 ops/s) while preserving v2 compatibility.",
-      "input_digest": "sha256:2967455d087629f90f52a9616f4fdb2dbaefd4e538a755ae969c0ba2f7aa23cd"
+      "id": "cp_slice_d_qualification",
+      "summary": "Added independent v0.1.0 E2E qualification suite (tests/qualification.rs), v0.1.0 release documentation (docs/README.md), and updated VALIDATION.md.",
+      "input_digest": "sha256:e0ebebb2dcce2bac4bbaff853208631b5a7cb1792ec236de7e0e28251155f9fd"
     }
   ],
   "intents": {
-    "intent:change_01MA94S6RM37DE1TDWV09XEZ6F": {
+    "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -62,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
+      "id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
-      "refined_intent": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
+      "raw_intent": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
+      "refined_intent": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,50 +82,40 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
+      "intent": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented canonical JSON append splice and pack.compression=1 capture optimization (#60)",
-          "reviewed_code_fingerprint": "65262b86874d5289bde8c32b7ad05e592290e94352dccce77aa2913afd31dde6",
-          "reviewed_diff_fingerprint": "d185b6baa294d4dd22d78e8dbd6ca2ebb69da7a04f494fb7d71068b918e729d1",
-          "spec_material_hash": "05aeb7bc0268012741612cc8e55c4bbe06858673244bf76e2fea1f884f84785e"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Optimize 52k-node single-note capture latency below 100ms p95 via canonical JSON append splice and fast-import compression (#60)",
+      "title": "Add independent E2E qualification suite, dependency/spec/onboarding/lossless proofs, and v0.1.0 release docs (#2, #3, #5, #7, #8, #32, #34, #35, #41)",
       "todo_ids": [
-        "perf_01ma94rcyd430bc7"
+        "feat_01ma95khfwx8d5jc"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797751599Z"
+      "updated_at": "1797751733Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:0eb81c153aecdb61e44504a51c74a4bc36daa9e6254ec526824545be9b070192",
+      "artifact_hash": "sha256:fc72b4ad81394c0524e64b57f45f8971e28de1942443757cd812d9843370c6a8",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
+            "intent_id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
+            "intent_id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
             "kind": "refined",
             "sequence": 3
           }
@@ -139,7 +129,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MA94S6RM37DE1TDWV09XEZ6F",
+      "intent_id": "intent:change_01MA95MBWWEHKWNH8VBYYCCJQZ",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -147,10 +137,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA94S6WWW1KKH3BSJASH1PWM",
+      "run_id": "branch_01MA95MC0GEQ21T4P5SRJ430DB",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "perf_01ma94rcyd430bc7",
+      "task_id": "feat_01ma95khfwx8d5jc",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
