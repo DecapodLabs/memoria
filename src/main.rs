@@ -6,6 +6,9 @@ use memoria::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
+    retrieval::{
+        evidence_query, rank_search, resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
+    },
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{sync_repo, verify_data_only},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
@@ -184,6 +187,26 @@ fn run() -> Result<Value, String> {
         [op, url] if op == "check-url" => validate_safe_url(url),
         [op, path] if op == "blob-put" => blob_put(path),
         [op, sha] if op == "blob-verify" => blob_verify(sha),
+        [op] if op == "rank" => rank_search(&input()?),
+        [op] if op == "resurface-context" => resurface_context(&input()?),
+        [op, rev, query, now] if op == "evidence" => evidence_query(
+            rev,
+            query,
+            now.parse().map_err(|_| "invalid Unix timestamp")?,
+            5,
+            DEFAULT_STALE_AFTER_SECS,
+        ),
+        [op, rev, query, now, limit] if op == "evidence" => evidence_query(
+            rev,
+            query,
+            now.parse().map_err(|_| "invalid Unix timestamp")?,
+            limit.parse().map_err(|_| "invalid limit")?,
+            DEFAULT_STALE_AFTER_SECS,
+        ),
+        [op, rev] if op == "scan-injection" => scan_injection(rev, None),
+        [op, rev, node_id] if op == "scan-injection" => {
+            scan_injection(rev, Some(node_id.parse().map_err(|_| "invalid node_id")?))
+        }
         _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }

@@ -775,6 +775,7 @@ pub fn discover() -> Value {
             "dedupe REV", "contradictions REV",
             "inbox-list", "import-bookmarks PATH", "import-messages PATH", "check-url URL",
             "blob-put PATH", "blob-verify SHA256",
+            "rank", "resurface-context", "evidence REV QUERY UNIX_SECONDS [LIMIT]", "scan-injection REV [NODE_ID]",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "config_precedence": crate::config::PRECEDENCE,
         "upgrade": {
