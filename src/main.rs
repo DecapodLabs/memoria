@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 use memoria::{
-    store::{capture, lookup, query},
+    store::{capture, lookup, query, verify},
     Field, Predicate,
 };
 use serde::Deserialize;
@@ -76,7 +76,11 @@ fn run() -> Result<Value, String> {
         [op, rev, label, hops] if op == "lookup" => {
             lookup(rev, label, hops.parse().map_err(|_| "invalid hops")?)
         }
-        _ => Err("expected capture or query on stdin, or lookup REV LABEL HOPS".into()),
+        [op, base, candidate] if op == "verify" => verify(base, candidate),
+        _ => Err(
+            "expected capture or query on stdin, lookup REV LABEL HOPS, or verify BASE CANDIDATE"
+                .into(),
+        ),
     }
 }
 fn main() {

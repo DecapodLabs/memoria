@@ -52,6 +52,8 @@ To correct a reviewed record, start from its accepted revision and use a fresh b
 
 ## Inbound Contracts
 
+`memoria verify BASE CANDIDATE` checks one pending capture against its exact parent. It reads Git objects without checkout and returns both commit IDs and the number of nodes. It rejects mixed changes, invalid graph references and loss of previous identities or evidence. Rerun against the current target before integration. Verification never advances a ref or grants publication authority.
+
 The [CLI](../../../src/main.rs) accepts schema 2 capture requests, named lookup arguments and structured queries. Each node has a nonzero ID, payload, metadata map and context with provenance. Omission of an optional metadata field means unknown. Use the logical value for durability. The encoder handles its offset.
 
 ## Outbound Dependencies
@@ -70,7 +72,7 @@ Reject a stale base, reused pending branch, invalid ID, oversized assertion or m
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (0): none detected
+- CLI/RPC/protocol surfaces (2): `src/lib.rs`, `src/main.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -78,7 +80,7 @@ Reject a stale base, reused pending branch, invalid ID, oversized assertion or m
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7471b1a12fd9dc5806e844a0f85e91e60cae000ec3ec1d9a2a0dd30798b873a0`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `docs/` (1 files)
+- Repository signal fingerprint: `192a832652253059f2f35cf5745dab512528913c4fc3683032276a82fe8c0998`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

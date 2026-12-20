@@ -76,6 +76,7 @@ pub struct Capture {
 
 fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
     let mut child = Command::new("git")
+        .arg("--no-replace-objects")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -304,11 +305,27 @@ pub fn capture(request: Capture) -> Result<Value> {
         args.push("-S");
     }
     let commit = oid(&args, &[])?;
+    verify(&base, &commit)?;
+    let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\n");
+    git(&["update-ref", "--stdin"], txn.as_bytes())
+        .map_err(|_| "stale base or branch already exists")?;
+    Ok(json!({"status":"pending","commit":commit,"branch":branch,"base":base}))
+}
+
+/// Verify a single pending data commit without trusting the checkout or advancing any ref.
+pub fn verify(base: &str, candidate: &str) -> Result<Value> {
+    let base = revision(base)?;
+    let commit = revision(candidate)?;
+    let parents = git(&["rev-list", "--parents", "-n", "1", &commit], &[])?;
+    if parents != format!("{commit} {base}\n").as_bytes() {
+        return Err("expected a single capture based on the specified revision".into());
+    }
     let delta = git(
         &[
             "diff-tree",
             "--no-commit-id",
             "--no-renames",
+            "--ignore-submodules=none",
             "-r",
             "--name-only",
             "-z",
@@ -324,10 +341,25 @@ pub fn capture(request: Capture) -> Result<Value> {
     {
         return Err("invalid data diff".into());
     }
-    let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\n");
-    git(&["update-ref", "--stdin"], txn.as_bytes())
-        .map_err(|_| "stale base or branch already exists")?;
-    Ok(json!({"status":"pending","commit":commit,"branch":branch,"base":base}))
+    let before = Snapshot::load(&base)?;
+    let after = Snapshot::load(&commit)?;
+    if after.records.is_empty()
+        || before
+            .records
+            .keys()
+            .any(|id| !after.records.contains_key(id))
+    {
+        return Err("capture must retain node identities".into());
+    }
+    for (old, new) in [
+        (&before.graph.sources, &after.graph.sources),
+        (&before.graph.times, &after.graph.times),
+    ] {
+        if old.iter().any(|(id, value)| new.get(id) != Some(value)) {
+            return Err("capture changed existing evidence or temporal context".into());
+        }
+    }
+    Ok(json!({"base": base, "commit": commit, "nodes": after.records.len()}))
 }
 
 pub fn lookup(rev: &str, label: &str, hops: u8) -> Result<Value> {

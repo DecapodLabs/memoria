@@ -26,15 +26,15 @@ The [agent contract](../../../AGENTS.md) governs engineering work. Decapod track
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 3 across `.github/` (1), `README.md/` (1), `docs/` (1)
-- Core modules: 0 | Workflows: 1 | Integration targets: 0
+- Tracked significant codebase files: 12 across `.github/` (1), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `docs/` (1), `src/` (3), `tests/` (4)
+- Core modules: 3 | Workflows: 1 | Integration targets: 4
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7471b1a12fd9dc5806e844a0f85e91e60cae000ec3ec1d9a2a0dd30798b873a0`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `docs/` (1 files)
+- Repository signal fingerprint: `192a832652253059f2f35cf5745dab512528913c4fc3683032276a82fe8c0998`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

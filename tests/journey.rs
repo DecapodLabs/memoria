@@ -160,6 +160,11 @@ fn capture_classify_commit_clone_lookup_recover() {
     cli(&q, &["capture"], &request, false);
     request["sources"] = json!({});
     let updated = cli(&q, &["capture"], &request, true);
+    let corrected = updated["commit"].as_str().unwrap();
+    let report = cli(&q, &["verify", "HEAD", corrected], &Value::Null, true);
+    assert_eq!(report["nodes"], 2);
+    assert_eq!(report["commit"], corrected);
+    cli(&q, &["verify", "HEAD^", corrected], &Value::Null, false);
     let next = cli(
         &q,
         &["lookup", updated["commit"].as_str().unwrap(), "Atlas", "0"],
@@ -172,4 +177,32 @@ fn capture_classify_commit_clone_lookup_recover() {
         cli(&q, &["lookup", "HEAD", "Atlas", "1"], &Value::Null, true),
         recovered
     );
+
+    // Construct invalid candidates without moving the accepted branch.
+    let graph = fs::read(q.join("note-data/graph")).unwrap();
+    for (pointer, replacement, expected) in [
+        ("/sources/81", json!("edited"), "existing evidence"),
+        ("/times/57", json!("edited"), "temporal context"),
+        ("/postings/42", json!([]), "inconsistent graph"),
+        ("/nodes/4102/edges/0/target", json!(999), "invalid edge"),
+    ] {
+        let mut bad: Value = serde_json::from_slice(&graph).unwrap();
+        *bad.pointer_mut(pointer).unwrap() = replacement;
+        fs::write(q.join("note-data/graph"), serde_json::to_vec(&bad).unwrap()).unwrap();
+        git(&q, &["add", "note-data/graph"]);
+        let tree = git(&q, &["write-tree"]);
+        let id = git(&q, &["commit-tree", &tree, "-p", "HEAD", "-m", "bad graph"]);
+        let error = cli(&q, &["verify", "HEAD", &id], &Value::Null, false);
+        assert!(
+            error["error"].as_str().unwrap().contains(expected),
+            "{error}"
+        );
+    }
+    git(&q, &["read-tree", corrected]);
+    fs::write(q.join(".decapod/managed/specs/INTENT.md"), "changed").unwrap();
+    git(&q, &["add", ".decapod/managed/specs/INTENT.md"]);
+    let tree = git(&q, &["write-tree"]);
+    let mixed = git(&q, &["commit-tree", &tree, "-p", "HEAD", "-m", "mixed"]);
+    let error = cli(&q, &["verify", "HEAD", &mixed], &Value::Null, false);
+    assert_eq!(error["error"], "invalid data diff");
 }

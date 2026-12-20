@@ -21,6 +21,8 @@ Record the candidate and accepted Git IDs, tool versions, checks and limitations
 
 ## Regression Guardrails
 
+Exercise `memoria verify` on a clean clone. Include a stale parent, a modified specification, a rewritten source and inconsistent postings. Require a nonzero exit on each invalid commit. The data check complements the repository's governance and merge gates.
+
 Reject stale bases and invalid references. Include conflicting writes and a mixed note and policy edit as negative controls. Verify that corrections preserve historical answers. Keep schema 1 test results separate from schema 2 acceptance. Measure storage and query performance under [#33](https://github.com/DecapodLabs/memoria/issues/33) before making scale claims.
 
 <!-- decapod:codebase-contract:start -->
@@ -28,14 +30,14 @@ Reject stale bases and invalid references. Include conflicting writes and a mixe
 ## Codebase Contract Snapshot
 
 - CI workflows (1): `.github/workflows/decapod-validate.yml`
-- Integration test targets (0): none detected
+- Integration test targets (4): `tests/datagram.rs`, `tests/history.rs`, `tests/journey.rs`, `tests/metadata.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7471b1a12fd9dc5806e844a0f85e91e60cae000ec3ec1d9a2a0dd30798b873a0`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `docs/` (1 files)
+- Repository signal fingerprint: `192a832652253059f2f35cf5745dab512528913c4fc3683032276a82fe8c0998`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

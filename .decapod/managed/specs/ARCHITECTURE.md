@@ -60,16 +60,16 @@ The pilot reads every record to check integrity. The shared graph can concentrat
 
 ## Codebase Contract Snapshot
 
-- Core modules (0): none detected
+- Core modules (3): `lib`, `main`, `store`
 - Plugin/extension modules (0): none detected
-- Build manifests (0): none detected
+- Build manifests (1): `Cargo.toml`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7471b1a12fd9dc5806e844a0f85e91e60cae000ec3ec1d9a2a0dd30798b873a0`
-- Significant implementation surfaces: `.github/` (1 files), `README.md/` (1 files), `docs/` (1 files)
+- Repository signal fingerprint: `192a832652253059f2f35cf5745dab512528913c4fc3683032276a82fe8c0998`
+- Significant implementation surfaces: `.github/` (1 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

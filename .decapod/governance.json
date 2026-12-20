@@ -20,6 +20,11 @@
       "id": "minimal-readme",
       "summary": "Restore PR 46 minimal README and original installation link with a documentation index pointing to managed specs",
       "input_digest": "sha256:03871ab8945eceac468fc8d86839a376813621c8d220b08520e30423b24d2cf1"
+    },
+    {
+      "id": "private-verify",
+      "summary": "Verify pending data commits against a pinned parent and preserve evidence, node identity and data-only boundaries",
+      "input_digest": "sha256:ffc8fd6cc1751d9c09fce0dc05d7d7bce5bb63be43c10e19ebbf5ec2d2a917e7"
     }
   ],
   "intents": {
@@ -89,6 +94,36 @@
               "assets/memoria.gif",
               "readme.md"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:e124972d2bf5b7d155fac407800f9abb6d02eba8791b8d8d2322ea368422cefb",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:7b8bd1d08c76efe89a089aaf7989707214ed6fa6adbe17ca34d240a844dd4715",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:3c9439bb89c6d4a82f0b3abd01e64b3d567dfe1411dfff101584a886343af319"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "data-qualification",
+            "touched_paths": [
+              ".decapod/managed/specs/interfaces.md",
+              ".decapod/managed/specs/validation.md",
+              "src/main.rs",
+              "src/store.rs",
+              "tests/journey.rs"
+            ]
           }
         ],
         "task_id": "docs_01ma8n36n0jedbq8"
@@ -108,10 +143,26 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:d07459e56e0d637c761304d429380e01fc3543784a44159a95dd9f516e60343b",
+      "artifact_hash": "sha256:29e305921d0575c98772e132e929d0a7da7ff34b9343a0f03996137f56d645b9",
+      "blockers": [
+        "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
+        "Protected profile denied ACTION_WRITE_NOT_GOVERNED_READY. Accepted proof commands require independent maintainer transition. Backup opt-in remains disabled."
+      ],
       "checks": [
         {
           "name": "original-blobs",
+          "status": "passed"
+        },
+        {
+          "name": "private-release",
+          "status": "partial"
+        },
+        {
+          "name": "template-isolation",
+          "status": "passed"
+        },
+        {
+          "name": "verification",
           "status": "passed"
         }
       ],
@@ -136,10 +187,17 @@
             "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MA8N738WZHMH5TH9SDHJ4VX6",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MA8N7363SS7R5VJS3ZGRFFMT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MA8N738WZHMH5TH9SDHJ4VX6": {
@@ -164,14 +222,38 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "memoria verify HEAD^ HEAD and offline Rust integration tests on clean source export",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/journey.rs",
+                  "Two independent private GitHub template repositories generated from 152cf3e. Distinct root commits, no forks. Each recovered its own synthetic label, 256-byte record, edge and source from a fresh private clone and a verified bundle. Specs unchanged. Both passed Rust commit verification. Eleven tests passed including negative controls for stale base, edited evidence, invalid graph, and mixed files."
+                ],
+                "proof_refs": [
+                  "verification",
+                  "template-isolation",
+                  "private-release"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "memoria verify HEAD^ HEAD and offline Rust integration tests on clean source export"
+      ],
       "destination": "pull request",
       "evidence": [
+        "Two independent private GitHub template repositories generated from 152cf3e. Distinct root commits, no forks. Each recovered its own synthetic label, 256-byte record, edge and source from a fresh private clone and a verified bundle. Specs unchanged. Both passed Rust commit verification. Eleven tests passed including negative controls for stale base, edited evidence, invalid graph, and mixed files.",
         "git diff --cached --exit-code against 20e0072b2d49fb1d8041dad3bad9a9f087e6080d matched README and GIF. Documentation link resolves via docs/README.md into living specifications."
       ],
       "inspected_files": [],
@@ -179,7 +261,10 @@
       "modified_files": [
         ".decapod/managed/specs/OPERATIONS.md",
         "README.md",
-        "docs/README.md"
+        "docs/README.md",
+        "src/main.rs",
+        "src/store.rs",
+        "tests/journey.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
