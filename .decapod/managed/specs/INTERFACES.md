@@ -3,6 +3,12 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Public README navigation
+
+The Orbit wordmark in README.md links to https://decapodlabs.ai/#memoria. GitHub renders the repository asset `assets/memoria-orbit.gif` as a single linked image. The website handles the moving target inside the ribbon and links back to the public Memoria repository.
+
+The link has a fixed destination. It carries no private repository name, note identifiers or query content. Installation remains a separate action through the Install Memoria link. Reading the README and using Memoria locally require no request to decapodlabs.ai.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
