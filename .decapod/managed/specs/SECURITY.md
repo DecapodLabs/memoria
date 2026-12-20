@@ -69,9 +69,9 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - Retention + deletion policy:
 
 ## Supply Chain Security
-- Recommended scanners: `npm audit`, `osv-scanner`, `snyk`
-- Dependency update cadence:
-- Signed artifact/provenance strategy:
+- **Release trust parity across all update paths**: `src/upgrade.rs::enforce_release_trust_gate` enforces identical verification across `memoria update`, `memoria update --branch`, and `memoria auto-update` / `src/sync.rs::sync_repo` flywheel paths: locally configured `git config --local memoria.updateAllowedSigners <path>` is verified offline via Git SSH `verify-commit` (a candidate release can never replace or authorize its own trust policy), anti-replay/rollback detection blocks older releases without explicit `--allow-rollback`, and exact-commit approval rejects moved refs (`approved_commit_mismatch`).
+- **Verified release channel (`latest`)**: `updates.channel = "latest"` resolves only strict semver `vX.Y.Z` tags via `git ls-remote` (dereferencing annotated tags) and fails closed (`latest_release_unavailable`) when no release tags exist.
+- **Decapod kernel preservation & authority boundary**: `src/decapod_kernel.rs` delegates `config external`, `config preservation`, and `config upgrade-plan|verify|apply` to the Decapod kernel CLI (`>= 0.196.4`), failing closed on `EXTERNAL_CONFIG_AUTHORITY_DENIED`, `EXTERNAL_CONFIG_INVALID_TOML`, and `UPGRADE_POLICY_DOWNGRADE`. Private pushes and `branch_only` upgrade branches are strictly refused against public `DecapodLabs/memoria`.
 
 ## Secrets Management
 | Secret | Source | Rotation | Consumer |
@@ -141,7 +141,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036`
+- Repository signal fingerprint: `ec7a0e09972bd0795bec2fcf9c05f8c36cc315978761da5168b9de6bf9bd060b`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (15 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
