@@ -49,6 +49,11 @@
       "id": "cp-upgrade-01",
       "summary": "Add memoria upgrade/verify-upgrade CLI, GitHub Actions template-fork updater, offline integration tests, and updated living specs",
       "input_digest": "sha256:4a62084737873c19fb6ff3b58340765eb2e0ed9b428955191b55986c23a6637b"
+    },
+    {
+      "id": "cp-upgrade-02",
+      "summary": "Approve governed plan and refresh artifacts for final validation",
+      "input_digest": "sha256:a66cc8153f00afc2c33fa2af5c060d038f1854ae919e5748b75cdaa5dbf8d183"
     }
   ],
   "intents": {
@@ -76,18 +81,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Support upstream template updates for Memoria application and .decapod/managed/* outside note-data without submodules",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Support upstream template updates for Memoria application and .decapod/managed/* outside note-data without submodules",
       "todo_ids": [
         "code_01ma8xezjdq2zh35"
       ],
-      "updated_at": "1797743208Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797743531Z"
     },
     "trajectory": {
       "active_boundaries": [
