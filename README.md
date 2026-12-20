@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  Open an agent in your Memoria directory and give it anything you come across — articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk.
+</p>
+
+<p align="center">
   <a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a>
   <br>
   <a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a>
@@ -23,6 +27,6 @@
 
 Select **Private**, then clone and open your new repository with your agent.
 
-> Remember this in Memoria.
+> I came across something interesting today...
 
 *Pre-release: template installation is not yet enabled.*
