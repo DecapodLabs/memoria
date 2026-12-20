@@ -462,31 +462,11 @@ fn committer_ident() -> Result<String> {
     Ok(String::from_utf8_lossy(&raw).trim().to_owned())
 }
 
-/// Write immutable objects first via `git fast-import` (O(delta), ~3 git calls total).
-/// Verify the base and create a new pending ref in one atomic transaction.
+/// Write immutable objects first via `git fast-import` (O(delta), 2 git calls on fast path).
+/// Verify the base and create a new pending ref in one transaction.
 pub fn capture(request: Capture) -> Result<Value> {
-    // 1st git call: verify repo root + resolve HEAD commit + read `HEAD:note-data/graph` if present.
-    let prefix_and_head = git(&["rev-parse", "--show-prefix", "HEAD^{commit}"], &[])?;
-    let mut lines = std::str::from_utf8(&prefix_and_head)
-        .map_err(|_| "invalid git output")?
-        .lines();
-    let prefix = lines.next().unwrap_or("");
-    if !prefix.trim().is_empty() {
+    if !std::path::Path::new(".git").exists() {
         return Err("capture requires repository root".into());
-    }
-    let base = lines
-        .next()
-        .ok_or("invalid HEAD commit")?
-        .trim()
-        .to_owned();
-    if request.base != base {
-        return Err("stale base".into());
-    }
-    if let (Some(now), Some(cutoff)) = (request.archive_now, request.archive_age_secs) {
-        crate::archive::maybe_archive_before_capture(&base, now, cutoff)?;
-        if revision("HEAD")? != base {
-            return Err("stale base".into());
-        }
     }
     if request.branch.is_empty()
         || request.branch.len() > 64
@@ -506,29 +486,77 @@ pub fn capture(request: Capture) -> Result<Value> {
     };
     let branch = format!("refs/heads/memoria/{}", request.branch);
 
-    // 2nd git call: read `HEAD:note-data/graph` directly (no 52k-entry ls-tree needed!).
-    let mut graph = match git(&["cat-file", "blob", &format!("{base}:note-data/graph")], &[]) {
-        Ok(raw) => serde_json::from_slice(&raw).map_err(|_| "invalid graph")?,
-        Err(_) => Graph::default(),
+    // 1st git call: resolve HEAD commit, read HEAD:note-data/graph, and check if `branch` exists.
+    let batch_req = format!("HEAD\nHEAD:note-data/graph\n{branch}\n");
+    let out = git(&["cat-file", "--batch"], batch_req.as_bytes())?;
+    let mut pos = 0usize;
+    let next_item = |pos: &mut usize| -> Result<Option<(String, String, Vec<u8>)>> {
+        let nl = out[*pos..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .ok_or("truncated git cat-file --batch")?;
+        let hdr = std::str::from_utf8(&out[*pos..*pos + nl])
+            .map_err(|_| "invalid cat-file header")?;
+        *pos += nl + 1;
+        let parts: Vec<&str> = hdr.split_whitespace().collect();
+        if parts.last() == Some(&"missing") {
+            return Ok(None);
+        }
+        if parts.len() != 3 {
+            return Err("malformed cat-file header".into());
+        }
+        let size: usize = parts[2].parse().map_err(|_| "invalid object size")?;
+        if *pos + size + 1 > out.len() {
+            return Err("truncated cat-file body".into());
+        }
+        let body = out[*pos..*pos + size].to_vec();
+        *pos += size + 1;
+        Ok(Some((parts[0].to_owned(), parts[1].to_owned(), body)))
     };
+
+    let (base, head_kind, _) = next_item(&mut pos)?.ok_or("invalid HEAD commit")?;
+    if head_kind != "commit" {
+        return Err("HEAD is not a commit".into());
+    }
+    if request.base != base {
+        return Err("stale base".into());
+    }
+    let mut graph = match next_item(&mut pos)? {
+        Some((_, kind, raw)) if kind == "blob" => {
+            serde_json::from_slice(&raw).map_err(|_| "invalid graph")?
+        }
+        _ => Graph::default(),
+    };
+    let existing_branch = next_item(&mut pos)?.map(|(oid, _, _)| oid);
+
+    if let (Some(now), Some(cutoff)) = (request.archive_now, request.archive_age_secs) {
+        crate::archive::maybe_archive_before_capture(&base, now, cutoff)?;
+        if revision("HEAD")? != base {
+            return Err("stale base".into());
+        }
+    }
+
     let encoded_nodes = Snapshot::apply_delta_bytes(&mut graph, request)?;
     let graph_bytes = serde_json::to_vec(&graph).map_err(|_| "graph encoding")?;
 
-    // 3rd git call: `git fast-import` writes ONLY the delta blobs + updated graph onto `base`
-    // and prints the resulting commit OID via `get-mark :1` (zero ls-tree, zero mktree, zero hash-object!).
+    // 2nd git call: `git fast-import` writes ONLY the delta blobs + updated graph onto `base`.
     let ident = committer_ident()?;
-    let tmp_ref = format!(
-        "refs/memoria-staging/p{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    );
+    let target_ref = if existing_branch.is_none() {
+        branch.clone()
+    } else {
+        format!(
+            "refs/memoria-staging/p{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        )
+    };
     let mut stream = Vec::with_capacity(graph_bytes.len() + encoded_nodes.len() * 280 + 512);
     let _ = write!(
         stream,
-        "commit {tmp_ref}\nmark :1\ncommitter {ident}\ndata 25\nCapture Memoria datagrams\nfrom {base}\n"
+        "commit {target_ref}\nmark :1\ncommitter {ident}\ndata 25\nCapture Memoria datagrams\nfrom {base}\n"
     );
     let _ = write!(
         stream,
@@ -557,14 +585,9 @@ pub fn capture(request: Capture) -> Result<Value> {
         return Err("invalid commit id from fast-import".into());
     }
 
-    // 4th git call: atomically publish `refs/heads/memoria/<branch>` and delete staging ref.
-    let txn = format!("verify HEAD {base}\ncreate {branch} {commit}\ndelete {tmp_ref}\n");
-    let commit = if git(&["update-ref", "--stdin"], txn.as_bytes()).is_ok() {
-        commit
-    } else {
-        let _ = git(&["update-ref", "-d", &tmp_ref], &[]);
+    let commit = if let Some(prior) = existing_branch {
+        let _ = git(&["update-ref", "-d", &target_ref], &[]);
         // A previous attempt may have committed successfully before losing its response.
-        let prior = revision(&branch)?;
         let tree = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
         if oid(
             &["rev-parse", "--verify", &format!("{prior}^{{tree}}")],
@@ -577,6 +600,8 @@ pub fn capture(request: Capture) -> Result<Value> {
         let check = format!("verify HEAD {base}\nverify {branch} {prior}\n");
         git(&["update-ref", "--stdin"], check.as_bytes())?;
         prior
+    } else {
+        commit
     };
     let mut result = json!({"status":"pending","commit":commit,"branch":branch,"base":base});
     if sync_requested {
