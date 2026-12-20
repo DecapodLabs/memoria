@@ -585,3 +585,118 @@ fn external_config_retention_preview_migration_conflicts_and_redaction() {
         .unwrap()
         .contains("EXTERNAL_CONFIG_AUTHORITY_DENIED"));
 }
+
+#[test]
+fn capture_flywheel_auto_updates_mainline_template_and_readme_by_config() {
+    let root = temp_dir("flywheel");
+    let public = root.0.join("public-memoria");
+    let bare_private = root.0.join("private-origin.git");
+    let inst = root.0.join("user-instance");
+
+    let policy_with_updates = format!(
+        "{MEMORIA_DECAPOD_CONFIG}\n[external_configs.fields.\"updates.check_on_session_start\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.auto_apply\"]\ntype = \"boolean\"\n\n[external_configs.fields.\"updates.channel\"]\ntype = \"string\"\nallowed_values = [\"main\", \"latest\"]\n\n[external_configs.fields.\"updates.mode\"]\ntype = \"string\"\nallowed_values = [\"ff_only\", \"branch_only\"]\n\n[external_configs.fields.\"updates.check_interval_hours\"]\ntype = \"integer\"\nmin = 0\nmax = 720\n"
+    );
+
+    fs::create_dir(&public).unwrap();
+    git(&public, &["init", "-q", "-b", "main"]);
+    write_file(&public, ".decapod/config.toml", &policy_with_updates);
+    write_file(&public, "src/upgrade.rs", "app v1");
+    write_file(&public, "README.md", "Mainline README v1");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "public v1"]);
+
+    fs::create_dir(&bare_private).unwrap();
+    git(&bare_private, &["init", "-q", "--bare", "-b", "main"]);
+
+    fs::create_dir(&inst).unwrap();
+    git(&inst, &["init", "-q", "-b", "main"]);
+    write_file(&inst, ".decapod/config.toml", &policy_with_updates);
+    write_file(&inst, "src/upgrade.rs", "app v1");
+    write_file(&inst, "README.md", "Mainline README v1");
+    write_file(
+        &inst,
+        "config.toml",
+        "[updates]\ncheck_on_session_start = true\nauto_apply = true\nmode = \"ff_only\"\ncheck_interval_hours = 0\n",
+    );
+    git(&inst, &["add", "."]);
+    git(&inst, &["commit", "-qm", "user instance initial"]);
+    git(
+        &inst,
+        &["remote", "add", "origin", bare_private.to_str().unwrap()],
+    );
+    git(&inst, &["push", "-q", "-u", "origin", "main"]);
+    git(
+        &inst,
+        &[
+            "config",
+            &format!("url.{}.insteadOf", public.display()),
+            "https://github.com/DecapodLabs/memoria.git",
+        ],
+    );
+
+    // Advance public mainline README + app
+    write_file(&public, "src/upgrade.rs", "app v2");
+    write_file(&public, "README.md", "Mainline README v2");
+    git(&public, &["add", "."]);
+    git(&public, &["commit", "-qm", "public v2"]);
+    let pub_v2 = git(&public, &["rev-parse", "HEAD"]);
+
+    let cfg_oid = git(&inst, &["rev-parse", "HEAD:config.toml"]);
+
+    // Simply write a note via `memoria capture` with auto_merge + auto_push!
+    // The flywheel must capture the note AND pull in Mainline README v2 + push to private origin!
+    let base = git(&inst, &["rev-parse", "HEAD"]);
+    let cap = cli(
+        &inst,
+        &["capture"],
+        &json!({
+            "version": 2,
+            "base": base,
+            "branch": "flywheel-note",
+            "auto_merge": true,
+            "auto_push": true,
+            "sources": {"1": "User"},
+            "times": {"1": "2026-12-20"},
+            "labels": {"1": "Flywheel"},
+            "nodes": [{
+                "id": 1,
+                "payload": "Writing a single note triggers the config-driven auto-update flywheel.",
+                "source": 1,
+                "time": 1,
+                "metadata": {"importance": 3},
+                "context": {"provenance": "user", "labels": [1], "edges": []}
+            }]
+        }),
+        true,
+    );
+    assert_eq!(cap["sync"]["sync_state"], "remotely_integrated");
+    assert_eq!(cap["sync"]["app_update"]["status"], "updated");
+    assert_eq!(cap["sync"]["app_update"]["upstream"], pub_v2);
+    assert_eq!(
+        fs::read_to_string(inst.join("README.md")).unwrap(),
+        "Mainline README v2"
+    );
+    assert_eq!(git(&inst, &["rev-parse", "HEAD:config.toml"]), cfg_oid);
+    assert_eq!(
+        git(&bare_private, &["rev-parse", "refs/heads/main"]),
+        git(&inst, &["rev-parse", "HEAD"])
+    );
+
+    // Verify check_interval_hours skips network cleanly on repeat call
+    write_file(
+        &inst,
+        "config.toml",
+        "[updates]\ncheck_on_session_start = true\nauto_apply = true\nmode = \"ff_only\"\ncheck_interval_hours = 24\n",
+    );
+    let skipped = cli(&inst, &["auto-update"], &Value::Null, true);
+    assert_eq!(skipped["status"], "skipped_interval");
+
+    // Verify check_on_session_start = false disables cleanly
+    write_file(
+        &inst,
+        "config.toml",
+        "[updates]\ncheck_on_session_start = false\nauto_apply = false\n",
+    );
+    let disabled = cli(&inst, &["auto-update"], &Value::Null, true);
+    assert_eq!(disabled["status"], "disabled_by_config");
+}

@@ -96,6 +96,7 @@ fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
 fn run() -> Result<Value, String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [op] if op == "auto-update" => memoria::upgrade::auto_update(),
         [op] if op == "update-check" => memoria::upgrade::update_check(),
         [op] if op == "update" => memoria::upgrade::update_with_options(None, false),
         [op, flag, commit] if op == "update" && flag == "--approve" => {

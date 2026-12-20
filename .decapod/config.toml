@@ -182,3 +182,22 @@ type = "boolean"
 
 [external_configs.fields."sync.remote"]
 type = "string"
+
+[external_configs.fields."updates.check_on_session_start"]
+type = "boolean"
+
+[external_configs.fields."updates.auto_apply"]
+type = "boolean"
+
+[external_configs.fields."updates.channel"]
+type = "string"
+allowed_values = ["main", "latest"]
+
+[external_configs.fields."updates.mode"]
+type = "string"
+allowed_values = ["ff_only", "branch_only"]
+
+[external_configs.fields."updates.check_interval_hours"]
+type = "integer"
+min = 0
+max = 720

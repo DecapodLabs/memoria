@@ -592,6 +592,35 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
         state
     };
 
+    // Post-sync auto-update flywheel: when the user explicitly enables `[updates] auto_apply = true`
+    // in root `config.toml`, check and apply verified upstream app updates automatically on the fly
+    // after note durability is guaranteed (never blocking note capture if offline, never pushing to public).
+    let mut app_update = Value::Null;
+    if cfg.updates.auto_apply
+        && cfg.updates.check_on_session_start
+        && matches!(sync_state.as_str(), "remotely_integrated" | "local_only")
+        && !remote_url(&cfg.remote)
+            .ok()
+            .flatten()
+            .as_deref()
+            .is_some_and(is_public_memoria_url)
+    {
+        match crate::upgrade::auto_update() {
+            Ok(upd_val) => {
+                if upd_val["status"].as_str() == Some("updated")
+                    && cfg.auto_push
+                    && sync_state == "remotely_integrated"
+                {
+                    let _ = git(&["push", "--", &cfg.remote, &branch], &[]);
+                }
+                app_update = upd_val;
+            }
+            Err(err) => {
+                app_update = json!({"status": "skipped_error", "error": err});
+            }
+        }
+    }
+
     let final_head = revision("HEAD")?;
     let snap = Snapshot::load(&final_head)?;
     Ok(json!({
@@ -605,6 +634,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
         "conflicts": conflicts,
         "remote_verified": remote_verified,
         "pr": pr_info,
+        "app_update": app_update,
         "config": {
             "auto_fetch": cfg.auto_fetch,
             "auto_merge": cfg.auto_merge,

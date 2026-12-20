@@ -154,7 +154,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac`
+- Repository signal fingerprint: `2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (14 files), `tests/` (15 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -163,3 +163,6 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 - Private instances store owner-managed retention and sync preferences in root `config.toml` (outside `note-data/`; never published with private values to `DecapodLabs/memoria`).
 - Run `cargo run --locked -- update-check` then `cargo run --locked -- update --approve <commit>` on clean `main` (or `cargo run --locked -- update --branch <slug>` for protected-branch PR delivery). Legacy `memoria.json` instances can migrate reversibly with `cargo run --locked -- migrate-config`, inspect redacted effective settings with `cargo run --locked -- config --redacted`, and preview retention windows read-only with `cargo run --locked -- retention-preview HEAD`.
 - Git history is persistent (`history_retained_in_git: true`); retention policy updates or missing/corrupt configs never silently purge notes or rewrite history.
+
+## Automated Capture/Sync Update Flywheel
+- Setting `[updates] auto_apply = true` in root `config.toml` enables the post-capture/sync auto-update flywheel: writing a note via `memoria capture` (with `auto_merge: true`) persists the note first, then runs `memoria auto-update` to pull in the latest mainline template files (including `README.md`) while preserving `note-data/`, `config.toml`, and `memoria.json`, and pushes to the verified private remote when `auto_push = true`.

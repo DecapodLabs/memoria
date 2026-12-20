@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "9d7dbb06c593e53a0fba8e018daecc8c41562316",
+    "accepted_commit": "a8cb8bf586096b2b44ed894cf7feec7f3469064e",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,68 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAA4MPH9HV9GP2FFSE41KFAD",
-    "base_commit": "9d7dbb06c593e53a0fba8e018daecc8c41562316",
+    "id": "change_01MAABMBPD0CVG4W62NFJWF5A1",
+    "base_commit": "a8cb8bf586096b2b44ed894cf7feec7f3469064e",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-77-trusted-app-update": {
-      "statement": "memoria update-check separates read-only checking from memoria update application, enforcing locally accepted SSH release-signing policy or exact owner commit approval, anti-replay rollback protection, and byte-for-byte preservation of note-data/, memoria.json, and config.toml across multi-device upgrades",
-      "falsifier": "An unapproved, unsigned, unknown-signer, moved-ref, or older replayed release mutates a private checkout, or update alters note-data/, memoria.json, or config.toml",
+    "claim:memoria-auto-update-flywheel": {
+      "statement": "Root config.toml [updates] controls memoria auto-update and the post-capture/sync flywheel so writing a note automatically refreshes mainline template files (including README.md) while preserving note-data/, config.toml, and memoria.json.",
+      "falsifier": "A note capture fails when offline, ignores updates.auto_apply/check_interval_hours, or alters preserved paths.",
       "status": "supported",
       "proof_refs": [
-        "tests/upgrade.rs::issue_77_trusted_release_gate_signed_updates_rollback_and_two_device_qualification"
-      ]
-    },
-    "claim:memoria-external-config-upgrades-78-79": {
-      "statement": "Memoria declares root config.toml and preserve_paths in .decapod/config.toml and consumes Decapod v0.196.4 (#2601/#2602) across upgrade, upgrade-dry-run, verify-upgrade, update, config, migrate-config, retention-preview, and memoria-update.yml, preserving note-data/, config.toml, and legacy memoria.json while failing closed on unsupported kernels or upstream policy removal.",
-      "falsifier": "An upstream release alters or removes note-data/, config.toml, or memoria.json, or bypasses accepted local policy removal, or an external config grants governance authority or silently purges notes.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/external_config_and_two_device_releases.rs",
-        "tests/upgrade.rs"
+        "tests/external_config_and_two_device_releases.rs::capture_flywheel_auto_updates_mainline_template_and_readme_by_config"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-77-final",
-      "summary": "Implement #77 trusted app update distribution, check/apply separation, signed release gate, rollback protection, and two-device qualification",
-      "input_digest": "sha256:c36198e683b4748017cd3a7ba9c51df5cd10a5faf144a873128475b07fbb3dc2"
-    },
-    {
-      "id": "chk_memoria_78_79_v01964",
-      "summary": "Adopt Decapod v0.196.4 external config and upgrade preservation across Memoria (#78, #79)",
-      "input_digest": "sha256:bd4e051b01748fd6ea2ba95000a0a792305fb3fd256c429052b27ca4215485d7"
-    },
-    {
-      "id": "chk_memoria_78_79_v01964_heal",
-      "summary": "Commit v0.196.4 healed entrypoints and manifest",
-      "input_digest": "sha256:e34b3f6094e590cbdcd4e8c6da13069e39bc96b77fef5e68c2759048de140d8a"
-    },
-    {
-      "id": "chk_memoria_78_79_digest",
-      "summary": "Update reviewed_sources_digest for updated memoria.yml and memoria-update.yml workflows",
-      "input_digest": "sha256:e19279be1c093243d575cbcd75e62e097d968f8976f527bd58be4afcabe93f03"
-    },
-    {
-      "id": "chk_memoria_78_79_traj",
-      "summary": "Record trajectory checks and evidence for Memoria #78 and #79",
-      "input_digest": "sha256:fcb5e729cc905d140f3cdfbeabd94b690c518d3dc148b35a107eae715cb85b6a"
-    },
-    {
-      "id": "chk_memoria_78_79_bound_traj",
-      "summary": "Bind trajectory to current claimed task code_01ma9zzbk50at12z",
-      "input_digest": "sha256:81bedbbbadcbd12aa69e06b330810333ce550241e10c9fa943c827ac86f8a079"
-    },
-    {
-      "id": "chk_memoria_78_79_plan_bound",
-      "summary": "Bind plan and trajectory to code_01ma9zzbk50at12z for Memoria #78 and #79",
-      "input_digest": "sha256:85c6ac4df5b685dbe2c8f4b9ab392305e4d75b515f65a9e0b0a011425987366c"
+      "id": "chk_memoria_auto_update_flywheel",
+      "summary": "Add config-driven memoria auto-update and post-capture/sync flywheel",
+      "input_digest": "sha256:b453cefeb2d50161d4969c17f891bf5367a9dbe7ba16f400638d00e1e18e19e0"
     }
   ],
   "intents": {
-    "intent:branch_01ma9zzbk50at12z": {
+    "intent:change_01MAABMBPD0CVG4W62NFJWF5A1": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -111,14 +72,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:branch_01ma9zzbk50at12z",
+      "id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Adopt Decapod external config and protected paths across Memoria updates (#78, #79)",
-      "refined_intent": "Declare root config.toml in .decapod/config.toml and consume Decapod v0.196.4 (#2601/#2602) across Memoria upgrades, config, retention preview, and workflows",
+      "raw_intent": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
+      "refined_intent": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -131,83 +92,86 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Declare root config.toml in .decapod/config.toml and consume Decapod v0.196.4 (#2601/#2602) across Memoria upgrades, config, retention preview, and workflows",
+      "intent": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented Decapod v0.196.4 kernel contract integration via src/decapod_kernel.rs for #78 and #79",
-          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
+          "reason": "Reuses existing Decapod v0.196.4 kernel upgrade contract and external config resolution",
+          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
+          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
           "spec_material_hash": "35214e35670cdc1d410175e68cd28b9522ec5ed8c8c43e034f142f30bc32080b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented root config.toml declaration, config --redacted, migrate-config, retention-preview, and update --branch interfaces",
-          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
-          "spec_material_hash": "669caad7305699be5027afd639949256acbc8f191a21c723b87b6c112a376970"
+          "reason": "Documented [updates] config fields, memoria auto-update, and post-capture flywheel",
+          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
+          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
+          "spec_material_hash": "97bcd71428cc6b964b2f7726bdfa2d604aef27d9feec55189746b9093817b8dc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented root config.toml operations, reversible migration, retention preview, and protected-branch delivery",
-          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
-          "spec_material_hash": "f74b5f3ae817d3c1da1ae43c9f2499c30e86d6f130147cfda699e26eb7759f9a"
+          "reason": "Documented config-driven automated capture/sync update flywheel",
+          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
+          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
+          "spec_material_hash": "2973a347b8723de85d4abe32710ba9419733a7f98846407afb237f68d7746b88"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "External config authority boundary and fail-closed policy downgrade enforcement are owned by Decapod v0.196.4 kernel contract",
-          "reviewed_code_fingerprint": "b0e675c54d694339a593c9ee6b5dbb0dda235a0b3b2d0f1516f6b26c4229efac",
-          "reviewed_diff_fingerprint": "afe406156e840a700f5508ab4ee87def8286dacf88155dab881be06f0747298b",
+          "reason": "Preserves fail-closed upgrade policy, public-push block, and application-only external config authority",
+          "reviewed_code_fingerprint": "2008bea6fc7b1cac93423229388728d98225e0e25976ba5743c4965416382036",
+          "reviewed_diff_fingerprint": "8b02d0b520b2fa49429830d9643bfe766a30fa7509ac446e16e61a200f640caf",
           "spec_material_hash": "40e3738dfb7019b40f571b9e03deb20922ccb94f76396b3399cb9a198a825a3e"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Adopt Decapod external config and protected paths across Memoria updates (#78, #79)",
+      "title": "Add config-driven on-the-fly auto-update command (memoria auto-update) controlled by root config.toml [updates]",
       "todo_ids": [
-        "code_01ma9zzbk50at12z"
+        "feat_01maabjxbyt1kvnn"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797790958Z"
+      "updated_at": "1797791743Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c3cba8b175b975932835b000e55bf2756591d95a0a6de463ecc2f337cdb181f2",
+      "artifact_hash": "sha256:c0ea88b7973e484b482409a596ee4b1f89f22f802812c45f86907dd83807ce9b",
       "checks": [
         {
           "name": "cargo_test_locked",
           "status": "passed"
         }
       ],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:branch_01ma9zzbk50at12z",
+            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:branch_01ma9zzbk50at12z",
+            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01ma9zzbk50at12z",
+            "detail": "trajectory:branch_01MAABMBV5Z2Q09R034EBWD74X",
             "event_id": "event:4",
-            "intent_id": "intent:branch_01ma9zzbk50at12z",
+            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -216,22 +180,24 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01ma9zzbk50at12z": {
+          "branch_01MAABMBV5Z2Q09R034EBWD74X": {
             "evidence_only": true,
-            "id": "branch_01ma9zzbk50at12z",
-            "intent_id": "intent:branch_01ma9zzbk50at12z",
+            "id": "branch_01MAABMBV5Z2Q09R034EBWD74X",
+            "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
+                  "src/sync.rs",
                   "src/upgrade.rs",
-                  "src/config.rs",
-                  "src/decapod_kernel.rs",
-                  "src/upgrade.rs",
-                  "src/config.rs",
                   ".decapod/config.toml",
-                  "All 43 Memoria tests passed against Decapod v0.196.4"
+                  "src/config.rs",
+                  "src/upgrade.rs",
+                  "src/sync.rs",
+                  "src/main.rs",
+                  "src/store.rs",
+                  "All 11 flywheel, upgrade, and sync tests passed against Decapod v0.196.4"
                 ],
                 "proof_refs": [
                   "cargo_test_locked"
@@ -247,27 +213,33 @@
         }
       },
       "declared_commands": [],
+      "destination": "pull request",
       "evidence": [
-        "All 43 Memoria tests passed against Decapod v0.196.4"
+        "All 11 flywheel, upgrade, and sync tests passed against Decapod v0.196.4"
       ],
       "inspected_files": [
-        "src/config.rs",
+        "src/sync.rs",
         "src/upgrade.rs"
       ],
-      "intent_id": "intent:branch_01ma9zzbk50at12z",
+      "intent_id": "intent:change_01MAABMBPD0CVG4W62NFJWF5A1",
       "modified_files": [
         ".decapod/config.toml",
         "src/config.rs",
-        "src/decapod_kernel.rs",
+        "src/main.rs",
+        "src/store.rs",
+        "src/sync.rs",
         "src/upgrade.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01ma9zzbk50at12z",
+      "run_id": "branch_01MAABMBV5Z2Q09R034EBWD74X",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01ma9zzbk50at12z",
+      "task_id": "feat_01maabjxbyt1kvnn",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
