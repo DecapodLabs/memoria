@@ -93,6 +93,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Selective index | `memoria index REV` | Pinned `note-data` tree | Disposable revision-bound `.json.gz` time partitions under `<git-common-dir>/memoria/index/<tree>/` | JSON with `partitions`, `nodes`, `index_bytes` | `tests/archival.rs` |
 | Configuration | `memoria config` | `memoria.json`, `git config memoria.*`, `MEMORIA_*` env | None | JSON with effective `auto_fetch`, `auto_merge`, `auto_push`, `remote`, per-field `sources`, and `precedence` | `tests/sync.rs` |
 | Data-only gate & sync | `memoria verify-data BASE CANDIDATE` / `memoria sync` | Pending `refs/heads/memoria/*` branches and verified private remote | Fast-forward/reconciled `main` and verified private-remote push (never public `DecapodLabs/memoria`) | JSON with `commit`, `nodes`, `labels`, `sync_state`, `drained`, `conflicts`, `remote_verified` | `tests/sync.rs` |
+| Template upgrade | `memoria upgrade BASE UPSTREAM BRANCH` / `upgrade-dry-run BASE UPSTREAM` / `verify-upgrade BASE UPSTREAM CANDIDATE` | `HEAD` (`BASE`) and fetched `UPSTREAM` commit | Pending `refs/heads/memoria-upgrade/<BRANCH>` (isolated from `refs/heads/memoria/*`) | JSON with status, commit, `note_data_tree`, `preserved_paths`, `nodes` | `tests/upgrade.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
