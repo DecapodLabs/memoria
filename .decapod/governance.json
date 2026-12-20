@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "ac47edf053b5c674ea09a292e9c117b8868ac6b6",
+    "accepted_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,29 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
-    "base_commit": "ac47edf053b5c674ea09a292e9c117b8868ac6b6",
+    "id": "change_01MAAQR518X5DGAE137P7NP6F8",
+    "base_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-issue-98-trust": {
-      "statement": "Unattended auto-update requires an independent owner-pinned SSH trust anchor outside the replaceable repository tree, enforces channel-bound signed-commit (main) and signed-annotated-tag + tag-name + target-commit (latest) verification reusing the exact fetched object, rejects tag substitution/rollback/revoked/wrong/unsigned candidates, reports trust state in memoria-update.yml, and preserves note-data/, config.toml, and memoria.json.",
-      "falsifier": "Any failure in tests/unattended_update_trust.rs, tests/external_config_and_two_device_releases.rs, tests/upgrade.rs, or decapod validate.",
+    "claim-issue-99-offline-recall": {
+      "statement": "Production-path offline retrieval benchmark suite (tests/offline_recall_bench.rs) and machine-readable results (docs/benchmarks/issue-99-*) measure 50,000-record cold/warm latency, storage, provenance, and disconnected qwen3-coder:30b local-model recall; scoped-thread git stdin eliminates 50k pipe deadlocks; packed-u32 trigrams + SHA-256-verified rank.bin inverted index reduce warm local_hybrid p50 from 1,949.91ms to 234.76ms (8.31x) and p95 from 2,607.10ms to 254.64ms (10.24x) with 100% recall@1/MRR/abstention parity.",
+      "falsifier": "Any failure in cargo test --locked (including offline_recall_regression_ci, tests/retrieval.rs, tests/archival.rs) or decapod validate.",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test unattended_update_trust --test external_config_and_two_device_releases --test upgrade"
+        "cargo test --locked --test offline_recall_bench --test retrieval --test archival"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-issue-98",
-      "summary": "Implemented and qualified Issue #98 unattended update trust with disposable Ed25519 signing fixtures.",
-      "input_digest": "sha256:cb07d3128fa3e9697c6f2d7b2f127e2268c6603860eb95139c4fd241b655ce6a"
+      "id": "chk-issue-99",
+      "summary": "Implemented Issue #99 production-path offline recall benchmark, fixed 50k git pipe deadlock, optimized retrieval 8.3x-10.2x, and published measured 50k + local-model results.",
+      "input_digest": "sha256:5d1f3d50fc7dbfbb97fa27fb0912f0fee257dbb8bee30df2557166c02e342744"
     }
   ],
   "intents": {
-    "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK": {
+    "intent:change_01MAAQR518X5DGAE137P7NP6F8": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -72,14 +72,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+      "id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
-      "refined_intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
+      "raw_intent": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
+      "refined_intent": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -92,7 +92,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
+      "intent": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -102,54 +102,62 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
-          "spec_material_hash": "b939e1e9d71ee1749a7250ad2303de093a246d1c85fa27c4d7834383895d6f53"
+          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
+          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
+          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
+          "spec_material_hash": "e17c78817d9fbb69ca1a44f82e4b46d2f5a5ffc5e2466458c78763d5591156c5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
+          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
+          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
+          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
           "spec_material_hash": "2a520d390ab16ebaf5fb52b180598394b876ffce8f45d5995cad5641a0af8037"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
-          "spec_material_hash": "8f00fefdb02c8f7d5f21c15457a1b24c5a61027f3116878ca93e09a75d5de5d2"
+          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
+          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
+          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
+          "spec_material_hash": "c06c15316237b2a9339f5fd4f84593820fbac75d60aa2f58f51de93deb1f0e9e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated living specs for Issue #98 unattended update trust anchor, channel-bound signed tag/commit verification, and maintainer/owner key lifecycle.",
-          "reviewed_code_fingerprint": "7544eee957ced7aa31da3836d413ce4dab0994c3519592728858ec28717399d4",
-          "reviewed_diff_fingerprint": "2d186704508996f96b1faea2f702bdbc2007070695559537b2e3a06b63cd2a29",
+          "reason": "Updated living specs for Issue #99 offline recall benchmark, git pipe deadlock fix, packed-u32 trigrams, and rank.bin binary inverted index.",
+          "reviewed_code_fingerprint": "36582c58af235d67939ee7ba308ff8f7ad84cec74df743cf0d0e6fcd5d3ce534",
+          "reviewed_diff_fingerprint": "a40c3ede7796e3c42fdf1d7a0c277c281eaa03dcfcc7ead3cee25d7e8135356b",
           "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Issue #98: Require owner-trusted signatures before unattended app updates with signed-tag latest binding and disposable signing qualification",
+      "title": "Issue #99: Production-path offline retrieval, recall, provenance, storage & local-model benchmark suite (50k -> 1M/5M) + retrieval optimization",
       "todo_ids": [
-        "bugs_01maaq6qz3gjggmq"
+        "bugs_01maaqqdx02x00bw"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797804140Z"
+      "updated_at": "1797805932Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:8b29968302383b4a227d2bb61e0aef956ee598c9803a13509bc37fd74ac83591",
+      "artifact_hash": "sha256:ff0916b9c07f4a8007e697a53d6d6b73f37db740544cf925e8f5120c03d73c72",
       "checks": [
         {
-          "name": "cargo-test-98",
+          "name": "bench-50k-baseline-vs-optimized",
+          "status": "passed"
+        },
+        {
+          "name": "bench-50k-local-model-qwen3-coder-30b",
+          "status": "passed"
+        },
+        {
+          "name": "cargo-test-99",
           "status": "passed"
         }
       ],
@@ -158,20 +166,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
+            "detail": "trajectory:branch_01MAAQR56HWZ181M8YHAZ6ZC7M",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -180,21 +188,25 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K": {
+          "branch_01MAAQR56HWZ181M8YHAZ6ZC7M": {
             "evidence_only": true,
-            "id": "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
-            "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+            "id": "branch_01MAAQR56HWZ181M8YHAZ6ZC7M",
+            "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/upgrade.rs",
-                  ".github/workflows/memoria-update.yml",
-                  "tests/unattended_update_trust.rs"
+                  "src/store.rs",
+                  "src/retrieval.rs",
+                  "src/archive.rs",
+                  "tests/offline_recall_bench.rs",
+                  "docs/benchmarks/issue-99-report.md"
                 ],
                 "proof_refs": [
-                  "cargo-test-98"
+                  "cargo-test-99",
+                  "bench-50k-baseline-vs-optimized",
+                  "bench-50k-local-model-qwen3-coder-30b"
                 ],
                 "scope": [
                   "root"
@@ -210,11 +222,13 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        ".github/workflows/memoria-update.yml",
-        "src/upgrade.rs",
-        "tests/unattended_update_trust.rs"
+        "docs/benchmarks/issue-99-report.md",
+        "src/archive.rs",
+        "src/retrieval.rs",
+        "src/store.rs",
+        "tests/offline_recall_bench.rs"
       ],
-      "intent_id": "intent:change_01MAAQ7H97CJ0ZMNYHGDRPZ1YK",
+      "intent_id": "intent:change_01MAAQR518X5DGAE137P7NP6F8",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -222,10 +236,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAAQ7HE2QJNXN5VSR2NGCP1K",
+      "run_id": "branch_01MAAQR56HWZ181M8YHAZ6ZC7M",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maaq6qz3gjggmq",
+      "task_id": "bugs_01maaqqdx02x00bw",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
