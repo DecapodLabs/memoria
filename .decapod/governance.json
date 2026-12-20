@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "7ea42b72de4d8cef8fe52d280c8ea1bcca6c7e30",
+    "accepted_commit": "b437aa07659999116ad32eff67536bf20dadffd2",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,19 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MA90H2DHGHDF0QW99Z2JF180",
-    "base_commit": "7ea42b72de4d8cef8fe52d280c8ea1bcca6c7e30",
+    "id": "change_01MA91VF1ZQ769ETZ30X8Z4DCD",
+    "base_commit": "b437aa07659999116ad32eff67536bf20dadffd2",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "cp-archival-01",
-      "summary": "Implement additive #55-57 archival, cross-worktree coordination, partitioned selective search index, benchmark and parity tests",
-      "input_digest": "sha256:293f35130dc951ef9ff68940f4f10be78da9e6cf53012e44f51c6d1f095198d7"
+      "id": "cp-sync-01",
+      "summary": "Implement #50-52 tunable config, data-only fast path, semantic 3-way reconcile, and verified private-remote push",
+      "input_digest": "sha256:e6e7340893b2ecffffd79e65cf3d1689412f77401113c2c899067f58e51cf920"
     }
   ],
   "intents": {
-    "intent:change_01MA90H2DHGHDF0QW99Z2JF180": {
+    "intent:change_01MA91VF1ZQ769ETZ30X8Z4DCD": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -62,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MA90H2DHGHDF0QW99Z2JF180",
+      "id": "intent:change_01MA91VF1ZQ769ETZ30X8Z4DCD",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute #55-57: additive age-based archival, writer coordination, and selective indexed retrieval",
-      "refined_intent": "Execute #55-57: additive age-based archival, writer coordination, and selective indexed retrieval",
+      "raw_intent": "Implement #50-52: tunable config, data-only fast path, automatic fetch/reconcile/push, and private-remote safety",
+      "refined_intent": "Implement #50-52: tunable config, data-only fast path, automatic fetch/reconcile/push, and private-remote safety",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,7 +82,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Execute #55-57: additive age-based archival, writer coordination, and selective indexed retrieval",
+      "intent": "Implement #50-52: tunable config, data-only fast path, automatic fetch/reconcile/push, and private-remote safety",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -92,71 +92,71 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented src/archive.rs and src/codec.rs derived storage boundary under <git-common-dir>/memoria/ outside canonical note-data/",
-          "reviewed_code_fingerprint": "225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad",
-          "reviewed_diff_fingerprint": "d2775901ab80a87d41132b5a85aed47412a340a41aed282f0ea20ad99cefe7fc",
-          "spec_material_hash": "43a8b77d77e7b638da8c484d8c8015e573f2d15ca0388cc1b76728cf10aa827a"
+          "reason": "Documented src/config.rs and src/sync.rs tunable config, data-only fast path, semantic 3-way reconciliation, and verified private-remote push",
+          "reviewed_code_fingerprint": "7ce00b1ba557d1b33cc8cf60c7a53af57343699058edb841dc31baa6e1f85096",
+          "reviewed_diff_fingerprint": "f43ac590dd3856261c8b063bdf39e135177a3a7046d9ab0c19fc95dfa8537026",
+          "spec_material_hash": "d35640695b09f31635e3ae3f50a1c5f296c826acb87ee267801895f3d937891b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented additive memoria archive, archive-status, index commands and optional capture archival fields matching src/main.rs and tests/archival.rs",
-          "reviewed_code_fingerprint": "225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad",
-          "reviewed_diff_fingerprint": "d2775901ab80a87d41132b5a85aed47412a340a41aed282f0ea20ad99cefe7fc",
-          "spec_material_hash": "6419d91e085db72030517b0b675385e3ebe923863f9551cc71e78b76487eca9a"
+          "reason": "Documented memoria config, memoria verify-data, and memoria sync CLI contracts matching src/main.rs and tests/sync.rs",
+          "reviewed_code_fingerprint": "7ce00b1ba557d1b33cc8cf60c7a53af57343699058edb841dc31baa6e1f85096",
+          "reviewed_diff_fingerprint": "f43ac590dd3856261c8b063bdf39e135177a3a7046d9ab0c19fc95dfa8537026",
+          "spec_material_hash": "fac59bbf17a6d2d5a57ad2dd48f173464943da62ec8bb69fc0cc16d3a7d5cf49"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented disposable derived archival/index recovery boundary and transparent canonical Git fallback",
-          "reviewed_code_fingerprint": "225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad",
-          "reviewed_diff_fingerprint": "d2775901ab80a87d41132b5a85aed47412a340a41aed282f0ea20ad99cefe7fc",
-          "spec_material_hash": "b30189cf3f8c69d17d1089124a3ecfd6115fd9c1ceb4af01614a37672ac484d0"
+          "reason": "Documented solo private-instance golden-path sync, 5-level config precedence, and hard refusal of public DecapodLabs/memoria pushes",
+          "reviewed_code_fingerprint": "7ce00b1ba557d1b33cc8cf60c7a53af57343699058edb841dc31baa6e1f85096",
+          "reviewed_diff_fingerprint": "f43ac590dd3856261c8b063bdf39e135177a3a7046d9ab0c19fc95dfa8537026",
+          "spec_material_hash": "dc961a511e09f1822b77b6d62ed2a9fde930847651093f78b3035e56e5a4f0e1"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All archival/index artifacts stay local under <git-common-dir>/memoria/, pure safe Rust (#![forbid(unsafe_code)]), zero new crates, zero network calls, checksum-verified with canonical fallback",
-          "reviewed_code_fingerprint": "225edf62486b46bb55071dbd50c7326b229035e4719d6201ed410f92b596b3ad",
-          "reviewed_diff_fingerprint": "d2775901ab80a87d41132b5a85aed47412a340a41aed282f0ea20ad99cefe7fc",
+          "reason": "Data-only diff gate rejects non-data paths, symlinks, submodules, and executables; remote names validated against option injection; public DecapodLabs/memoria pushes hard-refused; zero force-pushes",
+          "reviewed_code_fingerprint": "7ce00b1ba557d1b33cc8cf60c7a53af57343699058edb841dc31baa6e1f85096",
+          "reviewed_diff_fingerprint": "f43ac590dd3856261c8b063bdf39e135177a3a7046d9ab0c19fc95dfa8537026",
           "spec_material_hash": "928d0bf65309967caf8f1545a9491799adfd958114ccc46e89481cdf0cb14c20"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Execute #55-57: additive age-based archival, writer coordination, and selective indexed retrieval",
+      "title": "Implement #50-52: tunable config, data-only fast path, automatic fetch/reconcile/push, and private-remote safety",
       "todo_ids": [
-        "feat_01ma90g0w8wctppt"
+        "feat_01ma91tfsnvj1mh4"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797746803Z"
+      "updated_at": "1797748057Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f568577b3f4fa68e02759eedfff5f3cde5d3c18293189fdef70f9d14c309dec4",
+      "artifact_hash": "sha256:8eb775f59a8edc3525d8c4c6f43992169cce6f81899e6caa7c32f93cc8d6113f",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MA90H2DHGHDF0QW99Z2JF180",
+            "intent_id": "intent:change_01MA91VF1ZQ769ETZ30X8Z4DCD",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MA90H2DHGHDF0QW99Z2JF180",
+            "intent_id": "intent:change_01MA91VF1ZQ769ETZ30X8Z4DCD",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MA90H2JDVT6KFTNFQQNX617B",
+            "detail": "trajectory:branch_01MA91VF6T1HK109PQ9EJT97G6",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MA90H2DHGHDF0QW99Z2JF180",
+            "intent_id": "intent:change_01MA91VF1ZQ769ETZ30X8Z4DCD",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -165,10 +165,10 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MA90H2JDVT6KFTNFQQNX617B": {
+          "branch_01MA91VF6T1HK109PQ9EJT97G6": {
             "evidence_only": true,
-            "id": "branch_01MA90H2JDVT6KFTNFQQNX617B",
-            "intent_id": "intent:change_01MA90H2DHGHDF0QW99Z2JF180",
+            "id": "branch_01MA91VF6T1HK109PQ9EJT97G6",
+            "intent_id": "intent:change_01MA91VF1ZQ769ETZ30X8Z4DCD",
             "steps": [
               {
                 "action": "trajectory.record",
@@ -177,12 +177,12 @@
                   "src/lib.rs",
                   "src/store.rs",
                   "src/main.rs",
-                  "src/codec.rs",
-                  "src/archive.rs",
+                  "src/config.rs",
+                  "src/sync.rs",
                   "src/lib.rs",
                   "src/store.rs",
                   "src/main.rs",
-                  "tests/archival.rs",
+                  "tests/sync.rs",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
                   ".decapod/managed/specs/OPERATIONS.md"
@@ -206,17 +206,17 @@
         "src/main.rs",
         "src/store.rs"
       ],
-      "intent_id": "intent:change_01MA90H2DHGHDF0QW99Z2JF180",
+      "intent_id": "intent:change_01MA91VF1ZQ769ETZ30X8Z4DCD",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
-        "src/archive.rs",
-        "src/codec.rs",
+        "src/config.rs",
         "src/lib.rs",
         "src/main.rs",
         "src/store.rs",
-        "tests/archival.rs"
+        "src/sync.rs",
+        "tests/sync.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -224,10 +224,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MA90H2JDVT6KFTNFQQNX617B",
+      "run_id": "branch_01MA91VF6T1HK109PQ9EJT97G6",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01ma90g0w8wctppt",
+      "task_id": "feat_01ma91tfsnvj1mh4",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
