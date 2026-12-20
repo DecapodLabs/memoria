@@ -460,7 +460,8 @@ pub fn discover() -> Value {
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
         "commands": ["discover", "status REV", "capture", "query", "lookup REV LABEL HOPS",
             "verify BASE CANDIDATE", "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE"],
-        "stdin": {"capture": ["version","base","branch"], "query": ["revision","label","hops","filter"]},
+        "stdin": {"capture": ["version","base","branch"], "query": ["revision","hops","filter"]},
+        "query_select_one":{"label":"Name, alias or integer label ID","text":"All words in the node payload"},
         "query_example": {"version":VERSION,"revision":"HEAD","label":"Atlas","hops":0,"filter":{"all":[]},"limit":20},
         "pagination": {"max_limit":MAX_PAGE, "continuation":"Use commit as revision and next_after as after until null"},
         "backlinks":"Set backlinks to true to follow incoming edges instead of outgoing edges",
@@ -492,6 +493,19 @@ pub fn query(
     query_page(rev, label, hops, filter, time, QueryOptions::default())
 }
 
+pub enum Selector<'a> {
+    Name(&'a str),
+    Id(u32),
+    Text(&'a str),
+}
+
+fn words(text: &str) -> Set<String> {
+    text.split(|ch: char| !ch.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
 #[derive(Default)]
 pub struct QueryOptions {
     pub limit: Option<usize>,
@@ -507,12 +521,23 @@ pub fn query_page(
     time: Option<u32>,
     options: QueryOptions,
 ) -> Result<Value> {
+    search(rev, Selector::Name(label), hops, filter, time, options)
+}
+
+pub fn search(
+    rev: &str,
+    selector: Selector<'_>,
+    hops: u8,
+    filter: &Predicate,
+    time: Option<u32>,
+    options: QueryOptions,
+) -> Result<Value> {
     let page = match (options.limit, options.after) {
         (None, None) => Request::All,
         (Some(limit @ 1..=MAX_PAGE), after) => Request::Page { limit, after },
         _ => return Err("pagination requires a limit of 1 to 256".into()),
     };
-    retrieve(rev, label, hops, filter, time, page, options.backlinks)
+    retrieve(rev, selector, hops, filter, time, page, options.backlinks)
 }
 
 enum Request {
@@ -525,7 +550,7 @@ enum Request {
 pub fn resurface(rev: &str, label: &str, now: u64) -> Result<Value> {
     retrieve(
         rev,
-        label,
+        Selector::Name(label),
         0,
         &Predicate::All(vec![]),
         None,
@@ -536,7 +561,7 @@ pub fn resurface(rev: &str, label: &str, now: u64) -> Result<Value> {
 
 fn retrieve(
     rev: &str,
-    label: &str,
+    selector: Selector<'_>,
     hops: u8,
     filter: &Predicate,
     time: Option<u32>,
@@ -549,8 +574,24 @@ fn retrieve(
     let commit = revision(rev)?;
     let snapshot = Snapshot::load(&commit)?;
     let g = &snapshot.graph;
-    let label_id = g.label_id(label)?;
-    let direct = g.postings.get(&label_id).cloned().unwrap_or_default();
+    let by_id = |id| (Some(id), g.postings.get(&id).cloned().unwrap_or_default());
+    let (label_id, direct) = match selector {
+        Selector::Name(name) => by_id(g.label_id(name)?),
+        Selector::Id(id) if g.labels.contains_key(&id) => by_id(id),
+        Selector::Id(_) => return Err("unknown label ID".into()),
+        Selector::Text(text) => {
+            let terms = words(text);
+            if terms.is_empty() {
+                return Err("missing search terms".into());
+            }
+            let hits = snapshot
+                .records
+                .iter()
+                .filter_map(|(&id, node)| terms.is_subset(&words(&node.payload)).then_some(id))
+                .collect();
+            (None, hits)
+        }
+    };
     let mut ids = direct.clone();
     let mut frontier = direct.clone();
     for _ in 0..hops {

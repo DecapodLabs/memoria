@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 use memoria::{
-    store::{capture, discover, lookup, query_page, recover, resurface, snapshot, status, verify},
+    store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     Field, Predicate, VERSION,
 };
 use serde::Deserialize;
@@ -55,10 +55,17 @@ struct Query {
     limit: Option<usize>,
     after: Option<u32>,
     revision: String,
-    label: String,
+    label: Option<Label>,
+    text: Option<String>,
     hops: u8,
     time: Option<u32>,
     filter: Filter,
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Label {
+    Name(String),
+    Id(u32),
 }
 fn current_version() -> u8 {
     VERSION
@@ -85,9 +92,16 @@ fn run() -> Result<Value, String> {
             if q.version != VERSION {
                 return Err("unsupported query version".into());
             }
-            query_page(
+            use memoria::store::Selector;
+            let selector = match (q.label.as_ref(), q.text.as_deref()) {
+                (Some(Label::Name(name)), None) => Selector::Name(name),
+                (Some(Label::Id(id)), None) => Selector::Id(*id),
+                (None, Some(text)) => Selector::Text(text),
+                _ => return Err("expected exactly one of label or text".into()),
+            };
+            search(
                 &q.revision,
-                &q.label,
+                selector,
                 q.hops,
                 &q.filter.compile()?,
                 q.time,

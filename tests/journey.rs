@@ -481,3 +481,55 @@ fn offline_link_and_revision_bound_backlinks() {
     q["revision"] = json!("HEAD");
     assert_eq!(ids(&cli(p, &["query"], &q, true)), [1]);
 }
+
+#[test]
+fn numeric_labels_are_distinct_from_names_and_payload_terms() {
+    let fixture = new_repo();
+    let p = &fixture.0;
+    let first = commit_data(
+        p,
+        json!({
+        "branch":"terms", "labels":{"42":"Rust","7":"42"}, "sources":{"1":"Archive, February"},
+        "nodes":[
+            {"id":1,"payload":"Rust, café notes","metadata":{},"source":1,
+             "context":{"labels":[42],"provenance":"author","edges":[{"kind":"see","target":3}]}},
+            {"id":2,"payload":"Compiler internals","metadata":{},"context":{"labels":[42],"provenance":"agent"}},
+            {"id":3,"payload":"42 rusty bolts","metadata":{},"context":{"labels":[7],"provenance":"inventory"}}
+        ]}),
+    );
+    let second = commit_data(
+        p,
+        json!({"branch":"renamed","rename_labels":{"42":"Systems"},
+        "nodes":[{"id":1,"replaces":true,"payload":"New notes","metadata":{},"source":1,
+                  "context":{"labels":[42],"provenance":"correction"}}]}),
+    );
+    let mut q = json!({"revision":second, "hops":0, "label":42, "filter":{"all":[]}});
+    let lookup = |q: &Value| cli(p, &["query"], q, true);
+    let by_id = lookup(&q);
+    assert_eq!(ids(&by_id), [1, 2]);
+    for name in ["rust", "SYSTEMS"] {
+        q["label"] = json!(name);
+        assert_eq!(lookup(&q), by_id);
+    }
+    q["label"] = json!("42");
+    assert_eq!(ids(&lookup(&q)), [3]);
+    q["label"] = json!(99);
+    cli(p, &["query"], &q, false);
+    q["text"] = json!("CAFÉ rust");
+    cli(p, &["query"], &q, false);
+    q.as_object_mut().unwrap().remove("label");
+    assert!(ids(&lookup(&q)).is_empty());
+    q["revision"] = json!(first);
+    q["hops"] = json!(1);
+    let hits = lookup(&q);
+    assert_eq!(ids(&hits), [1, 3]);
+    assert!(hits["label_id"].is_null());
+    assert_eq!(hits["nodes"][0]["source"], "Archive, February");
+    assert_eq!(hits["nodes"][1]["direct"], false);
+    assert!(hits["nodes"][1]["source"].is_null());
+    q["hops"] = json!(0);
+    q["text"] = json!("rust");
+    assert_eq!(ids(&lookup(&q)), [1]);
+    q["text"] = json!("!!");
+    cli(p, &["query"], &q, false);
+}

@@ -83,7 +83,7 @@ Each directed relationship is unique by origin, kind and target at a revision. S
 ## CLI and Machine-Readable Contract
 Run `memoria discover` before opening a repository. Use `memoria status REV` to check the committed graph and count nodes without exposing note text. An empty graph is valid for first capture. Check repository privacy and Decapod readiness separately.
 
-`memoria query` accepts schema version 2, a revision, label, hop count, metadata filter and optional time ID. For pagination set `limit` to 1–256. Use the returned full commit as the next revision and pass `next_after` as `after` with the same filters. A null continuation ends the result set. Errors return JSON on stderr and exit 1.
+`memoria query` accepts schema version 2, a revision, one selector, hop count, metadata filter and optional time ID. A string `label` resolves a name or alias. An integer `label` selects the stable ID. Alternatively, `text` matches all lowercase alphanumeric words in a node payload at the requested revision. Lexical searches return a null label ID. Only initial matches have `direct` set. For pagination set `limit` to 1–256. Use the returned full commit as the next revision and pass `next_after` as `after` with the same filters. A null continuation ends the result set. Errors return JSON on stderr and exit 1.
 
 | Surface | Invocation/Shape | Reads | Writes | Output Stability | Proof |
 |---|---|---|---|---|---|
@@ -129,7 +129,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `37b2dc58a55661a6bc1cca9c964341516311dea11e37d09dc0216986cce63883`
+- Repository signal fingerprint: `ed55471a94b5a037879ec62594991bc884605b30d1f1eeb63a798c4bfaf3985e`
 - Significant implementation surfaces: `.github/` (2 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (3 files), `tests/` (4 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

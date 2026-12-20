@@ -24,6 +24,11 @@
       "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
       "status": "open"
     },
+    "recall38": {
+      "statement": "Numeric labels, names, aliases and lexical search resolve independently on immutable revisions, without cross-matching prose numbers as label IDs.",
+      "falsifier": "The same label ID returns different records after rename or numeric words create label matches.",
+      "status": "open"
+    },
     "retry-graph": {
       "statement": "Replaying a pending batch returns the same verified ref while conflicting retries fail. Directed backlinks follow the selected revision and reject duplicate edges.",
       "falsifier": "Ref changes, cycles repeat nodes, or correction changes historical results.",
@@ -40,6 +45,11 @@
       "id": "retry-graph",
       "summary": "Reject duplicate edge identities, preserve pending ref identity across retries and support bounded historical backlinks with offline source tests.",
       "input_digest": "sha256:d2b7b0112ad4442d170d844018f91f42fa7dee0f78003eef8df2b10ce7e1b9d6"
+    },
+    {
+      "id": "lexical-recall",
+      "summary": "Separate numeric label IDs from names and revision-bound payload terms. Verify alias and evidence continuity, historical corrections and absent results.",
+      "input_digest": "sha256:1797cf80c90b06becccd04b0d9b8537cf3d57aefeec690b91cba7bf26a7fdd9c"
     }
   ],
   "intents": {
@@ -162,7 +172,7 @@
       "active_boundaries": [
         "No private data or self-approval. Retain all proof obligations."
       ],
-      "artifact_hash": "sha256:6be8ac6e17bbc71e06f278114f1cb60250c3c6bb0b4e436c0f20e46a7d947412",
+      "artifact_hash": "sha256:653f2fc481eb45378c62c3051f7311b4997dc5d3ff6bc4b3b8a98502252a729b",
       "checks": [
         {
           "name": "37b9da7 decapod validate ordering and source inventory",
@@ -175,6 +185,18 @@
         {
           "name": "Decapod init dry run detects stale source inventory",
           "status": "failed"
+        },
+        {
+          "name": "c85667a decapod validate command ordering and source inventory",
+          "status": "failed"
+        },
+        {
+          "name": "c85667a independent source export cargo test --offline --locked 15 tests",
+          "status": "passed"
+        },
+        {
+          "name": "c85667a verify, status and second page in two disconnected private template clones",
+          "status": "passed"
         },
         {
           "name": "git diff --check",
@@ -208,10 +230,17 @@
             "intent_id": "intent:memoria-mvp-followup",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:memoria-mvp-followup",
+            "event_id": "event:6",
+            "intent_id": "intent:memoria-mvp-followup",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "memoria-mvp-followup": {
@@ -259,6 +288,27 @@
                   "src,tests,README.md,managed specifications,proof"
                 ],
                 "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "src/store.rs",
+                  "src/main.rs",
+                  "tests/journey.rs",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "c85667a independent source export cargo test --offline --locked 15 tests",
+                  "c85667a verify, status and second page in two disconnected private template clones",
+                  "c85667a decapod validate command ordering and source inventory"
+                ],
+                "scope": [
+                  "src,tests,README.md,managed specifications,proof"
+                ],
+                "sequence": 6,
                 "validation_findings": []
               }
             ]
