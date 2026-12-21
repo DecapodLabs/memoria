@@ -29,13 +29,13 @@ pub const ADJ_SHARDS: usize = 4096;
 /// Preserves Memoria's canonical 256-byte datagram contract (16-byte header + <=240-byte payload).
 pub const MAX_DATAGRAM_PAYLOAD_BYTES: usize = 240;
 
-const MBA_MAGIC: &[u8; 8] = b"MMBA0001";
+pub(crate) const MBA_MAGIC: &[u8; 8] = b"MMBA0001";
 const LED_MAGIC: &[u8; 8] = b"MLED0001";
 const RTG_MAGIC: &[u8; 8] = b"MRTG0001";
 const ADJ_MAGIC: &[u8; 8] = b"MADJ0002";
 const ADJ_MAGIC_V1: &[u8; 8] = b"MADJ0001";
-const ID_DIR_ROW: usize = 48; // archive_id(4) + min_id(4) + max_id(4) + count(4) + sha256(32)
-const BLOCK_DIR_ROW: usize = 28; // min_id(4) + max_id(4) + off(4) + comp_len(4) + raw_len(4) + cnt(4) + crc(4)
+pub(crate) const ID_DIR_ROW: usize = 48; // archive_id(4) + min_id(4) + max_id(4) + count(4) + sha256(32)
+pub(crate) const BLOCK_DIR_ROW: usize = 28; // min_id(4) + max_id(4) + off(4) + comp_len(4) + raw_len(4) + cnt(4) + crc(4)
 const RTG_DIR_ROW: usize = 14; // key_off(4) + key_len(2) + post_off(4) + post_cnt(4)
 
 pub const NS_WORD: u8 = 0;
@@ -204,7 +204,7 @@ fn sha256_bytes32(data: &[u8]) -> [u8; 32] {
     out
 }
 
-fn encode_record(buf: &mut Vec<u8>, r: &ScaleRecord) {
+pub(crate) fn encode_record(buf: &mut Vec<u8>, r: &ScaleRecord) {
     buf.extend_from_slice(&r.id.to_le_bytes());
     buf.extend_from_slice(&r.time_unix.to_le_bytes());
     buf.extend_from_slice(&r.source_id.to_le_bytes());
@@ -219,7 +219,7 @@ fn encode_record(buf: &mut Vec<u8>, r: &ScaleRecord) {
     buf.extend_from_slice(&pb[..plen as usize]);
 }
 
-fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
+pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
     let mut pos = 0usize;
     let mut out = Vec::new();
     while pos < raw.len() {
@@ -383,6 +383,7 @@ impl ScaleStore {
                 rec.payload.len()
             ));
         }
+        let _lock = crate::archive::ArchiveLock::acquire(&self.root)?;
         let mut stats = IoStats::default();
         let mut active = self.load_active(&mut stats)?;
         active.push(rec);
@@ -1062,7 +1063,10 @@ impl ScaleStore {
 /// Returns true iff `rest` (the path under `note-data/`) is a recognized Glacier-native
 /// `memoria.scale.v1` storage path (#90 + #92 integration).
 pub fn is_glacier_note_data_path(rest: &str) -> bool {
-    if rest == "active/segment.bin" || rest == "routing/id_directory.bin" {
+    if rest == "active/segment.bin"
+        || rest == "routing/id_directory.bin"
+        || rest == "meta/dictionaries.json"
+    {
         return true;
     }
     if let Some(sub) = rest.strip_prefix("archives/") {
@@ -1130,6 +1134,9 @@ pub fn verify_glacier_blobs(changed: &[(String, Vec<u8>)]) -> Result<serde_json:
                 }
             }
             verified_records += recs.len();
+        } else if rest == "meta/dictionaries.json" {
+            let _: serde_json::Value = serde_json::from_slice(bytes)
+                .map_err(|e| format!("corrupt dictionaries.json ({path}): {e}"))?;
         } else if rest == "routing/id_directory.bin" {
             if bytes.len() % ID_DIR_ROW != 0 {
                 return Err(format!("corrupt id_directory.bin length in {path}"));
@@ -1264,7 +1271,7 @@ fn ledger_header_and_ids(raw: &[u8]) -> Result<(usize, usize)> {
     Ok((count, ids_end))
 }
 
-fn ledger_find_id_slot(raw: &[u8], target: u32) -> Result<Option<usize>> {
+pub(crate) fn ledger_find_id_slot(raw: &[u8], target: u32) -> Result<Option<usize>> {
     let (count, _) = ledger_header_and_ids(raw)?;
     let ids = &raw[56..56 + count * 4];
     let mut lo = 0usize;
@@ -1298,7 +1305,7 @@ fn parse_word_section(raw: &[u8], off: usize) -> Result<(&[u8], &[u8], &[u8], us
     Ok((&raw[dstart..dend], &raw[dend..tend], &raw[tend..send], send))
 }
 
-fn ledger_lookup_word_slots(raw: &[u8], word: &[u8]) -> Result<Vec<u16>> {
+pub(crate) fn ledger_lookup_word_slots(raw: &[u8], word: &[u8]) -> Result<Vec<u16>> {
     let (_, ids_end) = ledger_header_and_ids(raw)?;
     let (dir, terms, slots_bytes, _) = parse_word_section(raw, ids_end)?;
     let cnt = dir.len() / RTG_DIR_ROW;
@@ -1327,7 +1334,7 @@ fn ledger_lookup_word_slots(raw: &[u8], word: &[u8]) -> Result<Vec<u16>> {
     Ok(Vec::new())
 }
 
-fn ledger_lookup_label_slots(raw: &[u8], target_lid: u32) -> Result<Vec<u16>> {
+pub(crate) fn ledger_lookup_label_slots(raw: &[u8], target_lid: u32) -> Result<Vec<u16>> {
     let (_, ids_end) = ledger_header_and_ids(raw)?;
     let (_, _, _, mut pos) = parse_word_section(raw, ids_end)?;
     if pos + 4 > raw.len() {
@@ -1431,7 +1438,11 @@ fn decode_routing_shard(raw: &[u8]) -> Result<BTreeMap<(u8, Vec<u8>), Vec<(u32, 
     Ok(out)
 }
 
-fn routing_shard_binary_search(raw: &[u8], ns: u8, key: &[u8]) -> Result<Vec<(u32, u16)>> {
+pub(crate) fn routing_shard_binary_search(
+    raw: &[u8],
+    ns: u8,
+    key: &[u8],
+) -> Result<Vec<(u32, u16)>> {
     if raw.len() < 20 || &raw[0..8] != RTG_MAGIC {
         return Err("invalid routing shard".into());
     }
@@ -1467,7 +1478,7 @@ fn routing_shard_binary_search(raw: &[u8], ns: u8, key: &[u8]) -> Result<Vec<(u3
     Ok(Vec::new())
 }
 
-fn encode_adj_shard(edges: &[EdgeRecord]) -> Vec<u8> {
+pub(crate) fn encode_adj_shard(edges: &[EdgeRecord]) -> Vec<u8> {
     let mut out = Vec::with_capacity(12 + edges.len() * 48);
     out.extend_from_slice(ADJ_MAGIC);
     out.extend_from_slice(&(edges.len() as u32).to_le_bytes());
@@ -1506,7 +1517,7 @@ fn read_len_str(raw: &[u8], pos: &mut usize) -> Result<String> {
     Ok(s)
 }
 
-fn decode_adj_shard(raw: &[u8]) -> Result<Vec<EdgeRecord>> {
+pub(crate) fn decode_adj_shard(raw: &[u8]) -> Result<Vec<EdgeRecord>> {
     if raw.len() < 12 || (&raw[0..8] != ADJ_MAGIC && &raw[0..8] != ADJ_MAGIC_V1) {
         return Err("invalid adj shard".into());
     }

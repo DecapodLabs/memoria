@@ -958,6 +958,14 @@ pub fn capture(request: Capture) -> Result<Value> {
     if request.base != base {
         return Err("stale base".into());
     }
+    if crate::glacier_cli::is_glacier_commit(&base) {
+        let mut result = crate::glacier_cli::glacier_capture(&base, &branch, request)?;
+        if sync_requested {
+            let sync = crate::sync::sync_repo(&sync_overrides)?;
+            result["sync"] = sync;
+        }
+        return Ok(result);
+    }
     let raw_graph = match next_item(&mut pos)? {
         Some((_, kind, raw)) if kind == "blob" => Some(raw),
         _ => None,
@@ -1178,7 +1186,8 @@ pub const MAX_PAGE: usize = 256;
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
-        "commands": ["discover", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
+        "commands": ["discover", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "get REV ID", "capture", "query", "lookup REV LABEL HOPS",
+            "migrate-glacier BASE BRANCH", "scale-deps REV ID [HOPS] [MAX_RESULTS]", "scale-history ID REV1 [REV2...]",
             "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "check-ci-diff BASE CANDIDATE", "config", "config --redacted", "migrate-config",
             "retention-preview REV [UNIX_SECONDS]", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
@@ -1217,6 +1226,9 @@ pub fn discover() -> Value {
 
 pub fn status(rev: &str) -> Result<Value> {
     let commit = revision(rev)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_status(&commit);
+    }
     let snapshot = Snapshot::load(&commit)?;
     Ok(
         json!({"version":VERSION, "commit":commit,"nodes":snapshot.records.len(),
@@ -1225,6 +1237,10 @@ pub fn status(rev: &str) -> Result<Value> {
 }
 
 pub fn lookup(rev: &str, label: &str, hops: u8) -> Result<Value> {
+    let commit = revision(rev)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_lookup(&commit, label, hops);
+    }
     query(rev, label, hops, &Predicate::All(vec![]), None)
 }
 
