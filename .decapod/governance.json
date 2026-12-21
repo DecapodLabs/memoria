@@ -1,8 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "674495a6f8a71a4ccb60de633d4592d621ca16c6",
-    "release": "v0.1.0",
+    "accepted_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -41,29 +40,82 @@
     }
   },
   "change": {
-    "id": "change_01MABJCFMZ3E4DMN6JFG77NZME",
-    "base_commit": "674495a6f8a71a4ccb60de633d4592d621ca16c6",
+    "id": "change_01MAB5A9T596C4Y6Z52SEYYMTX",
+    "base_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "target_base": "origin/main"
+  },
+  "claims": {
+    "glacier-20proc-stress-125": {
+      "statement": "20 independent OS processes concurrently capturing/reading on one authorized Glacier repo and 20 isolated clones reconciling via #124 achieve 60/60 acknowledged writes preserved, 0 lost writes, 0 torn reads, 0 duplicate retries, 0 unauthorized disclosures, and 1.000 recall (#125)",
+      "falsifier": "Any lost write, torn read, duplicate retry commit, PII disclosure in check-ci-diff, or recall below 1.000",
+      "status": "supported",
+      "proof_refs": [
+        "tests/glacier_cli_qualification.rs::glacier_issue_125_twenty_process_concurrent_capture_recall_stress"
+      ]
+    },
+    "glacier-3way-reconcile-124": {
+      "statement": "Diverged 3-way Glacier reconciliation in reconcile_commits/reconcile_glacier_commits preserves disjoint captures, dictionaries, edge provenance, corrections, simultaneous rollovers with immutable .mba bytes, reversed branch symmetry, and fails closed on conflicts, redaction resurrection, or missing/ambiguous ancestry (#92/#93/#124)",
+      "falsifier": "Any silent data drop, mutated base .mba OID, resurrected redaction, asymmetric order result, or accepted conflicting/missing/ambiguous ancestry merge",
+      "status": "supported",
+      "proof_refs": [
+        "tests/glacier_cli_qualification.rs::glacier_diverged_three_way_reconciliation_two_clones_and_conflicts",
+        "tests/glacier_cli_qualification.rs::glacier_issue_124_reconciliation_full_checklist"
+      ]
+    },
+    "glacier-gc-delta-92-93": {
+      "statement": "Root .gitattributes marks note-data/archives/**/*.mba and pre-compressed archive blobs binary -delta, eliminating delta compression on .mba blobs and preventing git gc --prune=now packfile bloat (5M .git 182.11 MB -> 171.81 MB, down from 343.66 MB)",
+      "falsifier": "git check-attr delta returns set, git verify-pack -v reports any delta-encoded .mba blob, or post-GC .git exceeds pre-GC size",
+      "status": "supported",
+      "proof_refs": [
+        "docs/benchmarks/glacier-cli-qualification.json",
+        "tests/glacier_cli_qualification.rs::glacier_gitattributes_prevents_gc_delta_bloat_on_mba_archives"
+      ]
+    }
   },
   "checkpoints": [
     {
-      "id": "chk_gh_release_repo",
-      "summary": "Pass --repo GITHUB_REPOSITORY to gh release view/upload/create in publish-github-release job",
-      "input_digest": "sha256:65f44e34594ec7e7b8774449cc8c492b35e9eb9fee1d0ea4c8e59d520a9d2233"
+      "id": "cp-glacier-92-93-124-125",
+      "summary": "Glacier .gitattributes -delta GC fix, O(delta) 3-way Glacier reconciliation (#92/#93/#124), 20-process concurrent capture/recall stress (#125), living specs, and 50K-5M release benchmarks",
+      "input_digest": "sha256:11d2c6ee4b0ef50d50715c2bf82f1625230fffa05c9fe79c3dc3da271fbf81b7",
+      "proof_refs": [
+        "cargo test --locked",
+        "docs/benchmarks/glacier-cli-qualification.json",
+        "tests/glacier_cli_qualification.rs"
+      ]
     },
     {
-      "id": "chk_decapod_0197",
-      "summary": "Refresh release-bound entrypoints (AGENTS/CLAUDE/GEMINI/CODEX.md) and specs manifest for Decapod 0.197.0",
-      "input_digest": "sha256:64dd0a6be6f2edd6a3c5eda9c7e43b6e53e8f5411dcb4152346dffbc218363e8"
+      "id": "reconcile-main-v0-197-0",
+      "summary": "Reconcile origin/main (v0.1.0) into #92/#93/#124/#125 Glacier reconciliation branch and refresh decapod v0.197.0 projections",
+      "input_digest": "sha256:6c6a385fa527f614a9104cc635c1ab83eddc1762f1ae80ab3b42592ff4b65542"
     },
     {
-      "id": "chk_docs_and_gh_release",
-      "summary": "Merged origin/main (8d8292d), reconciled installation and limitations docs with verified crates.io memoria-ai v0.1.0 and live private template proof, refreshed specs for Decapod 0.197.0",
-      "input_digest": "sha256:341a5347ed53bab1677b36f1bcc607bbe3fb0faac1f73325e0f32e6749f02ebb"
+      "id": "bind-spec-reviews-v0-197-0",
+      "summary": "Bind canonical spec reviews on reconciled commit 5230be8 under decapod v0.197.0",
+      "input_digest": "sha256:f57e36a6333933c1a0175bf7c981014ef5a123c77d7792d92ec2e5f3a459b1f6"
+    },
+    {
+      "id": "fix-spec-dispositions",
+      "summary": "Match spec review dispositions to actual authored spec diff vs origin/main",
+      "input_digest": "sha256:e51e90590f4ebb04079131c236557fafd4c86b02bcce9f0c691f3a0f6674cad7"
+    },
+    {
+      "id": "reconcile-8d8292d",
+      "summary": "Reconcile origin/main 8d8292d (README.md) and refresh deterministic v0.197.0 specs",
+      "input_digest": "sha256:5fc2210a3615de744b22ebf3a2574426902699142fa8ae0e79af0e2c040de844"
+    },
+    {
+      "id": "reconcile-pr149",
+      "summary": "Reconcile origin/main d058767 (#149) into PR #150 and refresh deterministic v0.197.0 specs",
+      "input_digest": "sha256:fde2b701a5745106fc829a15d42dba2dfa3e0b42fc51901a9135f5b999e291f8"
+    },
+    {
+      "id": "post-merge-specs-e051eb64",
+      "summary": "Commit post-merge v0.197.0 specs matching Linux CI fingerprint e051eb64",
+      "input_digest": "sha256:96beb5d928a56adecfb06e07ebde2f3180b9ef5cafaa7478aea01022b7d3f523"
     }
   ],
   "intents": {
-    "intent:change_01MABJCFMZ3E4DMN6JFG77NZME": {
+    "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -73,14 +125,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
+      "id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
-      "refined_intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
+      "raw_intent": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
+      "refined_intent": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -93,7 +145,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
+      "intent": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -101,93 +153,174 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Release upload flag fix does not alter architecture",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
-          "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
+          "reason": "Post-merge specs.refresh binding e051eb64 under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
+          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
+          "spec_material_hash": "d35b7d44bcdb61b7ac1b0355f6962046e6fd358c4f73b4b428d4d1f3ad56fca9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Release upload flag fix does not alter CLI interfaces",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
-          "spec_material_hash": "c53f12b70e1cbe8b0d39d9da01d6d4428184094f5a677f3151204782e6e10a70"
+          "reason": "Post-merge specs.refresh binding e051eb64; interface, operations, and security contracts unchanged.",
+          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
+          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
+          "spec_material_hash": "678bfdad277f9d48b9ea216fd8e0f6dda1620339b90efdab691e225fef461921"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Added --repo GITHUB_REPOSITORY to gh release commands in release.yml",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
-          "spec_material_hash": "a7fd1d7c9547706e95707dd09609fad4de33d190ea2206e4faf0d3ee70807c13"
+          "reason": "Post-merge specs.refresh binding e051eb64; interface, operations, and security contracts unchanged.",
+          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
+          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
+          "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Release upload flag fix preserves release security boundaries",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
+          "reason": "Post-merge specs.refresh binding e051eb64; interface, operations, and security contracts unchanged.",
+          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
+          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
+      "title": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
       "todo_ids": [
-        "bugs_01mabjbxa39709em"
+        "cicd_01mab59e2w3jdde3"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797832253Z"
+      "updated_at": "1797834490Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ecbe6b479f71eec7faafd0ab7ebe44b431439ac65438bdfab8d21f09bda04e4c",
-      "checks": [],
+      "artifact_hash": "sha256:04b981734bdc34d3584ce985f4655b3b8d17a712065a94ae8e116caea4009dc5",
+      "checks": [
+        {
+          "name": "cargo-test-locked",
+          "status": "passed"
+        },
+        {
+          "name": "glacier-cli-qualification-7-tests",
+          "status": "passed"
+        },
+        {
+          "name": "release-bench-50k-to-5m",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAB5A9YBEY97CXBCG41TPWD7",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAB5A9YBEY97CXBCG41TPWD7": {
+            "evidence_only": true,
+            "id": "branch_01MAB5A9YBEY97CXBCG41TPWD7",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "command": "cargo test --locked",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/glacier_cli.rs",
+                  "src/scale_store.rs",
+                  "src/sync.rs",
+                  "tests/glacier_cli_qualification.rs",
+                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+                  ".gitattributes",
+                  "src/scale_store.rs",
+                  "src/glacier_cli.rs",
+                  "src/sync.rs",
+                  "tests/glacier_cli_qualification.rs",
+                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+                  "docs/benchmarks/glacier-cli-qualification.json",
+                  "All 19 integration suites + unit tests passed in cargo test --locked (0 failed); 5M post-GC .git 171.81 MB (-5.7%, down from 343.66 MB); #124 full checklist passed; #125 20-process stress passed (60/60 writes, 0 lost/torn/dup/disclosure, recall 1.000)"
+                ],
+                "proof_refs": [
+                  "cargo-test-locked",
+                  "glacier-cli-qualification-7-tests",
+                  "release-bench-50k-to-5m"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": [
+                  "Full 50M-record end-to-end Git/GC/partial-clone qualification remains open for a dedicated unbounded scale run beyond the 5M CLI+Git tier and 50M ScaleStore engine tier"
+                ]
+              }
+            ]
+          }
+        }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "MEMORIA_CLI_BENCH_SCALES=50000,500000,1000000,5000000 cargo test --release --locked --test glacier_cli_qualification benchmark_glacier_cli_git_and_local_model -- --ignored --nocapture",
+        "cargo test --locked"
+      ],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
-      "modified_files": [],
+      "evidence": [
+        "All 19 integration suites + unit tests passed in cargo test --locked (0 failed); 5M post-GC .git 171.81 MB (-5.7%, down from 343.66 MB); #124 full checklist passed; #125 20-process stress passed (60/60 writes, 0 lost/torn/dup/disclosure, recall 1.000)"
+      ],
+      "inspected_files": [
+        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+        "src/glacier_cli.rs",
+        "src/scale_store.rs",
+        "src/sync.rs",
+        "tests/glacier_cli_qualification.rs"
+      ],
+      "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
+      "modified_files": [
+        ".gitattributes",
+        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+        "docs/benchmarks/glacier-cli-qualification.json",
+        "src/glacier_cli.rs",
+        "src/scale_store.rs",
+        "src/sync.rs",
+        "tests/glacier_cli_qualification.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MABJCFRE1WC36061BD1DVWFT",
+      "run_id": "branch_01MAB5A9YBEY97CXBCG41TPWD7",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mabjbxa39709em",
+      "task_id": "cicd_01mab59e2w3jdde3",
       "tool_calls": [],
-      "unresolved_assumptions": []
+      "unresolved_assumptions": [
+        "Full 50M-record end-to-end Git/GC/partial-clone qualification remains open for a dedicated unbounded scale run beyond the 5M CLI+Git tier and 50M ScaleStore engine tier"
+      ]
     }
   }
 }
