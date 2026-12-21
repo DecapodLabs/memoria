@@ -13,21 +13,15 @@
 </p>
 
 <p align="center">
-  Open an agent in your Memoria directory and give it anything you come across: articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk. Ask it ambiguous questions and it will hunt down your answer from your note entries.
+  Tell any compatible agent: <code>Set up Memoria for me and save the latest xkcd.</code><br>
+  Later, from a completely different agent: <code>What was that comic I saved?</code>
 </p>
 
 <br></br>
 <p align="center">
   <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
 </p>
-<p align="center">
-  <a href="https://decapodlabs.ai/docs/memoria/xkcd-quickstart/">First task: Save an xkcd comic &amp; recall it from another agent →</a>
-</p>
 <br></br>
-<p align="center">Clone locally. Open your agent. Feed it everything.</p>
-<p align="center">Optional: copy/paste this to your chats and agents:</p>
-<p align="center">
-  <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
-</p>
+<p align="center">Private GitHub template or local-only directory (<code>memoria init</code>). Offline recall. Zero daemon.</p>
 
-<p align="center"><a href="https://decapodlabs.ai/docs/memoria/">Documentation</a> · <a href="docs/">Docs Source</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
+<p align="center"><a href="https://decapodlabs.ai/docs/memoria/">Documentation</a> · <a href="https://decapodlabs.ai/docs/memoria/xkcd-quickstart/">First Task (xkcd)</a> · <a href="docs/">Docs Source</a></p>

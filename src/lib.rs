@@ -11,6 +11,7 @@ pub mod glacier_cli;
 pub mod ingest;
 pub mod lifecycle;
 pub mod mascot;
+pub mod ops;
 pub mod pr_publish;
 pub mod relevance;
 pub mod retrieval;

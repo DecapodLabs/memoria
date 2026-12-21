@@ -10,23 +10,23 @@ Memoria is deliberately transparent about what works today, what is planned next
 |---|---|---|
 | Private GitHub template + Cargo source build | **Available** | `cargo build --release --locked` |
 | Local-only Git repo (100% offline) | **Available** | Works with zero remote and zero Decapod |
-| Prebuilt standalone binaries (GitHub Releases) | **Planned** | [DecapodLabs/memoria#128](https://github.com/DecapodLabs/memoria/issues/128) |
-| Crates.io (`cargo install memoria`), Homebrew, Nix | **Planned** | [DecapodLabs/memoria#128](https://github.com/DecapodLabs/memoria/issues/128) |
-| JSON CLI for any terminal agent (`discover`, `capture`, `rank`, `evidence`) | **Available** | Self-describing JSON stdin/stdout |
-| Native MCP server / IDE plugins | **Planned** | Not yet implemented; use CLI directly |
-| Automatic local conversation indexing across AI clients | **Planned** | [DecapodLabs/memoria#115–#117](https://github.com/DecapodLabs/memoria/issues/115) |
-| Shared URL / reading-list live ingestion | **Planned** | [DecapodLabs/memoria#120–#122](https://github.com/DecapodLabs/memoria/issues/120) |
-| Cross-vault personal librarian search across multiple repos | **Planned** | [DecapodLabs/memoria#123](https://github.com/DecapodLabs/memoria/issues/123) |
-| Remote BYOK embeddings / vector DB | **Stub / Offline Fallback** | `remote_byok` requires `remote_consent: true` and currently falls back offline |
-| Glacier 50M-record storage engine (`memoria.scale.v1`) | **Available** | `migrate-glacier`, `get`, `scale-deps`, `scale-history` |
-| Diverged 3-way Glacier branch reconciliation | **Planned** | [DecapodLabs/memoria#124](https://github.com/DecapodLabs/memoria/issues/124) (fast-forward Glacier sync works today) |
+| Prebuilt standalone binaries (GitHub Releases) | **Planned** | Source builds (`cargo build --release --locked`), `flake.nix`, and `packaging/homebrew/memoria.rb` are available in-repo; signed release tarballs await first release tag. |
+| Crates.io (`cargo install`) | **Planned** | Crate name `memoria` is already occupied on crates.io by an unrelated 2023 profiler crate; `memoria-core` is available. Publication awaits release credentials and final package naming. |
+| JSON CLI for any terminal agent (`setup`, `remember`, `recall`, `revise`, `provenance`, `recover-store`) | **Available** | Self-describing JSON stdin/stdout with `--store`/`--repo` and `--version`. |
+| Native MCP server / IDE plugins | **Planned** | Not yet implemented; use the standalone CLI directly. |
+| Automatic local conversation indexing across AI clients | **Planned** | Use `memoria remember` or `import-messages` today. |
+| Shared URL / reading-list live ingestion | **Planned** | Use `memoria remember` or `import-bookmarks` today; `check-url` validates offline without fetching. |
+| Cross-vault personal librarian auto-discovery | **Planned** | Explicit multi-store search with denied-store isolation is available via `memoria recover-research`. |
+| Remote BYOK embeddings / vector DB | **Stub / Offline Fallback** | `remote_byok` requires `remote_consent: true` and currently falls back offline. |
+| Glacier 50M-record storage engine (`memoria.scale.v1`) | **Available** | `migrate-glacier`, `get`, `scale-deps`, `scale-history`. |
+| Diverged 3-way Glacier branch reconciliation | **Planned** | Fast-forward Glacier sync works today; 3-way reconciliation currently operates on v2 layouts. |
 | Automated silent note purging | **Not supported by design** | `retention-preview` is read-only; Git history is never silently rewritten |
 
 ---
 
 ## Automated Verification vs. Real Client Capabilities
 
-Memoria's quickstart handoff ([First Task: Save & Recall an xkcd Comic](xkcd-quickstart/)) is verified by the deterministic offline Rust test suite `tests/xkcd_quickstart_131.rs` ([DecapodLabs/memoria#131](https://github.com/DecapodLabs/memoria/issues/131)). Be clear on what that suite proves—and what depends on your specific AI client:
+Memoria's quickstart handoff ([First Task: Save & Recall xkcd](xkcd-quickstart/)) is verified by deterministic offline integration tests and clean-room standalone binary runs. Be clear on what those checks prove—and what depends on your specific AI client:
 
 - **What `tests/xkcd_quickstart_131.rs` proves deterministically (offline in CI):**
   - Saving synthetic comic `N` into an isolated template-like store via `memoria capture` and `memoria sync`, with idempotent retry handling and zero accidental duplicates.

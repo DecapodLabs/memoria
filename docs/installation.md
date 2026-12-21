@@ -1,99 +1,77 @@
 # Installation & Setup
 
-Memoria is a single, self-contained Rust binary with zero external database dependencies (`serde` and `serde_json` only).
-
-This page clearly separates **what is available today** from **distribution channels currently planned**.
+Memoria compiles to a single standalone Rust binary with zero external database dependencies (`serde` and `serde_json` only) and zero requirement for Decapod on core operations.
 
 ---
 
-## Availability Matrix
+## Verified Availability Matrix
 
-| Method | Status | How to Use |
+| Channel | Status | Observed Details |
 |---|---|---|
-| **Private GitHub Template** | **Available** | One-click private repo creation from `DecapodLabs/memoria`, then build locally with Cargo. |
-| **Build from Source (Cargo)** | **Available** | `cargo build --release --locked` or `cargo run --locked -- <cmd>` inside your clone. |
-| **Local-Only Directory** | **Available** | Initialize or clone locally with no Git remote; 100% offline. |
-| **Prebuilt Standalone Binaries (GitHub Releases)** | **Planned** | Tracked in [DecapodLabs/memoria#128](https://github.com/DecapodLabs/memoria/issues/128). No release tags published yet. |
-| **Crates.io (`cargo install memoria`)** | **Planned** | Tracked in [#128](https://github.com/DecapodLabs/memoria/issues/128). `Cargo.toml` currently sets `publish = false`. |
-| **Homebrew (`brew install decapodlabs/tap/memoria`)** | **Planned** | Tracked in [#128](https://github.com/DecapodLabs/memoria/issues/128). Not yet in `DecapodLabs/homebrew-tap`. |
-| **Nix Flake / Package** | **Planned** | Tracked in [#128](https://github.com/DecapodLabs/memoria/issues/128). No `flake.nix` in repository yet. |
+| **Standalone binary (build from source)** | **Available & Verified** | `cargo build --release --locked` produces `target/release/memoria`. Verified offline under `PATH=/usr/bin:/bin` with no Cargo, Decapod, or sibling checkout. |
+| **Private GitHub Template** | **Available & Verified** | One-click [private template](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me) or `memoria setup --provision-private` (when `gh` is authenticated). |
+| **Local-Only Store (`memoria init`)** | **Available & Verified** | `memoria init <path>` initializes or validates a local Git store without clobbering existing files. Zero GitHub account required. |
+| **Nix Flake (`flake.nix`)** | **In-Repo (Ready for Nix hosts)** | Reproducible `flake.nix` included at repository root (`nix build` / `nix run`). |
+| **Homebrew Formula (`packaging/homebrew/memoria.rb`)** | **In-Repo (Pending Tap Release)** | Ready-to-publish formula included in `packaging/homebrew/memoria.rb`; not yet published to `decapodlabs/homebrew-tap`. |
+| **Prebuilt GitHub Release Tarballs** | **Planned** | Awaits first versioned release tag publication. |
+| **Crates.io (`cargo install`)** | **Planned (Alias Needed)** | Registry audit confirmed the crate name `memoria` is already occupied on crates.io by an unrelated 2023 memory-profiler crate; `memoria-core` is available. `Cargo.toml` keeps `publish = false` until release credentials and final package naming are approved. |
 
 ---
 
-## Option 1: Private GitHub Template (Recommended)
+## Two Independent Setup Paths
 
-This is the fastest way to get a private, multi-device, Git-backed knowledge repository with built-in upstream upgrade support.
+### Path A: Local-Only Directory (Zero Account, 100% Offline)
 
-1. **Create your private repository:**
-   [Create Private Memoria Repository →](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me)
-2. **Clone it locally:**
+Once the `memoria` binary is on your `PATH`:
+
+```bash
+memoria --version
+memoria init ~/my-memoria
+memoria --store ~/my-memoria setup
+```
+
+- Preserves any existing files in `~/my-memoria`.
+- Creates a local Git repository with an initial commit so `remember` and `recall` work immediately.
+- Zero network traffic; `memoria sync` reconciles local branches cleanly and reports `"sync_state": "local_only"`.
+
+### Path B: Private GitHub Repository (Multi-Device Sync)
+
+If you want encrypted-in-transit sync across devices through your own private GitHub repository:
+
+1. **With GitHub CLI (`gh`) authenticated:**
+   ```bash
+   memoria setup --provision-private --name memoria
+   ```
+2. **Or in your browser:**
+   [Create Private Memoria Repository →](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me), then clone locally:
    ```bash
    git clone git@github.com:<your-username>/memoria.git
-   cd memoria
-   ```
-3. **Build the release binary:**
-   ```bash
-   cargo build --release --locked
-   ```
-4. **Optionally put `memoria` on your `PATH`:**
-   ```bash
-   mkdir -p ~/.local/bin
-   cp target/release/memoria ~/.local/bin/memoria
-   ```
-5. **Verify installation:**
-   ```bash
-   memoria discover
+   memoria --store ./memoria setup
    ```
 
-> **Privacy check:** Confirm your repository shows the **Private** badge on GitHub. Memoria also includes a built-in safety block in `src/config.rs` that refuses to push personal notes to the public `DecapodLabs/memoria` repository.
+> **Privacy guardrail:** Memoria refuses to write or push personal notes when `origin` points to the public `DecapodLabs/memoria` repository.
 
 ---
 
-## Option 2: Local-Only Directory (No GitHub Required)
+## Building the Standalone Binary From Source
 
-If you want a completely air-gapped or local-only knowledge graph—no GitHub account, no cloud remote—you can run Memoria in any local Git repository:
+If you are building from source on macOS or Linux (requires Git and Rust 2021 edition):
 
 ```bash
-git clone https://github.com/DecapodLabs/memoria.git ~/my-memoria
-cd ~/my-memoria
-git remote remove origin
+git clone https://github.com/DecapodLabs/memoria.git /tmp/memoria-src
+cd /tmp/memoria-src
 cargo build --release --locked
+mkdir -p ~/.local/bin
+cp target/release/memoria ~/.local/bin/memoria
+memoria --version
 ```
 
-Removing `origin` guarantees nothing leaves your machine. All capture, search, ranking, resurfacing, evidence, archival, export, and Glacier commands work 100% offline. When `memoria sync` runs without a remote, it reconciles local `refs/heads/memoria/*` branches and cleanly reports `no_remote` / `local_only`.
+After copying `memoria` into `~/.local/bin/memoria`, you can delete `/tmp/memoria-src`—the binary has zero runtime dependency on Cargo, Rust, or the source checkout.
 
 ---
 
-## Option 3: Run Directly via Cargo
+## Global Store Selection
 
-If you prefer not to copy the binary into `PATH`, every command works directly through Cargo:
-
-```bash
-cargo run --locked -- discover
-cargo run --locked -- status HEAD
-```
-
----
-
-## Private GitHub Template vs. Local-Only Directory
-
-| Aspect | Private GitHub Template | Local-Only Directory |
-|---|---|---|
-| **Multi-device sync** | Built in via `memoria sync` (Git push/fetch + protected-branch PR fallback) | Manual copy or your own local backup drive |
-| **Off-machine backup** | Automatic whenever you sync to your private remote | Managed by your local backup tool (Time Machine, restic, etc.) |
-| **Privacy boundary** | Private GitHub repository (protected by your GitHub account & SSH keys) | Strictly local filesystem; zero network traffic |
-| **Upstream Memoria upgrades** | Supported via `memoria update-check` / `memoria update` or GitHub Action `memoria-update.yml` | Pull upstream manually when desired |
-| **Works offline** | Yes—capture and search work offline; sync when back online | Always offline |
-
----
-
-## Keeping Your Private Template Repo Up to Date
-
-When Memoria releases engine improvements, your private template repository does **not** use Git submodules. Instead, Memoria provides safe, verified upgrades that guarantee your `note-data/`, `config.toml`, and `memoria.json` remain byte-for-byte untouched:
-
-```bash
-memoria update-check
-memoria update --approve <upstream-commit-sha>
-```
-
-*(Governed template upgrades delegate verification to `decapod >= 0.196.4`; see [Sync, Backup, Recovery & Migration](sync-backup-and-migration/#upgrading-a-private-template-repository) and [Independent Operation & Decapod](decapod-integration/).)*
+Run `memoria` from any directory without `cd`:
+- Flag: `memoria --store /path/to/memoria <command>` (alias: `--repo <path>`)
+- Environment variable: `MEMORIA_STORE=/path/to/memoria memoria <command>`
