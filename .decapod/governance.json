@@ -104,6 +104,11 @@
       "id": "ckpt-file-11",
       "summary": "test(bench): add reproducible #160 benchmark comparing day-zero recall and shipped LocalHybrid vs bounded RRF",
       "input_digest": "sha256:9131ce96d3057adc5aa786705754dc0a57290928ca535a1dd1eaf787394ec528"
+    },
+    {
+      "id": "ckpt-file-12",
+      "summary": "fix(bench): query exact captured commit OID and shipped rank_search hits key in #160 benchmark",
+      "input_digest": "sha256:42c23d48216471312431597581330594984b2c9a1ccac0280d9c3f428e1d9bc2"
     }
   ],
   "intents": {

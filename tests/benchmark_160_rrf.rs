@@ -324,7 +324,7 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
         note_payloads.insert(*nid, (*payload).to_string());
         note_ts.insert(*nid, *ts);
     }
-    let _cap = engine
+    let cap = engine
         .capture(Capture {
             version: VERSION,
             base: base_oid,
@@ -347,6 +347,8 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
         })
         .unwrap();
 
+    let cap_commit = cap["commit"].as_str().unwrap().to_string();
+
     let pre_ingested_cases = vec![
         ("payments gateway TLS reversal", note_ids[1]),
         ("SQLITE_BUSY WAL busy_timeout recovery", note_ids[2]),
@@ -363,7 +365,7 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
     for (query, expected_id) in &pre_ingested_cases {
         let base_val = engine
             .rank(&RankRequest {
-                revision: "HEAD".to_string(),
+                revision: cap_commit.clone(),
                 query: (*query).to_string(),
                 limit: 5,
                 mode: SemanticMode::LocalHybrid,
@@ -380,7 +382,12 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
                 denied_sources: Vec::new(),
             })
             .unwrap();
-        let hits = base_val["results"].as_array().cloned().unwrap_or_default();
+        let hits = base_val["hits"]
+            .as_array()
+            .or_else(|| base_val["results"].as_array())
+            .cloned()
+            .unwrap_or_default();
+        assert!(!hits.is_empty(), "shipped LocalHybrid baseline must return hits for '{query}'");
         let hit_pairs: Vec<(u32, f64)> = hits
             .iter()
             .filter_map(|h| {
