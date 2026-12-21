@@ -89,6 +89,11 @@
       "id": "ckpt-file-8",
       "summary": "test(p0): add full qualification suite for #158 recurring answer refresh and #159 verified-fix recall",
       "input_digest": "sha256:ebef3c40f3ab43574bddb995ac3a81265835cbe6b667f0a86d0aa632381abbfa"
+    },
+    {
+      "id": "ckpt-file-9",
+      "summary": "test(prism): add qualification suite for #135 relevance derivation and #139 audience/canary/revocation isolation",
+      "input_digest": "sha256:88cf7d3d8908fcaee100185930acb86424044dc70a7f14133edf534c2eef854d"
     }
   ],
   "intents": {
