@@ -64,6 +64,11 @@
       "id": "cp_132_plan_approved",
       "summary": "Approve governed plan and bind release-bound projections for Memoria #132",
       "input_digest": "sha256:edf6763aedc771d132449987f08d59523d5e13e40f84903ffcc0313b9687dd94"
+    },
+    {
+      "id": "cp_132_spec_reviews",
+      "summary": "Record explicit living-spec reviews for #132",
+      "input_digest": "sha256:677be2e5717316767658e3ad659db5aa2eefe40ac1fa4cfeb9191134e8e6355f"
     }
   ],
   "intents": {
@@ -103,6 +108,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented src/relevance.rs three-layer architecture, store-scoped warm cache, and negative-evidence exclusion",
+          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
+          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
+          "spec_material_hash": "6211ab774b9094884761f324eff0e97908fdbc34b4932ce5e710bed69f287426"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Added #132 evolving relevance CLI/JSON contracts (save-link, why-then, why-now, link-comment, revise-interpretation, inspect-link) grounded in src/relevance.rs and src/main.rs",
+          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
+          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
+          "spec_material_hash": "82a0f4ecdafc484cf90cc8bec4069bbd5f294df68b3f5384b2cca9f3ee7cd1ca"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Evolving relevance (#132) is offline-first and daemonless with no new deployment, daemon, or operational runbook requirements",
+          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
+          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
+          "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented #132 untrusted source confinement, anti-promotion invariant, negative-evidence exclusion, and warm-cache isolation",
+          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
+          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
+          "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
@@ -111,7 +150,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797825346Z"
+      "updated_at": "1797825492Z"
     },
     "trajectory": {
       "active_boundaries": [
