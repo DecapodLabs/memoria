@@ -129,6 +129,11 @@
       "id": "ckpt-specs-refresh",
       "summary": "Refreshed generated spec attestations and manifest via specs.refresh.",
       "input_digest": "sha256:d1f196915b0196bb3bef6d4a47f3d19f637313f8e968b675632fe67bbe46a0c0"
+    },
+    {
+      "id": "ckpt-final-158-160",
+      "summary": "Bound spec reviews, trajectory evidence, and final checkpoint for #158/#159/#160/#135/#139.",
+      "input_digest": "sha256:c43d691f1df9b8856e95afefee5fa3f159a7219c8ce419022e0add4a2f229cf0"
     }
   ],
   "intents": {
@@ -166,6 +171,40 @@
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented #158 recurring refresh, #159 tool-call correlation & verified-fix recall, #160 bounded RRF, and #135/#139 PRISM module.",
+          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
+          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
+          "spec_material_hash": "56b32c92d6166408d3016456903cfd40ba17b827e8e560206a35df89ef67ace8"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented new offline interfaces for #158, #159, #160, #135, and #139.",
+          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
+          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
+          "spec_material_hash": "b285ac0785a77d7a986cf884f6ed3a7ab103855111d4e9a12bb36e1d5db90e81"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No operational deployment or CI workflow topology changes in this offline memoria-core release.",
+          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
+          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
+          "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Existing offline privacy and non-authority invariants preserved and extended via #139 grant intersection and zero-leakage canary tests.",
+          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
+          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
+          "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement Memoria P0 #158/#159, PRISM #135/#139, and #160 benchmark/RRF",
@@ -174,14 +213,27 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797863318Z"
+      "updated_at": "1797863428Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
       ],
-      "artifact_hash": "sha256:e804378c953bb3c2e6509e47699052add54f980f6876a8c17ef4499297a821a0",
-      "checks": [],
+      "artifact_hash": "sha256:4f9e4f7aff7cec9f154246c1dbaceddfecb6de611bb15914586336ad99e07282",
+      "checks": [
+        {
+          "name": "benchmark_160_rrf",
+          "status": "passed"
+        },
+        {
+          "name": "p0_refresh_and_verified_fix_158_159",
+          "status": "passed"
+        },
+        {
+          "name": "prism_and_audience_isolation_135_139",
+          "status": "passed"
+        }
+      ],
       "custody": {
         "events": [
           {
@@ -195,18 +247,74 @@
             "intent_id": "intent:run-memoria-158-160",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:run-memoria-158-160",
+            "event_id": "event:4",
+            "intent_id": "intent:run-memoria-158-160",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "run-memoria-158-160": {
+            "evidence_only": true,
+            "id": "run-memoria-158-160",
+            "intent_id": "intent:run-memoria-158-160",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "crates/memoria-core/src/local_conversations.rs",
+                  "crates/memoria-core/src/unified_recall.rs",
+                  "crates/memoria-core/src/librarian.rs",
+                  "crates/memoria-core/src/derived_views.rs",
+                  "crates/memoria-core/src/local_conversations.rs",
+                  "crates/memoria-core/src/unified_recall.rs",
+                  "crates/memoria-core/src/librarian.rs",
+                  "crates/memoria-core/src/derived_views.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
+                ],
+                "proof_refs": [
+                  "p0_refresh_and_verified_fix_158_159",
+                  "prism_and_audience_isolation_135_139",
+                  "benchmark_160_rrf"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
-      "evidence": [],
-      "inspected_files": [],
+      "evidence": [
+        "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
+      ],
+      "inspected_files": [
+        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/librarian.rs",
+        "crates/memoria-core/src/local_conversations.rs",
+        "crates/memoria-core/src/unified_recall.rs"
+      ],
       "intent_id": "intent:run-memoria-158-160",
-      "modified_files": [],
+      "modified_files": [
+        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/librarian.rs",
+        "crates/memoria-core/src/local_conversations.rs",
+        "crates/memoria-core/src/prism.rs",
+        "crates/memoria-core/src/unified_recall.rs"
+      ],
       "repo_scope": [
         "root"
       ],
