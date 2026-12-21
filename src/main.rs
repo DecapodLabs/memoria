@@ -2,6 +2,7 @@
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
     bitemporal::bitemporal_recall,
+    cited_retrieval::recall_cited_passages,
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
     conversation_recall::conversation_recall,
     derived_views::handle_derived_view,
@@ -22,6 +23,7 @@ use memoria::{
         version_info, RecallRequest,
     },
     provenance::{capture_conversation_notes, client_capabilities},
+    reading_list::{save_reading_item, search_reading_list, update_reading_state},
     relevance::{
         add_user_commentary, inspect_link, revise_interpretation, save_link, why_now, why_then,
         WhyNowRequest,
@@ -31,6 +33,7 @@ use memoria::{
         resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
     },
     review::review_dependencies,
+    share_intake::{drain_share_queue, enqueue_share, list_share_queue},
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{check_ci_diff, sync_repo, verify_data_only, verify_single_append},
     unified_recall::{build_portable_handoff, run_retrieval_ablation, search_turns_and_notes},
@@ -388,6 +391,13 @@ fn run() -> Result<Value, String> {
         [op] if op == "capture-provenance" => capture_conversation_notes(&input()?),
         [op] if op == "conversation-recall" => conversation_recall(&input()?),
         [op] if op == "client-capabilities" => Ok(client_capabilities()),
+        [op] if op == "share-enqueue" => enqueue_share(&input()?),
+        [op] if op == "share-queue" => list_share_queue(),
+        [op] if op == "share-drain" => drain_share_queue(&input()?),
+        [op] if op == "reading-save" => save_reading_item(&input()?),
+        [op] if op == "reading-state" => update_reading_state(&input()?),
+        [op] if op == "reading-search" => search_reading_list(&input()?),
+        [op] if op == "cited-recall" => recall_cited_passages(&input()?),
         [op] if op == "index-conversations" => {
             let report = index_local_conversations(&input()?)?;
             serde_json::to_value(report).map_err(|e| e.to_string())

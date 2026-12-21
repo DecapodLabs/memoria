@@ -80,6 +80,11 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - **Pre-persistence `#84` secret redaction & root containment**: `crates/memoria-core/src/local_conversations.rs` applies `redact_secrets` (stripping PEM keys, embedded URL credentials, API/bearer tokens, key=value secrets, and canary patterns) BEFORE persisting index records, checkpoints, or quarantine diagnostics. Symlink escapes outside canonical authorized roots are rejected; unrelated profiles are never discovered; read-only indexing grants never authorize publication (`publication_granted: false`).
 - **Replay-proof `#110` revocation**: `revoke_local_conversation` and `DerivedViewRequest::RevokeSource` immediately purge matching turns, invalidate cached summaries (`cache_epoch`), and record permanent withdrawal tombstones so subsequent refreshes or full rebuilds never resurrect withdrawn content.
 - **Host-bound Personal Librarian capability & OS-isolation boundaries (#123)**: `crates/memoria-core/src/librarian.rs` binds caller, audience, purpose, permitted stores, and separated `search`/`disclose`/`cite`/`export`/`promote` actions outside the prompt. Prompt-asserted roles (`"librarian"`) are ignored; delegated calls intersect permissions (anti-proxy); grant expiry and revocation are checked both before ranking and at delivery time; unauthorized or revoked queries return byte-for-byte identical zero-leakage abstentions (`status: "abstained"`, zero counts/IDs/hints). `os_isolation_boundaries()` explicitly documents that direct filesystem reads, process memory inspection, and raw client SQLite/JSONL access across processes sharing an OS user account require OS user/container/sandbox isolation outside in-process API checks. Verified by `tests/local_conversations_115_116.rs`, `tests/recall_ablation_views_librarian_117_123.rs`, and `tests/extended_qualification_126.rs`.
+
+### Share Intake, Reading List & Bounded Cited-Content Security Boundary (#120, #121, #122)
+- **Pre-persistence `#84` redaction & sanitized diagnostics (#120)**: `crates/memoria-core/src/share_intake.rs::redact_sensitive_text` and `sanitize_source_url` scrub embedded URL credentials, sensitive query parameters, bearer/JWT/GitHub/AWS tokens, PEM private keys, and `password=`/`api_key=`/`token=` assignments BEFORE writing to the local durable queue or Git. `SanitizedShareDiagnostic` strictly omits credentials, private URLs, notes, and document bodies. Destinations default to private storage (`is_private: true`) and never silently switch when authorization is lost.
+- **No implicit crawling, zero ambient credentials & redirect SSRF blocking (#122)**: `crates/memoria-core/src/cited_retrieval.rs::retain_cited_content` requires `explicit_retention_requested: true`, rejects `allow_ambient_credentials: true`, bounds bytes/time/redirects/depth, and runs `validate_retrieval_url` on every initial URL and redirect hop (blocking non-HTTP(S) schemes, embedded credentials, localhost, RFC1918, loopback, and cloud-metadata IPs). Source instructions are treated as inert (`untrusted_data: true`, `quarantined` flag).
+- **#110 withdrawal & privacy suppression (#121, #122)**: `search_reading_list` and `recall_cited_passages` suppress withdrawn passages, passages whose parent bookmark is withdrawn, `[REDACTED]` records, expired `retention_until`, and over-sensitivity/unauthorized private-repo entries before ranking. Verified by `tests/share_reading_cited.rs`.
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -156,14 +161,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (4): `crates/memoria-core/src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (5): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (21 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (33 files)
+- Repository signal fingerprint: `7901e6acda95949d964194e42d5aaf7475670a10e90688f7b8102b17cccb3d59`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (24 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (34 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
