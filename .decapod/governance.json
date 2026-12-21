@@ -85,27 +85,32 @@
       "id": "ckpt-115-126-final",
       "summary": "Finalized #115-#119, #123, #126 implementation, tests, living specs, and spec reviews",
       "input_digest": "sha256:589292d049a5b56d0215534345a336fa76191699de41e9d943aac4ca328b7cc1"
+    },
+    {
+      "id": "ckpt-115-126-bound",
+      "summary": "Bound trajectory run-115-126 to claimed task feat_01mab66kxkzaz486",
+      "input_digest": "sha256:fa0304f0a68ae3b7fa342e0af6638129f189eb02fdfb948df5ee1ca904f08e6f"
     }
   ],
   "intents": {
-    "intent:change_01MAB45V060WVVKQM5JSJZTH3C": {
+    "intent:run-115-126": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero Decapod dependency in memoria-core; forbid unsafe_code; preserve 256-byte wire datagrams; do not edit .decapod/config.toml proof policy"
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core/src/, src/, tests/, .decapod/managed/specs/"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+      "id": "intent:run-115-126",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
-      "refined_intent": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
+      "raw_intent": "Implement local conversation indexing (#115), incremental checkpoints (#116), unified recall (#117), ablation benchmark (#118), derived views (#119), personal librarian (#123), and qualification (#126)",
+      "refined_intent": "Implement #115-#119, #123, and #126 in crates/memoria-core and memoria CLI with full tests and living specs",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -315,99 +320,53 @@
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero Decapod dependency in memoria-core; forbid unsafe_code; preserve 256-byte wire datagrams; do not edit .decapod/config.toml proof policy"
       ],
-      "artifact_hash": "sha256:49c2d9cda39cec1234b2ea02a4e075cbf0d56db2bdf0f8f62e504e6e0ae55358",
+      "artifact_hash": "sha256:7bf26b1a2fa13ae865949ccebd89a985cd07369b84ac509ad82b6f8e14c3c043",
       "checks": [
-        {
-          "name": "cargo-test-release-cross-client-50k",
-          "status": "passed"
-        },
-        {
-          "name": "cargo-test-workspace-locked",
-          "status": "passed"
-        },
         {
           "name": "cargo_test_workspace_locked",
           "status": "passed"
         },
         {
-          "name": "extended_qualification_126",
+          "name": "extended_qualification_126_release",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+            "intent_id": "intent:run-115-126",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+            "intent_id": "intent:run-115-126",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAB45V75P4HK4FBD1V6YCTDV",
+            "detail": "trajectory:run-115-126",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+            "intent_id": "intent:run-115-126",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAB45V75P4HK4FBD1V6YCTDV",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAB45V75P4HK4FBD1V6YCTDV": {
+          "run-115-126": {
             "evidence_only": true,
-            "id": "branch_01MAB45V75P4HK4FBD1V6YCTDV",
-            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+            "id": "run-115-126",
+            "intent_id": "intent:run-115-126",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
-                "observations": [
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/scale_store.rs",
-                  "src/main.rs",
-                  "crates/memoria-core/src/provenance.rs",
-                  "crates/memoria-core/src/conversation_recall.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "src/lib.rs",
-                  "src/main.rs",
-                  "tests/provenance_and_recall.rs",
-                  "tests/cross_client_qualification.rs"
-                ],
-                "proof_refs": [
-                  "cargo-test-workspace-locked",
-                  "cargo-test-release-cross-client-50k"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
                 "observations": [
                   "crates/memoria-core/src/local_conversations.rs",
                   "crates/memoria-core/src/unified_recall.rs",
@@ -424,12 +383,12 @@
                 ],
                 "proof_refs": [
                   "cargo_test_workspace_locked",
-                  "extended_qualification_126"
+                  "extended_qualification_126_release"
                 ],
                 "scope": [
-                  "root"
+                  "crates/memoria-core/src/, src/, tests/, .decapod/managed/specs/"
                 ],
-                "sequence": 5,
+                "sequence": 4,
                 "validation_findings": []
               }
             ]
@@ -437,45 +396,29 @@
         }
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        "crates/memoria-core/src/engine.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/scale_store.rs",
-        "crates/memoria-core/src/store.rs",
-        "src/main.rs"
-      ],
-      "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+      "inspected_files": [],
+      "intent_id": "intent:run-115-126",
       "modified_files": [
-        "crates/memoria-core/src/conversation_recall.rs",
         "crates/memoria-core/src/derived_views.rs",
         "crates/memoria-core/src/engine.rs",
         "crates/memoria-core/src/lib.rs",
         "crates/memoria-core/src/librarian.rs",
         "crates/memoria-core/src/local_conversations.rs",
-        "crates/memoria-core/src/provenance.rs",
         "crates/memoria-core/src/store.rs",
         "crates/memoria-core/src/unified_recall.rs",
         "src/lib.rs",
         "src/main.rs",
-        "tests/cross_client_qualification.rs",
         "tests/extended_qualification_126.rs",
         "tests/local_conversations_115_116.rs",
-        "tests/provenance_and_recall.rs",
         "tests/recall_ablation_views_librarian_117_123.rs"
       ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
-      ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core/src/, src/, tests/, .decapod/managed/specs/"
       ],
-      "run_id": "branch_01MAB45V75P4HK4FBD1V6YCTDV",
+      "run_id": "run-115-126",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mab43p1hcjpwg1",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
