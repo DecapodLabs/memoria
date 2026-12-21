@@ -157,7 +157,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c4ece7c9e9ef498ae314a105edef6cdfe44ca627d65011ce095c02902108ab36`
+- Repository signal fingerprint: `e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

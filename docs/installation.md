@@ -8,13 +8,24 @@ Memoria compiles to a single standalone Rust binary with zero external database 
 
 | Channel | Status | Observed Details |
 |---|---|---|
-| **Standalone binary (build from source)** | **Available & Verified** | `cargo build --release --locked` produces `target/release/memoria`. Verified offline under `PATH=/usr/bin:/bin` with no Cargo, Decapod, or sibling checkout. |
-| **Private GitHub Template** | **Available & Verified** | One-click [private template](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me) or `memoria setup --provision-private` (when `gh` is authenticated). |
+| **Crates.io (`cargo install memoria-ai --locked`)** | **Available & Verified** | Published as crate `memoria-ai` (`v0.1.0`) on [crates.io](https://crates.io/crates/memoria-ai); installs executable `memoria`. Verified on a clean host under `PATH=<root>/bin:/usr/bin:/bin` with `init`, `remember`, `sync`, and offline `recall`. |
+| **Private GitHub Template** | **Available & Verified** | One-click [private template](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me) or `memoria setup --provision-private --name memoria` (verified live end-to-end with independent fresh-clone offline recall). |
 | **Local-Only Store (`memoria init`)** | **Available & Verified** | `memoria init <path>` initializes or validates a local Git store without clobbering existing files. Zero GitHub account required. |
-| **Nix Flake (`flake.nix`)** | **In-Repo (Ready for Nix hosts)** | Reproducible `flake.nix` included at repository root (`nix build` / `nix run`). |
+| **Standalone binary (build from source)** | **Available & Verified** | `cargo build --release --locked` produces `target/release/memoria` with zero runtime dependency on Cargo or Decapod. |
+| **Prebuilt GitHub Release Tarballs** | **Automated via `release.yml`** | Tag-triggered multi-platform builds for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` with per-archive `.sha256` and `SHA256SUMS.txt`. |
+| **Nix Flake (`flake.nix`)** | **In-Repo (Ready for Nix hosts)** | Reproducible `flake.nix` (`pname = "memoria-ai"`) included at repository root (`nix build` / `nix run`). |
 | **Homebrew Formula (`packaging/homebrew/memoria.rb`)** | **In-Repo (Pending Tap Release)** | Ready-to-publish formula included in `packaging/homebrew/memoria.rb`; not yet published to `decapodlabs/homebrew-tap`. |
-| **Prebuilt GitHub Release Tarballs** | **Planned** | Awaits first versioned release tag publication. |
-| **Crates.io (`cargo install`)** | **Planned (Alias Needed)** | Registry audit confirmed the crate name `memoria` is already occupied on crates.io by an unrelated 2023 memory-profiler crate; `memoria-core` is available. `Cargo.toml` keeps `publish = false` until release credentials and final package naming are approved. |
+
+---
+
+## Install From Crates.io (Recommended)
+
+```bash
+cargo install memoria-ai --locked
+memoria --version
+```
+
+The crate name on crates.io is `memoria-ai`, and the installed command is `memoria`.
 
 ---
 
