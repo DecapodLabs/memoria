@@ -144,7 +144,7 @@
           "spec_material_hash": "538a34c8b6e38f95dff048d8e98c713ed9db7d66245e7e7988c4f9d103406256"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Rebound OPERATIONS.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
           "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
@@ -298,7 +298,9 @@
       "shortcut_risk_signals": [],
       "task_id": "feat_01maaqmbt7t94xjj",
       "tool_calls": [],
-      "unresolved_assumptions": []
+      "unresolved_assumptions": [
+        "Full 50M-record end-to-end Git/GC/partial-clone qualification remains open for a dedicated unbounded scale run beyond the 5M CLI+Git tier and 50M ScaleStore engine tier"
+      ]
     }
   }
 }
