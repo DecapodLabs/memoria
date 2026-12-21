@@ -3,6 +3,7 @@ use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
     bitemporal::bitemporal_recall,
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
+    conversation_recall::conversation_recall,
     edges::edge_inventory,
     engine::core_info,
     ingest::{
@@ -15,6 +16,7 @@ use memoria::{
         help_info, init_store, provenance, recall, recover_store, remember, revise, setup_store,
         version_info, RecallRequest,
     },
+    provenance::{capture_conversation_notes, client_capabilities},
     relevance::{
         add_user_commentary, inspect_link, revise_interpretation, save_link, why_now, why_then,
         WhyNowRequest,
@@ -377,6 +379,9 @@ fn run() -> Result<Value, String> {
         [op] if op == "edges" => Ok(edge_inventory()),
         [op] if op == "review-dependencies" => review_dependencies(&input()?),
         [op] if op == "bitemporal-recall" => bitemporal_recall(&input()?),
+        [op] if op == "capture-provenance" => capture_conversation_notes(&input()?),
+        [op] if op == "conversation-recall" => conversation_recall(&input()?),
+        [op] if op == "client-capabilities" => Ok(client_capabilities()),
         [op] if op == "core-info" => Ok(core_info()),
         [op, rev] if op == "scan-injection" => scan_injection(rev, None),
         [op, rev, node_id] if op == "scan-injection" => {

@@ -15,9 +15,14 @@ use crate::{
     archive::{archive_at, build_index},
     bitemporal::{bitemporal_recall, BitemporalRecallRequest},
     codec::sha256_hex,
+    conversation_recall::{conversation_recall, ConversationRecallRequest},
     edges::edge_inventory,
     lifecycle::{export_rev, redact_node},
     lineage::{note_lineage, LineageRequest},
+    provenance::{
+        capture_conversation_notes, client_capabilities, load_all_provenance, provenance_from_aux,
+        ConversationCaptureRequest, ConversationProvenance,
+    },
     retrieval::{rank_search, RankRequest},
     review::{review_dependencies, ReviewRequest},
     store::{
@@ -284,6 +289,42 @@ impl MemoriaEngine {
 
     pub fn bitemporal_recall(&self, req: &BitemporalRecallRequest) -> Result<Value, CoreError> {
         self.run(|| bitemporal_recall(req))
+    }
+
+    pub fn capture_conversation_notes(
+        &self,
+        req: &ConversationCaptureRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| capture_conversation_notes(req))
+    }
+
+    pub fn read_provenance(
+        &self,
+        rev: &str,
+        node_id: u32,
+    ) -> Result<Option<ConversationProvenance>, CoreError> {
+        Ok(self.read_auxiliary(rev, node_id)?.and_then(|aux| provenance_from_aux(&aux)))
+    }
+
+    pub fn list_provenance(
+        &self,
+        rev: &str,
+    ) -> Result<Map<u32, ConversationProvenance>, CoreError> {
+        self.run(|| {
+            let commit = revision(rev)?;
+            load_all_provenance(&commit)
+        })
+    }
+
+    pub fn conversation_recall(
+        &self,
+        req: &ConversationRecallRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| conversation_recall(req))
+    }
+
+    pub fn client_capabilities(&self) -> Value {
+        client_capabilities()
     }
 
     pub fn lineage(&self, req: &LineageRequest) -> Result<Value, CoreError> {
