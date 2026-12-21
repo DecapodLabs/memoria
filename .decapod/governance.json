@@ -80,6 +80,11 @@
       "id": "reconcile-pr153-v0-197-0",
       "summary": "Reconcile 112-114 (#112-#114) onto origin/main including PR #153 and refresh deterministic v0.197.0 specs",
       "input_digest": "sha256:e334ef5d77f4af0644cac960ea5a90a3a9f0c988b18fd2632a2e310caa3f3dc4"
+    },
+    {
+      "id": "fix-rank-request-fields",
+      "summary": "Add #133 RankRequest default fields in cross_client_qualification.rs and refresh deterministic v0.197.0 specs",
+      "input_digest": "sha256:d43e60a8a054417bc868a524398964ff29abafbd42b0f6168a029790d52fb8ad"
     }
   ],
   "intents": {
@@ -123,33 +128,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #112 provenance capture, #113 symptom recall, and #114 50K cross-client qualification under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "02c79dbecbf97bf36f2b57e894019607c1201fe7b18f9353a7c087893f1c7ca2",
-          "reviewed_diff_fingerprint": "baa76e6280347a7e46666ee7bf0aab388b816b923c8de78f4906ffe8686d04e4",
+          "reason": "Updated RankRequest initializer for #133 fuzzy fields and refreshed deterministic v0.197.0 specs.",
+          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
+          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
           "spec_material_hash": "2a103cd3c8addcf144f1a71784f4a19e8db797539877b3f257a009355a4e7df6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented capture-conversation, client-capabilities, and symptom-recall CLI interfaces under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "02c79dbecbf97bf36f2b57e894019607c1201fe7b18f9353a7c087893f1c7ca2",
-          "reviewed_diff_fingerprint": "baa76e6280347a7e46666ee7bf0aab388b816b923c8de78f4906ffe8686d04e4",
+          "reason": "Rebound #112-#114 CLI contract review under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
+          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
           "spec_material_hash": "5cc64cf15b1bc45a70b0683f2525aefeb408ba2a740be571542d56ffd0119770"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "02c79dbecbf97bf36f2b57e894019607c1201fe7b18f9353a7c087893f1c7ca2",
-          "reviewed_diff_fingerprint": "baa76e6280347a7e46666ee7bf0aab388b816b923c8de78f4906ffe8686d04e4",
+          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
+          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "02c79dbecbf97bf36f2b57e894019607c1201fe7b18f9353a7c087893f1c7ca2",
-          "reviewed_diff_fingerprint": "baa76e6280347a7e46666ee7bf0aab388b816b923c8de78f4906ffe8686d04e4",
+          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
+          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -161,7 +166,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797835461Z"
+      "updated_at": "1797835508Z"
     },
     "trajectory": {
       "active_boundaries": [

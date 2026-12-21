@@ -777,6 +777,10 @@ fn cross_client_bidirectional_clean_clone_reindex_archive_and_baseline_vs_candid
                 time_to: None,
                 labels: vec![],
                 include_graph_hops: 0,
+                min_score: None,
+                fuzzy_vocab_budget: None,
+                fuzzy_candidate_budget: None,
+                denied_sources: vec![],
             })
             .unwrap();
         let b_hits = b_res["hits"].as_array().unwrap();

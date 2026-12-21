@@ -171,7 +171,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `02c79dbecbf97bf36f2b57e894019607c1201fe7b18f9353a7c087893f1c7ca2`
+- Repository signal fingerprint: `7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (30 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
