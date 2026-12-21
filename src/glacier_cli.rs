@@ -11,14 +11,15 @@ use crate::{
         packed_trigram_cosine, packed_trigrams, parse_timestamp_str, query_terms_and_synonyms,
     },
     scale_store::{
-        adj_bucket, decode_adj_shard, decode_records, encode_adj_shard, encode_record,
-        ledger_find_id_slot, ledger_lookup_label_slots, ledger_lookup_word_slots, normalize_words,
-        routing_bucket, routing_shard_binary_search, DependencyClass, EdgeRecord, IdDirEntry,
-        IoStats, ReverseDepHit, ReverseDepReport, RevisionOccurrence, ScaleRecord, ScaleStore,
-        ARCHIVE_CAPACITY, BLOCK_DIR_ROW, BLOCK_SIZE, ID_DIR_ROW, MAX_DATAGRAM_PAYLOAD_BYTES,
-        MBA_MAGIC, NS_LABEL, NS_WORD,
+        adj_bucket, decode_adj_shard, decode_records, decode_routing_shard, encode_adj_shard,
+        encode_record, encode_routing_shard, ledger_extract_term_counts, ledger_find_id_slot,
+        ledger_header_and_ids, ledger_lookup_label_slots, ledger_lookup_word_slots,
+        normalize_words, routing_bucket, routing_shard_binary_search, sha256_bytes32,
+        DependencyClass, EdgeRecord, IdDirEntry, IoStats, ReverseDepHit, ReverseDepReport,
+        RevisionOccurrence, ScaleRecord, ScaleStore, ARCHIVE_CAPACITY, BLOCK_DIR_ROW, BLOCK_SIZE,
+        ID_DIR_ROW, MAX_DATAGRAM_PAYLOAD_BYTES, MBA_MAGIC, NS_LABEL, NS_WORD,
     },
-    store::{git, revision, Capture, Snapshot},
+    store::{git, oid, revision, Capture, Snapshot},
     VERSION,
 };
 use serde::{Deserialize, Serialize};
@@ -202,29 +203,32 @@ fn get_by_id_git(
     }
     let dir = load_id_dir_git(commit, stats)?;
     let pos = dir.partition_point(|e| e.max_id < id);
-    if pos >= dir.len() || dir[pos].min_id > id {
-        stats.archives_skipped = dir.len();
-        return Ok(None);
+    let mut checked = 0usize;
+    for entry in &dir[pos..] {
+        if entry.min_id > id {
+            continue;
+        }
+        checked += 1;
+        let led_rel = format!(
+            "archives/{:02x}/{:08}.led",
+            (entry.archive_id >> 8) & 0xff,
+            entry.archive_id
+        );
+        let Some(led_bytes) = read_git_blob_opt(commit, &led_rel, stats) else {
+            continue;
+        };
+        stats.ledgers_opened += 1;
+        if let Some(slot) = ledger_find_id_slot(&led_bytes, id)? {
+            stats.archives_skipped = dir.len().saturating_sub(checked);
+            let recs = read_mba_block_git(commit, entry.archive_id, slot / BLOCK_SIZE, stats)?;
+            return Ok(recs
+                .into_iter()
+                .find(|r| r.id == id)
+                .map(|r| (r, "sealed_archive")));
+        }
     }
-    let entry = &dir[pos];
-    stats.archives_skipped = dir.len().saturating_sub(1);
-    let led_rel = format!(
-        "archives/{:02x}/{:08}.led",
-        (entry.archive_id >> 8) & 0xff,
-        entry.archive_id
-    );
-    let Some(led_bytes) = read_git_blob_opt(commit, &led_rel, stats) else {
-        return Ok(None);
-    };
-    stats.ledgers_opened += 1;
-    let Some(slot) = ledger_find_id_slot(&led_bytes, id)? else {
-        return Ok(None);
-    };
-    let recs = read_mba_block_git(commit, entry.archive_id, slot / BLOCK_SIZE, stats)?;
-    Ok(recs
-        .into_iter()
-        .find(|r| r.id == id)
-        .map(|r| (r, "sealed_archive")))
+    stats.archives_skipped = dir.len().saturating_sub(checked);
+    Ok(None)
 }
 
 /// O(archives) Glacier `memoria status REV` — inflates ZERO compressed archive blocks!
@@ -1091,12 +1095,47 @@ fn committer_ident_line() -> Result<String> {
     Ok(String::from_utf8_lossy(&raw).trim().to_owned())
 }
 
+fn glacier_repo_lock() -> Result<crate::archive::ArchiveLock> {
+    let raw = git(&["rev-parse", "--git-common-dir"], &[])?;
+    let common = std::str::from_utf8(&raw)
+        .map_err(|_| "invalid git-common-dir")?
+        .trim();
+    let dir = PathBuf::from(common).join("memoria");
+    crate::archive::ArchiveLock::acquire(&dir)
+}
+
 fn commit_glacier_files(
     base: &str,
     branch: &str,
     files: &[(String, Vec<u8>)],
     msg: &str,
 ) -> Result<String> {
+    let _lock = glacier_repo_lock()?;
+
+    // Idempotent retry contract: if `branch` already exists, verify parent == base and exact
+    // resulting tree matches; return the original commit on match, fail closed otherwise.
+    if let Ok(existing_commit) = oid(&["rev-parse", "--verify", branch], &[]) {
+        let existing_parent = oid(
+            &["rev-parse", "--verify", &format!("{existing_commit}^1")],
+            &[],
+        )?;
+        let existing_tree = oid(
+            &["rev-parse", "--verify", &format!("{existing_commit}^{{tree}}")],
+            &[],
+        )?;
+        let updates: Vec<(String, TreeUpdate)> = files
+            .iter()
+            .map(|(rel, bytes)| (rel.clone(), TreeUpdate::Inline(bytes.clone())))
+            .collect();
+        let candidate_tree = build_merged_glacier_tree(base, &updates)?;
+        if existing_parent == base && existing_tree == candidate_tree {
+            return Ok(existing_commit);
+        }
+        return Err(format!(
+            "branch '{branch}' already exists with different parent or content"
+        ));
+    }
+
     let ident = committer_ident_line()?;
     let mut stream = Vec::new();
     let _ = write!(
@@ -1170,3 +1209,726 @@ fn commit_glacier_replace_note_data(
 /// Ensure unused PathBuf warning never triggers.
 #[allow(dead_code)]
 fn _unused_path(_: PathBuf) {}
+
+// ---------- Diverged 3-way Glacier Reconciliation (#92/#93) ----------
+
+enum TreeUpdate {
+    Inline(Vec<u8>),
+    ExistingOid(String),
+}
+
+fn git_with_index(index_path: &std::path::Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("git")
+        .arg("--no-replace-objects")
+        .args(args)
+        .env("GIT_INDEX_FILE", index_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let mut stdin = child.stdin.take().unwrap();
+    let (sent, out) = if input.len() <= 32 * 1024 {
+        let s = stdin.write_all(input);
+        drop(stdin);
+        let o = child.wait_with_output().map_err(|e| e.to_string());
+        (s, o)
+    } else {
+        std::thread::scope(|scope| {
+            let writer = scope.spawn(move || {
+                let res = stdin.write_all(input);
+                drop(stdin);
+                res
+            });
+            let out = child.wait_with_output().map_err(|e| e.to_string());
+            let sent = writer
+                .join()
+                .map_err(|_| std::io::Error::other("git stdin writer thread panicked"))
+                .and_then(|r| r);
+            (sent, out)
+        })
+    };
+    let out = out?;
+    if !out.status.success() || sent.is_err() {
+        return Err(format!(
+            "git {} failed: {}",
+            args[0],
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(out.stdout)
+}
+
+fn build_merged_glacier_tree(left_commit: &str, updates: &[(String, TreeUpdate)]) -> Result<String> {
+    if updates.is_empty() {
+        return oid(
+            &["rev-parse", "--verify", &format!("{left_commit}^{{tree}}")],
+            &[],
+        );
+    }
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let idx_path = std::env::temp_dir().join(format!(
+        "memoria-glacier-reconcile-idx-{}-{nanos}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&idx_path);
+
+    let res = (|| -> Result<String> {
+        git_with_index(&idx_path, &["read-tree", left_commit], &[])?;
+        let mut index_info = Vec::with_capacity(updates.len() * 80);
+        for (rel, upd) in updates {
+            let blob_oid = match upd {
+                TreeUpdate::Inline(bytes) => oid(&["hash-object", "-w", "--stdin"], bytes)?,
+                TreeUpdate::ExistingOid(s) => s.clone(),
+            };
+            let _ = writeln!(index_info, "100644 blob {blob_oid}\tnote-data/{rel}");
+        }
+        git_with_index(&idx_path, &["update-index", "--index-info"], &index_info)?;
+        let tree_raw = git_with_index(&idx_path, &["write-tree"], &[])?;
+        Ok(String::from_utf8_lossy(&tree_raw).trim().to_owned())
+    })();
+
+    let _ = std::fs::remove_file(&idx_path);
+    res
+}
+
+fn diff_note_data_rel_oids(base: &str, commit: &str) -> Result<BTreeMap<String, String>> {
+    let raw = git(
+        &[
+            "diff-tree",
+            "--no-commit-id",
+            "--no-renames",
+            "--ignore-submodules=none",
+            "-r",
+            "--raw",
+            "-z",
+            base,
+            commit,
+        ],
+        &[],
+    )?;
+    let mut out = BTreeMap::new();
+    if raw.is_empty() {
+        return Ok(out);
+    }
+    let parts: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|p| !p.is_empty()).collect();
+    if parts.len() % 2 != 0 {
+        return Err("malformed diff-tree output during glacier reconcile".into());
+    }
+    for pair in parts.chunks_exact(2) {
+        let meta = std::str::from_utf8(pair[0]).map_err(|_| "invalid diff metadata")?;
+        let path = std::str::from_utf8(pair[1]).map_err(|_| "invalid diff path")?;
+        if let Some(rest) = path.strip_prefix("note-data/") {
+            let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
+            if fields.len() >= 5 && matches!(fields[4], "A" | "M") {
+                out.insert(rest.to_owned(), fields[3].to_owned());
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn encode_id_dir(entries: &[IdDirEntry]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(entries.len() * ID_DIR_ROW);
+    for e in entries {
+        out.extend_from_slice(&e.archive_id.to_le_bytes());
+        out.extend_from_slice(&e.min_id.to_le_bytes());
+        out.extend_from_slice(&e.max_id.to_le_bytes());
+        out.extend_from_slice(&e.count.to_le_bytes());
+        out.extend_from_slice(&e.mba_sha256);
+    }
+    out
+}
+
+fn read_ledger_ids(raw: &[u8]) -> Result<Vec<u32>> {
+    let (count, _) = ledger_header_and_ids(raw)?;
+    let ids = &raw[56..56 + count * 4];
+    let mut out = Vec::with_capacity(count);
+    for chunk in ids.chunks_exact(4) {
+        out.push(u32::from_le_bytes(chunk.try_into().unwrap()));
+    }
+    Ok(out)
+}
+
+/// Re-tag an archive's `archive_id` when two independent clones both rolled over the same numeric
+/// archive ID, preserving all compressed `.mba` payload blocks byte-for-byte without decompression.
+fn retag_archive_id(
+    mba_orig: &[u8],
+    led_orig: &[u8],
+    new_aid: u32,
+) -> Result<(Vec<u8>, Vec<u8>, [u8; 32])> {
+    if mba_orig.len() < 20 || &mba_orig[0..8] != MBA_MAGIC {
+        return Err("invalid mba header during glacier reconcile".into());
+    }
+    if led_orig.len() < 56 {
+        return Err("invalid led header during glacier reconcile".into());
+    }
+    let mut mba = mba_orig.to_vec();
+    mba[8..12].copy_from_slice(&new_aid.to_le_bytes());
+    let new_sha = sha256_bytes32(&mba);
+    let mut led = led_orig.to_vec();
+    led[8..12].copy_from_slice(&new_aid.to_le_bytes());
+    led[16..48].copy_from_slice(&new_sha);
+    Ok((mba, led, new_sha))
+}
+
+fn merge_glacier_dict(
+    base: &BTreeMap<u32, String>,
+    left: &BTreeMap<u32, String>,
+    right: &BTreeMap<u32, String>,
+    kind: &str,
+) -> Result<BTreeMap<u32, String>> {
+    let mut out = left.clone();
+    for (&id, r_val) in right {
+        let b_val = base.get(&id);
+        match out.get(&id) {
+            None => {
+                out.insert(id, r_val.clone());
+            }
+            Some(l_val) if l_val == r_val => {}
+            Some(l_val) if b_val == Some(l_val) => {
+                out.insert(id, r_val.clone());
+            }
+            Some(_) if b_val == Some(r_val) => {}
+            Some(_) => {
+                return Err(format!("conflict: merging {kind} dictionary entry {id}"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn merge_glacier_aliases(
+    base: &BTreeMap<String, u32>,
+    left: &BTreeMap<String, u32>,
+    right: &BTreeMap<String, u32>,
+) -> Result<BTreeMap<String, u32>> {
+    let mut out = left.clone();
+    for (alias, &r_id) in right {
+        match out.get(alias) {
+            None => {
+                out.insert(alias.clone(), r_id);
+            }
+            Some(&l_id) if l_id == r_id => {}
+            Some(&l_id) if base.get(alias) == Some(&l_id) => {
+                out.insert(alias.clone(), r_id);
+            }
+            Some(_) if base.get(alias) == Some(&r_id) => {}
+            Some(_) => return Err(format!("conflict: merging alias '{alias}'")),
+        }
+    }
+    Ok(out)
+}
+
+fn find_record_in_archive_list(
+    commit: &str,
+    entries: &[IdDirEntry],
+    led_cache: &mut HashMap<u32, Vec<u8>>,
+    id: u32,
+    stats: &mut IoStats,
+) -> Result<Option<ScaleRecord>> {
+    for e in entries {
+        if id < e.min_id || id > e.max_id {
+            continue;
+        }
+        if !led_cache.contains_key(&e.archive_id) {
+            let led_rel = format!(
+                "archives/{:02x}/{:08}.led",
+                (e.archive_id >> 8) & 0xff,
+                e.archive_id
+            );
+            if let Some(raw) = read_git_blob_opt(commit, &led_rel, stats) {
+                led_cache.insert(e.archive_id, raw);
+            }
+        }
+        if let Some(led_bytes) = led_cache.get(&e.archive_id) {
+            if let Some(slot) = ledger_find_id_slot(led_bytes, id)? {
+                let recs = read_mba_block_git(commit, e.archive_id, slot / BLOCK_SIZE, stats)?;
+                if let Some(r) = recs.into_iter().find(|r| r.id == id) {
+                    return Ok(Some(r));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Semantic O(delta) 3-way reconciliation of two diverged Glacier (`memoria.scale.v1`) commits
+/// sharing `base`. Preserves `left`'s non-data tree and all sealed `.mba` payloads immutably,
+/// merges active notes, new sealed archives, dictionaries, routing shards, and `.adj` edge shards,
+/// and fails closed on genuine ID/version/dictionary/edge/immutability conflicts.
+pub(crate) fn reconcile_glacier_commits(
+    base: &str,
+    left: &str,
+    right: &str,
+) -> Result<String> {
+    if git(&["merge-base", "--is-ancestor", base, left], &[]).is_err()
+        || git(&["merge-base", "--is-ancestor", base, right], &[]).is_err()
+    {
+        return Err(
+            "conflict: missing or invalid common ancestor for Glacier reconciliation".into(),
+        );
+    }
+    let mut stats = IoStats::default();
+
+    // 1. Load ID directories and verify immutability of all base sealed archives.
+    let b_dir = load_id_dir_git(base, &mut stats)?;
+    let l_dir = load_id_dir_git(left, &mut stats)?;
+    let r_dir = load_id_dir_git(right, &mut stats)?;
+
+    let l_by_aid: BTreeMap<u32, &IdDirEntry> = l_dir.iter().map(|e| (e.archive_id, e)).collect();
+    let r_by_aid: BTreeMap<u32, &IdDirEntry> = r_dir.iter().map(|e| (e.archive_id, e)).collect();
+    let b_aids: BTreeSet<u32> = b_dir.iter().map(|e| e.archive_id).collect();
+
+    for be in &b_dir {
+        if l_by_aid.get(&be.archive_id).copied() != Some(be) {
+            return Err(format!(
+                "conflict: immutable sealed archive {} was altered or removed on left",
+                be.archive_id
+            ));
+        }
+        if r_by_aid.get(&be.archive_id).copied() != Some(be) {
+            return Err(format!(
+                "conflict: immutable sealed archive {} was altered or removed on right",
+                be.archive_id
+            ));
+        }
+    }
+
+    let l_new: Vec<IdDirEntry> = l_dir
+        .iter()
+        .filter(|e| !b_aids.contains(&e.archive_id))
+        .cloned()
+        .collect();
+    let r_new: Vec<IdDirEntry> = r_dir
+        .iter()
+        .filter(|e| !b_aids.contains(&e.archive_id))
+        .cloned()
+        .collect();
+
+    let mut updates: Vec<(String, TreeUpdate)> = Vec::new();
+    let mut merged_dir: Vec<IdDirEntry> = l_dir.clone();
+    let mut next_aid: u32 = merged_dir
+        .iter()
+        .map(|e| e.archive_id + 1)
+        .max()
+        .unwrap_or(0);
+    let mut new_routing_deltas: BTreeMap<usize, Vec<(u8, Vec<u8>, u32, u16)>> = BTreeMap::new();
+    let mut l_led_cache: HashMap<u32, Vec<u8>> = HashMap::new();
+    let mut r_led_cache: HashMap<u32, Vec<u8>> = HashMap::new();
+
+    let b_active_map: BTreeMap<u32, ScaleRecord> = load_active_git(base, &mut stats)?
+        .into_iter()
+        .map(|r| (r.id, r))
+        .collect();
+    let mut cross_archive_shadows: BTreeMap<u32, ScaleRecord> = BTreeMap::new();
+
+    // 2. Merge any new sealed archives added on `right` (preserving `left`'s archives immutably).
+    if !r_new.is_empty() {
+        let l_new_shas: HashSet<[u8; 32]> = l_new.iter().map(|e| e.mba_sha256).collect();
+        let l_used_aids: BTreeSet<u32> = merged_dir.iter().map(|e| e.archive_id).collect();
+
+        // Build exact ID set for `l_new` from ledgers (zero .mba reads unless an ID collides!).
+        let mut l_new_ids: HashSet<u32> = HashSet::new();
+        for le in &l_new {
+            let led_rel = format!(
+                "archives/{:02x}/{:08}.led",
+                (le.archive_id >> 8) & 0xff,
+                le.archive_id
+            );
+            let led_bytes = read_git_blob_opt(left, &led_rel, &mut stats)
+                .ok_or_else(|| format!("missing left ledger {led_rel}"))?;
+            for id in read_ledger_ids(&led_bytes)? {
+                l_new_ids.insert(id);
+            }
+            l_led_cache.insert(le.archive_id, led_bytes);
+        }
+
+        let r_diff = diff_note_data_rel_oids(base, right)?;
+
+        for re in &r_new {
+            if l_new_shas.contains(&re.mba_sha256) {
+                continue; // Identical archive already present on left.
+            }
+            let r_mba_rel = format!(
+                "archives/{:02x}/{:08}.mba",
+                (re.archive_id >> 8) & 0xff,
+                re.archive_id
+            );
+            let r_led_rel = format!(
+                "archives/{:02x}/{:08}.led",
+                (re.archive_id >> 8) & 0xff,
+                re.archive_id
+            );
+            let r_led_bytes = read_git_blob_opt(right, &r_led_rel, &mut stats)
+                .ok_or_else(|| format!("missing right ledger {r_led_rel}"))?;
+
+            // Verify no conflicting record IDs between `l_new` and `r_new`.
+            let r_ids = read_ledger_ids(&r_led_bytes)?;
+            for id in &r_ids {
+                if l_new_ids.contains(id) {
+                    let l_rec = find_record_in_archive_list(
+                        left,
+                        &l_new,
+                        &mut l_led_cache,
+                        *id,
+                        &mut stats,
+                    )?;
+                    let r_rec = {
+                        r_led_cache.insert(re.archive_id, r_led_bytes.clone());
+                        find_record_in_archive_list(
+                            right,
+                            std::slice::from_ref(re),
+                            &mut r_led_cache,
+                            *id,
+                            &mut stats,
+                        )?
+                    };
+                    if l_rec != r_rec {
+                        let b_rec = b_active_map.get(id);
+                        if l_rec.as_ref() == b_rec {
+                            if let Some(r) = r_rec {
+                                cross_archive_shadows.insert(*id, r);
+                            }
+                        } else if r_rec.as_ref() == b_rec {
+                            if let Some(l) = l_rec {
+                                cross_archive_shadows.insert(*id, l);
+                            }
+                        } else {
+                            return Err(format!(
+                                "conflict: note {id} diverged across sealed archives"
+                            ));
+                        }
+                    }
+                }
+            }
+
+            let (final_aid, final_entry, final_led_bytes) = if !l_used_aids.contains(&re.archive_id)
+                && !merged_dir.iter().any(|e| e.archive_id == re.archive_id)
+            {
+                // No archive_id collision: preserve right's .mba and .led blobs by OID!
+                if let Some(mba_oid) = r_diff.get(&r_mba_rel) {
+                    updates.push((r_mba_rel.clone(), TreeUpdate::ExistingOid(mba_oid.clone())));
+                } else {
+                    let mba_bytes = read_git_blob_opt(right, &r_mba_rel, &mut stats)
+                        .ok_or_else(|| format!("missing right archive {r_mba_rel}"))?;
+                    updates.push((r_mba_rel.clone(), TreeUpdate::Inline(mba_bytes)));
+                }
+                if let Some(led_oid) = r_diff.get(&r_led_rel) {
+                    updates.push((r_led_rel.clone(), TreeUpdate::ExistingOid(led_oid.clone())));
+                } else {
+                    updates.push((r_led_rel.clone(), TreeUpdate::Inline(r_led_bytes.clone())));
+                }
+                (re.archive_id, re.clone(), r_led_bytes.clone())
+            } else {
+                // Both clones independently rolled over the same archive_id: keep left's archive
+                // untouched and assign right's archive `next_aid` preserving compressed blocks.
+                let assigned_aid = next_aid;
+                next_aid += 1;
+                let r_mba_bytes = read_git_blob_opt(right, &r_mba_rel, &mut stats)
+                    .ok_or_else(|| format!("missing right archive {r_mba_rel}"))?;
+                let (new_mba, new_led, new_sha) =
+                    retag_archive_id(&r_mba_bytes, &r_led_bytes, assigned_aid)?;
+                let new_mba_rel = format!(
+                    "archives/{:02x}/{assigned_aid:08}.mba",
+                    (assigned_aid >> 8) & 0xff
+                );
+                let new_led_rel = format!(
+                    "archives/{:02x}/{assigned_aid:08}.led",
+                    (assigned_aid >> 8) & 0xff
+                );
+                updates.push((new_mba_rel, TreeUpdate::Inline(new_mba)));
+                updates.push((new_led_rel, TreeUpdate::Inline(new_led.clone())));
+                let new_entry = IdDirEntry {
+                    archive_id: assigned_aid,
+                    min_id: re.min_id,
+                    max_id: re.max_id,
+                    count: re.count,
+                    mba_sha256: new_sha,
+                };
+                (assigned_aid, new_entry, new_led)
+            };
+
+            // Extract term & label routing deltas from `.led` (zero `.mba` inflation!).
+            let (w_counts, l_counts) = ledger_extract_term_counts(&final_led_bytes)?;
+            for (w, cnt) in w_counts {
+                let b = routing_bucket(NS_WORD, &w);
+                new_routing_deltas
+                    .entry(b)
+                    .or_default()
+                    .push((NS_WORD, w, final_aid, cnt));
+            }
+            for (lid, cnt) in l_counts {
+                let kb = lid.to_le_bytes().to_vec();
+                let b = routing_bucket(NS_LABEL, &kb);
+                new_routing_deltas
+                    .entry(b)
+                    .or_default()
+                    .push((NS_LABEL, kb, final_aid, cnt));
+            }
+            merged_dir.push(final_entry);
+            r_led_cache.insert(re.archive_id, r_led_bytes);
+        }
+    }
+
+    // 3. Three-way merge `active/segment.bin`, accounting for records sealed in `l_new`/`r_new`.
+    let l_active_map: BTreeMap<u32, ScaleRecord> = load_active_git(left, &mut stats)?
+        .into_iter()
+        .map(|r| (r.id, r))
+        .collect();
+    let r_active_map: BTreeMap<u32, ScaleRecord> = load_active_git(right, &mut stats)?
+        .into_iter()
+        .map(|r| (r.id, r))
+        .collect();
+
+    let mut active_ids: BTreeSet<u32> = BTreeSet::new();
+    active_ids.extend(b_active_map.keys().copied());
+    active_ids.extend(l_active_map.keys().copied());
+    active_ids.extend(r_active_map.keys().copied());
+
+    let mut merged_active: Vec<ScaleRecord> = Vec::new();
+    for (id, rec) in &cross_archive_shadows {
+        if !active_ids.contains(id) {
+            merged_active.push(rec.clone());
+        }
+    }
+    for id in active_ids {
+        let b_rec = b_active_map.get(&id);
+        let (l_rec, l_in_new_arch) = match l_active_map.get(&id) {
+            Some(r) => (Some(r.clone()), false),
+            None => match find_record_in_archive_list(left, &l_new, &mut l_led_cache, id, &mut stats)? {
+                Some(r) => (Some(r), true),
+                None => (None, false),
+            },
+        };
+        let (r_rec, r_in_new_arch) = match r_active_map.get(&id) {
+            Some(r) => (Some(r.clone()), false),
+            None => match find_record_in_archive_list(right, &r_new, &mut r_led_cache, id, &mut stats)? {
+                Some(r) => (Some(r), true),
+                None => (None, false),
+            },
+        };
+
+        let chosen: Option<(ScaleRecord, bool)> = match (b_rec, l_rec, r_rec) {
+            (_, Some(l), None) => Some((l, !l_in_new_arch)),
+            (_, None, Some(r)) => Some((r, !r_in_new_arch)),
+            (None, Some(l), Some(r)) => {
+                if l == r {
+                    Some((l, !l_in_new_arch && !r_in_new_arch))
+                } else if (l.payload == "[REDACTED]") != (r.payload == "[REDACTED]") {
+                    return Err(format!(
+                        "conflict: cannot resurrect redacted node {id} from stale writer"
+                    ));
+                } else {
+                    return Err(format!(
+                        "conflict: note {id} added with different content on both sides"
+                    ));
+                }
+            }
+            (Some(b), Some(l), Some(r)) => {
+                if l == r {
+                    Some((l, !l_in_new_arch && !r_in_new_arch))
+                } else if &l == b {
+                    // Only right modified `id`: keep in active if not sealed on right, or if left
+                    // sealed the stale `b` (active shadows immutable sealed archive).
+                    Some((r, !r_in_new_arch || l_in_new_arch))
+                } else if &r == b {
+                    Some((l, !l_in_new_arch || r_in_new_arch))
+                } else if (l.payload == "[REDACTED]") != (r.payload == "[REDACTED]") {
+                    return Err(format!(
+                        "conflict: cannot resurrect redacted node {id} from stale writer"
+                    ));
+                } else {
+                    return Err(format!("conflict: contradictory edits to note {id}"));
+                }
+            }
+            (Some(_), None, None) => {
+                return Err(format!("conflict: note {id} missing from both sides"));
+            }
+            (None, None, None) => None,
+        };
+
+        if let Some((rec, keep_in_active)) = chosen {
+            if rec.payload.len() > MAX_DATAGRAM_PAYLOAD_BYTES {
+                return Err(format!(
+                    "datagram payload exceeds 256-byte contract for note {}",
+                    rec.id
+                ));
+            }
+            if keep_in_active {
+                merged_active.push(rec);
+            }
+        }
+    }
+
+    // If combining both writers' active segments crosses ARCHIVE_CAPACITY, seal overflow archives.
+    let mut dir_changed = !r_new.is_empty();
+    if merged_active.len() >= ARCHIVE_CAPACITY {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let stage = std::env::temp_dir().join(format!(
+            "memoria-reconcile-seal-{}-{nanos}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&stage);
+        let store = ScaleStore::open(&stage)?;
+        while merged_active.len() >= ARCHIVE_CAPACITY {
+            let mut batch: Vec<ScaleRecord> = merged_active.drain(0..ARCHIVE_CAPACITY).collect();
+            let aid = next_aid;
+            next_aid += 1;
+            let (entry, deltas) = store.seal_archive_collect_deltas(aid, &mut batch, &mut stats)?;
+            let mba_rel = format!("archives/{:02x}/{aid:08}.mba", (aid >> 8) & 0xff);
+            let led_rel = format!("archives/{:02x}/{aid:08}.led", (aid >> 8) & 0xff);
+            updates.push((
+                mba_rel,
+                TreeUpdate::Inline(
+                    std::fs::read(store.archive_mba_path(aid)).map_err(|e| e.to_string())?,
+                ),
+            ));
+            updates.push((
+                led_rel,
+                TreeUpdate::Inline(
+                    std::fs::read(store.archive_led_path(aid)).map_err(|e| e.to_string())?,
+                ),
+            ));
+            for (b, items) in deltas {
+                new_routing_deltas.entry(b).or_default().extend(items);
+            }
+            merged_dir.push(entry);
+            dir_changed = true;
+        }
+        let _ = std::fs::remove_dir_all(&stage);
+    }
+
+    // Emit updated active/segment.bin if it changed relative to left.
+    let mut merged_active_raw = Vec::with_capacity(merged_active.len() * 128);
+    for r in &merged_active {
+        encode_record(&mut merged_active_raw, r);
+    }
+    let left_active_raw =
+        read_git_blob_opt(left, "active/segment.bin", &mut stats).unwrap_or_default();
+    if merged_active_raw != left_active_raw {
+        updates.push((
+            "active/segment.bin".into(),
+            TreeUpdate::Inline(merged_active_raw),
+        ));
+    }
+
+    // 4. Emit updated `routing/id_directory.bin` and incrementally merged `.rtg` shards if needed.
+    if dir_changed {
+        merged_dir.sort_by_key(|e| (e.max_id, e.min_id, e.archive_id));
+        updates.push((
+            "routing/id_directory.bin".into(),
+            TreeUpdate::Inline(encode_id_dir(&merged_dir)),
+        ));
+    }
+    for (bucket, items) in new_routing_deltas {
+        let rel = format!("routing/terms/{bucket:02x}.rtg");
+        let mut map = match read_git_blob_opt(left, &rel, &mut stats) {
+            Some(raw) => decode_routing_shard(&raw)?,
+            None => BTreeMap::new(),
+        };
+        for (ns, key, aid, df) in items {
+            let list = map.entry((ns, key)).or_default();
+            if !list.iter().any(|&(a, _)| a == aid) {
+                list.push((aid, df));
+                list.sort_by_key(|&(a, _)| a);
+            }
+        }
+        updates.push((rel, TreeUpdate::Inline(encode_routing_shard(&map))));
+    }
+
+    // 5. Three-way merge `meta/dictionaries.json`.
+    let b_dicts = load_dictionaries(base, &mut stats);
+    let l_dicts = load_dictionaries(left, &mut stats);
+    let r_dicts = load_dictionaries(right, &mut stats);
+    let merged_dicts = GlacierDictionaries {
+        sources: merge_glacier_dict(&b_dicts.sources, &l_dicts.sources, &r_dicts.sources, "sources")?,
+        times: merge_glacier_dict(&b_dicts.times, &l_dicts.times, &r_dicts.times, "times")?,
+        labels: merge_glacier_dict(&b_dicts.labels, &l_dicts.labels, &r_dicts.labels, "labels")?,
+        aliases: merge_glacier_aliases(&b_dicts.aliases, &l_dicts.aliases, &r_dicts.aliases)?,
+    };
+    let merged_dict_bytes = serde_json::to_vec(&merged_dicts).map_err(|_| "encode dicts")?;
+    let left_dict_bytes =
+        read_git_blob_opt(left, "meta/dictionaries.json", &mut stats).unwrap_or_default();
+    if merged_dict_bytes != left_dict_bytes {
+        updates.push((
+            "meta/dictionaries.json".into(),
+            TreeUpdate::Inline(merged_dict_bytes),
+        ));
+    }
+
+    // 6. O(delta) 3-way merge of touched `edges/**/*.adj` shards.
+    let l_diff = diff_note_data_rel_oids(base, left)?;
+    let r_diff = diff_note_data_rel_oids(base, right)?;
+    for (rel, r_oid) in &r_diff {
+        if !rel.starts_with("edges/") || !rel.ends_with(".adj") {
+            continue;
+        }
+        if !l_diff.contains_key(rel) {
+            // Only right touched this edge shard: adopt right's blob OID directly.
+            updates.push((rel.clone(), TreeUpdate::ExistingOid(r_oid.clone())));
+            continue;
+        }
+        // Both sides touched this edge shard: 3-way merge by (src, dst, kind).
+        let load_edge_map = |commit: &str, stats: &mut IoStats| -> Result<BTreeMap<(u32, u32, String), EdgeRecord>> {
+            let mut m = BTreeMap::new();
+            if let Some(raw) = read_git_blob_opt(commit, rel, stats) {
+                for e in decode_adj_shard(&raw)? {
+                    m.insert((e.src, e.dst, e.kind.clone()), e);
+                }
+            }
+            Ok(m)
+        };
+        let b_edges = load_edge_map(base, &mut stats)?;
+        let l_edges = load_edge_map(left, &mut stats)?;
+        let r_edges = load_edge_map(right, &mut stats)?;
+        let mut keys: BTreeSet<(u32, u32, String)> = BTreeSet::new();
+        keys.extend(b_edges.keys().cloned());
+        keys.extend(l_edges.keys().cloned());
+        keys.extend(r_edges.keys().cloned());
+
+        let mut merged_edges: Vec<EdgeRecord> = Vec::with_capacity(keys.len());
+        for k in keys {
+            let b_e = b_edges.get(&k);
+            let l_e = l_edges.get(&k);
+            let r_e = r_edges.get(&k);
+            match (b_e, l_e, r_e) {
+                (_, Some(l), None) => merged_edges.push(l.clone()),
+                (_, None, Some(r)) => merged_edges.push(r.clone()),
+                (None, Some(l), Some(r)) => {
+                    if l == r {
+                        merged_edges.push(l.clone());
+                    } else {
+                        return Err(format!(
+                            "conflict: edge ({} -> {}, {}) added differently on both sides",
+                            k.0, k.1, k.2
+                        ));
+                    }
+                }
+                (Some(b), Some(l), Some(r)) => {
+                    if l == r || r == b {
+                        merged_edges.push(l.clone());
+                    } else if l == b {
+                        merged_edges.push(r.clone());
+                    } else {
+                        return Err(format!(
+                            "conflict: contradictory edits to edge ({} -> {}, {})",
+                            k.0, k.1, k.2
+                        ));
+                    }
+                }
+                (Some(_), None, None) | (None, None, None) => {}
+            }
+        }
+        updates.push((rel.clone(), TreeUpdate::Inline(encode_adj_shard(&merged_edges))));
+    }
+
+    build_merged_glacier_tree(left, &updates)
+}

@@ -14,7 +14,7 @@ Use the seeded context below as a starting point to verify against repository so
 > Validation is a release gate, not documentation theater.
 
 ## Validation Harness
-`cargo test --locked` exercises datagram boundaries (`tests/datagram.rs`), metadata combinations (`tests/metadata.rs`), historical retrieval (`tests/history.rs`), the capture-to-clone workflow (`tests/journey.rs`), archival and selective search (`tests/archival.rs`), capture latency regression (`tests/capture_latency.rs`), sync and protected-branch PR publication (`tests/sync.rs`, `tests/protected_pr.rs`), template-fork upgrades (`tests/upgrade.rs`), lifecycle/export/redaction (`tests/lifecycle.rs`), offline ingest and blob custody (`tests/ingest.rs`), ranked retrieval/evidence/confinement (`tests/retrieval.rs`), and independent v0.1.0 E2E qualification (`tests/qualification.rs`), plus canonical Möbius identity generator determinism (`tests/mascot.rs`). Data-only changes require `memoria verify-data BASE CANDIDATE` (or `memoria verify BASE CANDIDATE`) and applicable Decapod and merge checks.
+`cargo test --locked` exercises datagram boundaries (`tests/datagram.rs`), metadata combinations (`tests/metadata.rs`), historical retrieval (`tests/history.rs`), the capture-to-clone workflow (`tests/journey.rs`), archival and selective search (`tests/archival.rs`), capture latency regression (`tests/capture_latency.rs`), sync and protected-branch PR publication (`tests/sync.rs`, `tests/protected_pr.rs`), template-fork upgrades (`tests/upgrade.rs`), lifecycle/export/redaction (`tests/lifecycle.rs`), offline ingest and blob custody (`tests/ingest.rs`), ranked retrieval/evidence/confinement (`tests/retrieval.rs`), independent v0.1.0 E2E qualification (`tests/qualification.rs`), Glacier CLI/GC `-delta`/3-way reconciliation/20-process stress qualification (`tests/glacier_cli_qualification.rs` covering `#92`, `#93`, `#124`, `#125`), and canonical Möbius identity generator determinism (`tests/mascot.rs`). Data-only changes require `memoria verify-data BASE CANDIDATE` (or `memoria verify BASE CANDIDATE`) and applicable Decapod and merge checks.
 Key features:
 - **Automated Tests**: Unit and integration test suites.
 - **Linting & Formatting**: Static analysis tools and checkers.
@@ -157,7 +157,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b`
+- Repository signal fingerprint: `cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff`
 - Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (19 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

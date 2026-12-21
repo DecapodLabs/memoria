@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
+    "accepted_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,55 +40,52 @@
     }
   },
   "change": {
-    "id": "change_01MAB0E9NNTG5XVHT11E2530HK",
-    "base_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
+    "id": "change_01MAB5A9T596C4Y6Z52SEYYMTX",
+    "base_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "target_base": "origin/main"
   },
   "claims": {
-    "deps-100-assumptions": {
-      "statement": "All 100 assumptions x 1,200+ decisions, dense hubs (72 deps), 3-hop transitive chains, contradictions, citations, branch divergence, and reversions achieve 1.000 precision, 1.000 recall, 0 FP, 1.000 provenance fidelity, and 0 blocks_inflated.",
-      "falsifier": "Any false positive, false negative, provenance mismatch, or blocks_inflated > 0.",
+    "glacier-20proc-stress-125": {
+      "statement": "20 independent OS processes concurrently capturing/reading on one authorized Glacier repo and 20 isolated clones reconciling via #124 achieve 60/60 acknowledged writes preserved, 0 lost writes, 0 torn reads, 0 duplicate retries, 0 unauthorized disclosures, and 1.000 recall (#125)",
+      "falsifier": "Any lost write, torn read, duplicate retry commit, PII disclosure in check-ci-diff, or recall below 1.000",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test glacier_cli_qualification full_known_answer_dependency_qualification_all_100_assumptions"
+        "tests/glacier_cli_qualification.rs::glacier_issue_125_twenty_process_concurrent_capture_recall_stress"
       ]
     },
-    "glacier-cli-integration": {
-      "statement": "Transparent Glacier CLI integration (migrate-glacier, status, get, lookup, rank, capture with rollover, sync, verify-data, check-ci-diff, scale-deps, scale-history) preserves v2 backward compatibility and 256-byte datagram bounds.",
-      "falsifier": "Any CLI operation failing on Glacier commit, breaking v2 history, or accepting >240B payload.",
+    "glacier-3way-reconcile-124": {
+      "statement": "Diverged 3-way Glacier reconciliation in reconcile_commits/reconcile_glacier_commits preserves disjoint captures, dictionaries, edge provenance, corrections, simultaneous rollovers with immutable .mba bytes, reversed branch symmetry, and fails closed on conflicts, redaction resurrection, or missing/ambiguous ancestry (#92/#93/#124)",
+      "falsifier": "Any silent data drop, mutated base .mba OID, resurrected redaction, asymmetric order result, or accepted conflicting/missing/ambiguous ancestry merge",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test glacier_cli_qualification"
+        "tests/glacier_cli_qualification.rs::glacier_diverged_three_way_reconciliation_two_clones_and_conflicts",
+        "tests/glacier_cli_qualification.rs::glacier_issue_124_reconciliation_full_checklist"
       ]
     },
-    "three-tier-benchmarks": {
-      "statement": "Batched git cat-file --batch cut CLI scale-deps 24.5x (1876ms -> 76.4ms at 1M, 103.4ms at 5M); 5M Git clone takes 1.36s; offline qwen3-coder:30b achieves 1.000 Recall@5, 1.000 grounded accuracy, 1.000 abstention.",
-      "falsifier": "Regression in measured release JSON latency or Recall@5/grounded/abstention < 1.0.",
+    "glacier-gc-delta-92-93": {
+      "statement": "Root .gitattributes marks note-data/archives/**/*.mba and pre-compressed archive blobs binary -delta, eliminating delta compression on .mba blobs and preventing git gc --prune=now packfile bloat (5M .git 182.11 MB -> 171.81 MB, down from 343.66 MB)",
+      "falsifier": "git check-attr delta returns set, git verify-pack -v reports any delta-encoded .mba blob, or post-GC .git exceeds pre-GC size",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/glacier-cli-qualification.json"
+        "docs/benchmarks/glacier-cli-qualification.json",
+        "tests/glacier_cli_qualification.rs::glacier_gitattributes_prevents_gc_delta_bloat_on_mba_archives"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "glacier-cli-final",
-      "summary": "Transparent Glacier CLI integration, batched multi-hop shard reads, Glacier sync/verify-data, 100-assumption dependency qualification, and 3-tier 50K-5M + offline LLM benchmarks",
-      "input_digest": "sha256:8269da9de7593a36591cd2ef587e85276c5cb896a29bbef9979d56fa77d2b35d"
-    },
-    {
-      "id": "glacier-cli-complete",
-      "summary": "Transparent Glacier CLI integration, batched multi-hop shard reads, Glacier sync/verify-data, 100-assumption dependency qualification, spec reviews, and 3-tier 50K-5M + offline LLM benchmarks",
-      "input_digest": "sha256:1a0a020846f43d770ba7e99941ccf31627e586e503a9ab786e0cffea0e325a30"
-    },
-    {
-      "id": "glacier-cli-ready",
-      "summary": "Transparent Glacier CLI integration, batched multi-hop shard reads, Glacier sync/verify-data, 100-assumption dependency qualification, updated 4 canonical specs, and 3-tier 50K-5M + offline LLM benchmarks",
-      "input_digest": "sha256:3bf7064a003bedb102259c7924c0b367bf9192c19b417d8b3322ac6e895da889"
+      "id": "cp-glacier-92-93-124-125",
+      "summary": "Glacier .gitattributes -delta GC fix, O(delta) 3-way Glacier reconciliation (#92/#93/#124), 20-process concurrent capture/recall stress (#125), living specs, and 50K-5M release benchmarks",
+      "input_digest": "sha256:11d2c6ee4b0ef50d50715c2bf82f1625230fffa05c9fe79c3dc3da271fbf81b7",
+      "proof_refs": [
+        "cargo test --locked",
+        "docs/benchmarks/glacier-cli-qualification.json",
+        "tests/glacier_cli_qualification.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAB0E9NNTG5XVHT11E2530HK": {
+    "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -98,14 +95,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
+      "id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issues #92/#93: Complete Glacier CLI integration (transparent v2 compat + migration, capture/status/lookup/rank/dependencies/history), full 100-assumption dependency qualification, and user-facing CLI/Git/crash/concurrency/50M benchmarks",
-      "refined_intent": "Issues #92/#93: Complete Glacier CLI integration (transparent v2 compat + migration, capture/status/lookup/rank/dependencies/history), full 100-assumption dependency qualification, and user-facing CLI/Git/crash/concurrency/50M benchmarks",
+      "raw_intent": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
+      "refined_intent": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -118,7 +115,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Integrate memoria.scale.v1 Glacier storage transparently into ordinary Memoria CLI (status, get, lookup, rank, capture, sync, verify-data, check-ci-diff, migrate-glacier, scale-deps, scale-history), qualify all 100 assumptions + dense hubs + contradictions + branch divergence + reversions + concurrency + crash recovery + 3-tier benchmarks (engine, CLI+Git, offline qwen3-coder:30b).",
+      "intent": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -128,91 +125,172 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented src/glacier_cli.rs transparent CLI integration, batched multi-hop git cat-file --batch, ArchiveLock concurrency, and 3-tier qualification.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
-          "spec_material_hash": "1103fd31852bc396749a16a993769d24966f306069e8409c1cd2e95258a67522"
+          "reason": "Documented #92/#93/#124/#125 Glacier 3-way reconciliation, .gitattributes -delta, overlapping archive lookup, and flock-serialized idempotent capture",
+          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
+          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
+          "spec_material_hash": "274378e5019875cb39602711d05eb1e7532cb990ad68eb2147a1e3bda31c7bad"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Added Glacier scalable CLI commands (migrate-glacier, get, scale-deps, scale-history) and transparent Glacier dispatch contract.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
-          "spec_material_hash": "60489fc64f16ab6ab5b2b74f5584db8b6a0c7313d6999c96f4326ee6a7bf3362"
+          "reason": "Documented Glacier 3-way reconciliation, strict ancestry fail-safe, flock-serialized capture, and idempotent retry contracts (#92/#93/#124/#125)",
+          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
+          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
+          "spec_material_hash": "298360a91204a6c932db5a6d9001df7b8708503385300c0e00340f828528fa58"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated CI fast-path docs for bounded shallow fetch, note-data/meta/dictionaries.json, Glacier sync, ArchiveLock concurrency, and crash recovery.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
-          "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
+          "reason": "Documented .gitattributes -delta GC behavior, diverged Glacier sync, and 20-process concurrent stress qualification (#92/#93/#124/#125)",
+          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
+          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
+          "spec_material_hash": "268a81b4d162a43a1b63ee43fd194d92ed18f046ac1d8bfa706f77d7b0f68443"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented Glacier note-data/ allowlist, 256-byte datagram bound, zero-PII verify_glacier_blobs, and advisory-only scale-deps.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
+          "reason": "Security boundaries unchanged; redaction non-resurrection, zero-PII CI output, and offline operation preserved across Glacier 3-way reconciliation and 20-process stress",
+          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
+          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
           "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Glacier CLI integration, 100-assumption dependency qualification, and 3-tier 50K-5M benchmarks",
+      "title": "Advance #92/#93 Glacier 3-way reconciliation, .gitattributes -delta, and Git GC/50M qualification",
       "todo_ids": [
-        "bugs_01mab0dmyzq3dsqj"
+        "cicd_01mab59e2w3jdde3"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797815206Z"
+      "updated_at": "1797820577Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:488a5aa45df2ae04b59a99c8f64bb2e39a45c8810fe3a07dd0e790205a4400f2",
-      "checks": [],
+      "artifact_hash": "sha256:04b981734bdc34d3584ce985f4655b3b8d17a712065a94ae8e116caea4009dc5",
+      "checks": [
+        {
+          "name": "cargo-test-locked",
+          "status": "passed"
+        },
+        {
+          "name": "glacier-cli-qualification-7-tests",
+          "status": "passed"
+        },
+        {
+          "name": "release-bench-50k-to-5m",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAB5A9YBEY97CXBCG41TPWD7",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAB5A9YBEY97CXBCG41TPWD7": {
+            "evidence_only": true,
+            "id": "branch_01MAB5A9YBEY97CXBCG41TPWD7",
+            "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "command": "cargo test --locked",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/glacier_cli.rs",
+                  "src/scale_store.rs",
+                  "src/sync.rs",
+                  "tests/glacier_cli_qualification.rs",
+                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+                  ".gitattributes",
+                  "src/scale_store.rs",
+                  "src/glacier_cli.rs",
+                  "src/sync.rs",
+                  "tests/glacier_cli_qualification.rs",
+                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+                  "docs/benchmarks/glacier-cli-qualification.json",
+                  "All 19 integration suites + unit tests passed in cargo test --locked (0 failed); 5M post-GC .git 171.81 MB (-5.7%, down from 343.66 MB); #124 full checklist passed; #125 20-process stress passed (60/60 writes, 0 lost/torn/dup/disclosure, recall 1.000)"
+                ],
+                "proof_refs": [
+                  "cargo-test-locked",
+                  "glacier-cli-qualification-7-tests",
+                  "release-bench-50k-to-5m"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": [
+                  "Full 50M-record end-to-end Git/GC/partial-clone qualification remains open for a dedicated unbounded scale run beyond the 5M CLI+Git tier and 50M ScaleStore engine tier"
+                ]
+              }
+            ]
+          }
+        }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "MEMORIA_CLI_BENCH_SCALES=50000,500000,1000000,5000000 cargo test --release --locked --test glacier_cli_qualification benchmark_glacier_cli_git_and_local_model -- --ignored --nocapture",
+        "cargo test --locked"
+      ],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
-      "modified_files": [],
+      "evidence": [
+        "All 19 integration suites + unit tests passed in cargo test --locked (0 failed); 5M post-GC .git 171.81 MB (-5.7%, down from 343.66 MB); #124 full checklist passed; #125 20-process stress passed (60/60 writes, 0 lost/torn/dup/disclosure, recall 1.000)"
+      ],
+      "inspected_files": [
+        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+        "src/glacier_cli.rs",
+        "src/scale_store.rs",
+        "src/sync.rs",
+        "tests/glacier_cli_qualification.rs"
+      ],
+      "intent_id": "intent:change_01MAB5A9T596C4Y6Z52SEYYMTX",
+      "modified_files": [
+        ".gitattributes",
+        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+        "docs/benchmarks/glacier-cli-qualification.json",
+        "src/glacier_cli.rs",
+        "src/scale_store.rs",
+        "src/sync.rs",
+        "tests/glacier_cli_qualification.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAB0E9SE6WKW30EBAWSFN19W",
+      "run_id": "branch_01MAB5A9YBEY97CXBCG41TPWD7",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mab0dmyzq3dsqj",
+      "task_id": "cicd_01mab59e2w3jdde3",
       "tool_calls": [],
-      "unresolved_assumptions": []
+      "unresolved_assumptions": [
+        "Full 50M-record end-to-end Git/GC/partial-clone qualification remains open for a dedicated unbounded scale run beyond the 5M CLI+Git tier and 50M ScaleStore engine tier"
+      ]
     }
   }
 }
