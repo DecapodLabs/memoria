@@ -92,6 +92,11 @@
       "id": "reconcile-pr150-v0-197-0",
       "summary": "Reconcile 959 (#100-#103) onto origin/main including PR #150 and refresh deterministic decapod v0.197.0 projections",
       "input_digest": "sha256:6140a48f514903286dfac233c7544c092b1b1cb1fbadfe2ca4f690ea2024d2d8"
+    },
+    {
+      "id": "fix-ops-initializers",
+      "summary": "Update src/ops.rs Edge/Capture initializers for #100-#103 compatibility with main and refresh deterministic v0.197.0 specs",
+      "input_digest": "sha256:5ee8f3cf086e2c39b3c732d90ae42df013cd3493b62151cb553d1f82153195bd"
     }
   ],
   "intents": {
@@ -135,33 +140,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #100-#103 lineage, edges, and dependency review modules under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
-          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "reason": "Updated ops.rs Edge/Capture initializers and refreshed deterministic v0.197.0 projections.",
+          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
+          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
           "spec_material_hash": "4b0e7e362a9bd84237c32a18b8f2df93dc832b28ec406b5880f651e9e684bc03"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #100-#103 CLI contracts (lineage, edges, review-dependencies, evidence-v2) under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
-          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "reason": "Rebound #100-#103 CLI contract review under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
+          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
           "spec_material_hash": "fe380b906a287c595825eda22d0c5e909df882002af41cf29d112c75090e2946"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational and security boundaries unchanged relative to origin/main; #100-#103 review surfaces remain read-only and advisory.",
-          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
-          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "reason": "Operational and security contracts unchanged relative to origin/main.",
+          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
+          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Operational and security boundaries unchanged relative to origin/main; #100-#103 review surfaces remain read-only and advisory.",
-          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
-          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "reason": "Operational and security contracts unchanged relative to origin/main.",
+          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
+          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -173,7 +178,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797834813Z"
+      "updated_at": "1797834880Z"
     },
     "trajectory": {
       "active_boundaries": [
