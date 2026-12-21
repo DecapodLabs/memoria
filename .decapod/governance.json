@@ -97,6 +97,11 @@
       "id": "fix-spec-dispositions",
       "summary": "Match spec review dispositions to actual authored spec diff vs origin/main",
       "input_digest": "sha256:e51e90590f4ebb04079131c236557fafd4c86b02bcce9f0c691f3a0f6674cad7"
+    },
+    {
+      "id": "reconcile-8d8292d",
+      "summary": "Reconcile origin/main 8d8292d (README.md) and refresh deterministic v0.197.0 specs",
+      "input_digest": "sha256:5fc2210a3615de744b22ebf3a2574426902699142fa8ae0e79af0e2c040de844"
     }
   ],
   "intents": {
@@ -140,33 +145,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented Glacier 3-way reconciliation (#124), .gitattributes -delta (#92/#93), and 20-process stress (#125).",
-          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
+          "reason": "Reconciled with origin/main (8d8292d) and verified macOS/Linux byte-identical repo_signal_fingerprint under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "c4ece7c9e9ef498ae314a105edef6cdfe44ca627d65011ce095c02902108ab36",
+          "reviewed_diff_fingerprint": "396f7591d1b28d32b6532be7a399b60f6fbba00a9faeb27c41b5964be65276ea",
           "spec_material_hash": "d35b7d44bcdb61b7ac1b0355f6962046e6fd358c4f73b4b428d4d1f3ad56fca9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "CLI interface, operational fast-path, and security boundaries unchanged relative to origin/main; Glacier 3-way reconciliation and .gitattributes preserve existing contracts.",
-          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
+          "reason": "Reconciled with origin/main (8d8292d); interface, operations, and security contracts unchanged.",
+          "reviewed_code_fingerprint": "c4ece7c9e9ef498ae314a105edef6cdfe44ca627d65011ce095c02902108ab36",
+          "reviewed_diff_fingerprint": "396f7591d1b28d32b6532be7a399b60f6fbba00a9faeb27c41b5964be65276ea",
           "spec_material_hash": "678bfdad277f9d48b9ea216fd8e0f6dda1620339b90efdab691e225fef461921"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "CLI interface, operational fast-path, and security boundaries unchanged relative to origin/main; Glacier 3-way reconciliation and .gitattributes preserve existing contracts.",
-          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
+          "reason": "Reconciled with origin/main (8d8292d); interface, operations, and security contracts unchanged.",
+          "reviewed_code_fingerprint": "c4ece7c9e9ef498ae314a105edef6cdfe44ca627d65011ce095c02902108ab36",
+          "reviewed_diff_fingerprint": "396f7591d1b28d32b6532be7a399b60f6fbba00a9faeb27c41b5964be65276ea",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "CLI interface, operational fast-path, and security boundaries unchanged relative to origin/main; Glacier 3-way reconciliation and .gitattributes preserve existing contracts.",
-          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
+          "reason": "Reconciled with origin/main (8d8292d); interface, operations, and security contracts unchanged.",
+          "reviewed_code_fingerprint": "c4ece7c9e9ef498ae314a105edef6cdfe44ca627d65011ce095c02902108ab36",
+          "reviewed_diff_fingerprint": "396f7591d1b28d32b6532be7a399b60f6fbba00a9faeb27c41b5964be65276ea",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -178,7 +183,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797832480Z"
+      "updated_at": "1797833774Z"
     },
     "trajectory": {
       "active_boundaries": [
