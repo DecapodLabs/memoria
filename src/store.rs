@@ -1,12 +1,13 @@
 //! CLI-layer store wrapper delegating local storage operations to `memoria-core::store`
-//! while optionally wiring CLI `config.toml` / `sync_repo` hooks.
+//! while optionally wiring CLI `config.toml` / `sync_repo` and Glacier CLI hooks.
 
 pub use memoria_core::store::*;
 
 use serde_json::Value;
 
-/// CLI `capture` entrypoint: executes pure local capture in `memoria-core`, then
-/// optionally runs `sync_repo` when `auto_merge` is explicitly requested or configured.
+/// CLI `capture` entrypoint: dispatches Glacier repos to `glacier_cli`, otherwise executes
+/// pure local capture in `memoria-core`, then optionally runs `sync_repo` when `auto_merge`
+/// is explicitly requested or configured.
 pub fn capture(request: Capture) -> std::result::Result<Value, String> {
     let sync_overrides = crate::config::ConfigOverrides {
         auto_fetch: request.auto_fetch,
@@ -32,7 +33,16 @@ pub fn capture(request: Capture) -> std::result::Result<Value, String> {
             }
         }
     };
-    let mut result = memoria_core::store::capture_local(request)?;
+    let mut result = if let Ok(base) = memoria_core::store::revision("HEAD") {
+        if request.base == base && crate::glacier_cli::is_glacier_commit(&base) {
+            let branch = format!("refs/heads/memoria/{}", request.branch);
+            crate::glacier_cli::glacier_capture(&base, &branch, request)?
+        } else {
+            memoria_core::store::capture_local(request)?
+        }
+    } else {
+        memoria_core::store::capture_local(request)?
+    };
     if sync_requested {
         let sync = crate::sync::sync_repo(&sync_overrides)?;
         result["sync"] = sync;
@@ -40,12 +50,35 @@ pub fn capture(request: Capture) -> std::result::Result<Value, String> {
     Ok(result)
 }
 
+pub fn status(rev: &str) -> std::result::Result<Value, String> {
+    let commit = memoria_core::store::revision(rev)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_status(&commit);
+    }
+    memoria_core::store::status(rev)
+}
+
+pub fn lookup(rev: &str, label: &str, hops: u8) -> std::result::Result<Value, String> {
+    let commit = memoria_core::store::revision(rev)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_lookup(&commit, label, hops);
+    }
+    memoria_core::store::lookup(rev, label, hops)
+}
+
 /// CLI `discover` entrypoint with CLI command inventory and `config::PRECEDENCE`.
 pub fn discover() -> Value {
     let mut base = memoria_core::store::discover();
     base["config_precedence"] = serde_json::json!(crate::config::PRECEDENCE);
     if let Some(cmds) = base["commands"].as_array_mut() {
-        for extra in ["bitemporal-recall", "core-info"] {
+        for extra in [
+            "get REV ID",
+            "migrate-glacier BASE BRANCH",
+            "scale-deps REV ID [HOPS] [MAX_RESULTS]",
+            "scale-history ID REV1 [REV2...]",
+            "bitemporal-recall",
+            "core-info",
+        ] {
             if !cmds.iter().any(|v| v.as_str() == Some(extra)) {
                 cmds.push(serde_json::json!(extra));
             }

@@ -8,6 +8,7 @@ pub mod bitemporal;
 pub mod codec;
 pub mod edges;
 pub mod engine;
+pub mod glacier_cli;
 pub mod lifecycle;
 pub mod lineage;
 pub mod retrieval;

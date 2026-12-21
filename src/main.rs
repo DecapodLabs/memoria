@@ -144,6 +144,39 @@ fn run() -> Result<Value, String> {
         }
         [op] if op == "discover" => Ok(discover()),
         [op, rev] if op == "status" => status(rev),
+        [op, rev, id] if op == "get" => {
+            memoria::glacier_cli::glacier_get_by_id(rev, id.parse().map_err(|_| "invalid id")?)
+        }
+        [op, base, branch] if op == "migrate-glacier" => {
+            memoria::glacier_cli::migrate_v2_to_glacier(base, branch)
+        }
+        [op, rev, id] if op == "scale-deps" => memoria::glacier_cli::glacier_reverse_deps(
+            rev,
+            id.parse().map_err(|_| "invalid note_id")?,
+            3,
+            100,
+        ),
+        [op, rev, id, hops] if op == "scale-deps" => memoria::glacier_cli::glacier_reverse_deps(
+            rev,
+            id.parse().map_err(|_| "invalid note_id")?,
+            hops.parse().map_err(|_| "invalid hops")?,
+            100,
+        ),
+        [op, rev, id, hops, max_res] if op == "scale-deps" => {
+            memoria::glacier_cli::glacier_reverse_deps(
+                rev,
+                id.parse().map_err(|_| "invalid note_id")?,
+                hops.parse().map_err(|_| "invalid hops")?,
+                max_res.parse().map_err(|_| "invalid max_results")?,
+            )
+        }
+        [op, id, revs @ ..] if op == "scale-history" && !revs.is_empty() => {
+            let rev_refs: Vec<&str> = revs.iter().map(String::as_str).collect();
+            memoria::glacier_cli::glacier_trace_history(
+                id.parse().map_err(|_| "invalid note_id")?,
+                &rev_refs,
+            )
+        }
         [op] if op == "capture" => capture(input()?),
         [op] if op == "query" => {
             let q: Query = input()?;

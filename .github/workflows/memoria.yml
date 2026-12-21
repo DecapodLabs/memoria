@@ -56,7 +56,7 @@ jobs:
             mode=$(printf '%s\n' "$meta" | awk '{print $2}')
             status=$(printf '%s\n' "$meta" | awk '{print $5}')
             case "$path" in
-              note-data/graph|note-data/active/segment.bin|note-data/routing/id_directory.bin) ;;
+              note-data/graph|note-data/active/segment.bin|note-data/routing/id_directory.bin|note-data/meta/dictionaries.json) ;;
               note-data/*)
                 rest="${path#note-data/}"
                 if ! printf '%s' "$rest" | grep -Eq '^([0-9]+|archives/[0-9a-f]{2}/[0-9]{8}\.(mba|led)|routing/terms/[0-9a-f]{2}\.rtg|edges/[0-9a-f]{2}/[0-9a-f]{3}\.adj)$'; then

@@ -67,6 +67,11 @@
       "id": "ckpt-memoria-960",
       "summary": "Extracted standalone memoria-core (#109), implemented bitemporal recall (#110) on top of #100-#103, verified 100% workspace tests, preserved untouched .decapod/config.toml (#54)",
       "input_digest": "sha256:85f8e640b633dc23198f8b09c07c30252b40d873aafbcfb0b2d60622d6eec3fa"
+    },
+    {
+      "id": "ckpt-memoria-960-merged",
+      "summary": "Merged origin/main (#111 Glacier CLI) into memoria-core (#109) + bitemporal recall (#110) branch; 100% workspace tests pass; .decapod/config.toml matches origin/main byte-for-byte",
+      "input_digest": "sha256:7dfabdb0287316a9b8864726e3446d7d37ad6ca442ef4817bca3f79b0cf502d4"
     }
   ],
   "intents": {
@@ -94,18 +99,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
       "todo_ids": [
         "code_01mab16yd3m0zqcz"
       ],
-      "updated_at": "1797814212Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797815623Z"
     },
     "trajectory": {
       "active_boundaries": [
