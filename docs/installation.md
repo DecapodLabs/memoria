@@ -12,13 +12,23 @@ Memoria compiles to a single standalone Rust binary with zero external database 
 | **Private GitHub Template** | **Available & Verified** | One-click [private template](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me) or `memoria setup --provision-private --name memoria` (verified live end-to-end with independent fresh-clone offline recall). |
 | **Local-Only Store (`memoria init`)** | **Available & Verified** | `memoria init <path>` initializes or validates a local Git store without clobbering existing files. Zero GitHub account required. |
 | **Standalone binary (build from source)** | **Available & Verified** | `cargo build --release --locked` produces `target/release/memoria` with zero runtime dependency on Cargo or Decapod. |
-| **Prebuilt GitHub Release Tarballs** | **Automated via `release.yml`** | Tag-triggered multi-platform builds for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` with per-archive `.sha256` and `SHA256SUMS.txt`. |
+| **Prebuilt GitHub Release Tarballs** | **Available & Verified** | Published at [GitHub Releases `v0.1.0`](https://github.com/DecapodLabs/memoria/releases/tag/v0.1.0) for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknown-linux-gnu`, and `x86_64-unknown-linux-gnu` with per-archive `.sha256` and `SHA256SUMS.txt`. Verified `shasum -a 256 -c` + clean-host execution. |
+| **Homebrew (`brew install decapodlabs/tap/memoria`)** | **Available & Verified** | Published to [`DecapodLabs/homebrew-tap`](https://github.com/DecapodLabs/homebrew-tap) (`v0.1.0`); verified via `brew install decapodlabs/tap/memoria` and `brew test decapodlabs/tap/memoria`. |
 | **Nix Flake (`flake.nix`)** | **In-Repo (Ready for Nix hosts)** | Reproducible `flake.nix` (`pname = "memoria-ai"`) included at repository root (`nix build` / `nix run`). |
-| **Homebrew Formula (`packaging/homebrew/memoria.rb`)** | **Planned (In-Repo, Pending Tap Release)** | Ready-to-publish formula included in `packaging/homebrew/memoria.rb`; not yet published to `decapodlabs/homebrew-tap`. |
+| **Native Windows MSI / Linux `.deb` & `.rpm`** | **Planned** | Not yet packaged; use Cargo (`cargo install memoria-ai --locked`) or Linux/macOS release archives today. |
 
 ---
 
-## Install From Crates.io (Recommended)
+## Install From Homebrew or Crates.io (Recommended)
+
+**Homebrew (macOS / Linux):**
+
+```bash
+brew install decapodlabs/tap/memoria
+memoria --version
+```
+
+**Crates.io (any platform with Cargo):**
 
 ```bash
 cargo install memoria-ai --locked
