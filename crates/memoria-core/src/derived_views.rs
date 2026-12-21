@@ -22,6 +22,7 @@
 use crate::{
     bitemporal::{ApplicabilityScope, ScopeKind},
     codec::sha256_hex,
+    librarian::{intersect_source_permissions, LibrarianAction, LibrarianGrant, SourceAccessBoundary},
     local_conversations::load_local_index,
 };
 use serde::{Deserialize, Serialize};
@@ -101,7 +102,7 @@ fn default_sens() -> u8 {
     1
 }
 
-/// Persistent offline store for derived recurring-question claims + cached summaries (#119).
+/// Persistent offline store for derived recurring-question claims + cached summaries (#119, #158).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DerivedViewStore {
@@ -112,6 +113,126 @@ pub struct DerivedViewStore {
     pub withdrawn_sources: Set<String>,
     /// Cached summary answers invalidated automatically when `evidence_epoch` changes or on revocation.
     pub cached_answers: Map<String, DerivedQuestionAnswer>,
+    /// Current observed corpus revision for coverage tracking (#158).
+    #[serde(default)]
+    pub corpus_revision: String,
+    /// Origin provenance/lineage records keyed by `origin_id` for copy/cycle/reimport accounting (#158, #135).
+    #[serde(default)]
+    pub origin_lineage: Map<String, OriginLineageRecord>,
+    /// Per-source access boundaries keyed by `origin_id` or `source_id` or `root::<root_id>` (#139).
+    #[serde(default)]
+    pub source_access: Map<String, SourceAccessBoundary>,
+    /// Pinned recurring-question subscriptions tracking coverage beyond original citations (#158).
+    #[serde(default)]
+    pub pinned_questions: Map<String, PinnedQuestion>,
+}
+
+/// Provenance/lineage metadata for a single origin used to collapse copies, reimports,
+/// and cyclic summaries and to flag unknown lineage (#158, #135).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OriginLineageRecord {
+    pub origin_id: String,
+    /// Upstream origins from which this origin was copied, reimported, or summarized.
+    #[serde(default)]
+    pub derived_from_origins: Vec<String>,
+    /// True if this origin is a model/agent-generated summary or earlier PRISM output.
+    #[serde(default)]
+    pub is_generated_summary: bool,
+    /// False if provenance is unknown or ambiguous (cannot prove independence!).
+    #[serde(default = "default_true")]
+    pub lineage_known: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Result of canonical origin accounting across a set of evidence spans (#158, #135).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OriginAccountingReport {
+    /// Truly independent primary root origins (copies, reimports, and summaries collapsed).
+    pub independent_origins: Set<String>,
+    pub independent_support_count: usize,
+    /// Origins whose independence cannot be proven (unknown lineage or pure summary cycle).
+    pub uncertain_independence_origins: Set<String>,
+    /// Number of spans transitively invalidated because a primary ancestor was withdrawn.
+    pub withdrawn_transitive_count: usize,
+    pub raw_span_count: usize,
+}
+
+/// Time semantics distinguishing a live current answer from a pinned historical as-of answer (#158).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum TimeSemantics {
+    Current,
+    AsOf {
+        valid_at: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        known_at: Option<i64>,
+    },
+}
+
+/// Freshness state of a pinned recurring answer (#158).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnswerFreshness {
+    #[default]
+    Fresh,
+    Stale,
+    Incomplete,
+}
+
+/// Pinned recurring-question subscription tracking coverage beyond original citations (#158).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PinnedQuestion {
+    pub pin_id: String,
+    pub question_key: String,
+    #[serde(default)]
+    pub scope: ApplicabilityScope,
+    pub time_semantics: TimeSemantics,
+    pub permitted_corpus_revision: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grant_scope_digest: Option<String>,
+    #[serde(default)]
+    pub pinned_source_spans: Vec<ClaimSourceSpan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_answer: Option<DerivedQuestionAnswer>,
+    #[serde(default)]
+    pub freshness: AnswerFreshness,
+    #[serde(default)]
+    pub stale_reasons: Vec<String>,
+    pub generation: u64,
+    #[serde(default)]
+    pub agent_interpretation_gaps: Vec<String>,
+}
+
+/// Structured delta describing what changed since the previous pinned evaluation and why (#158).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnswerChangeDelta {
+    pub added_corroboration: Vec<String>,
+    pub new_conflicts: Vec<String>,
+    pub uncited_reversals: Vec<String>,
+    pub withdrawn_evidence: Vec<String>,
+    pub uncertain_independence: Vec<String>,
+    pub coverage_changed_outside_citations: bool,
+    pub summary_reasons: Vec<String>,
+}
+
+/// Bounded offline result of refreshing a pinned recurring question (#158).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PinnedRefreshResult {
+    pub pin_id: String,
+    pub freshness: AnswerFreshness,
+    pub time_semantics: TimeSemantics,
+    pub corpus_revision: String,
+    pub generation: u64,
+    pub answer: DerivedQuestionAnswer,
+    pub delta: AnswerChangeDelta,
+    pub agent_interpretation_gaps: Vec<String>,
+    pub authority_to_act: bool,
+    pub authority_to_publish: bool,
 }
 
 /// A single decision timeline event ("when did I change my mind?").
@@ -226,6 +347,10 @@ pub fn load_derived_view_store(view_path: &Path) -> Result<DerivedViewStore> {
             claims: Map::new(),
             withdrawn_sources: Set::new(),
             cached_answers: Map::new(),
+            corpus_revision: "rev-0".to_string(),
+            origin_lineage: Map::new(),
+            source_access: Map::new(),
+            pinned_questions: Map::new(),
         });
     }
     let bytes = fs::read(view_path).map_err(|e| format!("read derived view failed: {e}"))?;
@@ -330,8 +455,17 @@ pub fn evaluate_question(
     let mut digest_input = String::new();
 
     for (claim, spans) in &eligible_claims {
-        let unique_origins: Set<&str> = spans.iter().map(|s| s.origin_id.as_str()).collect();
-        let independent_support_count = unique_origins.len();
+        let acct = resolve_independent_origins(
+            spans,
+            &store.origin_lineage,
+            &store.withdrawn_sources,
+            index_withdrawn,
+        );
+        // If all spans were transitively invalidated by a withdrawn primary origin, skip this claim!
+        if acct.independent_support_count == 0 && acct.uncertain_independence_origins.is_empty() {
+            continue;
+        }
+        let independent_support_count = acct.independent_support_count;
         let raw_mention_count = spans.len();
         let latest_ts = spans.iter().map(|s| s.timestamp).max().unwrap_or(0);
         if latest_ts > latest_evidence_ts {
@@ -599,4 +733,624 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
             }))
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// #158 + #139: Canonical Origin Accounting, Pinned Coverage, CAS Refresh, Grant Gating
+// ---------------------------------------------------------------------------
+
+fn origin_is_withdrawn(
+    origin: &str,
+    store_withdrawn: &Set<String>,
+    index_withdrawn: &Set<String>,
+) -> bool {
+    store_withdrawn.contains(origin)
+        || index_withdrawn.contains(origin)
+        || store_withdrawn.contains(&format!("thread::{origin}"))
+        || index_withdrawn.contains(&format!("thread::{origin}"))
+}
+
+/// Resolve transitive canonical primary origins for a slice of evidence spans (#158, #135).
+///
+/// Guarantees:
+/// - 20 copies, reimports, or generated summaries of one observation collapse to 1 independent origin.
+/// - Cyclic summaries (`A -> B -> A`) NEVER inflate support; without an external primary root they
+///   are marked uncertain independence.
+/// - Unknown/ambiguous lineage (`lineage_known == false`, empty, or `"unknown"`) NEVER proves
+///   independence and is recorded in `uncertain_independence_origins`.
+/// - Withdrawing a primary observation transitively invalidates all copies and generated summaries
+///   derived from it (copies CANNOT restore withdrawn support!).
+pub fn resolve_independent_origins(
+    spans: &[ClaimSourceSpan],
+    lineage_map: &Map<String, OriginLineageRecord>,
+    store_withdrawn: &Set<String>,
+    index_withdrawn: &Set<String>,
+) -> OriginAccountingReport {
+    let mut report = OriginAccountingReport {
+        raw_span_count: spans.len(),
+        ..Default::default()
+    };
+
+    for span in spans {
+        if is_span_withdrawn(span, store_withdrawn, index_withdrawn) {
+            report.withdrawn_transitive_count += 1;
+            continue;
+        }
+        let oid = span.origin_id.trim();
+        if oid.is_empty() || oid.eq_ignore_ascii_case("unknown") || oid.starts_with("unknown:") {
+            report
+                .uncertain_independence_origins
+                .insert(if oid.is_empty() {
+                    "unknown".to_string()
+                } else {
+                    oid.to_string()
+                });
+            continue;
+        }
+
+        // BFS/DFS through `derived_from_origins` with cycle detection.
+        let mut stack = vec![oid.to_string()];
+        let mut visited = Set::new();
+        let mut roots = Set::new();
+        let mut saw_withdrawn = false;
+        let mut saw_unknown = false;
+        let mut saw_cycle_only = false;
+
+        while let Some(cur) = stack.pop() {
+            if origin_is_withdrawn(&cur, store_withdrawn, index_withdrawn) {
+                saw_withdrawn = true;
+                break;
+            }
+            if !visited.insert(cur.clone()) {
+                saw_cycle_only = true;
+                continue;
+            }
+            if cur.trim().is_empty()
+                || cur.eq_ignore_ascii_case("unknown")
+                || cur.starts_with("unknown:")
+            {
+                saw_unknown = true;
+                continue;
+            }
+            if let Some(rec) = lineage_map.get(&cur) {
+                if !rec.lineage_known {
+                    saw_unknown = true;
+                    continue;
+                }
+                if rec.derived_from_origins.is_empty() {
+                    if rec.is_generated_summary {
+                        // A generated summary with no known primary origin cannot prove independence.
+                        saw_unknown = true;
+                    } else {
+                        roots.insert(cur);
+                    }
+                } else {
+                    for parent in &rec.derived_from_origins {
+                        if origin_is_withdrawn(parent, store_withdrawn, index_withdrawn) {
+                            saw_withdrawn = true;
+                            break;
+                        }
+                        if visited.contains(parent) {
+                            saw_cycle_only = true;
+                        } else {
+                            stack.push(parent.clone());
+                        }
+                    }
+                    if saw_withdrawn {
+                        break;
+                    }
+                }
+            } else {
+                // Leaf primary origin with known identity.
+                roots.insert(cur);
+            }
+        }
+
+        if saw_withdrawn {
+            report.withdrawn_transitive_count += 1;
+        } else if !roots.is_empty() {
+            for r in roots {
+                report.independent_origins.insert(r);
+            }
+        } else if saw_unknown || saw_cycle_only {
+            report
+                .uncertain_independence_origins
+                .insert(oid.to_string());
+        }
+    }
+
+    report.independent_support_count = report.independent_origins.len();
+    report
+}
+
+fn span_access_boundary(
+    span: &ClaimSourceSpan,
+    claim: &DerivedClaim,
+    store: &DerivedViewStore,
+) -> SourceAccessBoundary {
+    if let Some(b) = store.source_access.get(&span.origin_id) {
+        return b.clone();
+    }
+    if let Some(b) = store.source_access.get(&span.source_id) {
+        return b.clone();
+    }
+    if let Some(ref rid) = span.root_id {
+        if let Some(b) = store.source_access.get(&format!("root::{rid}")) {
+            return b.clone();
+        }
+    }
+    SourceAccessBoundary {
+        store_id: None,
+        root_id: span.root_id.clone(),
+        project: match claim.scope.kind {
+            ScopeKind::Repository => claim.scope.target.clone(),
+            _ => None,
+        },
+        is_personal: false,
+        sensitivity: claim.sensitivity,
+        allowed_audiences: Vec::new(),
+    }
+}
+
+/// Evaluate a recurring question strictly under a `#139` `LibrarianGrant` BEFORE ranking,
+/// explanation generation, or delivery. Enforces the intersection of permissions across all
+/// supporting sources and emits zero hidden-source counts or hints (canary non-interference).
+pub fn evaluate_question_authorized(
+    store: &DerivedViewStore,
+    index_withdrawn: &Set<String>,
+    question_key: &str,
+    as_of: i64,
+    project: Option<&str>,
+    domain: Option<&str>,
+    grant: &LibrarianGrant,
+    required_action: LibrarianAction,
+    now: i64,
+    stale_after_secs: Option<i64>,
+) -> DerivedQuestionAnswer {
+    // Filter a shallow clone of store to ONLY claims/spans permitted by `grant` at `now`.
+    // Zero-leakage: denied claims are completely absent before evaluation so rankings,
+    // counts, explanations, conflicts, and digests are identical to a store without them!
+    let mut filtered = DerivedViewStore {
+        schema_version: store.schema_version.clone(),
+        evidence_epoch: store.evidence_epoch,
+        claims: Map::new(),
+        withdrawn_sources: store.withdrawn_sources.clone(),
+        cached_answers: Map::new(),
+        corpus_revision: store.corpus_revision.clone(),
+        origin_lineage: store.origin_lineage.clone(),
+        source_access: store.source_access.clone(),
+        pinned_questions: Map::new(),
+    };
+
+    if now < grant.expires_at && grant.allowed_actions.contains(&required_action) {
+        for (cid, claim) in &store.claims {
+            if claim.question_key != question_key {
+                continue;
+            }
+            let permitted_spans: Vec<ClaimSourceSpan> = claim
+                .evidence
+                .iter()
+                .filter(|s| {
+                    let boundary = span_access_boundary(s, claim, store);
+                    grant.permits_source(&boundary, now, required_action)
+                })
+                .cloned()
+                .collect();
+            if permitted_spans.is_empty() {
+                continue;
+            }
+            // Enforce intersection of permissions across all supporting spans of this claim (#139).
+            let boundaries: Vec<SourceAccessBoundary> = permitted_spans
+                .iter()
+                .map(|s| span_access_boundary(s, claim, store))
+                .collect();
+            let intersected = intersect_source_permissions(&boundaries);
+            if !grant.permits_source(&intersected, now, required_action) {
+                continue;
+            }
+            let mut c = claim.clone();
+            c.evidence = permitted_spans;
+            filtered.claims.insert(cid.clone(), c);
+        }
+    }
+
+    evaluate_question(
+        &filtered,
+        index_withdrawn,
+        question_key,
+        as_of,
+        project,
+        domain,
+        grant.max_sensitivity,
+        stale_after_secs,
+    )
+}
+
+/// Pin a recurring question with scope, time semantics (`Current` vs `AsOf`),
+/// permitted corpus revision, and initial source spans (#158).
+#[allow(clippy::too_many_arguments)]
+pub fn pin_recurring_question(
+    store: &mut DerivedViewStore,
+    index_withdrawn: &Set<String>,
+    pin_id: &str,
+    question_key: &str,
+    scope: ApplicabilityScope,
+    time_semantics: TimeSemantics,
+    grant: Option<&LibrarianGrant>,
+    now: i64,
+    stale_after_secs: Option<i64>,
+) -> PinnedQuestion {
+    let eval_as_of = match &time_semantics {
+        TimeSemantics::Current => now,
+        TimeSemantics::AsOf { valid_at, .. } => *valid_at,
+    };
+    let proj = match scope.kind {
+        ScopeKind::Repository => scope.target.as_deref(),
+        _ => None,
+    };
+    let dom = match scope.kind {
+        ScopeKind::Domain => scope.target.as_deref(),
+        _ => None,
+    };
+    let answer = match grant {
+        Some(g) => evaluate_question_authorized(
+            store,
+            index_withdrawn,
+            question_key,
+            eval_as_of,
+            proj,
+            dom,
+            g,
+            LibrarianAction::Disclose,
+            now,
+            stale_after_secs,
+        ),
+        None => evaluate_question(
+            store,
+            index_withdrawn,
+            question_key,
+            eval_as_of,
+            proj,
+            dom,
+            1,
+            stale_after_secs,
+        ),
+    };
+
+    let mut pinned_spans = Vec::new();
+    if let Some(ref dec) = answer.current_decision {
+        pinned_spans.extend(dec.evidence.clone());
+    }
+    for ex in &answer.scoped_exceptions {
+        pinned_spans.extend(ex.evidence.clone());
+    }
+
+    let pin = PinnedQuestion {
+        pin_id: pin_id.to_string(),
+        question_key: question_key.to_string(),
+        scope,
+        time_semantics,
+        permitted_corpus_revision: store.corpus_revision.clone(),
+        grant_scope_digest: grant.map(LibrarianGrant::scope_digest),
+        pinned_source_spans: pinned_spans,
+        last_answer: Some(answer),
+        freshness: AnswerFreshness::Fresh,
+        stale_reasons: Vec::new(),
+        generation: store.evidence_epoch,
+        agent_interpretation_gaps: Vec::new(),
+    };
+    store.pinned_questions.insert(pin_id.to_string(), pin.clone());
+    pin
+}
+
+/// Notify pinned questions that the underlying corpus changed (additions, edits, deletions,
+/// branch divergence, reverted files, or grant changes) — including evidence OUTSIDE the
+/// original citations (#158). Uses conservative invalidation when affected keys are unknown.
+pub fn record_corpus_change(
+    store: &mut DerivedViewStore,
+    new_corpus_revision: &str,
+    affected_question_keys: Option<&[String]>,
+    change_reason: &str,
+    grant_changed: bool,
+) -> Vec<String> {
+    store.corpus_revision = new_corpus_revision.to_string();
+    store.evidence_epoch += 1;
+    store.cached_answers.clear();
+
+    let mut invalidated = Vec::new();
+    for (pin_id, pin) in store.pinned_questions.iter_mut() {
+        let key_affected = match affected_question_keys {
+            None => true, // Conservative invalidation when impact is unknown (#158).
+            Some(keys) => keys.iter().any(|k| k == &pin.question_key),
+        };
+        if !key_affected && !grant_changed {
+            continue;
+        }
+        // Distinguish `Current` answers from pinned historical `AsOf` answers (#158):
+        // An `AsOf` pin is ONLY invalidated by grant changes or historical/late-evidence changes,
+        // whereas a `Current` pin is invalidated by any in-scope corpus change!
+        let should_invalidate = match pin.time_semantics {
+            TimeSemantics::Current => true,
+            TimeSemantics::AsOf { .. } => {
+                grant_changed
+                    || change_reason.contains("late_evidence")
+                    || change_reason.contains("withdrawal")
+                    || change_reason.contains("reverted")
+                    || affected_question_keys.is_none()
+            }
+        };
+        if should_invalidate {
+            pin.freshness = AnswerFreshness::Stale;
+            if !pin.stale_reasons.iter().any(|r| r == change_reason) {
+                pin.stale_reasons.push(change_reason.to_string());
+            }
+            invalidated.push(pin_id.clone());
+        }
+    }
+    invalidated
+}
+
+/// Refresh a pinned recurring question with CAS fencing (`expected_evidence_epoch`) to reject
+/// stale writes when an interruption, concurrent update, or mid-refresh withdrawal occurred (#158, #139).
+#[allow(clippy::too_many_arguments)]
+pub fn refresh_pinned_question_cas(
+    store: &mut DerivedViewStore,
+    index_withdrawn: &Set<String>,
+    pin_id: &str,
+    expected_evidence_epoch: u64,
+    grant: Option<&LibrarianGrant>,
+    now: i64,
+    stale_after_secs: Option<i64>,
+) -> Result<PinnedRefreshResult> {
+    if store.evidence_epoch != expected_evidence_epoch {
+        return Err(format!(
+            "stale_write_rejected: store evidence_epoch {} != expected {}",
+            store.evidence_epoch, expected_evidence_epoch
+        ));
+    }
+    let Some(prev_pin) = store.pinned_questions.get(pin_id).cloned() else {
+        return Err(format!("unknown pin_id: {pin_id}"));
+    };
+
+    let eval_as_of = match &prev_pin.time_semantics {
+        TimeSemantics::Current => now,
+        TimeSemantics::AsOf { valid_at, .. } => *valid_at,
+    };
+    let proj = match prev_pin.scope.kind {
+        ScopeKind::Repository => prev_pin.scope.target.as_deref(),
+        _ => None,
+    };
+    let dom = match prev_pin.scope.kind {
+        ScopeKind::Domain => prev_pin.scope.target.as_deref(),
+        _ => None,
+    };
+
+    let new_answer = match grant {
+        Some(g) => evaluate_question_authorized(
+            store,
+            index_withdrawn,
+            &prev_pin.question_key,
+            eval_as_of,
+            proj,
+            dom,
+            g,
+            LibrarianAction::Disclose,
+            now,
+            stale_after_secs,
+        ),
+        None => evaluate_question(
+            store,
+            index_withdrawn,
+            &prev_pin.question_key,
+            eval_as_of,
+            proj,
+            dom,
+            1,
+            stale_after_secs,
+        ),
+    };
+
+    // Build structured "what changed and why" delta (strictly from permitted answers — zero hidden canary hints!).
+    let mut delta = AnswerChangeDelta::default();
+    let prev_dec_id = prev_pin
+        .last_answer
+        .as_ref()
+        .and_then(|a| a.current_decision.as_ref())
+        .map(|d| d.claim_id.clone());
+    let new_dec_id = new_answer.current_decision.as_ref().map(|d| d.claim_id.clone());
+
+    let prev_span_ids: Set<String> = prev_pin
+        .pinned_source_spans
+        .iter()
+        .map(|s| format!("{}::{}", s.origin_id, s.turn_id))
+        .collect();
+    let mut new_spans = Vec::new();
+    if let Some(ref d) = new_answer.current_decision {
+        new_spans.extend(d.evidence.clone());
+    }
+    for ex in &new_answer.scoped_exceptions {
+        new_spans.extend(ex.evidence.clone());
+    }
+    let new_span_ids: Set<String> = new_spans
+        .iter()
+        .map(|s| format!("{}::{}", s.origin_id, s.turn_id))
+        .collect();
+
+    if prev_dec_id != new_dec_id {
+        if let Some(ref nd) = new_answer.current_decision {
+            if prev_dec_id.is_some() {
+                delta.uncited_reversals.push(format!(
+                    "Decision changed to '{}' ({})",
+                    nd.claim_id, nd.statement
+                ));
+                delta.coverage_changed_outside_citations = true;
+                delta.summary_reasons.push("uncited_reversal_detected".to_string());
+            } else {
+                delta.added_corroboration.push(format!(
+                    "New active decision '{}' ({})",
+                    nd.claim_id, nd.statement
+                ));
+                delta.summary_reasons.push("new_decision_captured".to_string());
+            }
+        } else if prev_dec_id.is_some() {
+            delta
+                .withdrawn_evidence
+                .push("Previously active decision is no longer supported by permitted evidence.".to_string());
+            delta.summary_reasons.push("prior_decision_removed_or_inapplicable".to_string());
+        }
+    } else if let (Some(prev_d), Some(new_d)) = (
+        prev_pin
+            .last_answer
+            .as_ref()
+            .and_then(|a| a.current_decision.as_ref()),
+        new_answer.current_decision.as_ref(),
+    ) {
+        if new_d.independent_support_count > prev_d.independent_support_count {
+            delta.added_corroboration.push(format!(
+                "Independent support for '{}' increased from {} to {}",
+                new_d.claim_id, prev_d.independent_support_count, new_d.independent_support_count
+            ));
+            delta.summary_reasons.push("new_independent_corroboration".to_string());
+        }
+    }
+
+    if !new_span_ids.is_subset(&prev_span_ids) {
+        delta.coverage_changed_outside_citations = true;
+    }
+    for c in &new_answer.conflicts {
+        delta.new_conflicts.push(c.clone());
+        delta.summary_reasons.push("conflicting_evidence".to_string());
+    }
+
+    // Check uncertain independence on active permitted claims for this question.
+    for claim in store.claims.values() {
+        if claim.question_key != prev_pin.question_key {
+            continue;
+        }
+        let permitted_spans: Vec<ClaimSourceSpan> = match grant {
+            Some(g) => claim
+                .evidence
+                .iter()
+                .filter(|s| {
+                    let b = span_access_boundary(s, claim, store);
+                    g.permits_source(&b, now, LibrarianAction::Disclose)
+                })
+                .cloned()
+                .collect(),
+            None => claim.evidence.clone(),
+        };
+        let acct = resolve_independent_origins(
+            &permitted_spans,
+            &store.origin_lineage,
+            &store.withdrawn_sources,
+            index_withdrawn,
+        );
+        for u in acct.uncertain_independence_origins {
+            delta
+                .uncertain_independence
+                .push(format!("claim '{}' has uncertain lineage origin '{}'", claim.claim_id, u));
+        }
+    }
+
+    let mut agent_gaps = Vec::new();
+    if !new_answer.conflicts.is_empty() {
+        agent_gaps.push(
+            "Conflicting active decisions exist; an agent or human must adjudicate without fabricating reconciled prose.".to_string(),
+        );
+    }
+    if new_answer.current_decision.is_none() && !new_answer.proposals.is_empty() {
+        agent_gaps.push(
+            "Only unconfirmed assistant proposals exist; agent/user confirmation required.".to_string(),
+        );
+    }
+    if !delta.uncertain_independence.is_empty() {
+        agent_gaps.push(
+            "Some supporting spans have unknown or cyclic lineage; independent support cannot be proven.".to_string(),
+        );
+    }
+
+    let freshness = if !agent_gaps.is_empty() || new_answer.stale_coverage {
+        AnswerFreshness::Incomplete
+    } else {
+        AnswerFreshness::Fresh
+    };
+
+    let next_gen = prev_pin.generation + 1;
+    let updated_pin = PinnedQuestion {
+        pin_id: prev_pin.pin_id.clone(),
+        question_key: prev_pin.question_key.clone(),
+        scope: prev_pin.scope.clone(),
+        time_semantics: prev_pin.time_semantics.clone(),
+        permitted_corpus_revision: store.corpus_revision.clone(),
+        grant_scope_digest: grant.map(LibrarianGrant::scope_digest),
+        pinned_source_spans: new_spans,
+        last_answer: Some(new_answer.clone()),
+        freshness,
+        stale_reasons: Vec::new(),
+        generation: next_gen,
+        agent_interpretation_gaps: agent_gaps.clone(),
+    };
+    store
+        .pinned_questions
+        .insert(prev_pin.pin_id.clone(), updated_pin);
+
+    Ok(PinnedRefreshResult {
+        pin_id: prev_pin.pin_id,
+        freshness,
+        time_semantics: prev_pin.time_semantics,
+        corpus_revision: store.corpus_revision.clone(),
+        generation: next_gen,
+        answer: new_answer,
+        delta,
+        agent_interpretation_gaps: agent_gaps,
+        authority_to_act: false,
+        authority_to_publish: false,
+    })
+}
+
+/// Export authorized derived views strictly under a `#139` `LibrarianGrant` (`Export` action).
+/// Zero-leakage: denied/withdrawn/canary questions produce ZERO entries, ZERO counts, and ZERO hints.
+pub fn export_authorized_views(
+    store: &DerivedViewStore,
+    index_withdrawn: &Set<String>,
+    as_of: i64,
+    grant: &LibrarianGrant,
+    now: i64,
+) -> serde_json::Value {
+    let mut exported = Vec::new();
+    if now < grant.expires_at && grant.allowed_actions.contains(&LibrarianAction::Export) {
+        let question_keys: Set<&str> = store
+            .claims
+            .values()
+            .map(|c| c.question_key.as_str())
+            .collect();
+        for qk in question_keys {
+            let ans = evaluate_question_authorized(
+                store,
+                index_withdrawn,
+                qk,
+                as_of,
+                None,
+                None,
+                grant,
+                LibrarianAction::Export,
+                now,
+                None,
+            );
+            if ans.current_decision.is_some()
+                || !ans.proposals.is_empty()
+                || !ans.supporting_context.is_empty()
+            {
+                exported.push(ans);
+            }
+        }
+    }
+    serde_json::json!({
+        "schema_version": DERIVED_VIEW_SCHEMA,
+        "as_of": as_of,
+        "audience": grant.audience,
+        "exported_questions": exported,
+        "authority_to_act": false,
+        "authority_to_publish": false
+    })
 }

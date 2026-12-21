@@ -64,6 +64,11 @@
       "id": "ckpt-file-3",
       "summary": "feat(librarian): bind full grant scope digest in cache keys and add multi-source permission intersection (#139)",
       "input_digest": "sha256:9d01b5c0e6dd16ac13e2e1b80b5883c98e705d126684df48747ccaba4cf23aef"
+    },
+    {
+      "id": "ckpt-file-4",
+      "summary": "feat(derived_views): add canonical origin/lineage accounting, pinned coverage tracking, CAS refresh, and #139 grant gating (#158, #139)",
+      "input_digest": "sha256:c6d2e5f36ea3149e16456738887d8df402b9e960a5e7989a805fae539a7c2ee3"
     }
   ],
   "intents": {
