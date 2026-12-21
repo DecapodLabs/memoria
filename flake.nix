@@ -12,7 +12,7 @@
     in {
       packages = forAllSystems (pkgs: {
         default = pkgs.rustPlatform.buildRustPackage {
-          pname = "decapod-memoria";
+          pname = "memoria-ai";
           version = "0.1.0";
           src = ./.;
           cargoLock.lockFile = ./Cargo.lock;

@@ -12,8 +12,8 @@ Use the seeded context below as a starting point to verify against repository so
 
 ## Standalone Release & Distribution Pipeline (`.github/workflows/release.yml`, `flake.nix`, `packaging/homebrew/memoria.rb`, `#128`)
 
-- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Tag-triggered (`v*`) and `workflow_dispatch` builds compile `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`, package `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publish them to GitHub Releases.
-- **Crate & package distribution:** `Cargo.toml` uses package name `decapod-memoria` (avoiding the occupied `memoria` crate name on crates.io) while preserving binary `memoria` and library `memoria`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. `flake.nix` and `packaging/homebrew/memoria.rb` provide Nix and Homebrew packaging definitions.
+- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Tag-triggered (`v*`) and `workflow_dispatch` builds compile `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` (both macOS targets built on `macos-14`), package `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publish them via `publish-github-release`.
+- **crates.io & package distribution (`memoria-ai`):** `Cargo.toml` publishes crate `memoria-ai` (`publish` enabled, keywords/categories populated) while preserving executable `[[bin]] name = "memoria"` and library `[lib] name = "memoria"`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. After `build` succeeds, `publish-crates-io` runs `cargo package --list --locked`, `cargo publish --dry-run --locked`, and idempotent `cargo publish --locked` using repository secret `CARGO_REGISTRY_TOKEN`. `flake.nix` (`pname = "memoria-ai"`) and `packaging/homebrew/memoria.rb` provide Nix and Homebrew packaging definitions.
 - **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
 
 ## Operational Readiness Checklist
@@ -171,7 +171,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa`
+- Repository signal fingerprint: `88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

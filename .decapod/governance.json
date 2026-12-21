@@ -1,7 +1,8 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "bf2998c9b55b7aba93139169f40d3db79891c6ce",
+    "accepted_commit": "1233bb971ce0d9d18c3a619f14b6d67b693d9a2a",
+    "release": "v0.1.0",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,44 +41,19 @@
     }
   },
   "change": {
-    "id": "change_01MABDXKZZ8QEY3520XK5JWXNY",
-    "base_commit": "bf2998c9b55b7aba93139169f40d3db79891c6ce",
+    "id": "change_01MABGPMWJ46YBW0DVWF5SR4NX",
+    "base_commit": "1233bb971ce0d9d18c3a619f14b6d67b693d9a2a",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "memoria-142-144-127-128",
-      "summary": "Implement standalone CLI contract, agent-run everyday ops, verify-append, packaging, black-box tests, and rebuilt docs (#142-#144, #127-#128)",
-      "input_digest": "sha256:2b0365e3512b1aa51879d6aeefcad9af11eaba703867c2b0d53b979b23b085ca"
-    },
-    {
-      "id": "memoria-142-reconciled-flake",
-      "summary": "Reconcile reviewed_sources_digest for flake.nix (#128)",
-      "input_digest": "sha256:cefde8e3cc360cf2cfbe480bde4e51810abec4c7536b60b4e232fe8425e735a8"
-    },
-    {
-      "id": "memoria-142-final",
-      "summary": "Add observed xkcd #3339 dialogue callout and refresh spec reviews (#142-#144)",
-      "input_digest": "sha256:fcd0dadaab463f90c915560a3f0d29aef0587778b1a2ef71956e2d035b43e954"
-    },
-    {
-      "id": "memoria-128-crate-and-release",
-      "summary": "Rename crate to decapod-memoria (keeping memoria binary), add release.yml, and reconcile proof contract (#128)",
-      "input_digest": "sha256:db24c625b4bacada5b8a2e7c2e848f7c6396f74e646eac8f6e0668fb9b76b080"
-    },
-    {
-      "id": "memoria-readme-support-restored",
-      "summary": "Restore Support Memoria donation link alongside Install Memoria with regression test",
-      "input_digest": "sha256:69ac9dae5f3d00838010134b5453ccd8c63da0f0e16d6b40647211c9ba0cf613"
-    },
-    {
-      "id": "memoria-all-specs-updated",
-      "summary": "Author material updates to INTERFACES, OPERATIONS, and SECURITY specs for Linux validation (#127-#128, #142-#144)",
-      "input_digest": "sha256:35661f4bbd109a21fb04aa322f23936ae3f9fa50bf7935d51344a77a9ac93ff2"
+      "id": "chk_memoria_ai_release",
+      "summary": "Prepared memoria-ai v0.1.0 crates.io package, updated Cargo.lock, switched x86_64-apple-darwin to macos-14, added publish-crates-io job, verified cargo package --list, cargo publish --dry-run, cargo build --release --locked, and cargo test --locked",
+      "input_digest": "sha256:568986d93d671198c91f6455fb4461551e471a95ea55d5dd73704ccbccff3be6"
     }
   ],
   "intents": {
-    "intent:change_01MABDXKZZ8QEY3520XK5JWXNY": {
+    "intent:change_01MABGPMWJ46YBW0DVWF5SR4NX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -87,14 +63,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MABDXKZZ8QEY3520XK5JWXNY",
+      "id": "intent:change_01MABGPMWJ46YBW0DVWF5SR4NX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Own memoria #142-#144, #127-#128: standalone CLI, single-note verifier, everyday agent ops, clean-room proof, and rebuilt docs",
-      "refined_intent": "Own memoria #142-#144, #127-#128: standalone CLI, single-note verifier, everyday agent ops, clean-room proof, and rebuilt docs",
+      "raw_intent": "Publish memoria-ai v0.1.0 to crates.io and fix macOS release build (#128)",
+      "refined_intent": "Publish memoria-ai v0.1.0 to crates.io and fix macOS release build (#128)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -107,7 +83,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Own memoria #142-#144, #127-#128: standalone CLI, single-note verifier, everyday agent ops, clean-room proof, and rebuilt docs",
+      "intent": "Publish memoria-ai v0.1.0 to crates.io and fix macOS release build (#128)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -115,66 +91,66 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented src/ops.rs standalone CLI, verify_single_append, decapod-memoria crate, and packaging (#127-#128, #142-#144)",
-          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
-          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
+          "reason": "Release packaging metadata and workflow changes do not alter core graph architecture",
+          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
+          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
           "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented --store/--version/--help, init/setup/remember/recall/revise/provenance/recover-store/verify-append, and README Support Memoria link",
-          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
-          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
-          "spec_material_hash": "967e0e065a430f1ef43511d158671673ff85f9a243e1ac5182ed68e9bf1bc928"
+          "reason": "Updated crate_name to memoria-ai while preserving memoria executable",
+          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
+          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
+          "spec_material_hash": "c53f12b70e1cbe8b0d39d9da01d6d4428184094f5a677f3151204782e6e10a70"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented .github/workflows/release.yml, decapod-memoria crate packaging, flake.nix, Homebrew formula, and Linux validation path",
-          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
-          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
-          "spec_material_hash": "f6926913480558785b4e0bf0929b02787b566c58d064e7edb03113f08888fd99"
+          "reason": "Documented memoria-ai crates.io publication job and macos-14 Darwin builds in release.yml",
+          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
+          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
+          "spec_material_hash": "fda8947cffe5aa8b344d1a859a1c1005560dcfc77dc090e4e5032d7ce2072b9a"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented public-repo write block, zero-PII verify-append, and anchored crate include hygiene",
-          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
-          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
+          "reason": "crates.io publish uses repo secret CARGO_REGISTRY_TOKEN in release.yml without weakening security boundaries",
+          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
+          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Own memoria #142-#144, #127-#128: standalone CLI, single-note verifier, everyday agent ops, clean-room proof, and rebuilt docs",
+      "title": "Publish memoria-ai v0.1.0 to crates.io and fix macOS release build (#128)",
       "todo_ids": [
-        "docs_01mabdx0962k2q1m"
+        "bugs_01mabgnwtrnr6d13"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797828806Z"
+      "updated_at": "1797830821Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:076c2182217a2b95ab64ec6c1f8c2faf8040cd5a1b362b529b501d80af2377d4",
+      "artifact_hash": "sha256:7a97e5ce26e026ab438825533c16fa6ba9b23bced79c423b0f86d90a095767df",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MABDXKZZ8QEY3520XK5JWXNY",
+            "intent_id": "intent:change_01MABGPMWJ46YBW0DVWF5SR4NX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MABDXKZZ8QEY3520XK5JWXNY",
+            "intent_id": "intent:change_01MABGPMWJ46YBW0DVWF5SR4NX",
             "kind": "refined",
             "sequence": 3
           }
@@ -188,7 +164,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MABDXKZZ8QEY3520XK5JWXNY",
+      "intent_id": "intent:change_01MABGPMWJ46YBW0DVWF5SR4NX",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -196,10 +172,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MABDXM4AHRM6BSKGP09SQKX1",
+      "run_id": "branch_01MABGPN0TTGW1W9T4NWMSZSGT",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01mabdx0962k2q1m",
+      "task_id": "bugs_01mabgnwtrnr6d13",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
