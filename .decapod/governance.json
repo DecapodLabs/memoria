@@ -102,6 +102,11 @@
       "id": "reconcile-pr152-v0-197-0",
       "summary": "Reconcile 960 (#109/#110/#54) onto origin/main including PR #150 and PR #152 and refresh deterministic v0.197.0 specs",
       "input_digest": "sha256:974d45a6b950b15a48fbd0da25f82400717ac84870bf337a09de403788f0770f"
+    },
+    {
+      "id": "chk_reconcile_bitemporal",
+      "summary": "Merged latest origin/main cleanly while preserving release.yml asset glob fix, docs/installation.md Planned status, and OPERATIONS.md update",
+      "input_digest": "sha256:66989e2d37be7dfcce4669a9474a983266593341ed2d57ff162e7b481804c129"
     }
   ],
   "intents": {
@@ -145,33 +150,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented standalone memoria-core crate (#109), bitemporal recall (#110), and portability (#54) under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
-          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
+          "reason": "No architecture changes beyond merged main",
+          "reviewed_code_fingerprint": "c32b0ce7281a2edfebca43854c32f9f7bc804419cda6b1c6c86f413526aedadb",
+          "reviewed_diff_fingerprint": "4f1390a2a94f92ae3a63a6037b01d1060cad0c925bb1d1919fde0ecaf185fad1",
           "spec_material_hash": "9acb63186e2babd6ff2c3bc0c251a96db3c92364b98f0f42aa10249afee5839f"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented bitemporal-recall and core-info CLI interfaces under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
-          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
+          "reason": "No CLI interface changes beyond merged main",
+          "reviewed_code_fingerprint": "c32b0ce7281a2edfebca43854c32f9f7bc804419cda6b1c6c86f413526aedadb",
+          "reviewed_diff_fingerprint": "4f1390a2a94f92ae3a63a6037b01d1060cad0c925bb1d1919fde0ecaf185fad1",
           "spec_material_hash": "994d2c1c92adf332458839a41ff100a50517db091443241fbc647e74e43f908d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
-          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
-          "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
+          "reason": "Kept release.yml asset glob documentation after merging main",
+          "reviewed_code_fingerprint": "c32b0ce7281a2edfebca43854c32f9f7bc804419cda6b1c6c86f413526aedadb",
+          "reviewed_diff_fingerprint": "4f1390a2a94f92ae3a63a6037b01d1060cad0c925bb1d1919fde0ecaf185fad1",
+          "spec_material_hash": "b3081c40e8d132ffa9371a92329d83515e59381f0f080d08c58cbd77d0d4650c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
-          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
+          "reason": "Release asset upload glob preserves security boundaries",
+          "reviewed_code_fingerprint": "c32b0ce7281a2edfebca43854c32f9f7bc804419cda6b1c6c86f413526aedadb",
+          "reviewed_diff_fingerprint": "4f1390a2a94f92ae3a63a6037b01d1060cad0c925bb1d1919fde0ecaf185fad1",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -183,7 +188,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797835162Z"
+      "updated_at": "1797835423Z"
     },
     "trajectory": {
       "active_boundaries": [
