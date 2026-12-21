@@ -100,6 +100,11 @@
       "id": "ckpt-refresh-manifest",
       "summary": "chore(specs): refresh .manifest.json for Decapod 0.198.0",
       "input_digest": "sha256:e6961dba573e2ea17de4726927d3a9fcc83d1151d82eafb24847346b6aeef6b4"
+    },
+    {
+      "id": "ckpt-phase0-git-transport",
+      "summary": "Add embeddable pure-Git transport module (#181): bare repos, persistent GitBatchReader, partial clone, multi-ref CAS, disjoint writer refs, 2-parent rollups",
+      "input_digest": "sha256:e6a77e4da23565059b97d93e1243ea5b565e0a17d9e39e0cdd5bc8debedd00be"
     }
   ],
   "intents": {
