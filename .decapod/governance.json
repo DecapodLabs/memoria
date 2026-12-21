@@ -110,6 +110,11 @@
       "id": "ckpt-phase0-lib-plane-recordid",
       "summary": "Export git_transport, DatagramPlane (#179), and collision-free 128-bit RecordId (#180) in memoria-core/src/lib.rs",
       "input_digest": "sha256:c09a4dbd70d2b6f479f5d72fc03cae11ecc448184fd562dd8752f3a11c80b801"
+    },
+    {
+      "id": "ckpt-phase0-scale-store-v2",
+      "summary": "Implement Glacier v2 schema parity (#179) and 128-bit sharded segments, tiered LSM routing/adjacency deltas, Bloom filter, bounded LRU, interval index, and fsynced thread-safe durability (#180) in scale_store.rs",
+      "input_digest": "sha256:98501a387f7890be9497685038ec9c5e13b9e2b144a47857c253015de4612385"
     }
   ],
   "intents": {
