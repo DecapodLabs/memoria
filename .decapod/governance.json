@@ -87,6 +87,11 @@
       "id": "ckpt-memoria-960-main-d058767",
       "summary": "Merged origin/main (d058767: memoria-ai v0.1.0, standalone CLI, #132/#133/#146-#149, v0.197.0 projections) with #100-#103 and memoria-core (#109/#110); cargo test --workspace --locked 100% pass",
       "input_digest": "sha256:0a0aade443a6902245a1a0900ca4db24b27f2a13e9eed806951890a7bf942344"
+    },
+    {
+      "id": "ckpt-memoria-960-reviews",
+      "summary": "Bound all 4 canonical spec reviews after merging origin/main (d058767) and refreshing v0.197.0 projections",
+      "input_digest": "sha256:dd01c3b9c9d16773a0bd5ffe31ae024363781ededd5200891c25aa55d40bbb01"
     }
   ],
   "intents": {
@@ -130,18 +135,18 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
-          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
-          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
-          "spec_material_hash": "7c93ffc571e05705f5c52a5d3b9430be8cf622566b201c7fdf1defdda3fb2aa2"
+          "reason": "Updated ARCHITECTURE.md Architecture Map for crates/memoria-core (#109), bitemporal.rs (#110), lineage/edges/review (#100-#102), and memoria-ai CLI crate",
+          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
+          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "spec_material_hash": "6de60f8ba55cd1e853884df71d16cb760016bb2bb6d0024cb6406b23173268ab"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
-          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
-          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
-          "spec_material_hash": "de3a07a13479c1c92f20e04dd19248aae2fc5d0843cf707c921e30428e5a6c83"
+          "reason": "Updated INTERFACES.md with MemoriaEngine embedded Rust API (#109), memoria core-info, and bitemporal-recall/lineage/edges/review-dependencies (#100-#102, #110)",
+          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
+          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "spec_material_hash": "93215a176e361bfe3da2d55b8838ce79844dfe93b7b52b3129fa5fa2ef3bbf45"
         },
         {
           "disposition": "updated",
@@ -168,7 +173,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797819983Z"
+      "updated_at": "1797834670Z"
     },
     "trajectory": {
       "active_boundaries": [
