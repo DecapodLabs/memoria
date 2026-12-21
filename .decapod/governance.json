@@ -82,6 +82,11 @@
         "docs/benchmarks/glacier-cli-qualification.json",
         "tests/glacier_cli_qualification.rs"
       ]
+    },
+    {
+      "id": "reconcile-main-v0-197-0",
+      "summary": "Reconcile origin/main (v0.1.0) into #92/#93/#124/#125 Glacier reconciliation branch and refresh decapod v0.197.0 projections",
+      "input_digest": "sha256:6c6a385fa527f614a9104cc635c1ab83eddc1762f1ae80ab3b42592ff4b65542"
     }
   ],
   "intents": {
@@ -125,34 +130,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #92/#93/#124/#125 Glacier 3-way reconciliation, .gitattributes -delta, overlapping archive lookup, and flock-serialized idempotent capture",
-          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
-          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
-          "spec_material_hash": "274378e5019875cb39602711d05eb1e7532cb990ad68eb2147a1e3bda31c7bad"
+          "reason": "Reconciled ARCHITECTURE.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
+          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "spec_material_hash": "d35b7d44bcdb61b7ac1b0355f6962046e6fd358c4f73b4b428d4d1f3ad56fca9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented Glacier 3-way reconciliation, strict ancestry fail-safe, flock-serialized capture, and idempotent retry contracts (#92/#93/#124/#125)",
-          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
-          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
-          "spec_material_hash": "298360a91204a6c932db5a6d9001df7b8708503385300c0e00340f828528fa58"
+          "reason": "Reconciled INTERFACES.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
+          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "spec_material_hash": "678bfdad277f9d48b9ea216fd8e0f6dda1620339b90efdab691e225fef461921"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented .gitattributes -delta GC behavior, diverged Glacier sync, and 20-process concurrent stress qualification (#92/#93/#124/#125)",
-          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
-          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
-          "spec_material_hash": "268a81b4d162a43a1b63ee43fd194d92ed18f046ac1d8bfa706f77d7b0f68443"
+          "reason": "Reconciled OPERATIONS.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
+          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security boundaries unchanged; redaction non-resurrection, zero-PII CI output, and offline operation preserved across Glacier 3-way reconciliation and 20-process stress",
-          "reviewed_code_fingerprint": "cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff",
-          "reviewed_diff_fingerprint": "a992981d069ddd7a7059e035d4e5cc405388272384d566623edc1f2824915055",
-          "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
+          "reason": "Reconciled SECURITY.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
+          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
@@ -163,7 +168,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797820577Z"
+      "updated_at": "1797832406Z"
     },
     "trajectory": {
       "active_boundaries": [

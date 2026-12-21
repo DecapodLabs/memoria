@@ -10,6 +10,12 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
+## Standalone Release & Distribution Pipeline (`.github/workflows/release.yml`, `flake.nix`, `packaging/homebrew/memoria.rb`, `#128`)
+
+- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Tag-triggered (`v*`) and `workflow_dispatch` builds compile `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` (both macOS targets built on `macos-latest`), package `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publish them via `publish-github-release`.
+- **crates.io & package distribution (`memoria-ai`):** `Cargo.toml` publishes crate `memoria-ai` (`publish` enabled, keywords/categories populated) while preserving executable `[[bin]] name = "memoria"` and library `[lib] name = "memoria"`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. After `build` succeeds, `publish-crates-io` runs `cargo package --list --locked`, `cargo publish --dry-run --locked`, and idempotent `cargo publish --locked` using repository secret `CARGO_REGISTRY_TOKEN`. `flake.nix` (`pname = "memoria-ai"`) and `packaging/homebrew/memoria.rb` provide Nix and Homebrew packaging definitions.
+- **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
+
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
 - [ ] SLOs and alert thresholds defined.
@@ -158,15 +164,15 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (3): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`
+- Operational/deployment/workflow surfaces (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`, `flake.nix`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `cc60a1111788a9a6ec6a2ef1a49c70f1c7b96718fb3880b0ac8cc7392e24ceff`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (19 files)
+- Repository signal fingerprint: `0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

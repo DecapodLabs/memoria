@@ -1192,8 +1192,17 @@ fn lookup_postings<'a>(
     None
 }
 
-/// Selective indexed BM25 + hybrid trigram + bounded graph-hop ranking using `rank.bin`.
-/// Returns `Ok(None)` whenever `rank.bin` is missing, stale, or corrupt (triggering canonical fallback).
+pub(crate) struct IndexedRankResult {
+    pub total_candidates: usize,
+    pub candidates_fetched: usize,
+    pub coverage: crate::retrieval::SearchCoverage,
+    pub items: Vec<Value>,
+}
+
+/// Selective indexed BM25 + bounded fuzzy candidate selection + hybrid trigram + bounded graph-hop
+/// ranking using `rank.bin` (#99 + #133).
+/// Returns `Ok(None)` whenever `rank.bin` is missing, stale, corrupt, or when intra-store denied
+/// sources require exact DF/IDF recomputation over permitted records.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn try_indexed_rank(
     commit: &str,
@@ -1204,7 +1213,16 @@ pub(crate) fn try_indexed_rank(
     filter_labels: &[String],
     include_graph_hops: u8,
     limit: usize,
-) -> Result<Option<(usize, Vec<Value>)>> {
+    min_score: f64,
+    fuzzy_vocab_budget: usize,
+    fuzzy_candidate_budget: usize,
+    denied_sources: &[String],
+) -> Result<Option<IndexedRankResult>> {
+    // When intra-store denied_sources are specified, fall back to canonical permitted-only scan
+    // so denied records never influence n_docs, avgdl, or DF/IDF statistics (#133).
+    if !denied_sources.is_empty() {
+        return Ok(None);
+    }
     let Some(tree_oid) = note_tree_oid(commit)? else {
         return Ok(None);
     };
@@ -1288,13 +1306,29 @@ pub(crate) fn try_indexed_rank(
         }
     }
     if !filter_labels.is_empty() && filter_label_ids.is_empty() {
-        return Ok(Some((0, Vec::new())));
+        return Ok(Some(IndexedRankResult {
+            total_candidates: 0,
+            candidates_fetched: 0,
+            coverage: crate::retrieval::SearchCoverage::Complete {
+                scanned: n_docs,
+                total: n_docs,
+            },
+            items: Vec::new(),
+        }));
     }
 
     let (q_terms, q_syns, content_query_str) =
         crate::retrieval::query_terms_and_synonyms(query, use_semantic);
     if q_terms.is_empty() && q_syns.is_empty() {
-        return Ok(Some((0, Vec::new())));
+        return Ok(Some(IndexedRankResult {
+            total_candidates: 0,
+            candidates_fetched: 0,
+            coverage: crate::retrieval::SearchCoverage::Complete {
+                scanned: n_docs,
+                total: n_docs,
+            },
+            items: Vec::new(),
+        }));
     }
 
     let (dir_sec, terms_sec, post_sec, total_dl) = if use_semantic {
@@ -1389,13 +1423,153 @@ pub(crate) fn try_indexed_rank(
         }
     }
 
+    let mut coverage = crate::retrieval::SearchCoverage::Complete {
+        scanned: n_docs,
+        total: n_docs,
+    };
+    let mut used_fuzzy_fallback = false;
+    let mut fuzzy_doc_confidence: std::collections::HashMap<usize, f64> =
+        std::collections::HashMap::new();
+
     if scores.is_empty() {
-        // On small corpora (<= 2000), fall back to full trigram scan so zero-token-overlap
-        // fuzzy queries retain exact parity with Snapshot::load.
-        if use_semantic && n_docs <= 2000 {
-            return Ok(None);
+        if !use_semantic {
+            return Ok(Some(IndexedRankResult {
+                total_candidates: 0,
+                candidates_fetched: 0,
+                coverage,
+                items: Vec::new(),
+            }));
         }
-        return Ok(Some((0, Vec::new())));
+
+        // #133 Bounded fuzzy candidate selection over the inverted vocabulary (`lex_dir`) so
+        // zero-token-overlap fuzzy queries (typos, abbreviations, renamed identifiers) work
+        // consistently past 2,000 records with bounded latency, bounded memory, and explicit
+        // coverage metadata whenever a hard budget is reached.
+        let raw_q = crate::retrieval::content_query_tokens(query, true);
+        if raw_q.is_empty() {
+            return Ok(Some(IndexedRankResult {
+                total_candidates: 0,
+                candidates_fetched: 0,
+                coverage,
+                items: Vec::new(),
+            }));
+        }
+
+        let vocab_count = lex_dir.len() / RANK_DIR_ROW_BYTES;
+        let vocab_scan_limit = vocab_count.min(fuzzy_vocab_budget.max(1));
+        let vocab_truncated = vocab_count > vocab_scan_limit;
+
+        // Per query token, collect matching vocabulary terms from `lex_dir` within budget.
+        let mut per_qt_terms: Vec<Vec<(f64, String, usize, usize)>> =
+            vec![Vec::new(); raw_q.len()];
+        for row_idx in 0..vocab_scan_limit {
+            let row = &lex_dir[row_idx * RANK_DIR_ROW_BYTES..(row_idx + 1) * RANK_DIR_ROW_BYTES];
+            let t_off = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
+            let t_len = u16::from_le_bytes(row[4..6].try_into().unwrap()) as usize;
+            let Some(cand_bytes) = lex_terms.get(t_off..t_off + t_len) else {
+                continue;
+            };
+            let Ok(cand_term) = std::str::from_utf8(cand_bytes) else {
+                continue;
+            };
+            let p_off = u32::from_le_bytes(row[6..10].try_into().unwrap()) as usize;
+            let p_cnt = u32::from_le_bytes(row[10..14].try_into().unwrap()) as usize;
+            for (qi, qt) in raw_q.iter().enumerate() {
+                let sim = crate::retrieval::fuzzy_token_similarity(qt, cand_term);
+                if sim > 0.0 {
+                    per_qt_terms[qi].push((sim, cand_term.to_owned(), p_off, p_cnt));
+                }
+            }
+        }
+
+        // Keep top-32 deterministic fuzzy vocab terms per query token.
+        for list in &mut per_qt_terms {
+            list.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+            list.truncate(32);
+        }
+
+        // Accumulate bounded candidate docs from fuzzy vocab postings.
+        let cand_budget = fuzzy_candidate_budget.max(1);
+        let mut candidates_truncated = false;
+        let mut doc_qt_best: std::collections::HashMap<usize, Vec<(f64, String)>> =
+            std::collections::HashMap::new();
+
+        for (qi, list) in per_qt_terms.iter().enumerate() {
+            let qt = &raw_q[qi];
+            for (sim, cand_term, p_off, p_cnt) in list {
+                let Some(post) = lex_post.get(*p_off..*p_off + (*p_cnt) * 6) else {
+                    continue;
+                };
+                for chunk in post.chunks_exact(6) {
+                    let doc_idx = u32::from_le_bytes(chunk[0..4].try_into().unwrap()) as usize;
+                    if doc_idx >= n_docs || !doc_eligible(doc_idx) {
+                        continue;
+                    }
+                    if !doc_qt_best.contains_key(&doc_idx) {
+                        if doc_qt_best.len() >= cand_budget {
+                            candidates_truncated = true;
+                            continue;
+                        }
+                        doc_qt_best.insert(doc_idx, vec![(0.0, String::new()); raw_q.len()]);
+                    }
+                    let slot = &mut doc_qt_best.get_mut(&doc_idx).unwrap()[qi];
+                    if *sim > slot.0 {
+                        *slot = (*sim, format!("fuzzy:{qt}~{cand_term}"));
+                    }
+                }
+            }
+        }
+
+        for (doc_idx, slots) in doc_qt_best {
+            let matched_slots: Vec<(f64, String)> =
+                slots.into_iter().filter(|(s, _)| *s > 0.0).collect();
+            if matched_slots.is_empty() {
+                continue;
+            }
+            let best_single = matched_slots
+                .iter()
+                .map(|(s, _)| *s)
+                .fold(0.0_f64, f64::max);
+            if matched_slots.len() == 1 && best_single < 0.55 {
+                continue;
+            }
+            let coverage_ratio = matched_slots.len() as f64 / raw_q.len() as f64;
+            if raw_q.len() >= 2 && coverage_ratio < 0.50 {
+                continue;
+            }
+            let avg_sim =
+                matched_slots.iter().map(|(s, _)| *s).sum::<f64>() / matched_slots.len() as f64;
+            let fuzzy_lex = (avg_sim * (0.55 + 0.45 * coverage_ratio)).clamp(0.0, 1.0);
+            let labels: Vec<String> = matched_slots.into_iter().map(|(_, l)| l).collect();
+            scores.insert(doc_idx, (fuzzy_lex, labels));
+            fuzzy_doc_confidence.insert(doc_idx, fuzzy_lex);
+        }
+
+        if vocab_truncated {
+            coverage = crate::retrieval::SearchCoverage::Bounded {
+                scanned: vocab_scan_limit,
+                total: vocab_count,
+                budget: fuzzy_vocab_budget,
+                reason: "fuzzy_vocab_budget_reached".to_owned(),
+            };
+        } else if candidates_truncated {
+            coverage = crate::retrieval::SearchCoverage::Bounded {
+                scanned: cand_budget,
+                total: n_docs,
+                budget: cand_budget,
+                reason: "fuzzy_candidate_budget_reached".to_owned(),
+            };
+        }
+
+        if scores.is_empty() {
+            return Ok(Some(IndexedRankResult {
+                total_candidates: 0,
+                candidates_fetched: 0,
+                coverage,
+                items: Vec::new(),
+            }));
+        }
+        used_fuzzy_fallback = true;
     }
 
     let total_candidates = scores.len();
@@ -1410,7 +1584,7 @@ pub(crate) fn try_indexed_rank(
         })
         .collect();
     pool.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
-    let rerank_cap = (limit * 8).max(64);
+    let rerank_cap = (limit * 8).max(64).min(fuzzy_candidate_budget.max(64));
     pool.truncate(rerank_cap);
 
     // Map node_id -> doc_idx ONLY if graph hops are requested (fast linear build for small hop sets).
@@ -1487,6 +1661,7 @@ pub(crate) fn try_indexed_rank(
             encode_hex_oid20(oid20)
         })
         .collect();
+    let candidates_fetched = blob_oids.len();
     let raw_blobs = cat_file_batch(&blob_oids)?;
     let mut decoded: std::collections::HashMap<u32, Datagram> =
         std::collections::HashMap::with_capacity(fetch_ids.len());
@@ -1516,11 +1691,17 @@ pub(crate) fn try_indexed_rank(
         via_graph: bool,
     }
     let mut final_map: Map<u32, FinalHit> = Map::new();
-    for (_, id, bm25, matched) in pool {
+    for (doc_idx, id, bm25, matched) in pool {
         let Some(node) = decoded.get(&id) else {
             continue;
         };
-        let lex_norm = if max_bm25 > 0.0 { bm25 / max_bm25 } else { 0.0 };
+        let lex_norm = if used_fuzzy_fallback {
+            fuzzy_doc_confidence.get(&doc_idx).copied().unwrap_or(0.0)
+        } else if max_bm25 > 0.0 {
+            bm25 / max_bm25
+        } else {
+            0.0
+        };
         let sem = if use_semantic {
             let mut parts: Vec<&str> = Vec::with_capacity(8);
             parts.push(node.payload.as_str());
@@ -1574,13 +1755,22 @@ pub(crate) fn try_indexed_rank(
         }
     }
 
-    let mut ranked: Vec<FinalHit> = final_map.into_values().collect();
+    let mut ranked: Vec<FinalHit> = final_map
+        .into_values()
+        .filter(|h| h.score >= min_score)
+        .collect();
     ranked.sort_by(|a, b| {
         b.score
             .total_cmp(&a.score)
             .then_with(|| b.lex.total_cmp(&a.lex))
             .then_with(|| a.id.cmp(&b.id))
     });
+
+    let total_candidates = if min_score > 0.0 {
+        ranked.len()
+    } else {
+        total_candidates
+    };
 
     let items: Vec<Value> = ranked
         .into_iter()
@@ -1593,11 +1783,27 @@ pub(crate) fn try_indexed_rank(
                 .iter()
                 .filter_map(|lid| graph.labels.get(lid).map(String::as_str))
                 .collect();
+            let edge_kind = if h.via_graph {
+                crate::retrieval::edge_kind_for_path(&graph, &h.path)
+            } else {
+                None
+            };
+            let (match_kind, reason) = crate::retrieval::classify_match_attribution(
+                h.via_graph,
+                &h.path,
+                edge_kind.as_deref(),
+                &h.matched,
+                h.sem,
+            );
             Some(json!({
                 "id": h.id,
+                "revision": commit,
                 "score": (h.score * 10000.0).round() / 10000.0,
                 "lexical_score": (h.lex * 10000.0).round() / 10000.0,
                 "semantic_score": (h.sem * 10000.0).round() / 10000.0,
+                "match_kind": match_kind,
+                "reason": reason,
+                "functional_equivalence_inferred": false,
                 "matched_terms": h.matched,
                 "matched_via_graph": h.via_graph,
                 "graph_path": h.path,
@@ -1609,5 +1815,10 @@ pub(crate) fn try_indexed_rank(
         })
         .collect();
 
-    Ok(Some((total_candidates, items)))
+    Ok(Some(IndexedRankResult {
+        total_candidates,
+        candidates_fetched,
+        coverage,
+        items,
+    }))
 }
