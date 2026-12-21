@@ -119,6 +119,11 @@
       "id": "ckpt-file-14",
       "summary": "docs(specs): update ARCHITECTURE.md for #158, #159, #160, #135, and #139",
       "input_digest": "sha256:0be0b842726d550676b804d1f74ed4ec272994c5089470ee6d8f1551429c039d"
+    },
+    {
+      "id": "ckpt-file-15",
+      "summary": "docs(specs): update INTERFACES.md for #158, #159, #160, #135, and #139",
+      "input_digest": "sha256:90e21a982bf2a9d825dc368819791ee564a4d973a2440de6453b2eb3a0aca3ba"
     }
   ],
   "intents": {
