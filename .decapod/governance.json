@@ -50,6 +50,11 @@
       "id": "chk_memoria_ai_release",
       "summary": "Prepared memoria-ai v0.1.0 crates.io package, updated Cargo.lock, switched x86_64-apple-darwin to macos-14, added publish-crates-io job, verified cargo package --list, cargo publish --dry-run, cargo build --release --locked, and cargo test --locked",
       "input_digest": "sha256:568986d93d671198c91f6455fb4461551e471a95ea55d5dd73704ccbccff3be6"
+    },
+    {
+      "id": "chk_memoria_ai_release_rebased",
+      "summary": "Merged origin/main README update (fa7cbd09), verified ops_and_docs_142_144 test suite, refreshed living specs",
+      "input_digest": "sha256:d462b65716a1f5ff2252995843590ca8458376938b888d078d28779f6bfe228f"
     }
   ],
   "intents": {
@@ -93,33 +98,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Release packaging metadata and workflow changes do not alter core graph architecture",
-          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
-          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
+          "reason": "Only README and release packaging changed",
+          "reviewed_code_fingerprint": "03a70a3a539b4ec0c67135c0ea72189376b1554876cdbe724d87a78eb84e358c",
+          "reviewed_diff_fingerprint": "8cdd10ba51e055764fc8805ed3894a42c95172939a05644be5041149a241bb7c",
           "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated crate_name to memoria-ai while preserving memoria executable",
-          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
-          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
+          "reason": "Refreshed spec attestations after merging origin/main README update",
+          "reviewed_code_fingerprint": "03a70a3a539b4ec0c67135c0ea72189376b1554876cdbe724d87a78eb84e358c",
+          "reviewed_diff_fingerprint": "8cdd10ba51e055764fc8805ed3894a42c95172939a05644be5041149a241bb7c",
           "spec_material_hash": "c53f12b70e1cbe8b0d39d9da01d6d4428184094f5a677f3151204782e6e10a70"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented memoria-ai crates.io publication job and macos-14 Darwin builds in release.yml",
-          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
-          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
+          "reason": "Refreshed spec attestations after merging origin/main README update",
+          "reviewed_code_fingerprint": "03a70a3a539b4ec0c67135c0ea72189376b1554876cdbe724d87a78eb84e358c",
+          "reviewed_diff_fingerprint": "8cdd10ba51e055764fc8805ed3894a42c95172939a05644be5041149a241bb7c",
           "spec_material_hash": "fda8947cffe5aa8b344d1a859a1c1005560dcfc77dc090e4e5032d7ce2072b9a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "crates.io publish uses repo secret CARGO_REGISTRY_TOKEN in release.yml without weakening security boundaries",
-          "reviewed_code_fingerprint": "88dae7c45eeda15f0d06c8930b4a940da94f35cb68efc646f4b9875833ab3700",
-          "reviewed_diff_fingerprint": "7d81812eee5a734e432c1b5ecb5fbafab56a6f24da87ef835112467fa2c45189",
+          "reason": "Only README and release packaging changed",
+          "reviewed_code_fingerprint": "03a70a3a539b4ec0c67135c0ea72189376b1554876cdbe724d87a78eb84e358c",
+          "reviewed_diff_fingerprint": "8cdd10ba51e055764fc8805ed3894a42c95172939a05644be5041149a241bb7c",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -131,7 +136,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797830821Z"
+      "updated_at": "1797831307Z"
     },
     "trajectory": {
       "active_boundaries": [
