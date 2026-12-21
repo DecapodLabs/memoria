@@ -192,7 +192,7 @@ pub fn normalize_words(text: &str) -> Vec<String> {
     out
 }
 
-fn sha256_bytes32(data: &[u8]) -> [u8; 32] {
+pub(crate) fn sha256_bytes32(data: &[u8]) -> [u8; 32] {
     let hex = sha256_hex(data);
     let mut out = [0u8; 32];
     let b = hex.as_bytes();
@@ -575,28 +575,30 @@ impl ScaleStore {
             return Ok((None, stats));
         }
         // Binary search for candidate archive(s) whose [min_id, max_id] covers `id`
+        // (handles both disjoint sequential archives and overlapping ranges after 3-way merges).
         let pos = dir.partition_point(|e| e.max_id < id);
-        if pos >= dir.len() || dir[pos].min_id > id {
-            stats.archives_skipped = dir.len();
-            return Ok((None, stats));
+        let mut checked = 0usize;
+        for entry in &dir[pos..] {
+            if entry.min_id > id {
+                continue;
+            }
+            checked += 1;
+            // Verify exact membership in local ledger BEFORE inflating any compressed block!
+            let led_bytes = fs::read(self.archive_led_path(entry.archive_id))
+                .map_err(|e| format!("read ledger: {e}"))?;
+            stats.ledgers_opened += 1;
+            stats.bytes_read += led_bytes.len() as u64;
+            if let Some(slot) = ledger_find_id_slot(&led_bytes, id)? {
+                stats.archives_skipped = dir.len().saturating_sub(checked);
+                // Seek and inflate ONLY the single 256-record block containing `slot`!
+                let block_idx = slot / BLOCK_SIZE;
+                let recs = self.read_single_block(entry.archive_id, block_idx, &mut stats)?;
+                let hit = recs.into_iter().find(|r| r.id == id);
+                return Ok((hit, stats));
+            }
         }
-        let entry = &dir[pos];
-        stats.archives_skipped = dir.len().saturating_sub(1);
-
-        // Verify exact membership in local ledger BEFORE inflating any compressed block!
-        let led_bytes = fs::read(self.archive_led_path(entry.archive_id))
-            .map_err(|e| format!("read ledger: {e}"))?;
-        stats.ledgers_opened += 1;
-        stats.bytes_read += led_bytes.len() as u64;
-        let Some(slot) = ledger_find_id_slot(&led_bytes, id)? else {
-            return Ok((None, stats));
-        };
-
-        // Seek and inflate ONLY the single 256-record block containing `slot`!
-        let block_idx = slot / BLOCK_SIZE;
-        let recs = self.read_single_block(entry.archive_id, block_idx, &mut stats)?;
-        let hit = recs.into_iter().find(|r| r.id == id);
-        Ok((hit, stats))
+        stats.archives_skipped = dir.len().saturating_sub(checked);
+        Ok((None, stats))
     }
 
     fn read_single_block(
@@ -1259,7 +1261,7 @@ fn write_ledger_label_section(out: &mut Vec<u8>, map: &BTreeMap<u32, Vec<u16>>) 
     }
 }
 
-fn ledger_header_and_ids(raw: &[u8]) -> Result<(usize, usize)> {
+pub(crate) fn ledger_header_and_ids(raw: &[u8]) -> Result<(usize, usize)> {
     if raw.len() < 56 || &raw[0..8] != LED_MAGIC {
         return Err("invalid ledger header".into());
     }
@@ -1361,7 +1363,9 @@ pub(crate) fn ledger_lookup_label_slots(raw: &[u8], target_lid: u32) -> Result<V
     Ok(Vec::new())
 }
 
-fn ledger_extract_term_counts(raw: &[u8]) -> Result<(Vec<(Vec<u8>, u16)>, Vec<(u32, u16)>)> {
+pub(crate) fn ledger_extract_term_counts(
+    raw: &[u8],
+) -> Result<(Vec<(Vec<u8>, u16)>, Vec<(u32, u16)>)> {
     let (_, ids_end) = ledger_header_and_ids(raw)?;
     let (dir, terms, _, mut pos) = parse_word_section(raw, ids_end)?;
     let mut words = Vec::with_capacity(dir.len() / RTG_DIR_ROW);
@@ -1383,7 +1387,7 @@ fn ledger_extract_term_counts(raw: &[u8]) -> Result<(Vec<(Vec<u8>, u16)>, Vec<(u
     Ok((words, labels))
 }
 
-fn encode_routing_shard(map: &BTreeMap<(u8, Vec<u8>), Vec<(u32, u16)>>) -> Vec<u8> {
+pub(crate) fn encode_routing_shard(map: &BTreeMap<(u8, Vec<u8>), Vec<(u32, u16)>>) -> Vec<u8> {
     let mut keys_blob = Vec::new();
     let mut post_blob = Vec::new();
     let mut dir = Vec::with_capacity(map.len() * RTG_DIR_ROW);
@@ -1413,7 +1417,7 @@ fn encode_routing_shard(map: &BTreeMap<(u8, Vec<u8>), Vec<(u32, u16)>>) -> Vec<u
     out
 }
 
-fn decode_routing_shard(raw: &[u8]) -> Result<BTreeMap<(u8, Vec<u8>), Vec<(u32, u16)>>> {
+pub(crate) fn decode_routing_shard(raw: &[u8]) -> Result<BTreeMap<(u8, Vec<u8>), Vec<(u32, u16)>>> {
     if raw.len() < 20 || &raw[0..8] != RTG_MAGIC {
         return Err("invalid routing shard".into());
     }
