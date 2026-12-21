@@ -6,11 +6,12 @@
 #![forbid(unsafe_code)]
 
 pub use memoria_core::{
-    archive, bitemporal, codec, conversation_recall, edges, engine, glacier_cli, lifecycle,
-    lineage, provenance, retrieval, review, scale_store, Confidence, Datagram, DerivationKind,
-    Durability, Error, Field, Importance, KnowledgeKind, MaintenanceState, Metadata, NodeKind,
-    Predicate, Priority, References, RelationDepth, RelationWeight, Sensitivity, SourceKind,
-    SourceValue, TemporalKind, Value, PRESENCE_MASK, VERSION,
+    archive, bitemporal, codec, conversation_recall, derived_views, edges, engine, glacier_cli,
+    librarian, lifecycle, lineage, local_conversations, provenance, retrieval, review, scale_store,
+    unified_recall, Confidence, Datagram, DerivationKind, Durability, Error, Field, Importance,
+    KnowledgeKind, MaintenanceState, Metadata, NodeKind, Predicate, Priority, References,
+    RelationDepth, RelationWeight, Sensitivity, SourceKind, SourceValue, TemporalKind, Value,
+    PRESENCE_MASK, VERSION,
 };
 
 pub mod config;

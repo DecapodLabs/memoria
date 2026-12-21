@@ -70,6 +70,11 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - **Honest locator status (no fabricated links)**: Permitted-but-unavailable sources (`SourceAccessState::Unavailable`) are explicitly labeled `locator_status: "permitted_unavailable"` with `source_url: null` and `fabricated_links: false`, distinct from revoked sources (omitted entirely).
 - **Untrusted imported instructions**: All captured payloads and offline turn excerpts are scanned via `inspect_untrusted_text`, wrapped with `untrusted_data: true`, `executable: false`, and `quarantined: <bool>`, and never executed. Verified by `tests/provenance_and_recall.rs` and `tests/cross_client_qualification.rs`.
 
+### Local Conversation Indexing & Personal Librarian Isolation (#115, #116, #119, #123, #126)
+- **Pre-persistence `#84` secret redaction & root containment**: `crates/memoria-core/src/local_conversations.rs` applies `redact_secrets` (stripping PEM keys, embedded URL credentials, API/bearer tokens, key=value secrets, and canary patterns) BEFORE persisting index records, checkpoints, or quarantine diagnostics. Symlink escapes outside canonical authorized roots are rejected; unrelated profiles are never discovered; read-only indexing grants never authorize publication (`publication_granted: false`).
+- **Replay-proof `#110` revocation**: `revoke_local_conversation` and `DerivedViewRequest::RevokeSource` immediately purge matching turns, invalidate cached summaries (`cache_epoch`), and record permanent withdrawal tombstones so subsequent refreshes or full rebuilds never resurrect withdrawn content.
+- **Host-bound Personal Librarian capability & OS-isolation boundaries (#123)**: `crates/memoria-core/src/librarian.rs` binds caller, audience, purpose, permitted stores, and separated `search`/`disclose`/`cite`/`export`/`promote` actions outside the prompt. Prompt-asserted roles (`"librarian"`) are ignored; delegated calls intersect permissions (anti-proxy); grant expiry and revocation are checked both before ranking and at delivery time; unauthorized or revoked queries return byte-for-byte identical zero-leakage abstentions (`status: "abstained"`, zero counts/IDs/hints). `os_isolation_boundaries()` explicitly documents that direct filesystem reads, process memory inspection, and raw client SQLite/JSONL access across processes sharing an OS user account require OS user/container/sandbox isolation outside in-process API checks. Verified by `tests/local_conversations_115_116.rs`, `tests/recall_ablation_views_librarian_117_123.rs`, and `tests/extended_qualification_126.rs`.
+
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -148,7 +153,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `src/` (10 files), `tests/` (26 files)
+- Repository signal fingerprint: `88baba73804d95fb63adbd9bc3c0e60a3bd84df16e98b1bd8910e7281a99810f`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (21 files), `docs/` (1 files), `src/` (10 files), `tests/` (29 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
