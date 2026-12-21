@@ -59,6 +59,11 @@
       "id": "cp_132_evolving_relevance",
       "summary": "Implement Memoria #132 evolving relevance module, CLI commands, living specs, and 8 adversarial integration tests",
       "input_digest": "sha256:a295658c2260025b06019af83d5a56e5275265dbe0fe764c674cd186c4ff8152"
+    },
+    {
+      "id": "cp_132_plan_approved",
+      "summary": "Approve governed plan and bind release-bound projections for Memoria #132",
+      "input_digest": "sha256:edf6763aedc771d132449987f08d59523d5e13e40f84903ffcc0313b9687dd94"
     }
   ],
   "intents": {
@@ -86,18 +91,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
       "todo_ids": [
         "feat_01mabbb70ar7a1ea"
       ],
-      "updated_at": "1797824854Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797825346Z"
     },
     "trajectory": {
       "active_boundaries": [
