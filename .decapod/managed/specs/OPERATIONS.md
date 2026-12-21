@@ -10,6 +10,12 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
+## Standalone Release & Distribution Pipeline (`.github/workflows/release.yml`, `flake.nix`, `packaging/homebrew/memoria.rb`, `#128`)
+
+- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Tag-triggered (`v*`) and `workflow_dispatch` builds compile `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`, package `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publish them to GitHub Releases.
+- **Crate & package distribution:** `Cargo.toml` uses package name `decapod-memoria` (avoiding the occupied `memoria` crate name on crates.io) while preserving binary `memoria` and library `memoria`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. `flake.nix` and `packaging/homebrew/memoria.rb` provide Nix and Homebrew packaging definitions.
+- **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
+
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
 - [ ] SLOs and alert thresholds defined.

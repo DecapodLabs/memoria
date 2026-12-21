@@ -69,6 +69,11 @@
       "id": "memoria-readme-support-restored",
       "summary": "Restore Support Memoria donation link alongside Install Memoria with regression test",
       "input_digest": "sha256:69ac9dae5f3d00838010134b5453ccd8c63da0f0e16d6b40647211c9ba0cf613"
+    },
+    {
+      "id": "memoria-all-specs-updated",
+      "summary": "Author material updates to INTERFACES, OPERATIONS, and SECURITY specs for Linux validation (#127-#128, #142-#144)",
+      "input_digest": "sha256:35661f4bbd109a21fb04aa322f23936ae3f9fa50bf7935d51344a77a9ac93ff2"
     }
   ],
   "intents": {
@@ -112,34 +117,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Restored README Support Memoria donation link alongside Install Memoria with regression coverage (#143)",
+          "reason": "Documented src/ops.rs standalone CLI, verify_single_append, decapod-memoria crate, and packaging (#127-#128, #142-#144)",
           "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
           "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
           "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "README Support Memoria link restored to verified Stripe destination without changing CLI interfaces",
+          "reason": "Documented --store/--version/--help, init/setup/remember/recall/revise/provenance/recover-store/verify-append, and README Support Memoria link",
           "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
           "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
-          "spec_material_hash": "7efab44e4cbb7a4b211bc89e051659fae4c5378bb3462607f397911f632e500c"
+          "spec_material_hash": "967e0e065a430f1ef43511d158671673ff85f9a243e1ac5182ed68e9bf1bc928"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Release workflow and Linux validation path unchanged",
+          "reason": "Documented .github/workflows/release.yml, decapod-memoria crate packaging, flake.nix, Homebrew formula, and Linux validation path",
           "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
           "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
-          "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
+          "spec_material_hash": "f6926913480558785b4e0bf0929b02787b566c58d064e7edb03113f08888fd99"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "External hosted Stripe link adds zero client-side scripts or repo credentials",
+          "reason": "Documented public-repo write block, zero-PII verify-append, and anchored crate include hygiene",
           "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
           "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
-          "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
+          "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
@@ -150,7 +155,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797828691Z"
+      "updated_at": "1797828806Z"
     },
     "trajectory": {
       "active_boundaries": [

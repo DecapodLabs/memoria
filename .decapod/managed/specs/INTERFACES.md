@@ -3,6 +3,12 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Standalone CLI Contract & Agent-Run Operations (`src/ops.rs`, `src/main.rs`, `src/sync.rs`, `#127`–`#128`, `#142`–`#144`)
+
+- **Global options & discovery:** `--store <PATH>` / `--repo <PATH>` (and `MEMORIA_STORE` env var) select any store directory without `cd`. `--version` / `version` returns `{name: "memoria", crate_name: "decapod-memoria", version, schema_version: 2, decapod_required_for_core: false}`; `--help` / `help` returns quickstart usage.
+- **Agent-run lifecycle commands:** `init [PATH] [--local-only]`, `setup [--provision-private [--name REPO] [--owner OWNER]]`, `remember`, `recall [QUERY]`, `revise`, `provenance <ID_OR_QUERY> [REV]`, `recover-store [REV]`, and `verify-append <BASE> <CANDIDATE>`. Every command emits deterministic JSON with explicit `durability_state` (`local`/`pending`/`durable`), `retry_safe`, `missing_capability`, `human_decision_required`, and `next_action`.
+- **README support link:** `README.md` preserves the verified `Support Memoria` Stripe link (`https://buy.stripe.com/9B65kD9ws16ogDxb7483C00`) prominently alongside `Install Memoria`, regression-tested by `tests/ops_and_docs_142_144.rs`.
+
 ## Public README navigation
 
 The Orbit wordmark in README.md links to https://decapodlabs.ai/#memoria. GitHub renders the repository asset `assets/memoria-orbit.gif` as a single linked image. The README uses a commit-specific raw image URL so cached copies of earlier ribbons cannot mask a release. Update the URL when publishing a replacement. The primary 880 × 656 animated WebP preserves smooth gradients and partial transparency at twice the 440px display width. The transparent 780 × 582 GIF fallback fits the white Memoria lettering to the moving orange opening over 72 frames. The copyable prompt below the installer is optional and asks agents to retain important knowledge selectively. The website handles the moving target inside the ribbon and links back to the public Memoria repository.
