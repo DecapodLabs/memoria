@@ -49,6 +49,11 @@
       "id": "memoria-142-144-127-128",
       "summary": "Implement standalone CLI contract, agent-run everyday ops, verify-append, packaging, black-box tests, and rebuilt docs (#142-#144, #127-#128)",
       "input_digest": "sha256:2b0365e3512b1aa51879d6aeefcad9af11eaba703867c2b0d53b979b23b085ca"
+    },
+    {
+      "id": "memoria-142-reconciled-flake",
+      "summary": "Reconcile reviewed_sources_digest for flake.nix (#128)",
+      "input_digest": "sha256:cefde8e3cc360cf2cfbe480bde4e51810abec4c7536b60b4e232fe8425e735a8"
     }
   ],
   "intents": {
