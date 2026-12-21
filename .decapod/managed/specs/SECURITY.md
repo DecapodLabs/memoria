@@ -48,7 +48,7 @@ flowchart LR
 | Sensitive | tokens, PII, secrets | encrypted | least privilege |
 
 ## Sensitive Data Handling
-Keep private evidence and datagrams out of the public template. Git retains earlier revisions after a correction. `src/store.rs` limits data-only changes to `note-data/`, and reviewers must still check the proposed diff and enforce repository access controls.
+Keep private evidence and datagrams out of the public template. Git retains earlier revisions after a correction. `src/store.rs` and `src/sync.rs` (`verify_data_only`, `check_ci_diff`) limit data-only fast-path changes to canonical v2 (`note-data/graph`, `note-data/<u32>`) or Glacier `memoria.scale.v1` (`note-data/active/segment.bin`, `note-data/archives/**`, `note-data/routing/**`, `note-data/edges/**`, `note-data/meta/dictionaries.json`) paths, enforcing the 256-byte datagram payload limit (`MAX_DATAGRAM_PAYLOAD_BYTES = 240`) and zero-PII verification (`verify_glacier_blobs`), while `memoria scale-deps` remains strictly advisory (`auto_invalidated: false`, zero payload inflation). Reviewers must still check the proposed diff and enforce repository access controls.
 
 ### Filtered Export Privacy Boundary (#83)
 `src/lifecycle.rs` (`PermittedExportView::build`, `export_rev`) enforces a single sensitivity-governed permitted view before rendering JSON, Markdown, or `.tar.gz` bundles (`manifest.json`, `export.json`, `export.md`) and CLI command output:
@@ -141,7 +141,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (15 files), `tests/` (18 files)
+- Repository signal fingerprint: `3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (19 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
