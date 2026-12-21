@@ -84,6 +84,11 @@
       "id": "ckpt-file-7",
       "summary": "fix(local_conversations): track bumped revision key during full_rescan so same-size rewrites match clean rebuild (#159)",
       "input_digest": "sha256:778db209e9a67c546a20c249befc46b0bffd5db155531de015b5c5b290dce058"
+    },
+    {
+      "id": "ckpt-file-8",
+      "summary": "test(p0): add full qualification suite for #158 recurring answer refresh and #159 verified-fix recall",
+      "input_digest": "sha256:ebef3c40f3ab43574bddb995ac3a81265835cbe6b667f0a86d0aa632381abbfa"
     }
   ],
   "intents": {
