@@ -11,7 +11,8 @@ Describe the configured project from purpose to architecture to implementation d
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
 ## Product Outcome
-- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
+- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod.
+- First-principles agent-run UX (#142–#144, #127–#128): eliminate avoidable manual technical steps between "Set up Memoria and remember this" and fresh-agent "What was that thing I saved?", verify single-note appends with zero PII, ship standalone packaging (`flake.nix`, Homebrew formula, standalone CLI `--version`/`--store`/`init`), and gate user-facing documentation against observed behavior.
 
 ## What This Project Is
 Memoria is a Git-native knowledge graph. Agents interpret user requests and use the Rust CLI to store and retrieve notes.
@@ -40,11 +41,8 @@ flowchart LR
 | Area | In Scope | Proof Surface |
 |---|---|---|
 | Core workflow | Capture a classified note and retrieve its evidence and links from a fresh clone | `tests/journey.rs` |
-| Standalone embedded engine (#109) | Expose pure offline storage, atomic CAS writes, long-body/aux round-trip, lineage, dependency review, and bitemporal recall via `memoria-core` with zero Decapod dependency | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
-| Bitemporal & scoped recall (#110) | Resolve valid-time vs known-time, scoped exceptions, negative/expired rules, contradictions under tight budgets, independent evidence dimensions, and withdrawn suppression | `tests/bitemporal_known_answer.rs` |
-| Conversation & turn provenance (#112) | Link derived notes to source conversation ID, client ref, turn/span range, edit revision, branch, and available time via auxiliary metadata (preserving 256-byte core datagrams), with replay dedup, optional transcripts, credential-free URLs, and untrusted-data quarantine | `tests/provenance_and_recall.rs` |
-| Symptom-to-conversation recall (#113) | Recall originating diagnostic conversations from natural-language symptoms without title/client/date/repo clues, grouping by thread, preferring diagnosis over discarded theories, distinguishing discussion vs current fix, abstaining on insufficient evidence, and filtering revoked sources before ranking | `tests/provenance_and_recall.rs` |
-| Cross-client & 50K qualification (#114) | Qualify bidirectional cross-client capture->close->query (clean clone, reindex, archive rollover, disconnected local run), baseline vs candidate metrics, and 50K-record cold/warm latency | `tests/cross_client_qualification.rs` |
+| Evolving relevance (#132) | Explain why a saved link mattered at capture (`why-then`) and why it might matter now (`why-now`) with attributable passage + prior-note citations, preserving source material, human commentary, and agent interpretations independently | `tests/evolving_relevance_132.rs` |
+| Onboarding & cross-agent handoff (#129, #130, #131) | Product documentation portal (`docs/docs.json`, `docs/index.md`, `docs/xkcd-quickstart.md`) leading with the two-agent xkcd quickstart above installation details, honest current-vs-gap framing for `#132`/`#133`, and offline synthetic-homepage handoff verification | `tests/xkcd_quickstart_131.rs` |
 | Data contracts | Document canonical inputs/outputs | [INTERFACES.md](./INTERFACES.md) and schema checks |
 | Delivery quality | Block promotion on broken proof surfaces | [VALIDATION.md](./VALIDATION.md) blocking gates |
 
@@ -137,15 +135,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 60 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (17), `docs/` (1), `src/` (10), `tests/` (26)
-- Core modules: 10 | Workflows: 3 | Integration targets: 26
+- Tracked significant codebase files: 64 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (15), `docs/` (1), `packaging/` (1), `src/` (12), `tests/` (28)
+- Core modules: 12 | Workflows: 4 | Integration targets: 28
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `src/` (10 files), `tests/` (26 files)
+- Repository signal fingerprint: `650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

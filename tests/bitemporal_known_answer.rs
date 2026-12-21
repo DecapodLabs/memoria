@@ -813,6 +813,10 @@ fn known_answer_set_full_bitemporal_scoped_and_withdrawn_verification() {
             time_to: None,
             labels: Vec::new(),
             include_graph_hops: 0,
+            min_score: None,
+            fuzzy_vocab_budget: None,
+            fuzzy_candidate_budget: None,
+            denied_sources: Vec::new(),
         })
         .unwrap();
     assert!(ranked["hits"].as_array().unwrap().is_empty());

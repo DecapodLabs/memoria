@@ -10,6 +10,12 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
+## Standalone Release & Distribution Pipeline (`.github/workflows/release.yml`, `flake.nix`, `packaging/homebrew/memoria.rb`, `#128`)
+
+- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Tag-triggered (`v*`) and `workflow_dispatch` builds compile `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` (both macOS targets built on `macos-latest`), package `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publish them via `publish-github-release`.
+- **crates.io & package distribution (`memoria-ai`):** `Cargo.toml` publishes crate `memoria-ai` (`publish` enabled, keywords/categories populated) while preserving executable `[[bin]] name = "memoria"` and library `[lib] name = "memoria"`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. After `build` succeeds, `publish-crates-io` runs `cargo package --list --locked`, `cargo publish --dry-run --locked`, and idempotent `cargo publish --locked` using repository secret `CARGO_REGISTRY_TOKEN`. `flake.nix` (`pname = "memoria-ai"`) and `packaging/homebrew/memoria.rb` provide Nix and Homebrew packaging definitions.
+- **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
+
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
 - [ ] SLOs and alert thresholds defined.
@@ -21,11 +27,11 @@ Use the seeded context below as a starting point to verify against repository so
 ## Deployment Model
 Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root. On solo private instances, `memoria sync` (or `memoria capture` with `"auto_merge": true`) enforces the `note-data/`-only diff gate (`memoria verify-data`), reconciles pending `refs/heads/memoria/*` branches and remote advances, fast-forward pushes to the verified private remote (`git ls-remote` verified), falls back to zero-PII private PR publication (`src/pr_publish.rs`) when branch protection rejects direct push to `main` (verifying incorporation by `note-data` tree OID and keeping unknown visibility local), and refuses pushes to public `DecapodLabs/memoria`. Tunable via `memoria.json` < `git config memoria.*` < `MEMORIA_*` env < per-request JSON (`memoria config`).
 
-### Note-Data-Only CI Integrity Fast Path (#90)
-Both `.github/workflows/memoria.yml` (`Rust schema, retrieval and Git journeys`) and `.github/workflows/decapod-validate.yml` (`validate`) preserve their required check names on both `pull_request` and `push` to `main` while routing verified `note-data/`-only diffs through a single lightweight `Note integrity` check (`memoria check-ci-diff BASE HEAD`):
-- **Strict classification**: Both workflows fetch full history (`fetch-depth: 0`) and inspect the full range `BASE..HEAD` with `--no-renames --ignore-submodules=none` so cross-boundary renames, mixed app+data changes, deletions, symlinks, submodules, empty diffs, and missing/initial history fail closed to full engineering CI and Decapod validation.
-- **Zero-PII integrity output**: On a verified `note-data/`-only diff, `memoria check-ci-diff` validates all changed datagrams and canonical graph consistency without printing note payloads or metadata, reporting counts and failing record IDs with actionable recovery guidance while skipping unrelated app tests and spec drift checks.
-- **Runner availability vs corrupt data**: A GitHub Actions job that fails with zero recorded steps indicates runner/billing/Actions infrastructure unavailability rather than corrupt `note-data/`; verify locally with `memoria verify-data BASE HEAD` before retrying. Verified by `tests/sync.rs::issue_90_note_data_ci_integrity_routing_and_boundaries`.
+### Note-Data-Only CI Integrity Fast Path (#90, #92)
+Both `.github/workflows/memoria.yml` (`Rust schema, retrieval and Git journeys`) and `.github/workflows/decapod-validate.yml` (`validate`) preserve their required check names on both `pull_request` and `push` to `main` while routing verified `note-data/`-only diffs (both legacy v2 and Glacier `memoria.scale.v1` including `note-data/meta/dictionaries.json`) through a single lightweight `Note integrity` check (`memoria check-ci-diff BASE HEAD`):
+- **Bounded shallow fetch & strict classification**: Both workflows default to `fetch-depth: 2` with targeted `git fetch --no-tags --depth=1 origin "${CHANGE_BASE}"` (eliminating unnecessary full-history downloads on data-only PRs) and inspect `BASE..HEAD` with `--no-renames --ignore-submodules=none` so cross-boundary renames, mixed app+data changes, deletions, symlinks, submodules, empty diffs, and missing/initial history fail closed to full engineering CI and Decapod validation.
+- **Zero-PII O(delta) integrity output**: On a verified Glacier or v2 `note-data/`-only diff, `memoria check-ci-diff` (and `memoria sync`'s `verify_data_only` gate) validates only changed blobs/datagrams without printing note payloads or metadata, reporting counts and failing shard/record IDs with actionable recovery guidance while skipping unrelated app tests and spec drift checks.
+- **Glacier sync, 3-way reconciliation, GC `-delta`, concurrency, and recovery (`#92`, `#93`, `#124`, `#125`)**: `memoria sync` reconciles both fast-forwardable and diverged Glacier histories via `reconcile_glacier_commits` (strict `unique_merge_base` ancestry enforcement failing closed on missing or ambiguous criss-cross ancestors, immutable sealed `.mba` preservation, simultaneous-rollover archive retagging, dictionary/edge provenance merging, redaction non-resurrection, and safe conflict branch preservation) with O(1) `glacier_status` reporting. Root `.gitattributes` marks `note-data/archives/**/*.mba`, `*.mba`, `*.tar.gz`, and `*.json.gz` as `binary -delta` so `git gc --prune=now` skips delta searches on pre-compressed archives (`0` delta-stored `.mba` blobs verified via `git verify-pack -v`; 5M-record post-GC `.git` shrinks from 182.1 MB to 171.8 MB). Both `ScaleStore::capture_one` and `glacier_cli::commit_glacier_files` coordinate concurrent OS processes via `ArchiveLock` (`flock`) with idempotent capture retries, and stale `.tmp.*` crash artifacts are ignored on open/read/capture recovery. Verified by `tests/sync.rs::issue_90_note_data_ci_integrity_routing_and_boundaries` and `tests/glacier_cli_qualification.rs` (including the `#124` full reconciliation checklist and `#125` 20-process concurrent stress qualification).
 
 ### Updating an Existing Template Fork (#77, #78, #79, #98)
 At session start in a private instance, run `cargo run --locked -- auto-update` (which respects `[updates]` in root `config.toml`: `check_on_session_start`, `auto_apply` defaulting to `false` for notify-only, `channel` = `"main"` or `"latest"`, `mode` = `"ff_only"` or `"branch_only"`, and `check_interval_hours`). `.gitignore` ignores `/target` so Cargo builds never dirty `git status` or block `clean_main()` / `upgrade-apply`. A lightweight `git ls-remote` pre-check returns `up_to_date` with `fast_path: true` and zero packfile download when upstream has not moved, and `auto-update` performs at most one fetch across check and apply, reusing the exact verified object without re-resolving moving refs. `.git/memoria-last-update-check` is stamped only after the check or apply succeeds so transient failures do not suppress retries.
@@ -158,15 +164,15 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (3): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`
+- Operational/deployment/workflow surfaces (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`, `flake.nix`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `src/` (10 files), `tests/` (26 files)
+- Repository signal fingerprint: `650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
