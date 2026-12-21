@@ -69,6 +69,17 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - **Anti-resurrection across restore and sync**: `capture` refuses `replaces: true` overwrites of already-redacted nodes (`cannot silently resurrect redacted node`), and `reconcile_commits` keeps redaction intact across unrelated stale-writer merges while failing closed on stale-writer edits to redacted nodes.
 - **Pinned historical revisions & permanent deletion**: Git history intentionally retains prior commits; queries pinned to pre-redaction revisions, older clones, derived archives, and backups still contain pre-redaction content until a clean export-and-reinit destroys old clones/remotes. Verified by `tests/lifecycle.rs::issue_84_redaction_durability_across_recall_export_index_archive_and_sync`.
 
+### Conversation Provenance & Recall Privacy Boundary (#112, #113, #114)
+`crates/memoria-core/src/provenance.rs` and `crates/memoria-core/src/conversation_recall.rs` enforce four security invariants for cross-client conversation notes:
+- **Credential-free source URLs**: `sanitize_source_url` rejects disallowed schemes (`javascript:`, `file://`, `data:`), rejects embedded `user:pass@` authority credentials by default (or strips them under `UrlCredentialPolicy::Strip`), and strips secret query/fragment parameters (`token`, `api_key`, `auth`, `secret`, `password`, `sig`, `jwt`, `session`, `cookie`) before persistence.
+- **Zero-leak pre-ranking revocation & sensitivity filter**: `conversation_recall` and `conversation_recall_scale` exclude `SourceAccessState::Revoked`, `[REDACTED]`, `Attention::Dismissed`, expired `retention_until`, and over-`max_sensitivity` records BEFORE IDF computation, scoring, counting, or grouping. Revoked threads never appear in results, snippets, counts, metadata, or clarifying questions.
+- **Honest locator status (no fabricated links)**: Permitted-but-unavailable sources (`SourceAccessState::Unavailable`) are explicitly labeled `locator_status: "permitted_unavailable"` with `source_url: null` and `fabricated_links: false`, distinct from revoked sources (omitted entirely).
+- **Untrusted imported instructions**: All captured payloads and offline turn excerpts are scanned via `inspect_untrusted_text`, wrapped with `untrusted_data: true`, `executable: false`, and `quarantined: <bool>`, and never executed. Verified by `tests/provenance_and_recall.rs` and `tests/cross_client_qualification.rs`.
+
+### Local Conversation Indexing & Personal Librarian Isolation (#115, #116, #119, #123, #126)
+- **Pre-persistence `#84` secret redaction & root containment**: `crates/memoria-core/src/local_conversations.rs` applies `redact_secrets` (stripping PEM keys, embedded URL credentials, API/bearer tokens, key=value secrets, and canary patterns) BEFORE persisting index records, checkpoints, or quarantine diagnostics. Symlink escapes outside canonical authorized roots are rejected; unrelated profiles are never discovered; read-only indexing grants never authorize publication (`publication_granted: false`).
+- **Replay-proof `#110` revocation**: `revoke_local_conversation` and `DerivedViewRequest::RevokeSource` immediately purge matching turns, invalidate cached summaries (`cache_epoch`), and record permanent withdrawal tombstones so subsequent refreshes or full rebuilds never resurrect withdrawn content.
+- **Host-bound Personal Librarian capability & OS-isolation boundaries (#123)**: `crates/memoria-core/src/librarian.rs` binds caller, audience, purpose, permitted stores, and separated `search`/`disclose`/`cite`/`export`/`promote` actions outside the prompt. Prompt-asserted roles (`"librarian"`) are ignored; delegated calls intersect permissions (anti-proxy); grant expiry and revocation are checked both before ranking and at delivery time; unauthorized or revoked queries return byte-for-byte identical zero-leakage abstentions (`status: "abstained"`, zero counts/IDs/hints). `os_isolation_boundaries()` explicitly documents that direct filesystem reads, process memory inspection, and raw client SQLite/JSONL access across processes sharing an OS user account require OS user/container/sandbox isolation outside in-process API checks. Verified by `tests/local_conversations_115_116.rs`, `tests/recall_ablation_views_librarian_117_123.rs`, and `tests/extended_qualification_126.rs`.
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -152,7 +163,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (30 files)
+- Repository signal fingerprint: `fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (21 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (33 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

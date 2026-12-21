@@ -16,9 +16,15 @@ use crate::{
     bitemporal::{bitemporal_recall, BitemporalRecallRequest},
     codec::sha256_hex,
     conversation_recall::{conversation_recall, ConversationRecallRequest},
+    derived_views::{handle_derived_view, DerivedViewRequest},
     edges::edge_inventory,
+    librarian::{librarian_query, os_isolation_boundaries, LibrarianQueryRequest},
     lifecycle::{export_rev, redact_node},
     lineage::{note_lineage, LineageRequest},
+    local_conversations::{
+        index_local_conversations, local_adapter_capabilities, revoke_local_conversation,
+        IndexConversationsRequest, RevokeConversationRequest,
+    },
     provenance::{
         capture_conversation_notes, client_capabilities, load_all_provenance, provenance_from_aux,
         ConversationCaptureRequest, ConversationProvenance,
@@ -28,6 +34,10 @@ use crate::{
     store::{
         capture_local, capture_local_conditional, git, lookup, recover, revision, search, snapshot,
         status, verify, with_repo_root, Capture, Edge, QueryOptions, Selector,
+    },
+    unified_recall::{
+        build_portable_handoff, run_retrieval_ablation, search_turns_and_notes, AblationBudgets,
+        PortableHandoffRequest, UnifiedSearchRequest,
     },
     Predicate, VERSION,
 };
@@ -367,6 +377,55 @@ impl MemoriaEngine {
 
     pub fn recover(&self, rev: &str, tree: &str) -> Result<Value, CoreError> {
         self.run(|| recover(rev, tree))
+    }
+
+    pub fn index_conversations(&self, req: &IndexConversationsRequest) -> Result<Value, CoreError> {
+        self.run(|| {
+            let report = index_local_conversations(req)?;
+            serde_json::to_value(report).map_err(|e| e.to_string())
+        })
+    }
+
+    pub fn adapter_capabilities(&self) -> Value {
+        local_adapter_capabilities()
+    }
+
+    pub fn revoke_conversation(&self, req: &RevokeConversationRequest) -> Result<Value, CoreError> {
+        self.run(|| revoke_local_conversation(req))
+    }
+
+    pub fn search_history(&self, req: &UnifiedSearchRequest) -> Result<Value, CoreError> {
+        self.run(|| {
+            let resp = search_turns_and_notes(req)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        })
+    }
+
+    pub fn portable_handoff(&self, req: &PortableHandoffRequest) -> Result<Value, CoreError> {
+        self.run(|| {
+            let handoff = build_portable_handoff(req)?;
+            serde_json::to_value(handoff).map_err(|e| e.to_string())
+        })
+    }
+
+    pub fn retrieval_ablation(&self, budgets: Option<AblationBudgets>) -> Result<Value, CoreError> {
+        let report = run_retrieval_ablation(budgets);
+        serde_json::to_value(report).map_err(|e| CoreError::Engine(e.to_string()))
+    }
+
+    pub fn derived_view(&self, req: &DerivedViewRequest) -> Result<Value, CoreError> {
+        self.run(|| handle_derived_view(req))
+    }
+
+    pub fn librarian_query(&self, req: &LibrarianQueryRequest) -> Result<Value, CoreError> {
+        self.run(|| {
+            let resp = librarian_query(req)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        })
+    }
+
+    pub fn librarian_os_boundaries(&self) -> Value {
+        os_isolation_boundaries()
     }
 
     /// Atomically advance or create `ref_name` to `new_oid` iff its current OID equals `expected_old_oid`.

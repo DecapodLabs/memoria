@@ -4,13 +4,18 @@ use memoria::{
     bitemporal::bitemporal_recall,
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
     conversation_recall::conversation_recall,
+    derived_views::handle_derived_view,
     edges::edge_inventory,
     engine::core_info,
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
+    librarian::{librarian_query, os_isolation_boundaries},
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
     lineage::note_lineage,
+    local_conversations::{
+        index_local_conversations, local_adapter_capabilities, revoke_local_conversation,
+    },
     mascot::run_mascot_cmd,
     ops::{
         help_info, init_store, provenance, recall, recover_store, remember, revise, setup_store,
@@ -28,6 +33,7 @@ use memoria::{
     review::review_dependencies,
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{check_ci_diff, sync_repo, verify_data_only, verify_single_append},
+    unified_recall::{build_portable_handoff, run_retrieval_ablation, search_turns_and_notes},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
     Field, Predicate, VERSION,
 };
@@ -382,6 +388,30 @@ fn run() -> Result<Value, String> {
         [op] if op == "capture-provenance" => capture_conversation_notes(&input()?),
         [op] if op == "conversation-recall" => conversation_recall(&input()?),
         [op] if op == "client-capabilities" => Ok(client_capabilities()),
+        [op] if op == "index-conversations" => {
+            let report = index_local_conversations(&input()?)?;
+            serde_json::to_value(report).map_err(|e| e.to_string())
+        }
+        [op] if op == "adapter-capabilities" => Ok(local_adapter_capabilities()),
+        [op] if op == "revoke-conversation" => revoke_local_conversation(&input()?),
+        [op] if op == "search-history" => {
+            let resp = search_turns_and_notes(&input()?)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "handoff" => {
+            let h = build_portable_handoff(&input()?)?;
+            serde_json::to_value(h).map_err(|e| e.to_string())
+        }
+        [op] if op == "ablation-bench" => {
+            let report = run_retrieval_ablation(None);
+            serde_json::to_value(report).map_err(|e| e.to_string())
+        }
+        [op] if op == "derived-view" => handle_derived_view(&input()?),
+        [op] if op == "librarian" => {
+            let resp = librarian_query(&input()?)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "librarian-boundaries" => Ok(os_isolation_boundaries()),
         [op] if op == "core-info" => Ok(core_info()),
         [op, rev] if op == "scan-injection" => scan_injection(rev, None),
         [op, rev, node_id] if op == "scan-injection" => {
