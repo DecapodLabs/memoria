@@ -13,7 +13,7 @@ Use the seeded context below as a starting point to verify against repository so
 ## Standalone Release & Distribution Pipeline (`.github/workflows/release.yml`, `flake.nix`, `packaging/homebrew/memoria.rb`, `#128`)
 
 - **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Restricted to `DecapodLabs/memoria` on tag-triggered (`v*`) and `workflow_dispatch` runs with least-privilege workflow `contents: read` (elevating `contents: write` only on `publish-github-release`). Compiles `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` (both macOS targets built on `macos-latest`), packages `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publishes them via `publish-github-release` (`gh release --repo "${GITHUB_REPOSITORY}"`).
-- **crates.io & package distribution (`memoria-ai`):** `Cargo.toml` publishes crate `memoria-ai` (`publish` enabled, keywords/categories populated) while preserving executable `[[bin]] name = "memoria"` and library `[lib] name = "memoria"`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. After `build` succeeds, `publish-crates-io` verifies `cargo package --list --locked` excludes `.decapod/`, `note-data/`, `.git`, `memoria.json`, `config.toml`, and `.env`, runs `cargo publish --dry-run --locked`, and runs idempotent `cargo publish --locked` using repository secret `CARGO_REGISTRY_TOKEN`. `flake.nix` (`pname = "memoria-ai"`) and `packaging/homebrew/memoria.rb` provide Nix and Homebrew packaging definitions.
+- **crates.io & package distribution (`memoria-ai`):** `Cargo.toml` publishes crate `memoria-ai` (`publish` enabled, keywords/categories populated) while preserving executable `[[bin]] name = "memoria"` and library `[lib] name = "memoria"`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. After `build` succeeds, `publish-crates-io` verifies `cargo package --list --locked` excludes `.decapod/`, `note-data/`, `.git`, `memoria.json`, `config.toml`, and `.env`, runs `cargo publish --dry-run --locked`, and runs idempotent `cargo publish --locked` using repository secret `CARGO_REGISTRY_TOKEN`. `flake.nix` (`pname = "memoria-ai"`) provides Nix packaging, and `packaging/homebrew/memoria.rb` mirrors the published `DecapodLabs/homebrew-tap` `Formula/memoria.rb` (`v0.1.0`) referencing the verified multi-platform GitHub Release tarballs and SHA-256 checksums.
 - **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
 
 ## Operational Readiness Checklist
@@ -171,7 +171,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `98e5959e8b7490a7eaed7a6788510193b8f530944dac03b388b9fb580789e2bc`
+- Repository signal fingerprint: `04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (24 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (34 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
