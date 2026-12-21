@@ -56,6 +56,11 @@
       "id": "study",
       "summary": "Qualify PRISM abstention on cold CLI handoff (#138)",
       "input_digest": "sha256:878faf7b0041d7ab4040ec4b35612cea59f632e18db45725778cd51f6699a0b4"
+    },
+    {
+      "id": "study-108df4d",
+      "summary": "Measure cold correction misses and add reader isolation controls (#138)",
+      "input_digest": "sha256:c6d90257cc4852705bacc4c6f794f44a6d10dcded2caa4a1eeeb104b8fd0b2f4"
     }
   ],
   "intents": {
@@ -94,38 +99,70 @@
       "proof_hooks": [
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:7052d21627b50dd805dac6981a1930bd8c503997cfff8695efae3fedf7fc7a6f",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:004813720b4d7d5755aea9b87500e55f86804a01d92b3b906362e7bc8a43fb95",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:a9034bda77c82a4d102d4daeae728814030374913793768551f137a12ead4bf4",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:fe238ce8447da96e3ab78615c411821dfbde6c8b0718db499b523f9318b5ad11"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "proof-portability",
+            "touched_paths": [
+              "tests/qualification138/measure.py"
+            ]
+          }
+        ],
+        "task_id": "code_01mack6y0sh15n92"
+      },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Cold CLI test covers denied, historical and generated records. The study keeps the ordinary baseline and existing release process.",
-          "reviewed_code_fingerprint": "aa341f31d3d8362d91d07853c2d01c44422b6bc2aa281f627f5045745371c0d6",
-          "reviewed_diff_fingerprint": "37110107b5483693040015ebcfbd7530918b581926b14c031542fe761ed4d737",
+          "reason": "Reader isolation controls separate counterevidence and repeated exposures from independent signals. The study keeps the ordinary baseline and existing release process.",
+          "reviewed_code_fingerprint": "c28f5003a223b41379ee86a5fda360575001873e27ed5df667ad618bcd64d64c",
+          "reviewed_diff_fingerprint": "ece574614c4c26e1ecda3fd4cea91db31f03b11d3552556707047b6b3b65e48b",
           "spec_material_hash": "8ad572b3de2087e8eb93e5c72460ef1021eabc7b9d01b4ba612ed4455361d1bb"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Cold CLI test covers denied, historical and generated records. The study keeps the ordinary baseline and existing release process.",
-          "reviewed_code_fingerprint": "aa341f31d3d8362d91d07853c2d01c44422b6bc2aa281f627f5045745371c0d6",
-          "reviewed_diff_fingerprint": "37110107b5483693040015ebcfbd7530918b581926b14c031542fe761ed4d737",
+          "reason": "Reader isolation controls separate counterevidence and repeated exposures from independent signals. The study keeps the ordinary baseline and existing release process.",
+          "reviewed_code_fingerprint": "c28f5003a223b41379ee86a5fda360575001873e27ed5df667ad618bcd64d64c",
+          "reviewed_diff_fingerprint": "ece574614c4c26e1ecda3fd4cea91db31f03b11d3552556707047b6b3b65e48b",
           "spec_material_hash": "35fe8867dc526b5cfcec9972856f6397e093451d48614b636251d263f5138906"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Cold CLI test covers denied, historical and generated records. The study keeps the ordinary baseline and existing release process.",
-          "reviewed_code_fingerprint": "aa341f31d3d8362d91d07853c2d01c44422b6bc2aa281f627f5045745371c0d6",
-          "reviewed_diff_fingerprint": "37110107b5483693040015ebcfbd7530918b581926b14c031542fe761ed4d737",
+          "reason": "Reader isolation controls separate counterevidence and repeated exposures from independent signals. The study keeps the ordinary baseline and existing release process.",
+          "reviewed_code_fingerprint": "c28f5003a223b41379ee86a5fda360575001873e27ed5df667ad618bcd64d64c",
+          "reviewed_diff_fingerprint": "ece574614c4c26e1ecda3fd4cea91db31f03b11d3552556707047b6b3b65e48b",
           "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Cold CLI test covers denied, historical and generated records. The study keeps the ordinary baseline and existing release process.",
-          "reviewed_code_fingerprint": "aa341f31d3d8362d91d07853c2d01c44422b6bc2aa281f627f5045745371c0d6",
-          "reviewed_diff_fingerprint": "37110107b5483693040015ebcfbd7530918b581926b14c031542fe761ed4d737",
+          "reason": "Reader isolation controls separate counterevidence and repeated exposures from independent signals. The study keeps the ordinary baseline and existing release process.",
+          "reviewed_code_fingerprint": "c28f5003a223b41379ee86a5fda360575001873e27ed5df667ad618bcd64d64c",
+          "reviewed_diff_fingerprint": "ece574614c4c26e1ecda3fd4cea91db31f03b11d3552556707047b6b3b65e48b",
           "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
         }
       ],
@@ -137,13 +174,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797869779Z"
+      "updated_at": "1797870186Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b54f132ec18e453fe692045c26a8eb58d66ced0cefd1a08a166aa2e39cb78073",
+      "artifact_hash": "sha256:f825e858f2be86ed47d0ee9847a1c34e8fa218944f2d98b211239d1fa47815ff",
       "checks": [
         {
           "name": "existing evidence",
@@ -182,10 +219,24 @@
             "intent_id": "intent:change_01MACK7PM5Y86AFEZ67N7D5F5A",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MACK7PQJ0W09VGKVAHTHX5XF",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MACK7PM5Y86AFEZ67N7D5F5A",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MACK7PQJ0W09VGKVAHTHX5XF",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MACK7PM5Y86AFEZ67N7D5F5A",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MACK7PQJ0W09VGKVAHTHX5XF": {
@@ -223,6 +274,38 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "tests/qualification138/measure.py",
+                  "Five synthetic CLI trials recovered all historical passages and missed dissent after correction. Candidate PRISM execution remains blocked by #54"
+                ],
+                "proof_refs": [
+                  "pilot"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "tests/cold_prism.rs",
+                  "Reader isolation controls separate counterevidence and repeated exposures from independent signals"
+                ],
+                "proof_refs": [
+                  "pilot"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -231,14 +314,17 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Cold CLI test covers denied, historical and generated records"
+        "Cold CLI test covers denied, historical and generated records",
+        "Five synthetic CLI trials recovered all historical passages and missed dissent after correction. Candidate PRISM execution remains blocked by #54",
+        "Reader isolation controls separate counterevidence and repeated exposures from independent signals"
       ],
       "inspected_files": [
         "AGENTS.md"
       ],
       "intent_id": "intent:change_01MACK7PM5Y86AFEZ67N7D5F5A",
       "modified_files": [
-        "tests/cold_prism.rs"
+        "tests/cold_prism.rs",
+        "tests/qualification138/measure.py"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
