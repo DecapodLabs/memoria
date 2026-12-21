@@ -114,6 +114,11 @@
       "id": "ckpt-file-13",
       "summary": "docs(bench): publish measured #160 first useful recall and bounded RRF report",
       "input_digest": "sha256:bfb5fee64cd42f9a0a7bffbf7d7ba70df0bcc7cd989b93a145d819a7d58e560b"
+    },
+    {
+      "id": "ckpt-file-14",
+      "summary": "docs(specs): update ARCHITECTURE.md for #158, #159, #160, #135, and #139",
+      "input_digest": "sha256:0be0b842726d550676b804d1f74ed4ec272994c5089470ee6d8f1551429c039d"
     }
   ],
   "intents": {
