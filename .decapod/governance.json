@@ -95,6 +95,11 @@
       "id": "ckpt-refresh-dockerfile",
       "summary": "chore(specs): refresh Dockerfile.decapod for Decapod 0.198.0",
       "input_digest": "sha256:03c22bf61640ee23ab90b56acffe387c7678e1956993fa0287965babf527e046"
+    },
+    {
+      "id": "ckpt-refresh-manifest",
+      "summary": "chore(specs): refresh .manifest.json for Decapod 0.198.0",
+      "input_digest": "sha256:e6961dba573e2ea17de4726927d3a9fcc83d1151d82eafb24847346b6aeef6b4"
     }
   ],
   "intents": {
