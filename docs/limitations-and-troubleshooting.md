@@ -24,6 +24,21 @@ Memoria is deliberately transparent about what works today, what is planned next
 
 ---
 
+## Automated Verification vs. Real Client Capabilities
+
+Memoria's quickstart handoff ([First Task: Save & Recall an xkcd Comic](xkcd-quickstart/)) is verified by the deterministic offline Rust test suite `tests/xkcd_quickstart_131.rs` ([DecapodLabs/memoria#131](https://github.com/DecapodLabs/memoria/issues/131)). Be clear on what that suite proves—and what depends on your specific AI client:
+
+- **What `tests/xkcd_quickstart_131.rs` proves deterministically (offline in CI):**
+  - Saving synthetic comic `N` into an isolated template-like store via `memoria capture` and `memoria sync`, with idempotent retry handling and zero accidental duplicates.
+  - Switching the synthetic `"latest"` homepage to comic `N+1`, then having a fresh offline Reader B (clean checkout of `main`, no network, no shared chat history) recall comic `N` with exact citations (note ID, commit SHA, canonical URL, title, timestamp).
+  - Saving comic `N+1` afterwards so both `N` and `N+1` remain cleanly distinguishable.
+  - Five failure modes: unreadable bookmarks without invented summaries, denied writes, pending PRs invisible on `main` until merged, wrong repositories returning abstention, and revoked read access disclosing nothing.
+- **What depends on your mobile, web, or desktop AI client (not tested on a physical phone by CI):**
+  - Whether your client can browse live URLs (web access), run local shell commands (`memoria` CLI), or authenticate to a private GitHub repository (`<github-org>/memoria`) with read/write grants.
+  - If your client is read-only or cannot run local binaries, use the tested local CLI fallback in [First Task: Save & Recall an xkcd Comic](xkcd-quickstart/#tested-local-cli-fallback).
+
+---
+
 ## Known Technical Limits
 
 - **256-byte datagram ceiling:** Each node holds up to 240 UTF-8 payload bytes. Split longer notes into linked atomic datagrams and store large binary files (up to 64 MiB) via `memoria blob-put`.

@@ -2,59 +2,54 @@
 
 **Your second brain. Operated by your agents.**
 
-Memoria is an open-source, Git-native personal knowledge graph built in Rust. You keep everything you learn—conversations, articles, decisions, observations, bookmarks, and research—in a private Git repository you own. Any AI agent you already use acts as your librarian: capturing what matters, connecting ideas over time, and hunting down answers months later even when you forget the exact words or where you read them.
+Memoria is an open-source, Git-native personal knowledge graph built in Rust. You keep everything you learn—conversations, articles, decisions, observations, bookmarks, and research—in a private Git repository you own (`<github-org>/memoria`). Any AI agent you already use acts as your librarian: capturing what matters, connecting ideas over time, and hunting down answers months later even when you forget the exact words or where you read them.
 
 ---
 
-## Why Memoria Exists
+## Does It Live in My Agent?
 
-Every week, you read something sharp, solve a subtle problem, or have a conversation with an AI assistant that clicks. Three months later, you remember *that* you knew the answer—not *where* you saw it or *what* it was called.
+**No.** Your knowledge lives in **your own private Git repository** (`<github-org>/memoria`), stored as canonical files under `note-data/`—not inside any AI vendor's chat history, memory settings, or cloud database.
 
-Today, that knowledge disappears into:
-- **Siloed AI chat histories** locked to one vendor or model.
-- **Unorganized note folders** you have to manually tag, file, and maintain.
-- **Proprietary cloud tools** where someone else holds your personal history.
-
-Memoria flips the model:
-
-> **You own the library. Agents are the librarians.**
->
-> Switch from Claude to Gemini to Codex to a local model next year. Your library stays in your private Git repository, intact, searchable offline, and with full history.
+- **What survives a client switch:** Every committed note, timestamp, source URL, provenance record, label, relationship edge, and full Git revision history survives when you switch from Claude to Gemini to Codex, move to a new laptop, or use a local model years from now.
+- **How to keep personal and shared stores separate:** Use **separate private Git repositories**—for example, `<github-org>/memoria` for your personal library and a distinct private team repository for shared project knowledge. Memoria refuses to push personal notes to the public `DecapodLabs/memoria` template and checks repository privacy before opening PRs.
+- **Daemonless and independent:** Both Memoria and Decapod are daemonless tools invoked by agents. Memoria works completely independently—no background service, no cloud account, and no optional Decapod setup required for first run.
 
 ---
 
-## What It Feels Like in Practice
+## First Task: Save an xkcd Comic & Recall It From Another Agent
 
-You don't learn a query language or file notes into folders. You just talk to your agent in your Memoria directory:
+Before installing anything locally, try the canonical two-agent handoff walkthrough ([DecapodLabs/memoria#130](https://github.com/DecapodLabs/memoria/issues/130)):
 
-> **You (in March):** "Just read a great paper on why Postgres vacuum stalls when a long-running analytics query holds a snapshot open. Remember that—it explains why our Monday morning reports slow down writes."
->
-> **Your Agent:** Captures the insight, links it to your Postgres and Monday-reporting context, records today's timestamp and source, and commits it to your private Memoria graph.
+1. Click **Install Memoria** in the README, create your own repository from the template, and confirm **Private**.
+2. Ask one agent (with web access and repo write permission) to save the latest xkcd comic to `<github-org>/memoria`.
+3. Open a fresh conversation with a different agent (with repo read permission) and ask what the saved xkcd comic was about.
 
-Six months later, you've forgotten the words "vacuum" and "snapshot":
+**[Follow the full xkcd quickstart walkthrough →](xkcd-quickstart/)**
 
-> **You (in September):** "Wait—what was that thing about why our database writes get sluggish at the start of the week?"
->
-> **Your Agent:** Searches your Memoria graph by meaning, time, and graph connections, finds the March note, and answers with the exact explanation, date, and provenance—plus any newer notes that updated or superseded it.
+### What Client Actions Require What Permissions?
+
+| Client Action | Requires |
+|---|---|
+| Fetch a live webpage (such as xkcd) | **Web access** in the writing agent |
+| Commit and push a note to `<github-org>/memoria` | **Repository write grant** (or local CLI execution + push access) |
+| Run `memoria` commands locally (`capture`, `sync`, `evidence`, `rank`) | **Local shell execution** with the built `memoria` binary |
+| Recall saved notes in a fresh conversation | **Repository read grant** (or a local clone of `<github-org>/memoria`) |
+
+This two-agent handoff—including a changing homepage, duplicate prevention, pending PR visibility, unreadable bookmarks, wrong repositories, and revoked read access—is verified automatically offline by `tests/xkcd_quickstart_131.rs` ([DecapodLabs/memoria#131](https://github.com/DecapodLabs/memoria/issues/131)).
 
 ---
 
-## Start in 60 Seconds
+## Next Questions Memoria Answers (Today vs. Gaps)
 
-1. **Create your private library** on GitHub using the one-click private template:
-   [Create Private Memoria Repository →](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me)
-2. **Clone it locally and build once:**
-   ```bash
-   git clone git@github.com:<your-username>/memoria.git
-   cd memoria
-   cargo build --release --locked
-   ```
-3. **Open your favorite agent inside that folder** (Claude Code, Codex, Gemini CLI, or any terminal-capable agent) and tell it:
-   ```text
-   Use my github memoria repo for important knowledge you think I'll want to retain over time.
-   ```
+### Why Did I Save This? ([DecapodLabs/memoria#132](https://github.com/DecapodLabs/memoria/issues/132))
 
-That's it. Talk normally. Your agent discovers Memoria's commands (`memoria discover`), captures what's worth keeping, and searches your graph when you ask.
+- **Available today:** Every captured note records structured `time`, `source`, `provenance`, `labels`, and typed relationship edges (`supersedes`, `contradicts`, `depends_on`, `derived_from`, `cites`), so a fresh agent can explain *when* you saved something, *where* it came from, and *what changed* since then via `memoria evidence`, `memoria lookup`, and `memoria scale-history`.
+- **Current gap:** Automatic background capture of why you bookmarked a link or paused in a chat—without telling an agent to save it—is not shipped yet (tracked under [DecapodLabs/memoria#115–#117](https://github.com/DecapodLabs/memoria/issues/115) and [#120–#122](https://github.com/DecapodLabs/memoria/issues/120)).
+
+### Where Have I Seen This Before? ([DecapodLabs/memoria#133](https://github.com/DecapodLabs/memoria/issues/133))
+
+- **Available today:** Offline BM25 + local trigram-hybrid search (`memoria rank`), bounded contextual resurfacing (`memoria resurface-context`), typed evidence with abstention (`memoria evidence`), and duplicate/contradiction checks (`memoria dedupe`, `memoria contradictions`) work across a single repository with zero external APIs.
+- **Current gap:** Cross-vault personal librarian search across multiple separate repositories is planned ([DecapodLabs/memoria#123](https://github.com/DecapodLabs/memoria/issues/123)), and live shared-URL ingestion is planned ([#120–#122](https://github.com/DecapodLabs/memoria/issues/120)).
 
 ---
 
@@ -67,14 +62,15 @@ That's it. Talk normally. Your agent discovers Memoria's commands (`memoria disc
 | **Knows what changed** | Tracks timestamps, sources, revision history, supersessions, contradictions, and reverse dependencies. |
 | **Scales for a lifetime** | Built-in **Glacier** sharded storage engine (`memoria.scale.v1`) qualified up to 50 million records. |
 | **Private by design** | Refuses to push to public `DecapodLabs/memoria`, checks repo privacy before opening PRs, and supports sensitivity-gated exports and redaction. |
-| **Standalone or with Decapod** | Core capture, search, sync, and Glacier work with zero Decapod dependency. Optional Decapod (`>= 0.196.4`) adds governed config and template upgrades. |
+| **Standalone first** | Core capture, search, sync, and Glacier work with zero optional integrations. Optional Decapod pairing is documented separately in [Independent Operation & Decapod](decapod-integration/). |
 
 ---
 
 ## Where to Go Next
 
-- **Want to try it right now?** Follow the [5-Minute Getting Started Guide](getting-started/).
-- **Checking install options?** See [Installation & Setup](installation/) for what is available today vs. planned (`Cargo`, `Homebrew`, `Nix`, prebuilt binaries).
-- **Want to understand the philosophy?** Read [The Interchangeable Librarian](interchangeable-librarian/).
-- **Want real-world stories?** Browse [Practical Examples](examples/) for researchers, engineers, and everyday users.
-- **Building with Memoria or auditing it?** Jump to the [CLI Reference](cli-reference/) or [Architecture & Security](architecture-and-security/).
+- **Start right now (no local install required first):** [First Task: Save & Recall an xkcd Comic](xkcd-quickstart/).
+- **Ready for local CLI setup?** Follow the [5-Minute Getting Started Guide](getting-started/) and [Installation & Setup](installation/).
+- **Understand the architecture & philosophy:** Read [The Interchangeable Librarian](interchangeable-librarian/) and [Isolation, Privacy & Git Repos](isolation-and-privacy/).
+- **Real-world workflows:** Browse [Practical Examples](examples/) and [Capturing, Searching & Recalling](capturing-and-recalling/).
+- **Reference & troubleshooting:** Jump to the [CLI Reference](cli-reference/), [Architecture & Security](architecture-and-security/), or [Limitations & Troubleshooting](limitations-and-troubleshooting/).
+- **Historical project context:** Memoria's original repository-native knowledge graph design grew out of [DecapodLabs/decapod#2619](https://github.com/DecapodLabs/decapod/issues/2619).

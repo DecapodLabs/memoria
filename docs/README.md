@@ -5,7 +5,8 @@ This directory is the canonical source for the Memoria product documentation pub
 ## Guides
 
 ### Start Here
-- [Overview](index.md) — What Memoria is, why it exists, and how to start in 60 seconds
+- [Overview](index.md) — What Memoria is, whether it lives in your agent, and how to start
+- [First Task: Save & Recall an xkcd Comic](xkcd-quickstart.md) — Save your first xkcd comic with one agent and recall it from another
 - [5-Minute Getting Started](getting-started.md) — Private template setup, first capture, and months-later recall
 - [Installation & Setup](installation.md) — Available installation paths today and planned package distributions
 

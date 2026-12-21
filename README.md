@@ -20,6 +20,9 @@
 <p align="center">
   <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
 </p>
+<p align="center">
+  <a href="https://decapodlabs.ai/docs/memoria/xkcd-quickstart/">First task: Save an xkcd comic &amp; recall it from another agent →</a>
+</p>
 <br></br>
 <p align="center">Clone locally. Open your agent. Feed it everything.</p>
 <p align="center">Optional: copy/paste this to your chats and agents:</p>

@@ -44,6 +44,17 @@
     "base_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "target_base": "origin/main"
   },
+  "claims": {
+    "xkcd-quickstart-130": {
+      "statement": "Canonical xkcd two-agent quickstart (#130) is documented above installation in docs/xkcd-quickstart.md, registered in docs/docs.json, linked from README.md beside Install Memoria, and verified offline by tests/xkcd_quickstart_131.rs (#131).",
+      "falsifier": "Missing verbatim copy, broken docs/docs.json route, links to .decapod/managed/specs, or failing tests/xkcd_quickstart_131.rs.",
+      "status": "supported",
+      "proof_refs": [
+        "docs/docs.json",
+        "tests/xkcd_quickstart_131.rs"
+      ]
+    }
+  },
   "checkpoints": [
     {
       "id": "docs-memoria-129",
@@ -54,6 +65,11 @@
       "id": "docs-memoria-129-approved",
       "summary": "Approve plan state and revalidate Memoria docs (#129)",
       "input_digest": "sha256:f3d6176526439cd971eaddb56fe07159edbbc76cca471519cd5a395ae2ffe504"
+    },
+    {
+      "id": "xkcd-quickstart-129-130-131",
+      "summary": "Add #130 canonical xkcd quickstart, #129 first-visit framing, #131 offline handoff test suite, and living spec updates",
+      "input_digest": "sha256:6359bb008332241ebb53774eafea3a54b1b492814d42c1da0dd803faf38e057e"
     }
   ],
   "intents": {
@@ -107,8 +123,13 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:29bbd7a9335eacf5c7f5c57e9f676668672a0039f87c65eec732f9af5bc1838d",
-      "checks": [],
+      "artifact_hash": "sha256:beab2302c7db6b9be403515755da506de3adbd75f89f16ed2f47d4e8bfa61453",
+      "checks": [
+        {
+          "name": "xkcd_quickstart_131",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
@@ -123,19 +144,78 @@
             "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAB9DNM4KXK836GCJF95ZE9S",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAB9DNM4KXK836GCJF95ZE9S": {
+            "evidence_only": true,
+            "id": "branch_01MAB9DNM4KXK836GCJF95ZE9S",
+            "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "docs/index.md",
+                  "docs/docs.json",
+                  "README.md",
+                  "docs/xkcd-quickstart.md",
+                  "docs/index.md",
+                  "docs/getting-started.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  "docs/docs.json",
+                  "docs/README.md",
+                  "README.md",
+                  "tests/xkcd_quickstart_131.rs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "xkcd_quickstart_131"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [],
+      "inspected_files": [
+        "README.md",
+        "docs/docs.json",
+        "docs/index.md"
+      ],
       "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
-      "modified_files": [],
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "README.md",
+        "docs/README.md",
+        "docs/docs.json",
+        "docs/getting-started.md",
+        "docs/index.md",
+        "docs/limitations-and-troubleshooting.md",
+        "docs/xkcd-quickstart.md",
+        "tests/xkcd_quickstart_131.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],

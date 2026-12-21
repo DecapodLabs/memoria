@@ -2,6 +2,11 @@
 
 Go from zero to a working, private, agent-operated knowledge graph in five minutes.
 
+> **New to Memoria? Start with the 2-minute first task before installing anything locally:**
+> Follow [First Task: Save Your First xkcd Comic & Recall It From Another Agent](xkcd-quickstart/) to create your private `<github-org>/memoria` repository, save a comic with one agent, and recall it from a different agent in a fresh conversation.
+
+---
+
 ## Prerequisites
 
 - **Git** (any modern version with `git fast-import` and `git cat-file`)

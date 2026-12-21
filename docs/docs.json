@@ -24,6 +24,12 @@
           "description": "Understand what Memoria is, why it exists, and how to start in 60 seconds."
         },
         {
+          "slug": "xkcd-quickstart",
+          "title": "First Task: Save & Recall an xkcd Comic",
+          "file": "xkcd-quickstart.md",
+          "description": "Save your first xkcd comic with one agent and recall it from a different agent in a fresh conversation."
+        },
+        {
           "slug": "getting-started",
           "title": "5-Minute Getting Started",
           "file": "getting-started.md",
