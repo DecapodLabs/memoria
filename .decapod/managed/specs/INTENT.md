@@ -43,8 +43,6 @@ flowchart LR
 | Core workflow | Capture a classified note and retrieve its evidence and links from a fresh clone | `tests/journey.rs` |
 | Evolving relevance (#132) | Explain why a saved link mattered at capture (`why-then`) and why it might matter now (`why-now`) with attributable passage + prior-note citations, preserving source material, human commentary, and agent interpretations independently | `tests/evolving_relevance_132.rs` |
 | Onboarding & cross-agent handoff (#129, #130, #131) | Product documentation portal (`docs/docs.json`, `docs/index.md`, `docs/xkcd-quickstart.md`) leading with the two-agent xkcd quickstart above installation details, honest current-vs-gap framing for `#132`/`#133`, and offline synthetic-homepage handoff verification | `tests/xkcd_quickstart_131.rs` |
-| Standalone embedded engine (#109) | Expose pure offline storage, atomic CAS writes, SHA-256 long-body/aux round-trip, lineage, dependency review, and bitemporal recall via `crates/memoria-core` with zero Decapod dependency | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
-| Bitemporal & scoped recall (#110) | Resolve valid-time vs known-time, scoped exceptions, negative/expired rules, tight-budget contradictions, independent evidence dimensions (`frequency_weight = 0.0`), and withdrawn suppression across recall/index/summary/export | `tests/bitemporal_known_answer.rs` |
 | Data contracts | Document canonical inputs/outputs | [INTERFACES.md](./INTERFACES.md) and schema checks |
 | Delivery quality | Block promotion on broken proof surfaces | [VALIDATION.md](./VALIDATION.md) blocking gates |
 
@@ -137,15 +135,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 64 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (15), `docs/` (1), `packaging/` (1), `src/` (12), `tests/` (28)
-- Core modules: 12 | Workflows: 4 | Integration targets: 28
+- Tracked significant codebase files: 56 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `docs/` (1), `packaging/` (1), `src/` (21), `tests/` (26)
+- Core modules: 21 | Workflows: 4 | Integration targets: 26
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
+- Repository signal fingerprint: `2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (21 files), `tests/` (26 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

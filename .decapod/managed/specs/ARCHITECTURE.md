@@ -134,7 +134,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (12): `config`, `decapod_kernel`, `ingest`, `lib`, `main`, `mascot`, `ops`, `pr_publish`, `relevance`, `store`, `sync`, `upgrade`
+- Core modules (21): `archive`, `codec`, `config`, `decapod_kernel`, `edges`, `glacier_cli`, `ingest`, `lib`, `lifecycle`, `lineage`, `main`, `mascot`, `ops`, `pr_publish`, `relevance`, `retrieval`, (+5 more)
 - Plugin/extension modules (0): none detected
 - Build manifests (3): `Cargo.toml`, `crates/memoria-core/Cargo.toml`, `flake.nix`
 <!-- decapod:codebase-contract:end -->
@@ -143,10 +143,17 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
+- Repository signal fingerprint: `2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (21 files), `tests/` (26 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
 ## Decapod v0.196.4 Kernel Contract Integration (#77, #78, #79)
 Memoria consumes Decapod's `#2601` upgrade preservation and `#2602` external TOML configuration contracts via `src/decapod_kernel.rs`. Accepted local policy in `.decapod/config.toml` is resolved before integrating upstream; `note-data/`, root `config.toml`, and legacy `memoria.json` retain exact Git OIDs, modes, and absence across consecutive releases while application files, README, workflows, artwork, and managed specs advance cleanly. External `config.toml` settings carry `authority_boundary = "application_only_no_governance_authority"` and never grant kernel privileges or silently purge notes.
+
+## Offline Lineage, Explicit Edge Semantics, and Reverse-Dependency Review (#100, #101, #102, #103)
+- `src/edges.rs` defines the canonical edge classification (`EdgeKind`: `supersedes`/`corrects`, `contradicts`/`disputes`, `depends_on`/`requires`, `derived_from`, `supported_by`, `informed_by`/`cites`, `verified_by`, and preserved `Unknown(String)`) and machine-readable inventory (`edge_inventory`). Only `depends_on`/`requires` and `derived_from` propagate in reverse-dependency review; citations (`informed_by`), supporting/witness claims, and unknown kinds never propagate.
+- `src/store.rs` extends `Edge` with strictly optional (`skip_serializing_if = "Option::is_none"`) provenance metadata (`reason`, `asserted_by`, `evidence_ref`, `source_revision`) and adds optional `attachments` on `Graph`/`Capture` (`skip_serializing_if = "Map::is_empty"`), keeping 256-byte `Datagram` records unchanged, legacy `note-data/graph` byte-compatible, and `try_fast_append_graph` untouched on ordinary captures.
+- `src/lineage.rs` (`note_lineage`) reconstructs offline note occurrence history `(repo, commit, logical_id, content_ref)` strictly from Git parent commits and `note-data/` objects without a second ledger, daemon, network, or compulsory signing. It handles A → B → A recurrence, concurrent writers, unresolved forks vs reconciled merges (no timestamp winner), deletions, ID collisions, storage rollovers, shallow clones, divergent heads vs supplied `trusted_checkpoint`, and `#83/#84` disclosure bounds (`max_sensitivity`) while separating `claimed_attribution`, `commit_authorship`, and `verified_evidence`.
+- `src/retrieval.rs` (`evidence_query_v2`) extends obsolete-statement queries to return permitted current disposition, revision paths (with reasons, asserting parties, evidence references, and source revisions), forks, contrary evidence, and missing context under `#86` serialized budgets and `#83/#84` privacy across all fields.
+- `src/review.rs` (`review_dependencies`) compares two explicit Git revisions read-only ("what changed, which decisions depend on it, and why should I review them?"), distinguishing `explicit_correction`, `unresolved_dispute`, `changed_evidence`, `missing_evidence`, and non-invalidating `age_signals`, following declared dependencies in reverse with reproducible witness paths, cycle/diamond/fork/divergence/restricted-intermediate handling, pagination, and explicit partial-coverage reporting.

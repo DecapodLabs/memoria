@@ -128,6 +128,9 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 ### Local pilot
 Run `cargo test --locked --test journey` with Rust and Git. The test captures linked notes in a temporary repository, clones the pending branch and checks historical lookup offline. For private data, validate the pending branch with `memoria verify BASE CANDIDATE` before review. Capture leaves HEAD and the working tree unchanged.
 
+### Lineage, Edges & Dependency Review (`#100–#103`)
+`memoria lineage`, `memoria edges`, `memoria review-dependencies`, and `memoria evidence-v2` expose deterministic revision-pinned lineage, typed edge classification, and advisory reverse-dependency reconsideration without mutating canonical `note-data/`.
+
 ## Compatibility Matrix
 | Contract | Current Version | Consumers | Additive Changes | Breaking Changes | Migration Trigger |
 |---|---|---|---|---|---|
@@ -162,8 +165,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
+- Repository signal fingerprint: `2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (21 files), `tests/` (26 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
