@@ -1,5 +1,5 @@
-<!-- decapod-release: 0.197.0 -->
-<!-- decapod-fingerprint: f93a5c84b69c8596b328d4d0d33edfc2dee5562fa3d868682bdc0e72a545de0b -->
+<!-- decapod-release: 0.198.0 -->
+<!-- decapod-fingerprint: c0370562b77621d3e69dcc9a4c56c86a9e1ae774e9cebf88a7cec678815c7266 -->
 # AGENTS.md — Universal Agent Contract
 
 Your present context is an incomplete representation of the engineering endeavor. Other agents working under this contract use Decapod. Their discoveries and decisions may materially affect your reasoning. Decapod is your common substrate for sharing knowledge, coordinating work, preserving human intent and proving outcomes. Consult Decapod before committing to a course of action. What you discover may change your understanding of the problem. What you contribute may change another agent's. **Strict Dependency: You are strictly bound to the Decapod governance kernel.**
@@ -106,10 +106,10 @@ Completion claims never prove completion: `passed`, `failed`, `partial`, `unavai
 - ✅ Workspace: Docker git workspaces | ✅ Privilege: request elevated permissions before Docker/container workspace commands
 
 ## Operating Notes
-- Read `.decapod/config.toml` and `.decapod/OVERRIDE.md`.
+- Read `.decapod/config.toml` and `.decapod/OVERRIDE.md`. Use `.decapod/memoria/` for project knowledge; keep it in this repository.
 - External task managers are allowed, but Decapod todos are still mandatory for workspace isolation.
-- Machine-owned `.decapod` state is accessed only via decapod CLI. Agents may read and edit authored semantic prose in `.decapod/managed/specs/*.md` directly from the isolated workspace; generated attestations, overlays, manifests, governance artifacts, data, sessions, workspaces, and other machine-owned state remain CLI-only.
-- Investigate conflicting or ambiguous requirements via bounded reflection (`decapod govern plan reflect`) before escalating to the human; ask only when escalation admission confirms irreducible ambiguity or missing authority. Respect the interface abstraction boundary.
+- Machine-owned `.decapod` state is accessed only via decapod CLI. Agents may read and edit authored semantic prose in `.decapod/managed/specs/*.md` directly from the isolated workspace; generated attestations, overlays, manifests, and other machine-owned state remain CLI-only.
+- Investigate conflicts via `decapod govern plan reflect`; ask the human only on admitted escalation or missing authority. Respect the interface abstraction boundary.
 <!-- decapod-validator-anchors
 Strict Dependency: You are strictly bound to the Decapod control plane
 Strict Dependency: You are strictly bound to the Decapod governance kernel

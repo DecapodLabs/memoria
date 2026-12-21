@@ -11,7 +11,8 @@ Memoria is deliberately transparent about what works today, what is planned next
 | Crates.io (`cargo install memoria-ai --locked`) | **Available & Verified** | Installs executable `memoria` (`v0.1.0`); verified on a clean host with `init`, `remember`, `sync`, and offline `recall`. |
 | Private GitHub template + autonomous setup | **Available & Verified** | `memoria setup --provision-private --name memoria` verified live end-to-end with independent fresh-clone offline recall. |
 | Local-only Git repo (100% offline) | **Available & Verified** | Works with zero remote and zero Decapod. |
-| Prebuilt standalone binaries (GitHub Releases) | **Automated via `release.yml`** | Multi-platform Linux/macOS `.tar.gz` + `.sha256` + `SHA256SUMS.txt`; source builds (`cargo build --release --locked`), `flake.nix`, and `packaging/homebrew/memoria.rb` are also in-repo. |
+| Prebuilt standalone binaries (GitHub Releases `v0.1.0`) | **Available & Verified** | Multi-platform Linux/macOS `.tar.gz` + `.sha256` + `SHA256SUMS.txt` verified with `shasum -a 256 -c` and clean-host execution. |
+| Homebrew (`brew install decapodlabs/tap/memoria`) | **Available & Verified** | Published in `DecapodLabs/homebrew-tap` (`v0.1.0`) and verified with `brew install` + `brew test`. |
 | JSON CLI for any terminal agent (`setup`, `remember`, `recall`, `revise`, `provenance`, `recover-store`) | **Available** | Self-describing JSON stdin/stdout with `--store`/`--repo` and `--version`. |
 | Native MCP server / IDE plugins | **Planned** | Not yet implemented; use the standalone CLI directly. |
 | Automatic local conversation indexing across AI clients | **Planned** | Use `memoria remember` or `import-messages` today. |
