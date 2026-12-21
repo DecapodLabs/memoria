@@ -105,6 +105,11 @@
       "id": "cp-112-114-fp-8863ef58",
       "summary": "Refreshed specs to exact clean-checkout repository signal fingerprint 8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212 and rebound all 4 canonical spec reviews",
       "input_digest": "sha256:b57ffd542b7d7e8fb8b1132d0072c815cb1b58869e47f3f0d897f24cf56c7b7d"
+    },
+    {
+      "id": "ckpt-115-126-main",
+      "summary": "Converged #115-#119, #123, #126 onto main with refreshed specs and bound spec reviews",
+      "input_digest": "sha256:4b0c5020fafaa2de2f3c25ae38e528f3f586817de8e22c179cfe7e5ffc6f113f"
     }
   ],
   "intents": {
@@ -132,15 +137,160 @@
   },
   "sections": {
     "plan": {
+      "accepted_user_outcome": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI",
       "constraints": {
         "file_touch_budget": null,
         "forbidden_paths": []
       },
       "deferred_questions": [],
+      "delivery_endpoint": {
+        "accepted_main_merge": true,
+        "candidate_attempted_elevation": false,
+        "endpoint": "pull_request",
+        "explicit_narrowing": null,
+        "policy_revision": "sha256:96837f2c7c545328c64c98a41ce3626dbaf12363d24345bbc358222075e19cf3",
+        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+        "remaining_steps": [
+          "verify_behavior_and_docs",
+          "decapod_validate",
+          "commit_and_push_branch",
+          "open_or_reuse_pr",
+          "await_human_pr_merge_authority"
+        ],
+        "requires_ci_checks": true,
+        "requires_pr_workflow": true,
+        "requires_review": true,
+        "standing_delegation_source": "accepted_repo_pr_workflow"
+      },
+      "delivery_phase": "planned",
+      "derived_duties": [
+        {
+          "acceptance_condition": "Acceptance criteria bind requested outcome to target interfaces.",
+          "applicability_rationale": "Outcome request requires explicit acceptance boundaries grounded in repository state.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:product:outcome_acceptance_criteria",
+          "evidence_kind": "behavior_regression_test",
+          "function": "product_research",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI | Local conversation indexing, incremental checkpoints, cross-client recall, ablation benchmark, derived views, personal librarian, and qualification (#115-#119, #123, #126)",
+          "owner": "antigravity-memoria-115-123",
+          "policy_revision": "sha256:96837f2c7c545328c64c98a41ce3626dbaf12363d24345bbc358222075e19cf3",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "bc3429da4cbadfc343128f3801da3e8c4e510b16"
+        },
+        {
+          "acceptance_condition": "Changed interfaces and error paths maintain compatibility and invariants.",
+          "applicability_rationale": "Implementation must preserve interface compatibility and handle failure paths.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:eng:architecture_and_error_paths",
+          "evidence_kind": "behavior_regression_test",
+          "function": "engineering_qa",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI | Local conversation indexing, incremental checkpoints, cross-client recall, ablation benchmark, derived views, personal librarian, and qualification (#115-#119, #123, #126)",
+          "owner": "antigravity-memoria-115-123",
+          "policy_revision": "sha256:96837f2c7c545328c64c98a41ce3626dbaf12363d24345bbc358222075e19cf3",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "bc3429da4cbadfc343128f3801da3e8c4e510b16"
+        },
+        {
+          "acceptance_condition": "Relevant regression/negative-control tests execute and cover changed behavior.",
+          "applicability_rationale": "Ordinary engineering work includes outcome-relevant tests without requiring 'test'/'fix' keywords.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:qa:behavior_relevant_tests",
+          "evidence_kind": "failing_baseline_control",
+          "function": "engineering_qa",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI | Local conversation indexing, incremental checkpoints, cross-client recall, ablation benchmark, derived views, personal librarian, and qualification (#115-#119, #123, #126)",
+          "owner": "antigravity-memoria-115-123",
+          "policy_revision": "sha256:96837f2c7c545328c64c98a41ce3626dbaf12363d24345bbc358222075e19cf3",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "bc3429da4cbadfc343128f3801da3e8c4e510b16"
+        },
+        {
+          "acceptance_condition": "Trust/custody invariants remain verified.",
+          "applicability_rationale": "Changes touching state, auth, custody, or config must preserve fail-closed recovery and security boundaries.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:secops:trust_and_recovery_boundaries",
+          "evidence_kind": "behavior_regression_test",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI | Local conversation indexing, incremental checkpoints, cross-client recall, ablation benchmark, derived views, personal librarian, and qualification (#115-#119, #123, #126)",
+          "owner": "antigravity-memoria-115-123",
+          "policy_revision": "sha256:96837f2c7c545328c64c98a41ce3626dbaf12363d24345bbc358222075e19cf3",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "bc3429da4cbadfc343128f3801da3e8c4e510b16"
+        },
+        {
+          "acceptance_condition": "Affected documentation and living specs match implemented interfaces.",
+          "applicability_rationale": "Affected CLI/RPC/config surfaces require synchronized docs and living specs.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:docs:affected_interface_docs",
+          "evidence_kind": "docs_alignment_check",
+          "function": "docs_support",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI | Local conversation indexing, incremental checkpoints, cross-client recall, ablation benchmark, derived views, personal librarian, and qualification (#115-#119, #123, #126)",
+          "owner": "antigravity-memoria-115-123",
+          "policy_revision": "sha256:96837f2c7c545328c64c98a41ce3626dbaf12363d24345bbc358222075e19cf3",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "bc3429da4cbadfc343128f3801da3e8c4e510b16"
+        },
+        {
+          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
+          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:delivery:authorized_endpoint_readback",
+          "evidence_kind": "delivery_readback",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "accepted_baseline_rule",
+          "originating_outcome": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI | Local conversation indexing, incremental checkpoints, cross-client recall, ablation benchmark, derived views, personal librarian, and qualification (#115-#119, #123, #126)",
+          "owner": "antigravity-memoria-115-123",
+          "policy_revision": "sha256:96837f2c7c545328c64c98a41ce3626dbaf12363d24345bbc358222075e19cf3",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "bc3429da4cbadfc343128f3801da3e8c4e510b16"
+        }
+      ],
       "human_questions": [],
-      "intent": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
+      "intent": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI",
+      "original_request": "Implement #115-#119, #123, and #126 in crates/memoria-core (zero Decapod dependency, forbid unsafe_code, preserving 256-byte wire datagrams and offline operation) and expose via memoria CLI",
       "phases": [],
       "proof_hooks": [
+        "cargo test --workspace --locked",
         "decapod validate"
       ],
       "schema_version": "1.1.0",
@@ -148,45 +298,45 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #112 provenance.rs and #113 conversation_recall.rs in memoria-core under repo signal fingerprint 8863ef58",
-          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
-          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
-          "spec_material_hash": "2a103cd3c8addcf144f1a71784f4a19e8db797539877b3f257a009355a4e7df6"
+          "reason": "Merged origin/main and updated ARCHITECTURE.md with local_conversations, unified_recall, derived_views, and librarian modules",
+          "reviewed_code_fingerprint": "fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d",
+          "reviewed_diff_fingerprint": "675f7011721b5c16272926bca2620ac8b8b4e94a52f5bb9c3f99687e3c22c340",
+          "spec_material_hash": "3cc8faf9a8e67681a9bef9429d3b52d7072894b32fbb5b1771a30a524b04aa10"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented capture-provenance, conversation-recall, client-capabilities CLI and MemoriaEngine APIs under repo signal fingerprint 8863ef58",
-          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
-          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
-          "spec_material_hash": "5cc64cf15b1bc45a70b0683f2525aefeb408ba2a740be571542d56ffd0119770"
+          "reason": "Merged origin/main and updated INTERFACES.md with CLI and MemoriaEngine contracts for #115-#119, #123, #126",
+          "reviewed_code_fingerprint": "fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d",
+          "reviewed_diff_fingerprint": "675f7011721b5c16272926bca2620ac8b8b4e94a52f5bb9c3f99687e3c22c340",
+          "spec_material_hash": "88d2fd25589f3de8955392bc9e5d475add36ba356645db2d8c78a835a2ad05b4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Preserved PR #151 release asset glob documentation; #112-#114 operate strictly offline inside memoria-core and local memoria CLI",
-          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
-          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
+          "reason": "No runtime daemon, deployment topology, or operational runbook changes; all #115-#119/#123/#126 capabilities are offline-only CLI and embedded memoria-core APIs",
+          "reviewed_code_fingerprint": "fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d",
+          "reviewed_diff_fingerprint": "675f7011721b5c16272926bca2620ac8b8b4e94a52f5bb9c3f99687e3c22c340",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented URL credential stripping/rejection, pre-ranking revocation filter, honest unavailable locators, and untrusted-data quarantine under repo signal fingerprint 8863ef58",
-          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
-          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
-          "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
+          "reason": "Merged origin/main and updated SECURITY.md with #84 pre-persistence redaction, #110 replay-proof revocation, and #123 librarian & OS-isolation boundaries",
+          "reviewed_code_fingerprint": "fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d",
+          "reviewed_diff_fingerprint": "675f7011721b5c16272926bca2620ac8b8b4e94a52f5bb9c3f99687e3c22c340",
+          "spec_material_hash": "b66a036aa0e1c8ff3b49b20474cf207292f6f55ffa29d0c487777b9c6809a5cd"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
+      "title": "Local conversation indexing, incremental checkpoints, cross-client recall, ablation benchmark, derived views, personal librarian, and qualification (#115-#119, #123, #126)",
       "todo_ids": [
-        "feat_01mab43p1hcjpwg1"
+        "feat_01mab66kxkzaz486"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797835945Z"
+      "updated_at": "1797836813Z"
     },
     "trajectory": {
       "active_boundaries": [
