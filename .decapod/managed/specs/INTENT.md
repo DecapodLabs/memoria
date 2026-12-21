@@ -3,6 +3,10 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Distribution
+
+Users and agents can install the memoria command independently of a private store. Only an authorized stable tag releases packages. Personal data stays outside the package inputs.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -147,7 +151,7 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 86 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (25), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (37)
+- Tracked significant codebase files: 89 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (25), `docs/` (1), `packaging/` (4), `platforms/` (3), `src/` (12), `tests/` (37)
 - Core modules: 12 | Workflows: 4 | Integration targets: 37
 <!-- decapod:codebase-contract:end -->
 
@@ -155,7 +159,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `31bf7c1e75b3735fb07d2c8f2ace1ed71190f7abca972651e12081c54e7ba4fe`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

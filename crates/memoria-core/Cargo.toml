@@ -1,8 +1,10 @@
 [package]
 name = "memoria-core"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
-publish = false
+license = "MIT"
+repository = "https://github.com/DecapodLabs/memoria"
+include = ["/src/**/*.rs", "/Cargo.toml"]
 description = "Standalone offline Git-native knowledge engine for embedded and CLI Memoria consumers"
 
 [dependencies]

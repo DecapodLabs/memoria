@@ -30,3 +30,15 @@
 </p>
 
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
+
+## Install the CLI
+
+On Apple Silicon, Intel Macs and ARM64 or x86-64 Linux, install the native binary and check its JSON version before creating a store.
+
+```sh
+brew install DecapodLabs/tap/memoria
+memoria --version
+memoria init ~/my-memoria --local-only
+```
+
+For Nix, run `nix run --accept-flake-config github:DecapodLabs/memoria -- --version`. For a locked source installation, use `cargo install memoria-ai --locked`. See [installation and checksum verification](docs/installation.md).
