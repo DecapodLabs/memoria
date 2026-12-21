@@ -212,6 +212,11 @@ pub fn build_disposable_prism_index(
         && grant.allowed_actions.contains(&LibrarianAction::Disclose)
     {
         for item in all_items {
+            // A later observation cannot support a historical answer, even
+            // when it describes an earlier event or has no validity window.
+            if item.timestamp > now {
+                continue;
+            }
             if withdrawn_keys.contains(&item.source_id)
                 || withdrawn_keys.contains(&item.origin_id)
             {
@@ -399,7 +404,7 @@ pub fn derive_prism_relevance(
 
         if item.kind == PrismReasonKind::Counterevidence {
             matched_contra_spans.push(span);
-        } else {
+        } else if item.kind != PrismReasonKind::Guess {
             matched_supporting_spans.push(span);
         }
 
