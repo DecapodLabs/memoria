@@ -9,6 +9,14 @@ The Orbit wordmark in README.md links to https://decapodlabs.ai/#memoria. GitHub
 
 The link has a fixed destination. It carries no private repository name, note identifiers or query content. Installation remains a separate action through the Install Memoria link. Reading the README and using Memoria locally require no request to decapodlabs.ai.
 
+## Product Documentation Publication Interface (`docs/docs.json`)
+
+Repository-owned user documentation lives under `docs/` (`docs/index.md`, `docs/xkcd-quickstart.md`, `docs/getting-started.md`, `docs/installation.md`, `docs/interchangeable-librarian.md`, `docs/capturing-and-recalling.md`, `docs/time-provenance-and-truth.md`, `docs/isolation-and-privacy.md`, `docs/examples.md`, `docs/sync-backup-and-migration.md`, `docs/decapod-integration.md`, `docs/cli-reference.md`, `docs/architecture-and-security.md`, `docs/limitations-and-troubleshooting.md`) and is indexed by `docs/docs.json` (`schema_version: "1.0.0"`, `route_base: "/docs/memoria/"`).
+
+`docs/index.md` answers "Does it live in my agent?", leads with the `#130` two-agent xkcd quickstart (`slug: "xkcd-quickstart"`) linked from `README.md` beside **Install Memoria**, and honestly separates implemented behavior from planned gaps for `#132` and `#133`. The end-to-end two-agent handoff and its five failure modes (unreadable bookmark, denied write, pending PR on protected `main`, wrong repository, and revoked read access) are verified offline by `tests/xkcd_quickstart_131.rs` (`#131`).
+
+`DecapodLabs/decapodlabs.github.io` consumes `docs/docs.json` and the referenced Markdown files via its deterministic `scripts/build-docs.ts` publisher to render `https://decapodlabs.ai/docs/memoria/` without duplicating Markdown content across repositories. User-facing documentation under `docs/` is strictly separated from `.decapod/managed/specs/` (which are engineering/governance specifications) and never links to `.decapod/managed/specs/`. Every documented CLI command, flag, configuration key, and availability status (`Available` vs `Planned`) is verified directly against `src/main.rs`, `src/config.rs`, `Cargo.toml`, and `.github/workflows/`.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -145,8 +153,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (19 files)
+- Repository signal fingerprint: `970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (20 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

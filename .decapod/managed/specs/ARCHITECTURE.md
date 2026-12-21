@@ -25,8 +25,10 @@ tradeoffs or limitations they create. Link to evidence for each factual claim.
 - Product type: application
 
 ## Architecture Map
-Document the actual component boundaries and source paths in this repository.
-Do not infer a directory layout from the project's language or product type.
+Document the actual component boundaries and source paths in this repository:
+- **Core CLI & Storage Engine (`src/`)**: Pure-Rust CLI (`src/main.rs`) backed by Git-native `note-data/` storage (`src/store.rs`, `src/lib.rs`), Glacier 50M-record sharded archives (`src/scale_store.rs`, `src/glacier_cli.rs`), offline BM25 + trigram-hybrid retrieval and typed evidence (`src/retrieval.rs`), ingestion (`src/ingest.rs`), lifecycle/redaction (`src/lifecycle.rs`), and private-remote/protected-branch sync (`src/sync.rs`, `src/pr_publish.rs`, `src/upgrade.rs`).
+- **Product Documentation Portal (`docs/` + `docs/docs.json`)**: Repository-owned user documentation published to `decapodlabs.ai/docs/memoria/`, leading with the `#129` opening screen (`docs/index.md`) and the `#130` canonical xkcd two-agent quickstart (`docs/xkcd-quickstart.md`) above local installation details, strictly separated from `.decapod/managed/specs/`.
+- **Verification & Qualification Suites (`tests/`)**: Offline deterministic Rust integration tests including `tests/journey.rs`, `tests/protected_pr.rs`, `tests/retrieval.rs`, `tests/glacier_cli_qualification.rs`, and `tests/xkcd_quickstart_131.rs` (verifying `#130`/`#131` with a moving synthetic xkcd homepage, fresh offline Reader B, dedup/idempotency, unreadable bookmarks, denied writes, pending PR visibility, wrong repositories, and revoked read access).
 
 ## Data Flows
 Trace real inputs through the owning components to observable outcomes.
@@ -140,8 +142,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (19 files)
+- Repository signal fingerprint: `970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (20 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

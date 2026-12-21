@@ -1,28 +1,34 @@
-# Memoria documentation
+# Memoria Documentation
 
-The [living specifications](../.decapod/managed/specs/README.md) are the documentation for this revision.
+This directory is the canonical source for the Memoria product documentation published at **[decapodlabs.ai/docs/memoria/](https://decapodlabs.ai/docs/memoria/)**.
 
-- [Try the local pilot](../.decapod/managed/specs/INTERFACES.md#local-pilot)
-- [Prepare a private instance](../.decapod/managed/specs/OPERATIONS.md)
-- [Update an existing template fork](../.decapod/managed/specs/OPERATIONS.md#updating-an-existing-template-fork)
-- [Understand the graph](../.decapod/managed/specs/ARCHITECTURE.md)
-- [Read the datagram and metadata contract](../.decapod/managed/specs/SEMANTICS.md)
+## Guides
 
-## Release `v0.1.0` Qualification Summary
+### Start Here
+- [Overview](index.md) — What Memoria is, whether it lives in your agent, and how to start
+- [First Task: Save & Recall an xkcd Comic](xkcd-quickstart.md) — Save your first xkcd comic with one agent and recall it from another
+- [5-Minute Getting Started](getting-started.md) — Private template setup, first capture, and months-later recall
+- [Installation & Setup](installation.md) — Available installation paths today and planned package distributions
 
-Memoria `v0.1.0` ships as a pure-Rust (`#![forbid(unsafe_code)]`), offline-first, Git-backed temporal graph database with only `serde` and `serde_json` as direct dependencies and zero background daemons or external databases.
+### Core Concepts
+- [The Interchangeable Librarian](interchangeable-librarian.md) — You own the library; agents provide the interface
+- [Capturing, Searching & Recalling](capturing-and-recalling.md) — Notes, conversations, bookmarks, messages, hybrid search, and resurfacing
+- [Time, Provenance & Dependencies](time-provenance-and-truth.md) — Temporal context, provenance, revision history, truth resolution, and reverse dependencies
+- [Isolation, Privacy & Git Repos](isolation-and-privacy.md) — Private GitHub templates, local-only repos, sensitivity filters, and redaction
 
-| Subsystem | Module | CLI Surfaces | Verification |
-|---|---|---|---|
-| Core datagrams & graph store | `src/lib.rs`, `src/store.rs` | `discover`, `status`, `capture`, `query`, `lookup`, `verify`, `resurface`, `snapshot`, `recover` | `tests/datagram.rs`, `tests/metadata.rs`, `tests/history.rs`, `tests/journey.rs`, `tests/capture_latency.rs` |
-| Archival & selective search | `src/archive.rs`, `src/codec.rs` | `archive`, `archive-status`, `index` | `tests/archival.rs` |
-| Private sync & PR publication | `src/config.rs`, `src/sync.rs`, `src/pr_publish.rs` | `config`, `verify-data`, `sync` | `tests/sync.rs`, `tests/protected_pr.rs` |
-| Template-fork upgrades | `src/upgrade.rs` | `upgrade`, `upgrade-dry-run`, `verify-upgrade` | `tests/upgrade.rs` |
-| Lifecycle & exit | `src/lifecycle.rs` | `export`, `privacy-audit`, `redact`, `dedupe`, `contradictions` | `tests/lifecycle.rs` |
-| Ingest & lossless blobs | `src/ingest.rs` | `inbox-list`, `import-bookmarks`, `import-messages`, `check-url`, `blob-put`, `blob-verify` | `tests/ingest.rs` |
-| Ranked retrieval & confinement | `src/retrieval.rs` | `rank`, `resurface-context`, `evidence`, `scan-injection` | `tests/retrieval.rs` |
-| Independent qualification | — | Full E2E multi-writer, dependency, spec-isolation & recovery checks | `tests/qualification.rs` |
+### Everyday Workflows
+- [Practical Examples](examples.md) — Conversational workflows for researchers, engineers, and everyday users
+- [Sync, Backup, Recovery & Migration](sync-backup-and-migration.md) — Multi-device sync, protected-branch PRs, snapshots, recovery, Glacier migration, and upgrades
+- [Independent Operation & Decapod](decapod-integration.md) — Standalone operation vs. optional Decapod integration
 
-### Documented `v2` Boundaries & Known Limits
-- **Single-note 52,000-node latency (`#60`):** `141.34 ms` p50 / `158.48 ms` p95 (`6.99 ops/s`) on 1,000 `--release` warm captures. Crossing `<100 ms` p95 at 52k nodes requires a future `v3` sharded tree/graph layout.
-- **Local `decapod validate` host contract (`#54`):** Blocked upstream on `DecapodLabs/decapod#2597`/`#2594`; Linux GitHub Actions CI (`Decapod Validate` + `Memoria`) validates every PR cleanly.
+### Reference & Engineering
+- [CLI Reference](cli-reference.md) — Verified commands, stdin payloads, exit codes, environment variables, and `config.toml`
+- [Architecture & Security](architecture-and-security.md) — 256-byte datagrams, 14-dimension metadata, Glacier scale engine, and prompt-injection confinement
+- [Limitations & Troubleshooting](limitations-and-troubleshooting.md) — Available vs. planned capabilities, known limits, and fixes
+
+## Benchmarks
+
+Executable qualification reports live under [benchmarks/](benchmarks/):
+- [Offline recall and local LLM qualification](benchmarks/issue-99-report.md)
+- [50M-record Glacier architecture and scale curves](benchmarks/scale-50m-architecture-and-curves.md)
+- [Glacier CLI and 100-assumption dependency qualification](benchmarks/glacier-cli-and-50m-qualification.md)
