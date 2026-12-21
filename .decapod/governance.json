@@ -49,6 +49,11 @@
       "id": "docs-memoria-129",
       "summary": "Author product-oriented Memoria documentation and docs/docs.json manifest (#129)",
       "input_digest": "sha256:657334c63195563eabb4a1ae713e5f4ebce9b5ed920c39ea5d5809b1bd759ac8"
+    },
+    {
+      "id": "docs-memoria-129-approved",
+      "summary": "Approve plan state and revalidate Memoria docs (#129)",
+      "input_digest": "sha256:f3d6176526439cd971eaddb56fe07159edbbc76cca471519cd5a395ae2ffe504"
     }
   ],
   "intents": {
@@ -76,18 +81,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Author product-oriented Memoria documentation (#129)",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Author product-oriented Memoria documentation (#129)",
       "todo_ids": [
         "docs_01mab9c47p39pkrt"
       ],
-      "updated_at": "1797822797Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1797823209Z"
     },
     "trajectory": {
       "active_boundaries": [
