@@ -50,6 +50,11 @@
       "id": "chk_gh_release_repo",
       "summary": "Pass --repo GITHUB_REPOSITORY to gh release view/upload/create in publish-github-release job",
       "input_digest": "sha256:65f44e34594ec7e7b8774449cc8c492b35e9eb9fee1d0ea4c8e59d520a9d2233"
+    },
+    {
+      "id": "chk_decapod_0197",
+      "summary": "Refresh release-bound entrypoints (AGENTS/CLAUDE/GEMINI/CODEX.md) and specs manifest for Decapod 0.197.0",
+      "input_digest": "sha256:64dd0a6be6f2edd6a3c5eda9c7e43b6e53e8f5411dcb4152346dffbc218363e8"
     }
   ],
   "intents": {
