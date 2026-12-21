@@ -92,6 +92,11 @@
       "id": "ckpt-memoria-960-reviews",
       "summary": "Bound all 4 canonical spec reviews after merging origin/main (d058767) and refreshing v0.197.0 projections",
       "input_digest": "sha256:dd01c3b9c9d16773a0bd5ffe31ae024363781ededd5200891c25aa55d40bbb01"
+    },
+    {
+      "id": "ckpt-memoria-960-post-pr150",
+      "summary": "Merged origin/main (9b9d92e, PR #150 Glacier 3-way reconcile + 20-proc stress) with memoria-core (#109), bitemporal recall (#110), and #100-#103; cargo test --workspace --locked 100% pass",
+      "input_digest": "sha256:ce40e90ecf0fcf81edd0e245d74e0dea8b1bee524fc9a2986679ede2daae668f"
     }
   ],
   "intents": {

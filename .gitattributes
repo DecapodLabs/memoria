@@ -1,0 +1,7 @@
+# Pre-compressed immutable Glacier block archives and gzipped archive blobs:
+# disable Git delta-compression searches so `git gc` and `git pack-objects`
+# do not waste CPU or bloat packfiles attempting deltas on high-entropy payloads.
+note-data/archives/**/*.mba binary -delta
+*.mba binary -delta
+*.tar.gz binary -delta
+*.json.gz binary -delta

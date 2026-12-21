@@ -555,6 +555,19 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
     let left = revision(left_rev)?;
     let right = revision(right_rev)?;
 
+    let b_glacier = crate::glacier_cli::is_glacier_commit(&base);
+    let l_glacier = crate::glacier_cli::is_glacier_commit(&left);
+    let r_glacier = crate::glacier_cli::is_glacier_commit(&right);
+    if b_glacier && l_glacier && r_glacier {
+        return crate::glacier_cli::reconcile_glacier_commits(&base, &left, &right);
+    }
+    if b_glacier || l_glacier || r_glacier {
+        return Err(
+            "conflict: cannot 3-way reconcile mixed v2 and Glacier commits; migrate or fast-forward first"
+                .into(),
+        );
+    }
+
     let b_snap = Snapshot::load(&base)?;
     let l_snap = Snapshot::load(&left)?;
     let r_snap = Snapshot::load(&right)?;
@@ -764,6 +777,25 @@ fn is_ancestor(ancestor: &str, descendant: &str) -> bool {
     git(&["merge-base", "--is-ancestor", ancestor, descendant], &[]).is_ok()
 }
 
+fn unique_merge_base(a: &str, b: &str) -> Result<String> {
+    let raw = git(&["merge-base", "--all", a, b], &[])
+        .map_err(|_| "conflict: missing common ancestor between diverged histories".to_string())?;
+    let bases: Vec<&str> = std::str::from_utf8(&raw)
+        .map_err(|_| "invalid merge-base output")?
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    match bases.as_slice() {
+        [only] => Ok((*only).to_owned()),
+        [] => Err("conflict: missing common ancestor between diverged histories".into()),
+        many => Err(format!(
+            "conflict: ambiguous common ancestor ({} merge-bases found); resolve manually",
+            many.len()
+        )),
+    }
+}
+
 fn reconcile_with_remote(branch: &str, remote: &str) -> Result<bool> {
     let remote_ref = format!("refs/remotes/{remote}/{branch}");
     let Ok(remote_tip) = revision(&remote_ref) else {
@@ -778,7 +810,7 @@ fn reconcile_with_remote(branch: &str, remote: &str) -> Result<bool> {
         return Ok(true);
     }
     // Diverged: semantic 3-way reconcile on top of remote_tip.
-    let base = oid(&["merge-base", &head, &remote_tip], &[])?;
+    let base = unique_merge_base(&head, &remote_tip)?;
     let merged_tree = reconcile_commits(&base, &remote_tip, &head)?;
     let remote_tree = oid(
         &["rev-parse", "--verify", &format!("{remote_tip}^{{tree}}")],
