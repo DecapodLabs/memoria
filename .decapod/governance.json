@@ -75,6 +75,11 @@
       "id": "xkcd-quickstart-129-130-131-spec-reviewed",
       "summary": "Record explicit spec reviews for ARCHITECTURE and INTERFACES (#129, #130, #131)",
       "input_digest": "sha256:ccb41b4f5d01d9e9adf8525f7a38c52db886ed7068bb30b0707621707e3a928a"
+    },
+    {
+      "id": "xkcd-quickstart-129-130-131-all-specs-reviewed",
+      "summary": "Record remaining spec reviews for SECURITY and OPERATIONS (#129, #130, #131)",
+      "input_digest": "sha256:7f453150300dc08d5dc242ee4a0cd8a55fdc4bb1956fae92303593782698f5af"
     }
   ],
   "intents": {
@@ -130,6 +135,22 @@
           "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
           "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
           "spec_material_hash": "6ab743812c3bae101108574b8582501f85df454753c10801ed340af3b8029d9f"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No runtime operations, deployment topology, or release automation changed; docs portal and offline Rust integration test follow existing CI and build contracts.",
+          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
+          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
+          "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "No security boundary or cryptographic/auth code changed; docs/xkcd-quickstart.md and tests/xkcd_quickstart_131.rs exercise existing SSRF check-url, private-remote, protected-branch PR, and redaction invariants.",
+          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
+          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
+          "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
         }
       ],
       "state": "APPROVED",
@@ -140,7 +161,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797825360Z"
+      "updated_at": "1797825402Z"
     },
     "trajectory": {
       "active_boundaries": [
