@@ -87,6 +87,11 @@
       "id": "restore-accepted-proof-contract",
       "summary": "Restore accepted .decapod/config.toml from origin/main to clear ACCEPTED_REPOSITORY_CONTRACT_CHANGED ahead of decapod #2597 release",
       "input_digest": "sha256:fa629b93586d92979dc87be3d64fa6756682c68ec39f3b61ebe9f26060c9667d"
+    },
+    {
+      "id": "reconcile-pr150-v0-197-0",
+      "summary": "Reconcile 959 (#100-#103) onto origin/main including PR #150 and refresh deterministic decapod v0.197.0 projections",
+      "input_digest": "sha256:6140a48f514903286dfac233c7544c092b1b1cb1fbadfe2ca4f690ea2024d2d8"
     }
   ],
   "intents": {
@@ -130,34 +135,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound ARCHITECTURE.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
-          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
-          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
-          "spec_material_hash": "23aa4f81f0a0fede69792c05748c878b40f9597c410398396d1f0102c751a672"
+          "reason": "Documented #100-#103 lineage, edges, and dependency review modules under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
+          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "spec_material_hash": "4b0e7e362a9bd84237c32a18b8f2df93dc832b28ec406b5880f651e9e684bc03"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound INTERFACES.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
-          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
-          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
-          "spec_material_hash": "538a34c8b6e38f95dff048d8e98c713ed9db7d66245e7e7988c4f9d103406256"
+          "reason": "Documented #100-#103 CLI contracts (lineage, edges, review-dependencies, evidence-v2) under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
+          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "spec_material_hash": "fe380b906a287c595825eda22d0c5e909df882002af41cf29d112c75090e2946"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound OPERATIONS.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
-          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
-          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
-          "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
+          "reason": "Operational and security boundaries unchanged relative to origin/main; #100-#103 review surfaces remain read-only and advisory.",
+          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
+          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound SECURITY.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
-          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
-          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
-          "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
+          "reason": "Operational and security boundaries unchanged relative to origin/main; #100-#103 review surfaces remain read-only and advisory.",
+          "reviewed_code_fingerprint": "91a1ea65957f90b6031e9a8b17cd0ccedd9b6574edb7eba8aba044d8106f0ebd",
+          "reviewed_diff_fingerprint": "f0b4f022f793b87b3b3ef2d14f9dd31d192b1f3f02ada34507913d0fefca5fe5",
+          "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
@@ -168,7 +173,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797820517Z"
+      "updated_at": "1797834813Z"
     },
     "trajectory": {
       "active_boundaries": [
@@ -298,9 +303,7 @@
       "shortcut_risk_signals": [],
       "task_id": "feat_01maaqmbt7t94xjj",
       "tool_calls": [],
-      "unresolved_assumptions": [
-        "Full 50M-record end-to-end Git/GC/partial-clone qualification remains open for a dedicated unbounded scale run beyond the 5M CLI+Git tier and 50M ScaleStore engine tier"
-      ]
+      "unresolved_assumptions": []
     }
   }
 }
