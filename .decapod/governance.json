@@ -55,6 +55,11 @@
       "id": "chk_decapod_0197",
       "summary": "Refresh release-bound entrypoints (AGENTS/CLAUDE/GEMINI/CODEX.md) and specs manifest for Decapod 0.197.0",
       "input_digest": "sha256:64dd0a6be6f2edd6a3c5eda9c7e43b6e53e8f5411dcb4152346dffbc218363e8"
+    },
+    {
+      "id": "chk_docs_and_gh_release",
+      "summary": "Merged origin/main (8d8292d), reconciled installation and limitations docs with verified crates.io memoria-ai v0.1.0 and live private template proof, refreshed specs for Decapod 0.197.0",
+      "input_digest": "sha256:341a5347ed53bab1677b36f1bcc607bbe3fb0faac1f73325e0f32e6749f02ebb"
     }
   ],
   "intents": {
