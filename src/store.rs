@@ -66,16 +66,35 @@ pub fn lookup(rev: &str, label: &str, hops: u8) -> std::result::Result<Value, St
     memoria_core::store::lookup(rev, label, hops)
 }
 
-/// CLI `discover` entrypoint with CLI command inventory and `config::PRECEDENCE`.
+/// CLI `discover` entrypoint with full standalone CLI command inventory and `config::PRECEDENCE`.
 pub fn discover() -> Value {
     let mut base = memoria_core::store::discover();
+    base["global_flags"] =
+        serde_json::json!(["--store <PATH>", "--repo <PATH>", "--version", "--help"]);
+    base["env_store_var"] = serde_json::json!("MEMORIA_STORE");
     base["config_precedence"] = serde_json::json!(crate::config::PRECEDENCE);
     if let Some(cmds) = base["commands"].as_array_mut() {
         for extra in [
+            "version",
+            "help",
+            "init [PATH]",
+            "setup [--provision-private [--name REPO] [--owner OWNER]]",
+            "remember",
+            "recall [QUERY]",
+            "revise",
+            "provenance ID_OR_QUERY [REV]",
+            "recover-store [REV]",
+            "verify-append BASE CANDIDATE",
             "get REV ID",
             "migrate-glacier BASE BRANCH",
             "scale-deps REV ID [HOPS] [MAX_RESULTS]",
             "scale-history ID REV1 [REV2...]",
+            "save-link",
+            "why-then LINK_ID",
+            "why-now [LINK_ID REV UNIX_SECONDS]",
+            "link-comment",
+            "revise-interpretation",
+            "inspect-link LINK_ID",
             "bitemporal-recall",
             "core-info",
         ] {

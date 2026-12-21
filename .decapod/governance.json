@@ -82,6 +82,11 @@
       "id": "spec-reviews-bound",
       "summary": "Bound canonical spec reviews for #109 memoria-core and #110 bitemporal recall prior to release #2605",
       "input_digest": "sha256:c578ebe7246ddfb94d2524ed7a8bff783066e84cf59a6a5ef5e51739e05df9ce"
+    },
+    {
+      "id": "ckpt-memoria-960-main-d058767",
+      "summary": "Merged origin/main (d058767: memoria-ai v0.1.0, standalone CLI, #132/#133/#146-#149, v0.197.0 projections) with #100-#103 and memoria-core (#109/#110); cargo test --workspace --locked 100% pass",
+      "input_digest": "sha256:0a0aade443a6902245a1a0900ca4db24b27f2a13e9eed806951890a7bf942344"
     }
   ],
   "intents": {

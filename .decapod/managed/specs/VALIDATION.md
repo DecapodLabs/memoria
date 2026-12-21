@@ -14,10 +14,7 @@ Use the seeded context below as a starting point to verify against repository so
 > Validation is a release gate, not documentation theater.
 
 ## Validation Harness
-`cargo test --workspace --locked` exercises datagram boundaries (`tests/datagram.rs`), metadata combinations (`tests/metadata.rs`), historical retrieval (`tests/history.rs`), the capture-to-clone workflow (`tests/journey.rs`), archival and selective search (`tests/archival.rs`), capture latency regression (`tests/capture_latency.rs`), sync and protected-branch PR publication (`tests/sync.rs`, `tests/protected_pr.rs`), template-fork upgrades (`tests/upgrade.rs`), lifecycle/export/redaction (`tests/lifecycle.rs`), offline ingest and blob custody (`tests/ingest.rs`), ranked retrieval/evidence/confinement (`tests/retrieval.rs`), independent v0.1.0 E2E qualification (`tests/qualification.rs`), canonical Möbius identity generator determinism (`tests/mascot.rs`), lineage/edge semantics/dependency review and 10k/52k qualification (`tests/lineage_and_edges.rs`, `tests/dependency_review.rs`, `tests/lineage_qualification.rs`), standalone `memoria-core` embedded engine (`crates/memoria-core/tests/core_engine.rs`), CLI-vs-embedded parity (`tests/embedded_cli_parity.rs`), and the `#110` bitemporal known-answer verification set (`tests/bitemporal_known_answer.rs`). Data-only changes require `memoria verify-data BASE CANDIDATE` (or `memoria verify BASE CANDIDATE`) and applicable Decapod and merge checks.
-
-### Known Portability Status on `main` (#54)
-On `macos-aarch64`, `.decapod/config.toml` on `origin/main` pins `program = "/opt/homebrew/opt/rust/bin/cargo"` (a Homebrew symlink into `../Cellar/rust/<ver>`) and a shared `environment.PATH = "/opt/homebrew/opt/rust/bin:/usr/local/opt/rust/bin:/usr/bin:/bin"`. Decapod's local proof runner requires canonical non-symlink executable paths that exist on the host, while `decapod.policy.accepted_repository_contract` forbids PR branches from modifying accepted `program`/`environment` entries without a maintainer transition. Hosted Linux CI (`.github/workflows/memoria.yml`) runs `cargo test --locked` cleanly; local `decapod validate` on `macos-aarch64` preserves the exact `#54` blocker without weakening accepted proof policy.
+`cargo test --workspace --locked` exercises datagram boundaries (`tests/datagram.rs`), metadata combinations (`tests/metadata.rs`), historical retrieval (`tests/history.rs`), the capture-to-clone workflow (`tests/journey.rs`), archival and selective search (`tests/archival.rs`), capture latency regression (`tests/capture_latency.rs`), sync and protected-branch PR publication (`tests/sync.rs`, `tests/protected_pr.rs`), template-fork upgrades (`tests/upgrade.rs`), lifecycle/export/redaction (`tests/lifecycle.rs`), offline ingest and blob custody (`tests/ingest.rs`), ranked retrieval/evidence/confinement (`tests/retrieval.rs`), evolving relevance (`tests/evolving_relevance_132.rs`), bounded fuzzy retrieval (`tests/fuzzy_retrieval_133.rs`), standalone CLI/docs (`tests/ops_and_docs_142_144.rs`, `tests/xkcd_quickstart_131.rs`), Glacier CLI (`tests/glacier_cli_qualification.rs`), lineage/edge semantics/dependency review (`tests/lineage_and_edges.rs`, `tests/dependency_review.rs`, `tests/lineage_qualification.rs`), standalone `memoria-core` embedded engine (`crates/memoria-core/tests/core_engine.rs`), CLI-vs-embedded parity (`tests/embedded_cli_parity.rs`), the `#110` bitemporal known-answer verification set (`tests/bitemporal_known_answer.rs`), independent v0.1.0 E2E qualification (`tests/qualification.rs`), and canonical Möbius identity generator determinism (`tests/mascot.rs`). Data-only changes require `memoria verify-data BASE CANDIDATE` (or `memoria verify BASE CANDIDATE`) and applicable Decapod and merge checks.
 Key features:
 - **Automated Tests**: Unit and integration test suites.
 - **Linting & Formatting**: Static analysis tools and checkers.
@@ -152,15 +149,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- CI workflows (3): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`
-- Integration test targets (24): `tests/archival.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/glacier_cli_qualification.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/lineage_and_edges.rs`, `tests/lineage_qualification.rs`, `tests/mascot.rs`, `tests/metadata.rs`, (+8 more)
+- CI workflows (4): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
+- Integration test targets (28): `tests/archival.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/evolving_relevance_132.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/glacier_cli_qualification.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/lineage_and_edges.rs`, `tests/lineage_qualification.rs`, (+12 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `src/` (10 files), `tests/` (24 files)
+- Repository signal fingerprint: `219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
