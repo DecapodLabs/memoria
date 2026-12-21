@@ -1743,24 +1743,27 @@ pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedF
             }
 
             let mut s = score_turn(&pq, t);
-            // Boost turns with correlated successful tool executions in a thread matching the error.
+            if s < min_score {
+                continue;
+            }
+            // Multiplicatively boost turns with correlated successful tool executions so
+            // low-relevance/unanswerable noise NEVER gets inflated above `min_score`.
             let has_correlated_success = t
                 .tool_executions
                 .iter()
                 .any(|te| !te.is_result_only && te.correlated_result_turn_id.is_some() && te.outcome == ExecutionOutcome::Success);
             if has_correlated_success {
-                s += 0.45;
+                s *= 1.45;
             } else if t.execution_outcome == ExecutionOutcome::Success {
-                s += 0.25;
+                s *= 1.25;
             } else if t.execution_outcome == ExecutionOutcome::Failure {
                 s *= 0.65;
             } else if t.execution_outcome == ExecutionOutcome::Suggestion {
                 s *= 0.60;
             }
-            // Project match boost when caller specifies a project.
             if let Some(ref proj) = req.project {
                 if t.project.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(proj)) {
-                    s += 0.15;
+                    s *= 1.15;
                 }
             }
             if s >= min_score && best_pos.is_none_or(|(_, bs)| s > bs) {

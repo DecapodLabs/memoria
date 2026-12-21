@@ -94,6 +94,11 @@
       "id": "ckpt-file-9",
       "summary": "test(prism): add qualification suite for #135 relevance derivation and #139 audience/canary/revocation isolation",
       "input_digest": "sha256:88cf7d3d8908fcaee100185930acb86424044dc70a7f14133edf534c2eef854d"
+    },
+    {
+      "id": "ckpt-file-10",
+      "summary": "fix(unified_recall): enforce min_score before multiplicative outcome boosts so unanswerable queries abstain (#159, #160)",
+      "input_digest": "sha256:a0ef3fc51106e942ee44054328db52bdd90d5efb02f05f5c86a75187051ac9cd"
     }
   ],
   "intents": {
