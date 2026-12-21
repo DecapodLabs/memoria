@@ -74,6 +74,11 @@
       "id": "ckpt-file-5",
       "summary": "feat(prism): add offline PRISM relevance engine with #158 origin accounting and #139 audience isolation (#135, #139)",
       "input_digest": "sha256:2f70540099d8df2cf3965f86bf279f6cc9e6af92e08c4bd0d48e4a18dac2d1f3"
+    },
+    {
+      "id": "ckpt-file-6",
+      "summary": "feat(memoria-core): export prism relevance module (#135, #139)",
+      "input_digest": "sha256:754ed42b60b20c4f75927f3a84fe1571a31d3893895dcf1066dcbaead2be6150"
     }
   ],
   "intents": {
