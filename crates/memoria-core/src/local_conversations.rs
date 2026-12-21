@@ -2971,9 +2971,9 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                 let turn = finalize_turn(raw, root, &file_key);
                                 counts.secrets_redacted += turn.redacted_secret_count;
                                 total_secrets_redacted += turn.redacted_secret_count;
-                                let ckey = turn.identity.canonical_key();
-                                seen_in_full_rescan.insert(ckey.clone());
-                                apply_indexed_turn(&mut idx, turn, &mut counts);
+                                if let Some(ckey) = apply_indexed_turn(&mut idx, turn, &mut counts) {
+                                    seen_in_full_rescan.insert(ckey);
+                                }
                             }
                             Ok(None) => {}
                             Err(reason) => {
@@ -3058,8 +3058,9 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                 let turn = finalize_turn(raw, root, &file_key);
                                 counts.secrets_redacted += turn.redacted_secret_count;
                                 total_secrets_redacted += turn.redacted_secret_count;
-                                seen.insert(turn.identity.canonical_key());
-                                apply_indexed_turn(&mut idx, turn, &mut counts);
+                                if let Some(ckey) = apply_indexed_turn(&mut idx, turn, &mut counts) {
+                                    seen.insert(ckey);
+                                }
                             }
                             for (k, t) in idx.turns.iter_mut() {
                                 if t.source_file_key == file_key
@@ -3140,8 +3141,9 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                 let turn = finalize_turn(raw, root, &file_key);
                                 counts.secrets_redacted += turn.redacted_secret_count;
                                 total_secrets_redacted += turn.redacted_secret_count;
-                                seen.insert(turn.identity.canonical_key());
-                                apply_indexed_turn(&mut idx, turn, &mut counts);
+                                if let Some(ckey) = apply_indexed_turn(&mut idx, turn, &mut counts) {
+                                    seen.insert(ckey);
+                                }
                             }
                             for (k, t) in idx.turns.iter_mut() {
                                 if t.source_file_key == file_key
@@ -3296,18 +3298,18 @@ fn apply_indexed_turn(
     idx: &mut LocalConversationIndex,
     mut turn: IndexedTurn,
     counts: &mut SourceIndexCounts,
-) {
+) -> Option<String> {
     // Never resurrect withdrawn turns on replay (#116)!
     if idx.is_withdrawn(&turn.identity, &turn.root_id) {
         counts.turns_suppressed_withdrawn += 1;
-        return;
+        return None;
     }
 
     let ckey = turn.identity.canonical_key();
     if let Some(existing) = idx.turns.get(&ckey) {
         if existing.text_sha256 == turn.text_sha256 && existing.lifecycle == TurnLifecycleState::Active {
             counts.turns_deduplicated += 1;
-            return;
+            return Some(ckey);
         }
         // In-place edit of same revision -> bump revision to preserve history!
         if existing.text_sha256 != turn.text_sha256 {
@@ -3320,13 +3322,14 @@ fn apply_indexed_turn(
                 .unwrap_or(turn.identity.revision);
             turn.identity.revision = max_rev + 1;
             let new_key = turn.identity.canonical_key();
-            idx.turns.insert(new_key, turn);
+            idx.turns.insert(new_key.clone(), turn);
             counts.turns_updated += 1;
-            return;
+            return Some(new_key);
         }
     }
-    idx.turns.insert(ckey, turn);
+    idx.turns.insert(ckey.clone(), turn);
     counts.turns_indexed += 1;
+    Some(ckey)
 }
 
 /// Immediate #110 revocation across local conversation index, search caches, and derived views (#116).

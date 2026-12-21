@@ -79,6 +79,11 @@
       "id": "ckpt-file-6",
       "summary": "feat(memoria-core): export prism relevance module (#135, #139)",
       "input_digest": "sha256:754ed42b60b20c4f75927f3a84fe1571a31d3893895dcf1066dcbaead2be6150"
+    },
+    {
+      "id": "ckpt-file-7",
+      "summary": "fix(local_conversations): track bumped revision key during full_rescan so same-size rewrites match clean rebuild (#159)",
+      "input_digest": "sha256:778db209e9a67c546a20c249befc46b0bffd5db155531de015b5c5b290dce058"
     }
   ],
   "intents": {
