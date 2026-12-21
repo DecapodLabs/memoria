@@ -1,8 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "674495a6f8a71a4ccb60de633d4592d621ca16c6",
-    "release": "v0.1.0",
+    "accepted_commit": "d058767b62c0f24937a3b290b9c432cb874d441d",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -41,29 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MABJCFMZ3E4DMN6JFG77NZME",
-    "base_commit": "674495a6f8a71a4ccb60de633d4592d621ca16c6",
+    "id": "change_01MABMSJ7B4X9VX9FWXQGKME9C",
+    "base_commit": "d058767b62c0f24937a3b290b9c432cb874d441d",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "chk_gh_release_repo",
-      "summary": "Pass --repo GITHUB_REPOSITORY to gh release view/upload/create in publish-github-release job",
-      "input_digest": "sha256:65f44e34594ec7e7b8774449cc8c492b35e9eb9fee1d0ea4c8e59d520a9d2233"
-    },
-    {
-      "id": "chk_decapod_0197",
-      "summary": "Refresh release-bound entrypoints (AGENTS/CLAUDE/GEMINI/CODEX.md) and specs manifest for Decapod 0.197.0",
-      "input_digest": "sha256:64dd0a6be6f2edd6a3c5eda9c7e43b6e53e8f5411dcb4152346dffbc218363e8"
-    },
-    {
-      "id": "chk_docs_and_gh_release",
-      "summary": "Merged origin/main (8d8292d), reconciled installation and limitations docs with verified crates.io memoria-ai v0.1.0 and live private template proof, refreshed specs for Decapod 0.197.0",
-      "input_digest": "sha256:341a5347ed53bab1677b36f1bcc607bbe3fb0faac1f73325e0f32e6749f02ebb"
+      "id": "chk_release_assets_glob",
+      "summary": "Remove dist/stage before upload and pass explicit archive/checksum globs to gh release create/upload",
+      "input_digest": "sha256:9223daadd5d616fe1064c023db8e90989decc69581ad8ec2a150a8427b2eaffa"
     }
   ],
   "intents": {
-    "intent:change_01MABJCFMZ3E4DMN6JFG77NZME": {
+    "intent:change_01MABMSJ7B4X9VX9FWXQGKME9C": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -73,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
+      "id": "intent:change_01MABMSJ7B4X9VX9FWXQGKME9C",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
-      "refined_intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
+      "raw_intent": "Upload only release archives and checksums in release.yml",
+      "refined_intent": "Upload only release archives and checksums in release.yml",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -93,7 +82,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
+      "intent": "Upload only release archives and checksums in release.yml",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -103,64 +92,64 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Release upload flag fix does not alter architecture",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
+          "reason": "Release asset upload glob fix does not alter architecture",
+          "reviewed_code_fingerprint": "484ba34235f8dca7977ab1afc917ab4acfd29ff66aa5229cab420a5f166f514b",
+          "reviewed_diff_fingerprint": "35fc54db29a0bfa2141587e1f2beb0f64aa9e0ddd5b43233bb1c75f313b8fb8b",
           "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Release upload flag fix does not alter CLI interfaces",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
+          "reason": "Release asset upload glob fix does not alter CLI interfaces",
+          "reviewed_code_fingerprint": "484ba34235f8dca7977ab1afc917ab4acfd29ff66aa5229cab420a5f166f514b",
+          "reviewed_diff_fingerprint": "35fc54db29a0bfa2141587e1f2beb0f64aa9e0ddd5b43233bb1c75f313b8fb8b",
           "spec_material_hash": "c53f12b70e1cbe8b0d39d9da01d6d4428184094f5a677f3151204782e6e10a70"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Added --repo GITHUB_REPOSITORY to gh release commands in release.yml",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
-          "spec_material_hash": "a7fd1d7c9547706e95707dd09609fad4de33d190ea2206e4faf0d3ee70807c13"
+          "reason": "Exclude dist/stage directory from release asset uploads in release.yml",
+          "reviewed_code_fingerprint": "484ba34235f8dca7977ab1afc917ab4acfd29ff66aa5229cab420a5f166f514b",
+          "reviewed_diff_fingerprint": "35fc54db29a0bfa2141587e1f2beb0f64aa9e0ddd5b43233bb1c75f313b8fb8b",
+          "spec_material_hash": "aab34dcf00b01aef5e448e9177690213e12d3243e5507967272404eb5367c2a9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Release upload flag fix preserves release security boundaries",
-          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
-          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
+          "reason": "Release asset upload glob fix preserves release security boundaries",
+          "reviewed_code_fingerprint": "484ba34235f8dca7977ab1afc917ab4acfd29ff66aa5229cab420a5f166f514b",
+          "reviewed_diff_fingerprint": "35fc54db29a0bfa2141587e1f2beb0f64aa9e0ddd5b43233bb1c75f313b8fb8b",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
+      "title": "Upload only release archives and checksums in release.yml",
       "todo_ids": [
-        "bugs_01mabjbxa39709em"
+        "arch_01mabms0vhhwm3qb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797832253Z"
+      "updated_at": "1797834781Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ecbe6b479f71eec7faafd0ab7ebe44b431439ac65438bdfab8d21f09bda04e4c",
+      "artifact_hash": "sha256:64de230473dcaf9493a54399ffc06a07a2c8d9c3bc6b3a1a3065ab29f35345a8",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
+            "intent_id": "intent:change_01MABMSJ7B4X9VX9FWXQGKME9C",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
+            "intent_id": "intent:change_01MABMSJ7B4X9VX9FWXQGKME9C",
             "kind": "refined",
             "sequence": 3
           }
@@ -174,7 +163,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
+      "intent_id": "intent:change_01MABMSJ7B4X9VX9FWXQGKME9C",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -182,10 +171,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MABJCFRE1WC36061BD1DVWFT",
+      "run_id": "branch_01MABMSJABNR3F4MGWGNQV7WAN",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mabjbxa39709em",
+      "task_id": "arch_01mabms0vhhwm3qb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

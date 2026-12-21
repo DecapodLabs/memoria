@@ -12,7 +12,7 @@ Use the seeded context below as a starting point to verify against repository so
 
 ## Standalone Release & Distribution Pipeline (`.github/workflows/release.yml`, `flake.nix`, `packaging/homebrew/memoria.rb`, `#128`)
 
-- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Tag-triggered (`v*`) and `workflow_dispatch` builds compile `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` (both macOS targets built on `macos-latest`), package `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publish them via `publish-github-release` (`gh release --repo "${GITHUB_REPOSITORY}"`).
+- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Tag-triggered (`v*`) and `workflow_dispatch` builds compile `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` (both macOS targets built on `macos-latest`), remove staging directories before upload, package `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publish them via `publish-github-release` (`gh release --repo "${GITHUB_REPOSITORY}"`).
 - **crates.io & package distribution (`memoria-ai`):** `Cargo.toml` publishes crate `memoria-ai` (`publish` enabled, keywords/categories populated) while preserving executable `[[bin]] name = "memoria"` and library `[lib] name = "memoria"`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. After `build` succeeds, `publish-crates-io` runs `cargo package --list --locked`, `cargo publish --dry-run --locked`, and idempotent `cargo publish --locked` using repository secret `CARGO_REGISTRY_TOKEN`. `flake.nix` (`pname = "memoria-ai"`) and `packaging/homebrew/memoria.rb` provide Nix and Homebrew packaging definitions.
 - **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
 
@@ -171,7 +171,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ee59007f36560e192f5120bee1822906531d0ad3ecd43044147f66d5c1d2aa7b`
+- Repository signal fingerprint: `484ba34235f8dca7977ab1afc917ab4acfd29ff66aa5229cab420a5f166f514b`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
