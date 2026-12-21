@@ -54,6 +54,11 @@
       "id": "ckpt-file-1",
       "summary": "feat(local_conversations): correlate tool calls/results, extract facets, and fix same-size rewrite checkpointing (#159)",
       "input_digest": "sha256:8fc7876b88c401557ecf68ec3d2505289bb3b533115fc3ed4cd8cbb882011f29"
+    },
+    {
+      "id": "ckpt-file-2",
+      "summary": "feat(unified_recall): add verified-fix structured search, checkout applicability check (#159), and bounded RRF (#160)",
+      "input_digest": "sha256:c1f2852b879053f2eef78225180deccf7eceff27988a5188228c59926ae2db78"
     }
   ],
   "intents": {

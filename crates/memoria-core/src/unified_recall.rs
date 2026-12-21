@@ -18,8 +18,8 @@
 
 use crate::{
     local_conversations::{
-        estimate_rss_bytes, load_local_index, ConversationScopeKind, IndexedTurn,
-        LocalConversationIndex, TurnEpistemicTag, TurnLifecycleState,
+        estimate_rss_bytes, load_local_index, ConversationScopeKind, ExecutionOutcome, IndexedTurn,
+        LocalConversationIndex, ToolExecutionRecord, TurnEpistemicTag, TurnLifecycleState,
     },
     retrieval::{packed_trigram_cosine, packed_trigrams, stem_token, tokenize},
     store::{revision, Snapshot},
@@ -411,7 +411,9 @@ fn score_turn(pq: &ParsedQuery, turn: &IndexedTurn) -> f64 {
         return 0.0;
     }
 
-    // 5. Epistemic weighting: prefer verified resolutions & observations over proposals/rejected attempts.
+    // 5. Epistemic + structured execution-outcome weighting (#159):
+    //    Correlated verified tool executions (`ExecutionOutcome::Success`) outrank
+    //    prose suggestions, uncorrelated calls, and rejected/failing attempts.
     let epistemic_mult = match turn.epistemic_tag {
         TurnEpistemicTag::VerifiedResolution => 1.20,
         TurnEpistemicTag::Observation => 1.08,
@@ -422,8 +424,15 @@ fn score_turn(pq: &ParsedQuery, turn: &IndexedTurn) -> f64 {
         TurnEpistemicTag::Inference => 0.85,
         TurnEpistemicTag::RejectedAttempt => 0.82,
     };
+    let outcome_mult = match turn.execution_outcome {
+        ExecutionOutcome::Success => 1.35,
+        ExecutionOutcome::Execution => 1.05,
+        ExecutionOutcome::Unknown => 0.95,
+        ExecutionOutcome::Suggestion => 0.78,
+        ExecutionOutcome::Failure => 0.72,
+    };
 
-    base * epistemic_mult
+    base * epistemic_mult * outcome_mult
 }
 
 /// Search original local conversation turns alongside optional canonical Memoria notes (#117).
@@ -1376,4 +1385,644 @@ pub fn count_active_turns(idx: &LocalConversationIndex) -> usize {
         .values()
         .filter(|t| t.lifecycle == TurnLifecycleState::Active)
         .count()
+}
+
+// ---------------------------------------------------------------------------
+// #159: Day-zero verified-fix recall with structured facets & checkout comparison
+// ---------------------------------------------------------------------------
+
+pub const VERIFIED_FIX_SCHEMA: &str = "memoria.verified_fix_recall.v1";
+
+/// Structured search request for finding a verified fix in authorized local history (#159).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VerifiedFixSearchRequest {
+    pub index_dir: String,
+    pub query: String,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub symbol: Option<String>,
+    #[serde(default)]
+    pub tool_name: Option<String>,
+    #[serde(default)]
+    pub error_fragment: Option<String>,
+    #[serde(default)]
+    pub outcome: Option<ExecutionOutcome>,
+    #[serde(default)]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub client_kind: Option<String>,
+    #[serde(default)]
+    pub date_from: Option<i64>,
+    #[serde(default)]
+    pub date_to: Option<i64>,
+    /// Optional authorized local Git checkout path for read-only file/revision comparison (#159).
+    #[serde(default)]
+    pub checkout_dir: Option<String>,
+    #[serde(default = "default_context_window")]
+    pub context_window: usize,
+    #[serde(default = "default_max_threads")]
+    pub max_threads: usize,
+    #[serde(default)]
+    pub min_score: Option<f64>,
+    #[serde(default)]
+    pub scope: RecallScope,
+}
+
+/// Read-only comparison of recalled file/revision evidence against an authorized checkout (#159).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckoutEvidenceComparison {
+    /// `"unchanged"`, `"changed"`, `"unavailable"`, or `"not_applicable"`.
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recalled_revision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_head: Option<String>,
+    pub recalled_files: Vec<String>,
+    pub changed_or_missing_files: Vec<String>,
+    pub note: String,
+}
+
+/// Ranked verified-fix match with correlated tool execution & checkout applicability (#159).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VerifiedFixHit {
+    pub canonical_thread_key: String,
+    pub client_kind: String,
+    pub thread_id: String,
+    pub branch_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    pub score: f64,
+    pub best_turn_id: String,
+    pub execution_outcome: ExecutionOutcome,
+    pub epistemic_tag: TurnEpistemicTag,
+    pub matched_tool_executions: Vec<ToolExecutionRecord>,
+    pub source_jump: SourceJump,
+    pub surrounding_turns: Vec<TurnContextEntry>,
+    pub checkout_comparison: CheckoutEvidenceComparison,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explicit_uncertainty: Option<String>,
+    pub untrusted_data: bool,
+    pub instructions_inert: bool,
+}
+
+/// Offline verified-fix recall response (#159).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VerifiedFixSearchResponse {
+    pub schema_version: String,
+    pub status: String,
+    pub scope_rechecked_at_delivery: bool,
+    pub hits: Vec<VerifiedFixHit>,
+    pub uncertainty_notes: Vec<String>,
+    pub elapsed_ms: f64,
+}
+
+fn compare_evidence_to_checkout(
+    checkout_dir: Option<&str>,
+    recalled_revision: Option<&str>,
+    recalled_files: &[String],
+) -> CheckoutEvidenceComparison {
+    let Some(dir) = checkout_dir else {
+        return CheckoutEvidenceComparison {
+            status: "not_applicable".to_string(),
+            recalled_revision: recalled_revision.map(str::to_string),
+            current_head: None,
+            recalled_files: recalled_files.to_vec(),
+            changed_or_missing_files: Vec::new(),
+            note: "No authorized checkout provided for applicability comparison.".to_string(),
+        };
+    };
+    let root = Path::new(dir);
+    if !root.exists() {
+        return CheckoutEvidenceComparison {
+            status: "unavailable".to_string(),
+            recalled_revision: recalled_revision.map(str::to_string),
+            current_head: None,
+            recalled_files: recalled_files.to_vec(),
+            changed_or_missing_files: recalled_files.to_vec(),
+            note: "Authorized checkout directory is unavailable.".to_string(),
+        };
+    }
+
+    let git_bin = std::env::var("MEMORIA_GIT_BIN").unwrap_or_else(|_| "git".to_string());
+    let head = std::process::Command::new(&git_bin)
+        .args(["-C", dir, "rev-parse", "HEAD"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    let mut changed_or_missing = Vec::new();
+    for rel in recalled_files {
+        let p = root.join(rel);
+        if !p.exists() {
+            changed_or_missing.push(rel.clone());
+        }
+    }
+
+    if let (Some(rev), Some(cur)) = (recalled_revision, head.as_deref()) {
+        if rev != cur {
+            let mut cmd = std::process::Command::new(&git_bin);
+            cmd.args(["-C", dir, "diff", "--name-only", rev, "HEAD"]);
+            if !recalled_files.is_empty() {
+                cmd.arg("--");
+                for f in recalled_files {
+                    cmd.arg(f);
+                }
+            }
+            match cmd.output() {
+                Ok(out) if out.status.success() => {
+                    for line in String::from_utf8_lossy(&out.stdout).lines() {
+                        let f = line.trim();
+                        if !f.is_empty() && !changed_or_missing.iter().any(|x| x == f) {
+                            changed_or_missing.push(f.to_string());
+                        }
+                    }
+                }
+                _ => {
+                    return CheckoutEvidenceComparison {
+                        status: "unavailable".to_string(),
+                        recalled_revision: Some(rev.to_string()),
+                        current_head: Some(cur.to_string()),
+                        recalled_files: recalled_files.to_vec(),
+                        changed_or_missing_files: recalled_files.to_vec(),
+                        note: "Recalled revision is not reachable in the current authorized checkout.".to_string(),
+                    };
+                }
+            }
+        }
+    }
+
+    // Also check uncommitted working-tree changes on recalled files (read-only `git status --porcelain`).
+    if !recalled_files.is_empty() && head.is_some() {
+        let mut cmd = std::process::Command::new(&git_bin);
+        cmd.args(["-C", dir, "status", "--porcelain", "--"]);
+        for f in recalled_files {
+            cmd.arg(f);
+        }
+        if let Ok(out) = cmd.output() {
+            if out.status.success() {
+                for line in String::from_utf8_lossy(&out.stdout).lines() {
+                    if line.len() >= 4 {
+                        let f = line[3..].trim();
+                        if !f.is_empty() && !changed_or_missing.iter().any(|x| x == f) {
+                            changed_or_missing.push(f.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if !changed_or_missing.is_empty() {
+        CheckoutEvidenceComparison {
+            status: "changed".to_string(),
+            recalled_revision: recalled_revision.map(str::to_string),
+            current_head: head,
+            recalled_files: recalled_files.to_vec(),
+            changed_or_missing_files: changed_or_missing,
+            note: "Recalled file or revision differs from current authorized checkout; re-verify before relying on this fix.".to_string(),
+        }
+    } else if recalled_revision.is_none() && recalled_files.is_empty() {
+        CheckoutEvidenceComparison {
+            status: "unavailable".to_string(),
+            recalled_revision: None,
+            current_head: head,
+            recalled_files: Vec::new(),
+            changed_or_missing_files: Vec::new(),
+            note: "Recalled turn carries no file path or revision metadata to compare against checkout.".to_string(),
+        }
+    } else {
+        CheckoutEvidenceComparison {
+            status: "unchanged".to_string(),
+            recalled_revision: recalled_revision.map(str::to_string),
+            current_head: head,
+            recalled_files: recalled_files.to_vec(),
+            changed_or_missing_files: Vec::new(),
+            note: "Recalled files and revision match current authorized checkout.".to_string(),
+        }
+    }
+}
+
+/// Search authorized local conversation history for a verified fix by path, symbol, tool,
+/// error fragment, execution outcome, project, and time (#159).
+/// Runs strictly offline without requiring any saved Memoria note or model.
+pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedFixSearchResponse> {
+    let started = Instant::now();
+    if req.query.trim().is_empty()
+        && req.error_fragment.is_none()
+        && req.file_path.is_none()
+        && req.symbol.is_none()
+        && req.tool_name.is_none()
+    {
+        return Err("at least one query or structured facet filter is required".into());
+    }
+    if req.scope.is_expired() {
+        return Ok(VerifiedFixSearchResponse {
+            schema_version: VERIFIED_FIX_SCHEMA.to_string(),
+            status: "abstained_grant_expired".to_string(),
+            scope_rechecked_at_delivery: true,
+            hits: Vec::new(),
+            uncertainty_notes: Vec::new(),
+            elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+        });
+    }
+
+    let (idx, _) = load_local_index(Path::new(&req.index_dir))?;
+    let effective_query = if !req.query.trim().is_empty() {
+        req.query.clone()
+    } else {
+        [
+            req.error_fragment.as_deref().unwrap_or(""),
+            req.file_path.as_deref().unwrap_or(""),
+            req.symbol.as_deref().unwrap_or(""),
+            req.tool_name.as_deref().unwrap_or(""),
+        ]
+        .join(" ")
+    };
+    let pq = parse_query(&effective_query);
+    let min_score = req.min_score.unwrap_or(0.10);
+
+    let mut by_thread: Map<String, Vec<&IndexedTurn>> = Map::new();
+    for turn in idx.turns.values() {
+        if idx.is_withdrawn(&turn.identity, &turn.root_id) || !req.scope.permits_turn(turn) {
+            continue;
+        }
+        by_thread
+            .entry(turn.identity.canonical_thread_key())
+            .or_default()
+            .push(turn);
+    }
+
+    let mut hits = Vec::new();
+    let mut uncertainty_notes = Vec::new();
+
+    for (ctk, mut turns) in by_thread {
+        turns.sort_by_key(|t| (t.turn_index, t.identity.revision));
+
+        // Thread-level error/context visibility: if an error fragment appears earlier in the thread,
+        // a correlated resolving tool call in the same thread inherits thread-context relevance.
+        let thread_text_low: String = turns
+            .iter()
+            .map(|t| t.text.to_ascii_lowercase())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let thread_has_error = req
+            .error_fragment
+            .as_deref()
+            .map(|ef| thread_text_low.contains(&ef.to_ascii_lowercase()))
+            .unwrap_or(true);
+        if !thread_has_error {
+            continue;
+        }
+
+        let mut best_pos: Option<(usize, f64)> = None;
+        for (i, t) in turns.iter().enumerate() {
+            if let Some(ref ck) = req.client_kind {
+                if !t.identity.source_kind.eq_ignore_ascii_case(ck) {
+                    continue;
+                }
+            }
+            if let Some(ref proj) = req.project {
+                if !t
+                    .project
+                    .as_deref()
+                    .is_some_and(|p| p.eq_ignore_ascii_case(proj))
+                {
+                    continue;
+                }
+            }
+            if let Some(df) = req.date_from {
+                if t.timestamp.is_none_or(|ts| ts < df) {
+                    continue;
+                }
+            }
+            if let Some(dt) = req.date_to {
+                if t.timestamp.is_none_or(|ts| ts > dt) {
+                    continue;
+                }
+            }
+            if let Some(out_filter) = req.outcome {
+                if t.execution_outcome != out_filter {
+                    continue;
+                }
+            }
+            if let Some(ref fp) = req.file_path {
+                let fp_low = fp.to_ascii_lowercase();
+                let matches_fp = t
+                    .file_paths
+                    .iter()
+                    .any(|p| p.to_ascii_lowercase().contains(&fp_low))
+                    || t.text.to_ascii_lowercase().contains(&fp_low);
+                if !matches_fp {
+                    continue;
+                }
+            }
+            if let Some(ref sym) = req.symbol {
+                let sym_low = sym.to_ascii_lowercase();
+                let matches_sym = t
+                    .symbols
+                    .iter()
+                    .any(|s| s.to_ascii_lowercase().contains(&sym_low))
+                    || t.text.to_ascii_lowercase().contains(&sym_low);
+                if !matches_sym {
+                    continue;
+                }
+            }
+            if let Some(ref tn) = req.tool_name {
+                let tn_low = tn.to_ascii_lowercase();
+                let matches_tool = t
+                    .tool_executions
+                    .iter()
+                    .any(|te| te.tool_name.to_ascii_lowercase() == tn_low);
+                if !matches_tool {
+                    continue;
+                }
+            }
+
+            let mut s = score_turn(&pq, t);
+            // Boost turns with correlated successful tool executions in a thread matching the error.
+            let has_correlated_success = t
+                .tool_executions
+                .iter()
+                .any(|te| !te.is_result_only && te.correlated_result_turn_id.is_some() && te.outcome == ExecutionOutcome::Success);
+            if has_correlated_success {
+                s += 0.45;
+            } else if t.execution_outcome == ExecutionOutcome::Success {
+                s += 0.25;
+            } else if t.execution_outcome == ExecutionOutcome::Failure {
+                s *= 0.65;
+            } else if t.execution_outcome == ExecutionOutcome::Suggestion {
+                s *= 0.60;
+            }
+            // Project match boost when caller specifies a project.
+            if let Some(ref proj) = req.project {
+                if t.project.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(proj)) {
+                    s += 0.15;
+                }
+            }
+            if s >= min_score && best_pos.is_none_or(|(_, bs)| s > bs) {
+                best_pos = Some((i, s));
+            }
+        }
+
+        let Some((best_idx, best_score)) = best_pos else {
+            continue;
+        };
+        let best_turn = turns[best_idx];
+
+        // Delivery-time scope & revocation recheck.
+        if idx.is_withdrawn(&best_turn.identity, &best_turn.root_id)
+            || !req.scope.permits_turn(best_turn)
+        {
+            continue;
+        }
+
+        let lo = best_idx.saturating_sub(req.context_window);
+        let hi = (best_idx + req.context_window + 1).min(turns.len());
+        let mut surrounding = Vec::new();
+        for t in &turns[lo..hi] {
+            if idx.is_withdrawn(&t.identity, &t.root_id) || !req.scope.permits_turn(t) {
+                continue;
+            }
+            surrounding.push(TurnContextEntry {
+                turn_id: t.identity.turn_id.clone(),
+                turn_index: t.turn_index,
+                revision: t.identity.revision,
+                speaker: t.speaker.clone(),
+                text: t.text.clone(),
+                epistemic_tag: t.epistemic_tag,
+                availability: availability_label(t.lifecycle).to_string(),
+                untrusted_data: true,
+                instructions_inert: true,
+                injection_findings: t.injection_findings.clone(),
+            });
+        }
+
+        // Gather recalled revision + files from the winning turn (falling back to surrounding turns in same thread).
+        let recalled_rev = best_turn
+            .git_revision
+            .clone()
+            .or_else(|| turns.iter().rev().find_map(|t| t.git_revision.clone()));
+        let mut recalled_files = best_turn.file_paths.clone();
+        if recalled_files.is_empty() {
+            for t in &turns[lo..hi] {
+                for f in &t.file_paths {
+                    if !recalled_files.contains(f) {
+                        recalled_files.push(f.clone());
+                    }
+                }
+            }
+        }
+        let checkout_comparison = compare_evidence_to_checkout(
+            req.checkout_dir.as_deref(),
+            recalled_rev.as_deref(),
+            &recalled_files,
+        );
+
+        let explicit_uncertainty = match best_turn.execution_outcome {
+            ExecutionOutcome::Success => None,
+            ExecutionOutcome::Unknown => Some(
+                "No correlated tool execution result confirms whether this command succeeded.".to_string(),
+            ),
+            ExecutionOutcome::Suggestion => Some(
+                "Command appeared only as a prose suggestion; no verified execution result exists.".to_string(),
+            ),
+            ExecutionOutcome::Failure => Some(
+                "Correlated tool execution failed or was rejected; do not treat as a verified fix.".to_string(),
+            ),
+            ExecutionOutcome::Execution => Some(
+                "Tool output observed without an explicit exit_code=0 verification.".to_string(),
+            ),
+        };
+
+        hits.push(VerifiedFixHit {
+            canonical_thread_key: ctk,
+            client_kind: best_turn.identity.source_kind.clone(),
+            thread_id: best_turn.identity.thread_id.clone(),
+            branch_id: best_turn.identity.branch_id.clone(),
+            project: best_turn.project.clone(),
+            score: (best_score * 10000.0).round() / 10000.0,
+            best_turn_id: best_turn.identity.turn_id.clone(),
+            execution_outcome: best_turn.execution_outcome,
+            epistemic_tag: best_turn.epistemic_tag,
+            matched_tool_executions: best_turn.tool_executions.clone(),
+            source_jump: build_source_jump(best_turn),
+            surrounding_turns: surrounding,
+            checkout_comparison,
+            explicit_uncertainty,
+            untrusted_data: true,
+            instructions_inert: true,
+        });
+    }
+
+    hits.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.canonical_thread_key.cmp(&b.canonical_thread_key))
+            .then_with(|| a.best_turn_id.cmp(&b.best_turn_id))
+    });
+    hits.truncate(req.max_threads);
+
+    if hits.is_empty() {
+        uncertainty_notes.push("No authorized local history turn matched the query/facets.".to_string());
+    } else if hits.iter().all(|h| h.execution_outcome != ExecutionOutcome::Success) {
+        uncertainty_notes.push(
+            "No correlated exit_code=0 verified fix found; top candidates have explicit uncertainty."
+                .to_string(),
+        );
+    }
+
+    let status = if hits.is_empty() {
+        "abstained_no_permitted_match"
+    } else {
+        "ok"
+    };
+
+    Ok(VerifiedFixSearchResponse {
+        schema_version: VERIFIED_FIX_SCHEMA.to_string(),
+        status: status.to_string(),
+        scope_rechecked_at_delivery: true,
+        hits,
+        uncertainty_notes,
+        elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// #160: Bounded Reciprocal Rank Fusion over independent channels with origin dedup
+// ---------------------------------------------------------------------------
+
+/// A single pre-filtered candidate from one independent retrieval channel (#160).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RrfChannelCandidate {
+    pub record_id: String,
+    /// Canonical origin identifier used for cross-channel deduplication (#160).
+    pub origin_id: String,
+    /// Raw channel score (used strictly for ordering within its own channel).
+    pub raw_score: f64,
+}
+
+/// Per-channel contribution breakdown for auditability (#160).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RrfChannelContribution {
+    pub channel: String,
+    pub rank: usize,
+    pub contribution: f64,
+}
+
+/// Fused ranking output deduplicated by canonical origin with deterministic ties (#160).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RrfFusedHit {
+    pub record_id: String,
+    pub origin_id: String,
+    pub fused_score: f64,
+    pub channel_contributions: Vec<RrfChannelContribution>,
+}
+
+/// Configuration for bounded Reciprocal Rank Fusion (#160).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RrfFusionConfig {
+    pub rrf_k: f64,
+    /// Maximum candidates inspected per channel (bounded work).
+    pub max_per_channel: usize,
+    pub top_k: usize,
+    /// Per-channel weights (e.g. `"lexical"`, `"structural"`, `"graph"`, `"temporal"`).
+    pub channel_weights: Map<String, f64>,
+}
+
+impl Default for RrfFusionConfig {
+    fn default() -> Self {
+        let mut channel_weights = Map::new();
+        channel_weights.insert("lexical".to_string(), 1.0);
+        channel_weights.insert("structural".to_string(), 1.0);
+        channel_weights.insert("graph".to_string(), 0.75);
+        channel_weights.insert("temporal".to_string(), 0.75);
+        Self {
+            rrf_k: 60.0,
+            max_per_channel: 50,
+            top_k: 10,
+            channel_weights,
+        }
+    }
+}
+
+/// Combine independent pre-authorized retrieval channels using bounded RRF (#160):
+/// - Access & hard time constraints MUST be applied BEFORE calling `fuse_bounded_rrf`.
+/// - Deduplicates strictly by `origin_id` (first/highest-scoring representative per origin).
+/// - Deterministic tie-breaking by `(fused_score desc, origin_id asc, record_id asc)`.
+/// - Exposes exact per-channel contributions.
+pub fn fuse_bounded_rrf(
+    channels: &Map<String, Vec<RrfChannelCandidate>>,
+    config: &RrfFusionConfig,
+) -> Vec<RrfFusedHit> {
+    let mut by_origin: Map<String, (String, f64, Vec<RrfChannelContribution>)> = Map::new();
+
+    for (channel_name, candidates) in channels {
+        let weight = config
+            .channel_weights
+            .get(channel_name)
+            .copied()
+            .unwrap_or(0.0);
+        if weight <= 0.0 || candidates.is_empty() {
+            continue;
+        }
+        // Sort deterministically within channel and deduplicate by origin_id inside the channel.
+        let mut sorted = candidates.clone();
+        sorted.sort_by(|a, b| {
+            b.raw_score
+                .partial_cmp(&a.raw_score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.origin_id.cmp(&b.origin_id))
+                .then_with(|| a.record_id.cmp(&b.record_id))
+        });
+
+        let mut seen_origins = Set::new();
+        let mut rank = 0usize;
+        for cand in sorted {
+            if !seen_origins.insert(cand.origin_id.clone()) {
+                continue;
+            }
+            rank += 1;
+            if rank > config.max_per_channel {
+                break;
+            }
+            let contrib = weight / (config.rrf_k + rank as f64);
+            let entry = by_origin
+                .entry(cand.origin_id.clone())
+                .or_insert_with(|| (cand.record_id.clone(), 0.0, Vec::new()));
+            entry.1 += contrib;
+            entry.2.push(RrfChannelContribution {
+                channel: channel_name.clone(),
+                rank,
+                contribution: (contrib * 1_000_000.0).round() / 1_000_000.0,
+            });
+        }
+    }
+
+    let mut fused: Vec<RrfFusedHit> = by_origin
+        .into_iter()
+        .map(|(origin_id, (record_id, score, mut contribs))| {
+            contribs.sort_by(|a, b| a.channel.cmp(&b.channel));
+            RrfFusedHit {
+                record_id,
+                origin_id,
+                fused_score: (score * 1_000_000.0).round() / 1_000_000.0,
+                channel_contributions: contribs,
+            }
+        })
+        .collect();
+
+    fused.sort_by(|a, b| {
+        b.fused_score
+            .partial_cmp(&a.fused_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.origin_id.cmp(&b.origin_id))
+            .then_with(|| a.record_id.cmp(&b.record_id))
+    });
+    fused.truncate(config.top_k);
+    fused
 }
