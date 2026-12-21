@@ -79,10 +79,11 @@ jobs:
             TAG="${{ github.event.inputs.tag }}"
           fi
           sha256sum artifacts/*.tar.gz | sed 's|artifacts/||' > artifacts/SHA256SUMS.txt
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" artifacts/* --clobber
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" artifacts/* --repo "${GITHUB_REPOSITORY}" --clobber
           else
             gh release create "${TAG}" artifacts/* \
+              --repo "${GITHUB_REPOSITORY}" \
               --title "Memoria ${TAG}" \
               --notes "Standalone Memoria ${TAG} binaries built from governed source revision \`${GITHUB_SHA}\`. Verify checksums with \`SHA256SUMS.txt\` before executing."
           fi

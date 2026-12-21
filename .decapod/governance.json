@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "8109643b641a7f7db8667478b4965d21259e2a7f",
+    "accepted_commit": "674495a6f8a71a4ccb60de633d4592d621ca16c6",
     "release": "v0.1.0",
     "unresolved": {
       "claim:discovery": {
@@ -41,19 +41,19 @@
     }
   },
   "change": {
-    "id": "change_01MABHQ9H13VTHXVJNBRZ8XERF",
-    "base_commit": "8109643b641a7f7db8667478b4965d21259e2a7f",
+    "id": "change_01MABJCFMZ3E4DMN6JFG77NZME",
+    "base_commit": "674495a6f8a71a4ccb60de633d4592d621ca16c6",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "chk_macos_latest",
-      "summary": "Switched macOS release targets in release.yml to macos-latest after GitHub Actions rejected macos-14-arm64-us-default",
-      "input_digest": "sha256:9df5bf39131f72c742a7b2d58e4000e4e512873a3f216839249cd460c958a6af"
+      "id": "chk_gh_release_repo",
+      "summary": "Pass --repo GITHUB_REPOSITORY to gh release view/upload/create in publish-github-release job",
+      "input_digest": "sha256:65f44e34594ec7e7b8774449cc8c492b35e9eb9fee1d0ea4c8e59d520a9d2233"
     }
   ],
   "intents": {
-    "intent:change_01MABHQ9H13VTHXVJNBRZ8XERF": {
+    "intent:change_01MABJCFMZ3E4DMN6JFG77NZME": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -63,14 +63,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MABHQ9H13VTHXVJNBRZ8XERF",
+      "id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Switch macOS release runner to macos-latest for v0.1.0",
-      "refined_intent": "Switch macOS release runner to macos-latest for v0.1.0",
+      "raw_intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
+      "refined_intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -83,7 +83,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Switch macOS release runner to macos-latest for v0.1.0",
+      "intent": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -93,64 +93,64 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Runner label change does not alter architecture",
-          "reviewed_code_fingerprint": "c40ba5a1b8a52f8a75ee3623c4b79513b9d9d6db44f4ad172c5be210239b0a74",
-          "reviewed_diff_fingerprint": "ca0ef7c919f24a925024de1264a91199e8a02ee9d8c921d5342b59291f50488a",
+          "reason": "Release upload flag fix does not alter architecture",
+          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
+          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
           "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Runner label change does not alter CLI interfaces",
-          "reviewed_code_fingerprint": "c40ba5a1b8a52f8a75ee3623c4b79513b9d9d6db44f4ad172c5be210239b0a74",
-          "reviewed_diff_fingerprint": "ca0ef7c919f24a925024de1264a91199e8a02ee9d8c921d5342b59291f50488a",
+          "reason": "Release upload flag fix does not alter CLI interfaces",
+          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
+          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
           "spec_material_hash": "c53f12b70e1cbe8b0d39d9da01d6d4428184094f5a677f3151204782e6e10a70"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated macOS release runner from unsupported macos-14 to macos-latest",
-          "reviewed_code_fingerprint": "c40ba5a1b8a52f8a75ee3623c4b79513b9d9d6db44f4ad172c5be210239b0a74",
-          "reviewed_diff_fingerprint": "ca0ef7c919f24a925024de1264a91199e8a02ee9d8c921d5342b59291f50488a",
-          "spec_material_hash": "6ebbd32aadafd33ff53d3ca5b0628a834a1ab1c9eaa1fe4ccdbf76ed5c50ca8a"
+          "reason": "Added --repo GITHUB_REPOSITORY to gh release commands in release.yml",
+          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
+          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
+          "spec_material_hash": "a7fd1d7c9547706e95707dd09609fad4de33d190ea2206e4faf0d3ee70807c13"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Runner label change preserves release security boundaries",
-          "reviewed_code_fingerprint": "c40ba5a1b8a52f8a75ee3623c4b79513b9d9d6db44f4ad172c5be210239b0a74",
-          "reviewed_diff_fingerprint": "ca0ef7c919f24a925024de1264a91199e8a02ee9d8c921d5342b59291f50488a",
+          "reason": "Release upload flag fix preserves release security boundaries",
+          "reviewed_code_fingerprint": "0392254f4a9b1059d9d6eb7e1db47c399ad65f809c0c0cf9ff49f219861c3c6f",
+          "reviewed_diff_fingerprint": "fb8008af36454bcca21623787aa17eeb99a629a4ef4683f32177cb2c7f7fc47d",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Switch macOS release runner to macos-latest for v0.1.0",
+      "title": "Fix gh release --repo flag in release.yml for GitHub Release v0.1.0",
       "todo_ids": [
-        "test_01mabhpfp6ftm4j0"
+        "bugs_01mabjbxa39709em"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797831541Z"
+      "updated_at": "1797832253Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:db8930366b5633291d2a6fd21ee77de975ce454de072c07bf97c5503c80ca58a",
+      "artifact_hash": "sha256:ecbe6b479f71eec7faafd0ab7ebe44b431439ac65438bdfab8d21f09bda04e4c",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MABHQ9H13VTHXVJNBRZ8XERF",
+            "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MABHQ9H13VTHXVJNBRZ8XERF",
+            "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
             "kind": "refined",
             "sequence": 3
           }
@@ -164,7 +164,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MABHQ9H13VTHXVJNBRZ8XERF",
+      "intent_id": "intent:change_01MABJCFMZ3E4DMN6JFG77NZME",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -172,10 +172,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MABHQ9QS80PSWB9E2HBT7VMC",
+      "run_id": "branch_01MABJCFRE1WC36061BD1DVWFT",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01mabhpfp6ftm4j0",
+      "task_id": "bugs_01mabjbxa39709em",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
