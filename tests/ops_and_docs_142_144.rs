@@ -73,12 +73,15 @@ fn standalone_cli_version_help_init_and_store_selection() {
     assert!(ok, "version failed: {stderr}");
     let v: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(v["name"], "memoria");
+    assert_eq!(v["crate_name"], "memoria-ai");
     assert_eq!(v["schema_version"], 2);
     assert_eq!(v["decapod_required_for_core"], false);
 
     let (ok, stdout, _) = run_memoria(&["--help"], None, &[]);
     assert!(ok);
     let h: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(h["name"], "memoria");
+    assert_eq!(h["crate_name"], "memoria-ai");
     assert!(h["quickstart_commands"].as_array().unwrap().len() >= 8);
 
     // init preserves preexisting files in target directory
@@ -339,5 +342,16 @@ fn docs_manifest_and_claims_gate() {
     assert!(
         readme.contains("Support Memoria"),
         "README.md must preserve visible Support Memoria call to action"
+    );
+
+    // Regression guard: Cargo package name is memoria-ai while preserving memoria binary and library names.
+    let cargo_toml = fs::read_to_string(repo_root.join("Cargo.toml")).expect("read Cargo.toml");
+    assert!(
+        cargo_toml.contains("name = \"memoria-ai\""),
+        "Cargo.toml must use memoria-ai as the package name"
+    );
+    assert!(
+        !cargo_toml.contains("decapod-memoria"),
+        "Cargo.toml must not retain superseded decapod-memoria package name"
     );
 }
