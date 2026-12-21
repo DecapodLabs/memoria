@@ -355,3 +355,281 @@ fn docs_manifest_and_claims_gate() {
         "Cargo.toml must not retain superseded decapod-memoria package name"
     );
 }
+
+#[test]
+fn issue_163_explicit_sync_setting_authoritative_in_remember_and_revise_with_bare_remote() {
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
+
+    let work = temp_dir("issue-163-sync-false");
+    let bare = work.join("origin.git");
+    let store = work.join("store");
+    let git_log = work.join("git-invocations.log");
+    let git_shim = work.join("git-shim.sh");
+
+    // 1. Create a disposable filesystem-only bare remote and a local store pointing at it.
+    run_git(&work, &["init", "--bare", "--initial-branch=main", bare.to_str().unwrap()]);
+    let (ok, _, stderr) = run_memoria(&["init", store.to_str().unwrap()], None, &[]);
+    assert!(ok, "init failed: {stderr}");
+    run_git(&store, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    run_git(&store, &["push", "-u", "origin", "main"]);
+
+    // Seed note 1 on both local HEAD and bare origin so `revise` has an existing target.
+    let (ok, stdout, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "remember"],
+        Some(r#"{"text":"Original baseline note for issue 163","labels":["issue163"],"sync":true}"#),
+        &[],
+    );
+    assert!(ok, "seed remember failed: {stderr}");
+    let seed: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(seed["durability_state"], "durable");
+    assert_eq!(seed["remote_verified"], true);
+    let target_id = seed["node_ids"][0].as_u64().unwrap();
+    let baseline_head = run_git(&store, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        run_git(&bare, &["rev-parse", "refs/heads/main"]),
+        baseline_head
+    );
+
+    // 2. Enable automatic fetch, merge, and push across git config, memoria.json, AND env vars.
+    run_git(&store, &["config", "memoria.autoFetch", "true"]);
+    run_git(&store, &["config", "memoria.autoMerge", "true"]);
+    run_git(&store, &["config", "memoria.autoPush", "true"]);
+    fs::write(
+        store.join("memoria.json"),
+        r#"{"auto_fetch":true,"auto_merge":true,"auto_push":true,"remote":"origin"}"#,
+    )
+    .unwrap();
+
+    // Create a git wrapper to count exact `fetch` and `push` calls under MEMORIA_GIT_BIN.
+    let real_git = Command::new("which")
+        .arg("git")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "/usr/bin/git".to_string());
+    fs::write(
+        &git_shim,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"{}\"\nexec \"{}\" \"$@\"\n",
+            git_log.display(),
+            real_git
+        ),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        let mut perms = fs::metadata(&git_shim).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&git_shim, perms).unwrap();
+    }
+
+    let auto_env = [
+        ("MEMORIA_AUTO_FETCH", "true"),
+        ("MEMORIA_AUTO_MERGE", "true"),
+        ("MEMORIA_AUTO_PUSH", "true"),
+        ("MEMORIA_GIT_BIN", git_shim.to_str().unwrap()),
+    ];
+
+    let count_git_ops = |op: &str| -> usize {
+        fs::read_to_string(&git_log)
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| {
+                line.split_whitespace()
+                    .find(|tok| !tok.starts_with('-'))
+                    == Some(op)
+            })
+            .count()
+    };
+
+    // 3. `remember` with explicit `sync: false` MUST NOT fetch, integrate, or push.
+    let _ = fs::remove_file(&git_log);
+    let (ok, stdout, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "remember"],
+        Some(r#"{"title":"Pending remember","text":"Must stay pending when sync is false","labels":["pending163"],"sync":false}"#),
+        &auto_env,
+    );
+    assert!(ok, "remember sync=false failed: {stderr}");
+    let rem_off: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(rem_off["status"], "ok");
+    assert_eq!(rem_off["durability_state"], "pending");
+    assert_eq!(rem_off["remote_verified"], false);
+    assert!(rem_off["sync"].is_null(), "outer sync must be null: {rem_off}");
+    assert!(
+        rem_off["capture"].get("sync").is_none(),
+        "capture must not include a nested sync result when sync=false: {rem_off}"
+    );
+    assert_eq!(rem_off["capture"]["status"], "pending");
+    assert_eq!(rem_off["head"], baseline_head, "HEAD must not advance");
+    assert_eq!(run_git(&store, &["rev-parse", "HEAD"]), baseline_head);
+    assert_eq!(
+        run_git(&bare, &["rev-parse", "refs/heads/main"]),
+        baseline_head,
+        "bare origin must not advance when sync=false"
+    );
+    assert_eq!(count_git_ops("fetch"), 0, "zero git fetch when sync=false");
+    assert_eq!(count_git_ops("push"), 0, "zero git push when sync=false");
+
+    // Verify pending capture is readable on its pending branch/commit.
+    let rem_pending_ref = rem_off["capture"]["branch"].as_str().unwrap();
+    let rem_pending_sha = rem_off["capture"]["commit"].as_str().unwrap();
+    assert_eq!(rem_off["pending_commit"], rem_pending_sha);
+    assert_eq!(run_git(&store, &["rev-parse", rem_pending_ref]), rem_pending_sha);
+    let (ok, recall_out, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "recall"],
+        Some(&serde_json::json!({"query": "Must stay pending", "revision": rem_pending_sha}).to_string()),
+        &[],
+    );
+    assert!(ok, "reading pending remember commit failed: {stderr}");
+    let recalled_pending: Value = serde_json::from_str(&recall_out).unwrap();
+    assert_eq!(recalled_pending["status"], "ok");
+    assert!(
+        recalled_pending["matches"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Must stay pending")
+    );
+
+    // Explicitly sync the pending remember branch so subsequent steps start from a clean HEAD.
+    let (ok, sync_out, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "sync"],
+        Some("{}"),
+        &auto_env,
+    );
+    assert!(ok, "explicit sync after remember sync=false failed: {stderr}");
+    let sync_v: Value = serde_json::from_str(&sync_out).unwrap();
+    assert_eq!(sync_v["remote_verified"], true);
+    let after_rem_head = run_git(&store, &["rev-parse", "HEAD"]);
+    assert_ne!(after_rem_head, baseline_head);
+    assert_eq!(run_git(&bare, &["rev-parse", "refs/heads/main"]), after_rem_head);
+
+    // 4. `revise` with explicit `sync: false` MUST ALSO honor opt-out (zero fetch/merge/push).
+    let _ = fs::remove_file(&git_log);
+    let rev_off_req = serde_json::json!({
+        "target_id": target_id,
+        "new_text": "Pending revision text under sync false",
+        "reason": "testing explicit sync=false on revise",
+        "labels": ["pending-rev163"],
+        "sync": false
+    })
+    .to_string();
+    let (ok, stdout, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "revise"],
+        Some(&rev_off_req),
+        &auto_env,
+    );
+    assert!(ok, "revise sync=false failed: {stderr}");
+    let rev_off: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(rev_off["status"], "ok");
+    assert_eq!(rev_off["durability_state"], "pending");
+    assert_eq!(rev_off["remote_verified"], false);
+    assert!(rev_off["sync"].is_null());
+    assert_eq!(rev_off["head"], after_rem_head);
+    assert_eq!(rev_off["result"]["durability_state"], "pending");
+    assert_eq!(rev_off["result"]["remote_verified"], false);
+    assert!(rev_off["result"]["sync"].is_null());
+    assert!(
+        rev_off["result"]["capture"].get("sync").is_none(),
+        "revise capture must not run nested sync when sync=false: {rev_off}"
+    );
+    assert_eq!(run_git(&store, &["rev-parse", "HEAD"]), after_rem_head);
+    assert_eq!(
+        run_git(&bare, &["rev-parse", "refs/heads/main"]),
+        after_rem_head,
+        "bare origin must not advance on revise sync=false"
+    );
+    assert_eq!(count_git_ops("fetch"), 0, "zero git fetch on revise sync=false");
+    assert_eq!(count_git_ops("push"), 0, "zero git push on revise sync=false");
+
+    let rev_pending_ref = rev_off["result"]["capture"]["branch"].as_str().unwrap();
+    let rev_pending_sha = rev_off["result"]["capture"]["commit"].as_str().unwrap();
+    assert_eq!(run_git(&store, &["rev-parse", rev_pending_ref]), rev_pending_sha);
+    let (ok, recall_rev_out, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "recall"],
+        Some(&serde_json::json!({"query": "Pending revision text", "revision": rev_pending_sha}).to_string()),
+        &[],
+    );
+    assert!(ok, "reading pending revise commit failed: {stderr}");
+    let recalled_rev_pending: Value = serde_json::from_str(&recall_rev_out).unwrap();
+    assert_eq!(recalled_rev_pending["status"], "ok");
+
+    // Explicitly sync the pending revise branch so Step 5 tests a clean single-pass `sync: true`.
+    let (ok, sync_out2, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "sync"],
+        Some("{}"),
+        &auto_env,
+    );
+    assert!(ok, "explicit sync after revise sync=false failed: {stderr}");
+    let sync_v2: Value = serde_json::from_str(&sync_out2).unwrap();
+    assert_eq!(sync_v2["remote_verified"], true);
+    let after_rev_head = run_git(&store, &["rev-parse", "HEAD"]);
+    assert_ne!(after_rev_head, after_rem_head);
+    assert_eq!(run_git(&bare, &["rev-parse", "refs/heads/main"]), after_rev_head);
+
+    // 5. `remember` with explicit `sync: true` MUST run ONLY ONE sync pass (no nested capture.sync).
+    let _ = fs::remove_file(&git_log);
+    let (ok, stdout, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "remember"],
+        Some(r#"{"title":"Single sync remember","text":"Exactly one sync pass when sync is true","labels":["sync163"],"sync":true}"#),
+        &auto_env,
+    );
+    assert!(ok, "remember sync=true failed: {stderr}");
+    let rem_on: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(rem_on["status"], "ok");
+    assert_eq!(rem_on["durability_state"], "durable");
+    assert_eq!(rem_on["remote_verified"], true);
+    assert!(
+        rem_on["capture"].get("sync").is_none(),
+        "capture must not execute a duplicate nested sync when sync=true: {rem_on}"
+    );
+    assert_eq!(rem_on["sync"]["sync_state"], "remotely_integrated");
+    assert_eq!(rem_on["sync"]["remote_verified"], true);
+    let drained = rem_on["sync"]["drained"].as_array().unwrap();
+    assert!(
+        drained.iter().any(|v| v.as_str() == Some(rem_on["capture"]["branch"].as_str().unwrap())),
+        "single outer sync pass must drain the newly captured branch: {rem_on}"
+    );
+    let synced_head = run_git(&store, &["rev-parse", "HEAD"]);
+    assert_ne!(synced_head, after_rev_head);
+    assert_eq!(rem_on["head"], synced_head);
+    assert_eq!(run_git(&bare, &["rev-parse", "refs/heads/main"]), synced_head);
+    assert_eq!(count_git_ops("fetch"), 1, "exactly one git fetch on remember sync=true");
+    assert_eq!(count_git_ops("push"), 1, "exactly one git push on remember sync=true");
+
+    // 6. `revise` with explicit `sync: true` MUST ALSO run ONLY ONE sync pass.
+    let _ = fs::remove_file(&git_log);
+    let rev_on_req = serde_json::json!({
+        "target_id": target_id,
+        "new_text": "Durable revision with single sync pass",
+        "reason": "testing single sync pass on revise",
+        "labels": ["sync-rev163"],
+        "sync": true
+    })
+    .to_string();
+    let (ok, stdout, stderr) = run_memoria(
+        &["--store", store.to_str().unwrap(), "revise"],
+        Some(&rev_on_req),
+        &auto_env,
+    );
+    assert!(ok, "revise sync=true failed: {stderr}");
+    let rev_on: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(rev_on["status"], "ok");
+    assert_eq!(rev_on["durability_state"], "durable");
+    assert_eq!(rev_on["remote_verified"], true);
+    assert_eq!(rev_on["result"]["durability_state"], "durable");
+    assert!(
+        rev_on["result"]["capture"].get("sync").is_none(),
+        "revise capture must not execute a duplicate nested sync when sync=true: {rev_on}"
+    );
+    let final_head = run_git(&store, &["rev-parse", "HEAD"]);
+    assert_ne!(final_head, synced_head);
+    assert_eq!(rev_on["head"], final_head);
+    assert_eq!(run_git(&bare, &["rev-parse", "refs/heads/main"]), final_head);
+    assert_eq!(count_git_ops("fetch"), 1, "exactly one git fetch on revise sync=true");
+    assert_eq!(count_git_ops("push"), 1, "exactly one git push on revise sync=true");
+
+    let _ = fs::remove_dir_all(&work);
+}
