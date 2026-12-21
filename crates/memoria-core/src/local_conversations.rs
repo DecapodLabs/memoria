@@ -224,7 +224,46 @@ pub enum TurnEpistemicTag {
     Inference,
 }
 
-/// A single redacted, locally indexed conversation turn (#115, #116).
+/// Structured execution-outcome classification for tool calls and command evidence (#159).
+/// A command mentioned in prose (`Suggestion`) or an unrelated later green run NEVER proves `Success`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionOutcome {
+    Suggestion,
+    Execution,
+    Failure,
+    Success,
+    #[default]
+    Unknown,
+}
+
+/// Structured, pre-redacted tool-call / tool-result execution record correlated by stable identity (#159).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolExecutionRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_call_id: Option<String>,
+    pub tool_name: String,
+    pub command_or_input: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i32>,
+    #[serde(default)]
+    pub outcome: ExecutionOutcome,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub error_fragments: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub file_paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub symbols: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub correlated_result_turn_id: Option<String>,
+    #[serde(default)]
+    pub is_result_only: bool,
+}
+
+/// A single redacted, locally indexed conversation turn (#115, #116, #159).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IndexedTurn {
@@ -257,6 +296,18 @@ pub struct IndexedTurn {
     pub source_locator: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_turn_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_executions: Vec<ToolExecutionRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub file_paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub symbols: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub error_fragments: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_revision: Option<String>,
+    #[serde(default)]
+    pub execution_outcome: ExecutionOutcome,
 }
 
 /// Sanitized quarantine record for malformed/unsupported entries (#115, #116).
@@ -286,7 +337,7 @@ pub struct IndexGap {
     pub resolved: bool,
 }
 
-/// Per-file durable checkpoint entry (#116).
+/// Per-file durable checkpoint entry (#116, #159).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileCheckpoint {
@@ -296,6 +347,12 @@ pub struct FileCheckpoint {
     pub size_bytes: u64,
     pub mtime_ns: u128,
     pub header_hash: String,
+    /// Hash of the 512-byte tail ending at `committed_offset` to verify append-only continuity (#159).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub committed_tail_hash: Option<String>,
+    /// Full content SHA-256 used to detect same-size in-place rewrites even within the same mtime tick (#159).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_sha256: Option<String>,
     /// Byte offset safely committed for JSONL append-only scanning.
     pub committed_offset: u64,
     pub committed_lines: u64,
@@ -953,6 +1010,7 @@ fn discover_authorized_files(
 }
 
 /// Raw parsed turn before #84 redaction and identity normalization.
+#[derive(Default)]
 struct RawParsedTurn {
     thread_id: String,
     branch_id: String,
@@ -966,6 +1024,8 @@ struct RawParsedTurn {
     project: Option<String>,
     source_locator: String,
     parent_turn_id: Option<String>,
+    tool_executions: Vec<ToolExecutionRecord>,
+    git_revision: Option<String>,
 }
 
 /// Parse ISO-8601 or integer Unix timestamp into epoch seconds (best-effort, offline).
@@ -1026,6 +1086,24 @@ fn extract_text_content(val: &Value) -> Option<String> {
                 parts.push(t.to_string());
             } else if let Some(t) = item.get("content").and_then(Value::as_str) {
                 parts.push(t.to_string());
+            } else if let Some(obj) = item.as_object() {
+                let btype = obj.get("type").and_then(Value::as_str).unwrap_or("");
+                if matches!(btype, "tool_use" | "function_call" | "tool_call") {
+                    let name = obj.get("name").and_then(Value::as_str).unwrap_or("tool");
+                    let input = obj
+                        .get("input")
+                        .or_else(|| obj.get("arguments"))
+                        .map(value_compact_string)
+                        .unwrap_or_default();
+                    parts.push(format!("[tool_call:{name}] {input}"));
+                } else if matches!(btype, "tool_result" | "function_call_output") {
+                    let out = obj
+                        .get("content")
+                        .or_else(|| obj.get("output"))
+                        .map(value_compact_string)
+                        .unwrap_or_default();
+                    parts.push(format!("[tool_result] {out}"));
+                }
             }
         }
         if !parts.is_empty() {
@@ -1041,6 +1119,335 @@ fn extract_text_content(val: &Value) -> Option<String> {
         }
     }
     None
+}
+
+fn value_compact_string(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Object(m) => {
+            if let Some(cmd) = m.get("command").or_else(|| m.get("cmd")).and_then(Value::as_str) {
+                return cmd.to_string();
+            }
+            if let Some(txt) = m.get("stdout").and_then(Value::as_str) {
+                let err = m.get("stderr").and_then(Value::as_str).unwrap_or("");
+                if err.is_empty() {
+                    return txt.to_string();
+                }
+                return format!("{txt}\n{err}");
+            }
+            v.to_string()
+        }
+        _ => v.to_string(),
+    }
+}
+
+/// Extract structured tool-call and tool-result events from a JSONL object (#159).
+fn extract_tool_events(
+    obj: &serde_json::Map<String, Value>,
+    msg_obj: Option<&serde_json::Map<String, Value>>,
+    text_val: Option<&Value>,
+    git_revision: Option<&str>,
+) -> Vec<ToolExecutionRecord> {
+    let mut events = Vec::new();
+    let rec_type = obj.get("type").and_then(Value::as_str).unwrap_or("");
+
+    // 1. Top-level Codex / OpenAI style tool_call or tool_result record.
+    if matches!(rec_type, "tool_call" | "function_call" | "tool_use") {
+        let call_id = obj
+            .get("tool_call_id")
+            .or_else(|| obj.get("call_id"))
+            .or_else(|| obj.get("id"))
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let name = obj
+            .get("tool_name")
+            .or_else(|| obj.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or("shell")
+            .to_string();
+        let cmd = obj
+            .get("command")
+            .or_else(|| obj.get("input"))
+            .or_else(|| obj.get("arguments"))
+            .map(value_compact_string)
+            .unwrap_or_default();
+        events.push(ToolExecutionRecord {
+            tool_call_id: call_id,
+            tool_name: name,
+            command_or_input: cmd,
+            exit_code: None,
+            outcome: ExecutionOutcome::Unknown,
+            error_fragments: Vec::new(),
+            file_paths: Vec::new(),
+            symbols: Vec::new(),
+            git_revision: git_revision.map(str::to_string),
+            correlated_result_turn_id: None,
+            is_result_only: false,
+        });
+    } else if matches!(rec_type, "tool_result" | "function_call_output")
+        || obj
+            .get("role")
+            .or_else(|| obj.get("speaker"))
+            .or_else(|| msg_obj.and_then(|m| m.get("role")))
+            .and_then(Value::as_str)
+            .is_some_and(|r| r.eq_ignore_ascii_case("tool"))
+    {
+        let call_id = obj
+            .get("tool_call_id")
+            .or_else(|| obj.get("call_id"))
+            .or_else(|| msg_obj.and_then(|m| m.get("tool_call_id")))
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let name = obj
+            .get("tool_name")
+            .or_else(|| obj.get("name"))
+            .or_else(|| msg_obj.and_then(|m| m.get("name")))
+            .and_then(Value::as_str)
+            .unwrap_or("tool")
+            .to_string();
+        let exit_code = obj
+            .get("exit_code")
+            .or_else(|| msg_obj.and_then(|m| m.get("exit_code")))
+            .and_then(Value::as_i64)
+            .map(|c| c as i32);
+        let is_error = obj
+            .get("is_error")
+            .or_else(|| msg_obj.and_then(|m| m.get("is_error")))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let out_text = obj
+            .get("output")
+            .or_else(|| obj.get("content"))
+            .or_else(|| obj.get("text"))
+            .or_else(|| msg_obj.and_then(|m| m.get("content")))
+            .map(value_compact_string)
+            .unwrap_or_default();
+        let outcome = if is_error || exit_code.is_some_and(|c| c != 0) {
+            ExecutionOutcome::Failure
+        } else if exit_code == Some(0) {
+            ExecutionOutcome::Success
+        } else {
+            ExecutionOutcome::Execution
+        };
+        events.push(ToolExecutionRecord {
+            tool_call_id: call_id,
+            tool_name: name,
+            command_or_input: out_text,
+            exit_code,
+            outcome,
+            error_fragments: Vec::new(),
+            file_paths: Vec::new(),
+            symbols: Vec::new(),
+            git_revision: git_revision.map(str::to_string),
+            correlated_result_turn_id: None,
+            is_result_only: true,
+        });
+    }
+
+    // 2. OpenAI/Codex `tool_calls` array on assistant message.
+    let tool_calls_arr = obj
+        .get("tool_calls")
+        .or_else(|| msg_obj.and_then(|m| m.get("tool_calls")))
+        .and_then(Value::as_array);
+    if let Some(arr) = tool_calls_arr {
+        for tc in arr {
+            let call_id = tc.get("id").and_then(Value::as_str).map(str::to_string);
+            let func = tc.get("function").and_then(Value::as_object);
+            let name = func
+                .and_then(|f| f.get("name"))
+                .or_else(|| tc.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("shell")
+                .to_string();
+            let cmd = func
+                .and_then(|f| f.get("arguments"))
+                .or_else(|| tc.get("input"))
+                .or_else(|| tc.get("command"))
+                .map(value_compact_string)
+                .unwrap_or_default();
+            events.push(ToolExecutionRecord {
+                tool_call_id: call_id,
+                tool_name: name,
+                command_or_input: cmd,
+                exit_code: None,
+                outcome: ExecutionOutcome::Unknown,
+                error_fragments: Vec::new(),
+                file_paths: Vec::new(),
+                symbols: Vec::new(),
+                git_revision: git_revision.map(str::to_string),
+                correlated_result_turn_id: None,
+                is_result_only: false,
+            });
+        }
+    }
+
+    // 3. Claude Code content-block array (`tool_use` and `tool_result` blocks).
+    if let Some(arr) = text_val.and_then(Value::as_array) {
+        for block in arr {
+            let Some(bobj) = block.as_object() else {
+                continue;
+            };
+            let btype = bobj.get("type").and_then(Value::as_str).unwrap_or("");
+            if matches!(btype, "tool_use" | "function_call" | "tool_call") {
+                let call_id = bobj
+                    .get("id")
+                    .or_else(|| bobj.get("tool_call_id"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                let name = bobj
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("tool")
+                    .to_string();
+                let cmd = bobj
+                    .get("input")
+                    .or_else(|| bobj.get("arguments"))
+                    .map(value_compact_string)
+                    .unwrap_or_default();
+                events.push(ToolExecutionRecord {
+                    tool_call_id: call_id,
+                    tool_name: name,
+                    command_or_input: cmd,
+                    exit_code: None,
+                    outcome: ExecutionOutcome::Unknown,
+                    error_fragments: Vec::new(),
+                    file_paths: Vec::new(),
+                    symbols: Vec::new(),
+                    git_revision: git_revision.map(str::to_string),
+                    correlated_result_turn_id: None,
+                    is_result_only: false,
+                });
+            } else if matches!(btype, "tool_result" | "function_call_output") {
+                let call_id = bobj
+                    .get("tool_use_id")
+                    .or_else(|| bobj.get("tool_call_id"))
+                    .or_else(|| bobj.get("call_id"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                let exit_code = bobj.get("exit_code").and_then(Value::as_i64).map(|c| c as i32);
+                let is_error = bobj
+                    .get("is_error")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let out_text = bobj
+                    .get("content")
+                    .or_else(|| bobj.get("output"))
+                    .map(value_compact_string)
+                    .unwrap_or_default();
+                let outcome = if is_error || exit_code.is_some_and(|c| c != 0) {
+                    ExecutionOutcome::Failure
+                } else if exit_code == Some(0) || !is_error {
+                    // For Claude tool_result without explicit exit_code, only mark Success if exit_code == 0,
+                    // otherwise Execution unless error markers exist!
+                    if exit_code == Some(0) {
+                        ExecutionOutcome::Success
+                    } else if is_error {
+                        ExecutionOutcome::Failure
+                    } else {
+                        ExecutionOutcome::Execution
+                    }
+                } else {
+                    ExecutionOutcome::Execution
+                };
+                events.push(ToolExecutionRecord {
+                    tool_call_id: call_id,
+                    tool_name: bobj
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("tool")
+                        .to_string(),
+                    command_or_input: out_text,
+                    exit_code,
+                    outcome,
+                    error_fragments: Vec::new(),
+                    file_paths: Vec::new(),
+                    symbols: Vec::new(),
+                    git_revision: git_revision.map(str::to_string),
+                    correlated_result_turn_id: None,
+                    is_result_only: true,
+                });
+            }
+        }
+    }
+
+    events
+}
+
+/// Extract structured file paths, code symbols, and error fragments from redacted text (#159).
+fn extract_structured_facets(text: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let mut paths = Set::new();
+    let mut symbols = Set::new();
+    let mut errors = Set::new();
+
+    for raw_tok in text.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '(' | ')' | '[' | ']' | ',' | ';')) {
+        let tok = raw_tok.trim_matches(|c: char| matches!(c, '`' | ':' | '.'));
+        if tok.len() < 3 {
+            continue;
+        }
+        // Relative file paths (e.g. src/foo/bar.rs, crates/x/y.rs, Cargo.toml)
+        if !tok.starts_with("http://")
+            && !tok.starts_with("https://")
+            && !tok.starts_with('/')
+            && tok.contains('/')
+            && [
+                ".rs", ".ts", ".tsx", ".js", ".py", ".go", ".toml", ".json", ".yaml", ".yml",
+                ".sql", ".md", ".sh", ".swift", ".c", ".h", ".cpp",
+            ]
+            .iter()
+            .any(|ext| tok.ends_with(ext))
+        {
+            paths.insert(tok.to_string());
+        }
+        // Rust/code symbols (`foo::bar`, `snake_case_ident`, `CamelCaseType`)
+        if tok.contains("::") && tok.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':')) {
+            symbols.insert(tok.to_string());
+        } else if tok.contains('_')
+            && tok.len() >= 5
+            && tok.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && tok.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        {
+            symbols.insert(tok.to_string());
+        }
+        // Error codes (E0382, SQLITE_BUSY, ERR_TLS_HANDSHAKE, ECONNRESET, etc.)
+        let is_err_code = (tok.starts_with('E')
+            && tok.len() == 5
+            && tok[1..].chars().all(|c| c.is_ascii_digit()))
+            || (tok.contains('_')
+                && tok.len() >= 6
+                && tok.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+                && (tok.starts_with("ERR")
+                    || tok.starts_with("SQLITE")
+                    || tok.starts_with("ECONN")
+                    || tok.starts_with("TLS")
+                    || tok.contains("ERROR")
+                    || tok.contains("FAIL")
+                    || tok.contains("DENIED")
+                    || tok.contains("TIMEOUT")
+                    || tok.contains("MISMATCH")));
+        if is_err_code {
+            errors.insert(tok.to_string());
+        }
+    }
+
+    // Also capture concise error lines (e.g. `error[E0382]: ...`, `panicked at ...`).
+    for line in text.lines() {
+        let trimmed = line.trim();
+        let low = trimmed.to_ascii_lowercase();
+        if (low.starts_with("error")
+            || low.contains("panicked at")
+            || low.contains("failed with")
+            || low.contains("exit code"))
+            && trimmed.len() <= 200
+        {
+            errors.insert(trimmed.to_string());
+        }
+    }
+
+    (
+        paths.into_iter().take(24).collect(),
+        symbols.into_iter().take(24).collect(),
+        errors.into_iter().take(16).collect(),
+    )
 }
 
 /// Parse a single Codex or Claude Code JSONL line.
@@ -1074,12 +1481,28 @@ fn parse_jsonl_line(
             let text_val = obj
                 .get("content")
                 .or_else(|| obj.get("text"))
+                .or_else(|| obj.get("output"))
                 .or_else(|| msg_obj.and_then(|m| m.get("content")));
-            let Some(text) = text_val.and_then(extract_text_content) else {
-                if obj.get("type").and_then(Value::as_str) == Some("session_meta") {
-                    return Ok(None);
+            let git_revision = obj
+                .get("git_revision")
+                .or_else(|| obj.get("git_sha"))
+                .or_else(|| obj.get("commit"))
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let tool_executions = extract_tool_events(obj, msg_obj, text_val, git_revision.as_deref());
+            let text = match text_val.and_then(extract_text_content) {
+                Some(t) => t,
+                None if !tool_executions.is_empty() => tool_executions
+                    .iter()
+                    .map(|te| format!("[{}:{}] {}", if te.is_result_only { "tool_result" } else { "tool_call" }, te.tool_name, te.command_or_input))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                None => {
+                    if obj.get("type").and_then(Value::as_str) == Some("session_meta") {
+                        return Ok(None);
+                    }
+                    return Err("missing_turn_text".to_string());
                 }
-                return Err("missing_turn_text".to_string());
             };
             if speaker.is_empty() {
                 return Err("missing_speaker".to_string());
@@ -1135,6 +1558,8 @@ fn parse_jsonl_line(
                 project,
                 source_locator: format!("line:{line_num}"),
                 parent_turn_id,
+                tool_executions,
+                git_revision,
             }))
         }
         AdapterKind::ClaudeCodeJsonl => {
@@ -1154,8 +1579,21 @@ fn parse_jsonl_line(
                 .and_then(|m| m.get("content"))
                 .or_else(|| obj.get("content"))
                 .or_else(|| obj.get("text"));
-            let Some(text) = text_val.and_then(extract_text_content) else {
-                return Err("missing_claude_message_content".to_string());
+            let git_revision = obj
+                .get("git_revision")
+                .or_else(|| obj.get("gitSha"))
+                .or_else(|| obj.get("git_sha"))
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let tool_executions = extract_tool_events(obj, msg_obj, text_val, git_revision.as_deref());
+            let text = match text_val.and_then(extract_text_content) {
+                Some(t) => t,
+                None if !tool_executions.is_empty() => tool_executions
+                    .iter()
+                    .map(|te| format!("[{}:{}] {}", if te.is_result_only { "tool_result" } else { "tool_call" }, te.tool_name, te.command_or_input))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                None => return Err("missing_claude_message_content".to_string()),
             };
             if speaker.is_empty() {
                 return Err("missing_claude_speaker".to_string());
@@ -1219,6 +1657,8 @@ fn parse_jsonl_line(
                 project,
                 source_locator: format!("line:{line_num}"),
                 parent_turn_id,
+                tool_executions,
+                git_revision,
             }))
         }
         _ => Err("unsupported_jsonl_adapter".to_string()),
@@ -1266,6 +1706,7 @@ fn parse_chat_export(
                         project: None,
                         source_locator: format!("section:{idx}"),
                         parent_turn_id: None,
+                        ..Default::default()
                     });
                 }
             }
@@ -1366,6 +1807,7 @@ fn parse_chat_export(
                     project: project.clone(),
                     source_locator: format!("mapping:{node_id}"),
                     parent_turn_id: parent,
+                    ..Default::default()
                 });
             }
             continue;
@@ -1427,6 +1869,7 @@ fn parse_chat_export(
                         .get("parent_turn_id")
                         .and_then(Value::as_str)
                         .map(str::to_string),
+                    ..Default::default()
                 });
             }
             continue;
@@ -1732,6 +2175,7 @@ fn read_cursor_sqlite_snapshot(
                                         project: project.clone(),
                                         source_locator: format!("sqlite:{row_key}:b{}", bi + 1),
                                         parent_turn_id: None,
+                                        ..Default::default()
                                     });
                                 }
                             }
@@ -1786,6 +2230,7 @@ fn read_cursor_sqlite_snapshot(
                                 project: project.clone(),
                                 source_locator: format!("sqlite:{row_key}"),
                                 parent_turn_id: None,
+                                ..Default::default()
                             });
                         }
                     }
@@ -1828,6 +2273,7 @@ fn read_cursor_sqlite_snapshot(
                             project: v.get("project").and_then(Value::as_str).map(str::to_string),
                             source_locator: format!("sqlite:{row_key}"),
                             parent_turn_id: None,
+                            ..Default::default()
                         });
                     }
                 }
@@ -1990,14 +2436,128 @@ fn file_header_hash(path: &Path) -> Result<String> {
     Ok(sha256_hex(&buf[..n]))
 }
 
+/// Compute a 512-byte tail hash ending at `offset` to verify append-only continuity (#159).
+fn file_tail_hash_at(path: &Path, offset: u64) -> Result<String> {
+    if offset == 0 {
+        return Ok(sha256_hex(&[]));
+    }
+    let start = offset.saturating_sub(512);
+    let len = (offset - start) as usize;
+    let mut f = File::open(path).map_err(|e| format!("open failed: {e}"))?;
+    f.seek(SeekFrom::Start(start))
+        .map_err(|e| format!("seek tail failed: {e}"))?;
+    let mut buf = vec![0u8; len];
+    f.read_exact(&mut buf)
+        .map_err(|e| format!("read tail failed: {e}"))?;
+    Ok(sha256_hex(&buf))
+}
+
+/// Compute full file SHA-256 to catch same-size in-place rewrites even within the same mtime tick (#159).
+fn file_content_sha256(path: &Path) -> Result<String> {
+    let bytes = fs::read(path).map_err(|e| format!("read content failed: {e}"))?;
+    Ok(sha256_hex(&bytes))
+}
+
+/// Correlate tool calls and tool results across turns within each canonical thread by stable `tool_call_id` (#159).
+/// A command mentioned in prose (`Suggestion`) or a later unrelated green run NEVER upgrades an unverified call to `Success`.
+fn correlate_tool_executions(idx: &mut LocalConversationIndex) {
+    let mut results: Map<(String, String), (String, Option<i32>, ExecutionOutcome, Vec<String>)> =
+        Map::new();
+    for turn in idx.turns.values() {
+        if turn.lifecycle != TurnLifecycleState::Active {
+            continue;
+        }
+        let ctk = turn.identity.canonical_thread_key();
+        for te in &turn.tool_executions {
+            if te.is_result_only {
+                if let Some(ref cid) = te.tool_call_id {
+                    results.insert(
+                        (ctk.clone(), cid.clone()),
+                        (
+                            turn.identity.turn_id.clone(),
+                            te.exit_code,
+                            te.outcome,
+                            te.error_fragments.clone(),
+                        ),
+                    );
+                }
+            }
+        }
+    }
+
+    for turn in idx.turns.values_mut() {
+        if turn.lifecycle != TurnLifecycleState::Active {
+            continue;
+        }
+        let ctk = turn.identity.canonical_thread_key();
+        let mut any_success = false;
+        let mut any_failure = false;
+        let mut any_exec = false;
+        let mut any_call = false;
+
+        for te in &mut turn.tool_executions {
+            if !te.is_result_only {
+                any_call = true;
+                if let Some(ref cid) = te.tool_call_id {
+                    if let Some((res_turn_id, exit_code, res_outcome, res_errors)) =
+                        results.get(&(ctk.clone(), cid.clone()))
+                    {
+                        te.correlated_result_turn_id = Some(res_turn_id.clone());
+                        te.exit_code = *exit_code;
+                        te.outcome = *res_outcome;
+                        for err in res_errors {
+                            if !te.error_fragments.contains(err) {
+                                te.error_fragments.push(err.clone());
+                            }
+                        }
+                    } else {
+                        te.outcome = ExecutionOutcome::Unknown;
+                    }
+                } else {
+                    te.outcome = ExecutionOutcome::Unknown;
+                }
+            }
+            match te.outcome {
+                ExecutionOutcome::Success => any_success = true,
+                ExecutionOutcome::Failure => any_failure = true,
+                ExecutionOutcome::Execution => any_exec = true,
+                _ => {}
+            }
+        }
+
+        if any_success && !any_failure {
+            turn.execution_outcome = ExecutionOutcome::Success;
+        } else if any_failure {
+            turn.execution_outcome = ExecutionOutcome::Failure;
+            if turn.epistemic_tag == TurnEpistemicTag::VerifiedResolution {
+                turn.epistemic_tag = TurnEpistemicTag::RejectedAttempt;
+            }
+        } else if any_exec {
+            turn.execution_outcome = ExecutionOutcome::Execution;
+        } else if any_call {
+            turn.execution_outcome = ExecutionOutcome::Unknown;
+        } else {
+            turn.execution_outcome = match turn.epistemic_tag {
+                TurnEpistemicTag::AssistantProposal => ExecutionOutcome::Suggestion,
+                TurnEpistemicTag::RejectedAttempt => ExecutionOutcome::Failure,
+                _ => ExecutionOutcome::Unknown,
+            };
+        }
+    }
+}
+
 /// Convert a `RawParsedTurn` into a redacted `IndexedTurn` (#84 applied BEFORE persistence).
 fn finalize_turn(
     raw: RawParsedTurn,
     root: &AuthorizedRoot,
     source_file_key: &str,
 ) -> IndexedTurn {
-    let (redacted_text, secret_count) = redact_secrets(&raw.text);
-    let redacted_title = raw.title.map(|t| redact_secrets(&t).0);
+    let (redacted_text, mut secret_count) = redact_secrets(&raw.text);
+    let redacted_title = raw.title.map(|t| {
+        let (rt, rc) = redact_secrets(&t);
+        secret_count += rc;
+        rt
+    });
     let text_sha256 = sha256_hex(redacted_text.as_bytes());
     let scan = inspect_untrusted_text(&redacted_text, None, None, None);
     let injection_findings: Vec<String> = scan
@@ -2014,6 +2574,50 @@ fn finalize_turn(
         })
         .unwrap_or_default();
     let epistemic_tag = classify_turn_epistemic(&raw.speaker, &redacted_text);
+
+    let (mut file_paths, mut symbols, mut error_fragments) = extract_structured_facets(&redacted_text);
+    let mut tool_executions = Vec::with_capacity(raw.tool_executions.len());
+    for mut te in raw.tool_executions {
+        let (red_cmd, rc) = redact_secrets(&te.command_or_input);
+        secret_count += rc;
+        te.command_or_input = red_cmd;
+        let (tp, ts, terr) = extract_structured_facets(&te.command_or_input);
+        for p in &tp {
+            if !file_paths.contains(p) {
+                file_paths.push(p.clone());
+            }
+        }
+        for s in &ts {
+            if !symbols.contains(s) {
+                symbols.push(s.clone());
+            }
+        }
+        for e in &terr {
+            if !error_fragments.contains(e) {
+                error_fragments.push(e.clone());
+            }
+        }
+        te.file_paths = tp;
+        te.symbols = ts;
+        te.error_fragments = terr;
+        tool_executions.push(te);
+    }
+
+    let execution_outcome = if tool_executions.is_empty() {
+        match epistemic_tag {
+            TurnEpistemicTag::AssistantProposal => ExecutionOutcome::Suggestion,
+            TurnEpistemicTag::RejectedAttempt => ExecutionOutcome::Failure,
+            _ => ExecutionOutcome::Unknown,
+        }
+    } else if tool_executions.iter().any(|t| t.outcome == ExecutionOutcome::Failure) {
+        ExecutionOutcome::Failure
+    } else if tool_executions.iter().any(|t| t.outcome == ExecutionOutcome::Success) {
+        ExecutionOutcome::Success
+    } else if tool_executions.iter().any(|t| t.outcome == ExecutionOutcome::Execution) {
+        ExecutionOutcome::Execution
+    } else {
+        ExecutionOutcome::Unknown
+    };
 
     IndexedTurn {
         identity: TurnIdentity {
@@ -2044,6 +2648,12 @@ fn finalize_turn(
         injection_findings,
         source_locator: raw.source_locator,
         parent_turn_id: raw.parent_turn_id,
+        tool_executions,
+        file_paths,
+        symbols,
+        error_fragments,
+        git_revision: raw.git_revision,
+        execution_outcome,
     }
 }
 
@@ -2208,12 +2818,21 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
 
             let prev_ckpt = ckpt.files.get(&file_key).cloned();
 
-            // Zero-reread fast skip when reliable change markers (size + mtime) match and no unresolved gap!
+            // Fast skip when unchanged, WITH content_sha256 verification for same-size files
+            // so same-size in-place rewrites within the same mtime tick are NEVER missed (#159)!
             if let Some(ref pc) = prev_ckpt {
-                if !pc.has_unresolved_gap && pc.size_bytes == size_bytes && pc.mtime_ns == mtime_ns {
-                    counts.files_skipped_unchanged += 1;
-                    total_files_skipped += 1;
-                    continue;
+                if !pc.has_unresolved_gap && pc.size_bytes == size_bytes {
+                    let same_content = match (&pc.content_sha256, root.adapter) {
+                        (Some(prev_sha), AdapterKind::CodexJsonl | AdapterKind::ClaudeCodeJsonl | AdapterKind::ChatExport) => {
+                            file_content_sha256(&file_canon).ok().as_deref() == Some(prev_sha.as_str())
+                        }
+                        _ => pc.mtime_ns == mtime_ns,
+                    };
+                    if same_content {
+                        counts.files_skipped_unchanged += 1;
+                        total_files_skipped += 1;
+                        continue;
+                    }
                 }
             }
 
@@ -2227,14 +2846,29 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
             match root.adapter {
                 AdapterKind::CodexJsonl | AdapterKind::ClaudeCodeJsonl => {
                     let hdr_hash = file_header_hash(&file_canon)?;
+                    let tail_matches = match &prev_ckpt {
+                        Some(pc) if size_bytes > pc.committed_offset => {
+                            match (&pc.committed_tail_hash, file_tail_hash_at(&file_canon, pc.committed_offset)) {
+                                (Some(prev_tail), Ok(cur_tail)) => prev_tail == &cur_tail,
+                                (None, _) => true,
+                                _ => false,
+                            }
+                        }
+                        _ => false,
+                    };
                     let (start_offset, start_line, full_rescan, event_label) = match &prev_ckpt {
                         Some(pc)
-                            if pc.header_hash == hdr_hash && size_bytes >= pc.committed_offset =>
+                            if size_bytes > pc.committed_offset
+                                && pc.header_hash == hdr_hash
+                                && tail_matches =>
                         {
                             (pc.committed_offset, pc.committed_lines, false, "incremental_append")
                         }
                         Some(pc) if size_bytes < pc.committed_offset => {
                             (0, 0, true, "truncated_rescan")
+                        }
+                        Some(pc) if size_bytes == pc.size_bytes => {
+                            (0, 0, true, "same_size_rewrite_rescan")
                         }
                         Some(_) => (0, 0, true, "edited_or_rotated_rescan"),
                         None => (0, 0, true, "initial_scan"),
@@ -2337,9 +2971,9 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                 let turn = finalize_turn(raw, root, &file_key);
                                 counts.secrets_redacted += turn.redacted_secret_count;
                                 total_secrets_redacted += turn.redacted_secret_count;
-                                let ckey = turn.identity.canonical_key();
-                                seen_in_full_rescan.insert(ckey.clone());
-                                apply_indexed_turn(&mut idx, turn, &mut counts);
+                                if let Some(ckey) = apply_indexed_turn(&mut idx, turn, &mut counts) {
+                                    seen_in_full_rescan.insert(ckey);
+                                }
                             }
                             Ok(None) => {}
                             Err(reason) => {
@@ -2393,6 +3027,8 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                         }
                     }
 
+                    let committed_tail_hash = file_tail_hash_at(&file_canon, offset).ok();
+                    let content_sha256 = file_content_sha256(&file_canon).ok();
                     ckpt.files.insert(
                         file_key.clone(),
                         FileCheckpoint {
@@ -2402,6 +3038,8 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                             size_bytes,
                             mtime_ns,
                             header_hash: hdr_hash,
+                            committed_tail_hash,
+                            content_sha256,
                             committed_offset: offset,
                             committed_lines: line_num,
                             turn_count: counts.turns_indexed,
@@ -2420,8 +3058,9 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                 let turn = finalize_turn(raw, root, &file_key);
                                 counts.secrets_redacted += turn.redacted_secret_count;
                                 total_secrets_redacted += turn.redacted_secret_count;
-                                seen.insert(turn.identity.canonical_key());
-                                apply_indexed_turn(&mut idx, turn, &mut counts);
+                                if let Some(ckey) = apply_indexed_turn(&mut idx, turn, &mut counts) {
+                                    seen.insert(ckey);
+                                }
                             }
                             for (k, t) in idx.turns.iter_mut() {
                                 if t.source_file_key == file_key
@@ -2441,6 +3080,8 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                     size_bytes,
                                     mtime_ns,
                                     header_hash: "sqlite-wal-snapshot".to_string(),
+                                    committed_tail_hash: None,
+                                    content_sha256: None,
                                     committed_offset: read_bytes,
                                     committed_lines: 0,
                                     turn_count: seen.len(),
@@ -2500,8 +3141,9 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                 let turn = finalize_turn(raw, root, &file_key);
                                 counts.secrets_redacted += turn.redacted_secret_count;
                                 total_secrets_redacted += turn.redacted_secret_count;
-                                seen.insert(turn.identity.canonical_key());
-                                apply_indexed_turn(&mut idx, turn, &mut counts);
+                                if let Some(ckey) = apply_indexed_turn(&mut idx, turn, &mut counts) {
+                                    seen.insert(ckey);
+                                }
                             }
                             for (k, t) in idx.turns.iter_mut() {
                                 if t.source_file_key == file_key
@@ -2521,6 +3163,8 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                                     size_bytes,
                                     mtime_ns,
                                     header_hash: hdr_hash,
+                                    committed_tail_hash: None,
+                                    content_sha256: Some(sha256_hex(&bytes)),
                                     committed_offset: read_len,
                                     committed_lines: 0,
                                     turn_count: seen.len(),
@@ -2582,6 +3226,9 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
     idx.generation += 1;
     idx.cache_epoch += 1;
     ckpt.generation = idx.generation;
+    // Correlate tool calls with tool results by stable tool_call_id across each thread (#159).
+    correlate_tool_executions(&mut idx);
+
     ckpt.gaps = new_gaps;
     ckpt.quarantine = new_quarantine;
 
@@ -2651,18 +3298,18 @@ fn apply_indexed_turn(
     idx: &mut LocalConversationIndex,
     mut turn: IndexedTurn,
     counts: &mut SourceIndexCounts,
-) {
+) -> Option<String> {
     // Never resurrect withdrawn turns on replay (#116)!
     if idx.is_withdrawn(&turn.identity, &turn.root_id) {
         counts.turns_suppressed_withdrawn += 1;
-        return;
+        return None;
     }
 
     let ckey = turn.identity.canonical_key();
     if let Some(existing) = idx.turns.get(&ckey) {
         if existing.text_sha256 == turn.text_sha256 && existing.lifecycle == TurnLifecycleState::Active {
             counts.turns_deduplicated += 1;
-            return;
+            return Some(ckey);
         }
         // In-place edit of same revision -> bump revision to preserve history!
         if existing.text_sha256 != turn.text_sha256 {
@@ -2675,13 +3322,14 @@ fn apply_indexed_turn(
                 .unwrap_or(turn.identity.revision);
             turn.identity.revision = max_rev + 1;
             let new_key = turn.identity.canonical_key();
-            idx.turns.insert(new_key, turn);
+            idx.turns.insert(new_key.clone(), turn);
             counts.turns_updated += 1;
-            return;
+            return Some(new_key);
         }
     }
-    idx.turns.insert(ckey, turn);
+    idx.turns.insert(ckey.clone(), turn);
     counts.turns_indexed += 1;
+    Some(ckey)
 }
 
 /// Immediate #110 revocation across local conversation index, search caches, and derived views (#116).

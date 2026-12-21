@@ -23,6 +23,7 @@
 //!   share a single OS user account.
 
 use crate::{
+    codec::sha256_hex,
     local_conversations::{load_local_index, ConversationScopeKind, IndexedTurn, TurnLifecycleState},
     unified_recall::{search_turns_and_notes, RecallScope, SourceJump, UnifiedSearchRequest},
 };
@@ -165,6 +166,143 @@ impl LibrarianGrant {
             allowed_actions,
             expires_at: self.expires_at.min(requester.expires_at),
         }
+    }
+
+    /// Canonical SHA-256 digest binding caller, audience, purpose, stores, roots, projects,
+    /// sensitivity, personal access, and allowed actions (#139).
+    /// Prevents a broader cached answer from ever colliding with or transferring into a narrower context.
+    pub fn scope_digest(&self) -> String {
+        let mut stores = self.permitted_stores.clone();
+        stores.sort();
+        let mut roots = self.permitted_roots.clone();
+        roots.sort();
+        let mut projects: Vec<String> = self
+            .permitted_projects
+            .iter()
+            .map(|p| p.to_ascii_lowercase())
+            .collect();
+        projects.sort();
+        let actions: Vec<String> = self
+            .allowed_actions
+            .iter()
+            .map(|a| format!("{a:?}"))
+            .collect();
+        let canonical = format!(
+            "grant={}|caller={}|aud={}|purp={}|stores={:?}|roots={:?}|projs={:?}|pers={}|sens={}|acts={:?}|exp={}",
+            self.grant_id,
+            self.caller_id,
+            self.audience,
+            self.purpose,
+            stores,
+            roots,
+            projects,
+            self.allow_personal,
+            self.max_sensitivity,
+            actions,
+            self.expires_at
+        );
+        sha256_hex(canonical.as_bytes())
+    }
+
+    /// Check whether this grant permits reading/deriving from a supporting source at time `now` (#139).
+    pub fn permits_source(
+        &self,
+        source: &SourceAccessBoundary,
+        now: i64,
+        required_action: LibrarianAction,
+    ) -> bool {
+        if now >= self.expires_at {
+            return false;
+        }
+        if !self.allowed_actions.contains(&required_action) {
+            return false;
+        }
+        if source.sensitivity > self.max_sensitivity {
+            return false;
+        }
+        if source.is_personal && !self.allow_personal {
+            return false;
+        }
+        if let Some(ref store) = source.store_id {
+            if !self.permitted_stores.is_empty() && !self.permitted_stores.contains(store) {
+                return false;
+            }
+        }
+        if let Some(ref root) = source.root_id {
+            if !self.permitted_roots.is_empty() && !self.permitted_roots.contains(root) {
+                return false;
+            }
+        }
+        if let Some(ref proj) = source.project {
+            if !self.permitted_projects.is_empty()
+                && !self
+                    .permitted_projects
+                    .iter()
+                    .any(|p| p.eq_ignore_ascii_case(proj))
+            {
+                return false;
+            }
+        }
+        if !source.allowed_audiences.is_empty()
+            && !source
+                .allowed_audiences
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case(&self.audience))
+        {
+            return false;
+        }
+        true
+    }
+}
+
+/// Access boundary descriptor attached to any supporting source in derived views or PRISM (#139).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceAccessBoundary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub is_personal: bool,
+    #[serde(default = "default_sens")]
+    pub sensitivity: u8,
+    /// Optional explicit audience allowlist (empty means governed by grant scope/sensitivity).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_audiences: Vec<String>,
+}
+
+/// Compute the strictest intersection of permissions across all supporting sources (#139).
+/// A derived output may ONLY be delivered to an audience permitted by EVERY supporting source.
+pub fn intersect_source_permissions(sources: &[SourceAccessBoundary]) -> SourceAccessBoundary {
+    if sources.is_empty() {
+        return SourceAccessBoundary::default();
+    }
+    let max_sensitivity = sources.iter().map(|s| s.sensitivity).max().unwrap_or(1);
+    let is_personal = sources.iter().any(|s| s.is_personal);
+
+    let mut allowed_audiences: Option<Vec<String>> = None;
+    for s in sources {
+        if !s.allowed_audiences.is_empty() {
+            allowed_audiences = Some(match allowed_audiences {
+                None => s.allowed_audiences.clone(),
+                Some(prev) => prev
+                    .into_iter()
+                    .filter(|a| s.allowed_audiences.iter().any(|b| b.eq_ignore_ascii_case(a)))
+                    .collect(),
+            });
+        }
+    }
+
+    SourceAccessBoundary {
+        store_id: sources.first().and_then(|s| s.store_id.clone()),
+        root_id: sources.first().and_then(|s| s.root_id.clone()),
+        project: sources.first().and_then(|s| s.project.clone()),
+        is_personal,
+        sensitivity: max_sensitivity,
+        allowed_audiences: allowed_audiences.unwrap_or_default(),
     }
 }
 
@@ -343,12 +481,10 @@ pub fn librarian_query_with_cache(
     }
 
     let cache_key = format!(
-        "{}::{}::{:?}::{}::{}::{}",
-        effective.grant_id,
+        "{}::{}::{:?}::{}",
+        effective.scope_digest(),
         req.store_dir,
         req.requested_action,
-        effective.allow_personal,
-        effective.max_sensitivity,
         req.query
     );
 
