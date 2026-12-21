@@ -27,4 +27,4 @@
   <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
 </p>
 
-<p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
+<p align="center"><a href="https://decapodlabs.ai/docs/memoria/">Documentation</a> · <a href="docs/">Docs Source</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>

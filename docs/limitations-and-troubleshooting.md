@@ -1,0 +1,53 @@
+# Limitations & Troubleshooting
+
+Memoria is deliberately transparent about what works today, what is planned next, and how to resolve common operational issues.
+
+---
+
+## Available Today vs. Planned Capabilities
+
+| Capability | Status | Tracking / Details |
+|---|---|---|
+| Private GitHub template + Cargo source build | **Available** | `cargo build --release --locked` |
+| Local-only Git repo (100% offline) | **Available** | Works with zero remote and zero Decapod |
+| Prebuilt standalone binaries (GitHub Releases) | **Planned** | [DecapodLabs/memoria#128](https://github.com/DecapodLabs/memoria/issues/128) |
+| Crates.io (`cargo install memoria`), Homebrew, Nix | **Planned** | [DecapodLabs/memoria#128](https://github.com/DecapodLabs/memoria/issues/128) |
+| JSON CLI for any terminal agent (`discover`, `capture`, `rank`, `evidence`) | **Available** | Self-describing JSON stdin/stdout |
+| Native MCP server / IDE plugins | **Planned** | Not yet implemented; use CLI directly |
+| Automatic local conversation indexing across AI clients | **Planned** | [DecapodLabs/memoria#115–#117](https://github.com/DecapodLabs/memoria/issues/115) |
+| Shared URL / reading-list live ingestion | **Planned** | [DecapodLabs/memoria#120–#122](https://github.com/DecapodLabs/memoria/issues/120) |
+| Cross-vault personal librarian search across multiple repos | **Planned** | [DecapodLabs/memoria#123](https://github.com/DecapodLabs/memoria/issues/123) |
+| Remote BYOK embeddings / vector DB | **Stub / Offline Fallback** | `remote_byok` requires `remote_consent: true` and currently falls back offline |
+| Glacier 50M-record storage engine (`memoria.scale.v1`) | **Available** | `migrate-glacier`, `get`, `scale-deps`, `scale-history` |
+| Diverged 3-way Glacier branch reconciliation | **Planned** | [DecapodLabs/memoria#124](https://github.com/DecapodLabs/memoria/issues/124) (fast-forward Glacier sync works today) |
+| Automated silent note purging | **Not supported by design** | `retention-preview` is read-only; Git history is never silently rewritten |
+
+---
+
+## Known Technical Limits
+
+- **256-byte datagram ceiling:** Each node holds up to 240 UTF-8 payload bytes. Split longer notes into linked atomic datagrams and store large binary files (up to 64 MiB) via `memoria blob-put`.
+- **Append-only Git history after `redact`:** `memoria redact` removes a note from active search, resurfacing, and exports and blocks resurrection, but prior Git commits still contain earlier bytes. For hard removal of an accidentally committed secret, run a filtered `memoria export`, initialize a new private repo, and delete the old repository and clones.
+- **`git gc` on very large Glacier repos (5M+ records):** Pre-compressed `.mba` archive blobs can add delta-compression overhead during `git gc` until `.gitattributes` `*.mba -delta` optimization is shipped.
+
+---
+
+## Troubleshooting
+
+### `KERNEL_UNSUPPORTED` when running `config` or `update`
+**Cause:** Root `config.toml` or a governed template upgrade command (`update`, `auto-update`, `upgrade`, `upgrade-dry-run`, `verify-upgrade`) requires `decapod >= 0.196.4`, and `decapod` was not found or is older than `0.196.4`.
+**Fix:**
+- Install or upgrade `decapod` (`>= 0.196.4`) and ensure it is on `PATH` (or set `MEMORIA_DECAPOD_BIN=/path/to/decapod`).
+- If you want to run Memoria completely without Decapod, remove root `config.toml` and use Git config (`memoria.*`) or environment variables (`MEMORIA_*`) instead.
+
+### `memoria sync` refuses to push to `DecapodLabs/memoria`
+**Cause:** Built-in privacy safeguard (`is_public_memoria_url`) prevents accidentally pushing personal notes to the public upstream template repository.
+**Fix:** Point `origin` at your own private repository (`git remote set-url origin git@github.com:<your-username>/memoria.git`) or remove `origin` for local-only operation.
+
+### `privacy_unverified` during protected-branch PR fallback
+**Cause:** Direct push to `main` was rejected by branch protection, so Memoria checked repo visibility with `gh repo view --json isPrivate` and could not confirm the repository is private (for example, `gh` is not authenticated or offline).
+**Fix:** Authenticate GitHub CLI (`gh auth login`), confirm your repository is private, and re-run `memoria sync`. Your commits remain safely preserved locally until verified.
+
+### `memoria` command not found
+**Cause:** Release binary hasn't been built or added to `PATH`.
+**Fix:** Run `cargo build --release --locked` inside your Memoria repo and either invoke `./target/release/memoria` or copy it into `~/.local/bin/memoria`.
