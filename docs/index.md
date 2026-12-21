@@ -20,6 +20,14 @@ Later, in a brand-new conversation with a completely different agent (no shared 
 What was that comic I saved?
 ```
 
+> **You:** "Set up Memoria for me and save the latest xkcd."
+>
+> **Your Agent:** Verifies your store, saves xkcd #3339 ("Monthly", `https://xkcd.com/3339/`) with readable text and timestamp, and reports the exact durability state (`local`, `pending`, or `durable`).
+>
+> **You (later, in a brand-new agent):** "What was that comic I saved?"
+>
+> **Your Agent:** Recalls xkcd #3339 offline from the committed revision with its title, summary, and permalink—zero shared chat history, cache, or web lookup required.
+
 Your first agent checks your environment (`memoria setup`), initializes or verifies a private store (`memoria init` or `memoria setup --provision-private`), saves the numbered comic permalink, title, and readable text (`memoria remember`), and reports the exact durability state (`local`, `pending`, or `durable`). Your second agent queries the saved Git revision offline (`memoria recall`) and returns the grounded title, summary, and numbered permalink—even after xkcd's homepage moves on to newer comics.
 
 > **Only unavoidable human decisions:** If your agent is not yet authorized to create a private GitHub repository on your behalf, it will ask you to authorize GitHub CLI (`gh auth login`), click the one-click [private template link](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me), or confirm local-only mode.
