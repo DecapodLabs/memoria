@@ -104,6 +104,8 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Ingest & blobs | `memoria inbox-list` / `import-bookmarks PATH` / `import-messages PATH` / `check-url URL` / `blob-put PATH` / `blob-verify SHA256` | Local files / URLs (zero network) | Staged inbox & SHA-256 blobs under `<git-common-dir>/memoria/` (outside `note-data/`) | JSON | `tests/ingest.rs` |
 | Retrieval & security | `memoria rank` / `resurface-context` / `evidence REV QUERY NOW [LIMIT]` / `scan-injection REV [NODE_ID]` | Pinned Git revision (stdin JSON for `rank` / `resurface-context`; `rank` supports optional `time_from`, `time_to`, `labels`, `include_graph_hops`) | None (read-only, offline) | JSON (typed evidence resolving explicit supersession/contradictions before selection (#82), serialized JSON byte-based context budgets with deterministic oversized skipping and `empty_reason` (#86), offline stemming/synonym/temporal/graph hybrid ranking (#71), read-only evidence freshness evaluator (#85), non-executable data envelopes) | `tests/retrieval.rs` |
 | Identity generator | `memoria mascot <svg\|gif\|html\|geometry\|all> [OUT]` | Canonical `MascotSpec` & spectral stops | Generated on demand, untracked by default: `assets/memoria.svg`, `assets/memoria.gif`, `assets/memoria-interactive.html` (or JSON stdout) | Deterministic SVG/GIF89a/HTML/JSON previews. The README uses separate Orbit assets. | `tests/mascot.rs` |
+| Embedded Rust core (#109) | `memoria_core::engine::MemoriaEngine::open(repo_root)` / `memoria core-info` | Repository-bound Git objects (`note-data/graph`, `note-data/<id>`, optional `note-data/aux/<id>.json`) | Pending branches and atomic CAS ref updates (`capture_conditional` via `git update-ref --stdin`); zero Decapod dependency or executable invocation | Typed Rust API (`CORE_API_VERSION = "1.0.0"`, v2 256-byte wire contract, backward compatible with older minimal repos) | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
+| Bitemporal recall & lineage (#100-#102, #110) | `memoria bitemporal-recall` / `lineage` / `edges` / `review-dependencies` | Pinned Git revisions, `Graph::bitemporal`, explicit edges, hot + archive tiers | None (strictly read-only, offline) | JSON with valid-time/known-time separation, scoped exceptions (`Path > Repository > Domain > Global`), negative applicability, expired conditions, tight-budget contradiction visibility, `frequency_weight = 0.0`, withdrawn guidance suppression, authorized historical queries subject to retention/redaction, and measured I/O | `tests/bitemporal_known_answer.rs`, `tests/lineage_and_edges.rs`, `tests/dependency_review.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -136,7 +138,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (2): `src/lib.rs`, `src/main.rs`
+- CLI/RPC/protocol surfaces (3): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -144,8 +146,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (15 files), `tests/` (18 files)
+- Repository signal fingerprint: `a2b5b9b65acbcafda2d77bd259dcf97032a26e19f67f2b83f50ee1fc2bc34754`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (14 files), `docs/` (1 files), `src/` (10 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

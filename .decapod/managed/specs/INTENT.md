@@ -40,6 +40,8 @@ flowchart LR
 | Area | In Scope | Proof Surface |
 |---|---|---|
 | Core workflow | Capture a classified note and retrieve its evidence and links from a fresh clone | `tests/journey.rs` |
+| Standalone embedded engine (#109) | Expose pure offline storage, atomic CAS writes, long-body/aux round-trip, lineage, dependency review, and bitemporal recall via `memoria-core` with zero Decapod dependency | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
+| Bitemporal & scoped recall (#110) | Resolve valid-time vs known-time, scoped exceptions, negative/expired rules, contradictions under tight budgets, independent evidence dimensions, and withdrawn suppression | `tests/bitemporal_known_answer.rs` |
 | Data contracts | Document canonical inputs/outputs | [INTERFACES.md](./INTERFACES.md) and schema checks |
 | Delivery quality | Block promotion on broken proof surfaces | [VALIDATION.md](./VALIDATION.md) blocking gates |
 
@@ -132,15 +134,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 40 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `docs/` (1), `src/` (15), `tests/` (18)
-- Core modules: 15 | Workflows: 3 | Integration targets: 18
+- Tracked significant codebase files: 54 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (14), `docs/` (1), `src/` (10), `tests/` (23)
+- Core modules: 10 | Workflows: 3 | Integration targets: 23
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (15 files), `tests/` (18 files)
+- Repository signal fingerprint: `a2b5b9b65acbcafda2d77bd259dcf97032a26e19f67f2b83f50ee1fc2bc34754`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (14 files), `docs/` (1 files), `src/` (10 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -11,7 +11,13 @@ Describe the configured project from purpose to architecture to implementation d
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
 ## Direction
-Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, or connectors in the MVP. The Rust CLI operates on the graph offline.
+Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, or connectors in the MVP. Memoria is structured as a Cargo workspace separating the standalone offline engine crate `crates/memoria-core` (`memoria-core`, zero Decapod dependency and zero `decapod` binary invocation, `#109`) from the CLI/governance/sync/upgrade crate `memoria` (`src/main.rs`, `src/store.rs`, `src/decapod_kernel.rs`, `src/config.rs`, `src/sync.rs`, `src/upgrade.rs`, `src/pr_publish.rs`, `src/ingest.rs`, `src/mascot.rs`).
+
+### Embedded Core & Bitemporal Recall (#100-#103, #109, #110)
+- `crates/memoria-core/src/engine.rs`: Repository-bound, thread-safe `MemoriaEngine` embedded API (`CORE_API_VERSION = "1.0.0"`, `CoreError`, `WriteCondition`, `AuxiliaryRecord`, `core_info`) with atomic `git update-ref --stdin` CAS conditional writes and SHA-256-verified auxiliary records (`note-data/aux/<node_id>.json`) for long bodies (>240B), external IDs, and extra relations without altering the fixed 256-byte v2 wire datagram contract.
+- `crates/memoria-core/src/bitemporal.rs`: Bitemporal recall (`bitemporal_recall`) separating valid time from known time, preserving source/observation/decision timestamps, precision, and unknown values, resolving scoped exceptions (`Path > Repository > Domain > Global`), negative applicability, expired conditions, tight-budget contradiction visibility, independent evidence dimensions (`frequency_weight = 0.0`), and withdrawn-guidance suppression across recall, derived indexes, summaries, and exports while preserving authorized historical queries subject to retention and redaction.
+- `crates/memoria-core/src/edges.rs`, `lineage.rs`, `review.rs`: Canonical edge semantics (`#101`), offline Git-native note lineage (`#100`), and read-only reverse-dependency review (`#102`).
+- `crates/memoria-core/src/store.rs`: Thread-local `with_repo_root` isolation (no process-global CWD mutation), incremental `git cat-file --batch` + `git fast-import` capture, and O(delta) `verify` covering `note-data/graph`, `note-data/<id>`, and `note-data/aux/<id>.json`.
 
 ## System Overview
 Explain how Memoria's main components fulfill the project purpose above.
@@ -131,17 +137,17 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (15): `archive`, `codec`, `config`, `decapod_kernel`, `ingest`, `lib`, `lifecycle`, `main`, `mascot`, `pr_publish`, `retrieval`, `scale_store`, `store`, `sync`, `upgrade`
+- Core modules (10): `config`, `decapod_kernel`, `ingest`, `lib`, `main`, `mascot`, `pr_publish`, `store`, `sync`, `upgrade`
 - Plugin/extension modules (0): none detected
-- Build manifests (1): `Cargo.toml`
+- Build manifests (2): `Cargo.toml`, `crates/memoria-core/Cargo.toml`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (15 files), `tests/` (18 files)
+- Repository signal fingerprint: `a2b5b9b65acbcafda2d77bd259dcf97032a26e19f67f2b83f50ee1fc2bc34754`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (14 files), `docs/` (1 files), `src/` (10 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

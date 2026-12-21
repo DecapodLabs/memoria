@@ -126,7 +126,7 @@ pub fn memoria_derived_dir() -> Result<PathBuf> {
     let abs = if p.is_absolute() {
         p
     } else {
-        std::env::current_dir().map_err(|e| e.to_string())?.join(p)
+        crate::store::current_repo_root()?.join(p)
     };
     Ok(abs.join("memoria"))
 }
@@ -607,6 +607,9 @@ pub fn build_index(rev: &str, partition_window_secs: u64) -> Result<Value> {
     let mut tf_stem: std::collections::HashMap<String, u16> = std::collections::HashMap::new();
 
     for (&id, bytes) in ordered_ids.iter().zip(blobs.iter().skip(1)) {
+        if crate::bitemporal::is_withdrawn_current(&graph, id) {
+            continue;
+        }
         let node = Datagram::decode(bytes, &graph).map_err(|e| format!("{e:?}"))?;
         let blob_oid = node_blobs[&id].clone();
         let introduced_at = state.version_timestamps[&format!("{id}:{blob_oid}")];

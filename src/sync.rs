@@ -62,7 +62,10 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
             return Err("unsafe or non-data path in diff".into());
         }
         let rest = &path["note-data/".len()..];
-        if rest != "graph" && rest.parse::<u32>().is_err() {
+        if rest != "graph"
+            && rest.parse::<u32>().is_err()
+            && crate::store::parse_aux_path(rest).is_none()
+        {
             return Err("unrecognized path under note-data/".into());
         }
         let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
@@ -356,7 +359,18 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
         postings: Map::new(),
         nodes: Map::new(),
         attention: l_snap.graph.attention.clone(),
+        attachments: l_snap.graph.attachments.clone(),
+        bitemporal: l_snap.graph.bitemporal.clone(),
     };
+
+    for (&id, r_atts) in &r_snap.graph.attachments {
+        let entry = merged.attachments.entry(id).or_default();
+        for att in r_atts {
+            if !entry.contains(att) {
+                entry.push(att.clone());
+            }
+        }
+    }
 
     for (&id, &r_att) in &r_snap.graph.attention {
         let b_att = b_snap.graph.attention.get(&id).copied();

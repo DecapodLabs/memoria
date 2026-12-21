@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "ece5fdfd6f419e9bdda5cf1f5cded662634c2711",
+    "accepted_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,29 +40,37 @@
     }
   },
   "change": {
-    "id": "change_01MAAVJYPNF84EQMN3KH66EJ8T",
-    "base_commit": "ece5fdfd6f419e9bdda5cf1f5cded662634c2711",
+    "id": "change_01MAB17P2WPVCYSBP48K27BKPA",
+    "base_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-glacier-ci-and-dep-scale": {
-      "statement": "Glacier-native note-data changes receive lightweight zero-PII O(delta) integrity validation via check-ci-diff (verify_glacier_blobs) and bounded shallow Git fetches (fetch-depth: 2 + targeted base fetch) without triggering unrelated app CI; ScaleStore enforces the 256-byte datagram contract and qualifies #100-#103 historical revision tracing, explicit dependency vs citation classification, reverse-dependency reconsideration with 0 payload reads, and provenance across 10,000+ active and archived records.",
-      "falsifier": "Any failure in cargo test --locked (tests/sync.rs, tests/scale_qualification_50m.rs) or decapod validate.",
+    "claim-bitemporal-110": {
+      "statement": "Bitemporal recall separates valid_time from known_time, resolves scoped exceptions/negative/expired rules, preserves tight-budget contradictions, enforces frequency_weight=0, suppresses withdrawn guidance across recall/index/summary/export with authorized historical queries, and passes 100% known-answer precision/recall",
+      "falsifier": "cargo test --locked --test bitemporal_known_answer fails or any fixed datagram exceeds 256 bytes",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test sync --test scale_qualification_50m"
+        "cargo test --workspace --locked (tests/bitemporal_known_answer.rs)"
+      ]
+    },
+    "claim-memoria-core-109": {
+      "statement": "Standalone memoria-core crate extracts offline storage, atomic CAS writes, long-body auxiliary round-trip, lineage, dependency review, and bitemporal recall with zero Decapod dependency and verified CLI parity",
+      "falsifier": "cargo test --locked -p memoria-core --test core_engine && cargo test --locked --test embedded_cli_parity fails or memoria-core Cargo.toml depends on decapod",
+      "status": "supported",
+      "proof_refs": [
+        "cargo test --workspace --locked (crates/memoria-core/tests/core_engine.rs + tests/embedded_cli_parity.rs)"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-glacier-ci-and-dep-scale",
-      "summary": "Integrated PR #107 Glacier-native CI integrity + bounded fetch and qualified #100-#103 history/dependency/provenance in ScaleStore.",
-      "input_digest": "sha256:50648d74fe637f5ea2939c8339e6bad731908682418887d2f801c3783fb70105"
+      "id": "ckpt-memoria-960",
+      "summary": "Extracted standalone memoria-core (#109), implemented bitemporal recall (#110) on top of #100-#103, verified 100% workspace tests, preserved untouched .decapod/config.toml (#54)",
+      "input_digest": "sha256:85f8e640b633dc23198f8b09c07c30252b40d873aafbcfb0b2d60622d6eec3fa"
     }
   ],
   "intents": {
-    "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T": {
+    "intent:change_01MAB17P2WPVCYSBP48K27BKPA": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -72,84 +80,41 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
+      "id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
-      "refined_intent": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
+      "raw_intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
+      "refined_intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "constraints": {
-        "file_touch_budget": null,
-        "forbidden_paths": []
-      },
-      "deferred_questions": [],
-      "human_questions": [],
-      "intent": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
-      "phases": [],
+      "constraints": {},
+      "intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
-          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
-          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
-          "spec_material_hash": "5410c29db49619a34557cec56e35ccc0c7fd713ab12bee8bdec6001bb910a11a"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
-          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
-          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
-          "spec_material_hash": "556e301d3d1fbafbd3ea45069c894101f7bb3fd07984df54fa663abaf3591e54"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
-          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
-          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
-          "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated living specs for PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 ScaleStore history/dependency/provenance qualification.",
-          "reviewed_code_fingerprint": "4dadcad6295b5064f22f45d4a5a2f144b9426ec2aa76f52b4a03a71ee723a67b",
-          "reviewed_diff_fingerprint": "53009dff75a57b34b0d68d93a47799f68cba328a8b6bad26869bc696670d5091",
-          "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
-        }
-      ],
-      "state": "APPROVED",
-      "stop_conditions": [],
-      "title": "Integrate PR #107 Glacier-native CI integrity + bounded fetch and #100-#103 history/dependency/provenance qualification in ScaleStore (#92, #93)",
+      "state": "DRAFT",
+      "title": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
       "todo_ids": [
-        "cicd_01maavjbztme8zgw"
+        "code_01mab16yd3m0zqcz"
       ],
-      "unknowns": [],
-      "unresolved_contradictions": [],
-      "updated_at": "1797808536Z"
+      "updated_at": "1797814212Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:9637feedbc3bd05e2ebf91531ddbb6a3b819c87736e29fcd2378ffe71712f456",
+      "artifact_hash": "sha256:330fddde76d81b8dd2faabf3dcb25b673af246c8950e19bb4463cd5d94730ff7",
       "checks": [
         {
-          "name": "cargo-test-sync-and-scale-10k",
+          "name": "cargo_test_workspace_locked",
           "status": "passed"
         }
       ],
@@ -158,20 +123,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAAVJYTCDBPS422FQ6HGVBMY",
+            "detail": "trajectory:branch_01MAB17P7BXAR43K3YR1NBDH8C",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -180,24 +145,27 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAAVJYTCDBPS422FQ6HGVBMY": {
+          "branch_01MAB17P7BXAR43K3YR1NBDH8C": {
             "evidence_only": true,
-            "id": "branch_01MAAVJYTCDBPS422FQ6HGVBMY",
-            "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
+            "id": "branch_01MAB17P7BXAR43K3YR1NBDH8C",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/scale_store.rs",
-                  "src/sync.rs",
-                  ".github/workflows/memoria.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  "tests/scale_qualification_50m.rs",
-                  "tests/sync.rs"
+                  ".decapod/config.toml",
+                  "src/lib.rs",
+                  "src/store.rs",
+                  "Cargo.toml",
+                  "Cargo.lock",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "tests/embedded_cli_parity.rs",
+                  "tests/bitemporal_known_answer.rs"
                 ],
                 "proof_refs": [
-                  "cargo-test-sync-and-scale-10k"
+                  "cargo_test_workspace_locked"
                 ],
                 "scope": [
                   "root"
@@ -213,25 +181,29 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/memoria.yml",
-        "src/scale_store.rs",
-        "src/sync.rs",
-        "tests/scale_qualification_50m.rs",
-        "tests/sync.rs"
+        ".decapod/config.toml",
+        "src/lib.rs",
+        "src/store.rs"
       ],
-      "intent_id": "intent:change_01MAAVJYPNF84EQMN3KH66EJ8T",
-      "modified_files": [],
+      "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
+      "modified_files": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/engine.rs",
+        "tests/bitemporal_known_answer.rs",
+        "tests/embedded_cli_parity.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAAVJYTCDBPS422FQ6HGVBMY",
+      "run_id": "branch_01MAB17P7BXAR43K3YR1NBDH8C",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01maavjbztme8zgw",
+      "task_id": "code_01mab16yd3m0zqcz",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
