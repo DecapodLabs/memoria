@@ -40,50 +40,44 @@
     }
   },
   "change": {
-    "id": "change_01MAB9DNHBFTCDFP19PPFPS1PN",
+    "id": "change_01MABBCE5XBSSG1Y0TWZNXPSG9",
     "base_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "target_base": "origin/main"
   },
   "claims": {
-    "xkcd-quickstart-130": {
-      "statement": "Canonical xkcd two-agent quickstart (#130) is documented above installation in docs/xkcd-quickstart.md, registered in docs/docs.json, linked from README.md beside Install Memoria, and verified offline by tests/xkcd_quickstart_131.rs (#131).",
-      "falsifier": "Missing verbatim copy, broken docs/docs.json route, links to .decapod/managed/specs, or failing tests/xkcd_quickstart_131.rs.",
+    "claim_132_evolving_relevance": {
+      "statement": "Memoria #132 implements offline-first evolving relevance with strictly separated immutable source material, human-only commentary, and revisable agent interpretations, why-then/why-now queries, negative-evidence exclusion, and warm-cache store isolation",
+      "falsifier": "Any test in tests/evolving_relevance_132.rs fails or shows cross-store leakage, agent-to-user promotion, source mutation, or fabricated rationales",
       "status": "supported",
       "proof_refs": [
-        "docs/docs.json",
-        "tests/xkcd_quickstart_131.rs"
+        "tests/evolving_relevance_132.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "docs-memoria-129",
-      "summary": "Author product-oriented Memoria documentation and docs/docs.json manifest (#129)",
-      "input_digest": "sha256:657334c63195563eabb4a1ae713e5f4ebce9b5ed920c39ea5d5809b1bd759ac8"
+      "id": "cp_132_evolving_relevance",
+      "summary": "Implement Memoria #132 evolving relevance module, CLI commands, living specs, and 8 adversarial integration tests",
+      "input_digest": "sha256:a295658c2260025b06019af83d5a56e5275265dbe0fe764c674cd186c4ff8152"
     },
     {
-      "id": "docs-memoria-129-approved",
-      "summary": "Approve plan state and revalidate Memoria docs (#129)",
-      "input_digest": "sha256:f3d6176526439cd971eaddb56fe07159edbbc76cca471519cd5a395ae2ffe504"
+      "id": "cp_132_plan_approved",
+      "summary": "Approve governed plan and bind release-bound projections for Memoria #132",
+      "input_digest": "sha256:edf6763aedc771d132449987f08d59523d5e13e40f84903ffcc0313b9687dd94"
     },
     {
-      "id": "xkcd-quickstart-129-130-131",
-      "summary": "Add #130 canonical xkcd quickstart, #129 first-visit framing, #131 offline handoff test suite, and living spec updates",
-      "input_digest": "sha256:6359bb008332241ebb53774eafea3a54b1b492814d42c1da0dd803faf38e057e"
+      "id": "cp_132_spec_reviews",
+      "summary": "Record explicit living-spec reviews for #132",
+      "input_digest": "sha256:677be2e5717316767658e3ad659db5aa2eefe40ac1fa4cfeb9191134e8e6355f"
     },
     {
-      "id": "xkcd-quickstart-129-130-131-spec-reviewed",
-      "summary": "Record explicit spec reviews for ARCHITECTURE and INTERFACES (#129, #130, #131)",
-      "input_digest": "sha256:ccb41b4f5d01d9e9adf8525f7a38c52db886ed7068bb30b0707621707e3a928a"
-    },
-    {
-      "id": "xkcd-quickstart-129-130-131-all-specs-reviewed",
-      "summary": "Record remaining spec reviews for SECURITY and OPERATIONS (#129, #130, #131)",
-      "input_digest": "sha256:7f453150300dc08d5dc242ee4a0cd8a55fdc4bb1956fae92303593782698f5af"
+      "id": "cp_132_docs_and_merge",
+      "summary": "Merge origin/main (#140) and document #132 ordinary URL capture, rediscovery, CLI reference, and automatic interpretation limits",
+      "input_digest": "sha256:012d156f28df1dee00be25a9ef21e7b05e3ca30f5c1cb987a0206e8d6338923d"
     }
   ],
   "intents": {
-    "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN": {
+    "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -93,14 +87,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+      "id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Author product-oriented Memoria documentation (#129)",
-      "refined_intent": "Author product-oriented Memoria documentation (#129)",
+      "raw_intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
+      "refined_intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -113,7 +107,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Author product-oriented Memoria documentation (#129)",
+      "intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -123,52 +117,56 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated Architecture Map with docs portal and tests/xkcd_quickstart_131.rs verification suite.",
-          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
-          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
-          "spec_material_hash": "05db253d11ced74fca55778fc371d965e5da67d734408066c18201f1bfca6212"
+          "reason": "Verified #132 architecture prose after merging origin/main (#140)",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
+          "spec_material_hash": "aac0b92ffc019121e16d0fffd090ed75f8b00980712e0a99dbd43dcc0b64d773"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated Product Documentation Publication Interface for docs/xkcd-quickstart.md (#130), docs/index.md (#129), and tests/xkcd_quickstart_131.rs (#131); verified against src/main.rs, docs/docs.json, and README.md.",
-          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
-          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
-          "spec_material_hash": "6ab743812c3bae101108574b8582501f85df454753c10801ed340af3b8029d9f"
+          "reason": "Synced #132 CLI/JSON contracts with docs/cli-reference.md and merged #140 docs baseline",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
+          "spec_material_hash": "512476d5811487fac2e998cdb030ad19d2c52f1ffd84996484ffbd625c65e48f"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No runtime operations, deployment topology, or release automation changed; docs portal and offline Rust integration test follow existing CI and build contracts.",
-          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
-          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
+          "reason": "No new daemon or operational runbook requirements for #132",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
           "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary or cryptographic/auth code changed; docs/xkcd-quickstart.md and tests/xkcd_quickstart_131.rs exercise existing SSRF check-url, private-remote, protected-branch PR, and redaction invariants.",
-          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
-          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
-          "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
+          "reason": "Verified #132 attribution, confinement, and cache-isolation invariants after merging origin/main (#140)",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
+          "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Author product-oriented Memoria documentation (#129)",
+      "title": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
       "todo_ids": [
-        "docs_01mab9c47p39pkrt"
+        "feat_01mabbb70ar7a1ea"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797825402Z"
+      "updated_at": "1797826623Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:beab2302c7db6b9be403515755da506de3adbd75f89f16ed2f47d4e8bfa61453",
+      "artifact_hash": "sha256:856e96b9f2d72b5d42c1d96608604633c4f300928b49b32fc28acd9b1ae22fbb",
       "checks": [
+        {
+          "name": "evolving_relevance_132",
+          "status": "passed"
+        },
         {
           "name": "xkcd_quickstart_131",
           "status": "passed"
@@ -179,59 +177,84 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAB9DNM4KXK836GCJF95ZE9S",
+            "detail": "trajectory:branch_01MABBCE9QQG0J7M2P2PVMN32C",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MABBCE9QQG0J7M2P2PVMN32C",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAB9DNM4KXK836GCJF95ZE9S": {
+          "branch_01MABBCE9QQG0J7M2P2PVMN32C": {
             "evidence_only": true,
-            "id": "branch_01MAB9DNM4KXK836GCJF95ZE9S",
-            "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+            "id": "branch_01MABBCE9QQG0J7M2P2PVMN32C",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "docs/index.md",
-                  "docs/docs.json",
-                  "README.md",
-                  "docs/xkcd-quickstart.md",
-                  "docs/index.md",
-                  "docs/getting-started.md",
-                  "docs/limitations-and-troubleshooting.md",
-                  "docs/docs.json",
-                  "docs/README.md",
-                  "README.md",
-                  "tests/xkcd_quickstart_131.rs",
+                  "src/lib.rs",
+                  "src/store.rs",
+                  "src/retrieval.rs",
+                  "src/ingest.rs",
+                  "src/main.rs",
+                  "src/relevance.rs",
+                  "src/lib.rs",
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/evolving_relevance_132.rs",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md"
                 ],
                 "proof_refs": [
-                  "xkcd_quickstart_131"
+                  "evolving_relevance_132"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "docs/index.md",
+                  "docs/capturing-and-recalling.md",
+                  "docs/cli-reference.md"
+                ],
+                "proof_refs": [
+                  "evolving_relevance_132",
+                  "xkcd_quickstart_131"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -242,23 +265,26 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "README.md",
-        "docs/docs.json",
-        "docs/index.md"
+        "src/ingest.rs",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/retrieval.rs",
+        "src/store.rs"
       ],
-      "intent_id": "intent:change_01MAB9DNHBFTCDFP19PPFPS1PN",
+      "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "README.md",
-        "docs/README.md",
-        "docs/docs.json",
-        "docs/getting-started.md",
+        ".decapod/managed/specs/SECURITY.md",
+        "docs/capturing-and-recalling.md",
+        "docs/cli-reference.md",
         "docs/index.md",
-        "docs/limitations-and-troubleshooting.md",
-        "docs/xkcd-quickstart.md",
-        "tests/xkcd_quickstart_131.rs"
+        "src/lib.rs",
+        "src/main.rs",
+        "src/relevance.rs",
+        "src/store.rs",
+        "tests/evolving_relevance_132.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -266,10 +292,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAB9DNM4KXK836GCJF95ZE9S",
+      "run_id": "branch_01MABBCE9QQG0J7M2P2PVMN32C",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01mab9c47p39pkrt",
+      "task_id": "feat_01mabbb70ar7a1ea",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
