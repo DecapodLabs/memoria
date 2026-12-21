@@ -124,6 +124,11 @@
       "id": "ckpt-file-15",
       "summary": "docs(specs): update INTERFACES.md for #158, #159, #160, #135, and #139",
       "input_digest": "sha256:90e21a982bf2a9d825dc368819791ee564a4d973a2440de6453b2eb3a0aca3ba"
+    },
+    {
+      "id": "ckpt-specs-refresh",
+      "summary": "Refreshed generated spec attestations and manifest via specs.refresh.",
+      "input_digest": "sha256:d1f196915b0196bb3bef6d4a47f3d19f637313f8e968b675632fe67bbe46a0c0"
     }
   ],
   "intents": {
