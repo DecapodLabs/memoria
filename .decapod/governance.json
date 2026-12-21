@@ -118,10 +118,19 @@
         "platforms/README.md",
         "tests/share_reading_cited.rs"
       ]
+    },
+    {
+      "id": "cp-120-122-taskbound",
+      "summary": "Bind trajectory run-120-122-v2 to task_id feat_01mab66nk5hmccq6",
+      "input_digest": "sha256:a2856ec3853b3510a82b9c381b3e9ea724fd9031bff7a16a8f23ed1574b7841a",
+      "proof_refs": [
+        "platforms/README.md",
+        "tests/share_reading_cited.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:run-120-122": {
+    "intent:run-120-122-v2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -131,7 +140,7 @@
         "crates/memoria-core/src/,src/,platforms/,tests/share_reading_cited.rs,.decapod/managed/specs/"
       ],
       "created_sequence": 1,
-      "id": "intent:run-120-122",
+      "id": "intent:run-120-122-v2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
@@ -205,7 +214,7 @@
       "active_boundaries": [
         "Preserve 256-byte wire datagram contract, zero new external crates, zero edits to .decapod/config.toml proof policy, platform glue outside crates/memoria-core"
       ],
-      "artifact_hash": "sha256:203db008bc9e498735fc689179e58025f2c91cb59c1dd7acdbdd43d943c9310f",
+      "artifact_hash": "sha256:4a43c86c6639ce8612453d88cd3bcee941b8007a4af3561552174c906e226448",
       "checks": [
         {
           "name": "cargo-test-workspace-locked-120-122",
@@ -220,20 +229,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-120-122",
+            "intent_id": "intent:run-120-122-v2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-120-122",
+            "intent_id": "intent:run-120-122-v2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run-120-122",
+            "detail": "trajectory:run-120-122-v2",
             "event_id": "event:4",
-            "intent_id": "intent:run-120-122",
+            "intent_id": "intent:run-120-122-v2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -242,10 +251,10 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run-120-122": {
+          "run-120-122-v2": {
             "evidence_only": true,
-            "id": "run-120-122",
-            "intent_id": "intent:run-120-122",
+            "id": "run-120-122-v2",
+            "intent_id": "intent:run-120-122-v2",
             "steps": [
               {
                 "action": "trajectory.record",
@@ -292,7 +301,7 @@
         "platforms/macos/ShareToMemoria/memoria-share-macos.swift",
         "tests/share_reading_cited.rs"
       ],
-      "intent_id": "intent:run-120-122",
+      "intent_id": "intent:run-120-122-v2",
       "modified_files": [
         "crates/memoria-core/src/cited_retrieval.rs",
         "crates/memoria-core/src/engine.rs",
@@ -310,9 +319,10 @@
       "repo_scope": [
         "crates/memoria-core/src/,src/,platforms/,tests/share_reading_cited.rs,.decapod/managed/specs/"
       ],
-      "run_id": "run-120-122",
+      "run_id": "run-120-122-v2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
+      "task_id": "feat_01mab66nk5hmccq6",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
