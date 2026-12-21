@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "58c956ac78ea7d90d6f3d9aab154b2c9ce38f5a7",
+    "accepted_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,36 +40,36 @@
     }
   },
   "change": {
-    "id": "change_01MACEMP7SADN5Z60R4E6A7ER3",
-    "base_commit": "58c956ac78ea7d90d6f3d9aab154b2c9ce38f5a7",
-    "target_base": "origin/main"
+    "id": "pr-memoria-158-160",
+    "base_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
+    "target_base": "main"
   },
   "checkpoints": [
     {
-      "id": "chk_issue_163_sync_false",
-      "summary": "Fixed #163: remember and revise now suppress nested capture automation so explicit sync=false performs zero fetch/merge/push and sync=true executes exactly one sync pass, with bare-remote regression test",
-      "input_digest": "sha256:9aa7650571f30bf05427c8b7e6845b473a365def5b1ee547fe2540bbea76af61"
+      "id": "ckpt-00-init",
+      "summary": "Initialized PR boundary, plan, and trajectory on origin/main (600caab).",
+      "input_digest": "sha256:39ecf2ce7fd9f848359e0093ad4b5f9fc5df1db2d64c9646e03161c4ca319962"
     }
   ],
   "intents": {
-    "intent:change_01MACEMP7SADN5Z60R4E6A7ER3": {
+    "intent:run-memoria-158-160": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
+      "id": "intent:run-memoria-158-160",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Honor explicit sync=false throughout remember and revise (#163)",
-      "refined_intent": "Honor explicit sync=false throughout remember and revise (#163)",
+      "raw_intent": "Execute Memoria #158, #159, #160, #135, and #139 to completion under Decapod governance",
+      "refined_intent": "Implement P0 recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core with one-file-per-commit discipline",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -82,74 +82,37 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Honor explicit sync=false throughout remember and revise (#163)",
+      "intent": "Implement recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core.",
       "phases": [],
-      "proof_hooks": [
-        "decapod validate"
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Graph and storage architecture unchanged",
-          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
-          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
-          "spec_material_hash": "a3267d032506f4d7aecdb3ab534d4498b77dcae114b2ae936a75ae6176b3920c"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented authoritative per-request sync semantics in remember and revise (#163)",
-          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
-          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
-          "spec_material_hash": "5462967176d6611ebbca95b53984b0e9b44a96abc0ae4fca8ef1e2695f95584e"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Fix restricts nested capture automation in ops without altering release/deployment operations",
-          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
-          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
-          "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Public remote refusal and privacy boundaries preserved",
-          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
-          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
-          "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Honor explicit sync=false throughout remember and revise (#163)",
+      "title": "Implement Memoria P0 #158/#159, PRISM #135/#139, and #160 benchmark/RRF",
       "todo_ids": [
-        "cicd_01macekytc1pbe0w"
+        "feat_01macdnyxvps941d"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797862328Z"
+      "updated_at": "1797863318Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
       ],
-      "artifact_hash": "sha256:d49cd977f9f6bd5d19d33351a8dc0113bedd0069548e00cb4b9451cbd423afef",
+      "artifact_hash": "sha256:e804378c953bb3c2e6509e47699052add54f980f6876a8c17ef4499297a821a0",
       "checks": [],
-      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
+            "intent_id": "intent:run-memoria-158-160",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
+            "intent_id": "intent:run-memoria-158-160",
             "kind": "refined",
             "sequence": 3
           }
@@ -160,21 +123,17 @@
         "trajectories": {}
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
+      "intent_id": "intent:run-memoria-158-160",
       "modified_files": [],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
-      ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MACEMPBZS8CQNWNRBXJ1HMP1",
+      "run_id": "run-memoria-158-160",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01macekytc1pbe0w",
+      "task_id": "feat_01macdnyxvps941d",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
