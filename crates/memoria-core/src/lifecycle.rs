@@ -6,7 +6,7 @@
 
 use crate::{
     codec::{gzip_compress, sha256_hex, TarBuilder},
-    store::{capture, oid, revision, words, Attention, Capture, Input, Snapshot},
+    store::{capture_local as capture, oid, revision, words, Attention, Capture, Input, Snapshot},
     Field, MaintenanceState, VERSION,
 };
 use serde_json::{json, Value};
@@ -68,6 +68,9 @@ impl PermittedExportView {
         let mut permitted_ids = Set::new();
         let has_any_redacted = snap.records.values().any(|n| n.payload == "[REDACTED]");
         for (&id, n) in &snap.records {
+            if crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+                continue;
+            }
             let allowed = match max_sensitivity {
                 None => true,
                 // Fail closed when sensitivity filter is active: unset sensitivity and redacted records are excluded.
@@ -521,6 +524,8 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
         rename_labels: Map::new(),
         attention,
         attachments: Map::new(),
+        bitemporal: Map::new(),
+        auxiliary: Map::new(),
         nodes: vec![Input {
             id: node_id,
             payload: "[REDACTED]".into(),

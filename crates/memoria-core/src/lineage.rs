@@ -83,7 +83,7 @@ fn default_repo_id() -> Result<String> {
     let abs = if p.is_absolute() {
         p
     } else {
-        std::env::current_dir().map_err(|e| e.to_string())?.join(p)
+        crate::store::current_repo_root()?.join(p)
     };
     let canon = fs::canonicalize(&abs).unwrap_or(abs);
     Ok(format!(

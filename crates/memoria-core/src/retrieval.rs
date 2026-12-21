@@ -139,7 +139,7 @@ fn norm_ascii_byte(b: u8) -> u8 {
 }
 
 /// Build compact packed-u32 trigram frequency vector + L2 norm (zero String allocations).
-pub(crate) fn packed_trigrams(text: &str) -> (HashMap<u32, f64>, f64) {
+pub fn packed_trigrams(text: &str) -> (HashMap<u32, f64>, f64) {
     let bytes = text.as_bytes();
     let mut tf: HashMap<u32, f64> = HashMap::new();
     if bytes.len() < 3 {
@@ -174,7 +174,7 @@ pub(crate) fn packed_trigrams(text: &str) -> (HashMap<u32, f64>, f64) {
 
 /// Zero-String-allocation cosine similarity between query trigrams and a document's text parts,
 /// reusing a caller-provided scratch map cleared per document.
-pub(crate) fn packed_trigram_cosine(
+pub fn packed_trigram_cosine(
     q_trigrams: &HashMap<u32, f64>,
     q_norm: f64,
     parts: &[&str],
@@ -890,14 +890,16 @@ fn score_corpus_filtered(
     };
 
     for (&id, node) in &snap.records {
-        if !node_matches_filters(
-            snap,
-            id,
-            time_from,
-            time_to,
-            &filter_label_ids,
-            denied_sources,
-        ) {
+        if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+            || !node_matches_filters(
+                snap,
+                id,
+                time_from,
+                time_to,
+                &filter_label_ids,
+                denied_sources,
+            )
+        {
             continue;
         }
         n_docs += 1;
@@ -999,14 +1001,16 @@ fn score_corpus_filtered(
             let mut fuzzy_best: Map<u32, ScoredHit> =
                 raw_hits.into_iter().map(|h| (h.id, h)).collect();
             for (&id, node) in &snap.records {
-                if !node_matches_filters(
-                    snap,
-                    id,
-                    time_from,
-                    time_to,
-                    &filter_label_ids,
-                    denied_sources,
-                ) {
+                if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+                    || !node_matches_filters(
+                        snap,
+                        id,
+                        time_from,
+                        time_to,
+                        &filter_label_ids,
+                        denied_sources,
+                    )
+                {
                     continue;
                 }
                 let mut parts: Vec<&str> = Vec::with_capacity(8);
@@ -1786,7 +1790,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
 
     let mut merged: Map<u32, Candidate> = Map::new();
     for (&id, _node) in &snap.records {
-        if dismissed.contains(&id) {
+        if dismissed.contains(&id) || crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
             continue;
         }
         let ctx = &snap.graph.nodes[&id];

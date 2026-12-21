@@ -1,8 +1,10 @@
 #![forbid(unsafe_code)]
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
+    bitemporal::bitemporal_recall,
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
     edges::edge_inventory,
+    engine::core_info,
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
@@ -374,6 +376,8 @@ fn run() -> Result<Value, String> {
         [op] if op == "lineage" => note_lineage(&input()?),
         [op] if op == "edges" => Ok(edge_inventory()),
         [op] if op == "review-dependencies" => review_dependencies(&input()?),
+        [op] if op == "bitemporal-recall" => bitemporal_recall(&input()?),
+        [op] if op == "core-info" => Ok(core_info()),
         [op, rev] if op == "scan-injection" => scan_injection(rev, None),
         [op, rev, node_id] if op == "scan-injection" => {
             scan_injection(rev, Some(node_id.parse().map_err(|_| "invalid node_id")?))

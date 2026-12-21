@@ -64,7 +64,9 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
             return Err("unsafe or non-data path in diff".into());
         }
         let rest = &path["note-data/".len()..];
-        let is_v2 = rest == "graph" || rest.parse::<u32>().is_ok();
+        let is_v2 = rest == "graph"
+            || rest.parse::<u32>().is_ok()
+            || crate::store::parse_aux_path(rest).is_some();
         let is_glacier = crate::scale_store::is_glacier_note_data_path(rest);
         if !is_v2 && !is_glacier {
             return Err("unrecognized path under note-data/".into());
@@ -598,6 +600,7 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
         nodes: Map::new(),
         attention: l_snap.graph.attention.clone(),
         attachments: l_snap.graph.attachments.clone(),
+        bitemporal: l_snap.graph.bitemporal.clone(),
     };
 
     for (&id, r_atts) in &r_snap.graph.attachments {

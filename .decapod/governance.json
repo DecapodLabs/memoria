@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
+    "accepted_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,84 +40,89 @@
     }
   },
   "change": {
-    "id": "change-memoria-100-103-v2",
-    "base_commit": "fc6dd5fb4cf9cb8dc1e542a90e5a86ff5b325bcf",
+    "id": "change_01MAB17P2WPVCYSBP48K27BKPA",
+    "base_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-memoria-100-103": {
-      "statement": "Implemented and qualified #100 offline Git-native note lineage, #101 explicit edge semantics/optional attachments/evidence-v2, #102 read-only reverse-dependency review, and #103 10k-note precision=1.0/recall=1.0 + parity + 52k-node capture p95 (-2.93% vs baseline)",
-      "falsifier": "Any failure in cargo test --locked, precision/recall != 1.0, parity mismatch, datagram >256B, restricted leak, or 52k p95 regression >5%",
+    "claim-bitemporal-110": {
+      "statement": "Bitemporal recall separates valid_time from known_time, resolves scoped exceptions/negative/expired rules, preserves tight-budget contradictions, enforces frequency_weight=0, suppresses withdrawn guidance across recall/index/summary/export with authorized historical queries, and passes 100% known-answer precision/recall",
+      "falsifier": "cargo test --locked --test bitemporal_known_answer fails or any fixed datagram exceeds 256 bytes",
       "status": "supported",
       "proof_refs": [
-        "tests/capture_latency.rs",
-        "tests/dependency_review.rs",
-        "tests/lineage_and_edges.rs",
-        "tests/lineage_qualification.rs"
+        "cargo test --workspace --locked (tests/bitemporal_known_answer.rs)"
+      ]
+    },
+    "claim-memoria-core-109": {
+      "statement": "Standalone memoria-core crate extracts offline storage, atomic CAS writes, long-body auxiliary round-trip, lineage, dependency review, and bitemporal recall with zero Decapod dependency and verified CLI parity",
+      "falsifier": "cargo test --locked -p memoria-core --test core_engine && cargo test --locked --test embedded_cli_parity fails or memoria-core Cargo.toml depends on decapod",
+      "status": "supported",
+      "proof_refs": [
+        "cargo test --workspace --locked (crates/memoria-core/tests/core_engine.rs + tests/embedded_cli_parity.rs)"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-100-103",
-      "summary": "Implement and qualify DecapodLabs/memoria#100, #101, #102, #103 on origin/main",
-      "input_digest": "sha256:44ea683a2868f6a8a398f02b2d4943bca5fd368e8cc1d31bab742800c86aac72"
+      "id": "ckpt-memoria-960",
+      "summary": "Extracted standalone memoria-core (#109), implemented bitemporal recall (#110) on top of #100-#103, verified 100% workspace tests, preserved untouched .decapod/config.toml (#54)",
+      "input_digest": "sha256:85f8e640b633dc23198f8b09c07c30252b40d873aafbcfb0b2d60622d6eec3fa"
     },
     {
-      "id": "cp-memoria-100-103-reviewed",
-      "summary": "Recorded spec reviews for #100-#103 living specs",
-      "input_digest": "sha256:83757a64df8ce1eca7c3447ad1c38b57ead45d79ebd1d453f662878c737b0fe9"
+      "id": "ckpt-memoria-960-merged",
+      "summary": "Merged origin/main (#111 Glacier CLI) into memoria-core (#109) + bitemporal recall (#110) branch; 100% workspace tests pass; .decapod/config.toml matches origin/main byte-for-byte",
+      "input_digest": "sha256:7dfabdb0287316a9b8864726e3446d7d37ad6ca442ef4817bca3f79b0cf502d4"
     },
     {
-      "id": "cp-memoria-100-103-macos-toolchain",
-      "summary": "Pin canonical macos-aarch64 Homebrew Cellar Rust paths and reviewed_commands_digest in .decapod/config.toml",
-      "input_digest": "sha256:f50361c554bfedaab46e0b2b717ee9b962d450cd18b1a7377fe9d67b87c748f2"
+      "id": "ckpt-memoria-960-digest",
+      "summary": "Reconciled reviewed_sources_digest for new Cargo workspace manifest without touching any toolchain pins (#54 preserved)",
+      "input_digest": "sha256:236af5ac7acf94853058457d5e3ce028af93bb6ec9df37fa57405293fe18d9d5"
     },
     {
-      "id": "cp-memoria-100-103-merged-51f37c9",
-      "summary": "Merge origin/main (51f37c9) and preserve canonical macos-aarch64 Cellar Rust paths + reviewed_commands_digest",
-      "input_digest": "sha256:b4f9701b81dc038466d45d991f2652e885866902fb229924ae116e5dbd40fa19"
+      "id": "spec-reviews-bound",
+      "summary": "Bound canonical spec reviews for #109 memoria-core and #110 bitemporal recall prior to release #2605",
+      "input_digest": "sha256:c578ebe7246ddfb94d2524ed7a8bff783066e84cf59a6a5ef5e51739e05df9ce"
     },
     {
-      "id": "reconcile-main-pr111",
-      "summary": "Reconcile origin/main (#111 Glacier CLI integration) into #100-#103 branch and refresh spec attestations",
-      "input_digest": "sha256:2d2b5784f2e59c42a55f854c316a491f5acec0189b3e3ba9a242856918093c70"
+      "id": "ckpt-memoria-960-main-d058767",
+      "summary": "Merged origin/main (d058767: memoria-ai v0.1.0, standalone CLI, #132/#133/#146-#149, v0.197.0 projections) with #100-#103 and memoria-core (#109/#110); cargo test --workspace --locked 100% pass",
+      "input_digest": "sha256:0a0aade443a6902245a1a0900ca4db24b27f2a13e9eed806951890a7bf942344"
     },
     {
-      "id": "restore-accepted-proof-contract",
-      "summary": "Restore accepted .decapod/config.toml from origin/main to clear ACCEPTED_REPOSITORY_CONTRACT_CHANGED ahead of decapod #2597 release",
-      "input_digest": "sha256:fa629b93586d92979dc87be3d64fa6756682c68ec39f3b61ebe9f26060c9667d"
+      "id": "ckpt-memoria-960-reviews",
+      "summary": "Bound all 4 canonical spec reviews after merging origin/main (d058767) and refreshing v0.197.0 projections",
+      "input_digest": "sha256:dd01c3b9c9d16773a0bd5ffe31ae024363781ededd5200891c25aa55d40bbb01"
     },
     {
-      "id": "reconcile-pr150-v0-197-0",
-      "summary": "Reconcile 959 (#100-#103) onto origin/main including PR #150 and refresh deterministic decapod v0.197.0 projections",
-      "input_digest": "sha256:6140a48f514903286dfac233c7544c092b1b1cb1fbadfe2ca4f690ea2024d2d8"
+      "id": "ckpt-memoria-960-post-pr150",
+      "summary": "Merged origin/main (9b9d92e, PR #150 Glacier 3-way reconcile + 20-proc stress) with memoria-core (#109), bitemporal recall (#110), and #100-#103; cargo test --workspace --locked 100% pass",
+      "input_digest": "sha256:ce40e90ecf0fcf81edd0e245d74e0dea8b1bee524fc9a2986679ede2daae668f"
     },
     {
-      "id": "fix-ops-initializers",
-      "summary": "Update src/ops.rs Edge/Capture initializers for #100-#103 compatibility with main and refresh deterministic v0.197.0 specs",
-      "input_digest": "sha256:5ee8f3cf086e2c39b3c732d90ae42df013cd3493b62151cb553d1f82153195bd"
+      "id": "reconcile-pr152-v0-197-0",
+      "summary": "Reconcile 960 (#109/#110/#54) onto origin/main including PR #150 and PR #152 and refresh deterministic v0.197.0 specs",
+      "input_digest": "sha256:974d45a6b950b15a48fbd0da25f82400717ac84870bf337a09de403788f0770f"
     }
   ],
   "intents": {
-    "intent:memoria-100-103-v2": {
+    "intent:change_01MAB17P2WPVCYSBP48K27BKPA": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Preserve 256-byte datagrams, serde/serde_json-only deps, forbid(unsafe_code), zero daemon/network/second-ledger/compulsory-signing, <=5% p95 regression"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "src/, tests/, .decapod/managed/specs/"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:memoria-100-103-v2",
+      "id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement and qualify DecapodLabs/memoria#100, #101, #102, #103",
-      "refined_intent": "Add src/edges.rs, src/lineage.rs, src/review.rs, evidence-v2, scoped-thread git stdin fix, living specs, and qualification suites",
+      "raw_intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
+      "refined_intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -130,7 +135,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement offline Git-native note lineage (#100), explicit edge semantics/optional attachments/evidence-v2 (#101), read-only reverse-dependency review (#102), and 10k-note precision/recall + parity + 52k-node benchmark qualification (#103)",
+      "intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -140,87 +145,76 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ops.rs Edge/Capture initializers and refreshed deterministic v0.197.0 projections.",
-          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
-          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
-          "spec_material_hash": "4b0e7e362a9bd84237c32a18b8f2df93dc832b28ec406b5880f651e9e684bc03"
+          "reason": "Documented standalone memoria-core crate (#109), bitemporal recall (#110), and portability (#54) under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
+          "spec_material_hash": "9acb63186e2babd6ff2c3bc0c251a96db3c92364b98f0f42aa10249afee5839f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound #100-#103 CLI contract review under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
-          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
-          "spec_material_hash": "fe380b906a287c595825eda22d0c5e909df882002af41cf29d112c75090e2946"
+          "reason": "Documented bitemporal-recall and core-info CLI interfaces under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
+          "spec_material_hash": "994d2c1c92adf332458839a41ff100a50517db091443241fbc647e74e43f908d"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
-          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a",
-          "reviewed_diff_fingerprint": "8da0c4807131925d19dee47b442b9d47c600e103a41e618133f491384f12352b",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "8685b29a4ea44bbbaa64c71aa56100e3f19ee7cc39c7ec97e5729cd5b1d34add",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement and qualify DecapodLabs/memoria#100, #101, #102, #103",
+      "title": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
       "todo_ids": [
-        "feat_01maaqmbt7t94xjj"
+        "code_01mab16yd3m0zqcz"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797834880Z"
+      "updated_at": "1797835162Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Preserve 256-byte datagrams, serde/serde_json-only deps, forbid(unsafe_code), zero daemon/network/second-ledger/compulsory-signing, <=5% p95 regression"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ea4c03c0c7a7604ff36d1b4b3894f59ca2e0f49a64d52b1f10c98e5fc2e12359",
+      "artifact_hash": "sha256:330fddde76d81b8dd2faabf3dcb25b673af246c8950e19bb4463cd5d94730ff7",
       "checks": [
         {
-          "name": "capture_latency_52k_bench",
-          "status": "passed"
-        },
-        {
-          "name": "dependency_review",
-          "status": "passed"
-        },
-        {
-          "name": "lineage_and_edges",
-          "status": "passed"
-        },
-        {
-          "name": "lineage_qualification_10k",
+          "name": "cargo_test_workspace_locked",
           "status": "passed"
         }
       ],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:memoria-100-103-v2",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:memoria-100-103-v2",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:memoria-100-103-v2",
+            "detail": "trajectory:branch_01MAB17P7BXAR43K3YR1NBDH8C",
             "event_id": "event:4",
-            "intent_id": "intent:memoria-100-103-v2",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -229,43 +223,30 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "memoria-100-103-v2": {
+          "branch_01MAB17P7BXAR43K3YR1NBDH8C": {
             "evidence_only": true,
-            "id": "memoria-100-103-v2",
-            "intent_id": "intent:memoria-100-103-v2",
+            "id": "branch_01MAB17P7BXAR43K3YR1NBDH8C",
+            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/store.rs",
-                  "src/retrieval.rs",
-                  "src/lifecycle.rs",
-                  "src/edges.rs",
-                  "src/lineage.rs",
-                  "src/review.rs",
-                  "src/store.rs",
-                  "src/retrieval.rs",
-                  "src/lifecycle.rs",
-                  "src/sync.rs",
+                  ".decapod/config.toml",
                   "src/lib.rs",
-                  "src/main.rs",
-                  "tests/lineage_and_edges.rs",
-                  "tests/dependency_review.rs",
-                  "tests/lineage_qualification.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md"
+                  "src/store.rs",
+                  "Cargo.toml",
+                  "Cargo.lock",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "tests/embedded_cli_parity.rs",
+                  "tests/bitemporal_known_answer.rs"
                 ],
                 "proof_refs": [
-                  "lineage_and_edges",
-                  "dependency_review",
-                  "lineage_qualification_10k",
-                  "capture_latency_52k_bench"
+                  "cargo_test_workspace_locked"
                 ],
                 "scope": [
-                  "src/, tests/, .decapod/managed/specs/"
+                  "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -275,38 +256,32 @@
         }
       },
       "declared_commands": [],
+      "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "src/lifecycle.rs",
-        "src/retrieval.rs",
+        ".decapod/config.toml",
+        "src/lib.rs",
         "src/store.rs"
       ],
-      "intent_id": "intent:memoria-100-103-v2",
+      "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SEMANTICS.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        "src/edges.rs",
-        "src/lib.rs",
-        "src/lifecycle.rs",
-        "src/lineage.rs",
-        "src/main.rs",
-        "src/retrieval.rs",
-        "src/review.rs",
-        "src/store.rs",
-        "src/sync.rs",
-        "tests/dependency_review.rs",
-        "tests/lineage_and_edges.rs",
-        "tests/lineage_qualification.rs"
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/engine.rs",
+        "tests/bitemporal_known_answer.rs",
+        "tests/embedded_cli_parity.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "src/, tests/, .decapod/managed/specs/"
+        "root"
       ],
-      "run_id": "memoria-100-103-v2",
+      "run_id": "branch_01MAB17P7BXAR43K3YR1NBDH8C",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maaqmbt7t94xjj",
+      "task_id": "code_01mab16yd3m0zqcz",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
