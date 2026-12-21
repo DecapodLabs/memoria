@@ -106,6 +106,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Identity generator | `memoria mascot <svg\|gif\|html\|geometry\|all> [OUT]` | Canonical `MascotSpec` & spectral stops | Generated on demand, untracked by default: `assets/memoria.svg`, `assets/memoria.gif`, `assets/memoria-interactive.html` (or JSON stdout) | Deterministic SVG/GIF89a/HTML/JSON previews. The README uses separate Orbit assets. | `tests/mascot.rs` |
 | Embedded Rust core (#109) | `memoria_core::engine::MemoriaEngine::open(repo_root)` / `memoria core-info` | Repository-bound Git objects (`note-data/graph`, `note-data/<id>`, optional `note-data/aux/<id>.json`) | Pending branches and atomic CAS ref updates (`capture_conditional` via `git update-ref --stdin`); zero Decapod dependency or executable invocation | Typed Rust API (`CORE_API_VERSION = "1.0.0"`, v2 256-byte wire contract, backward compatible with older minimal repos) | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
 | Bitemporal recall & lineage (#100-#102, #110) | `memoria bitemporal-recall` / `lineage` / `edges` / `review-dependencies` | Pinned Git revisions, `Graph::bitemporal`, explicit edges, hot + archive tiers | None (strictly read-only, offline) | JSON with valid-time/known-time separation, scoped exceptions (`Path > Repository > Domain > Global`), negative applicability, expired conditions, tight-budget contradiction visibility, `frequency_weight = 0.0`, withdrawn guidance suppression, authorized historical queries subject to retention/redaction, and measured I/O | `tests/bitemporal_known_answer.rs`, `tests/lineage_and_edges.rs`, `tests/dependency_review.rs` |
+| Conversation provenance & symptom recall (#112-#114) | `memoria capture-provenance` / `conversation-recall` / `client-capabilities` (and `MemoriaEngine::capture_conversation_notes`, `read_provenance`, `list_provenance`, `conversation_recall`) | Stdin JSON (`ConversationCaptureRequest` / `ConversationRecallRequest`), `note-data/aux/<id>.json`, `<git-common-dir>/memoria/state.json` | Pending branch with 256-byte wire datagrams + `note-data/aux/<id>.json` provenance (read-only for recall/capabilities) | JSON (`memoria.provenance.v1`, `memoria.conversation_recall.v1`) with replay dedup, credential-stripped URLs, `locator_status` (`verified_available` vs `permitted_unavailable` vs `reference_only_no_locator`), zero-leak pre-ranking revocation filter, `later_corrections`, abstention, and `untrusted_data: true` envelopes | `tests/provenance_and_recall.rs`, `tests/cross_client_qualification.rs` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -146,8 +147,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `src/` (10 files), `tests/` (24 files)
+- Repository signal fingerprint: `25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `src/` (10 files), `tests/` (26 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

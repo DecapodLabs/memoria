@@ -63,6 +63,13 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - **Anti-resurrection across restore and sync**: `capture` refuses `replaces: true` overwrites of already-redacted nodes (`cannot silently resurrect redacted node`), and `reconcile_commits` keeps redaction intact across unrelated stale-writer merges while failing closed on stale-writer edits to redacted nodes.
 - **Pinned historical revisions & permanent deletion**: Git history intentionally retains prior commits; queries pinned to pre-redaction revisions, older clones, derived archives, and backups still contain pre-redaction content until a clean export-and-reinit destroys old clones/remotes. Verified by `tests/lifecycle.rs::issue_84_redaction_durability_across_recall_export_index_archive_and_sync`.
 
+### Conversation Provenance & Recall Privacy Boundary (#112, #113, #114)
+`crates/memoria-core/src/provenance.rs` and `crates/memoria-core/src/conversation_recall.rs` enforce four security invariants for cross-client conversation notes:
+- **Credential-free source URLs**: `sanitize_source_url` rejects disallowed schemes (`javascript:`, `file://`, `data:`), rejects embedded `user:pass@` authority credentials by default (or strips them under `UrlCredentialPolicy::Strip`), and strips secret query/fragment parameters (`token`, `api_key`, `auth`, `secret`, `password`, `sig`, `jwt`, `session`, `cookie`) before persistence.
+- **Zero-leak pre-ranking revocation & sensitivity filter**: `conversation_recall` and `conversation_recall_scale` exclude `SourceAccessState::Revoked`, `[REDACTED]`, `Attention::Dismissed`, expired `retention_until`, and over-`max_sensitivity` records BEFORE IDF computation, scoring, counting, or grouping. Revoked threads never appear in results, snippets, counts, metadata, or clarifying questions.
+- **Honest locator status (no fabricated links)**: Permitted-but-unavailable sources (`SourceAccessState::Unavailable`) are explicitly labeled `locator_status: "permitted_unavailable"` with `source_url: null` and `fabricated_links: false`, distinct from revoked sources (omitted entirely).
+- **Untrusted imported instructions**: All captured payloads and offline turn excerpts are scanned via `inspect_untrusted_text`, wrapped with `untrusted_data: true`, `executable: false`, and `quarantined: <bool>`, and never executed. Verified by `tests/provenance_and_recall.rs` and `tests/cross_client_qualification.rs`.
+
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -141,7 +148,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `src/` (10 files), `tests/` (24 files)
+- Repository signal fingerprint: `25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `src/` (10 files), `tests/` (26 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

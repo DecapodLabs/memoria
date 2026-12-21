@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
+    "accepted_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,47 +40,45 @@
     }
   },
   "change": {
-    "id": "change_01MAB17P2WPVCYSBP48K27BKPA",
-    "base_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
+    "id": "change_01MAB45V060WVVKQM5JSJZTH3C",
+    "base_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-bitemporal-110": {
-      "statement": "Bitemporal recall separates valid_time from known_time, resolves scoped exceptions/negative/expired rules, preserves tight-budget contradictions, enforces frequency_weight=0, suppresses withdrawn guidance across recall/index/summary/export with authorized historical queries, and passes 100% known-answer precision/recall",
-      "falsifier": "cargo test --locked --test bitemporal_known_answer fails or any fixed datagram exceeds 256 bytes",
+    "claim-112-provenance": {
+      "statement": "Conversation/turn provenance (#112) links notes via auxiliary metadata while preserving 256-byte wire datagrams, deduping exact replays, handling overlapping spans/edits/branches/identical titles, stripping/rejecting URL credentials, and quarantining untrusted instructions",
+      "falsifier": "Any test in tests/provenance_and_recall.rs or tests/datagram.rs fails",
       "status": "supported",
       "proof_refs": [
-        "cargo test --workspace --locked (tests/bitemporal_known_answer.rs)"
+        "cargo test --workspace --locked (tests/provenance_and_recall.rs, tests/datagram.rs)"
       ]
     },
-    "claim-memoria-core-109": {
-      "statement": "Standalone memoria-core crate extracts offline storage, atomic CAS writes, long-body auxiliary round-trip, lineage, dependency review, and bitemporal recall with zero Decapod dependency and verified CLI parity",
-      "falsifier": "cargo test --locked -p memoria-core --test core_engine && cargo test --locked --test embedded_cli_parity fails or memoria-core Cargo.toml depends on decapod",
+    "claim-113-recall": {
+      "statement": "Symptom-to-conversation recall (#113) locates the originating diagnostic thread from natural-language symptoms offline across active and archived tiers, groups by conversation, distinguishes discussion vs current fix, abstains on insufficient evidence, and filters revoked sources before ranking with zero leaks",
+      "falsifier": "Any leak of revoked records, fabricated link, duplicate conversation, or missed #113 diagnostic recall in tests/provenance_and_recall.rs",
       "status": "supported",
       "proof_refs": [
-        "cargo test --workspace --locked (crates/memoria-core/tests/core_engine.rs + tests/embedded_cli_parity.rs)"
+        "cargo test --workspace --locked (tests/provenance_and_recall.rs)"
+      ]
+    },
+    "claim-114-qualification": {
+      "statement": "Cross-client qualification (#114) achieves Recall@1 6/6, Recall@5 6/6, MRR 1.0, 0 duplicate conversations, 0 unauthorized disclosures on frozen bidirectional fixtures and 6/6 Recall@1 at 50K records (cold p50 17.262ms / p95 28.909ms, warm p50 16.795ms / p95 29.006ms)",
+      "falsifier": "Any assertion failure, leak, or missed thread in cargo test --release --locked --test cross_client_qualification",
+      "status": "supported",
+      "proof_refs": [
+        "cargo test --release --locked --test cross_client_qualification -- --nocapture"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-memoria-960",
-      "summary": "Extracted standalone memoria-core (#109), implemented bitemporal recall (#110) on top of #100-#103, verified 100% workspace tests, preserved untouched .decapod/config.toml (#54)",
-      "input_digest": "sha256:85f8e640b633dc23198f8b09c07c30252b40d873aafbcfb0b2d60622d6eec3fa"
-    },
-    {
-      "id": "ckpt-memoria-960-merged",
-      "summary": "Merged origin/main (#111 Glacier CLI) into memoria-core (#109) + bitemporal recall (#110) branch; 100% workspace tests pass; .decapod/config.toml matches origin/main byte-for-byte",
-      "input_digest": "sha256:7dfabdb0287316a9b8864726e3446d7d37ad6ca442ef4817bca3f79b0cf502d4"
-    },
-    {
-      "id": "ckpt-memoria-960-digest",
-      "summary": "Reconciled reviewed_sources_digest for new Cargo workspace manifest without touching any toolchain pins (#54 preserved)",
-      "input_digest": "sha256:236af5ac7acf94853058457d5e3ce028af93bb6ec9df37fa57405293fe18d9d5"
+      "id": "cp-112-114",
+      "summary": "Implemented #112 conversation/turn provenance capture, #113 symptom-to-conversation recall, and #114 50K-record cross-client qualification in memoria-core and memoria CLI; all workspace tests and release 50K qualification passed",
+      "input_digest": "sha256:9f319f71303dd275968b0ad8ff4a72cc4589ccaef2f2f29caf9d9e40c5928f02"
     }
   ],
   "intents": {
-    "intent:change_01MAB17P2WPVCYSBP48K27BKPA": {
+    "intent:change_01MAB45V060WVVKQM5JSJZTH3C": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -90,14 +88,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
+      "id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
-      "refined_intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
+      "raw_intent": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
+      "refined_intent": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -110,30 +108,68 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
+      "intent": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented #112 provenance.rs and #113 conversation_recall.rs in memoria-core while preserving 256-byte wire datagrams",
+          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
+          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
+          "spec_material_hash": "b900913c741ffcab1cd40876ddd0b44198fa650563e5bd6db7425f2f50924192"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented capture-provenance, conversation-recall, client-capabilities CLI and MemoriaEngine APIs",
+          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
+          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
+          "spec_material_hash": "a497427e8e544132f4aa36ebfadd5189202ec0abdbf81e71227e057bbe46bf81"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No deployment, daemon, or operational runbook changes; #112-#114 operate strictly offline inside memoria-core and the local memoria CLI",
+          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
+          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
+          "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented URL credential stripping/rejection, pre-ranking revocation filter, honest unavailable locators, and untrusted-data quarantine",
+          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
+          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
+          "spec_material_hash": "403c28631b9bd5548c22b90b09c858b225b3ea36c781d9b53ecd21da9248a3e8"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
+      "title": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
       "todo_ids": [
-        "code_01mab16yd3m0zqcz"
+        "feat_01mab43p1hcjpwg1"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797815623Z"
+      "updated_at": "1797818239Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:330fddde76d81b8dd2faabf3dcb25b673af246c8950e19bb4463cd5d94730ff7",
+      "artifact_hash": "sha256:6ebe96d29e6195b5c74d825ee24f4f69881c2a535d07e8cc986781f89df65cc0",
       "checks": [
         {
-          "name": "cargo_test_workspace_locked",
+          "name": "cargo-test-release-cross-client-50k",
+          "status": "passed"
+        },
+        {
+          "name": "cargo-test-workspace-locked",
           "status": "passed"
         }
       ],
@@ -142,20 +178,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
+            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
+            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAB17P7BXAR43K3YR1NBDH8C",
+            "detail": "trajectory:branch_01MAB45V75P4HK4FBD1V6YCTDV",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
+            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -164,27 +200,34 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAB17P7BXAR43K3YR1NBDH8C": {
+          "branch_01MAB45V75P4HK4FBD1V6YCTDV": {
             "evidence_only": true,
-            "id": "branch_01MAB17P7BXAR43K3YR1NBDH8C",
-            "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
+            "id": "branch_01MAB45V75P4HK4FBD1V6YCTDV",
+            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  "src/lib.rs",
-                  "src/store.rs",
-                  "Cargo.toml",
-                  "Cargo.lock",
+                  "crates/memoria-core/src/lib.rs",
                   "crates/memoria-core/src/engine.rs",
-                  "crates/memoria-core/src/bitemporal.rs",
-                  "tests/embedded_cli_parity.rs",
-                  "tests/bitemporal_known_answer.rs"
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "src/main.rs",
+                  "crates/memoria-core/src/provenance.rs",
+                  "crates/memoria-core/src/conversation_recall.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "src/lib.rs",
+                  "src/main.rs",
+                  "tests/provenance_and_recall.rs",
+                  "tests/cross_client_qualification.rs"
                 ],
                 "proof_refs": [
-                  "cargo_test_workspace_locked"
+                  "cargo-test-workspace-locked",
+                  "cargo-test-release-cross-client-50k"
                 ],
                 "scope": [
                   "root"
@@ -200,18 +243,24 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        ".decapod/config.toml",
-        "src/lib.rs",
-        "src/store.rs"
-      ],
-      "intent_id": "intent:change_01MAB17P2WPVCYSBP48K27BKPA",
-      "modified_files": [
-        "Cargo.lock",
-        "Cargo.toml",
-        "crates/memoria-core/src/bitemporal.rs",
         "crates/memoria-core/src/engine.rs",
-        "tests/bitemporal_known_answer.rs",
-        "tests/embedded_cli_parity.rs"
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/scale_store.rs",
+        "crates/memoria-core/src/store.rs",
+        "src/main.rs"
+      ],
+      "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+      "modified_files": [
+        "crates/memoria-core/src/conversation_recall.rs",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/provenance.rs",
+        "crates/memoria-core/src/store.rs",
+        "src/lib.rs",
+        "src/main.rs",
+        "tests/cross_client_qualification.rs",
+        "tests/provenance_and_recall.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -219,10 +268,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAB17P7BXAR43K3YR1NBDH8C",
+      "run_id": "branch_01MAB45V75P4HK4FBD1V6YCTDV",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mab16yd3m0zqcz",
+      "task_id": "feat_01mab43p1hcjpwg1",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
