@@ -75,6 +75,11 @@
       "id": "ckpt-refresh-agents",
       "summary": "chore(entrypoints): refresh AGENTS.md for Decapod 0.198.0",
       "input_digest": "sha256:c3c168353125d623e3bfee161ae1382d2be584c4647c2628f1700bfe22b56906"
+    },
+    {
+      "id": "ckpt-refresh-claude",
+      "summary": "chore(entrypoints): refresh CLAUDE.md for Decapod 0.198.0",
+      "input_digest": "sha256:5b97822776abbd977bb4524719f36a0a05ef7b87d87ef2469ca7a02eae9ed7c8"
     }
   ],
   "intents": {
