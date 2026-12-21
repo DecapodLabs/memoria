@@ -9,7 +9,7 @@ Every command below is verified directly against `src/main.rs` in `DecapodLabs/m
 - **Stdout:** Deterministic JSON on success (exit code `0`)
 - **Stderr:** `{"error": "..."}` JSON on failure (exit code `1`)
 - **Discovery:** Memoria does not use `--help` or `--version`; run `memoria discover` for the machine-readable capability manifest.
-- **Stdin limits:** `1 MiB` max JSON payload for `capture`, `query`, `rank`, `resurface-context`; `64 KiB` max for `sync`.
+- **Stdin limits:** `1 MiB` max JSON payload for `capture`, `query`, `rank`, `recover-research`, `resurface-context`, `save-link`, `why-now`, `link-comment`, `revise-interpretation`; `64 KiB` max for `sync`.
 
 ---
 
@@ -34,10 +34,24 @@ Every command below is verified directly against `src/main.rs` in `DecapodLabs/m
 
 | Command & Exact Arguments | Stdin | Description |
 |---|---|---|
-| `memoria rank` | JSON (`≤1 MiB`) | Ranked offline search. Fields: `revision`, `query`, optional `limit` (default `10`), `mode` (`lexical`, `local_hybrid` [default], `remote_byok`), `remote_consent` (bool), `provider`, `model_version`, `time_from`/`time_to` (Unix `u64`), `labels` (array), `include_graph_hops` (`u8`). Auto-dispatches v2 or Glacier. |
+| `memoria rank` | JSON (`≤1 MiB`) | Ranked offline search with bounded fuzzy candidate selection past 2,000 records (#133). Fields: `revision`, `query`, optional `limit` (default `10`), `mode` (`lexical`, `local_hybrid` [default], `remote_byok`), `remote_consent` (bool), `provider`, `model_version`, `time_from`/`time_to` (Unix `u64`), `labels` (array), `include_graph_hops` (`u8`), `min_score` (`f64`), `fuzzy_vocab_budget` (default `50000`), `fuzzy_candidate_budget` (default `256`), `denied_sources` (array). Returns `coverage` (`complete`/`bounded`), `candidates_fetched`, `no_credible_match`, and cited hits with `revision`, `match_kind` (`textual_resemblance`, `recorded_link`, `inferred_association`), `reason`, and `functional_equivalence_inferred: false`. Auto-dispatches v2 or Glacier. |
+| `memoria recover-research` | JSON (`≤1 MiB`) | Cited research recovery across one or more store scopes with strict denied-store isolation (#133). Fields: `stores` (`[{ store_id, revision, permitted, denied_sources? }]`), `query`, optional `limit` (default `10`), `min_score` (default `0.15`), `include_graph_hops` (`u8`), `fuzzy_vocab_budget`, `fuzzy_candidate_budget`. Denied stores (`permitted: false`) are excluded before any Git, index, DF/IDF, or ranking read; returns `status` (`matched`/`no_credible_match`), `excluded_denied_stores`, `store_coverages`, and cited `matches`. |
 | `memoria resurface-context` | JSON (`≤1 MiB`) | Budgeted contextual resurfacing. Fields: `revision`, `now` (`u64`), optional `query`, `labels`, `max_items` (default `5`), `max_tokens` (default `512`, `ceil(utf8_bytes/4)` over compact JSON), `dismissed_ids`, `stale_after_secs` (default 90 days). |
 | `memoria evidence <REV> <QUERY> <UNIX_SECONDS> [LIMIT]` | None | Deterministic typed evidence resolution (default `LIMIT=5`, 90-day staleness). Resolves `supersedes`/`corrects`/`contradicts`/`disputes` chains and partitions results into `current`, `disputed`, and `uncertain` without invoking an LLM. |
 | `memoria scan-injection <REV> [NODE_ID]` | None | Scans note(s) for prompt-injection/unsafe patterns and wraps untrusted text in `untrusted_data=true, executable=false` envelopes. |
+
+---
+
+## Evolving Relevance & Attributable Evidence (#132)
+
+| Command & Exact Arguments | Stdin | Description |
+|---|---|---|
+| `memoria save-link` | JSON (`≤1 MiB`) | Saves an immutable, SHA-256-verified, SSRF-checked, injection-scanned link record under `<git-common-dir>/memoria/relevance/<link_id>.json`. Fields: `revision`, `raw_text`, `now`, optional `link_id`, `url`, `title`, `user_commentary`, `max_sensitivity`, `skip_enrichment` (bool). Highlights passages connected to permitted prior notes or records `reason_state: "unknown"` when evidence is insufficient. |
+| `memoria why-then <LINK_ID>` | None | Returns the preserved T0 capture-time human commentary (`user`) and capture-time agent interpretation (`agent`), verifying `source_unmodified: true`, even after later `why-now` updates or human corrections. |
+| `memoria why-now` / `memoria why-now <LINK_ID> <REV> <UNIX_SECONDS>` | Optional JSON (`≤1 MiB`) | Re-evaluates current relevance against permitted prior notes at `<REV>` (excluding redacted, restricted/over-ceiling sensitivity, superseded, contradicted, withdrawn, and injection-quarantined notes), superseding prior active interpretations without mutating source material or erasing T0. JSON fields: `link_id`, `revision`, `now`, optional `max_sensitivity`, `record` (default `true`). |
+| `memoria link-comment` | JSON (`≤1 MiB`) | Appends explicit human-only commentary (`author: "user"`). Fields: `link_id`, `revision`, `now`, `text`, optional `kind` (`capture_rationale`, `note`, `correction`, `withdrawal_reason`), `target_interpretation_id`. |
+| `memoria revise-interpretation` | JSON (`≤1 MiB`) | Updates an agent interpretation's status (`active`, `superseded`, `contradicted`, `withdrawn`) with audit history and optional human `user_correction_text` (rejected with `FORBIDDEN_ATTRIBUTION_PROMOTION` if `by != "user"`). Fields: `link_id`, `interpretation_id`, `new_status`, `revision`, `now`, `reason`, optional `by` (default `user`), `user_correction_text`. |
+| `memoria inspect-link <LINK_ID>` | None | Returns the full three-layer `SavedLinkRecord` (`source_material`, `user_commentary`, `agent_interpretations`) after verifying SHA-256 source integrity and attribution invariants. |
 
 ---
 

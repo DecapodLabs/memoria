@@ -7,6 +7,10 @@ use memoria::{
     },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
     mascot::run_mascot_cmd,
+    relevance::{
+        add_user_commentary, inspect_link, revise_interpretation, save_link, why_now, why_then,
+        WhyNowRequest,
+    },
     retrieval::{
         evidence_query, rank_search, recover_related_research, resurface_context, scan_injection,
         DEFAULT_STALE_AFTER_SECS,
@@ -291,6 +295,19 @@ fn run() -> Result<Value, String> {
         [op, rev, node_id] if op == "scan-injection" => {
             scan_injection(rev, Some(node_id.parse().map_err(|_| "invalid node_id")?))
         }
+        [op] if op == "save-link" => save_link(&input()?),
+        [op, link_id] if op == "why-then" => why_then(link_id),
+        [op] if op == "why-now" => why_now(&input()?),
+        [op, link_id, rev, now] if op == "why-now" => why_now(&WhyNowRequest {
+            link_id: link_id.clone(),
+            revision: rev.clone(),
+            now: now.parse().map_err(|_| "invalid Unix timestamp")?,
+            max_sensitivity: None,
+            record: true,
+        }),
+        [op] if op == "link-comment" => add_user_commentary(&input()?),
+        [op] if op == "revise-interpretation" => revise_interpretation(&input()?),
+        [op, link_id] if op == "inspect-link" => inspect_link(link_id),
         [op, mode] if op == "mascot" => run_mascot_cmd(mode, None),
         [op, mode, out] if op == "mascot" => run_mascot_cmd(mode, Some(out)),
         _ => Err("unknown command or arguments, use memoria discover".into()),

@@ -113,3 +113,72 @@ memoria index HEAD
 ```
 
 This writes 30-day time-partitioned `.json.gz` indexes and a SHA-256-verified compact binary inverted index (`rank.bin`). They never touch `note-data/` and can be deleted and rebuilt at any time from Git history.
+
+---
+
+## Why Did I Save This? (Evolving Relevance & Rediscovery)
+
+The reason you saved an article or link years ago may have very little to do with why you need it today. Memoria preserves **both** independently under `<git-common-dir>/memoria/relevance/` (outside canonical `note-data/`), with three strictly separated layers:
+
+1. **Immutable Source Material:** The saved URL (SSRF-validated offline via `check-url`), raw text, and indexed passages, SHA-256-pinned and marked `untrusted_data: true, executable: false`. Prompt-injection payloads inside source text are quarantined and never executed or trusted as instructions.
+2. **Explicit User Commentary (`author: "user"`):** Human-authored capture rationales, notes, and corrections.
+3. **Revisable Agent Interpretations (`author: "agent"`):** Passage highlights paired with exact prior-note IDs and Git revisions, tracked with explicit lifecycle status (`active`, `superseded`, `contradicted`, `withdrawn`).
+
+### 1. Ordinary URL Capture Without Enrichment
+
+Ordinary `memoria capture` never requires enrichment, a model service, a daemon, or extra settings. You can also save a link record with `"skip_enrichment": true` (or into an empty/unrelated library) and Memoria saves normally with `"reason_state": "unknown"`:
+
+```bash
+cat <<'EOF' | memoria save-link
+{
+  "revision": "HEAD",
+  "link_id": "systems-paper-2020",
+  "url": "https://example.org/papers/systems-2020",
+  "title": "Systems & Compilers",
+  "raw_text": "Raft relies on leader election and write-ahead storage snapshots...\n\nModern compiler pipelines use control-flow integrity sandboxing...",
+  "now": 1588291200,
+  "user_commentary": "Saved in 2020 while designing our Raft storage log.",
+  "skip_enrichment": false
+}
+EOF
+```
+
+### 2. Later Rediscovery: `why-then` vs. `why-now` & User Corrections
+
+Years later, after your library evolves (for example, your old Raft note is dismissed/superseded and you add new compiler sandboxing research):
+
+- **Ask "Why might this matter now?" (`memoria why-now`):**
+  ```bash
+  memoria why-now systems-paper-2020 HEAD 1780272000
+  ```
+  Memoria re-evaluates the immutable source passages against currently permitted prior notes (automatically excluding unrelated, redacted, restricted, superseded, contradicted, and withdrawn notes), highlights the newly relevant sandboxing passage with its exact supporting note ID and commit SHA, and marks the T0 interpretation `superseded`.
+- **Ask "Why did I save this then?" (`memoria why-then`):**
+  ```bash
+  memoria why-then systems-paper-2020
+  ```
+  Returns your original T0 `user_commentary` ("Saved in 2020 while designing our Raft storage log.") and the preserved T0 capture-time `agent` interpretation untouched.
+- **Correct or annotate without rewriting history (`memoria link-comment` & `memoria revise-interpretation`):**
+  ```bash
+  cat <<'EOF' | memoria revise-interpretation
+  {
+    "link_id": "systems-paper-2020",
+    "interpretation_id": "agt-0002",
+    "new_status": "contradicted",
+    "revision": "HEAD",
+    "now": 1780300000,
+    "by": "user",
+    "reason": "Only the sandboxing section is relevant now.",
+    "user_correction_text": "Correction: relevant now specifically for control-flow integrity sandboxing."
+  }
+  EOF
+  ```
+  The original source bytes (`source_sha256`) and T0 rationale remain byte-for-byte intact.
+
+### 3. Limits of Automatic Interpretation
+
+Memoria is explicit about what automatic relevance can and cannot claim:
+
+- **Unknown over fabrication:** When your library is empty or has no credible overlap with permitted prior notes, `reason_state` is explicitly `"unknown"` with empty highlights and citations—Memoria never invents a rationale.
+- **Agent inferences never become user statements:** Repeating `why-now` or re-ingesting never writes to `user_commentary`, and attempting to promote an agent interpretation into a user statement is structurally rejected (`FORBIDDEN_ATTRIBUTION_PROMOTION`).
+- **Offline, lexical/trigram evidence only:** Attribution runs locally without an LLM, remote embeddings, or live URL fetching; nuanced conceptual connections that share no vocabulary with your notes will remain `"unknown"` until you add explicit `user_commentary`.
+- **Strict store isolation:** Separate Git repositories never share relevance records or warm-cache entries, and contradicting or withdrawing a prior note immediately stops it from driving `why-now` suggestions.

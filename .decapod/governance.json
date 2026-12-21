@@ -94,6 +94,14 @@
       "proof_refs": [
         "tests/fuzzy_retrieval_133.rs"
       ]
+    },
+    {
+      "id": "cp-133-merged-main",
+      "summary": "Merged origin/main (#132), updated docs/index.md and docs/cli-reference.md for #133, refreshed living specs and review dispositions",
+      "input_digest": "sha256:73f7d27e66b70e1b20ac0113b75909b261eb3c835cf3b46bb1f6fbc5bef67896",
+      "proof_refs": [
+        "tests/fuzzy_retrieval_133.rs"
+      ]
     }
   ],
   "intents": {
@@ -137,34 +145,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated retrieval and archive indexed ranking architecture for #133 bounded fuzzy candidate selection, coverage metadata, match-kind attribution, and denied-store isolation.",
-          "reviewed_code_fingerprint": "d9426beda3304f31eb2910c2b08ee6db3d32bef814113ab86368e95f7044a503",
-          "reviewed_diff_fingerprint": "440ac2291ffa7a5c5e9895795a547f36f04e5dfb7680d846ffbe8b6252ab4295",
-          "spec_material_hash": "93cb117417b11a0a58cadcb3403d8244569234156c13aecdf770a7eb4a6e71c7"
+          "reason": "Updated retrieval and archive indexed ranking architecture for #133 bounded fuzzy candidate selection, coverage metadata, match-kind attribution, and denied-store isolation alongside #132.",
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
+          "spec_material_hash": "8febbe36acb85d624e77461ed59c5d72cf69bcf75280666e90246d3f6bb4737d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #133 rank extensions, recover-research CLI, coverage, match_kind, no_credible_match, and denied_sources contract.",
-          "reviewed_code_fingerprint": "d9426beda3304f31eb2910c2b08ee6db3d32bef814113ab86368e95f7044a503",
-          "reviewed_diff_fingerprint": "440ac2291ffa7a5c5e9895795a547f36f04e5dfb7680d846ffbe8b6252ab4295",
-          "spec_material_hash": "53f80eb09fa0f1bafdc83e1c133a32cb3be4799cfbe5e9b7ab012b7f8d043218"
+          "reason": "Documented #133 rank extensions, recover-research CLI, coverage, match_kind, no_credible_match, and denied_sources contract alongside #132.",
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
+          "spec_material_hash": "7efab44e4cbb7a4b211bc89e051659fae4c5378bb3462607f397911f632e500c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "No operational deployment, daemon, or release procedure changes in #133.",
-          "reviewed_code_fingerprint": "d9426beda3304f31eb2910c2b08ee6db3d32bef814113ab86368e95f7044a503",
-          "reviewed_diff_fingerprint": "440ac2291ffa7a5c5e9895795a547f36f04e5dfb7680d846ffbe8b6252ab4295",
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
           "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Denied-store isolation enforces existing zero-leakage privacy boundaries without changing the repository security threat model.",
-          "reviewed_code_fingerprint": "d9426beda3304f31eb2910c2b08ee6db3d32bef814113ab86368e95f7044a503",
-          "reviewed_diff_fingerprint": "440ac2291ffa7a5c5e9895795a547f36f04e5dfb7680d846ffbe8b6252ab4295",
-          "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
+          "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
         }
       ],
       "state": "APPROVED",
@@ -175,7 +183,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797826692Z"
+      "updated_at": "1797827063Z"
     },
     "trajectory": {
       "active_boundaries": [
