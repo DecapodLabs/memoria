@@ -6,7 +6,7 @@ Git-native, agent-curated private second brain: capture, catalogue, retrieve, co
 ## Standalone CLI Contract & Agent-Run Operations (`src/ops.rs`, `src/main.rs`, `src/sync.rs`, `#127`–`#128`, `#142`–`#144`)
 
 - **Global options & discovery:** `--store <PATH>` / `--repo <PATH>` (and `MEMORIA_STORE` env var) select any store directory without `cd`. `--version` / `version` returns `{name: "memoria", crate_name: "memoria-ai", version, schema_version: 2, decapod_required_for_core: false}`; `--help` / `help` consistently returns `{name: "memoria", crate_name: "memoria-ai", ...}` with quickstart usage (regression-tested in `tests/ops_and_docs_142_144.rs`).
-- **Agent-run lifecycle commands:** `init [PATH] [--local-only]`, `setup [--provision-private [--name REPO] [--owner OWNER]]`, `remember`, `recall [QUERY]`, `revise`, `provenance <ID_OR_QUERY> [REV]`, `recover-store [REV]`, and `verify-append <BASE> <CANDIDATE>`. Every command emits deterministic JSON with explicit `durability_state` (`local`/`pending`/`durable`), `retry_safe`, `missing_capability`, `human_decision_required`, and `next_action`.
+- **Agent-run lifecycle commands:** `init [PATH] [--local-only]`, `setup [--provision-private [--name REPO] [--owner OWNER]]`, `remember`, `recall [QUERY]`, `revise`, `provenance <ID_OR_QUERY> [REV]`, `recover-store [REV]`, and `verify-append <BASE> <CANDIDATE>`. Every command emits deterministic JSON with explicit `durability_state` (`local`/`pending`/`durable`), `retry_safe`, `missing_capability`, `human_decision_required`, and `next_action`. In `remember` and `revise` (`#163`), per-request `sync` is authoritative across both capture and sync: nested capture automation is always suppressed (`auto_fetch/auto_merge/auto_push = Some(false)`), so `sync: false` performs zero fetch, integration, or push (leaving a readable pending capture and truthful `durability_state: "pending"` / unchanged `head`), while `sync: true` executes exactly one outer `sync_repo` pass.
 - **README support link:** `README.md` preserves the verified `Support Memoria` Stripe link (`https://buy.stripe.com/9B65kD9ws16ogDxb7483C00`) prominently alongside `Install Memoria`, regression-tested by `tests/ops_and_docs_142_144.rs`.
 
 ## Public README navigation
@@ -174,7 +174,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6`
+- Repository signal fingerprint: `1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (24 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (34 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
