@@ -74,6 +74,11 @@
       "id": "privacy",
       "summary": "Guard auto-generated source archives and restore installation availability distinctions. Local proof blocked by #54.",
       "input_digest": "sha256:67da82e9d487c96e7dc9b23f1f11245e9848a373568c418151e8e1245dcb1045"
+    },
+    {
+      "id": "evidence",
+      "summary": "Verified public tap 32d8cde and unified portal. Issue 175 has lifecycle evidence and issue 54 tracks the required proof failure. No validation bypass.",
+      "input_digest": "sha256:5a1f8382d7b32adf80a201afbf8914f0b9c33dc782d51765903a7e30b2dfe332"
     }
   ],
   "intents": {
@@ -113,6 +118,47 @@
         "actionlint and release tests",
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:8c0340d216b76c82dc8fea62c92779125e819a4e9e9a9d0ffcb2e40d5ce0c947",
+        "receipts": [
+          {
+            "evidence": [
+              {
+                "hash": "sha256:8c2994fe2301df4cf5876ce660102948a905b26d8cc02e7b874ec80df19f714a",
+                "ref_path": ".decapod/config.toml"
+              },
+              {
+                "hash": "sha256:5827b9e674869c365984aaa3e16f72303996b05898033a902830a41287de263f",
+                "ref_path": ".github/workflows/release.yml"
+              }
+            ],
+            "input_digest": "sha256:5f63df5bb8809666d929fc3e5d7dda9489103b0770e9cff08279219e90f38146",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:d994d72666c288cbc2b50e5afaa8de82eb9925193f19ab428837c5ff90c887ad",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:c3f80db58ead3084d5ac3a73ce28eb028054311cc061ece65ee89a23b10bc098"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "proof-adapter-54",
+            "touched_paths": [
+              ".decapod/config.toml"
+            ]
+          }
+        ],
+        "task_id": "code_01mad4exa49fychb"
+      },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
@@ -164,7 +210,7 @@
         "Current claimed task and isolated work branch",
         "Only authorized tags, no private data"
       ],
-      "artifact_hash": "sha256:10fefa49a80e5272074213e33392443d477a6742a50b938c4f0a05d6fa865bb0",
+      "artifact_hash": "sha256:4d2607b23f2493bd0cd232912801058a7a795a7386a300122e7bc03c08ef7711",
       "blockers": [
         "Memoria #54 unmeasured_executable blocks all accepted Cargo commands. Cache #175 lacks CACHIX_AUTH_TOKEN."
       ],
@@ -178,8 +224,28 @@
           "status": "unavailable"
         },
         {
+          "name": "clean-cache-hit",
+          "status": "failed"
+        },
+        {
+          "name": "memoria-core-dry-run",
+          "status": "passed"
+        },
+        {
           "name": "native-proof",
           "status": "failed"
+        },
+        {
+          "name": "nix-source-aarch64-linux",
+          "status": "passed"
+        },
+        {
+          "name": "portal-tests",
+          "status": "passed"
+        },
+        {
+          "name": "public-tap-install",
+          "status": "passed"
         },
         {
           "name": "release-tests",
@@ -221,10 +287,17 @@
             "intent_id": "intent:change_01MAD4G4ENVRQ8279S2PKVEB94",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAD4G4JPSETPK1R42B1S2TRS",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAD4G4ENVRQ8279S2PKVEB94",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAD4G4JPSETPK1R42B1S2TRS": {
@@ -284,6 +357,25 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "deno test --no-remote --no-npm --allow-read=. tests/docs_portal_test.ts",
+                "custody_event_id": "event:7",
+                "observations": [],
+                "proof_refs": [
+                  "portal-tests",
+                  "public-tap-install",
+                  "memoria-core-dry-run",
+                  "nix-source-aarch64-linux",
+                  "clean-cache-hit"
+                ],
+                "scope": [
+                  "Memoria release channels and documentation",
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -292,6 +384,8 @@
       "declared_commands": [
         "actionlint .github/workflows/release.yml",
         "decapod validate --format json",
+        "deno test --no-remote --no-npm --allow-read=. tests/docs_portal_test.ts",
+        "gh issue comment 175",
         "gh issue view 175",
         "python3.14 -B -m unittest discover -s packaging"
       ],
