@@ -117,6 +117,11 @@
       "id": "chk_release_assets_reconciled",
       "summary": "Merged origin/main (#150), kept release.yml staging dir cleanup + explicit asset globs, marked Homebrew tap Planned in docs/installation.md, refreshed specs",
       "input_digest": "sha256:b0122954c9d4c0cdb8c3467c7f15ebb166879c7a6deef0d5f4996e23dd0eeafa"
+    },
+    {
+      "id": "chk_ops_spec_fix",
+      "summary": "Restored material OPERATIONS.md update for release.yml asset globs after merging #150",
+      "input_digest": "sha256:c1941b61a5b4e999c01d2abe108e217f7fcb1139cfc1b55c329cfdaf37ae4f23"
     }
   ],
   "intents": {
@@ -176,10 +181,10 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Merged PR 150, kept release.yml asset glob fix, and updated Homebrew status in docs/installation.md",
+          "reason": "Documented dist/stage cleanup and explicit archive/checksum asset globs in release.yml",
           "reviewed_code_fingerprint": "061b4eeff674f421afe2eba714a3530d8cca29bf12681178217e0e004e07cd56",
           "reviewed_diff_fingerprint": "8e7d9f0df9fee15f9e32c4fc5feebdf8a8a96db29f8fbf1d214aa4f644fcc813",
-          "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
+          "spec_material_hash": "b3081c40e8d132ffa9371a92329d83515e59381f0f080d08c58cbd77d0d4650c"
         },
         {
           "disposition": "unchanged_with_reason",
@@ -198,7 +203,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797834883Z"
+      "updated_at": "1797835044Z"
     },
     "trajectory": {
       "active_boundaries": [
