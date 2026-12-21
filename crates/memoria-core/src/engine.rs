@@ -14,6 +14,10 @@
 use crate::{
     archive::{archive_at, build_index},
     bitemporal::{bitemporal_recall, BitemporalRecallRequest},
+    cited_retrieval::{
+        recall_cited_passages, retain_cited_content, CitedRecallRequest, CitedTransport,
+        RetainCitedRequest,
+    },
     codec::sha256_hex,
     conversation_recall::{conversation_recall, ConversationRecallRequest},
     edges::edge_inventory,
@@ -23,8 +27,17 @@ use crate::{
         capture_conversation_notes, client_capabilities, load_all_provenance, provenance_from_aux,
         ConversationCaptureRequest, ConversationProvenance,
     },
+    reading_list::{
+        save_reading_item, search_reading_list, update_reading_state, ReadingSaveRequest,
+        ReadingSearchRequest, ReadingStateUpdate,
+    },
     retrieval::{rank_search, RankRequest},
     review::{review_dependencies, ReviewRequest},
+    share_intake::{
+        drain_share_queue, enqueue_share, get_destination_preference, list_share_queue,
+        set_destination_preference, DestinationPreference, ShareDestination, ShareDrainRequest,
+        ShareEnqueueRequest,
+    },
     store::{
         capture_local, capture_local_conditional, git, lookup, recover, revision, search, snapshot,
         status, verify, with_repo_root, Capture, Edge, QueryOptions, Selector,
@@ -325,6 +338,56 @@ impl MemoriaEngine {
 
     pub fn client_capabilities(&self) -> Value {
         client_capabilities()
+    }
+
+    pub fn enqueue_share(&self, req: &ShareEnqueueRequest) -> Result<Value, CoreError> {
+        self.run(|| enqueue_share(req))
+    }
+
+    pub fn list_share_queue(&self) -> Result<Value, CoreError> {
+        self.run(list_share_queue)
+    }
+
+    pub fn drain_share_queue(&self, req: &ShareDrainRequest) -> Result<Value, CoreError> {
+        self.run(|| drain_share_queue(req))
+    }
+
+    pub fn get_share_destination_preference(
+        &self,
+    ) -> Result<Option<DestinationPreference>, CoreError> {
+        self.run(get_destination_preference)
+    }
+
+    pub fn set_share_destination_preference(
+        &self,
+        destination: ShareDestination,
+        updated_at_unix: i64,
+    ) -> Result<DestinationPreference, CoreError> {
+        self.run(|| set_destination_preference(destination, updated_at_unix))
+    }
+
+    pub fn save_reading_item(&self, req: &ReadingSaveRequest) -> Result<Value, CoreError> {
+        self.run(|| save_reading_item(req))
+    }
+
+    pub fn update_reading_state(&self, req: &ReadingStateUpdate) -> Result<Value, CoreError> {
+        self.run(|| update_reading_state(req))
+    }
+
+    pub fn search_reading_list(&self, req: &ReadingSearchRequest) -> Result<Value, CoreError> {
+        self.run(|| search_reading_list(req))
+    }
+
+    pub fn retain_cited_content(
+        &self,
+        req: &RetainCitedRequest,
+        transport: &dyn CitedTransport,
+    ) -> Result<Value, CoreError> {
+        self.run(|| retain_cited_content(req, transport))
+    }
+
+    pub fn recall_cited_passages(&self, req: &CitedRecallRequest) -> Result<Value, CoreError> {
+        self.run(|| recall_cited_passages(req))
     }
 
     pub fn lineage(&self, req: &LineageRequest) -> Result<Value, CoreError> {

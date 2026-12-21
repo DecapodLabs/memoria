@@ -70,6 +70,11 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - **Honest locator status (no fabricated links)**: Permitted-but-unavailable sources (`SourceAccessState::Unavailable`) are explicitly labeled `locator_status: "permitted_unavailable"` with `source_url: null` and `fabricated_links: false`, distinct from revoked sources (omitted entirely).
 - **Untrusted imported instructions**: All captured payloads and offline turn excerpts are scanned via `inspect_untrusted_text`, wrapped with `untrusted_data: true`, `executable: false`, and `quarantined: <bool>`, and never executed. Verified by `tests/provenance_and_recall.rs` and `tests/cross_client_qualification.rs`.
 
+### Share Intake, Reading List & Bounded Cited-Content Security Boundary (#120, #121, #122)
+- **Pre-persistence #84 redaction & sanitized diagnostics (#120)**: `crates/memoria-core/src/share_intake.rs::redact_sensitive_text` and `sanitize_source_url` scrub embedded URL credentials, sensitive query parameters, bearer/JWT/GitHub/AWS tokens, PEM private keys, and `password=`/`api_key=`/`token=` assignments BEFORE writing to the local durable queue or Git. `SanitizedShareDiagnostic` strictly omits credentials, private URLs, notes, and document bodies. Destinations default to private storage (`is_private: true`) and never silently switch when authorization is lost.
+- **No implicit crawling, zero ambient credentials & redirect SSRF blocking (#122)**: `crates/memoria-core/src/cited_retrieval.rs::retain_cited_content` requires `explicit_retention_requested: true`, rejects `allow_ambient_credentials: true`, bounds bytes/time/redirects/depth, and runs `validate_retrieval_url` on every initial URL and redirect hop (blocking non-HTTP(S) schemes, embedded credentials, localhost, RFC1918, loopback, and cloud-metadata IPs). Source instructions are treated as inert (`untrusted_data: true`, `quarantined` flag).
+- **#110 withdrawal & privacy suppression (#121, #122)**: `search_reading_list` and `recall_cited_passages` suppress withdrawn passages, passages whose parent bookmark is withdrawn, `[REDACTED]` records, expired `retention_until`, and over-sensitivity/unauthorized private-repo entries before ranking. Verified by `tests/share_reading_cited.rs`.
+
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -141,14 +146,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (3): `crates/memoria-core/src/retrieval.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (4): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `src/` (10 files), `tests/` (26 files)
+- Repository signal fingerprint: `9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (20 files), `docs/` (1 files), `platforms/` (3 files), `src/` (10 files), `tests/` (27 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

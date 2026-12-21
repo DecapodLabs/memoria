@@ -45,6 +45,9 @@ flowchart LR
 | Conversation & turn provenance (#112) | Link derived notes to source conversation ID, client ref, turn/span range, edit revision, branch, and available time via auxiliary metadata (preserving 256-byte core datagrams), with replay dedup, optional transcripts, credential-free URLs, and untrusted-data quarantine | `tests/provenance_and_recall.rs` |
 | Symptom-to-conversation recall (#113) | Recall originating diagnostic conversations from natural-language symptoms without title/client/date/repo clues, grouping by thread, preferring diagnosis over discarded theories, distinguishing discussion vs current fix, abstaining on insufficient evidence, and filtering revoked sources before ranking | `tests/provenance_and_recall.rs` |
 | Cross-client & 50K qualification (#114) | Qualify bidirectional cross-client capture->close->query (clean clone, reindex, archive rollover, disconnected local run), baseline vs candidate metrics, and 50K-record cold/warm latency | `tests/cross_client_qualification.rs` |
+| Native share sheet intake (#120) | Portable capture envelope (`memoria.share.envelope.v1`), durable atomic local queue (`pending`/`saved`/`retryable_failure`), #84 pre-persistence redaction, 256-byte datagram preservation, and native macOS Quick Action / Share Extension glue kept strictly outside `memoria-core` | `tests/share_reading_cited.rs`, `platforms/README.md` |
+| Portable reading list (#121) | Unify share-sheet and conversational link saves searchable offline by why links mattered (zero ML model), preserving `unread`/`read`/`archived`/`reopen` without mutating read state on retrieval, canonicalizing tracking params while keeping forks/branches/revisions/scopes distinct | `tests/share_reading_cited.rs` |
+| Bounded cited-content retrieval (#122) | Explicit-retention-only bounded HTML/PDF/README retrieval with zero ambient credential forwarding, inert source instructions, passage binding (canonical source, revision/digest, retrieval time, page/section), AuthorStatement vs DerivedSummary separation, recoverable partial intake, and #110 withdrawal suppression | `tests/share_reading_cited.rs` |
 | Data contracts | Document canonical inputs/outputs | [INTERFACES.md](./INTERFACES.md) and schema checks |
 | Delivery quality | Block promotion on broken proof surfaces | [VALIDATION.md](./VALIDATION.md) blocking gates |
 
@@ -137,15 +140,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 60 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (17), `docs/` (1), `src/` (10), `tests/` (26)
-- Core modules: 10 | Workflows: 3 | Integration targets: 26
+- Tracked significant codebase files: 67 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (20), `docs/` (1), `platforms/` (3), `src/` (10), `tests/` (27)
+- Core modules: 10 | Workflows: 3 | Integration targets: 27
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `src/` (10 files), `tests/` (26 files)
+- Repository signal fingerprint: `9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (20 files), `docs/` (1 files), `platforms/` (3 files), `src/` (10 files), `tests/` (27 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

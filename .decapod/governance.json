@@ -68,6 +68,31 @@
       "proof_refs": [
         "cargo test --release --locked --test cross_client_qualification -- --nocapture"
       ]
+    },
+    "claim-120-share-intake": {
+      "statement": "Portable share capture envelope, #84 pre-persistence redaction, durable atomic queue, 256-byte datagram preservation, and native macOS Swift helper outside memoria-core work offline and across retries",
+      "falsifier": "Any failure in tests/share_reading_cited.rs::share_120_* or macOS swiftc end-to-end check",
+      "status": "supported",
+      "proof_refs": [
+        "platforms/macos/ShareToMemoria/memoria-share-macos.swift",
+        "tests/share_reading_cited.rs"
+      ]
+    },
+    "claim-121-reading-list": {
+      "statement": "Portable reading list unifies share-sheet and conversational saves, recalls by why links mattered without mutating read state, collapses tracking params while keeping forks/branches/revisions/scopes distinct",
+      "falsifier": "Any failure in tests/share_reading_cited.rs::reading_121_*",
+      "status": "supported",
+      "proof_refs": [
+        "tests/share_reading_cited.rs"
+      ]
+    },
+    "claim-122-cited-retrieval": {
+      "statement": "Bounded cited-content retrieval requires explicit retention, bounds bytes/time/redirects/depth with zero ambient credentials, extracts HTML/PDF/README with AuthorStatement vs DerivedSummary separation, preserves bookmarks on partial/failed intake, and suppresses withdrawn passages under #110",
+      "falsifier": "Any failure in tests/share_reading_cited.rs::cited_122_*",
+      "status": "supported",
+      "proof_refs": [
+        "tests/share_reading_cited.rs"
+      ]
     }
   },
   "checkpoints": [
@@ -75,6 +100,15 @@
       "id": "cp-112-114",
       "summary": "Implemented #112 conversation/turn provenance capture, #113 symptom-to-conversation recall, and #114 50K-record cross-client qualification in memoria-core and memoria CLI; all workspace tests and release 50K qualification passed",
       "input_digest": "sha256:9f319f71303dd275968b0ad8ff4a72cc4589ccaef2f2f29caf9d9e40c5928f02"
+    },
+    {
+      "id": "cp-120-122",
+      "summary": "Implement #120 native share sheet intake, #121 portable reading list, and #122 bounded cited-content retrieval with 84/84 workspace tests passing and macOS Swift helper verified",
+      "input_digest": "sha256:ee2783034ef37367650d624afe64750307cb2e4e77b4093dcc5837a962a5a9b2",
+      "proof_refs": [
+        "platforms/README.md",
+        "tests/share_reading_cited.rs"
+      ]
     }
   ],
   "intents": {
@@ -108,7 +142,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
+      "intent": "Implement #120 native share sheet intake, #121 portable reading list, and #122 bounded cited-content retrieval on top of #112-#114",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -118,51 +152,51 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #112 provenance.rs and #113 conversation_recall.rs in memoria-core while preserving 256-byte wire datagrams",
-          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
-          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
-          "spec_material_hash": "b900913c741ffcab1cd40876ddd0b44198fa650563e5bd6db7425f2f50924192"
+          "reason": "Documented share_intake.rs, reading_list.rs, cited_retrieval.rs, and platforms/macos boundary outside memoria-core",
+          "reviewed_code_fingerprint": "9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3",
+          "reviewed_diff_fingerprint": "42ec3dde2903951f0d19797f4d244ed2b9a9a908a58ac08635622c9e6f629035",
+          "spec_material_hash": "5dcc8c51e9f0944bcbb48fa58cf58ffb3b7ed483bd4e40bb3287f89af07f2f40"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented capture-provenance, conversation-recall, client-capabilities CLI and MemoriaEngine APIs",
-          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
-          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
-          "spec_material_hash": "a497427e8e544132f4aa36ebfadd5189202ec0abdbf81e71227e057bbe46bf81"
+          "reason": "Added CLI and MemoriaEngine contracts for share-enqueue/queue/drain, reading-save/state/search, and cited-recall",
+          "reviewed_code_fingerprint": "9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3",
+          "reviewed_diff_fingerprint": "42ec3dde2903951f0d19797f4d244ed2b9a9a908a58ac08635622c9e6f629035",
+          "spec_material_hash": "5f8b89b4f53a917f3b74c5b7fcd8d5e9b9ceb7b7ffb926798691e72e53cde983"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment, daemon, or operational runbook changes; #112-#114 operate strictly offline inside memoria-core and the local memoria CLI",
-          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
-          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
+          "reason": "Deployment and upgrade runbooks unchanged by additive share/reading/cited modules",
+          "reviewed_code_fingerprint": "9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3",
+          "reviewed_diff_fingerprint": "42ec3dde2903951f0d19797f4d244ed2b9a9a908a58ac08635622c9e6f629035",
           "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented URL credential stripping/rejection, pre-ranking revocation filter, honest unavailable locators, and untrusted-data quarantine",
-          "reviewed_code_fingerprint": "25fe141e05616b1577c8d08a3ca4490ac5e0545d3bded72f38cadefd7645a7c8",
-          "reviewed_diff_fingerprint": "0236d3ad99c1a028aece3959ae156532a08cf3b3517273d2c480e2044569e72c",
-          "spec_material_hash": "403c28631b9bd5548c22b90b09c858b225b3ea36c781d9b53ecd21da9248a3e8"
+          "reason": "Documented #84 pre-persistence redaction, sanitized diagnostics, explicit-retention gate, redirect SSRF blocking, and #110 withdrawal suppression",
+          "reviewed_code_fingerprint": "9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3",
+          "reviewed_diff_fingerprint": "42ec3dde2903951f0d19797f4d244ed2b9a9a908a58ac08635622c9e6f629035",
+          "spec_material_hash": "18d481237dbc7a8242e30c73de904812602ebbe4e4f322cce89b1ecf587dfdc4"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #112 provenance capture, #113 symptom-to-conversation recall, and #114 50K cross-client qualification",
+      "title": "Implement #120 native share sheet intake, #121 portable reading list, and #122 bounded cited-content retrieval",
       "todo_ids": [
-        "feat_01mab43p1hcjpwg1"
+        "feat_01mab66nk5hmccq6"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797818239Z"
+      "updated_at": "1797820553Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:6ebe96d29e6195b5c74d825ee24f4f69881c2a535d07e8cc986781f89df65cc0",
+      "artifact_hash": "sha256:ddde625ccda21df6fd6f75e33210cca79273be6d155cee4c0a33fe8777c4245c",
       "checks": [
         {
           "name": "cargo-test-release-cross-client-50k",
@@ -170,6 +204,14 @@
         },
         {
           "name": "cargo-test-workspace-locked",
+          "status": "passed"
+        },
+        {
+          "name": "cargo-test-workspace-locked-120-122",
+          "status": "passed"
+        },
+        {
+          "name": "macos-swift-share-helper-e2e",
           "status": "passed"
         }
       ],
@@ -194,10 +236,17 @@
             "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAB45V75P4HK4FBD1V6YCTDV",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAB45V75P4HK4FBD1V6YCTDV": {
@@ -234,6 +283,38 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/share_intake.rs",
+                  "crates/memoria-core/src/reading_list.rs",
+                  "crates/memoria-core/src/cited_retrieval.rs",
+                  "tests/share_reading_cited.rs",
+                  "platforms/macos/ShareToMemoria/memoria-share-macos.swift",
+                  "crates/memoria-core/src/share_intake.rs",
+                  "crates/memoria-core/src/reading_list.rs",
+                  "crates/memoria-core/src/cited_retrieval.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "src/lib.rs",
+                  "src/main.rs",
+                  "tests/share_reading_cited.rs",
+                  "platforms/macos/ShareToMemoria/memoria-share-macos.swift",
+                  "platforms/macos/ShareToMemoria/ShareExtension/ShareViewController.swift",
+                  "platforms/macos/ShareToMemoria/ShareExtension/Info.plist",
+                  "platforms/README.md"
+                ],
+                "proof_refs": [
+                  "cargo-test-workspace-locked-120-122",
+                  "macos-swift-share-helper-e2e"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -243,24 +324,37 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
+        "crates/memoria-core/src/cited_retrieval.rs",
         "crates/memoria-core/src/engine.rs",
         "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/reading_list.rs",
         "crates/memoria-core/src/retrieval.rs",
         "crates/memoria-core/src/scale_store.rs",
+        "crates/memoria-core/src/share_intake.rs",
         "crates/memoria-core/src/store.rs",
-        "src/main.rs"
+        "platforms/macos/ShareToMemoria/memoria-share-macos.swift",
+        "src/main.rs",
+        "tests/share_reading_cited.rs"
       ],
       "intent_id": "intent:change_01MAB45V060WVVKQM5JSJZTH3C",
       "modified_files": [
+        "crates/memoria-core/src/cited_retrieval.rs",
         "crates/memoria-core/src/conversation_recall.rs",
         "crates/memoria-core/src/engine.rs",
         "crates/memoria-core/src/lib.rs",
         "crates/memoria-core/src/provenance.rs",
+        "crates/memoria-core/src/reading_list.rs",
+        "crates/memoria-core/src/share_intake.rs",
         "crates/memoria-core/src/store.rs",
+        "platforms/README.md",
+        "platforms/macos/ShareToMemoria/ShareExtension/Info.plist",
+        "platforms/macos/ShareToMemoria/ShareExtension/ShareViewController.swift",
+        "platforms/macos/ShareToMemoria/memoria-share-macos.swift",
         "src/lib.rs",
         "src/main.rs",
         "tests/cross_client_qualification.rs",
-        "tests/provenance_and_recall.rs"
+        "tests/provenance_and_recall.rs",
+        "tests/share_reading_cited.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"

@@ -5,6 +5,7 @@ pub const VERSION: u8 = 2;
 pub const PRESENCE_MASK: u16 = 0x3fff;
 pub mod archive;
 pub mod bitemporal;
+pub mod cited_retrieval;
 pub mod codec;
 pub mod conversation_recall;
 pub mod edges;
@@ -13,9 +14,11 @@ pub mod glacier_cli;
 pub mod lifecycle;
 pub mod lineage;
 pub mod provenance;
+pub mod reading_list;
 pub mod retrieval;
 pub mod review;
 pub mod scale_store;
+pub mod share_intake;
 pub mod store;
 
 #[derive(Debug, PartialEq, Eq)]
