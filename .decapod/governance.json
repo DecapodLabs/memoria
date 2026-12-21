@@ -77,6 +77,11 @@
       "id": "ckpt-memoria-960-digest",
       "summary": "Reconciled reviewed_sources_digest for new Cargo workspace manifest without touching any toolchain pins (#54 preserved)",
       "input_digest": "sha256:236af5ac7acf94853058457d5e3ce028af93bb6ec9df37fa57405293fe18d9d5"
+    },
+    {
+      "id": "spec-reviews-bound",
+      "summary": "Bound canonical spec reviews for #109 memoria-core and #110 bitemporal recall prior to release #2605",
+      "input_digest": "sha256:c578ebe7246ddfb94d2524ed7a8bff783066e84cf59a6a5ef5e51739e05df9ce"
     }
   ],
   "intents": {
@@ -116,6 +121,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated ARCHITECTURE.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
+          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
+          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
+          "spec_material_hash": "7c93ffc571e05705f5c52a5d3b9430be8cf622566b201c7fdf1defdda3fb2aa2"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated INTERFACES.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
+          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
+          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
+          "spec_material_hash": "de3a07a13479c1c92f20e04dd19248aae2fc5d0843cf707c921e30428e5a6c83"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Updated OPERATIONS.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
+          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
+          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
+          "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Updated SECURITY.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
+          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
+          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
+          "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Extract standalone memoria-core (#109), bitemporal recall (#110), and portability status (#54)",
@@ -124,7 +163,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797815623Z"
+      "updated_at": "1797819983Z"
     },
     "trajectory": {
       "active_boundaries": [
