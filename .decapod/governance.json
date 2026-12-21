@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b23912af0aa2f2b95a8132d58e248418f9beb93c",
+    "accepted_commit": "58c956ac78ea7d90d6f3d9aab154b2c9ce38f5a7",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,24 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
-    "base_commit": "b23912af0aa2f2b95a8132d58e248418f9beb93c",
+    "id": "change_01MACEMP7SADN5Z60R4E6A7ER3",
+    "base_commit": "58c956ac78ea7d90d6f3d9aab154b2c9ce38f5a7",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "chk_homebrew_v010_sync",
-      "summary": "Synced packaging/homebrew/memoria.rb, docs/installation.md, docs/limitations-and-troubleshooting.md, and Decapod 0.198.0 entrypoints/specs with verified Homebrew tap v0.1.0",
-      "input_digest": "sha256:c98b45b4e6b1b728bfb9b234d0f9b76e28bf431d30e1a14ca8550ae57e658c94"
-    },
-    {
-      "id": "chk_decapod_0198_alignment",
-      "summary": "Align AGENTS/CLAUDE/GEMINI/CODEX.md, .gitignore memoria whitelist rules, and living specs manifest to Decapod 0.198.0",
-      "input_digest": "sha256:261998f81d325c0b229278261e8635fef608f03afd5a9219ac42fc2f4c271f6e"
+      "id": "chk_issue_163_sync_false",
+      "summary": "Fixed #163: remember and revise now suppress nested capture automation so explicit sync=false performs zero fetch/merge/push and sync=true executes exactly one sync pass, with bare-remote regression test",
+      "input_digest": "sha256:9aa7650571f30bf05427c8b7e6845b473a365def5b1ee547fe2540bbea76af61"
     }
   ],
   "intents": {
-    "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB": {
+    "intent:change_01MACEMP7SADN5Z60R4E6A7ER3": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -67,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
+      "id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
-      "refined_intent": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
+      "raw_intent": "Honor explicit sync=false throughout remember and revise (#163)",
+      "refined_intent": "Honor explicit sync=false throughout remember and revise (#163)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -87,7 +82,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
+      "intent": "Honor explicit sync=false throughout remember and revise (#163)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -97,64 +92,64 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Homebrew formula and docs sync do not alter architecture",
-          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
-          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
+          "reason": "Graph and storage architecture unchanged",
+          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
+          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
           "spec_material_hash": "a3267d032506f4d7aecdb3ab534d4498b77dcae114b2ae936a75ae6176b3920c"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Homebrew formula and docs sync do not alter CLI interfaces",
-          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
-          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
-          "spec_material_hash": "227b074f38a7555c9e45a94af1bfd47462d9cce9d856495fabd027680e33b03f"
+          "reason": "Documented authoritative per-request sync semantics in remember and revise (#163)",
+          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
+          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
+          "spec_material_hash": "5462967176d6611ebbca95b53984b0e9b44a96abc0ae4fca8ef1e2695f95584e"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Synced packaging/homebrew/memoria.rb and installation docs with published DecapodLabs/homebrew-tap v0.1.0 formula",
-          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
-          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
+          "reason": "Fix restricts nested capture automation in ops without altering release/deployment operations",
+          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
+          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
           "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Homebrew formula pins exact SHA-256 digests from GitHub Releases v0.1.0",
-          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
-          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
+          "reason": "Public remote refusal and privacy boundaries preserved",
+          "reviewed_code_fingerprint": "1717199bb15cae2a180e1f5c9df856b502e0d4202646ed091679efd16de89c77",
+          "reviewed_diff_fingerprint": "93a17d9589e035beb8128639013499de3ceb493dafad79490692fa25f1d71794",
           "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
+      "title": "Honor explicit sync=false throughout remember and revise (#163)",
       "todo_ids": [
-        "docs_01macdwd2614w5gz"
+        "cicd_01macekytc1pbe0w"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797861168Z"
+      "updated_at": "1797862328Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:59e4b3836b3fecda387e8852f14e14ecc2def3e25c9aa91e74bb8d658d10115d",
+      "artifact_hash": "sha256:d49cd977f9f6bd5d19d33351a8dc0113bedd0069548e00cb4b9451cbd423afef",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
+            "intent_id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
+            "intent_id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
             "kind": "refined",
             "sequence": 3
           }
@@ -168,7 +163,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
+      "intent_id": "intent:change_01MACEMP7SADN5Z60R4E6A7ER3",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -176,10 +171,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MACDX1PQE6AJB2EXRH2P55XZ",
+      "run_id": "branch_01MACEMPBZS8CQNWNRBXJ1HMP1",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01macdwd2614w5gz",
+      "task_id": "cicd_01macekytc1pbe0w",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
