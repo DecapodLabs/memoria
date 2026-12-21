@@ -69,6 +69,11 @@
       "id": "cp_132_spec_reviews",
       "summary": "Record explicit living-spec reviews for #132",
       "input_digest": "sha256:677be2e5717316767658e3ad659db5aa2eefe40ac1fa4cfeb9191134e8e6355f"
+    },
+    {
+      "id": "cp_132_docs_and_merge",
+      "summary": "Merge origin/main (#140) and document #132 ordinary URL capture, rediscovery, CLI reference, and automatic interpretation limits",
+      "input_digest": "sha256:012d156f28df1dee00be25a9ef21e7b05e3ca30f5c1cb987a0206e8d6338923d"
     }
   ],
   "intents": {
@@ -112,33 +117,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented src/relevance.rs three-layer architecture, store-scoped warm cache, and negative-evidence exclusion",
-          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
-          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
-          "spec_material_hash": "6211ab774b9094884761f324eff0e97908fdbc34b4932ce5e710bed69f287426"
+          "reason": "Verified #132 architecture prose after merging origin/main (#140)",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
+          "spec_material_hash": "aac0b92ffc019121e16d0fffd090ed75f8b00980712e0a99dbd43dcc0b64d773"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Added #132 evolving relevance CLI/JSON contracts (save-link, why-then, why-now, link-comment, revise-interpretation, inspect-link) grounded in src/relevance.rs and src/main.rs",
-          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
-          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
-          "spec_material_hash": "82a0f4ecdafc484cf90cc8bec4069bbd5f294df68b3f5384b2cca9f3ee7cd1ca"
+          "reason": "Synced #132 CLI/JSON contracts with docs/cli-reference.md and merged #140 docs baseline",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
+          "spec_material_hash": "512476d5811487fac2e998cdb030ad19d2c52f1ffd84996484ffbd625c65e48f"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Evolving relevance (#132) is offline-first and daemonless with no new deployment, daemon, or operational runbook requirements",
-          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
-          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
+          "reason": "No new daemon or operational runbook requirements for #132",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
           "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #132 untrusted source confinement, anti-promotion invariant, negative-evidence exclusion, and warm-cache isolation",
-          "reviewed_code_fingerprint": "d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897",
-          "reviewed_diff_fingerprint": "8b808073476a1e256272acae77a093fe4ce236eb25d920543036526f31e202da",
+          "reason": "Verified #132 attribution, confinement, and cache-isolation invariants after merging origin/main (#140)",
+          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
+          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
           "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
         }
       ],
@@ -150,16 +155,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797825492Z"
+      "updated_at": "1797826623Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:5d6c576c0017f6ee4149d0057e510949a0517ea247fe0eb8c44394bc1ab2ee36",
+      "artifact_hash": "sha256:856e96b9f2d72b5d42c1d96608604633c4f300928b49b32fc28acd9b1ae22fbb",
       "checks": [
         {
           "name": "evolving_relevance_132",
+          "status": "passed"
+        },
+        {
+          "name": "xkcd_quickstart_131",
           "status": "passed"
         }
       ],
@@ -184,10 +193,17 @@
             "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MABBCE9QQG0J7M2P2PVMN32C",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MABBCE9QQG0J7M2P2PVMN32C": {
@@ -222,6 +238,24 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "docs/index.md",
+                  "docs/capturing-and-recalling.md",
+                  "docs/cli-reference.md"
+                ],
+                "proof_refs": [
+                  "evolving_relevance_132",
+                  "xkcd_quickstart_131"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -243,6 +277,9 @@
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/SECURITY.md",
+        "docs/capturing-and-recalling.md",
+        "docs/cli-reference.md",
+        "docs/index.md",
         "src/lib.rs",
         "src/main.rs",
         "src/relevance.rs",
