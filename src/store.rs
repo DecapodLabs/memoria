@@ -1245,7 +1245,12 @@ pub const MAX_PAGE: usize = 256;
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
-        "commands": ["discover", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "get REV ID", "capture", "query", "lookup REV LABEL HOPS",
+        "global_flags": ["--store <PATH>", "--repo <PATH>", "--version", "--help"],
+        "env_store_var": "MEMORIA_STORE",
+        "commands": ["version", "help", "init [PATH]", "setup [--provision-private [--name REPO] [--owner OWNER]]",
+            "remember", "recall [QUERY]", "revise", "provenance ID_OR_QUERY [REV]", "recover-store [REV]",
+            "verify-append BASE CANDIDATE",
+            "discover", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "get REV ID", "capture", "query", "lookup REV LABEL HOPS",
             "migrate-glacier BASE BRANCH", "scale-deps REV ID [HOPS] [MAX_RESULTS]", "scale-history ID REV1 [REV2...]",
             "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "check-ci-diff BASE CANDIDATE", "config", "config --redacted", "migrate-config",
             "retention-preview REV [UNIX_SECONDS]", "sync",
@@ -1257,6 +1262,8 @@ pub fn discover() -> Value {
             "blob-put PATH", "blob-verify SHA256",
             "rank", "resurface-context", "evidence REV QUERY UNIX_SECONDS [LIMIT]", "evidence-v2",
             "lineage", "edges", "review-dependencies", "scan-injection REV [NODE_ID]",
+            "save-link", "why-then LINK_ID", "why-now [LINK_ID REV UNIX_SECONDS]",
+            "link-comment", "revise-interpretation", "inspect-link LINK_ID",
             "mascot MODE [OUT_PATH]",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "config_precedence": crate::config::PRECEDENCE,

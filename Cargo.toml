@@ -1,9 +1,29 @@
 [package]
-name = "memoria"
+name = "memoria-ai"
 version = "0.1.0"
 edition = "2021"
-publish = false
+license = "MIT"
+description = "Git-native, agent-operated personal knowledge graph"
+repository = "https://github.com/DecapodLabs/memoria"
+homepage = "https://decapodlabs.ai/docs/memoria/"
+readme = "README.md"
+keywords = ["knowledge-graph", "git", "ai-agents", "memory", "cli"]
+categories = ["command-line-utilities", "database"]
+include = [
+    "/src/**",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/README.md",
+]
+
+[lib]
+name = "memoria"
+path = "src/lib.rs"
+
+[[bin]]
+name = "memoria"
+path = "src/main.rs"
 
 [dependencies]
-serde = {version="1", features=["derive"]}
-serde_json="1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

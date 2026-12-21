@@ -17,8 +17,36 @@ type Result<T> = std::result::Result<T, String>;
 
 pub const DEFAULT_STALE_AFTER_SECS: u64 = 90 * 86_400;
 pub const FRESH_WINDOW_SECS: u64 = 7 * 86_400;
+pub const DEFAULT_FUZZY_VOCAB_BUDGET: usize = 50_000;
+pub const DEFAULT_FUZZY_CANDIDATE_BUDGET: usize = 256;
 const MAX_SUPERSESSION_HOPS: usize = 16;
 const MAX_SUPERSESSION_VISITED: usize = 64;
+
+/// Explicit match-kind attribution (#133). Never infers functional equivalence from similar text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MatchKind {
+    TextualResemblance,
+    RecordedLink,
+    InferredAssociation,
+}
+
+/// Explicit search coverage metadata (#133) so bounded candidate selection never silently hides
+/// incomplete archive scans.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SearchCoverage {
+    Complete {
+        scanned: usize,
+        total: usize,
+    },
+    Bounded {
+        scanned: usize,
+        total: usize,
+        budget: usize,
+        reason: String,
+    },
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,6 +82,14 @@ pub struct RankRequest {
     pub labels: Vec<String>,
     #[serde(default)]
     pub include_graph_hops: u8,
+    #[serde(default)]
+    pub min_score: Option<f64>,
+    #[serde(default)]
+    pub fuzzy_vocab_budget: Option<usize>,
+    #[serde(default)]
+    pub fuzzy_candidate_budget: Option<usize>,
+    #[serde(default)]
+    pub denied_sources: Vec<String>,
 }
 
 fn default_limit() -> usize {
@@ -320,7 +356,8 @@ const SYNONYM_GROUPS: &[&[&str]] = &[
     &[
         "schedul", "cadenc", "weekly", "daily", "night", "cron", "meet", "standup",
     ],
-    &["databas", "storag", "sqlite", "index", "disk", "wal"],
+    &["databas", "storag", "sqlite", "index", "disk", "wal", "journal"],
+    &["checkpoint", "flush", "commit", "fsync", "persist"],
     &["upgrad", "updat", "refresh", "migrat", "patch"],
     &[
         "encrypt",
@@ -351,6 +388,272 @@ fn expand_synonyms(stem: &str) -> Vec<String> {
     out
 }
 
+/// Optimal string alignment (Damerau-Levenshtein) distance with early exit above `max_dist`.
+fn osa_distance_bounded(a: &[u8], b: &[u8], max_dist: usize) -> Option<usize> {
+    let n = a.len();
+    let m = b.len();
+    if n.abs_diff(m) > max_dist {
+        return None;
+    }
+    if n == 0 {
+        return Some(m);
+    }
+    if m == 0 {
+        return Some(n);
+    }
+    if n > 64 || m > 64 {
+        return None;
+    }
+    let mut prev2 = vec![0usize; m + 1];
+    let mut prev1: Vec<usize> = (0..=m).collect();
+    let mut curr = vec![0usize; m + 1];
+    for i in 1..=n {
+        curr[0] = i;
+        let mut row_min = curr[0];
+        for j in 1..=m {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (prev1[j] + 1)
+                .min(curr[j - 1] + 1)
+                .min(prev1[j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(prev2[j - 2] + 1);
+            }
+            curr[j] = best;
+            if best < row_min {
+                row_min = best;
+            }
+        }
+        if row_min > max_dist {
+            return None;
+        }
+        std::mem::swap(&mut prev2, &mut prev1);
+        std::mem::swap(&mut prev1, &mut curr);
+    }
+    let d = prev1[m];
+    (d <= max_dist).then_some(d)
+}
+
+fn is_ordered_subsequence_same_head(short: &[u8], long: &[u8]) -> bool {
+    if short.is_empty() || short.len() >= long.len() || short[0] != long[0] {
+        return false;
+    }
+    let mut si = 0usize;
+    for &b in long {
+        if b == short[si] {
+            si += 1;
+            if si == short.len() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn is_consonant_abbrev(bytes: &[u8]) -> bool {
+    bytes.len() >= 2
+        && bytes[1..]
+            .iter()
+            .all(|&b| !matches!(b, b'a' | b'e' | b'i' | b'o' | b'u'))
+}
+
+/// Deterministic offline fuzzy token similarity in [0.0, 1.0] for typos, abbreviations,
+/// prefixes, and glued/split identifiers (#133).
+pub(crate) fn fuzzy_token_similarity(query_tok: &str, cand_tok: &str) -> f64 {
+    let q = query_tok.as_bytes();
+    let c = cand_tok.as_bytes();
+    if q.is_empty() || c.is_empty() {
+        return 0.0;
+    }
+    if q == c {
+        return 1.0;
+    }
+    let min_len = q.len().min(c.len());
+    let max_len = q.len().max(c.len());
+
+    // 1. Exact prefix match:
+    //    - query token as abbreviated prefix of candidate (`vac` -> `vacuum`, len >= 3)
+    //    - long candidate stem as prefix of query token (`bitemporal` -> `bitemporalindex`, len >= 5)
+    if (q.len() >= 3 && c.starts_with(q) && !is_stopword(query_tok))
+        || (c.len() >= 5 && q.starts_with(c) && c.len() * 2 >= q.len())
+    {
+        return (0.62 + 0.30 * (min_len as f64 / max_len as f64)).min(0.95);
+    }
+
+    // 2. Long substring match (e.g. `bitemporal` inside `bitemporalindex`)
+    if min_len >= 5 && (cand_tok.contains(query_tok) || query_tok.contains(cand_tok)) {
+        return (0.60 + 0.30 * (min_len as f64 / max_len as f64)).min(0.92);
+    }
+
+    // 3. Consonant-heavy abbreviation subsequence match (`chkpt` -> `checkpoint`, `flsh` -> `flush`,
+    //    `frz` -> `freeze`, `pg` -> `postgres`). Disallows ordinary vowel-bearing words from
+    //    matching unrelated longer words.
+    if q.len() >= 3
+        && q.len() < c.len()
+        && c.len() <= q.len() * 2 + 2
+        && is_consonant_abbrev(q)
+        && is_ordered_subsequence_same_head(q, c)
+    {
+        return (0.58 + 0.25 * (q.len() as f64 / c.len() as f64)).min(0.85);
+    }
+    if c.len() >= 3
+        && c.len() < q.len()
+        && q.len() <= c.len() * 2 + 2
+        && is_consonant_abbrev(c)
+        && is_ordered_subsequence_same_head(c, q)
+    {
+        return (0.58 + 0.25 * (c.len() as f64 / q.len() as f64)).min(0.85);
+    }
+    if q.len() == 2
+        && c.len() >= 4
+        && c.len() <= 10
+        && is_consonant_abbrev(q)
+        && is_ordered_subsequence_same_head(q, c)
+    {
+        return 0.38;
+    }
+
+    // 4. Damerau-Levenshtein (typos & adjacent transpositions: `quorom`, `synchornize`, `bitemproal`)
+    if min_len >= 4 && max_len.saturating_sub(min_len) <= 2 {
+        let head_ok =
+            q[0] == c[0] || (q.len() >= 2 && c.len() >= 2 && q[0] == c[1] && q[1] == c[0]);
+        if head_ok {
+            let max_dist = if min_len <= 5 { 1 } else { 2 };
+            if let Some(dist) = osa_distance_bounded(q, c, max_dist) {
+                let sim = 1.0 - (dist as f64 / max_len as f64);
+                if sim >= 0.72 {
+                    return sim;
+                }
+            }
+        }
+    }
+
+    0.0
+}
+
+pub(crate) fn content_query_tokens(query: &str, use_semantic: bool) -> Vec<String> {
+    let raw = tokenize(query);
+    if !use_semantic {
+        return raw;
+    }
+    let filtered: Vec<String> = raw
+        .iter()
+        .filter(|t| !is_stopword(t))
+        .cloned()
+        .collect();
+    if filtered.is_empty() {
+        raw
+    } else {
+        filtered
+    }
+}
+
+pub(crate) fn classify_match_attribution(
+    matched_via_graph: bool,
+    graph_path: &[u32],
+    edge_kind: Option<&str>,
+    matched_terms: &[String],
+    semantic_score: f64,
+) -> (MatchKind, String) {
+    if matched_via_graph {
+        let path_str = graph_path
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join(" -> ");
+        let reason = match edge_kind {
+            Some(kind) => format!(
+                "Recorded graph link ({kind}) along path [{path_str}]; explicit recorded relation, not inferred equivalence"
+            ),
+            None => format!(
+                "Recorded graph link along path [{path_str}]; explicit recorded relation, not inferred equivalence"
+            ),
+        };
+        return (MatchKind::RecordedLink, reason);
+    }
+
+    let direct_terms: Vec<&str> = matched_terms
+        .iter()
+        .filter(|t| !t.starts_with('~') && !t.starts_with("fuzzy:"))
+        .map(String::as_str)
+        .collect();
+    let fuzzy_terms: Vec<&str> = matched_terms
+        .iter()
+        .filter(|t| t.starts_with("fuzzy:"))
+        .map(String::as_str)
+        .collect();
+    let syn_terms: Vec<&str> = matched_terms
+        .iter()
+        .filter(|t| t.starts_with('~'))
+        .map(String::as_str)
+        .collect();
+
+    if direct_terms.is_empty() && fuzzy_terms.is_empty() && !syn_terms.is_empty() {
+        let preview = syn_terms
+            .iter()
+            .take(4)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", ");
+        return (
+            MatchKind::InferredAssociation,
+            format!(
+                "Inferred concept association via offline synonym expansion ({preview}); not a recorded link or functional equivalence claim"
+            ),
+        );
+    }
+
+    if !direct_terms.is_empty() {
+        let preview = direct_terms
+            .iter()
+            .take(4)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", ");
+        return (
+            MatchKind::TextualResemblance,
+            format!(
+                "Textual resemblance on token(s) [{preview}]; surface similarity only, does not imply functional equivalence"
+            ),
+        );
+    }
+
+    if !fuzzy_terms.is_empty() {
+        let preview = fuzzy_terms
+            .iter()
+            .take(4)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", ");
+        return (
+            MatchKind::TextualResemblance,
+            format!(
+                "Textual resemblance via bounded fuzzy token match ({preview}, trigram={semantic_score:.2}); surface similarity only, does not imply functional equivalence"
+            ),
+        );
+    }
+
+    (
+        MatchKind::TextualResemblance,
+        format!(
+            "Textual resemblance via character-trigram similarity ({semantic_score:.2}); surface similarity only, does not imply functional equivalence"
+        ),
+    )
+}
+
+pub(crate) fn source_is_denied(source: Option<&str>, denied_sources: &[String]) -> bool {
+    if denied_sources.is_empty() {
+        return false;
+    }
+    let Some(src) = source else {
+        return false;
+    };
+    let low_src = src.to_ascii_lowercase();
+    denied_sources.iter().any(|d| {
+        let low_d = d.trim().to_ascii_lowercase();
+        !low_d.is_empty() && (low_src == low_d || low_src.starts_with(&low_d))
+    })
+}
+
 #[derive(Clone, Debug)]
 struct ScoredHit {
     id: u32,
@@ -368,11 +671,20 @@ fn node_matches_filters(
     time_from: Option<u64>,
     time_to: Option<u64>,
     filter_label_ids: &Set<u32>,
+    denied_sources: &[String],
 ) -> bool {
     let Some(node) = snap.records.get(&id) else {
         return false;
     };
     if node.payload == "[REDACTED]" {
+        return false;
+    }
+    if !denied_sources.is_empty()
+        && source_is_denied(
+            snap.graph.sources.get(&node.source).map(String::as_str),
+            denied_sources,
+        )
+    {
         return false;
     }
     if time_from.is_some() || time_to.is_some() {
@@ -421,7 +733,7 @@ fn resolve_filter_label_ids(snap: &Snapshot, labels: &[String]) -> Set<u32> {
 }
 
 fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredHit> {
-    score_corpus_filtered(snap, query, use_semantic, None, None, &[], 0)
+    score_corpus_filtered(snap, query, use_semantic, None, None, &[], 0, &[]).0
 }
 
 pub(crate) fn query_terms_and_synonyms(
@@ -466,6 +778,26 @@ pub(crate) fn query_terms_and_synonyms(
     )
 }
 
+pub(crate) fn edge_kind_for_path(graph: &crate::store::Graph, path: &[u32]) -> Option<String> {
+    if path.len() < 2 {
+        return None;
+    }
+    let src = path[path.len() - 2];
+    let dst = path[path.len() - 1];
+    if let Some(ctx) = graph.nodes.get(&src) {
+        if let Some(e) = ctx.edges.iter().find(|e| e.target == dst) {
+            return Some(e.kind.clone());
+        }
+    }
+    if let Some(ctx) = graph.nodes.get(&dst) {
+        if let Some(e) = ctx.edges.iter().find(|e| e.target == src) {
+            return Some(e.kind.clone());
+        }
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
 fn score_corpus_filtered(
     snap: &Snapshot,
     query: &str,
@@ -474,7 +806,8 @@ fn score_corpus_filtered(
     time_to: Option<u64>,
     filter_labels: &[String],
     include_graph_hops: u8,
-) -> Vec<ScoredHit> {
+    denied_sources: &[String],
+) -> (Vec<ScoredHit>, usize) {
     let (q_terms, q_syns, content_query_str) = query_terms_and_synonyms(query, use_semantic);
     let (q_trigrams, q_tri_norm) = if use_semantic {
         packed_trigrams(&content_query_str)
@@ -484,10 +817,10 @@ fn score_corpus_filtered(
 
     let filter_label_ids = resolve_filter_label_ids(snap, filter_labels);
     if !filter_labels.is_empty() && filter_label_ids.is_empty() {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
     if q_terms.is_empty() && q_trigrams.is_empty() {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
 
     // Build compact query-term lookup table (direct terms at 0..n_direct, synonyms at n_direct..total_q).
@@ -557,7 +890,14 @@ fn score_corpus_filtered(
     };
 
     for (&id, node) in &snap.records {
-        if !node_matches_filters(snap, id, time_from, time_to, &filter_label_ids) {
+        if !node_matches_filters(
+            snap,
+            id,
+            time_from,
+            time_to,
+            &filter_label_ids,
+            denied_sources,
+        ) {
             continue;
         }
         n_docs += 1;
@@ -609,7 +949,7 @@ fn score_corpus_filtered(
     }
 
     if n_docs == 0 {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
     let n_docs_f = n_docs as f64;
     let avgdl = (total_len as f64 / n_docs_f).max(1.0);
@@ -651,17 +991,107 @@ fn score_corpus_filtered(
         }
     }
 
-    for hit in &mut raw_hits {
-        let lex_norm = if max_bm25 > 0.0 {
-            hit.lexical_score / max_bm25
-        } else {
-            0.0
-        };
-        hit.score = if use_semantic {
-            (0.70 * lex_norm + 0.30 * hit.semantic_score).clamp(0.0, 1.0)
-        } else {
-            lex_norm
-        };
+    // Zero-token-overlap fuzzy token fallback (#133): recover typos, abbreviations, and renamed
+    // identifiers with consistent semantics across Snapshot::load and indexed archive queries.
+    if use_semantic && max_bm25 == 0.0 {
+        let raw_q = content_query_tokens(query, true);
+        if !raw_q.is_empty() {
+            let mut fuzzy_best: Map<u32, ScoredHit> =
+                raw_hits.into_iter().map(|h| (h.id, h)).collect();
+            for (&id, node) in &snap.records {
+                if !node_matches_filters(
+                    snap,
+                    id,
+                    time_from,
+                    time_to,
+                    &filter_label_ids,
+                    denied_sources,
+                ) {
+                    continue;
+                }
+                let mut parts: Vec<&str> = Vec::with_capacity(8);
+                parts.push(node.payload.as_str());
+                if let Some(src) = snap.graph.sources.get(&node.source) {
+                    parts.push(src.as_str());
+                }
+                if let Some(ctx) = snap.graph.nodes.get(&id) {
+                    for lid in &ctx.labels {
+                        if let Some(name) = snap.graph.labels.get(lid) {
+                            parts.push(name.as_str());
+                        }
+                    }
+                }
+                let mut doc_tokens: Vec<String> = Vec::new();
+                for p in &parts {
+                    doc_tokens.extend(tokenize(p));
+                }
+                let mut per_qt_best: Vec<(f64, String)> = Vec::new();
+                for qt in &raw_q {
+                    let mut best_sim = 0.0_f64;
+                    let mut best_tok = String::new();
+                    for dt in &doc_tokens {
+                        let sim = fuzzy_token_similarity(qt, dt);
+                        if sim > best_sim {
+                            best_sim = sim;
+                            best_tok = dt.clone();
+                        }
+                    }
+                    if best_sim > 0.0 {
+                        per_qt_best.push((best_sim, format!("fuzzy:{qt}~{best_tok}")));
+                    }
+                }
+                if per_qt_best.is_empty() {
+                    continue;
+                }
+                let best_single = per_qt_best
+                    .iter()
+                    .map(|(s, _)| *s)
+                    .fold(0.0_f64, f64::max);
+                if per_qt_best.len() == 1 && best_single < 0.55 {
+                    continue;
+                }
+                let coverage_ratio = per_qt_best.len() as f64 / raw_q.len() as f64;
+                if raw_q.len() >= 2 && coverage_ratio < 0.50 {
+                    continue;
+                }
+                let avg_sim =
+                    per_qt_best.iter().map(|(s, _)| *s).sum::<f64>() / per_qt_best.len() as f64;
+                let fuzzy_lex = (avg_sim * (0.55 + 0.45 * coverage_ratio)).clamp(0.0, 1.0);
+                let sem =
+                    packed_trigram_cosine(&q_trigrams, q_tri_norm, &parts, &mut tri_scratch);
+                let combined = (0.70 * fuzzy_lex + 0.30 * sem).clamp(0.0, 1.0);
+                let labels: Vec<String> = per_qt_best.into_iter().map(|(_, l)| l).collect();
+                let replace = fuzzy_best.get(&id).is_none_or(|old| combined > old.score);
+                if replace {
+                    fuzzy_best.insert(
+                        id,
+                        ScoredHit {
+                            id,
+                            score: combined,
+                            lexical_score: fuzzy_lex,
+                            semantic_score: sem,
+                            matched_terms: labels,
+                            graph_path: vec![id],
+                            matched_via_graph: false,
+                        },
+                    );
+                }
+            }
+            raw_hits = fuzzy_best.into_values().collect();
+        }
+    } else {
+        for hit in &mut raw_hits {
+            let lex_norm = if max_bm25 > 0.0 {
+                hit.lexical_score / max_bm25
+            } else {
+                0.0
+            };
+            hit.score = if use_semantic {
+                (0.70 * lex_norm + 0.30 * hit.semantic_score).clamp(0.0, 1.0)
+            } else {
+                lex_norm
+            };
+        }
     }
 
     // Bounded graph-evidence propagation (1..=2 hops, cycle-safe) for indirect / zero-overlap queries (#71).
@@ -698,6 +1128,7 @@ fn score_corpus_filtered(
                                 time_from,
                                 time_to,
                                 &filter_label_ids,
+                                denied_sources,
                             )
                         {
                             continue;
@@ -737,11 +1168,12 @@ fn score_corpus_filtered(
             .then_with(|| b.lexical_score.total_cmp(&a.lexical_score))
             .then_with(|| a.id.cmp(&b.id))
     });
-    raw_hits
+    (raw_hits, n_docs)
 }
 
-/// #20 + #71 Optional semantic retrieval with lexical BM25, lightweight stemming/synonyms,
-/// Elasticsearch-like temporal/label filtering, bounded graph-evidence propagation, and consent-gated BYOK.
+/// #20 + #71 + #133 Optional semantic retrieval with lexical BM25, lightweight stemming/synonyms,
+/// bounded fuzzy candidate selection, match-kind attribution, temporal/label filtering,
+/// bounded graph-evidence propagation, and consent-gated BYOK.
 pub fn rank_search(req: &RankRequest) -> Result<Value> {
     if req.mode == SemanticMode::RemoteByok && !req.remote_consent {
         return Err(
@@ -774,11 +1206,21 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
     };
     let cache_key = format!("{commit}:{provider}:{model_version}");
     let limit = req.limit.max(1);
+    let min_score = req.min_score.unwrap_or(0.0).clamp(0.0, 1.0);
+    let fuzzy_vocab_budget = req
+        .fuzzy_vocab_budget
+        .unwrap_or(DEFAULT_FUZZY_VOCAB_BUDGET)
+        .max(1);
+    let fuzzy_candidate_budget = req
+        .fuzzy_candidate_budget
+        .unwrap_or(DEFAULT_FUZZY_CANDIDATE_BUDGET)
+        .max(1);
 
-    // Fast path (#99): when a SHA-256-verified revision-bound `rank.bin` inverted index exists
-    // under `<git-common-dir>/memoria/index/<tree>/`, score BM25 directly over matching posting
-    // lists and read only top candidate blobs from Git (falling back transparently on any miss).
-    if let Ok(Some((total_candidates, items))) = crate::archive::try_indexed_rank(
+    // Fast path (#99 + #133): when a SHA-256-verified revision-bound `rank.bin` inverted index
+    // exists under `<git-common-dir>/memoria/index/<tree>/`, score BM25 directly over matching
+    // posting lists (with bounded fuzzy candidate selection on zero-token-overlap queries) and
+    // read only top candidate blobs from Git (falling back transparently on any miss).
+    if let Ok(Some(indexed)) = crate::archive::try_indexed_rank(
         &commit,
         &req.query,
         use_semantic,
@@ -787,7 +1229,12 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         &req.labels,
         req.include_graph_hops,
         limit,
+        min_score,
+        fuzzy_vocab_budget,
+        fuzzy_candidate_budget,
+        &req.denied_sources,
     ) {
+        let no_credible_match = indexed.items.is_empty();
         return Ok(json!({
             "version": VERSION,
             "revision": commit,
@@ -803,13 +1250,16 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
             "time_to": req.time_to,
             "labels": req.labels,
             "include_graph_hops": req.include_graph_hops,
-            "total_candidates": total_candidates,
-            "hits": items,
+            "total_candidates": indexed.total_candidates,
+            "candidates_fetched": indexed.candidates_fetched,
+            "coverage": indexed.coverage,
+            "no_credible_match": no_credible_match,
+            "hits": indexed.items,
         }));
     }
 
     let snap = Snapshot::load(&commit)?;
-    let hits = score_corpus_filtered(
+    let (hits, n_docs) = score_corpus_filtered(
         &snap,
         &req.query,
         use_semantic,
@@ -817,9 +1267,14 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         req.time_to,
         &req.labels,
         req.include_graph_hops,
+        &req.denied_sources,
     );
-    let total_candidates = hits.len();
-    let items: Vec<Value> = hits
+    let filtered_hits: Vec<ScoredHit> = hits
+        .into_iter()
+        .filter(|h| h.score >= min_score)
+        .collect();
+    let total_candidates = filtered_hits.len();
+    let items: Vec<Value> = filtered_hits
         .into_iter()
         .take(limit)
         .map(|h| {
@@ -830,11 +1285,27 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
                 .iter()
                 .filter_map(|lid| snap.graph.labels.get(lid).map(String::as_str))
                 .collect();
+            let edge_kind = if h.matched_via_graph {
+                edge_kind_for_path(&snap.graph, &h.graph_path)
+            } else {
+                None
+            };
+            let (match_kind, reason) = classify_match_attribution(
+                h.matched_via_graph,
+                &h.graph_path,
+                edge_kind.as_deref(),
+                &h.matched_terms,
+                h.semantic_score,
+            );
             json!({
                 "id": h.id,
+                "revision": commit,
                 "score": (h.score * 10000.0).round() / 10000.0,
                 "lexical_score": (h.lexical_score * 10000.0).round() / 10000.0,
                 "semantic_score": (h.semantic_score * 10000.0).round() / 10000.0,
+                "match_kind": match_kind,
+                "reason": reason,
+                "functional_equivalence_inferred": false,
                 "matched_terms": h.matched_terms,
                 "matched_via_graph": h.matched_via_graph,
                 "graph_path": h.graph_path,
@@ -846,6 +1317,12 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         })
         .collect();
 
+    let no_credible_match = items.is_empty();
+    let coverage = SearchCoverage::Complete {
+        scanned: n_docs,
+        total: n_docs,
+    };
+
     Ok(json!({
         "version": VERSION,
         "revision": commit,
@@ -856,12 +1333,137 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         "cache_key": cache_key,
         "offline_fallback": offline_fallback,
         "vector_db_required": false,
+        "index_used": false,
         "time_from": req.time_from,
         "time_to": req.time_to,
         "labels": req.labels,
         "include_graph_hops": req.include_graph_hops,
         "total_candidates": total_candidates,
+        "candidates_fetched": n_docs,
+        "coverage": coverage,
+        "no_credible_match": no_credible_match,
         "hits": items,
+    }))
+}
+
+/// Store scope descriptor for multi-store denied-store-isolated research recovery (#133).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct ResearchStoreScope {
+    pub store_id: String,
+    pub revision: String,
+    pub permitted: bool,
+    #[serde(default)]
+    pub denied_sources: Vec<String>,
+}
+
+/// Request for #133 cited research recovery across one or more store scopes with strict
+/// denied-store isolation, explicit match-kind attribution, and bounded coverage reporting.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ResearchRecoveryRequest {
+    pub stores: Vec<ResearchStoreScope>,
+    pub query: String,
+    #[serde(default = "default_limit")]
+    pub limit: usize,
+    #[serde(default = "default_research_min_score")]
+    pub min_score: f64,
+    #[serde(default)]
+    pub include_graph_hops: u8,
+    #[serde(default)]
+    pub fuzzy_vocab_budget: Option<usize>,
+    #[serde(default)]
+    pub fuzzy_candidate_budget: Option<usize>,
+}
+
+fn default_research_min_score() -> f64 {
+    0.15
+}
+
+/// #133 Recover related research from incomplete notes, logs, and code fragments with cited
+/// matches, strict denied-store isolation (denied stores are never read and never influence
+/// DF/IDF, scores, ranking, or explanations), explicit match-kind attribution
+/// (`textual_resemblance`, `recorded_link`, `inferred_association`), and explicit
+/// `no_credible_match` handling.
+pub fn recover_related_research(req: &ResearchRecoveryRequest) -> Result<Value> {
+    let mut excluded_denied_stores: Vec<String> = Vec::new();
+    let mut permitted_stores: Vec<&ResearchStoreScope> = Vec::new();
+    for s in &req.stores {
+        if s.permitted {
+            permitted_stores.push(s);
+        } else {
+            // Denied stores are strictly excluded before any Git, index, DF/IDF, or ranking read.
+            excluded_denied_stores.push(s.store_id.clone());
+        }
+    }
+
+    let limit = req.limit.max(1);
+    let mut all_matches: Vec<(f64, String, u32, Value)> = Vec::new();
+    let mut store_coverages: Vec<Value> = Vec::new();
+
+    for store in permitted_stores {
+        let rank_req = RankRequest {
+            revision: store.revision.clone(),
+            query: req.query.clone(),
+            limit,
+            mode: SemanticMode::LocalHybrid,
+            remote_consent: false,
+            provider: None,
+            model_version: None,
+            time_from: None,
+            time_to: None,
+            labels: Vec::new(),
+            include_graph_hops: req.include_graph_hops,
+            min_score: Some(req.min_score),
+            fuzzy_vocab_budget: req.fuzzy_vocab_budget,
+            fuzzy_candidate_budget: req.fuzzy_candidate_budget,
+            denied_sources: store.denied_sources.clone(),
+        };
+        let res = rank_search(&rank_req)?;
+        let rev = res["revision"].as_str().unwrap_or(&store.revision).to_string();
+        store_coverages.push(json!({
+            "store_id": store.store_id,
+            "revision": rev,
+            "index_used": res["index_used"],
+            "candidates_fetched": res["candidates_fetched"],
+            "coverage": res["coverage"],
+        }));
+        if let Some(hits) = res["hits"].as_array() {
+            for h in hits {
+                let score = h["score"].as_f64().unwrap_or(0.0);
+                let note_id = h["id"].as_u64().unwrap_or(0) as u32;
+                let mut cited = h.clone();
+                if let Some(obj) = cited.as_object_mut() {
+                    obj.insert("store_id".into(), json!(store.store_id));
+                    obj.insert("note_id".into(), json!(note_id));
+                }
+                all_matches.push((score, store.store_id.clone(), note_id, cited));
+            }
+        }
+    }
+
+    all_matches.sort_by(|a, b| {
+        b.0.total_cmp(&a.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+    });
+    let matches: Vec<Value> = all_matches
+        .into_iter()
+        .take(limit)
+        .map(|(_, _, _, v)| v)
+        .collect();
+    let status = if matches.is_empty() {
+        "no_credible_match"
+    } else {
+        "matched"
+    };
+
+    Ok(json!({
+        "version": VERSION,
+        "query": req.query,
+        "status": status,
+        "no_credible_match": matches.is_empty(),
+        "excluded_denied_stores": excluded_denied_stores,
+        "store_coverages": store_coverages,
+        "matches": matches,
     }))
 }
 

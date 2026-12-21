@@ -10,6 +10,12 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
+## Single-Note Append Verification, Packaging Isolation & Privacy Guards (`#127`, `#128`, `#142`–`#144`)
+
+- **Public-repo write block:** `src/ops.rs::setup_store` and `src/ops.rs::remember` refuse writes and pushes when `origin` points to public `DecapodLabs/memoria`, and `setup` verifies `gh repo view --json isPrivate` before reporting a remote as private.
+- **Zero-PII single-note append verification (`src/sync.rs::verify_single_append`):** Decodes only the single newly added `note-data/<u32>` blob (`records_decoded: 1`), enforces 256-byte datagram and 1..=240-byte UTF-8 payload bounds, proves preexisting records unchanged, routes mixed/unsafe edits to `full_ci_required`, and emits zero note text or private metadata (`pii_free: true`).
+- **Release & crate artifact hygiene:** Anchored `Cargo.toml` `include` list excludes `.decapod/`, notes, local state, and credentials from crate packages. `.github/workflows/release.yml` runs only on version tags or explicit `workflow_dispatch` with `contents: write` and zero note-data triggers.
+
 ## Threat Model
 ```mermaid
 flowchart LR
@@ -101,6 +107,11 @@ Keep private evidence and datagrams out of the public template. Git retains earl
   that is not present in the governed context.
 - Sensitive artifacts, credentials, and untrusted attachments are not executed
   or imported as instructions. `src/retrieval.rs` (`scan_injection`, `inspect_untrusted_text`) flags instruction overrides, tool invocations, HTML/script tags, path traversal/unsafe URLs, and forged provenance headers, wrapping untrusted payloads in `untrusted_data=true, executable=false` envelopes while explicitly distinguishing enforced Rust boundaries (`#![forbid(unsafe_code)]`, zero shell execution, 256-byte datagram cap, SSRF URL validator) from cooperative agent boundaries.
+- **Evolving relevance attribution & isolation boundary (#132)**: `src/relevance.rs` enforces four structural security invariants verified in `tests/evolving_relevance_132.rs`:
+  1. *Untrusted source confinement*: Saved document text and URLs are validated (`validate_safe_url`), SHA-256-pinned (`SOURCE_INTEGRITY_VIOLATION` on tampering), scanned via `inspect_untrusted_text`, and stored with `untrusted_data=true, executable=false`; quarantined passages are excluded from driving relevance and can never forge user commentary.
+  2. *No agent-to-user attribution promotion*: `UserCommentary.author` is structurally restricted to `UserAuthor::User` and `AgentInterpretation.author` to `AgentAuthor::Agent`; repeated evaluations never write to `user_commentary`, `attempt_promote_interpretation_to_user` and agent-authored `user_correction_text` fail closed with `FORBIDDEN_ATTRIBUTION_PROMOTION`, and tampered JSON fails deserialization.
+  3. *Negative-evidence exclusion*: Redacted, restricted/over-ceiling sensitivity, superseded (`MaintenanceState::Superseded` or `supersedes` target), contradicted (unresolved `contradicts` endpoints), withdrawn (`Attention::Dismissed`, `withdraws`/`retracts` edges, or `withdrawn`/`retracted` labels), and injection-quarantined prior notes are excluded from `why-now` suggestions.
+  4. *Store-scoped warm-cache isolation*: `RelevanceCache` keys entries by `(canonical_git_common_dir, commit_oid, max_sensitivity)`, preventing cross-store evidence leakage and immediately invalidating stale evidence when a store's commit advances after contradiction or withdrawal.
 - Every privileged mutation has an actor, scope, and durable evidence trail.
 
 ## Security Change Review
@@ -134,14 +145,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (3): `src/retrieval.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (4): `src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (19 files), `tests/` (22 files)
+- Repository signal fingerprint: `ee59007f36560e192f5120bee1822906531d0ad3ecd43044147f66d5c1d2aa7b`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
