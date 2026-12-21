@@ -90,10 +90,15 @@
       "id": "ckpt-115-126-bound",
       "summary": "Bound trajectory run-115-126 to claimed task feat_01mab66kxkzaz486",
       "input_digest": "sha256:fa0304f0a68ae3b7fa342e0af6638129f189eb02fdfb948df5ee1ca904f08e6f"
+    },
+    {
+      "id": "ckpt-115-126-v2",
+      "summary": "Bound trajectory run-115-126-v2 with task_id feat_01mab66kxkzaz486",
+      "input_digest": "sha256:fba2bffc4a4207f32aa12a6f51d2b4e816903285bab30813e0a0dc212a3e7b2e"
     }
   ],
   "intents": {
-    "intent:run-115-126": {
+    "intent:run-115-126-v2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -103,7 +108,7 @@
         "crates/memoria-core/src/, src/, tests/, .decapod/managed/specs/"
       ],
       "created_sequence": 1,
-      "id": "intent:run-115-126",
+      "id": "intent:run-115-126-v2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
@@ -322,7 +327,7 @@
       "active_boundaries": [
         "Zero Decapod dependency in memoria-core; forbid unsafe_code; preserve 256-byte wire datagrams; do not edit .decapod/config.toml proof policy"
       ],
-      "artifact_hash": "sha256:7bf26b1a2fa13ae865949ccebd89a985cd07369b84ac509ad82b6f8e14c3c043",
+      "artifact_hash": "sha256:fce7adfbb604417162db582962ed36955ef012839dee63c41e30f7427c111712",
       "checks": [
         {
           "name": "cargo_test_workspace_locked",
@@ -337,20 +342,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-115-126",
+            "intent_id": "intent:run-115-126-v2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-115-126",
+            "intent_id": "intent:run-115-126-v2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run-115-126",
+            "detail": "trajectory:run-115-126-v2",
             "event_id": "event:4",
-            "intent_id": "intent:run-115-126",
+            "intent_id": "intent:run-115-126-v2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -359,10 +364,10 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run-115-126": {
+          "run-115-126-v2": {
             "evidence_only": true,
-            "id": "run-115-126",
-            "intent_id": "intent:run-115-126",
+            "id": "run-115-126-v2",
+            "intent_id": "intent:run-115-126-v2",
             "steps": [
               {
                 "action": "trajectory.record",
@@ -398,7 +403,7 @@
       "declared_commands": [],
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:run-115-126",
+      "intent_id": "intent:run-115-126-v2",
       "modified_files": [
         "crates/memoria-core/src/derived_views.rs",
         "crates/memoria-core/src/engine.rs",
@@ -416,9 +421,10 @@
       "repo_scope": [
         "crates/memoria-core/src/, src/, tests/, .decapod/managed/specs/"
       ],
-      "run_id": "run-115-126",
+      "run_id": "run-115-126-v2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
+      "task_id": "feat_01mab66kxkzaz486",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
