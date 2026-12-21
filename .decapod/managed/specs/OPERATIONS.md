@@ -3,6 +3,10 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Private publication and accepted recall (#127, #166)
+
+The note-data-only event filters in .github/workflows/memoria.yml and decapod-validate.yml skip routine note jobs. Both workflow changes must be adopted together. Check owner-required statuses before rollout. For private stores install packaging/hooks/pre-commit with a trusted memoria executable or integrate verify-staged into the existing hook. Keep software and mixed candidates on the governed validation path.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -171,8 +175,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `e6737c58c6f5b13e7edf5ad124f7645b0a74bce9d3a1088ed2654f07cef083f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (26 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -3,8 +3,10 @@ name: Memoria
 on:
   pull_request:
     branches: [main]
+    paths-ignore: ['note-data/**']
   push:
     branches: [main]
+    paths-ignore: ['note-data/**']
 
 permissions:
   contents: read

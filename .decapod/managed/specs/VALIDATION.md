@@ -3,6 +3,10 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Private publication and accepted recall (#127, #166)
+
+tests/sync.rs covers identical chunk prefixes, interrupted retries, main-only recall, changed index mode, rejected outgoing history and stale readers. tests/protected_pr.rs exercises denied pushes and a no-PR request using a disposable bare origin. These fixtures require successful governed execution before publication.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -157,7 +161,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `e6737c58c6f5b13e7edf5ad124f7645b0a74bce9d3a1088ed2654f07cef083f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (26 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

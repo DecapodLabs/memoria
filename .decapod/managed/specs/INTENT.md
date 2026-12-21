@@ -3,6 +3,10 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Private publication and accepted recall (#127, #166)
+
+Owners sharing a note need another reader to find the complete note on main. Memoria distinguishes local, pending and durable results. A branch, submitted PR or asserted source alone cannot establish either shared durability or verified authorship.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -147,7 +151,7 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 86 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (25), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (37)
+- Tracked significant codebase files: 87 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (26), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (37)
 - Core modules: 12 | Workflows: 4 | Integration targets: 37
 <!-- decapod:codebase-contract:end -->
 
@@ -155,7 +159,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `e6737c58c6f5b13e7edf5ad124f7645b0a74bce9d3a1088ed2654f07cef083f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (26 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

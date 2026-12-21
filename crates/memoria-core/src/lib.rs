@@ -23,6 +23,7 @@ pub mod retrieval;
 pub mod review;
 pub mod scale_store;
 pub mod share_intake;
+pub mod admission;
 pub mod store;
 pub mod unified_recall;
 

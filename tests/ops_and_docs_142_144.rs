@@ -163,11 +163,12 @@ fn end_to_end_remember_idempotent_retry_cross_clone_recall_revise_provenance_and
     let (ok, stdout, stderr) = run_memoria(
         &["--store", fresh_clone.to_str().unwrap(), "recall", "comic", "students", "database"],
         None,
-        &[],
+        &[("MEMORIA_AUTO_FETCH", "false")],
     );
     assert!(ok, "fresh recall failed: {stderr}");
     let recalled: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(recalled["status"], "ok");
+    assert_eq!(recalled["snapshot"], "cached_unverified");
     assert_eq!(recalled["offline"], true);
     let matches = recalled["matches"].as_array().unwrap();
     assert!(!matches.is_empty());

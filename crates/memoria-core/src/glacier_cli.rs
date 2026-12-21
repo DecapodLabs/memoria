@@ -968,6 +968,65 @@ pub fn migrate_v2_to_glacier(base_rev: &str, branch_slug: &str) -> Result<Value>
             "base": base
         }));
     }
+    let (files, count, edges_migrated) = migration_files(&base)?;
+    let full_archives = count / ARCHIVE_CAPACITY;
+    let full_branch = format!("refs/heads/memoria/{branch_slug}");
+    let commit = commit_glacier_replace_note_data(
+        &base,
+        &full_branch,
+        &files,
+        "Migrate note-data to memoria.scale.v1 Glacier layout",
+    )?;
+    Ok(json!({
+        "status": "migrated",
+        "storage_format": "memoria.scale.v1",
+        "base": base,
+        "commit": commit,
+        "branch": full_branch,
+        "records_migrated": count,
+        "sealed_archives": full_archives,
+        "active_records": count - full_archives * ARCHIVE_CAPACITY,
+        "edges_migrated": edges_migrated,
+        "reversible": true
+    }))
+}
+
+// A migration deletes legacy paths, so it cannot use the append verifier.
+// Rebuild from the accepted parent and compare every path, mode and blob.
+pub fn verify_migration(base: &str, candidate: &str) -> Result<()> {
+    if crate::admission::non_data_root_entries(base)?
+        != crate::admission::non_data_root_entries(candidate)?
+    {
+        return Err("mixed migration".into());
+    }
+    let (files, _, _) = migration_files(base)?;
+    let mut expected = BTreeMap::new();
+    for (path, data) in files {
+        expected.insert(
+            format!("note-data/{path}"),
+            oid(&["hash-object", "--stdin"], &data)?,
+        );
+    }
+    let raw = git(&["ls-tree", "-rz", candidate, "--", "note-data"], &[])?;
+    for entry in raw.split(|b| *b == 0).filter(|e| !e.is_empty()) {
+        let (header, path) = std::str::from_utf8(entry)
+            .map_err(|_| "invalid migration path")?
+            .split_once('\t')
+            .ok_or("invalid migration entry")?;
+        let hash = header
+            .strip_prefix("100644 blob ")
+            .ok_or("invalid migration mode")?;
+        if expected.remove(path).as_deref() != Some(hash) {
+            return Err("unexpected migration data".into());
+        }
+    }
+    if !expected.is_empty() {
+        return Err("incomplete migration".into());
+    }
+    Ok(())
+}
+
+fn migration_files(base: &str) -> Result<(Vec<(String, Vec<u8>)>, usize, usize)> {
     let snap = Snapshot::load(&base)?;
     let stage =
         std::env::temp_dir().join(format!("memoria-migrate-glacier-{}", std::process::id()));
@@ -1030,7 +1089,7 @@ pub fn migrate_v2_to_glacier(base_rev: &str, branch_slug: &str) -> Result<Value>
                 kind: e.kind.clone(),
                 version: 1,
                 active: true,
-                source_revision: base.clone(),
+                source_revision: base.to_owned(),
                 asserted_by: ctx.provenance.clone(),
                 evidence_ref: format!("note:{src}"),
             })?;
@@ -1069,30 +1128,7 @@ pub fn migrate_v2_to_glacier(base_rev: &str, branch_slug: &str) -> Result<Value>
     }
     let _ = std::fs::remove_dir_all(&stage);
 
-    let full_branch = format!("refs/heads/memoria/{branch_slug}");
-    let commit = commit_glacier_replace_note_data(
-        &base,
-        &full_branch,
-        &files,
-        "Migrate note-data to memoria.scale.v1 Glacier layout",
-    )?;
-    Ok(json!({
-        "status": "migrated",
-        "storage_format": "memoria.scale.v1",
-        "base": base,
-        "commit": commit,
-        "branch": full_branch,
-        "records_migrated": all_recs.len(),
-        "sealed_archives": full_archives,
-        "active_records": all_recs.len() - full_archives * ARCHIVE_CAPACITY,
-        "edges_migrated": edges_migrated,
-        "reversible": true
-    }))
-}
-
-fn committer_ident_line() -> Result<String> {
-    let raw = git(&["var", "GIT_COMMITTER_IDENT"], &[])?;
-    Ok(String::from_utf8_lossy(&raw).trim().to_owned())
+    Ok((files, all_recs.len(), edges_migrated))
 }
 
 fn glacier_repo_lock() -> Result<crate::archive::ArchiveLock> {
@@ -1112,60 +1148,25 @@ fn commit_glacier_files(
 ) -> Result<String> {
     let _lock = glacier_repo_lock()?;
 
-    // Idempotent retry contract: if `branch` already exists, verify parent == base and exact
-    // resulting tree matches; return the original commit on match, fail closed otherwise.
-    if let Ok(existing_commit) = oid(&["rev-parse", "--verify", branch], &[]) {
-        let existing_parent = oid(
-            &["rev-parse", "--verify", &format!("{existing_commit}^1")],
+    let tree = crate::store::prepare_tree(base, files, false)?;
+    crate::admission::verify_tree(base, &tree)?;
+    if let Ok(existing) = revision(branch) {
+        if oid(
+            &["rev-parse", "--verify", &format!("{existing}^{{tree}}")],
             &[],
-        )?;
-        let existing_tree = oid(
-            &["rev-parse", "--verify", &format!("{existing_commit}^{{tree}}")],
-            &[],
-        )?;
-        let updates: Vec<(String, TreeUpdate)> = files
-            .iter()
-            .map(|(rel, bytes)| (rel.clone(), TreeUpdate::Inline(bytes.clone())))
-            .collect();
-        let candidate_tree = build_merged_glacier_tree(base, &updates)?;
-        if existing_parent == base && existing_tree == candidate_tree {
-            return Ok(existing_commit);
+        )? != tree
+        {
+            return Err("pending branch contains a different capture".into());
         }
-        return Err(format!(
-            "branch '{branch}' already exists with different parent or content"
-        ));
+        crate::admission::verify_data_only(base, &existing)?;
+        git(&["check-ref-format", branch], &[])?;
+        let check = format!("verify HEAD {base}\nverify {branch} {existing}\n");
+        git(&["update-ref", "--stdin"], check.as_bytes())?;
+        return Ok(existing);
     }
-
-    let ident = committer_ident_line()?;
-    let mut stream = Vec::new();
-    let _ = write!(
-        stream,
-        "commit {branch}\nmark :1\ncommitter {ident}\ndata {}\n{msg}\nfrom {base}\n",
-        msg.len()
-    );
-    for (rel, bytes) in files {
-        let _ = write!(
-            stream,
-            "M 100644 inline note-data/{rel}\ndata {}\n",
-            bytes.len()
-        );
-        stream.extend_from_slice(bytes);
-        stream.push(b'\n');
-    }
-    stream.extend_from_slice(b"get-mark :1\ndone\n");
-    let out = git(
-        &[
-            "-c",
-            "pack.compression=1",
-            "-c",
-            "core.compression=1",
-            "fast-import",
-            "--quiet",
-            "--done",
-        ],
-        &stream,
-    )?;
-    Ok(String::from_utf8_lossy(&out).trim().to_owned())
+    let commit = crate::store::commit_prepared(base, &tree, msg)?;
+    crate::store::publish_pending(base, branch, &commit, None)?;
+    Ok(commit)
 }
 
 fn commit_glacier_replace_note_data(
@@ -1174,90 +1175,18 @@ fn commit_glacier_replace_note_data(
     files: &[(String, Vec<u8>)],
     msg: &str,
 ) -> Result<String> {
-    let ident = committer_ident_line()?;
-    let mut stream = Vec::new();
-    let _ = write!(
-        stream,
-        "commit {branch}\nmark :1\ncommitter {ident}\ndata {}\n{msg}\nfrom {base}\nD note-data\n",
-        msg.len()
-    );
-    for (rel, bytes) in files {
-        let _ = write!(
-            stream,
-            "M 100644 inline note-data/{rel}\ndata {}\n",
-            bytes.len()
-        );
-        stream.extend_from_slice(bytes);
-        stream.push(b'\n');
-    }
-    stream.extend_from_slice(b"get-mark :1\ndone\n");
-    let out = git(
-        &[
-            "-c",
-            "pack.compression=1",
-            "-c",
-            "core.compression=1",
-            "fast-import",
-            "--quiet",
-            "--done",
-        ],
-        &stream,
-    )?;
-    Ok(String::from_utf8_lossy(&out).trim().to_owned())
+    let tree = crate::store::prepare_tree(base, files, true)?;
+    verify_migration(base, &tree)?;
+    let commit = crate::store::commit_prepared(base, &tree, msg)?;
+    crate::store::publish_pending(base, branch, &commit, None)?;
+    Ok(commit)
 }
-
-/// Ensure unused PathBuf warning never triggers.
-#[allow(dead_code)]
-fn _unused_path(_: PathBuf) {}
 
 // ---------- Diverged 3-way Glacier Reconciliation (#92/#93) ----------
 
 enum TreeUpdate {
     Inline(Vec<u8>),
     ExistingOid(String),
-}
-
-fn git_with_index(index_path: &std::path::Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
-    use std::process::{Command, Stdio};
-    let mut child = Command::new("git")
-        .arg("--no-replace-objects")
-        .args(args)
-        .env("GIT_INDEX_FILE", index_path)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    let mut stdin = child.stdin.take().unwrap();
-    let (sent, out) = if input.len() <= 32 * 1024 {
-        let s = stdin.write_all(input);
-        drop(stdin);
-        let o = child.wait_with_output().map_err(|e| e.to_string());
-        (s, o)
-    } else {
-        std::thread::scope(|scope| {
-            let writer = scope.spawn(move || {
-                let res = stdin.write_all(input);
-                drop(stdin);
-                res
-            });
-            let out = child.wait_with_output().map_err(|e| e.to_string());
-            let sent = writer
-                .join()
-                .map_err(|_| std::io::Error::other("git stdin writer thread panicked"))
-                .and_then(|r| r);
-            (sent, out)
-        })
-    };
-    let out = out?;
-    if !out.status.success() || sent.is_err() {
-        return Err(format!(
-            "git {} failed: {}",
-            args[0],
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    Ok(out.stdout)
 }
 
 fn build_merged_glacier_tree(left_commit: &str, updates: &[(String, TreeUpdate)]) -> Result<String> {
@@ -1267,33 +1196,15 @@ fn build_merged_glacier_tree(left_commit: &str, updates: &[(String, TreeUpdate)]
             &[],
         );
     }
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let idx_path = std::env::temp_dir().join(format!(
-        "memoria-glacier-reconcile-idx-{}-{nanos}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_file(&idx_path);
-
-    let res = (|| -> Result<String> {
-        git_with_index(&idx_path, &["read-tree", left_commit], &[])?;
-        let mut index_info = Vec::with_capacity(updates.len() * 80);
-        for (rel, upd) in updates {
-            let blob_oid = match upd {
-                TreeUpdate::Inline(bytes) => oid(&["hash-object", "-w", "--stdin"], bytes)?,
-                TreeUpdate::ExistingOid(s) => s.clone(),
-            };
-            let _ = writeln!(index_info, "100644 blob {blob_oid}\tnote-data/{rel}");
-        }
-        git_with_index(&idx_path, &["update-index", "--index-info"], &index_info)?;
-        let tree_raw = git_with_index(&idx_path, &["write-tree"], &[])?;
-        Ok(String::from_utf8_lossy(&tree_raw).trim().to_owned())
-    })();
-
-    let _ = std::fs::remove_file(&idx_path);
-    res
+    let mut index_info = Vec::with_capacity(updates.len() * 80);
+    for (rel, upd) in updates {
+        let blob_oid = match upd {
+            TreeUpdate::Inline(bytes) => oid(&["hash-object", "-w", "--stdin"], bytes)?,
+            TreeUpdate::ExistingOid(s) => s.clone(),
+        };
+        let _ = write!(index_info, "100644 blob {blob_oid}\tnote-data/{rel}\0");
+    }
+    crate::store::indexed_tree(left_commit, &index_info, false)
 }
 
 fn diff_note_data_rel_oids(base: &str, commit: &str) -> Result<BTreeMap<String, String>> {

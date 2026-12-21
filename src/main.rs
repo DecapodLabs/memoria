@@ -192,6 +192,7 @@ fn run() -> Result<Value, String> {
         [op, target, rev] if op == "provenance" => provenance(target, Some(rev)),
         [op] if op == "recover-store" => recover_store(None),
         [op, rev] if op == "recover-store" => recover_store(Some(rev)),
+        [op] if op == "verify-staged" => memoria::sync::verify_staged(),
         [op, base, candidate] if op == "verify-append" => verify_single_append(base, candidate),
         [op] if op == "auto-update" => memoria::upgrade::auto_update(),
         [op] if op == "update-check" => memoria::upgrade::update_check(),

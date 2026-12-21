@@ -3,6 +3,10 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Private publication and accepted recall (#127, #166)
+
+The verify-staged command binds the index tree to HEAD. remember and revise accept no_pr to prohibit fallback publication. Ordinary connected recall and provenance pin main, while cached_unverified and explicit_unverified indicate offline snapshots with unknown currency. A remote_main result reports membership at one revision. The writer_verified flag remains false for source labels.
+
 ## Standalone CLI Contract & Agent-Run Operations (`src/ops.rs`, `src/main.rs`, `src/sync.rs`, `#127`–`#128`, `#142`–`#144`)
 
 - **Global options & discovery:** `--store <PATH>` / `--repo <PATH>` (and `MEMORIA_STORE` env var) select any store directory without `cd`. `--version` / `version` returns `{name: "memoria", crate_name: "memoria-ai", version, schema_version: 2, decapod_required_for_core: false}`; `--help` / `help` consistently returns `{name: "memoria", crate_name: "memoria-ai", ...}` with quickstart usage (regression-tested in `tests/ops_and_docs_142_144.rs`).
@@ -175,8 +179,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `e6737c58c6f5b13e7edf5ad124f7645b0a74bce9d3a1088ed2654f07cef083f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (26 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

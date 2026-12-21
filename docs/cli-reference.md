@@ -24,7 +24,7 @@ Every command below is verified directly against `src/main.rs` in `DecapodLabs/m
 | `memoria init [PATH] [--local-only]` | None | Initializes or validates a local-only Git Memoria store without clobbering existing files. Creates an initial commit if `HEAD` is absent. |
 | `memoria setup [--provision-private [--name REPO] [--owner OWNER]]` | None | Discovers store, verifies privacy (blocks public `DecapodLabs/memoria`), inspects capabilities (`git`, `gh`, `decapod`), and optionally provisions a private GitHub template repo when authorized. Aliases: `doctor`, `inspect-store`. |
 | `memoria remember` | JSON (`≤1 MiB`) | High-level idempotent capture. Automatically resolves `HEAD`, validates optional URLs offline, splits text >240 UTF-8 bytes into linked atomic records, deduplicates retries, optionally syncs, and returns exact `durability_state` (`local`, `pending`, or `durable`). |
-| `memoria recall <QUERY>` / `memoria recall` | Optional JSON (`≤1 MiB`) | Offline grounded recall combining hybrid ranking, label matching, and evidence resolution. Returns citations or abstains (`status: "abstained"`) when unsupported. |
+| `memoria recall <QUERY>` / `memoria recall` | Optional JSON (`≤1 MiB`) | Grounded recall at the configured remote’s main tip when auto-fetch is enabled. Returns citations or abstains (`status: "abstained"`) when unsupported. |
 | `memoria revise` | JSON (`≤1 MiB`) | Resolves a target note by `target_id` or `query` and records a superseding note (`supersedes` edge) preserving full lineage and history. |
 | `memoria provenance <ID_OR_QUERY> [REV]` | None | Returns recorded source, provenance, timestamp, labels, and edges with `inferred: false` and `recorded_reason_present`. |
 | `memoria recover-store [REV]` | None | Verifies canonical `note-data/` integrity in isolation and rebuilds disposable search indexes without mutating Git history. |
@@ -141,3 +141,43 @@ Memoria resolves configuration deterministically across **6 levels** (lowest to 
 4. Git config (`memoria.autoFetch`, `memoria.autoMerge`, `memoria.autoPush`, `memoria.remote`, `memoria.updateAllowedSigners`)
 5. Environment variables (`MEMORIA_AUTO_FETCH`, `MEMORIA_AUTO_MERGE`, `MEMORIA_AUTO_PUSH`, `MEMORIA_REMOTE`, `MEMORIA_DECAPOD_BIN`, `MEMORIA_GH_BIN`)
 6. Per-request JSON overrides (e.g. `capture` or `sync` stdin payload)
+
+
+### Reading a shared store
+
+Ordinary `recall` and `provenance` pin remote main once. A verified miss says
+“not found on main”. If the remote is unavailable, retry or explicitly request
+an offline snapshot. For example, pipe `{"query":"sundial","revision":"HEAD"}`
+into `memoria recall`. Explicit revisions may contain pending work. Treat
+`explicit_unverified` and `cached_unverified` as unverified, even on an exact
+match. With `MEMORIA_AUTO_FETCH=false`, connected stores use the existing
+remote-tracking main without refreshing it. Stores without remotes read local
+main, falling back to HEAD if main is absent. A `remote_main` result confirms
+membership at the returned revision. Source and provenance remain assertions.
+
+## Private note commits
+
+Install a trusted binary outside the checkout. In a dedicated private store,
+copy `packaging/hooks/pre-commit` to the active Git hooks directory if no hook
+exists. Otherwise integrate `memoria verify-staged` into the existing hook.
+It verifies the index against HEAD offline and rejects mixed candidates.
+Run software changes through full Decapod validation in a separate workspace.
+Native and fast-import writers validate before creating the pending branch.
+Connectors must invoke an equivalent trusted verifier on the same Git objects
+or report that they cannot validate. An assertion by the writer is insufficient.
+
+Upgrade both workflow files together through the governed upgrade path.
+Push and PR filters skip ordinary note-only events. GitHub path filters are
+routing hints with diff size limits. They cannot enforce content integrity.
+Check required status names before adoption. If an owner mandates a skipped
+job, the transaction remains pending until their requirements are satisfied.
+Never relax branch protections. Resume a pending save with the original request.
+For ordinary connected recall omit the revision so the CLI pins main once. A missing main is unavailable. Never search proposals for
+an answer. Report the accepted revision and complete node IDs on success.
+
+Set `"no_pr": true` in a remember or revise request to allow a direct write while
+forbidding a fallback PR. Use `"sync": false` to keep the request offline.
+Existing pending writes remain local until synchronized. Direct publication
+checks every outgoing commit against its parent, including reverted changes.
+A v2 to Glacier conversion is verified by rebuilding the migration from its
+parent. Other mixed histories must be reconciled through software governance.

@@ -313,3 +313,49 @@ exit 0
         .unwrap()
         .contains("TOPSECRET_PII_MARKER_99441"));
 }
+
+#[test]
+fn rejection_is_not_permission_to_create_a_proposal() {
+    let root = temp_dir("push-policy");
+    let work = root.0.join("writer");
+    let bare = root.0.join("private.git");
+    fs::create_dir(&work).unwrap();
+    git(&work, &["init", "-q", "-b", "main"]);
+    git(&work, &["commit", "-qm", "base", "--allow-empty"]);
+    git(&root.0, &["clone", "--bare", "writer", "private.git"]);
+    git(&work, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    let base = git(&bare, &["rev-parse", "main"]);
+    let hook = bare.join("hooks/pre-receive");
+    write_mock_gh(&hook, "#!/bin/sh\necho 'access denied' >&2\nexit 1\n");
+    let gh = root.0.join("gh");
+    let log = root.0.join("pr-called");
+    write_mock_gh(
+        &gh,
+        &format!("#!/bin/sh\ntouch '{}'\nexit 1\n", log.display()),
+    );
+    let save = |no_pr: bool| {
+        cli_env(
+            &work,
+            &["remember"],
+            &json!({"text":"ruby sundial","source":"synthetic","sync":true,"no_pr":no_pr}),
+            &[
+                ("MEMORIA_GH_BIN", gh.to_str().unwrap()),
+                ("MEMORIA_REPO_SLUG", "owner/private"),
+            ],
+            true,
+        )
+    };
+    let denied = save(false);
+    assert_eq!(denied["sync"]["sync_state"], "push_rejected", "{denied}");
+    install_protected_main_hook(&bare);
+    let forbidden = save(true);
+    assert_eq!(
+        forbidden["sync"]["sync_state"], "pr_disabled",
+        "{forbidden}"
+    );
+    assert_eq!(forbidden["node_ids"], denied["node_ids"]);
+    assert_eq!(forbidden["durability_state"], "pending");
+    assert!(!log.exists());
+    assert_eq!(git(&bare, &["rev-parse", "main"]), base);
+    assert!(git(&bare, &["for-each-ref", "refs/heads/memoria/"]).is_empty());
+}
