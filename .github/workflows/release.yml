@@ -50,6 +50,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/memoria" dist/stage/memoria
           chmod +x dist/stage/memoria
           tar -C dist/stage -czf "dist/${ARCHIVE}" memoria
+          rm -rf dist/stage
           if command -v sha256sum >/dev/null 2>&1; then
             (cd dist && sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256")
           else
@@ -80,9 +81,9 @@ jobs:
           fi
           sha256sum artifacts/*.tar.gz | sed 's|artifacts/||' > artifacts/SHA256SUMS.txt
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" artifacts/* --repo "${GITHUB_REPOSITORY}" --clobber
+            gh release upload "${TAG}" artifacts/*.tar.gz artifacts/*.sha256 artifacts/SHA256SUMS.txt --repo "${GITHUB_REPOSITORY}" --clobber
           else
-            gh release create "${TAG}" artifacts/* \
+            gh release create "${TAG}" artifacts/*.tar.gz artifacts/*.sha256 artifacts/SHA256SUMS.txt \
               --repo "${GITHUB_REPOSITORY}" \
               --title "Memoria ${TAG}" \
               --notes "Standalone Memoria ${TAG} binaries built from governed source revision \`${GITHUB_SHA}\`. Verify checksums with \`SHA256SUMS.txt\` before executing."
