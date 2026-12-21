@@ -115,6 +115,11 @@
       "id": "ckpt-phase0-scale-store-v2",
       "summary": "Implement Glacier v2 schema parity (#179) and 128-bit sharded segments, tiered LSM routing/adjacency deltas, Bloom filter, bounded LRU, interval index, and fsynced thread-safe durability (#180) in scale_store.rs",
       "input_digest": "sha256:98501a387f7890be9497685038ec9c5e13b9e2b144a47857c253015de4612385"
+    },
+    {
+      "id": "ckpt-phase0-store-bare-clean",
+      "summary": "Support bare repos in store::capture_local_conditional and remove stray Decapod kernel_contract string from store::discover (#181)",
+      "input_digest": "sha256:84345ead4ab98625464c16c3747c3de969c6d4e5728a426703e2ba7e6bf820e1"
     }
   ],
   "intents": {
