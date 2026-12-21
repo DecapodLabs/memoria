@@ -112,6 +112,11 @@
       "id": "post-merge-specs-e051eb64",
       "summary": "Commit post-merge v0.197.0 specs matching Linux CI fingerprint e051eb64",
       "input_digest": "sha256:96beb5d928a56adecfb06e07ebde2f3180b9ef5cafaa7478aea01022b7d3f523"
+    },
+    {
+      "id": "chk_release_assets_reconciled",
+      "summary": "Merged origin/main (#150), kept release.yml staging dir cleanup + explicit asset globs, marked Homebrew tap Planned in docs/installation.md, refreshed specs",
+      "input_digest": "sha256:b0122954c9d4c0cdb8c3467c7f15ebb166879c7a6deef0d5f4996e23dd0eeafa"
     }
   ],
   "intents": {
@@ -153,35 +158,35 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Post-merge specs.refresh binding e051eb64 under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
-          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
+          "reason": "No architecture changes beyond merged main",
+          "reviewed_code_fingerprint": "061b4eeff674f421afe2eba714a3530d8cca29bf12681178217e0e004e07cd56",
+          "reviewed_diff_fingerprint": "8e7d9f0df9fee15f9e32c4fc5feebdf8a8a96db29f8fbf1d214aa4f644fcc813",
           "spec_material_hash": "d35b7d44bcdb61b7ac1b0355f6962046e6fd358c4f73b4b428d4d1f3ad56fca9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Post-merge specs.refresh binding e051eb64; interface, operations, and security contracts unchanged.",
-          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
-          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
+          "reason": "No CLI interface changes beyond merged main",
+          "reviewed_code_fingerprint": "061b4eeff674f421afe2eba714a3530d8cca29bf12681178217e0e004e07cd56",
+          "reviewed_diff_fingerprint": "8e7d9f0df9fee15f9e32c4fc5feebdf8a8a96db29f8fbf1d214aa4f644fcc813",
           "spec_material_hash": "678bfdad277f9d48b9ea216fd8e0f6dda1620339b90efdab691e225fef461921"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Post-merge specs.refresh binding e051eb64; interface, operations, and security contracts unchanged.",
-          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
-          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
+          "reason": "Merged PR 150, kept release.yml asset glob fix, and updated Homebrew status in docs/installation.md",
+          "reviewed_code_fingerprint": "061b4eeff674f421afe2eba714a3530d8cca29bf12681178217e0e004e07cd56",
+          "reviewed_diff_fingerprint": "8e7d9f0df9fee15f9e32c4fc5feebdf8a8a96db29f8fbf1d214aa4f644fcc813",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Post-merge specs.refresh binding e051eb64; interface, operations, and security contracts unchanged.",
-          "reviewed_code_fingerprint": "e051eb6412ae72245e870a58c8787aeafa68a51a0aaa4c638f431b1f99f0f114",
-          "reviewed_diff_fingerprint": "6689d7b2e003964ed61b173ccd92e351b8e984bf2f7879d12d2d7f396fa0b148",
+          "reason": "Release asset upload glob preserves security boundaries",
+          "reviewed_code_fingerprint": "061b4eeff674f421afe2eba714a3530d8cca29bf12681178217e0e004e07cd56",
+          "reviewed_diff_fingerprint": "8e7d9f0df9fee15f9e32c4fc5feebdf8a8a96db29f8fbf1d214aa4f644fcc813",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -193,7 +198,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797834490Z"
+      "updated_at": "1797834883Z"
     },
     "trajectory": {
       "active_boundaries": [
