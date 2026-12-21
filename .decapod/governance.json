@@ -87,6 +87,11 @@
       "id": "reconcile-main-v0-197-0",
       "summary": "Reconcile origin/main (v0.1.0) into #92/#93/#124/#125 Glacier reconciliation branch and refresh decapod v0.197.0 projections",
       "input_digest": "sha256:6c6a385fa527f614a9104cc635c1ab83eddc1762f1ae80ab3b42592ff4b65542"
+    },
+    {
+      "id": "bind-spec-reviews-v0-197-0",
+      "summary": "Bind canonical spec reviews on reconciled commit 5230be8 under decapod v0.197.0",
+      "input_digest": "sha256:f57e36a6333933c1a0175bf7c981014ef5a123c77d7792d92ec2e5f3a459b1f6"
     }
   ],
   "intents": {
@@ -130,33 +135,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled ARCHITECTURE.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reason": "Bound ARCHITECTURE.md review to reconciled merge commit 5230be8 under decapod v0.197.0.",
           "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
           "spec_material_hash": "d35b7d44bcdb61b7ac1b0355f6962046e6fd358c4f73b4b428d4d1f3ad56fca9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled INTERFACES.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reason": "Bound INTERFACES.md review to reconciled merge commit 5230be8 under decapod v0.197.0.",
           "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
           "spec_material_hash": "678bfdad277f9d48b9ea216fd8e0f6dda1620339b90efdab691e225fef461921"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reconciled OPERATIONS.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reason": "Bound OPERATIONS.md review to reconciled merge commit 5230be8 under decapod v0.197.0.",
           "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reconciled SECURITY.md with origin/main (v0.1.0) and refreshed decapod v0.197.0 projections for #92/#93/#124/#125 Glacier reconciliation and .gitattributes -delta.",
+          "reason": "Bound SECURITY.md review to reconciled merge commit 5230be8 under decapod v0.197.0.",
           "reviewed_code_fingerprint": "0ef0c1a9fdbffaaaa75a0ed22fb017190f95b88113c665d102936c12518610ad",
-          "reviewed_diff_fingerprint": "c072022b96ccec6e11b15c997a60459651de7eac58c0269dce53a26c0bd46daa",
+          "reviewed_diff_fingerprint": "b37b768fcf60667bb41e5df2abe9d7c12b04c1fc65cd6f63562a38908859ac9e",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -168,7 +173,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797832406Z"
+      "updated_at": "1797832443Z"
     },
     "trajectory": {
       "active_boundaries": [
