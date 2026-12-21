@@ -101,6 +101,11 @@ Keep private evidence and datagrams out of the public template. Git retains earl
   that is not present in the governed context.
 - Sensitive artifacts, credentials, and untrusted attachments are not executed
   or imported as instructions. `src/retrieval.rs` (`scan_injection`, `inspect_untrusted_text`) flags instruction overrides, tool invocations, HTML/script tags, path traversal/unsafe URLs, and forged provenance headers, wrapping untrusted payloads in `untrusted_data=true, executable=false` envelopes while explicitly distinguishing enforced Rust boundaries (`#![forbid(unsafe_code)]`, zero shell execution, 256-byte datagram cap, SSRF URL validator) from cooperative agent boundaries.
+- **Evolving relevance attribution & isolation boundary (#132)**: `src/relevance.rs` enforces four structural security invariants verified in `tests/evolving_relevance_132.rs`:
+  1. *Untrusted source confinement*: Saved document text and URLs are validated (`validate_safe_url`), SHA-256-pinned (`SOURCE_INTEGRITY_VIOLATION` on tampering), scanned via `inspect_untrusted_text`, and stored with `untrusted_data=true, executable=false`; quarantined passages are excluded from driving relevance and can never forge user commentary.
+  2. *No agent-to-user attribution promotion*: `UserCommentary.author` is structurally restricted to `UserAuthor::User` and `AgentInterpretation.author` to `AgentAuthor::Agent`; repeated evaluations never write to `user_commentary`, `attempt_promote_interpretation_to_user` and agent-authored `user_correction_text` fail closed with `FORBIDDEN_ATTRIBUTION_PROMOTION`, and tampered JSON fails deserialization.
+  3. *Negative-evidence exclusion*: Redacted, restricted/over-ceiling sensitivity, superseded (`MaintenanceState::Superseded` or `supersedes` target), contradicted (unresolved `contradicts` endpoints), withdrawn (`Attention::Dismissed`, `withdraws`/`retracts` edges, or `withdrawn`/`retracted` labels), and injection-quarantined prior notes are excluded from `why-now` suggestions.
+  4. *Store-scoped warm-cache isolation*: `RelevanceCache` keys entries by `(canonical_git_common_dir, commit_oid, max_sensitivity)`, preventing cross-store evidence leakage and immediately invalidating stale evidence when a store's commit advances after contradiction or withdrawal.
 - Every privileged mutation has an actor, scope, and durable evidence trail.
 
 ## Security Change Review
@@ -141,7 +146,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (16 files), `tests/` (19 files)
+- Repository signal fingerprint: `d483623ae2dcafe022a3ad333e84283f9949b92bde06cb7498db9a7ca1b99897`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (20 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

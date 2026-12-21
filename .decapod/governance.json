@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
+    "accepted_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,55 +40,29 @@
     }
   },
   "change": {
-    "id": "change_01MAB0E9NNTG5XVHT11E2530HK",
-    "base_commit": "51f37c9eec82144ed6e4b13d2f60a1b7c118c8f7",
+    "id": "change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+    "base_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
     "target_base": "origin/main"
   },
   "claims": {
-    "deps-100-assumptions": {
-      "statement": "All 100 assumptions x 1,200+ decisions, dense hubs (72 deps), 3-hop transitive chains, contradictions, citations, branch divergence, and reversions achieve 1.000 precision, 1.000 recall, 0 FP, 1.000 provenance fidelity, and 0 blocks_inflated.",
-      "falsifier": "Any false positive, false negative, provenance mismatch, or blocks_inflated > 0.",
+    "claim_132_evolving_relevance": {
+      "statement": "Memoria #132 implements offline-first evolving relevance with strictly separated immutable source material, human-only commentary, and revisable agent interpretations, why-then/why-now queries, negative-evidence exclusion, and warm-cache store isolation",
+      "falsifier": "Any test in tests/evolving_relevance_132.rs fails or shows cross-store leakage, agent-to-user promotion, source mutation, or fabricated rationales",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --test glacier_cli_qualification full_known_answer_dependency_qualification_all_100_assumptions"
-      ]
-    },
-    "glacier-cli-integration": {
-      "statement": "Transparent Glacier CLI integration (migrate-glacier, status, get, lookup, rank, capture with rollover, sync, verify-data, check-ci-diff, scale-deps, scale-history) preserves v2 backward compatibility and 256-byte datagram bounds.",
-      "falsifier": "Any CLI operation failing on Glacier commit, breaking v2 history, or accepting >240B payload.",
-      "status": "supported",
-      "proof_refs": [
-        "cargo test --locked --test glacier_cli_qualification"
-      ]
-    },
-    "three-tier-benchmarks": {
-      "statement": "Batched git cat-file --batch cut CLI scale-deps 24.5x (1876ms -> 76.4ms at 1M, 103.4ms at 5M); 5M Git clone takes 1.36s; offline qwen3-coder:30b achieves 1.000 Recall@5, 1.000 grounded accuracy, 1.000 abstention.",
-      "falsifier": "Regression in measured release JSON latency or Recall@5/grounded/abstention < 1.0.",
-      "status": "supported",
-      "proof_refs": [
-        "docs/benchmarks/glacier-cli-qualification.json"
+        "tests/evolving_relevance_132.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "glacier-cli-final",
-      "summary": "Transparent Glacier CLI integration, batched multi-hop shard reads, Glacier sync/verify-data, 100-assumption dependency qualification, and 3-tier 50K-5M + offline LLM benchmarks",
-      "input_digest": "sha256:8269da9de7593a36591cd2ef587e85276c5cb896a29bbef9979d56fa77d2b35d"
-    },
-    {
-      "id": "glacier-cli-complete",
-      "summary": "Transparent Glacier CLI integration, batched multi-hop shard reads, Glacier sync/verify-data, 100-assumption dependency qualification, spec reviews, and 3-tier 50K-5M + offline LLM benchmarks",
-      "input_digest": "sha256:1a0a020846f43d770ba7e99941ccf31627e586e503a9ab786e0cffea0e325a30"
-    },
-    {
-      "id": "glacier-cli-ready",
-      "summary": "Transparent Glacier CLI integration, batched multi-hop shard reads, Glacier sync/verify-data, 100-assumption dependency qualification, updated 4 canonical specs, and 3-tier 50K-5M + offline LLM benchmarks",
-      "input_digest": "sha256:3bf7064a003bedb102259c7924c0b367bf9192c19b417d8b3322ac6e895da889"
+      "id": "cp_132_evolving_relevance",
+      "summary": "Implement Memoria #132 evolving relevance module, CLI commands, living specs, and 8 adversarial integration tests",
+      "input_digest": "sha256:a295658c2260025b06019af83d5a56e5275265dbe0fe764c674cd186c4ff8152"
     }
   ],
   "intents": {
-    "intent:change_01MAB0E9NNTG5XVHT11E2530HK": {
+    "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -98,119 +72,140 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
+      "id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issues #92/#93: Complete Glacier CLI integration (transparent v2 compat + migration, capture/status/lookup/rank/dependencies/history), full 100-assumption dependency qualification, and user-facing CLI/Git/crash/concurrency/50M benchmarks",
-      "refined_intent": "Issues #92/#93: Complete Glacier CLI integration (transparent v2 compat + migration, capture/status/lookup/rank/dependencies/history), full 100-assumption dependency qualification, and user-facing CLI/Git/crash/concurrency/50M benchmarks",
+      "raw_intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
+      "refined_intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "constraints": {
-        "file_touch_budget": null,
-        "forbidden_paths": []
-      },
-      "deferred_questions": [],
-      "human_questions": [],
-      "intent": "Integrate memoria.scale.v1 Glacier storage transparently into ordinary Memoria CLI (status, get, lookup, rank, capture, sync, verify-data, check-ci-diff, migrate-glacier, scale-deps, scale-history), qualify all 100 assumptions + dense hubs + contradictions + branch divergence + reversions + concurrency + crash recovery + 3-tier benchmarks (engine, CLI+Git, offline qwen3-coder:30b).",
-      "phases": [],
+      "constraints": {},
+      "intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented src/glacier_cli.rs transparent CLI integration, batched multi-hop git cat-file --batch, ArchiveLock concurrency, and 3-tier qualification.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
-          "spec_material_hash": "1103fd31852bc396749a16a993769d24966f306069e8409c1cd2e95258a67522"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Added Glacier scalable CLI commands (migrate-glacier, get, scale-deps, scale-history) and transparent Glacier dispatch contract.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
-          "spec_material_hash": "60489fc64f16ab6ab5b2b74f5584db8b6a0c7313d6999c96f4326ee6a7bf3362"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated CI fast-path docs for bounded shallow fetch, note-data/meta/dictionaries.json, Glacier sync, ArchiveLock concurrency, and crash recovery.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
-          "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented Glacier note-data/ allowlist, 256-byte datagram bound, zero-PII verify_glacier_blobs, and advisory-only scale-deps.",
-          "reviewed_code_fingerprint": "3da5a647f5df32e1af192cab6459726dda163189f4e926ba000b71a52f0fea0b",
-          "reviewed_diff_fingerprint": "c55f114ff3c7dc2f932fb165e48f5e9d057a308cff416c404d7b6c8e9bf00d22",
-          "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
-        }
-      ],
-      "state": "APPROVED",
-      "stop_conditions": [],
-      "title": "Glacier CLI integration, 100-assumption dependency qualification, and 3-tier 50K-5M benchmarks",
+      "state": "DRAFT",
+      "title": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
       "todo_ids": [
-        "bugs_01mab0dmyzq3dsqj"
+        "feat_01mabbb70ar7a1ea"
       ],
-      "unknowns": [],
-      "unresolved_contradictions": [],
-      "updated_at": "1797815206Z"
+      "updated_at": "1797824854Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:488a5aa45df2ae04b59a99c8f64bb2e39a45c8810fe3a07dd0e790205a4400f2",
-      "checks": [],
+      "artifact_hash": "sha256:5d6c576c0017f6ee4149d0057e510949a0517ea247fe0eb8c44394bc1ab2ee36",
+      "checks": [
+        {
+          "name": "evolving_relevance_132",
+          "status": "passed"
+        }
+      ],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MABBCE9QQG0J7M2P2PVMN32C",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MABBCE9QQG0J7M2P2PVMN32C": {
+            "evidence_only": true,
+            "id": "branch_01MABBCE9QQG0J7M2P2PVMN32C",
+            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/lib.rs",
+                  "src/store.rs",
+                  "src/retrieval.rs",
+                  "src/ingest.rs",
+                  "src/main.rs",
+                  "src/relevance.rs",
+                  "src/lib.rs",
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/evolving_relevance_132.rs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md"
+                ],
+                "proof_refs": [
+                  "evolving_relevance_132"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAB0E9NNTG5XVHT11E2530HK",
-      "modified_files": [],
+      "inspected_files": [
+        "src/ingest.rs",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/retrieval.rs",
+        "src/store.rs"
+      ],
+      "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/SECURITY.md",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/relevance.rs",
+        "src/store.rs",
+        "tests/evolving_relevance_132.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAB0E9SE6WKW30EBAWSFN19W",
+      "run_id": "branch_01MABBCE9QQG0J7M2P2PVMN32C",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mab0dmyzq3dsqj",
+      "task_id": "feat_01mabbb70ar7a1ea",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

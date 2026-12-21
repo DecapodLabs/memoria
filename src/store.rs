@@ -1197,6 +1197,8 @@ pub fn discover() -> Value {
             "inbox-list", "import-bookmarks PATH", "import-messages PATH", "check-url URL",
             "blob-put PATH", "blob-verify SHA256",
             "rank", "resurface-context", "evidence REV QUERY UNIX_SECONDS [LIMIT]", "scan-injection REV [NODE_ID]",
+            "save-link", "why-then LINK_ID", "why-now [LINK_ID REV UNIX_SECONDS]",
+            "link-comment", "revise-interpretation", "inspect-link LINK_ID",
             "mascot MODE [OUT_PATH]",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "config_precedence": crate::config::PRECEDENCE,
