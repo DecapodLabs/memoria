@@ -150,14 +150,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (4): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
-- Integration test targets (26): `tests/archival.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/evolving_relevance_132.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/glacier_cli_qualification.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/lineage_and_edges.rs`, `tests/lineage_qualification.rs`, `tests/mascot.rs`, `tests/metadata.rs`, (+10 more)
+- Integration test targets (28): `tests/archival.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/evolving_relevance_132.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/glacier_cli_qualification.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/lineage_and_edges.rs`, `tests/lineage_qualification.rs`, (+12 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (21 files), `tests/` (26 files)
+- Repository signal fingerprint: `650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

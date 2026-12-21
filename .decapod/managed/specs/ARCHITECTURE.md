@@ -134,7 +134,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (21): `archive`, `codec`, `config`, `decapod_kernel`, `edges`, `glacier_cli`, `ingest`, `lib`, `lifecycle`, `lineage`, `main`, `mascot`, `ops`, `pr_publish`, `relevance`, `retrieval`, (+5 more)
+- Core modules (12): `config`, `decapod_kernel`, `ingest`, `lib`, `main`, `mascot`, `ops`, `pr_publish`, `relevance`, `store`, `sync`, `upgrade`
 - Plugin/extension modules (0): none detected
 - Build manifests (3): `Cargo.toml`, `crates/memoria-core/Cargo.toml`, `flake.nix`
 <!-- decapod:codebase-contract:end -->
@@ -143,8 +143,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2baaf41aa742531715a9cd096c74b548a09725a8da7e0da07653296dabc2f86a`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (21 files), `tests/` (26 files)
+- Repository signal fingerprint: `650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (15 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (28 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
