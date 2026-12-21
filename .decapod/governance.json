@@ -80,6 +80,11 @@
       "id": "ckpt-refresh-claude",
       "summary": "chore(entrypoints): refresh CLAUDE.md for Decapod 0.198.0",
       "input_digest": "sha256:5b97822776abbd977bb4524719f36a0a05ef7b87d87ef2469ca7a02eae9ed7c8"
+    },
+    {
+      "id": "ckpt-refresh-codex",
+      "summary": "chore(entrypoints): refresh CODEX.md for Decapod 0.198.0",
+      "input_digest": "sha256:f6a5b21d99f6c787143bcdf5db7fe2bc49412835879f324faf08714179b8634e"
     }
   ],
   "intents": {
