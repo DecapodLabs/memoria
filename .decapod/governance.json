@@ -70,6 +70,11 @@
       "id": "xkcd-quickstart-129-130-131",
       "summary": "Add #130 canonical xkcd quickstart, #129 first-visit framing, #131 offline handoff test suite, and living spec updates",
       "input_digest": "sha256:6359bb008332241ebb53774eafea3a54b1b492814d42c1da0dd803faf38e057e"
+    },
+    {
+      "id": "xkcd-quickstart-129-130-131-spec-reviewed",
+      "summary": "Record explicit spec reviews for ARCHITECTURE and INTERFACES (#129, #130, #131)",
+      "input_digest": "sha256:ccb41b4f5d01d9e9adf8525f7a38c52db886ed7068bb30b0707621707e3a928a"
     }
   ],
   "intents": {
@@ -109,6 +114,24 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated Architecture Map with docs portal and tests/xkcd_quickstart_131.rs verification suite.",
+          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
+          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
+          "spec_material_hash": "05db253d11ced74fca55778fc371d965e5da67d734408066c18201f1bfca6212"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated Product Documentation Publication Interface for docs/xkcd-quickstart.md (#130), docs/index.md (#129), and tests/xkcd_quickstart_131.rs (#131); verified against src/main.rs, docs/docs.json, and README.md.",
+          "reviewed_code_fingerprint": "970b5c434c885c3b62a8677b872aa2e18b4bd9a6e63b201665ddb9904fbba6de",
+          "reviewed_diff_fingerprint": "f5f29b5ca9e0ac193e1cc63640b16923ba547261f91204dc2b18e442d55b3dfb",
+          "spec_material_hash": "6ab743812c3bae101108574b8582501f85df454753c10801ed340af3b8029d9f"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Author product-oriented Memoria documentation (#129)",
@@ -117,7 +140,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797823209Z"
+      "updated_at": "1797825360Z"
     },
     "trajectory": {
       "active_boundaries": [
