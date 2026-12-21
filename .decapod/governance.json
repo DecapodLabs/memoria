@@ -105,6 +105,11 @@
       "id": "ckpt-phase0-git-transport",
       "summary": "Add embeddable pure-Git transport module (#181): bare repos, persistent GitBatchReader, partial clone, multi-ref CAS, disjoint writer refs, 2-parent rollups",
       "input_digest": "sha256:e6a77e4da23565059b97d93e1243ea5b565e0a17d9e39e0cdd5bc8debedd00be"
+    },
+    {
+      "id": "ckpt-phase0-lib-plane-recordid",
+      "summary": "Export git_transport, DatagramPlane (#179), and collision-free 128-bit RecordId (#180) in memoria-core/src/lib.rs",
+      "input_digest": "sha256:c09a4dbd70d2b6f479f5d72fc03cae11ecc448184fd562dd8752f3a11c80b801"
     }
   ],
   "intents": {
