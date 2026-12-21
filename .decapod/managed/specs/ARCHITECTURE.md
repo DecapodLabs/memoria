@@ -11,7 +11,7 @@ Describe the configured project from purpose to architecture to implementation d
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
 ## Direction
-Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, or connectors in the MVP. The Rust CLI operates on the graph offline.
+Repository-native files plus natural-language agent operation on existing Decapod primitives; no daemon, cloud, embeddings, or connectors in the MVP. The Rust CLI operates on the graph offline. `src/ops.rs` encapsulates the standalone CLI contract (`--version`, `--help`, `--store`/`--repo`, `MEMORIA_STORE`, `init`, `setup`, `remember`, `recall`, `revise`, `provenance`, `recover-store`) with deterministic 240-byte chunking, idempotent retry deduplication, label-assisted offline recall, and explicit `local`/`pending`/`durable` state reporting. `src/sync.rs::verify_single_append` (`verify-append`) verifies single-note v2 appends with bounded reads (`records_decoded: 1`, preexisting records unchanged, `pii_free: true`) and routes batches/corrections/mixed edits appropriately. Packaging ships `flake.nix` and `packaging/homebrew/memoria.rb`, gated by `tests/ops_and_docs_142_144.rs`.
 
 ## System Overview
 Explain how Memoria's main components fulfill the project purpose above.
@@ -133,17 +133,17 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Contract Snapshot
 
-- Core modules (17): `archive`, `codec`, `config`, `decapod_kernel`, `glacier_cli`, `ingest`, `lib`, `lifecycle`, `main`, `mascot`, `pr_publish`, `relevance`, `retrieval`, `scale_store`, `store`, `sync`, (+1 more)
+- Core modules (18): `archive`, `codec`, `config`, `decapod_kernel`, `glacier_cli`, `ingest`, `lib`, `lifecycle`, `main`, `mascot`, `ops`, `pr_publish`, `relevance`, `retrieval`, `scale_store`, `store`, (+2 more)
 - Plugin/extension modules (0): none detected
-- Build manifests (1): `Cargo.toml`
+- Build manifests (2): `Cargo.toml`, `flake.nix`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (22 files)
+- Repository signal fingerprint: `2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

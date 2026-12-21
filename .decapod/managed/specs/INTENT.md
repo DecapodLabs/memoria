@@ -11,7 +11,8 @@ Describe the configured project from purpose to architecture to implementation d
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
 ## Product Outcome
-- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
+- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod.
+- First-principles agent-run UX (#142–#144, #127–#128): eliminate avoidable manual technical steps between "Set up Memoria and remember this" and fresh-agent "What was that thing I saved?", verify single-note appends with zero PII, ship standalone packaging (`flake.nix`, Homebrew formula, standalone CLI `--version`/`--store`/`init`), and gate user-facing documentation against observed behavior.
 
 ## What This Project Is
 Memoria is a Git-native knowledge graph. Agents interpret user requests and use the Rust CLI to store and retrieve notes.
@@ -134,15 +135,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 46 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `docs/` (1), `src/` (17), `tests/` (22)
-- Core modules: 17 | Workflows: 3 | Integration targets: 22
+- Tracked significant codebase files: 50 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `docs/` (1), `packaging/` (1), `src/` (18), `tests/` (23)
+- Core modules: 18 | Workflows: 4 | Integration targets: 23
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (22 files)
+- Repository signal fingerprint: `2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

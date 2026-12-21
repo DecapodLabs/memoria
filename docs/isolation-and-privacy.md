@@ -38,7 +38,7 @@ This gives you clean, unbreakable boundaries with zero risk of accidentally leak
 | **Team / Organization Knowledge** | Private org GitHub repo (`github.com/<org>/team-memoria`) | Org GitHub teams & branch protection |
 | **Project-Specific Knowledge** | Dedicated private repo per client or project (`github.com/<org>/project-x-memoria`) | Project collaborators only |
 
-*(Note: Built-in cross-vault search across multiple Memoria repositories from a single librarian query is planned and tracked in [DecapodLabs/memoria#123](https://github.com/DecapodLabs/memoria/issues/123). Today, you open your agent in the repository you want to query, or point it explicitly at separate local checkouts.)*
+*(Note: Multi-store read-only research recovery is available via `memoria recover-research` with explicit per-store `permitted` flags. Automatic cross-vault personal librarian discovery across arbitrary repositories is planned. Today, pass `--store <path>` or open your agent in the repository you want to query.)*
 
 ---
 

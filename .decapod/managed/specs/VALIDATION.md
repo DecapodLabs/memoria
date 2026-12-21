@@ -149,15 +149,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- CI workflows (3): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`
-- Integration test targets (22): `tests/archival.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/evolving_relevance_132.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/glacier_cli_qualification.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/mascot.rs`, `tests/metadata.rs`, `tests/offline_recall_bench.rs`, `tests/protected_pr.rs`, `tests/qualification.rs`, (+6 more)
+- CI workflows (4): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
+- Integration test targets (23): `tests/archival.rs`, `tests/capture_latency.rs`, `tests/datagram.rs`, `tests/evolving_relevance_132.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/glacier_cli_qualification.rs`, `tests/history.rs`, `tests/ingest.rs`, `tests/journey.rs`, `tests/lifecycle.rs`, `tests/mascot.rs`, `tests/metadata.rs`, `tests/offline_recall_bench.rs`, `tests/ops_and_docs_142_144.rs`, `tests/protected_pr.rs`, (+7 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (22 files)
+- Repository signal fingerprint: `2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

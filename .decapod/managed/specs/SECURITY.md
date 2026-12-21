@@ -10,6 +10,12 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
+## Single-Note Append Verification, Packaging Isolation & Privacy Guards (`#127`, `#128`, `#142`–`#144`)
+
+- **Public-repo write block:** `src/ops.rs::setup_store` and `src/ops.rs::remember` refuse writes and pushes when `origin` points to public `DecapodLabs/memoria`, and `setup` verifies `gh repo view --json isPrivate` before reporting a remote as private.
+- **Zero-PII single-note append verification (`src/sync.rs::verify_single_append`):** Decodes only the single newly added `note-data/<u32>` blob (`records_decoded: 1`), enforces 256-byte datagram and 1..=240-byte UTF-8 payload bounds, proves preexisting records unchanged, routes mixed/unsafe edits to `full_ci_required`, and emits zero note text or private metadata (`pii_free: true`).
+- **Release & crate artifact hygiene:** Anchored `Cargo.toml` `include` list excludes `.decapod/`, notes, local state, and credentials from crate packages. `.github/workflows/release.yml` runs only on version tags or explicit `workflow_dispatch` with `contents: write` and zero note-data triggers.
+
 ## Threat Model
 ```mermaid
 flowchart LR
@@ -146,7 +152,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (22 files)
+- Repository signal fingerprint: `2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `packaging/` (1 files), `src/` (18 files), `tests/` (23 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

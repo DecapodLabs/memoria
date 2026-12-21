@@ -118,6 +118,206 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
     }))
 }
 
+/// Verify a single-note append (`base..candidate`) with bounded reads (#127).
+///
+/// - For a routine single-note v2 append (1 newly added `note-data/<u32>` + modified `note-data/graph`,
+///   zero modified/deleted preexisting records): decodes ONLY the single new datagram blob, verifies
+///   schema v2 framing and 256-byte / 240-byte payload contract, proves preexisting records unchanged,
+///   verifies graph invariants, and returns `classification = "single_note_append"` with zero PII.
+/// - Routes batches, corrections, deletions, rollover, migration, or Glacier diffs to
+///   `broader_data_integrity`.
+/// - Fails closed to `full_ci_required` on mixed changes, path tricks, symlinks, submodules, or CI edits.
+pub fn verify_single_append(base_rev: &str, candidate_rev: &str) -> Result<Value> {
+    let base_trimmed = base_rev.trim();
+    if base_trimmed.is_empty() || base_trimmed.bytes().all(|b| b == b'0') {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "auto_merge_eligible": false,
+            "reason": "missing_or_initial_history"
+        }));
+    }
+    let Ok(base) = revision(base_trimmed) else {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "auto_merge_eligible": false,
+            "reason": "missing_or_initial_history"
+        }));
+    };
+    let commit = revision(candidate_rev)?;
+
+    if non_data_root_entries(&base)? != non_data_root_entries(&commit)? {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "auto_merge_eligible": false,
+            "base": base,
+            "commit": commit,
+            "reason": "mixed_or_non_data_change"
+        }));
+    }
+
+    let raw = git(
+        &[
+            "diff-tree",
+            "--no-commit-id",
+            "--no-renames",
+            "--ignore-submodules=none",
+            "-r",
+            "--raw",
+            "-z",
+            &base,
+            &commit,
+        ],
+        &[],
+    )?;
+    if raw.is_empty() {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "auto_merge_eligible": false,
+            "base": base,
+            "commit": commit,
+            "reason": "empty_diff"
+        }));
+    }
+    let parts: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|p| !p.is_empty()).collect();
+    if parts.len() % 2 != 0 {
+        return Ok(json!({
+            "classification": "full_ci_required",
+            "data_only": false,
+            "auto_merge_eligible": false,
+            "reason": "uncertain_diff_classification"
+        }));
+    }
+
+    let mut added_v2_records: Vec<(u32, String)> = Vec::new();
+    let mut modified_v2_records: Vec<u32> = Vec::new();
+    let mut graph_changed = false;
+    let mut glacier_paths = 0usize;
+
+    for pair in parts.chunks_exact(2) {
+        let meta = std::str::from_utf8(pair[0]).map_err(|_| "invalid diff metadata")?;
+        let path = std::str::from_utf8(pair[1]).map_err(|_| "invalid diff path")?;
+        if path.contains("..") || !path.starts_with("note-data/") {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "auto_merge_eligible": false,
+                "base": base,
+                "commit": commit,
+                "reason": "unsafe_or_non_data_path"
+            }));
+        }
+        let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
+        if fields.len() < 5 {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "auto_merge_eligible": false,
+                "reason": "malformed_diff_entry"
+            }));
+        }
+        let new_mode = fields[1];
+        let new_oid = fields[3];
+        let status = fields[4];
+        if new_mode != "100644" || !matches!(status, "A" | "M") {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "auto_merge_eligible": false,
+                "base": base,
+                "commit": commit,
+                "reason": "disallowed_mode_or_deletion"
+            }));
+        }
+        let rest = &path["note-data/".len()..];
+        if rest == "graph" {
+            graph_changed = true;
+        } else if let Ok(nid) = rest.parse::<u32>() {
+            if status == "A" {
+                added_v2_records.push((nid, new_oid.to_string()));
+            } else {
+                modified_v2_records.push(nid);
+            }
+        } else if crate::scale_store::is_glacier_note_data_path(rest) {
+            glacier_paths += 1;
+        } else {
+            return Ok(json!({
+                "classification": "full_ci_required",
+                "data_only": false,
+                "auto_merge_eligible": false,
+                "base": base,
+                "commit": commit,
+                "reason": "unrecognized_note_data_path"
+            }));
+        }
+    }
+
+    // Routine single-note v2 append fast path: exactly 1 newly added record, 0 modified existing records.
+    if glacier_paths == 0 && graph_changed && added_v2_records.len() == 1 && modified_v2_records.is_empty() {
+        let (node_id, blob_oid) = &added_v2_records[0];
+        let blobs = crate::store::cat_file_batch(&[blob_oid.clone()])?;
+        let raw_blob = &blobs[0];
+        let bytes_read = raw_blob.len();
+        if bytes_read > 256 {
+            return Err(format!(
+                "single-note append rejected: record {node_id} exceeds 256-byte datagram limit ({bytes_read} bytes)"
+            ));
+        }
+        struct AcceptAnyRef;
+        impl crate::References for AcceptAnyRef {
+            fn source(&self, _: u32) -> bool {
+                true
+            }
+            fn time(&self, _: u32) -> bool {
+                true
+            }
+        }
+        let decoded = crate::Datagram::decode(raw_blob, &AcceptAnyRef)
+            .map_err(|e| format!("single-note append rejected: invalid datagram {node_id}: {e:?}"))?;
+        if decoded.payload.is_empty() || decoded.payload.len() > 240 {
+            return Err(format!(
+                "single-note append rejected: record {node_id} payload out of 1..=240 byte contract"
+            ));
+        }
+        // Verify canonical graph & commit invariants against base without leaking note text.
+        let v = verify(&base, &commit)?;
+        return Ok(json!({
+            "classification": "single_note_append",
+            "data_only": true,
+            "fast_path_eligible": true,
+            "auto_merge_eligible": true,
+            "storage_format": "v2_flat",
+            "base": base,
+            "commit": commit,
+            "new_node_ids": [node_id],
+            "preexisting_unchanged": true,
+            "records_decoded": 1,
+            "bytes_read": bytes_read,
+            "total_nodes": v["nodes"],
+            "pii_free": true
+        }));
+    }
+
+    // Route batches, corrections, redactions, Glacier rollovers, or migrations to broader data integrity.
+    let broader = verify_data_only(&base, &commit)?;
+    Ok(json!({
+        "classification": "broader_data_integrity",
+        "data_only": true,
+        "fast_path_eligible": true,
+        "auto_merge_eligible": true,
+        "base": base,
+        "commit": commit,
+        "added_v2_records": added_v2_records.len(),
+        "modified_v2_records": modified_v2_records.len(),
+        "glacier_paths": glacier_paths,
+        "verification": broader,
+        "pii_free": true
+    }))
+}
+
 /// Classify `base..candidate` for CI routing (#90) and verify note-data integrity when data-only.
 /// Fails closed to `full_ci_required` on missing/initial history, mixed changes, cross-boundary
 /// renames (`--no-renames`), deletions, symlinks, submodules, or empty diffs.

@@ -4,12 +4,31 @@ Every command below is verified directly against `src/main.rs` in `DecapodLabs/m
 
 ## Invocation & Conventions
 
+- **Global store selection:** `memoria --store <PATH> <command>` (alias `--repo <PATH>`, or set `MEMORIA_STORE=<PATH>`) runs any command against that store from any working directory.
+- **Version & help:** `memoria --version` (or `version`) prints JSON version and schema info; `memoria --help` (or `help`) prints quickstart usage.
 - **Run via compiled binary:** `memoria <command> [args...]` (after `cargo build --release --locked`)
 - **Run via Cargo:** `cargo run --locked -- <command> [args...]`
 - **Stdout:** Deterministic JSON on success (exit code `0`)
 - **Stderr:** `{"error": "..."}` JSON on failure (exit code `1`)
-- **Discovery:** Memoria does not use `--help` or `--version`; run `memoria discover` for the machine-readable capability manifest.
-- **Stdin limits:** `1 MiB` max JSON payload for `capture`, `query`, `rank`, `recover-research`, `resurface-context`, `save-link`, `why-now`, `link-comment`, `revise-interpretation`; `64 KiB` max for `sync`.
+- **Discovery:** Run `memoria discover` for the complete machine-readable capability manifest.
+- **Stdin limits:** `1 MiB` max JSON payload for `capture`, `remember`, `recall`, `revise`, `query`, `rank`, `recover-research`, `resurface-context`, `save-link`, `why-now`, `link-comment`, `revise-interpretation`; `64 KiB` max for `sync`.
+
+---
+
+## Standalone Setup & Everyday Agent Operations
+
+| Command & Exact Arguments | Stdin | Description |
+|---|---|---|
+| `memoria --version` / `version` | None | Prints package version, schema version (`2`), supported storage formats, global flags, and `decapod_required_for_core: false`. |
+| `memoria --help` / `help` | None | Prints concise JSON quickstart usage summary. |
+| `memoria init [PATH] [--local-only]` | None | Initializes or validates a local-only Git Memoria store without clobbering existing files. Creates an initial commit if `HEAD` is absent. |
+| `memoria setup [--provision-private [--name REPO] [--owner OWNER]]` | None | Discovers store, verifies privacy (blocks public `DecapodLabs/memoria`), inspects capabilities (`git`, `gh`, `decapod`), and optionally provisions a private GitHub template repo when authorized. Aliases: `doctor`, `inspect-store`. |
+| `memoria remember` | JSON (`≤1 MiB`) | High-level idempotent capture. Automatically resolves `HEAD`, validates optional URLs offline, splits text >240 UTF-8 bytes into linked atomic records, deduplicates retries, optionally syncs, and returns exact `durability_state` (`local`, `pending`, or `durable`). |
+| `memoria recall <QUERY>` / `memoria recall` | Optional JSON (`≤1 MiB`) | Offline grounded recall combining hybrid ranking, label matching, and evidence resolution. Returns citations or abstains (`status: "abstained"`) when unsupported. |
+| `memoria revise` | JSON (`≤1 MiB`) | Resolves a target note by `target_id` or `query` and records a superseding note (`supersedes` edge) preserving full lineage and history. |
+| `memoria provenance <ID_OR_QUERY> [REV]` | None | Returns recorded source, provenance, timestamp, labels, and edges with `inferred: false` and `recorded_reason_present`. |
+| `memoria recover-store [REV]` | None | Verifies canonical `note-data/` integrity in isolation and rebuilds disposable search indexes without mutating Git history. |
+| `memoria verify-append <BASE> <CANDIDATE>` | None | Single-note append verifier proving schema v2 framing, 256-byte / 240-byte payload contract, preexisting records unchanged (`records_decoded: 1`, `pii_free: true`), and routing batches/mixed edits to broader or full CI. |
 
 ---
 
@@ -34,15 +53,15 @@ Every command below is verified directly against `src/main.rs` in `DecapodLabs/m
 
 | Command & Exact Arguments | Stdin | Description |
 |---|---|---|
-| `memoria rank` | JSON (`≤1 MiB`) | Ranked offline search with bounded fuzzy candidate selection past 2,000 records (#133). Fields: `revision`, `query`, optional `limit` (default `10`), `mode` (`lexical`, `local_hybrid` [default], `remote_byok`), `remote_consent` (bool), `provider`, `model_version`, `time_from`/`time_to` (Unix `u64`), `labels` (array), `include_graph_hops` (`u8`), `min_score` (`f64`), `fuzzy_vocab_budget` (default `50000`), `fuzzy_candidate_budget` (default `256`), `denied_sources` (array). Returns `coverage` (`complete`/`bounded`), `candidates_fetched`, `no_credible_match`, and cited hits with `revision`, `match_kind` (`textual_resemblance`, `recorded_link`, `inferred_association`), `reason`, and `functional_equivalence_inferred: false`. Auto-dispatches v2 or Glacier. |
-| `memoria recover-research` | JSON (`≤1 MiB`) | Cited research recovery across one or more store scopes with strict denied-store isolation (#133). Fields: `stores` (`[{ store_id, revision, permitted, denied_sources? }]`), `query`, optional `limit` (default `10`), `min_score` (default `0.15`), `include_graph_hops` (`u8`), `fuzzy_vocab_budget`, `fuzzy_candidate_budget`. Denied stores (`permitted: false`) are excluded before any Git, index, DF/IDF, or ranking read; returns `status` (`matched`/`no_credible_match`), `excluded_denied_stores`, `store_coverages`, and cited `matches`. |
+| `memoria rank` | JSON (`≤1 MiB`) | Ranked offline search with bounded fuzzy candidate selection past 2,000 records. Fields: `revision`, `query`, optional `limit` (default `10`), `mode` (`lexical`, `local_hybrid` [default], `remote_byok`), `remote_consent` (bool), `provider`, `model_version`, `time_from`/`time_to` (Unix `u64`), `labels` (array), `include_graph_hops` (`u8`), `min_score` (`f64`), `fuzzy_vocab_budget` (default `50000`), `fuzzy_candidate_budget` (default `256`), `denied_sources` (array). Returns `coverage` (`complete`/`bounded`), `candidates_fetched`, `no_credible_match`, and cited hits with `revision`, `match_kind` (`textual_resemblance`, `recorded_link`, `inferred_association`), `reason`, and `functional_equivalence_inferred: false`. Auto-dispatches v2 or Glacier. |
+| `memoria recover-research` | JSON (`≤1 MiB`) | Cited research recovery across one or more store scopes with strict denied-store isolation. Fields: `stores` (`[{ store_id, revision, permitted, denied_sources? }]`), `query`, optional `limit` (default `10`), `min_score` (default `0.15`), `include_graph_hops` (`u8`), `fuzzy_vocab_budget`, `fuzzy_candidate_budget`. Denied stores (`permitted: false`) are excluded before any Git, index, DF/IDF, or ranking read; returns `status` (`matched`/`no_credible_match`), `excluded_denied_stores`, `store_coverages`, and cited `matches`. |
 | `memoria resurface-context` | JSON (`≤1 MiB`) | Budgeted contextual resurfacing. Fields: `revision`, `now` (`u64`), optional `query`, `labels`, `max_items` (default `5`), `max_tokens` (default `512`, `ceil(utf8_bytes/4)` over compact JSON), `dismissed_ids`, `stale_after_secs` (default 90 days). |
 | `memoria evidence <REV> <QUERY> <UNIX_SECONDS> [LIMIT]` | None | Deterministic typed evidence resolution (default `LIMIT=5`, 90-day staleness). Resolves `supersedes`/`corrects`/`contradicts`/`disputes` chains and partitions results into `current`, `disputed`, and `uncertain` without invoking an LLM. |
 | `memoria scan-injection <REV> [NODE_ID]` | None | Scans note(s) for prompt-injection/unsafe patterns and wraps untrusted text in `untrusted_data=true, executable=false` envelopes. |
 
 ---
 
-## Evolving Relevance & Attributable Evidence (#132)
+## Evolving Relevance & Attributable Evidence
 
 | Command & Exact Arguments | Stdin | Description |
 |---|---|---|

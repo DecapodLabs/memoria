@@ -7,6 +7,10 @@ use memoria::{
     },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
     mascot::run_mascot_cmd,
+    ops::{
+        help_info, init_store, provenance, recall, recover_store, remember, revise, setup_store,
+        version_info, RecallRequest,
+    },
     relevance::{
         add_user_commentary, inspect_link, revise_interpretation, save_link, why_now, why_then,
         WhyNowRequest,
@@ -16,7 +20,7 @@ use memoria::{
         DEFAULT_STALE_AFTER_SECS,
     },
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
-    sync::{check_ci_diff, sync_repo, verify_data_only},
+    sync::{check_ci_diff, sync_repo, verify_data_only, verify_single_append},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
     Field, Predicate, VERSION,
 };
@@ -99,8 +103,80 @@ fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
     serde_json::from_slice(&bytes).map_err(|_| "invalid request JSON".into())
 }
 fn run() -> Result<Value, String> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    let mut store_override: Option<String> = std::env::var("MEMORIA_STORE")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+    let mut args: Vec<String> = Vec::with_capacity(raw_args.len());
+    let mut idx = 0usize;
+    while idx < raw_args.len() {
+        if (raw_args[idx] == "--store" || raw_args[idx] == "--repo") && idx + 1 < raw_args.len() {
+            store_override = Some(raw_args[idx + 1].clone());
+            idx += 2;
+        } else if let Some(val) = raw_args[idx]
+            .strip_prefix("--store=")
+            .or_else(|| raw_args[idx].strip_prefix("--repo="))
+        {
+            store_override = Some(val.to_string());
+            idx += 1;
+        } else {
+            args.push(raw_args[idx].clone());
+            idx += 1;
+        }
+    }
+
+    // Handle init before changing cwd (since init may create the target directory).
     match args.as_slice() {
+        [op] if op == "init" => return init_store(store_override.as_deref()),
+        [op, path] if op == "init" => return init_store(Some(path)),
+        [op, flag] if op == "init" && flag == "--local-only" => {
+            return init_store(store_override.as_deref())
+        }
+        [op, path, flag] if op == "init" && flag == "--local-only" => return init_store(Some(path)),
+        _ => {}
+    }
+
+    if let Some(ref store_path) = store_override {
+        std::env::set_current_dir(store_path)
+            .map_err(|e| format!("cannot access store directory '{store_path}': {e}"))?;
+    }
+
+    match args.as_slice() {
+        [] | [..] if args.is_empty() => Ok(help_info()),
+        [op] if op == "--version" || op == "-V" || op == "version" => Ok(version_info()),
+        [op] if op == "--help" || op == "-h" || op == "help" => Ok(help_info()),
+        [op] if op == "setup" || op == "doctor" || op == "inspect-store" => {
+            setup_store(false, None, None)
+        }
+        [op, flag] if op == "setup" && flag == "--provision-private" => {
+            setup_store(true, None, None)
+        }
+        [op, flag1, flag2, name]
+            if op == "setup" && flag1 == "--provision-private" && flag2 == "--name" =>
+        {
+            setup_store(true, Some(name), None)
+        }
+        [op, flag1, flag2, name, flag3, owner]
+            if op == "setup"
+                && flag1 == "--provision-private"
+                && flag2 == "--name"
+                && flag3 == "--owner" =>
+        {
+            setup_store(true, Some(name), Some(owner))
+        }
+        [op] if op == "remember" => remember(input()?),
+        [op] if op == "recall" => recall(input()?),
+        [op, query @ ..] if op == "recall" && !query.is_empty() => recall(RecallRequest {
+            query: query.join(" "),
+            revision: None,
+            limit: None,
+        }),
+        [op] if op == "revise" => revise(input()?),
+        [op, target] if op == "provenance" => provenance(target, None),
+        [op, target, rev] if op == "provenance" => provenance(target, Some(rev)),
+        [op] if op == "recover-store" => recover_store(None),
+        [op, rev] if op == "recover-store" => recover_store(Some(rev)),
+        [op, base, candidate] if op == "verify-append" => verify_single_append(base, candidate),
         [op] if op == "auto-update" => memoria::upgrade::auto_update(),
         [op] if op == "update-check" => memoria::upgrade::update_check(),
         [op] if op == "update" => memoria::upgrade::update_with_options(None, false),

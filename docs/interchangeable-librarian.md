@@ -72,6 +72,6 @@ Today, agents interact with Memoria through its **self-describing JSON CLI**:
 ### What About MCP or IDE Extensions?
 
 - **Available today:** Shell / CLI JSON interface (works immediately with any terminal-capable agent—Claude Code, Codex, Gemini CLI, Aider, custom scripts).
-- **Planned / Not yet shipped:** A native Model Context Protocol (MCP) server, dedicated IDE extensions, and automatic background conversation indexing (tracked in [DecapodLabs/memoria#115–#117](https://github.com/DecapodLabs/memoria/issues/115)).
+- **Planned / Not yet shipped:** A native Model Context Protocol (MCP) server, dedicated IDE extensions, and automatic background conversation indexing across local AI clients.
 
 Because the CLI is completely self-contained and JSON-native, you don't need to wait for an MCP server or vendor plugin to use Memoria with your agents today.
