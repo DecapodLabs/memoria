@@ -90,6 +90,11 @@
       "id": "cp-112-114-post-merge",
       "summary": "Converged #112-#114 onto origin/main (PR #153), verified 100% pass on cargo test --workspace --locked, refreshed v0.197.0 specs, and rebound all 4 canonical spec reviews",
       "input_digest": "sha256:ed2b9b49d04852de83bb6e4df6b00d4a651e60c6a1d03afb651ef5c19d7cccdc"
+    },
+    {
+      "id": "fix-ci-git-identity",
+      "summary": "Set local git user.name/user.email in cross_client_qualification and provenance_and_recall test fixtures for clean CI runners",
+      "input_digest": "sha256:86a309195442998d7448607be91266bd5b9d86b0e1013cb4304398eb59723d45"
     }
   ],
   "intents": {
@@ -133,33 +138,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #112 provenance.rs and #113 conversation_recall.rs in memoria-core after converging onto main (PR #153)",
-          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
-          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
+          "reason": "Added local repo git identity config in cross_client_qualification and provenance_and_recall tests for clean CI runners.",
+          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
+          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
           "spec_material_hash": "2a103cd3c8addcf144f1a71784f4a19e8db797539877b3f257a009355a4e7df6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented capture-provenance, conversation-recall, client-capabilities CLI and MemoriaEngine APIs after converging onto main (PR #153)",
-          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
-          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
+          "reason": "Rebound #112-#114 CLI contract review after test fix under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
+          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
           "spec_material_hash": "5cc64cf15b1bc45a70b0683f2525aefeb408ba2a740be571542d56ffd0119770"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No deployment, daemon, or operational runbook changes; #112-#114 operate strictly offline inside memoria-core and the local memoria CLI",
-          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
-          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
+          "reason": "Operational and security contracts unchanged relative to origin/main.",
+          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
+          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented URL credential stripping/rejection, pre-ranking revocation filter, honest unavailable locators, and untrusted-data quarantine after converging onto main (PR #153)",
-          "reviewed_code_fingerprint": "7c7981b4d6f224a4321daefe350e5ca46ba643c2e030853704ad64b083ace79b",
-          "reviewed_diff_fingerprint": "56716fb8751125b028dc8d493ba86fc639a89c634bfa2e500798aa6943b48168",
+          "reason": "Operational and security contracts unchanged relative to origin/main.",
+          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
+          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -171,7 +176,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797835696Z"
+      "updated_at": "1797835763Z"
     },
     "trajectory": {
       "active_boundaries": [

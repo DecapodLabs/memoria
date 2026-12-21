@@ -124,6 +124,8 @@ fn cli(path: &Path, args: &[&str], body: Option<Value>, ok: bool) -> Value {
 
 fn init_git_repo(path: &Path) {
     git(path, &["init", "-q", "-b", "main"]);
+    git(path, &["config", "user.name", "Qual114"]);
+    git(path, &["config", "user.email", "qual114@example.invalid"]);
     fs::write(path.join("README.md"), "# Memoria Qualification Fixture\n").unwrap();
     git(path, &["add", "README.md"]);
     git(path, &["commit", "-qm", "init"]);
@@ -731,6 +733,8 @@ fn cross_client_bidirectional_clean_clone_reindex_archive_and_baseline_vs_candid
     // Client B (`chatgpt` in a CLEAN CLONE with zero derived caches) queries, reindexes, and rolls over archive.
     let client_b = temp_dir("client-b-clean-clone");
     git(&client_b.0, &["clone", "-q", origin.0.to_str().unwrap(), "."]);
+    git(&client_b.0, &["config", "user.name", "Qual114"]);
+    git(&client_b.0, &["config", "user.email", "qual114@example.invalid"]);
 
     // Disconnect remote to prove disconnected local offline run!
     git(&client_b.0, &["remote", "remove", "origin"]);

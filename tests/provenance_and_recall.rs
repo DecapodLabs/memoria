@@ -42,6 +42,8 @@ fn temp_repo(tag: &str) -> Fixture {
     ));
     fs::create_dir_all(&p).unwrap();
     git(&p, &["init", "-q", "-b", "main"]);
+    git(&p, &["config", "user.name", "Memoria Test"]);
+    git(&p, &["config", "user.email", "test@example.invalid"]);
     fs::write(p.join("README.md"), "# Memoria Test Repo\n").unwrap();
     git(&p, &["add", "README.md"]);
     git(&p, &["commit", "-qm", "init"]);
