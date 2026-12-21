@@ -11,7 +11,8 @@ Describe the configured project from purpose to architecture to implementation d
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
 ## Product Outcome
-- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
+- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod.
+- First-principles agent-run UX (#142–#144, #127–#128): eliminate avoidable manual technical steps between "Set up Memoria and remember this" and fresh-agent "What was that thing I saved?", verify single-note appends with zero PII, ship standalone packaging (`flake.nix`, Homebrew formula, standalone CLI `--version`/`--store`/`init`), and gate user-facing documentation against observed behavior.
 
 ## What This Project Is
 Memoria is a Git-native knowledge graph. Agents interpret user requests and use the Rust CLI to store and retrieve notes.
@@ -49,6 +50,8 @@ flowchart LR
 | Unified turn+note recall, portable handoff & ablation (#117, #118) | Search original local turns alongside notes with exact errors, quoted phrases, fuzzy terms, and speaker/client/project/date filters, thread grouping with bounded surrounding turns and source jumps, portable cross-client handoffs, and frozen-threshold ablation comparing lexical/trigram vs typed traversal, entity matches, temporal clues, and RRF | `tests/recall_ablation_views_librarian_117_123.rs` |
 | Offline derived views & personal librarian (#119, #123) | Maintain optional offline source-linked revisable claims for recurring questions (distinguishing user statements, quotations, proposals, observations, inferences; repetition adds no support; suggestions never become decisions; as-of history; immediate withdrawal) and optional read-only personal librarian capability binding caller/audience/purpose/stores outside the prompt with anti-proxy and zero-leakage abstention | `tests/recall_ablation_views_librarian_117_123.rs` |
 | Extended cross-client qualification (#126) | Qualify #115-#119 and #123 end-to-end across unsaved discussions, interrupted refreshes, second authorized client recovery, copied errors, rejected fixes, and restricted client zero-leakage before/after revocation and cache warmup | `tests/extended_qualification_126.rs` |
+| Evolving relevance (#132) | Explain why a saved link mattered at capture (`why-then`) and why it might matter now (`why-now`) with attributable passage + prior-note citations, preserving source material, human commentary, and agent interpretations independently | `tests/evolving_relevance_132.rs` |
+| Onboarding & cross-agent handoff (#129, #130, #131) | Product documentation portal (`docs/docs.json`, `docs/index.md`, `docs/xkcd-quickstart.md`) leading with the two-agent xkcd quickstart above installation details, honest current-vs-gap framing for `#132`/`#133`, and offline synthetic-homepage handoff verification | `tests/xkcd_quickstart_131.rs` |
 | Data contracts | Document canonical inputs/outputs | [INTERFACES.md](./INTERFACES.md) and schema checks |
 | Delivery quality | Block promotion on broken proof surfaces | [VALIDATION.md](./VALIDATION.md) blocking gates |
 
@@ -141,15 +144,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 67 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (21), `docs/` (1), `src/` (10), `tests/` (29)
-- Core modules: 10 | Workflows: 3 | Integration targets: 29
+- Tracked significant codebase files: 68 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (17), `docs/` (1), `packaging/` (1), `src/` (12), `tests/` (30)
+- Core modules: 12 | Workflows: 4 | Integration targets: 30
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `88baba73804d95fb63adbd9bc3c0e60a3bd84df16e98b1bd8910e7281a99810f`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (21 files), `docs/` (1 files), `src/` (10 files), `tests/` (29 files)
+- Repository signal fingerprint: `8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (17 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (30 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

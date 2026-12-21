@@ -31,7 +31,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:72d1429804220a53a43f4577dccea37bbc5942e8781f4e02b9d2db1278619c6c"
+reviewed_sources_digest = "sha256:bedf42519788d5cbfdb0488682aabc63f35882ee3410d0647070608f09ba3784"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"
@@ -53,7 +53,7 @@ required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:f6e20ef4a5c9e4c38a28f2d687f7eefb528ae373ff856f3fbf2da4d1e6af0458"
+reviewed_commands_digest = "sha256:6446247ec49e6ff6fb5d14c285814a55fd4ebd6d2a860d9cfece49e0b08a7e73"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -68,6 +68,11 @@ commands = ["memoria-journey-fixture","memoria-retrieval-fixture","memoria-schem
 source = ".github/workflows/memoria-update.yml"
 ci_only = true
 reason = "Manual workflow_dispatch template-fork updater guarded against running on DecapodLabs/memoria; underlying CLI commands (memoria upgrade, upgrade-dry-run, verify-upgrade) are verified offline by memoria-journey-fixture (cargo test --locked)."
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/release.yml"
+ci_only = true
+reason = "Tag-triggered/manual release workflow builds standalone multi-platform memoria binaries, SHA-256 checksums, and GitHub Release assets; underlying CLI behavior is verified offline by memoria-journey-fixture (cargo test --locked)."
 
 [proof.repository_contract.executions.memoria-journey-fixture]
 directory = "."
