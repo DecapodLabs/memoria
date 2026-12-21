@@ -59,6 +59,11 @@
       "id": "distribution",
       "summary": "Verified release checks and existing v0.1.0 artifacts. Cache misses confirmed on Linux ARM64. No new tag or live publication.",
       "input_digest": "sha256:d65233c6e011563df2ae35e338151af92f47b25504292c55752c2632b8681a07"
+    },
+    {
+      "id": "review",
+      "summary": "Explicit review of release architecture, interfaces and credential boundaries",
+      "input_digest": "sha256:6255bdbe7f8e40c9dce7e765cd14e92b93c160a494e142851a49395e30d1ca44"
     }
   ],
   "intents": {
@@ -99,6 +104,32 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Checked workspace version inheritance, Nix source filtering, independent tap sync and release.py against the workflow.",
+          "reviewed_code_fingerprint": "31bf7c1e75b3735fb07d2c8f2ace1ed71190f7abca972651e12081c54e7ba4fe",
+          "reviewed_diff_fingerprint": "fc99c3253f2ab7c1d7937f395e6c6a87bf5586715bbd3a1694bd78d3d404519c",
+          "spec_material_hash": "a20a6dad51347b7f381edd0915739d14c361309bfe7b8f24ebf99501c81e875d"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Checked memoria executable naming and version JSON against both manifests and public artifacts.",
+          "reviewed_code_fingerprint": "31bf7c1e75b3735fb07d2c8f2ace1ed71190f7abca972651e12081c54e7ba4fe",
+          "reviewed_diff_fingerprint": "fc99c3253f2ab7c1d7937f395e6c6a87bf5586715bbd3a1694bd78d3d404519c",
+          "spec_material_hash": "13f438caa8d290c534e3099f31137556d59435f2de72db328d2f41ca81d8269a"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Verified release job write limits, PR read-only access, private data exclusion and digest checks.",
+          "reviewed_code_fingerprint": "31bf7c1e75b3735fb07d2c8f2ace1ed71190f7abca972651e12081c54e7ba4fe",
+          "reviewed_diff_fingerprint": "fc99c3253f2ab7c1d7937f395e6c6a87bf5586715bbd3a1694bd78d3d404519c",
+          "spec_material_hash": "ea399166657cf51c6f12fe3ddbf99b1f9f400a60d18ddd5ae8a311ffc74fd877"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Automate trusted distribution and verify release channels (#175)",
@@ -107,7 +138,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797884828Z"
+      "updated_at": "1797885470Z"
     },
     "trajectory": {
       "active_boundaries": [

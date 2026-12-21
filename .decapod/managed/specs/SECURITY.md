@@ -3,6 +3,10 @@
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
+## Release boundaries
+
+The distribution workflow accepts stable tags pointing to main history with a matching workspace version. PRs have read access only. Release archives contain the native executable, crate file lists are checked before publish, and flake.nix filters the source tree to manifests, the lockfile and Rust sources. Keep notes outside these public inputs. The Cachix and registry tokens belong only in repository secrets. The GitHub release job alone needs contents write permission.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
