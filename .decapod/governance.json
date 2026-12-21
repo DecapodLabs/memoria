@@ -49,6 +49,11 @@
       "id": "chk_homebrew_v010_sync",
       "summary": "Synced packaging/homebrew/memoria.rb, docs/installation.md, docs/limitations-and-troubleshooting.md, and Decapod 0.198.0 entrypoints/specs with verified Homebrew tap v0.1.0",
       "input_digest": "sha256:c98b45b4e6b1b728bfb9b234d0f9b76e28bf431d30e1a14ca8550ae57e658c94"
+    },
+    {
+      "id": "chk_decapod_0198_alignment",
+      "summary": "Align AGENTS/CLAUDE/GEMINI/CODEX.md, .gitignore memoria whitelist rules, and living specs manifest to Decapod 0.198.0",
+      "input_digest": "sha256:261998f81d325c0b229278261e8635fef608f03afd5a9219ac42fc2f4c271f6e"
     }
   ],
   "intents": {
