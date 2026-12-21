@@ -59,6 +59,11 @@
       "id": "ckpt-file-2",
       "summary": "feat(unified_recall): add verified-fix structured search, checkout applicability check (#159), and bounded RRF (#160)",
       "input_digest": "sha256:c1f2852b879053f2eef78225180deccf7eceff27988a5188228c59926ae2db78"
+    },
+    {
+      "id": "ckpt-file-3",
+      "summary": "feat(librarian): bind full grant scope digest in cache keys and add multi-source permission intersection (#139)",
+      "input_digest": "sha256:9d01b5c0e6dd16ac13e2e1b80b5883c98e705d126684df48747ccaba4cf23aef"
     }
   ],
   "intents": {
