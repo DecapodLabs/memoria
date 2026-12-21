@@ -99,6 +99,11 @@
       "id": "ckpt-file-10",
       "summary": "fix(unified_recall): enforce min_score before multiplicative outcome boosts so unanswerable queries abstain (#159, #160)",
       "input_digest": "sha256:a0ef3fc51106e942ee44054328db52bdd90d5efb02f05f5c86a75187051ac9cd"
+    },
+    {
+      "id": "ckpt-file-11",
+      "summary": "test(bench): add reproducible #160 benchmark comparing day-zero recall and shipped LocalHybrid vs bounded RRF",
+      "input_digest": "sha256:9131ce96d3057adc5aa786705754dc0a57290928ca535a1dd1eaf787394ec528"
     }
   ],
   "intents": {
