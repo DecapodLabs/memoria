@@ -64,6 +64,11 @@
       "id": "memoria-128-crate-and-release",
       "summary": "Rename crate to decapod-memoria (keeping memoria binary), add release.yml, and reconcile proof contract (#128)",
       "input_digest": "sha256:db24c625b4bacada5b8a2e7c2e848f7c6396f74e646eac8f6e0668fb9b76b080"
+    },
+    {
+      "id": "memoria-readme-support-restored",
+      "summary": "Restore Support Memoria donation link alongside Install Memoria with regression test",
+      "input_digest": "sha256:69ac9dae5f3d00838010134b5453ccd8c63da0f0e16d6b40647211c9ba0cf613"
     }
   ],
   "intents": {
@@ -107,33 +112,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Renamed Cargo package to decapod-memoria retaining memoria binary/lib, anchored crate include list, and added release.yml workflow (#128, #142-#144)",
-          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
-          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
+          "reason": "Restored README Support Memoria donation link alongside Install Memoria with regression coverage (#143)",
+          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
+          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
           "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "CLI binary remains memoria; version_info adds crate_name=decapod-memoria",
-          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
-          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
+          "reason": "README Support Memoria link restored to verified Stripe destination without changing CLI interfaces",
+          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
+          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
           "spec_material_hash": "7efab44e4cbb7a4b211bc89e051659fae4c5378bb3462607f397911f632e500c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Added release.yml for multi-platform standalone memoria release archives with SHA256SUMS.txt",
-          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
-          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
+          "reason": "Release workflow and Linux validation path unchanged",
+          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
+          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
           "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Anchored Cargo include list excludes .decapod/, notes, and credentials from crate packages; release.yml publishes checksums only on tag/dispatch",
-          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
-          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
+          "reason": "External hosted Stripe link adds zero client-side scripts or repo credentials",
+          "reviewed_code_fingerprint": "2ff5f3f8bb9214c9670e1a03423d0749950eda23abaf4076873e97f13e1282fa",
+          "reviewed_diff_fingerprint": "d249008d30a3f62abaa66592ddf889c4b8a0f04ca5f325f05dc6ea5940208cbe",
           "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
         }
       ],
@@ -145,7 +150,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797828530Z"
+      "updated_at": "1797828691Z"
     },
     "trajectory": {
       "active_boundaries": [

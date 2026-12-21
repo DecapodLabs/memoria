@@ -325,4 +325,19 @@ fn docs_manifest_and_claims_gate() {
         }
     }
     assert!(page_count >= 10, "expected full product doc set, found {page_count}");
+
+    // Regression guard: README.md must preserve both Install Memoria and the verified Support Memoria donation link.
+    let readme = fs::read_to_string(repo_root.join("README.md")).expect("read README.md");
+    assert!(
+        readme.contains("https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private"),
+        "README.md must preserve the private Install Memoria template link"
+    );
+    assert!(
+        readme.contains("https://buy.stripe.com/9B65kD9ws16ogDxb7483C00"),
+        "README.md must preserve the verified Support Memoria donation link"
+    );
+    assert!(
+        readme.contains("Support Memoria"),
+        "README.md must preserve visible Support Memoria call to action"
+    );
 }

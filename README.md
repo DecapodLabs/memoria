@@ -20,8 +20,10 @@
 <br></br>
 <p align="center">
   <a href="https://github.com/new?template_owner=DecapodLabs&amp;template_name=memoria&amp;visibility=private&amp;name=memoria&amp;owner=%40me"><img src="https://img.shields.io/badge/Install_Memoria-238636?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Install Memoria"></a>
+  &nbsp;
+  <a href="https://buy.stripe.com/9B65kD9ws16ogDxb7483C00"><img src="https://img.shields.io/badge/Support_Memoria-e54826?style=for-the-badge&amp;logo=heart&amp;logoColor=white" alt="Support Memoria"></a>
 </p>
 <br></br>
 <p align="center">Private GitHub template or local-only directory (<code>memoria init</code>). Offline recall. Zero daemon.</p>
 
-<p align="center"><a href="https://decapodlabs.ai/docs/memoria/">Documentation</a> · <a href="https://decapodlabs.ai/docs/memoria/xkcd-quickstart/">First Task (xkcd)</a> · <a href="docs/">Docs Source</a></p>
+<p align="center"><a href="https://decapodlabs.ai/docs/memoria/">Documentation</a> · <a href="https://decapodlabs.ai/docs/memoria/xkcd-quickstart/">First Task (xkcd)</a> · <a href="docs/">Docs Source</a> · <a href="https://buy.stripe.com/9B65kD9ws16ogDxb7483C00">Support Memoria</a></p>
