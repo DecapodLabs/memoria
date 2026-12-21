@@ -72,6 +72,11 @@
       "id": "ckpt-memoria-960-merged",
       "summary": "Merged origin/main (#111 Glacier CLI) into memoria-core (#109) + bitemporal recall (#110) branch; 100% workspace tests pass; .decapod/config.toml matches origin/main byte-for-byte",
       "input_digest": "sha256:7dfabdb0287316a9b8864726e3446d7d37ad6ca442ef4817bca3f79b0cf502d4"
+    },
+    {
+      "id": "ckpt-memoria-960-digest",
+      "summary": "Reconciled reviewed_sources_digest for new Cargo workspace manifest without touching any toolchain pins (#54 preserved)",
+      "input_digest": "sha256:236af5ac7acf94853058457d5e3ce028af93bb6ec9df37fa57405293fe18d9d5"
     }
   ],
   "intents": {
