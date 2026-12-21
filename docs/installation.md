@@ -14,7 +14,7 @@ Memoria compiles to a single standalone Rust binary with zero external database 
 | **Standalone binary (build from source)** | **Available & Verified** | `cargo build --release --locked` produces `target/release/memoria` with zero runtime dependency on Cargo or Decapod. |
 | **Prebuilt GitHub Release Tarballs** | **Automated via `release.yml`** | Tag-triggered multi-platform builds for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` with per-archive `.sha256` and `SHA256SUMS.txt`. |
 | **Nix Flake (`flake.nix`)** | **In-Repo (Ready for Nix hosts)** | Reproducible `flake.nix` (`pname = "memoria-ai"`) included at repository root (`nix build` / `nix run`). |
-| **Homebrew Formula (`packaging/homebrew/memoria.rb`)** | **In-Repo (Pending Tap Release)** | Ready-to-publish formula included in `packaging/homebrew/memoria.rb`; not yet published to `decapodlabs/homebrew-tap`. |
+| **Homebrew Formula (`packaging/homebrew/memoria.rb`)** | **Planned (In-Repo, Pending Tap Release)** | Ready-to-publish formula included in `packaging/homebrew/memoria.rb`; not yet published to `decapodlabs/homebrew-tap`. |
 
 ---
 
