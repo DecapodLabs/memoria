@@ -95,6 +95,11 @@
       "id": "fix-ci-git-identity",
       "summary": "Set local git user.name/user.email in cross_client_qualification and provenance_and_recall test fixtures for clean CI runners",
       "input_digest": "sha256:86a309195442998d7448607be91266bd5b9d86b0e1013cb4304398eb59723d45"
+    },
+    {
+      "id": "reconcile-pr151-v0-197-0",
+      "summary": "Reconcile origin/main 04f1162 (#151) into PR #154 and refresh deterministic v0.197.0 specs",
+      "input_digest": "sha256:36c960b2e622e5e9106c08b58e51103585f62568264f9ac3362807cf9dc2e9f4"
     }
   ],
   "intents": {
@@ -138,33 +143,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Added local repo git identity config in cross_client_qualification and provenance_and_recall tests for clean CI runners.",
-          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
-          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
+          "reason": "Reconciled origin/main 04f1162 (#151) and refreshed deterministic v0.197.0 specs.",
+          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
+          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
           "spec_material_hash": "2a103cd3c8addcf144f1a71784f4a19e8db797539877b3f257a009355a4e7df6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound #112-#114 CLI contract review after test fix under decapod v0.197.0.",
-          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
-          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
+          "reason": "Rebound #112-#114 CLI contract review after #151 merge under decapod v0.197.0.",
+          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
+          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
           "spec_material_hash": "5cc64cf15b1bc45a70b0683f2525aefeb408ba2a740be571542d56ffd0119770"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
-          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
+          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
+          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
           "spec_material_hash": "9b294041cf7c239f3f5e34bdc11abc2538ef2b12d6d05b63cb87b3f1987c8a4c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Operational and security contracts unchanged relative to origin/main.",
-          "reviewed_code_fingerprint": "300989ffd1270bed98d8199677da63ab2c4c69d3d0c4dc6aa6ec28202ccaa01d",
-          "reviewed_diff_fingerprint": "a586ce74964791130bbb2158d20061074675bf72bd213af2d5bfced1621bbbdc",
+          "reviewed_code_fingerprint": "8863ef58356ec6520930f6be17d7a9fb2f9aea91ab73c8965c332c452fb22212",
+          "reviewed_diff_fingerprint": "1b4320b02507ee3dd4f3f4f231bbb7bfe2a3fa716a8a2d4f8910ba76b301c370",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -176,7 +181,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797835763Z"
+      "updated_at": "1797835822Z"
     },
     "trajectory": {
       "active_boundaries": [
