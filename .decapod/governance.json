@@ -149,20 +149,20 @@
           "spec_material_hash": "93215a176e361bfe3da2d55b8838ce79844dfe93b7b52b3129fa5fa2ef3bbf45"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated OPERATIONS.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
-          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
-          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
-          "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
+          "reason": "Reviewed OPERATIONS.md after merging origin/main (d058767) with memoria-core (#109) and bitemporal recall (#110); standalone CLI operational contract and release pipeline remain intact",
+          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
+          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "spec_material_hash": "a7fd1d7c9547706e95707dd09609fad4de33d190ea2206e4faf0d3ee70807c13"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated SECURITY.md for standalone memoria-core (#109) extraction, bitemporal recall (#110), and portability status (#54).",
-          "reviewed_code_fingerprint": "6dc81ac13d860a554d3f7b288c1ae5d2a2d72dc8d3e1ee15bb9b6ad77ec363ff",
-          "reviewed_diff_fingerprint": "86a8a1faeabcf91bc12b76d668ff9a92dc807c756e459a539d2225ba78fcedcb",
-          "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
+          "reason": "Reviewed SECURITY.md after merging origin/main (d058767) with memoria-core (#109) and bitemporal recall (#110); zero-Decapod core isolation, #![forbid(unsafe_code)], and withdrawn/sensitivity/redaction gates preserve all security invariants",
+          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
+          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
       "state": "APPROVED",
@@ -173,7 +173,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797834670Z"
+      "updated_at": "1797834701Z"
     },
     "trajectory": {
       "active_boundaries": [
