@@ -23,7 +23,7 @@
   <a href="https://buy.stripe.com/9B65kD9ws16ogDxb7483C00"><img src="https://img.shields.io/badge/Support_Memoria-e54826?style=for-the-badge&amp;logo=heart&amp;logoColor=white" alt="Support Memoria"></a>
 </p>
 <br></br>
-<p align="center">Clone locally. Open your agent. Feed it everything.</p>
+<p align="center">Click the button above. Clone locally. Open your agent. Feed it everything.</p>
 <p align="center">Optional: copy/paste this to your chats and agents:</p>
 <p align="center">
   <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
