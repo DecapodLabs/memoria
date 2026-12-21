@@ -8,6 +8,7 @@ pub mod codec;
 pub mod config;
 pub mod decapod_kernel;
 pub mod edges;
+pub mod glacier_cli;
 pub mod ingest;
 pub mod lifecycle;
 pub mod lineage;

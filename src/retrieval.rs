@@ -750,6 +750,9 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         );
     }
     let commit = revision(&req.revision)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_rank(&commit, req);
+    }
     let use_semantic = req.mode != SemanticMode::Lexical;
     let offline_fallback = req.mode == SemanticMode::RemoteByok;
 

@@ -55,6 +55,8 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
         return Err("malformed diff-tree output".into());
     }
     let mut changed_paths = 0usize;
+    let mut v2_paths = 0usize;
+    let mut glacier_changed: Vec<(String, String)> = Vec::new();
     for pair in parts.chunks_exact(2) {
         let meta = std::str::from_utf8(pair[0]).map_err(|_| "invalid diff metadata")?;
         let path = std::str::from_utf8(pair[1]).map_err(|_| "invalid diff path")?;
@@ -62,7 +64,9 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
             return Err("unsafe or non-data path in diff".into());
         }
         let rest = &path["note-data/".len()..];
-        if rest != "graph" && rest.parse::<u32>().is_err() {
+        let is_v2 = rest == "graph" || rest.parse::<u32>().is_ok();
+        let is_glacier = crate::scale_store::is_glacier_note_data_path(rest);
+        if !is_v2 && !is_glacier {
             return Err("unrecognized path under note-data/".into());
         }
         let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
@@ -76,7 +80,31 @@ pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
                 "only regular file additions/modifications under note-data/ are allowed".into(),
             );
         }
+        if is_v2 {
+            v2_paths += 1;
+        } else {
+            glacier_changed.push((path.to_owned(), fields[3].to_owned()));
+        }
         changed_paths += 1;
+    }
+
+    if !glacier_changed.is_empty() && v2_paths == 0 {
+        let oids: Vec<String> = glacier_changed.iter().map(|(_, oid)| oid.clone()).collect();
+        let blobs = crate::store::cat_file_batch(&oids)?;
+        let pairs: Vec<(String, Vec<u8>)> = glacier_changed
+            .into_iter()
+            .zip(blobs)
+            .map(|((p, _), b)| (p, b))
+            .collect();
+        let gv = crate::scale_store::verify_glacier_blobs(&pairs)?;
+        return Ok(json!({
+            "fast_path_eligible": true,
+            "storage_format": "memoria.scale.v1",
+            "base": base,
+            "commit": commit,
+            "changed_paths": changed_paths,
+            "glacier": gv
+        }));
     }
 
     // 3. Verify canonical Memoria graph & datagram invariants.
@@ -866,12 +894,23 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
     }
 
     let final_head = revision("HEAD")?;
-    let snap = Snapshot::load(&final_head)?;
+    let (nodes, labels, storage_format) = if crate::glacier_cli::is_glacier_commit(&final_head) {
+        let st = crate::glacier_cli::glacier_status(&final_head)?;
+        (
+            st["nodes"].as_u64().unwrap_or(0) as usize,
+            st["labels"].as_u64().unwrap_or(0) as usize,
+            "memoria.scale.v1",
+        )
+    } else {
+        let snap = Snapshot::load(&final_head)?;
+        (snap.records.len(), snap.graph.labels.len(), "v2")
+    };
     Ok(json!({
         "commit": final_head,
         "branch": branch,
-        "nodes": snap.records.len(),
-        "labels": snap.graph.labels.len(),
+        "storage_format": storage_format,
+        "nodes": nodes,
+        "labels": labels,
         "sync_state": sync_state,
         "fetch_status": fetch_status,
         "drained": drained,

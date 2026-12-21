@@ -77,6 +77,11 @@
       "id": "cp-memoria-100-103-merged-51f37c9",
       "summary": "Merge origin/main (51f37c9) and preserve canonical macos-aarch64 Cellar Rust paths + reviewed_commands_digest",
       "input_digest": "sha256:b4f9701b81dc038466d45d991f2652e885866902fb229924ae116e5dbd40fa19"
+    },
+    {
+      "id": "reconcile-main-pr111",
+      "summary": "Reconcile origin/main (#111 Glacier CLI integration) into #100-#103 branch and refresh spec attestations",
+      "input_digest": "sha256:2d2b5784f2e59c42a55f854c316a491f5acec0189b3e3ba9a242856918093c70"
     }
   ],
   "intents": {

@@ -106,6 +106,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Lineage & edges | `memoria lineage` / `memoria edges` | Stdin JSON (`revision`, `node_id`, optional `trusted_checkpoint`, `max_sensitivity`, `max_commits`, `max_blobs`, `additional_heads`) / none for `edges` | None (read-only, offline) | JSON with `(repo, commit, logical_id, content_ref)` occurrences, `fork_state`, separated `claimed_attribution`/`commit_authorship`/`verified_evidence`, `trusted_checkpoint`, `work`, `partial`; `edges` returns canonical edge kind inventory | `tests/lineage_and_edges.rs` |
 | Dependency review | `memoria review-dependencies` | Stdin JSON (`from_rev`, `to_rev`, optional `max_depth`, `max_visits`, `max_bytes`, `limit`, `after`, `max_sensitivity`, `evidence_observations`) | None (read-only, offline; zero decision reversal or authority change) | JSON with `changed_assumptions`, `review_candidates` (with `witness_path`, `original_assumption`, `changed_source`, `reason`), `coverage`, `pagination` | `tests/dependency_review.rs`, `tests/lineage_qualification.rs` |
 | Identity generator | `memoria mascot <svg\|gif\|html\|geometry\|all> [OUT]` | Canonical `MascotSpec` & spectral stops | Generated on demand, untracked by default: `assets/memoria.svg`, `assets/memoria.gif`, `assets/memoria-interactive.html` (or JSON stdout) | Deterministic SVG/GIF89a/HTML/JSON previews. The README uses separate Orbit assets. | `tests/mascot.rs` |
+| Glacier scalable CLI (`memoria.scale.v1`) | `memoria migrate-glacier BASE BRANCH` / `get REV ID` / `scale-deps REV ID [HOPS] [MAX]` / `scale-history ID REV1 [REV2...]` (plus transparent Glacier dispatch in `status`, `lookup`, `rank`, `capture`, `sync`, `verify-data`, `check-ci-diff`) | Pinned Git revision (O(1) paged `.rtg`/`.led`/`.mba`/`.adj` blobs via batched `git cat-file --batch`, zero full-corpus scans, 256-byte datagram enforcement) | Pending `refs/heads/memoria/<branch>` via O(1) `git fast-import` with automatic 4,096-record archive rollover | JSON with `storage_format: "memoria.scale.v1"`, `io_stats`, advisory `report` (`auto_invalidated: false`, `blocks_inflated: 0`), and cross-tier `occurrences` (`v2_flat` + `active` + `sealed_archive`) | `tests/glacier_cli_qualification.rs`, `tests/scale_qualification_50m.rs`, `docs/benchmarks/glacier-cli-and-50m-qualification.md` |
 | RPC/plugin | | | | | |
 | Event/file boundary | | | | | |
 
@@ -146,8 +147,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (18 files), `tests/` (21 files)
+- Repository signal fingerprint: `4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (19 files), `tests/` (22 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
