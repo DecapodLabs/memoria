@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "e0d54c9d111e4986f368d81937bd3d83113024c4",
+    "accepted_commit": "b23912af0aa2f2b95a8132d58e248418f9beb93c",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,30 +40,19 @@
     }
   },
   "change": {
-    "id": "change_01MABQR4P7VBFY3DBVS1CWPF2K",
-    "base_commit": "e0d54c9d111e4986f368d81937bd3d83113024c4",
+    "id": "change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
+    "base_commit": "b23912af0aa2f2b95a8132d58e248418f9beb93c",
     "target_base": "origin/main"
-  },
-  "claims": {
-    "memoria-ai-release-hardening-128": {
-      "statement": "help_info aligns with version_info (name=memoria, crate_name=memoria-ai), regression tests guard crate naming, and release.yml enforces DecapodLabs/memoria repo guard, least-privilege permissions, and package-list hygiene.",
-      "falsifier": "help_info emits non-memoria name, regression tests fail, or release.yml lacks repo guard/least-privilege/package-list hygiene gate.",
-      "status": "supported",
-      "proof_refs": [
-        "cargo test --workspace --locked --no-run",
-        "cargo test --workspace --locked --test ops_and_docs_142_144"
-      ]
-    }
   },
   "checkpoints": [
     {
-      "id": "memoria-ai-release-hardening-128",
-      "summary": "Harden release.yml (repo guard, least-privilege permissions, package-list hygiene gate), align help_info name/crate_name, and add memoria-ai regression guards (#128)",
-      "input_digest": "sha256:61fc38620f23e8e51b7b5ec2c9eafcc0743c1d159f0486b9644a79b3b0be73cf"
+      "id": "chk_homebrew_v010_sync",
+      "summary": "Synced packaging/homebrew/memoria.rb, docs/installation.md, docs/limitations-and-troubleshooting.md, and Decapod 0.198.0 entrypoints/specs with verified Homebrew tap v0.1.0",
+      "input_digest": "sha256:c98b45b4e6b1b728bfb9b234d0f9b76e28bf431d30e1a14ca8550ae57e658c94"
     }
   ],
   "intents": {
-    "intent:change_01MABQR4P7VBFY3DBVS1CWPF2K": {
+    "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -73,14 +62,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MABQR4P7VBFY3DBVS1CWPF2K",
+      "id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Supersede decapod-memoria with memoria-ai Cargo package name for crates.io release (#128)",
-      "refined_intent": "Supersede decapod-memoria with memoria-ai Cargo package name for crates.io release (#128)",
+      "raw_intent": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
+      "refined_intent": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -93,7 +82,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Supersede decapod-memoria with memoria-ai Cargo package name for crates.io release (#128)",
+      "intent": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -101,156 +90,91 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented memoria-ai crate packaging and CLI identity regression gate (#128)",
-          "reviewed_code_fingerprint": "98e5959e8b7490a7eaed7a6788510193b8f530944dac03b388b9fb580789e2bc",
-          "reviewed_diff_fingerprint": "0bdf48a2cc71a694992d4c6dba8c5563b0c36d182e710d2868c21d95a57df798",
+          "reason": "Homebrew formula and docs sync do not alter architecture",
+          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
+          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
           "spec_material_hash": "a3267d032506f4d7aecdb3ab534d4498b77dcae114b2ae936a75ae6176b3920c"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Aligned help_info() with version_info() to emit name=memoria and crate_name=memoria-ai (#128)",
-          "reviewed_code_fingerprint": "98e5959e8b7490a7eaed7a6788510193b8f530944dac03b388b9fb580789e2bc",
-          "reviewed_diff_fingerprint": "0bdf48a2cc71a694992d4c6dba8c5563b0c36d182e710d2868c21d95a57df798",
+          "reason": "Homebrew formula and docs sync do not alter CLI interfaces",
+          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
+          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
           "spec_material_hash": "227b074f38a7555c9e45a94af1bfd47462d9cce9d856495fabd027680e33b03f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented DecapodLabs/memoria repo guard, least-privilege permissions, and package-list hygiene gate in release.yml (#128)",
-          "reviewed_code_fingerprint": "98e5959e8b7490a7eaed7a6788510193b8f530944dac03b388b9fb580789e2bc",
-          "reviewed_diff_fingerprint": "0bdf48a2cc71a694992d4c6dba8c5563b0c36d182e710d2868c21d95a57df798",
-          "spec_material_hash": "b3e3ca1a724d98b5694641a9bc073e544e9794f64c149efa306dd0100ed0f41b"
+          "reason": "Synced packaging/homebrew/memoria.rb and installation docs with published DecapodLabs/homebrew-tap v0.1.0 formula",
+          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
+          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
+          "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented least-privilege release.yml permissions, persist-credentials=false, repo guard, and package-list hygiene gate (#128)",
-          "reviewed_code_fingerprint": "98e5959e8b7490a7eaed7a6788510193b8f530944dac03b388b9fb580789e2bc",
-          "reviewed_diff_fingerprint": "0bdf48a2cc71a694992d4c6dba8c5563b0c36d182e710d2868c21d95a57df798",
+          "reason": "Homebrew formula pins exact SHA-256 digests from GitHub Releases v0.1.0",
+          "reviewed_code_fingerprint": "04e20f7cf5fddb1c2286e2c75c22ca55431e373fd92e4dd8f42583e6706ea5a6",
+          "reviewed_diff_fingerprint": "b5166644d4d4acd07738f8c26be1f7acfd8e040c037a910a69afcebf034edb30",
           "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Supersede decapod-memoria with memoria-ai Cargo package name for crates.io release (#128)",
+      "title": "Sync Homebrew v0.1.0 formula and docs after live brew tap verification",
       "todo_ids": [
-        "code_01mabfm73vtj7bcq"
+        "docs_01macdwd2614w5gz"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797837848Z"
+      "updated_at": "1797861168Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:00151c4588fc1e3fcf16d413bc4eea8bf409efd0adb3f243a4cc63339f9be0b5",
-      "checks": [
-        {
-          "name": "cargo-test-workspace-no-run",
-          "status": "passed"
-        },
-        {
-          "name": "cargo-test-workspace-ops-and-docs",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:59e4b3836b3fecda387e8852f14e14ecc2def3e25c9aa91e74bb8d658d10115d",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MABQR4P7VBFY3DBVS1CWPF2K",
+            "intent_id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MABQR4P7VBFY3DBVS1CWPF2K",
+            "intent_id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MABQR4WC9SGTFY5411N9BEFC",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MABQR4P7VBFY3DBVS1CWPF2K",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MABQR4WC9SGTFY5411N9BEFC": {
-            "evidence_only": true,
-            "id": "branch_01MABQR4WC9SGTFY5411N9BEFC",
-            "intent_id": "intent:change_01MABQR4P7VBFY3DBVS1CWPF2K",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "src/ops.rs",
-                  "tests/ops_and_docs_142_144.rs",
-                  ".github/workflows/release.yml",
-                  ".decapod/config.toml",
-                  "src/ops.rs",
-                  "tests/ops_and_docs_142_144.rs",
-                  ".github/workflows/release.yml",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md"
-                ],
-                "proof_refs": [
-                  "cargo-test-workspace-ops-and-docs",
-                  "cargo-test-workspace-no-run"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/release.yml",
-        "src/ops.rs",
-        "tests/ops_and_docs_142_144.rs"
-      ],
-      "intent_id": "intent:change_01MABQR4P7VBFY3DBVS1CWPF2K",
-      "modified_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".github/workflows/release.yml",
-        "src/ops.rs",
-        "tests/ops_and_docs_142_144.rs"
-      ],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MACDX1JQ1J5DP1ZY69Z6W9FB",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MABQR4WC9SGTFY5411N9BEFC",
+      "run_id": "branch_01MACDX1PQE6AJB2EXRH2P55XZ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mabfm73vtj7bcq",
+      "task_id": "docs_01macdwd2614w5gz",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
