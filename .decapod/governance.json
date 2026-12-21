@@ -59,6 +59,11 @@
       "id": "memoria-142-final",
       "summary": "Add observed xkcd #3339 dialogue callout and refresh spec reviews (#142-#144)",
       "input_digest": "sha256:fcd0dadaab463f90c915560a3f0d29aef0587778b1a2ef71956e2d035b43e954"
+    },
+    {
+      "id": "memoria-128-crate-and-release",
+      "summary": "Rename crate to decapod-memoria (keeping memoria binary), add release.yml, and reconcile proof contract (#128)",
+      "input_digest": "sha256:db24c625b4bacada5b8a2e7c2e848f7c6396f74e646eac8f6e0668fb9b76b080"
     }
   ],
   "intents": {
@@ -102,33 +107,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented src/ops.rs standalone CLI contract, verify_single_append, flake.nix, Homebrew formula, and ops_and_docs_142_144 tests (#142-#144, #127-#128)",
-          "reviewed_code_fingerprint": "5f7fcec02ac1ec3914849eec6ef2d153dd45f19470e127571bfb7f3124baf4fe",
-          "reviewed_diff_fingerprint": "57161762cdf65cc1db37a46779e80d81eec92a256ca653ae2da8a501b7b746f3",
+          "reason": "Renamed Cargo package to decapod-memoria retaining memoria binary/lib, anchored crate include list, and added release.yml workflow (#128, #142-#144)",
+          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
+          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
           "spec_material_hash": "8402abac1ea894310f45aaf28f9e6d95553848364363214dcf03d73a72f0d916"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Existing CLI and docs/docs.json interfaces preserved; additive standalone commands documented in ARCHITECTURE.md and docs/cli-reference.md",
-          "reviewed_code_fingerprint": "5f7fcec02ac1ec3914849eec6ef2d153dd45f19470e127571bfb7f3124baf4fe",
-          "reviewed_diff_fingerprint": "57161762cdf65cc1db37a46779e80d81eec92a256ca653ae2da8a501b7b746f3",
+          "reason": "CLI binary remains memoria; version_info adds crate_name=decapod-memoria",
+          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
+          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
           "spec_material_hash": "7efab44e4cbb7a4b211bc89e051659fae4c5378bb3462607f397911f632e500c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Standalone binary verified offline under PATH=/usr/bin:/bin; flake.nix and Homebrew formula added without altering CI workflows",
-          "reviewed_code_fingerprint": "5f7fcec02ac1ec3914849eec6ef2d153dd45f19470e127571bfb7f3124baf4fe",
-          "reviewed_diff_fingerprint": "57161762cdf65cc1db37a46779e80d81eec92a256ca653ae2da8a501b7b746f3",
+          "reason": "Added release.yml for multi-platform standalone memoria release archives with SHA256SUMS.txt",
+          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
+          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
           "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved public DecapodLabs/memoria write block, offline SSRF validation, zero-PII verify-append diagnostics, and zero .decapod/managed/specs links in docs",
-          "reviewed_code_fingerprint": "5f7fcec02ac1ec3914849eec6ef2d153dd45f19470e127571bfb7f3124baf4fe",
-          "reviewed_diff_fingerprint": "57161762cdf65cc1db37a46779e80d81eec92a256ca653ae2da8a501b7b746f3",
+          "reason": "Anchored Cargo include list excludes .decapod/, notes, and credentials from crate packages; release.yml publishes checksums only on tag/dispatch",
+          "reviewed_code_fingerprint": "36f363bf8bfc62ee28c25edd9667cfca0a3278e0bd7e1350b952170348cd49d4",
+          "reviewed_diff_fingerprint": "73a9089df2b6a6cae05d7d33bae8b3e40e7a773e5bb06551cba03a8d9a53454d",
           "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
         }
       ],
@@ -140,7 +145,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797828150Z"
+      "updated_at": "1797828530Z"
     },
     "trajectory": {
       "active_boundaries": [

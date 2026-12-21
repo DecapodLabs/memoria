@@ -64,7 +64,8 @@ fn git_in(dir: &Path, args: &[&str]) -> Result<String> {
 
 pub fn version_info() -> Value {
     json!({
-        "name": env!("CARGO_PKG_NAME"),
+        "name": "memoria",
+        "crate_name": env!("CARGO_PKG_NAME"),
         "version": env!("CARGO_PKG_VERSION"),
         "schema_version": VERSION,
         "storage_formats": ["v2_flat", "memoria.scale.v1"],
