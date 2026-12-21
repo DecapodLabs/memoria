@@ -6,7 +6,7 @@
 
 use crate::{
     codec::{gzip_compress, sha256_hex, TarBuilder},
-    store::{capture, oid, revision, words, Attention, Capture, Input, Snapshot},
+    store::{capture_local as capture, oid, revision, words, Attention, Capture, Input, Snapshot},
     Field, MaintenanceState, VERSION,
 };
 use serde_json::{json, Value};
@@ -68,6 +68,9 @@ impl PermittedExportView {
         let mut permitted_ids = Set::new();
         let has_any_redacted = snap.records.values().any(|n| n.payload == "[REDACTED]");
         for (&id, n) in &snap.records {
+            if crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+                continue;
+            }
             let allowed = match max_sensitivity {
                 None => true,
                 // Fail closed when sensitivity filter is active: unset sensitivity and redacted records are excluded.
@@ -520,6 +523,9 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
         labels: Map::new(),
         rename_labels: Map::new(),
         attention,
+        attachments: Map::new(),
+        bitemporal: Map::new(),
+        auxiliary: Map::new(),
         nodes: vec![Input {
             id: node_id,
             payload: "[REDACTED]".into(),
@@ -643,20 +649,29 @@ pub fn find_contradictions(rev: &str) -> Result<Value> {
 
     for (&id, ctx) in &snap.graph.nodes {
         for edge in &ctx.edges {
-            let kind = edge.kind.to_ascii_lowercase();
-            if kind == "contradicts" {
+            let classified = crate::edges::EdgeKind::classify(&edge.kind);
+            if classified.is_contradiction() {
                 let both_active = is_active(id) && is_active(edge.target);
                 if both_active {
                     active_contradictions.push(json!({
                         "source": id,
                         "target": edge.target,
-                        "kind": edge.kind
+                        "kind": edge.kind,
+                        "canonical_kind": classified.canonical_name(),
+                        "reason": edge.reason,
+                        "asserted_by": edge.asserted_by,
+                        "evidence_ref": edge.evidence_ref,
                     }));
                 }
-            } else if kind == "supersedes" {
+            } else if classified.is_supersession() {
                 supersession_chains.push(json!({
                     "newer": id,
-                    "older": edge.target
+                    "older": edge.target,
+                    "kind": edge.kind,
+                    "canonical_kind": classified.canonical_name(),
+                    "reason": edge.reason,
+                    "asserted_by": edge.asserted_by,
+                    "evidence_ref": edge.evidence_ref,
                 }));
                 if is_active(edge.target) {
                     supersession_anomalies.push(json!({

@@ -1,11 +1,15 @@
 #![forbid(unsafe_code)]
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
+    bitemporal::bitemporal_recall,
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
+    edges::edge_inventory,
+    engine::core_info,
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
+    lineage::note_lineage,
     mascot::run_mascot_cmd,
     ops::{
         help_info, init_store, provenance, recall, recover_store, remember, revise, setup_store,
@@ -16,9 +20,10 @@ use memoria::{
         WhyNowRequest,
     },
     retrieval::{
-        evidence_query, rank_search, recover_related_research, resurface_context, scan_injection,
-        DEFAULT_STALE_AFTER_SECS,
+        evidence_query, evidence_query_v2, rank_search, recover_related_research,
+        resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
     },
+    review::review_dependencies,
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{check_ci_diff, sync_repo, verify_data_only, verify_single_append},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
@@ -367,6 +372,12 @@ fn run() -> Result<Value, String> {
             limit.parse().map_err(|_| "invalid limit")?,
             DEFAULT_STALE_AFTER_SECS,
         ),
+        [op] if op == "evidence-v2" => evidence_query_v2(&input()?),
+        [op] if op == "lineage" => note_lineage(&input()?),
+        [op] if op == "edges" => Ok(edge_inventory()),
+        [op] if op == "review-dependencies" => review_dependencies(&input()?),
+        [op] if op == "bitemporal-recall" => bitemporal_recall(&input()?),
+        [op] if op == "core-info" => Ok(core_info()),
         [op, rev] if op == "scan-injection" => scan_injection(rev, None),
         [op, rev, node_id] if op == "scan-injection" => {
             scan_injection(rev, Some(node_id.parse().map_err(|_| "invalid node_id")?))

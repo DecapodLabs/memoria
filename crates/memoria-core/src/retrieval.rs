@@ -139,7 +139,7 @@ fn norm_ascii_byte(b: u8) -> u8 {
 }
 
 /// Build compact packed-u32 trigram frequency vector + L2 norm (zero String allocations).
-pub(crate) fn packed_trigrams(text: &str) -> (HashMap<u32, f64>, f64) {
+pub fn packed_trigrams(text: &str) -> (HashMap<u32, f64>, f64) {
     let bytes = text.as_bytes();
     let mut tf: HashMap<u32, f64> = HashMap::new();
     if bytes.len() < 3 {
@@ -174,7 +174,7 @@ pub(crate) fn packed_trigrams(text: &str) -> (HashMap<u32, f64>, f64) {
 
 /// Zero-String-allocation cosine similarity between query trigrams and a document's text parts,
 /// reusing a caller-provided scratch map cleared per document.
-pub(crate) fn packed_trigram_cosine(
+pub fn packed_trigram_cosine(
     q_trigrams: &HashMap<u32, f64>,
     q_norm: f64,
     parts: &[&str],
@@ -890,14 +890,16 @@ fn score_corpus_filtered(
     };
 
     for (&id, node) in &snap.records {
-        if !node_matches_filters(
-            snap,
-            id,
-            time_from,
-            time_to,
-            &filter_label_ids,
-            denied_sources,
-        ) {
+        if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+            || !node_matches_filters(
+                snap,
+                id,
+                time_from,
+                time_to,
+                &filter_label_ids,
+                denied_sources,
+            )
+        {
             continue;
         }
         n_docs += 1;
@@ -999,14 +1001,16 @@ fn score_corpus_filtered(
             let mut fuzzy_best: Map<u32, ScoredHit> =
                 raw_hits.into_iter().map(|h| (h.id, h)).collect();
             for (&id, node) in &snap.records {
-                if !node_matches_filters(
-                    snap,
-                    id,
-                    time_from,
-                    time_to,
-                    &filter_label_ids,
-                    denied_sources,
-                ) {
+                if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+                    || !node_matches_filters(
+                        snap,
+                        id,
+                        time_from,
+                        time_to,
+                        &filter_label_ids,
+                        denied_sources,
+                    )
+                {
                     continue;
                 }
                 let mut parts: Vec<&str> = Vec::with_capacity(8);
@@ -1631,10 +1635,10 @@ impl TruthIndex {
         let mut contradicts: Map<u32, Set<u32>> = Map::new();
         for (&id, ctx) in &snap.graph.nodes {
             for edge in &ctx.edges {
-                let kind = edge.kind.to_ascii_lowercase();
-                if kind == "supersedes" || kind == "corrects" {
+                let kind = crate::edges::EdgeKind::classify(&edge.kind);
+                if kind.is_supersession() {
                     superseded_by.entry(edge.target).or_default().push(id);
-                } else if kind == "contradicts" || kind == "disputes" {
+                } else if kind.is_contradiction() {
                     contradicts.entry(id).or_default().insert(edge.target);
                     contradicts.entry(edge.target).or_default().insert(id);
                 }
@@ -1786,7 +1790,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
 
     let mut merged: Map<u32, Candidate> = Map::new();
     for (&id, _node) in &snap.records {
-        if dismissed.contains(&id) {
+        if dismissed.contains(&id) || crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
             continue;
         }
         let ctx = &snap.graph.nodes[&id];
@@ -2418,6 +2422,292 @@ pub fn evidence_query(
         "remembered_facts": facts,
         "inferences": inferences,
         "suggestions": suggestions,
+    }))
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceV2Request {
+    pub revision: String,
+    pub query: String,
+    pub now: u64,
+    #[serde(default = "default_evidence_limit")]
+    pub limit: usize,
+    #[serde(default = "default_stale_after")]
+    pub stale_after_secs: u64,
+    #[serde(default)]
+    pub max_sensitivity: Option<u8>,
+    #[serde(default)]
+    pub max_tokens: Option<usize>,
+    #[serde(default)]
+    pub max_bytes: Option<usize>,
+}
+
+fn default_evidence_limit() -> usize {
+    5
+}
+
+fn record_permitted_for_evidence(node: &crate::Datagram, max_sensitivity: Option<u8>) -> bool {
+    match max_sensitivity {
+        None => true,
+        Some(max_s) => {
+            node.payload != "[REDACTED]"
+                && node
+                    .metadata
+                    .get(Field::Sensitivity)
+                    .is_some_and(|v| v.code() <= max_s)
+        }
+    }
+}
+
+/// #101 + #82 + #83/#84 + #86 Obsolete-statement aware evidence query returning permitted current
+/// disposition, revision paths (with reasons/asserting party/evidence refs), forks, contrary
+/// evidence, and missing context under strict privacy and serialized response budgets.
+pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
+    if let Some(max_s) = req.max_sensitivity {
+        if max_s > 3 {
+            return Err(format!("invalid max_sensitivity {max_s} (expected 0..=3)"));
+        }
+    }
+    let commit = revision(&req.revision)?;
+    let snap = Snapshot::load(&commit)?;
+    let truth = TruthIndex::from_snapshot(&snap);
+
+    let hits = score_corpus(&snap, &req.query, true);
+    let min_threshold = 0.15_f64;
+
+    // Enforce #83/#84 disclosure BEFORE selecting matched_original_ids or walking revision paths.
+    let mut restricted_matches_omitted = 0usize;
+    let mut raw_qualifying: Vec<ScoredHit> = Vec::new();
+    for h in hits {
+        if h.score < min_threshold {
+            continue;
+        }
+        let Some(rec) = snap.records.get(&h.id) else {
+            continue;
+        };
+        if !record_permitted_for_evidence(rec, req.max_sensitivity) {
+            restricted_matches_omitted += 1;
+            continue;
+        }
+        raw_qualifying.push(h);
+    }
+
+    if raw_qualifying.is_empty() {
+        return Ok(json!({
+            "version": VERSION,
+            "revision": commit,
+            "query": req.query,
+            "status": "abstain",
+            "current_disposition": "abstain",
+            "max_sensitivity": req.max_sensitivity,
+            "restricted_omitted": restricted_matches_omitted > 0,
+            "llm_invoked": false,
+            "matched_original_ids": [],
+            "revision_paths": [],
+            "forks": [],
+            "contrary_evidence": [],
+            "missing_context": [],
+            "remembered_facts": [],
+            "budget": {
+                "max_tokens": req.max_tokens,
+                "max_bytes": req.max_bytes,
+                "truncated": false
+            }
+        }));
+    }
+
+    let matched_original_ids: Vec<u32> = raw_qualifying.iter().map(|h| h.id).collect();
+    let mut revision_paths: Vec<Value> = Vec::new();
+    let mut forks: Vec<Value> = Vec::new();
+    let mut contrary_evidence: Vec<Value> = Vec::new();
+    let mut missing_context: Vec<String> = Vec::new();
+    let mut terminal_ids: Set<u32> = Set::new();
+    let mut seen_contrary: Set<(u32, u32)> = Set::new();
+    let mut any_superseded = false;
+
+    for h in &raw_qualifying {
+        let mut stack: Vec<(u32, Vec<Value>)> = vec![(h.id, Vec::new())];
+        let mut visited: Set<u32> = Set::new();
+        let mut local_terminals: Vec<u32> = Vec::new();
+
+        while let Some((curr, path_steps)) = stack.pop() {
+            if !visited.insert(curr) {
+                missing_context.push("supersession_cycle_detected".into());
+                continue;
+            }
+            let nexts = truth.superseded_by.get(&curr).cloned().unwrap_or_default();
+            if !nexts.is_empty() {
+                any_superseded = true;
+                let mut permitted_nexts = Vec::new();
+                for nxt in nexts {
+                    let Some(nxt_rec) = snap.records.get(&nxt) else {
+                        missing_context.push("missing_successor_record".into());
+                        continue;
+                    };
+                    if !record_permitted_for_evidence(nxt_rec, req.max_sensitivity) {
+                        missing_context.push("restricted_or_redacted_successor_omitted".into());
+                        continue;
+                    }
+                    permitted_nexts.push(nxt);
+                }
+                if permitted_nexts.is_empty() {
+                    missing_context.push("no_permitted_current_successor".into());
+                    continue;
+                }
+                if permitted_nexts.len() > 1 {
+                    forks.push(json!({
+                        "diverged_from": curr,
+                        "branches": permitted_nexts,
+                        "reason": "multiple_active_supersessors"
+                    }));
+                }
+                for nxt in permitted_nexts {
+                    let edge_info = snap.graph.nodes.get(&nxt).and_then(|ctx| {
+                        ctx.edges.iter().find(|e| {
+                            e.target == curr && crate::edges::EdgeKind::classify(&e.kind).is_supersession()
+                        })
+                    });
+                    let mut next_steps = path_steps.clone();
+                    next_steps.push(json!({
+                        "from_obsolete": curr,
+                        "to_revision": nxt,
+                        "edge_kind": edge_info.map(|e| e.kind.as_str()).unwrap_or("supersedes"),
+                        "canonical_kind": "supersedes",
+                        "reason": edge_info.and_then(|e| e.reason.as_deref()),
+                        "asserted_by": edge_info.and_then(|e| e.asserted_by.as_deref()),
+                        "evidence_ref": edge_info.and_then(|e| e.evidence_ref.as_deref()),
+                        "source_revision": edge_info.and_then(|e| e.source_revision.as_deref()),
+                        "verification_status": "unverified_claim"
+                    }));
+                    stack.push((nxt, next_steps));
+                }
+                continue;
+            }
+
+            if TruthIndex::is_suppressed_record(&snap, curr) {
+                missing_context.push("suppressed_without_replacement".into());
+                continue;
+            }
+            local_terminals.push(curr);
+            terminal_ids.insert(curr);
+            if !path_steps.is_empty() {
+                revision_paths.push(json!({
+                    "matched_obsolete_id": h.id,
+                    "current_terminal_id": curr,
+                    "steps": path_steps
+                }));
+            }
+        }
+
+        for &t in &local_terminals {
+            if let Some(peers) = truth.contradicts.get(&t) {
+                for &peer in peers {
+                    if peer == t {
+                        continue;
+                    }
+                    let Some(peer_rec) = snap.records.get(&peer) else {
+                        continue;
+                    };
+                    if !record_permitted_for_evidence(peer_rec, req.max_sensitivity) {
+                        missing_context.push("restricted_contrary_evidence_omitted".into());
+                        continue;
+                    }
+                    if truth.is_active_claim(&snap, peer) {
+                        let pair = if t < peer { (t, peer) } else { (peer, t) };
+                        if seen_contrary.insert(pair) {
+                            contrary_evidence.push(json!({
+                                "claim_a": pair.0,
+                                "claim_b": pair.1,
+                                "claim_b_payload": snap.records[&pair.1].payload,
+                                "reason": "active_unresolved_contradiction"
+                            }));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    missing_context.sort();
+    missing_context.dedup();
+
+    let current_disposition = if !forks.is_empty() {
+        "forked"
+    } else if !contrary_evidence.is_empty() {
+        "disputed"
+    } else if terminal_ids.is_empty() {
+        "missing_context"
+    } else if any_superseded {
+        "superseded"
+    } else {
+        "settled"
+    };
+
+    let mut facts: Vec<Value> = Vec::new();
+    let max_bytes_limit = req
+        .max_bytes
+        .or_else(|| req.max_tokens.map(|t| t.saturating_mul(4)));
+    let mut truncated_by_budget = false;
+    let base_overhead = 512usize;
+    let mut running_bytes = base_overhead;
+
+    for &tid in terminal_ids.iter().take(req.limit.max(1)) {
+        let node = &snap.records[&tid];
+        let ctx = &snap.graph.nodes[&tid];
+        let node_ts = parse_node_timestamp(&snap, node.time);
+        let age_secs = node_ts.map(|ts| req.now.saturating_sub(ts));
+        let (freshness, stale) = classify_freshness(age_secs, req.stale_after_secs);
+        let attachments = snap.graph.attachments.get(&tid).cloned().unwrap_or_default();
+
+        let item = json!({
+            "node_id": tid,
+            "revision": commit,
+            "payload": node.payload,
+            "source": snap.graph.sources.get(&node.source),
+            "time": snap.graph.times.get(&node.time),
+            "provenance": ctx.provenance,
+            "freshness": freshness,
+            "stale": stale,
+            "attachments": attachments,
+            "signature_establishes_truth": false,
+        });
+        let item_len = serde_json::to_string(&item)
+            .map_err(|_| "encode evidence v2 item")?
+            .len();
+        if let Some(limit_bytes) = max_bytes_limit {
+            if running_bytes + item_len > limit_bytes {
+                truncated_by_budget = true;
+                break;
+            }
+        }
+        running_bytes += item_len;
+        facts.push(item);
+    }
+
+    let tokens_used = estimate_serialized_tokens(running_bytes);
+    Ok(json!({
+        "version": VERSION,
+        "revision": commit,
+        "query": req.query,
+        "status": if current_disposition == "settled" || current_disposition == "superseded" { "grounded" } else { current_disposition },
+        "current_disposition": current_disposition,
+        "max_sensitivity": req.max_sensitivity,
+        "restricted_omitted": restricted_matches_omitted > 0 || missing_context.iter().any(|m| m.contains("restricted")),
+        "llm_invoked": false,
+        "matched_original_ids": matched_original_ids,
+        "revision_paths": revision_paths,
+        "forks": forks,
+        "contrary_evidence": contrary_evidence,
+        "missing_context": missing_context,
+        "remembered_facts": facts,
+        "budget": {
+            "max_tokens": req.max_tokens,
+            "max_bytes": req.max_bytes,
+            "bytes_estimated": running_bytes,
+            "tokens_estimated": tokens_used,
+            "truncated": truncated_by_budget
+        }
     }))
 }
 

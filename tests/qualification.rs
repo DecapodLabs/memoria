@@ -101,7 +101,7 @@ fn dependency_and_safety_qualification() {
     let cargo_toml = fs::read_to_string(root.join("Cargo.toml")).unwrap();
     assert!(root.join("Cargo.lock").is_file(), "Cargo.lock must exist");
 
-    // Verify direct dependencies are strictly serde and serde_json.
+    // Verify direct dependencies are strictly memoria-core, serde, and serde_json.
     let deps_section = cargo_toml
         .split("[dependencies]")
         .nth(1)
@@ -115,13 +115,33 @@ fn dependency_and_safety_qualification() {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|l| l.split('=').next().unwrap().trim())
         .collect();
-    assert_eq!(dep_names, vec!["serde", "serde_json"]);
+    assert_eq!(dep_names, vec!["memoria-core", "serde", "serde_json"]);
 
-    // Verify #![forbid(unsafe_code)] in both crate roots.
+    // Verify standalone memoria-core direct dependencies are strictly serde and serde_json (zero Decapod).
+    let core_toml = fs::read_to_string(root.join("crates/memoria-core/Cargo.toml")).unwrap();
+    let core_deps_section = core_toml
+        .split("[dependencies]")
+        .nth(1)
+        .expect("memoria-core Cargo.toml must have [dependencies]")
+        .split("\n[")
+        .next()
+        .unwrap();
+    let core_dep_names: Vec<&str> = core_deps_section
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.split('=').next().unwrap().trim())
+        .collect();
+    assert_eq!(core_dep_names, vec!["serde", "serde_json"]);
+
+    // Verify #![forbid(unsafe_code)] in all crate roots.
     assert!(fs::read_to_string(root.join("src/lib.rs"))
         .unwrap()
         .contains("#![forbid(unsafe_code)]"));
     assert!(fs::read_to_string(root.join("src/main.rs"))
+        .unwrap()
+        .contains("#![forbid(unsafe_code)]"));
+    assert!(fs::read_to_string(root.join("crates/memoria-core/src/lib.rs"))
         .unwrap()
         .contains("#![forbid(unsafe_code)]"));
 

@@ -1461,7 +1461,7 @@ fn find_record_in_archive_list(
 /// sharing `base`. Preserves `left`'s non-data tree and all sealed `.mba` payloads immutably,
 /// merges active notes, new sealed archives, dictionaries, routing shards, and `.adj` edge shards,
 /// and fails closed on genuine ID/version/dictionary/edge/immutability conflicts.
-pub(crate) fn reconcile_glacier_commits(
+pub fn reconcile_glacier_commits(
     base: &str,
     left: &str,
     right: &str,

@@ -611,6 +611,10 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
             edges.push(Edge {
                 kind: "derived_from".to_string(),
                 target: first_id,
+                reason: None,
+                asserted_by: None,
+                evidence_ref: None,
+                source_revision: None,
             });
         }
         if idx == 0 {
@@ -618,6 +622,10 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
                 edges.push(Edge {
                     kind: "supersedes".to_string(),
                     target: sup_id,
+                    reason: None,
+                    asserted_by: None,
+                    evidence_ref: None,
+                    source_revision: None,
                 });
             }
         }
@@ -645,6 +653,9 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         labels: new_labels,
         rename_labels: BTreeMap::new(),
         attention: BTreeMap::new(),
+        attachments: BTreeMap::new(),
+        bitemporal: BTreeMap::new(),
+        auxiliary: BTreeMap::new(),
         nodes,
         archive_now: None,
         archive_age_secs: None,

@@ -1,0 +1,346 @@
+//! Standalone embedded Rust engine API for `memoria-core` (#109).
+//!
+//! Provides a repository-scoped, thread-safe, zero-Decapod library interface for
+//! both the `memoria` CLI and external embedded Rust consumers (e.g. Decapod
+//! knowledge storage migration `DecapodLabs/decapod#2608`).
+//!
+//! Guarantees:
+//! - Zero dependency on Decapod crates and zero invocation of the `decapod` binary.
+//! - Preserves the fixed 256-byte v2 wire datagram contract and immutable archives.
+//! - Round-trips long bodies, external identifiers, extra relations, and auxiliary
+//!   records in `note-data/aux/<node_id>.json` with SHA-256 integrity verification.
+//! - Supports atomic conditional writes via `git update-ref --stdin` CAS.
+
+use crate::{
+    archive::{archive_at, build_index},
+    bitemporal::{bitemporal_recall, BitemporalRecallRequest},
+    codec::sha256_hex,
+    edges::edge_inventory,
+    lifecycle::{export_rev, redact_node},
+    lineage::{note_lineage, LineageRequest},
+    retrieval::{rank_search, RankRequest},
+    review::{review_dependencies, ReviewRequest},
+    store::{
+        capture_local, capture_local_conditional, git, lookup, recover, revision, search, snapshot,
+        status, verify, with_repo_root, Capture, Edge, QueryOptions, Selector,
+    },
+    Predicate, VERSION,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    collections::BTreeMap as Map,
+    fmt,
+    path::{Path, PathBuf},
+};
+
+/// Semantic version of the `memoria-core` public Rust API.
+pub const CORE_API_VERSION: &str = "1.0.0";
+
+/// Structured error type for embedded `memoria-core` callers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CoreError {
+    InvalidRepo(String),
+    Conflict(String),
+    InvalidInput(String),
+    Integrity(String),
+    NotFound(String),
+    Engine(String),
+}
+
+impl fmt::Display for CoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidRepo(m) => write!(f, "invalid repository: {m}"),
+            Self::Conflict(m) => write!(f, "write conflict: {m}"),
+            Self::InvalidInput(m) => write!(f, "invalid input: {m}"),
+            Self::Integrity(m) => write!(f, "integrity error: {m}"),
+            Self::NotFound(m) => write!(f, "not found: {m}"),
+            Self::Engine(m) => write!(f, "engine error: {m}"),
+        }
+    }
+}
+
+impl std::error::Error for CoreError {}
+
+impl CoreError {
+    pub fn from_engine_msg(msg: String) -> Self {
+        let lower = msg.to_ascii_lowercase();
+        if lower.contains("stale base")
+            || lower.contains("conflict")
+            || lower.contains("different capture")
+            || lower.contains("cannot lock ref")
+            || lower.contains("cas failed")
+        {
+            Self::Conflict(msg)
+        } else if lower.contains("repository root") || lower.contains("not a git repository") {
+            Self::InvalidRepo(msg)
+        } else if lower.contains("truncated")
+            || lower.contains("corrupt")
+            || lower.contains("sha256")
+            || lower.contains("inconsistent")
+            || lower.contains("invalid datagram")
+        {
+            Self::Integrity(msg)
+        } else if lower.contains("missing") || lower.contains("unknown node") {
+            Self::NotFound(msg)
+        } else if lower.contains("invalid") || lower.contains("unsupported") {
+            Self::InvalidInput(msg)
+        } else {
+            Self::Engine(msg)
+        }
+    }
+}
+
+/// Auxiliary record stored outside the fixed 256-byte datagram at `note-data/aux/<node_id>.json`.
+/// Round-trips long bodies (> 240 bytes), external identifiers, extra relations, and custom fields
+/// while preserving the v2 256-byte datagram wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuxiliaryRecord {
+    pub node_id: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_relations: Vec<Edge>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub metadata: Map<String, Value>,
+}
+
+impl AuxiliaryRecord {
+    /// Construct a validated auxiliary record for a long body, computing its SHA-256 digest.
+    pub fn with_long_body(node_id: u32, external_id: Option<String>, long_body: String) -> Self {
+        let digest = sha256_hex(long_body.as_bytes());
+        Self {
+            node_id,
+            external_id,
+            long_body: Some(long_body),
+            body_sha256: Some(digest),
+            extra_relations: Vec::new(),
+            metadata: Map::new(),
+        }
+    }
+
+    /// Verify internal integrity (rejects truncation, missing digest, or SHA-256 mismatch).
+    pub fn verify_integrity(&self, expected_node_id: u32) -> std::result::Result<(), String> {
+        if self.node_id != expected_node_id {
+            return Err(format!(
+                "auxiliary record node_id {} does not match path node_id {expected_node_id}",
+                self.node_id
+            ));
+        }
+        if let Some(ref body) = self.long_body {
+            let expected = self
+                .body_sha256
+                .as_deref()
+                .ok_or("auxiliary long_body missing body_sha256")?;
+            let actual = sha256_hex(body.as_bytes());
+            if actual != expected {
+                return Err(format!(
+                    "auxiliary long_body sha256 mismatch (truncated or corrupted): expected {expected}, got {actual}"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Atomic conditional write precondition for `MemoriaEngine::capture_conditional`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WriteCondition {
+    /// Require `HEAD` to match `expected_base` (the standard capture CAS).
+    ExpectedBase(String),
+    /// Require an explicit target ref (e.g. `refs/heads/main` or `refs/heads/memoria/x`)
+    /// to equal `expected_oid` (`None` means the ref MUST NOT exist yet).
+    /// Atomically updates `ref_name` to the newly created commit via `git update-ref --stdin`.
+    ExpectedRef {
+        ref_name: String,
+        expected_oid: Option<String>,
+    },
+}
+
+/// Machine-readable compatibility, version policy, and capability descriptor for `memoria-core`.
+pub fn core_info() -> Value {
+    json!({
+        "crate": "memoria-core",
+        "crate_version": env!("CARGO_PKG_VERSION"),
+        "core_api_version": CORE_API_VERSION,
+        "wire_datagram_version": VERSION,
+        "datagram_max_bytes": 256,
+        "datagram_max_payload_bytes": 240,
+        "decapod_dependency": false,
+        "decapod_executable_invocation": false,
+        "compatibility_policy": {
+            "older_repos_supported": true,
+            "optional_graph_fields": ["attention", "aliases", "attachments", "bitemporal"],
+            "auxiliary_path_pattern": "note-data/aux/<node_id>.json",
+            "unknown_edge_kinds": "preserved_verbatim",
+            "fixed_datagram_invariance": "256-byte v2 wire contract preserved without mutation"
+        }
+    })
+}
+
+/// Repository-bound embedded Memoria engine.
+///
+/// Each instance is pinned to an explicit Git repository or worktree root and never
+/// mutates process-global working directory or accesses ambient personal stores.
+#[derive(Clone, Debug)]
+pub struct MemoriaEngine {
+    repo_root: PathBuf,
+}
+
+impl MemoriaEngine {
+    /// Open an existing Git repository (or linked worktree) at `repo_root`.
+    pub fn open(repo_root: impl Into<PathBuf>) -> Result<Self, CoreError> {
+        let root = repo_root.into();
+        if !root.join(".git").exists() {
+            return Err(CoreError::InvalidRepo(format!(
+                "{} does not contain a .git directory or worktree pointer",
+                root.display()
+            )));
+        }
+        Ok(Self { repo_root: root })
+    }
+
+    pub fn repo_root(&self) -> &Path {
+        &self.repo_root
+    }
+
+    pub fn info(&self) -> Value {
+        core_info()
+    }
+
+    fn run<T>(&self, f: impl FnOnce() -> std::result::Result<T, String>) -> Result<T, CoreError> {
+        with_repo_root(&self.repo_root, f).map_err(CoreError::from_engine_msg)
+    }
+
+    pub fn head_oid(&self) -> Result<String, CoreError> {
+        self.run(|| revision("HEAD"))
+    }
+
+    pub fn status(&self, rev: &str) -> Result<Value, CoreError> {
+        self.run(|| status(rev))
+    }
+
+    pub fn capture(&self, request: Capture) -> Result<Value, CoreError> {
+        self.run(|| capture_local(request))
+    }
+
+    pub fn capture_conditional(
+        &self,
+        request: Capture,
+        condition: WriteCondition,
+    ) -> Result<Value, CoreError> {
+        self.run(|| capture_local_conditional(request, condition))
+    }
+
+    pub fn verify(&self, base: &str, candidate: &str) -> Result<Value, CoreError> {
+        self.run(|| verify(base, candidate))
+    }
+
+    /// Read and integrity-verify an auxiliary record (`note-data/aux/<node_id>.json`) at `rev`.
+    pub fn read_auxiliary(
+        &self,
+        rev: &str,
+        node_id: u32,
+    ) -> Result<Option<AuxiliaryRecord>, CoreError> {
+        self.run(|| {
+            let commit = revision(rev)?;
+            let spec = format!("{commit}:note-data/aux/{node_id}.json");
+            let raw = match git(&["cat-file", "blob", &spec], &[]) {
+                Ok(b) => b,
+                Err(_) => return Ok(None),
+            };
+            let rec: AuxiliaryRecord = serde_json::from_slice(&raw)
+                .map_err(|e| format!("corrupt or truncated auxiliary record {node_id}: {e}"))?;
+            rec.verify_integrity(node_id)?;
+            Ok(Some(rec))
+        })
+    }
+
+    pub fn lookup(&self, rev: &str, label: &str, hops: u8) -> Result<Value, CoreError> {
+        self.run(|| lookup(rev, label, hops))
+    }
+
+    pub fn search(
+        &self,
+        rev: &str,
+        selector: Selector<'_>,
+        hops: u8,
+        filter: &Predicate,
+        time: Option<u32>,
+        opts: QueryOptions,
+    ) -> Result<Value, CoreError> {
+        self.run(|| search(rev, selector, hops, filter, time, opts))
+    }
+
+    pub fn rank(&self, req: &RankRequest) -> Result<Value, CoreError> {
+        self.run(|| rank_search(req))
+    }
+
+    pub fn bitemporal_recall(&self, req: &BitemporalRecallRequest) -> Result<Value, CoreError> {
+        self.run(|| bitemporal_recall(req))
+    }
+
+    pub fn lineage(&self, req: &LineageRequest) -> Result<Value, CoreError> {
+        self.run(|| note_lineage(req))
+    }
+
+    pub fn review_dependencies(&self, req: &ReviewRequest) -> Result<Value, CoreError> {
+        self.run(|| review_dependencies(req))
+    }
+
+    pub fn edges(&self) -> Value {
+        edge_inventory()
+    }
+
+    pub fn archive_at(&self, rev: &str, now: u64, cutoff: u64) -> Result<Value, CoreError> {
+        self.run(|| archive_at(rev, now, cutoff))
+    }
+
+    pub fn build_index(&self, rev: &str, window_secs: u64) -> Result<Value, CoreError> {
+        self.run(|| build_index(rev, window_secs))
+    }
+
+    pub fn export(
+        &self,
+        rev: &str,
+        fmt: &str,
+        out: Option<&str>,
+        max_sens: Option<u8>,
+    ) -> Result<Value, CoreError> {
+        self.run(|| export_rev(rev, fmt, out, max_sens))
+    }
+
+    pub fn redact(&self, base: &str, node_id: u32, branch: &str) -> Result<Value, CoreError> {
+        self.run(|| redact_node(base, node_id, branch))
+    }
+
+    pub fn snapshot(&self, rev: &str, name: &str) -> Result<Value, CoreError> {
+        self.run(|| snapshot(rev, name))
+    }
+
+    pub fn recover(&self, rev: &str, tree: &str) -> Result<Value, CoreError> {
+        self.run(|| recover(rev, tree))
+    }
+
+    /// Atomically advance or create `ref_name` to `new_oid` iff its current OID equals `expected_old_oid`.
+    pub fn advance_ref_cas(
+        &self,
+        ref_name: &str,
+        new_oid: &str,
+        expected_old_oid: Option<&str>,
+    ) -> Result<(), CoreError> {
+        self.run(|| {
+            let old = expected_old_oid.unwrap_or("0000000000000000000000000000000000000000");
+            let cmd = format!("update {ref_name} {new_oid} {old}\n");
+            git(&["update-ref", "--stdin"], cmd.as_bytes())
+                .map_err(|_| format!("cas failed updating {ref_name} from {old} to {new_oid}"))?;
+            Ok(())
+        })
+    }
+}
