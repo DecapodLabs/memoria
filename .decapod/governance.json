@@ -109,6 +109,11 @@
       "id": "ckpt-file-12",
       "summary": "fix(bench): query exact captured commit OID and shipped rank_search hits key in #160 benchmark",
       "input_digest": "sha256:42c23d48216471312431597581330594984b2c9a1ccac0280d9c3f428e1d9bc2"
+    },
+    {
+      "id": "ckpt-file-13",
+      "summary": "docs(bench): publish measured #160 first useful recall and bounded RRF report",
+      "input_digest": "sha256:bfb5fee64cd42f9a0a7bffbf7d7ba70df0bcc7cd989b93a145d819a7d58e560b"
     }
   ],
   "intents": {
