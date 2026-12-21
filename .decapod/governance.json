@@ -82,6 +82,11 @@
       "id": "reconcile-main-pr111",
       "summary": "Reconcile origin/main (#111 Glacier CLI integration) into #100-#103 branch and refresh spec attestations",
       "input_digest": "sha256:2d2b5784f2e59c42a55f854c316a491f5acec0189b3e3ba9a242856918093c70"
+    },
+    {
+      "id": "restore-accepted-proof-contract",
+      "summary": "Restore accepted .decapod/config.toml from origin/main to clear ACCEPTED_REPOSITORY_CONTRACT_CHANGED ahead of decapod #2597 release",
+      "input_digest": "sha256:fa629b93586d92979dc87be3d64fa6756682c68ec39f3b61ebe9f26060c9667d"
     }
   ],
   "intents": {
@@ -125,34 +130,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated living spec with source-grounded architecture, CLI contracts, edge/lineage/review semantics, and #103 qualification harness for #100-#103",
-          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
-          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
-          "spec_material_hash": "56696ca46f35e5de612120dbf516e99ead2042153c8fecb2af7b6d96ca276db4"
+          "reason": "Rebound ARCHITECTURE.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
+          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
+          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
+          "spec_material_hash": "23aa4f81f0a0fede69792c05748c878b40f9597c410398396d1f0102c751a672"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated living spec with source-grounded architecture, CLI contracts, edge/lineage/review semantics, and #103 qualification harness for #100-#103",
-          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
-          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
-          "spec_material_hash": "a58d741c7a4bb0031633a9edd27a3a26289039caa850d7a9cf065fd21a595c2a"
+          "reason": "Rebound INTERFACES.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
+          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
+          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
+          "spec_material_hash": "538a34c8b6e38f95dff048d8e98c713ed9db7d66245e7e7988c4f9d103406256"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Security posture (#83/#84 fail-closed disclosure, #29 injection quarantine, no compulsory signing, offline-only) and operational boundaries (zero daemon/network, disposable derived indexes) remain unchanged and are enforced by #100-#103",
-          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
-          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
-          "spec_material_hash": "7a307929064c0980acb52e307823cf589dc49c597e1c5531186bb882080f3c62"
+          "reason": "Rebound OPERATIONS.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
+          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
+          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
+          "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security posture (#83/#84 fail-closed disclosure, #29 injection quarantine, no compulsory signing, offline-only) and operational boundaries (zero daemon/network, disposable derived indexes) remain unchanged and are enforced by #100-#103",
-          "reviewed_code_fingerprint": "ea1590b3e7ca923e6cf3d0689caf54431cc28ef505cbc978e03be8a97ae42a64",
-          "reviewed_diff_fingerprint": "de98656087eda694b878747dfac526d2dcfa4c7035afc81fa4737c72146aaec7",
-          "spec_material_hash": "c6fd6f1600a535f4c0107f2c38985485f2d89543b81d5ea95615bf27826439c5"
+          "reason": "Rebound SECURITY.md review after restoring accepted .decapod/config.toml contract on #100-#103 branch.",
+          "reviewed_code_fingerprint": "4736612f9537c3f1b3337a4eed6acacbc0d653055946684a1e3b49f113f98cec",
+          "reviewed_diff_fingerprint": "c20606b54ef307487b2de575b1784b461d29b5e8171b41c195bfd15cac98eed6",
+          "spec_material_hash": "2ca83a5c24fdd54fe57d8231716108ece1ab5489b980621a23db86103bd0b97a"
         }
       ],
       "state": "APPROVED",
@@ -163,7 +168,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797811178Z"
+      "updated_at": "1797820517Z"
     },
     "trajectory": {
       "active_boundaries": [
