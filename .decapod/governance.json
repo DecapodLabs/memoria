@@ -69,6 +69,11 @@
       "id": "ckpt-file-4",
       "summary": "feat(derived_views): add canonical origin/lineage accounting, pinned coverage tracking, CAS refresh, and #139 grant gating (#158, #139)",
       "input_digest": "sha256:c6d2e5f36ea3149e16456738887d8df402b9e960a5e7989a805fae539a7c2ee3"
+    },
+    {
+      "id": "ckpt-file-5",
+      "summary": "feat(prism): add offline PRISM relevance engine with #158 origin accounting and #139 audience isolation (#135, #139)",
+      "input_digest": "sha256:2f70540099d8df2cf3965f86bf279f6cc9e6af92e08c4bd0d48e4a18dac2d1f3"
     }
   ],
   "intents": {
