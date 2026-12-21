@@ -64,6 +64,11 @@
       "id": "review",
       "summary": "Explicit review of release architecture, interfaces and credential boundaries",
       "input_digest": "sha256:6255bdbe7f8e40c9dce7e765cd14e92b93c160a494e142851a49395e30d1ca44"
+    },
+    {
+      "id": "operations",
+      "summary": "Review operational release and recovery procedures",
+      "input_digest": "sha256:6fab6fbe143678e8bf597d2a7b0f4e7cec347492470f2176add19f78e3a776d1"
     }
   ],
   "intents": {
@@ -123,6 +128,14 @@
         },
         {
           "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Reconciled superseded single-crate publishing, cross-compilation and manual formula maintenance with release.yml and packaging/release.py.",
+          "reviewed_code_fingerprint": "31bf7c1e75b3735fb07d2c8f2ace1ed71190f7abca972651e12081c54e7ba4fe",
+          "reviewed_diff_fingerprint": "fc99c3253f2ab7c1d7937f395e6c6a87bf5586715bbd3a1694bd78d3d404519c",
+          "spec_material_hash": "e22de5e7ed1453674268d7e0655bcd16fb4723012ceaaac395ecaae214c031fa"
+        },
+        {
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Verified release job write limits, PR read-only access, private data exclusion and digest checks.",
           "reviewed_code_fingerprint": "31bf7c1e75b3735fb07d2c8f2ace1ed71190f7abca972651e12081c54e7ba4fe",
@@ -138,7 +151,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797885470Z"
+      "updated_at": "1797885527Z"
     },
     "trajectory": {
       "active_boundaries": [
