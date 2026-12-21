@@ -69,6 +69,11 @@
       "id": "operations",
       "summary": "Review operational release and recovery procedures",
       "input_digest": "sha256:6fab6fbe143678e8bf597d2a7b0f4e7cec347492470f2176add19f78e3a776d1"
+    },
+    {
+      "id": "privacy",
+      "summary": "Guard auto-generated source archives and restore installation availability distinctions. Local proof blocked by #54.",
+      "input_digest": "sha256:67da82e9d487c96e7dc9b23f1f11245e9848a373568c418151e8e1245dcb1045"
     }
   ],
   "intents": {
@@ -159,7 +164,10 @@
         "Current claimed task and isolated work branch",
         "Only authorized tags, no private data"
       ],
-      "artifact_hash": "sha256:09070c6085ef4cb8a7b0875fb384bcc6887b00e4988b746233c1c22545e7e58c",
+      "artifact_hash": "sha256:10fefa49a80e5272074213e33392443d477a6742a50b938c4f0a05d6fa865bb0",
+      "blockers": [
+        "Memoria #54 unmeasured_executable blocks all accepted Cargo commands. Cache #175 lacks CACHIX_AUTH_TOKEN."
+      ],
       "checks": [
         {
           "name": "actionlint",
@@ -168,6 +176,10 @@
         {
           "name": "cache-substitution",
           "status": "unavailable"
+        },
+        {
+          "name": "native-proof",
+          "status": "failed"
         },
         {
           "name": "release-tests",
@@ -202,10 +214,17 @@
             "intent_id": "intent:change_01MAD4G4ENVRQ8279S2PKVEB94",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAD4G4JPSETPK1R42B1S2TRS",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAD4G4ENVRQ8279S2PKVEB94",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAD4G4JPSETPK1R42B1S2TRS": {
@@ -250,6 +269,21 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --format json",
+                "custody_event_id": "event:6",
+                "observations": [],
+                "proof_refs": [
+                  "native-proof"
+                ],
+                "scope": [
+                  "Memoria release channels and documentation",
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -257,6 +291,7 @@
       },
       "declared_commands": [
         "actionlint .github/workflows/release.yml",
+        "decapod validate --format json",
         "gh issue view 175",
         "python3.14 -B -m unittest discover -s packaging"
       ],

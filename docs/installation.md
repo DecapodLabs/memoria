@@ -4,7 +4,11 @@ Memoria compiles to a single standalone Rust binary with zero external database 
 
 ---
 
-## Install the CLI
+## Available installation methods
+
+Homebrew, release archives and Cargo are available today. Nix can build a checkout with the flake. **Planned** formats include Windows MSI and native Linux DEB and RPM packages.
+
+### Install with Homebrew
 
 Homebrew and [GitHub Releases](https://github.com/DecapodLabs/memoria/releases/latest) provide native binaries for Apple Silicon and Intel macOS, and ARM64 and x86-64 Linux with glibc. Git manages the store. No Rust toolchain is needed for these binaries.
 

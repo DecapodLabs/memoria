@@ -33,6 +33,10 @@ def gate(tag):
     require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag), "Expected stable release tag")
     sha = output("git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
     subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/main"], check=True)
+    # GitHub also offers automatic source archives of the complete tag.
+    private = output("git", "ls-tree", "-r", "--name-only", sha, "--",
+                     "note-data", ".decapod/memoria", "memoria.json", ".env")
+    require(not private, "Release tree contains private store or environment data")
     manifest = tomllib.loads(output("git", "show", sha + ":Cargo.toml"))
     require(tag == "v" + manifest["workspace"]["package"]["version"], "Tag/version mismatch")
     # A note-only commit cannot authorize a new release.
