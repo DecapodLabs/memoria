@@ -645,6 +645,7 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         });
     }
 
+    let do_sync = req.sync.unwrap_or(true);
     let cap = Capture {
         version: VERSION,
         base: base.clone(),
@@ -660,30 +661,37 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         nodes,
         archive_now: None,
         archive_age_secs: None,
-        auto_fetch: None,
-        auto_merge: None,
-        auto_push: None,
+        // `remember` owns the single authoritative outer sync step (#163):
+        // always suppress nested automation inside `capture()` so `sync: false`
+        // performs zero fetch/merge/push and `sync: true` executes only one sync pass.
+        auto_fetch: Some(false),
+        auto_merge: Some(false),
+        auto_push: Some(false),
         remote: None,
     };
     let cap_out = capture(cap)?;
 
-    let do_sync = req.sync.unwrap_or(true);
-    let mut sync_out = Value::Null;
-    let mut durability_state = "pending";
-    let mut remote_verified = false;
-    let mut head = cap_out
+    let pending_commit = cap_out
         .get("commit")
         .and_then(Value::as_str)
         .unwrap_or(&base)
         .to_string();
+    let mut sync_out = Value::Null;
+    let mut durability_state = "pending";
+    let mut remote_verified = false;
+    let mut head = revision("HEAD").unwrap_or_else(|_| base.clone());
 
     if do_sync {
-        let overrides = ConfigOverrides {
-            auto_fetch: Some(true),
-            auto_merge: Some(true),
-            auto_push: Some(true),
-            remote: None,
+        let overrides = match req.sync {
+            Some(true) => ConfigOverrides {
+                auto_fetch: Some(true),
+                auto_merge: Some(true),
+                auto_push: Some(true),
+                remote: None,
+            },
+            _ => ConfigOverrides::default(),
         };
+        let pending_ref = format!("refs/heads/memoria/{branch}");
         match sync_repo(&overrides) {
             Ok(s) => {
                 let remote_ok = s
@@ -691,29 +699,29 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
                 let pr_opened = s.get("pr").map(|v| !v.is_null()).unwrap_or(false);
-                let drained = s
+                let drained_this = s
                     .get("drained")
                     .and_then(Value::as_array)
-                    .map(|a| !a.is_empty())
+                    .map(|a| a.iter().any(|v| v.as_str() == Some(pending_ref.as_str())))
                     .unwrap_or(false);
-                let sync_state = s.get("sync_state").and_then(Value::as_str).unwrap_or("");
-                if remote_ok {
+                let new_head = revision("HEAD").unwrap_or_else(|_| base.clone());
+                let integrated = drained_this || new_head != base;
+                if integrated && remote_ok {
                     durability_state = "durable";
                     remote_verified = true;
-                } else if pr_opened {
+                } else if pr_opened || !integrated {
                     durability_state = "pending";
-                } else if drained || sync_state == "local_only" || sync_state == "synced" {
+                } else {
                     durability_state = "local";
                 }
-                if let Ok(new_head) = revision("HEAD") {
-                    head = new_head;
-                }
+                head = new_head;
                 sync_out = s;
             }
             Err(e) => {
                 // Keep pending commit safely on refs/heads/memoria/<branch>.
                 sync_out = json!({"status": "deferred", "reason": e});
                 durability_state = "pending";
+                head = revision("HEAD").unwrap_or_else(|_| base.clone());
             }
         }
     }
@@ -727,6 +735,7 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         "chunks": chunks.len(),
         "base": base,
         "head": head,
+        "pending_commit": pending_commit,
         "branch": branch,
         "source": source_label,
         "provenance": provenance_str,
@@ -1000,6 +1009,12 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         "status": "ok",
         "superseded_node_id": target_id,
         "lineage_preserved": true,
+        "durability_state": saved.get("durability_state").cloned().unwrap_or(Value::Null),
+        "remote_verified": saved.get("remote_verified").cloned().unwrap_or(Value::Bool(false)),
+        "head": saved.get("head").cloned().unwrap_or(Value::Null),
+        "pending_commit": saved.get("pending_commit").cloned().unwrap_or(Value::Null),
+        "branch": saved.get("branch").cloned().unwrap_or(Value::Null),
+        "sync": saved.get("sync").cloned().unwrap_or(Value::Null),
         "result": saved,
         "retry_safe": true,
         "human_decision_required": false
