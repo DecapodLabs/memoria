@@ -11,7 +11,8 @@ Describe the configured project from purpose to architecture to implementation d
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
 ## Product Outcome
-- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
+- Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod.
+- First-principles agent-run UX (#142–#144, #127–#128): eliminate avoidable manual technical steps between "Set up Memoria and remember this" and fresh-agent "What was that thing I saved?", verify single-note appends with zero PII, ship standalone packaging (`flake.nix`, Homebrew formula, standalone CLI `--version`/`--store`/`init`), and gate user-facing documentation against observed behavior.
 
 ## What This Project Is
 Memoria is a Git-native knowledge graph. Agents interpret user requests and use the Rust CLI to store and retrieve notes.
@@ -45,6 +46,12 @@ flowchart LR
 | Conversation & turn provenance (#112) | Link derived notes to source conversation ID, client ref, turn/span range, edit revision, branch, and available time via auxiliary metadata (preserving 256-byte core datagrams), with replay dedup, optional transcripts, credential-free URLs, and untrusted-data quarantine | `tests/provenance_and_recall.rs` |
 | Symptom-to-conversation recall (#113) | Recall originating diagnostic conversations from natural-language symptoms without title/client/date/repo clues, grouping by thread, preferring diagnosis over discarded theories, distinguishing discussion vs current fix, abstaining on insufficient evidence, and filtering revoked sources before ranking | `tests/provenance_and_recall.rs` |
 | Cross-client & 50K qualification (#114) | Qualify bidirectional cross-client capture->close->query (clean clone, reindex, archive rollover, disconnected local run), baseline vs candidate metrics, and 50K-record cold/warm latency | `tests/cross_client_qualification.rs` |
+| Local conversation indexing & crash-safe checkpoints (#115, #116) | Index existing local Codex JSONL, Claude Code JSONL, Cursor SQLite (+ committed WAL), and selected chat exports read-only under authorized roots/profiles/projects with #84 pre-persistence redaction, stable `(source, account, thread, branch, turn, revision)` identities, atomic checkpoints, quarantine/gaps, distinct deletion/unavailable/withdrawal states, and immediate #110 revocation | `tests/local_conversations_115_116.rs` |
+| Unified turn+note recall, portable handoff & ablation (#117, #118) | Search original local turns alongside notes with exact errors, quoted phrases, fuzzy terms, and speaker/client/project/date filters, thread grouping with bounded surrounding turns and source jumps, portable cross-client handoffs, and frozen-threshold ablation comparing lexical/trigram vs typed traversal, entity matches, temporal clues, and RRF | `tests/recall_ablation_views_librarian_117_123.rs` |
+| Offline derived views & personal librarian (#119, #123) | Maintain optional offline source-linked revisable claims for recurring questions (distinguishing user statements, quotations, proposals, observations, inferences; repetition adds no support; suggestions never become decisions; as-of history; immediate withdrawal) and optional read-only personal librarian capability binding caller/audience/purpose/stores outside the prompt with anti-proxy and zero-leakage abstention | `tests/recall_ablation_views_librarian_117_123.rs` |
+| Extended cross-client qualification (#126) | Qualify #115-#119 and #123 end-to-end across unsaved discussions, interrupted refreshes, second authorized client recovery, copied errors, rejected fixes, and restricted client zero-leakage before/after revocation and cache warmup | `tests/extended_qualification_126.rs` |
+| Evolving relevance (#132) | Explain why a saved link mattered at capture (`why-then`) and why it might matter now (`why-now`) with attributable passage + prior-note citations, preserving source material, human commentary, and agent interpretations independently | `tests/evolving_relevance_132.rs` |
+| Onboarding & cross-agent handoff (#129, #130, #131) | Product documentation portal (`docs/docs.json`, `docs/index.md`, `docs/xkcd-quickstart.md`) leading with the two-agent xkcd quickstart above installation details, honest current-vs-gap framing for `#132`/`#133`, and offline synthetic-homepage handoff verification | `tests/xkcd_quickstart_131.rs` |
 | Native share sheet intake (#120) | Portable capture envelope (`memoria.share.envelope.v1`), durable atomic local queue (`pending`/`saved`/`retryable_failure`), #84 pre-persistence redaction, 256-byte datagram preservation, and native macOS Quick Action / Share Extension glue kept strictly outside `memoria-core` | `tests/share_reading_cited.rs`, `platforms/README.md` |
 | Portable reading list (#121) | Unify share-sheet and conversational link saves searchable offline by why links mattered (zero ML model), preserving `unread`/`read`/`archived`/`reopen` without mutating read state on retrieval, canonicalizing tracking params while keeping forks/branches/revisions/scopes distinct | `tests/share_reading_cited.rs` |
 | Bounded cited-content retrieval (#122) | Explicit-retention-only bounded HTML/PDF/README retrieval with zero ambient credential forwarding, inert source instructions, passage binding (canonical source, revision/digest, retrieval time, page/section), AuthorStatement vs DerivedSummary separation, recoverable partial intake, and #110 withdrawal suppression | `tests/share_reading_cited.rs` |
@@ -140,15 +147,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 67 across `.github/` (3), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (20), `docs/` (1), `platforms/` (3), `src/` (10), `tests/` (27)
-- Core modules: 10 | Workflows: 3 | Integration targets: 27
+- Tracked significant codebase files: 75 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (21), `docs/` (1), `packaging/` (1), `src/` (12), `tests/` (33)
+- Core modules: 12 | Workflows: 4 | Integration targets: 33
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (20 files), `docs/` (1 files), `platforms/` (3 files), `src/` (10 files), `tests/` (27 files)
+- Repository signal fingerprint: `fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (21 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (33 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

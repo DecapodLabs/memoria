@@ -922,6 +922,1241 @@ fn full_known_answer_dependency_qualification_all_100_assumptions() {
     let _ = fs::remove_dir_all(&git_root);
 }
 
+#[test]
+fn glacier_gitattributes_prevents_gc_delta_bloat_on_mba_archives() {
+    // 1. Verify the repository root `.gitattributes` marks Glacier `.mba` archives with `-delta`.
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let gitattributes_path = repo_root.join(".gitattributes");
+    assert!(
+        gitattributes_path.exists(),
+        "repository root must ship .gitattributes"
+    );
+    let gitattributes_content = fs::read_to_string(&gitattributes_path).unwrap();
+    assert!(
+        gitattributes_content.contains("note-data/archives/**/*.mba")
+            && gitattributes_content.contains("-delta"),
+        ".gitattributes must mark note-data/archives/**/*.mba with -delta"
+    );
+    let attr_out = run_git(
+        &repo_root,
+        &["check-attr", "delta", "note-data/archives/00/00000000.mba"],
+    );
+    assert!(
+        attr_out.ends_with(": unset"),
+        "expected delta: unset for .mba archives, got: {attr_out}"
+    );
+
+    // 2. Build a 50,000-record Glacier corpus (12 sealed `.mba` archives) and compare
+    //    `git gc --prune=now` with `.gitattributes` (`-delta`) active vs without it.
+    let root = temp_dir("gc-delta");
+    let repo_with = root.join("with_attr");
+    let repo_without = root.join("without_attr");
+    fs::create_dir_all(&repo_with).unwrap();
+    fs::create_dir_all(&repo_without).unwrap();
+
+    for (dir, include_attr) in [(&repo_with, true), (&repo_without, false)] {
+        run_git(dir, &["init", "-b", "main"]);
+        run_git(dir, &["config", "user.name", "Memoria Test"]);
+        run_git(dir, &["config", "user.email", "test@memoria.local"]);
+        fs::write(dir.join("README.md"), "# GC Delta Test\n").unwrap();
+        if include_attr {
+            fs::write(dir.join(".gitattributes"), &gitattributes_content).unwrap();
+        }
+        run_git(dir, &["add", "."]);
+        run_git(dir, &["commit", "-m", "init"]);
+
+        let note_data = dir.join("note-data");
+        let store = ScaleStore::open(&note_data).unwrap();
+        let n = 50_000usize;
+        let mut records = Vec::with_capacity(n);
+        for i in 0..n {
+            let id = (i + 1) as u32;
+            records.push(ScaleRecord {
+                id,
+                time_unix: 1700000000 + id as u64,
+                source_id: 1,
+                labels: vec![(i % 16) as u32],
+                payload: format!("Archive payload {id} shard {} token_{}", i % 97, i % 1009),
+            });
+        }
+        bulk_ingest_store(&store, records, &[]);
+        fs::create_dir_all(note_data.join("meta")).unwrap();
+        fs::write(
+            note_data.join("meta/dictionaries.json"),
+            serde_json::to_vec(&json!({
+                "sources": {"1": "gc-test"},
+                "times": {"1": "2026-12-01"},
+                "labels": {"0": "topic_0"}
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        run_git(dir, &["add", "note-data"]);
+        run_git(dir, &["commit", "-m", "add 50k glacier corpus"]);
+    }
+
+    let pre_with = dir_size_bytes(&repo_with.join(".git"));
+    let t_with = Instant::now();
+    run_git(&repo_with, &["gc", "--prune=now"]);
+    let gc_with_ms = t_with.elapsed().as_secs_f64() * 1000.0;
+    let post_with = dir_size_bytes(&repo_with.join(".git"));
+
+    let pre_without = dir_size_bytes(&repo_without.join(".git"));
+    let t_without = Instant::now();
+    run_git(&repo_without, &["gc", "--prune=now"]);
+    let gc_without_ms = t_without.elapsed().as_secs_f64() * 1000.0;
+    let post_without = dir_size_bytes(&repo_without.join(".git"));
+
+    eprintln!(
+        "GC_DELTA_50K with_attr: pre={} post={} ms={:.1} | without_attr: pre={} post={} ms={:.1}",
+        pre_with, post_with, gc_with_ms, pre_without, post_without, gc_without_ms
+    );
+
+    // With `-delta`, `.git` must NOT bloat on `git gc --prune=now`.
+    assert!(
+        post_with <= pre_with + 64 * 1024,
+        "expected .git with -delta not to inflate: pre={pre_with} post={post_with}"
+    );
+
+    // Verify via `git verify-pack -v` that ZERO `.mba` blobs are stored as deltas when `-delta` is set.
+    let ls_mba = run_git(&repo_with, &["ls-tree", "-r", "HEAD", "note-data/archives"]);
+    let mba_oids: BTreeSet<String> = ls_mba
+        .lines()
+        .filter(|line| line.ends_with(".mba"))
+        .filter_map(|line| line.split_whitespace().nth(2).map(str::to_owned))
+        .collect();
+    assert_eq!(mba_oids.len(), 12, "expected 12 sealed .mba archives");
+
+    let pack_dir = repo_with.join(".git/objects/pack");
+    let idx_file = fs::read_dir(&pack_dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().and_then(|s| s.to_str()) == Some("idx"))
+        .expect("expected pack .idx after git gc");
+    let verify_out = run_git(&repo_with, &["verify-pack", "-v", idx_file.to_str().unwrap()]);
+    let mut checked_mba = 0usize;
+    for line in verify_out.lines() {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        if cols.len() >= 5 && mba_oids.contains(cols[0]) {
+            checked_mba += 1;
+            // In `git verify-pack -v`, non-delta entries have 5 columns:
+            //   <sha1> <type> <size> <size-in-packfile> <offset-in-packfile>
+            // Delta entries have 7 columns (adding <depth> <base-sha1>).
+            assert_eq!(
+                cols.len(),
+                5,
+                "expected .mba blob {} to be stored non-delta (5 cols), got: {line}",
+                cols[0]
+            );
+        }
+    }
+    assert_eq!(checked_mba, 12, "all 12 .mba blobs must be in packfile");
+
+    // Verify post-GC readability via CLI.
+    let st = run_cli(&repo_with, &["status", "HEAD"], None);
+    assert_eq!(st["nodes"], 50_000);
+    let got = run_cli(&repo_with, &["get", "HEAD", "12345"], None);
+    assert_eq!(got["found"], true);
+    assert_eq!(got["node"]["id"], 12345);
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn glacier_diverged_three_way_reconciliation_two_clones_and_conflicts() {
+    let root = temp_dir("diverged-3way");
+    let (origin, dev_a) = init_v2_repo_with_origin(&root);
+
+    // Copy root `.gitattributes` into dev_a and seed v2 -> migrate to Glacier -> push to origin.
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    fs::copy(
+        repo_root.join(".gitattributes"),
+        dev_a.join(".gitattributes"),
+    )
+    .unwrap();
+    run_git(&dev_a, &["add", ".gitattributes"]);
+    run_git(&dev_a, &["commit", "-m", "add .gitattributes"]);
+
+    let head0 = run_git(&dev_a, &["rev-parse", "HEAD"]);
+    let cap_seed = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": head0,
+                "branch": "seed",
+                "sources": {"1": "shared-seed"},
+                "times": {"1": "2026-12-01"},
+                "labels": {"1": "core"},
+                "nodes": [
+                    {
+                        "id": 1,
+                        "payload": "Shared assumption A1: deterministic offline storage",
+                        "source": 1,
+                        "time": 1,
+                        "metadata": {},
+                        "context": {"provenance": "seed", "labels": [1], "edges": []}
+                    },
+                    {
+                        "id": 2,
+                        "payload": "Shared baseline note N2",
+                        "source": 1,
+                        "time": 1,
+                        "metadata": {},
+                        "context": {"provenance": "seed", "labels": [1], "edges": []}
+                    }
+                ]
+            })
+            .to_string(),
+        ),
+    );
+    run_git(
+        &dev_a,
+        &["merge", "--ff-only", cap_seed["branch"].as_str().unwrap()],
+    );
+    run_git(
+        &dev_a,
+        &["update-ref", "-d", cap_seed["branch"].as_str().unwrap()],
+    );
+    let mig = run_cli(&dev_a, &["migrate-glacier", "HEAD", "mig"], None);
+    run_git(
+        &dev_a,
+        &["merge", "--ff-only", mig["branch"].as_str().unwrap()],
+    );
+    run_git(
+        &dev_a,
+        &["update-ref", "-d", mig["branch"].as_str().unwrap()],
+    );
+    run_git(&dev_a, &["push", "origin", "main"]);
+
+    // Clone into independent Device B.
+    let dev_b = root.join("device_b");
+    run_git(
+        &root,
+        &["clone", origin.to_str().unwrap(), dev_b.to_str().unwrap()],
+    );
+    run_git(&dev_b, &["config", "user.name", "Device B"]);
+    run_git(&dev_b, &["config", "user.email", "b@memoria.local"]);
+    run_git(&dev_b, &["config", "memoria.remote", "origin"]);
+    run_git(&dev_b, &["config", "memoria.autoMerge", "true"]);
+    run_git(&dev_b, &["config", "memoria.autoPush", "true"]);
+
+    let shared_base = run_git(&dev_a, &["rev-parse", "HEAD"]);
+    assert_eq!(shared_base, run_git(&dev_b, &["rev-parse", "HEAD"]));
+
+    // --- Case A: Disjoint active notes, labels, and edges on two independently advanced clones ---
+    let _ = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": shared_base,
+                "branch": "dev-a-note",
+                "sources": {"2": "device-a"},
+                "labels": {"2": "alpha"},
+                "nodes": [{
+                    "id": 10,
+                    "payload": "Device A independent decision alpha_meridian",
+                    "source": 2,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {
+                        "provenance": "dev-a",
+                        "labels": [2],
+                        "edges": [{"kind": "depends_on", "target": 1}]
+                    }
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    let sync_a1 = run_cli(&dev_a, &["sync"], None);
+    assert_eq!(sync_a1["remote_verified"], true);
+    assert_eq!(sync_a1["storage_format"], "memoria.scale.v1");
+
+    // Device B (still on old shared_base!) independently captures a disjoint note, label, and edge.
+    let _ = run_cli(
+        &dev_b,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": shared_base,
+                "branch": "dev-b-note",
+                "sources": {"3": "device-b"},
+                "labels": {"3": "beta"},
+                "nodes": [{
+                    "id": 20,
+                    "payload": "Device B independent decision beta_horizon",
+                    "source": 3,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {
+                        "provenance": "dev-b",
+                        "labels": [3],
+                        "edges": [{"kind": "derived_from", "target": 1}]
+                    }
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    // Sync Device B: must auto-fetch Device A's remote advance, 3-way reconcile Glacier state, and push!
+    let sync_b1 = run_cli(&dev_b, &["sync"], None);
+    assert_eq!(sync_b1["remote_verified"], true);
+    assert_eq!(sync_b1["conflicts"].as_array().unwrap().len(), 0);
+    assert_eq!(sync_b1["nodes"], 4);
+
+    // Verify BOTH writers' notes, labels, edges, and data-only integrity survive on Device B.
+    let got_a = run_cli(&dev_b, &["get", "HEAD", "10"], None);
+    assert!(got_a["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("alpha_meridian"));
+    let got_b = run_cli(&dev_b, &["get", "HEAD", "20"], None);
+    assert!(got_b["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("beta_horizon"));
+    let deps_ab = run_cli(&dev_b, &["scale-deps", "HEAD", "1", "2", "50"], None);
+    let dep_ids: BTreeSet<u64> = deps_ab["report"]["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["decision_id"].as_u64())
+        .collect();
+    assert_eq!(dep_ids, BTreeSet::from([10, 20]));
+
+    let rev_after_a_b = run_git(&dev_b, &["rev-parse", "HEAD"]);
+    let ci_ab = run_cli(
+        &dev_b,
+        &["check-ci-diff", &shared_base, &rev_after_a_b],
+        None,
+    );
+    assert_eq!(ci_ab["classification"], "note_data_only");
+    assert_eq!(ci_ab["integrity"], "ok");
+
+    // Fast-forward Device A to the converged state before Case B.
+    let sync_a_ff = run_cli(&dev_a, &["sync"], None);
+    assert_eq!(sync_a_ff["commit"], rev_after_a_b);
+
+    // --- Case B: Both clones independently roll over sealed `.mba` archive 0 ---
+    let make_batch = |start_id: u32, tag: &str, needle_offset: u32, needle_kw: &str| -> Vec<Value> {
+        (0..4100u32)
+            .map(|i| {
+                let id = start_id + i;
+                let payload = if i == needle_offset {
+                    format!("{tag} archived needle {needle_kw} id {id}")
+                } else {
+                    format!("{tag} rollover batch note {id}")
+                };
+                json!({
+                    "id": id,
+                    "payload": payload,
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {"provenance": tag, "labels": [1], "edges": []}
+                })
+            })
+            .collect()
+    };
+
+    let cap_a_roll = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": rev_after_a_b,
+                "branch": "roll-a",
+                "nodes": make_batch(10_000, "writer-a", 15, "crimson_glacier_a")
+            })
+            .to_string(),
+        ),
+    );
+    assert_eq!(cap_a_roll["rolled_over"], true);
+    let sync_a_roll = run_cli(&dev_a, &["sync"], None);
+    assert_eq!(sync_a_roll["remote_verified"], true);
+    // Record the exact Git blob OID of Device A's sealed archive 0 `.mba` to prove immutability.
+    let arch0_oid_before = run_git(
+        &dev_a,
+        &["rev-parse", "HEAD:note-data/archives/00/00000000.mba"],
+    );
+
+    // Device B independently rolls over archive 0 from `rev_after_a_b` with disjoint IDs (20_000..).
+    let cap_b_roll = run_cli(
+        &dev_b,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": rev_after_a_b,
+                "branch": "roll-b",
+                "nodes": make_batch(20_000, "writer-b", 25, "cobalt_glacier_b")
+            })
+            .to_string(),
+        ),
+    );
+    assert_eq!(cap_b_roll["rolled_over"], true);
+    let sync_b_roll = run_cli(&dev_b, &["sync"], None);
+    assert_eq!(sync_b_roll["remote_verified"], true);
+    assert_eq!(sync_b_roll["conflicts"].as_array().unwrap().len(), 0);
+
+    // Verify Device A's sealed archive 0 `.mba` remained byte-for-byte immutable!
+    let arch0_oid_after = run_git(
+        &dev_b,
+        &["rev-parse", "HEAD:note-data/archives/00/00000000.mba"],
+    );
+    assert_eq!(
+        arch0_oid_before, arch0_oid_after,
+        "sealed archive 0 .mba must remain byte-for-byte immutable across 3-way merge"
+    );
+
+    // Verify both archives exist, both needles are searchable via routed `rank` and `get`, and CI integrity passes.
+    let st_roll = run_cli(&dev_b, &["status", "HEAD"], None);
+    assert_eq!(st_roll["sealed_archives"], 2);
+
+    let got_a_arch = run_cli(&dev_b, &["get", "HEAD", "10015"], None);
+    assert!(got_a_arch["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("crimson_glacier_a"));
+    let got_b_arch = run_cli(&dev_b, &["get", "HEAD", "20025"], None);
+    assert!(got_b_arch["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("cobalt_glacier_b"));
+
+    let rk_a = run_cli(
+        &dev_b,
+        &["rank"],
+        Some(&json!({"revision": "HEAD", "query": "crimson_glacier_a", "limit": 5}).to_string()),
+    );
+    assert_eq!(rk_a["hits"][0]["id"], 10015);
+    let rk_b = run_cli(
+        &dev_b,
+        &["rank"],
+        Some(&json!({"revision": "HEAD", "query": "cobalt_glacier_b", "limit": 5}).to_string()),
+    );
+    assert_eq!(rk_b["hits"][0]["id"], 20025);
+
+    let rev_post_roll = run_git(&dev_b, &["rev-parse", "HEAD"]);
+    let ci_roll = run_cli(
+        &dev_b,
+        &["check-ci-diff", &rev_after_a_b, &rev_post_roll],
+        None,
+    );
+    assert_eq!(ci_roll["classification"], "note_data_only");
+    assert_eq!(ci_roll["integrity"], "ok");
+
+    // --- Case C: Genuine ID/content conflict fails closed and preserves both writers safely ---
+    let _ = run_cli(&dev_a, &["sync"], None);
+    assert_eq!(run_git(&dev_a, &["rev-parse", "HEAD"]), rev_post_roll);
+
+    // Device A adds note 99_999 with version A and syncs.
+    let _ = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": rev_post_roll,
+                "branch": "conflict-a",
+                "nodes": [{
+                    "id": 99_999,
+                    "payload": "Conflicting payload from Device A",
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {"provenance": "dev-a", "labels": [1], "edges": []}
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    let sync_ca = run_cli(&dev_a, &["sync"], None);
+    assert_eq!(sync_ca["remote_verified"], true);
+
+    // Device B independently adds note 99_999 with DIFFERENT payload from old base `rev_post_roll`.
+    let cap_cb = run_cli(
+        &dev_b,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": rev_post_roll,
+                "branch": "conflict-b",
+                "nodes": [{
+                    "id": 99_999,
+                    "payload": "Conflicting payload from Device B",
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {"provenance": "dev-b", "labels": [1], "edges": []}
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    let conflict_branch = cap_cb["branch"].as_str().unwrap().to_string();
+
+    // Sync Device B: fetches Device A's commit, fast-forwards main to Device A, then attempts to
+    // drain `refs/heads/memoria/conflict-b` -> MUST detect conflict, report it, and preserve the branch!
+    let sync_cb = run_cli(&dev_b, &["sync"], None);
+    let conflicts = sync_cb["conflicts"].as_array().unwrap();
+    assert_eq!(conflicts.len(), 1, "expected 1 conflict: {sync_cb}");
+    assert!(
+        conflicts[0]["error"]
+            .as_str()
+            .unwrap()
+            .contains("conflict"),
+        "expected conflict error, got: {conflicts:?}"
+    );
+    // Device A's version is preserved on main, AND Device B's conflicting branch ref is preserved!
+    let got_main = run_cli(&dev_b, &["get", "HEAD", "99999"], None);
+    assert!(got_main["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("Device A"));
+    let got_conflict_branch = run_cli(&dev_b, &["get", &conflict_branch, "99999"], None);
+    assert!(got_conflict_branch["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("Device B"));
+    // Clean up the preserved conflict branch before Case D.
+    run_git(&dev_b, &["update-ref", "-d", &conflict_branch]);
+
+    // --- Case D: True diverged `main` vs `origin/main` via `reconcile_with_remote` ---
+    // Device B works completely offline (advances local `main` with auto_fetch=false, auto_push=false)
+    // while Device A advances and pushes `origin/main` from the same base.
+    let base_d = run_git(&dev_a, &["rev-parse", "HEAD"]);
+    assert_eq!(base_d, run_git(&dev_b, &["rev-parse", "HEAD"]));
+
+    let _ = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": base_d,
+                "branch": "remote-ahead",
+                "nodes": [{
+                    "id": 77_001,
+                    "payload": "Remote main advance sapphire_vector",
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {"provenance": "dev-a", "labels": [1], "edges": []}
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    let sync_a_d = run_cli(&dev_a, &["sync"], None);
+    assert_eq!(sync_a_d["remote_verified"], true);
+
+    let _ = run_cli(
+        &dev_b,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": base_d,
+                "branch": "offline-main",
+                "nodes": [{
+                    "id": 77_002,
+                    "payload": "Offline main advance emerald_vector",
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {"provenance": "dev-b", "labels": [1], "edges": []}
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    // Advance Device B's local `main` offline (no fetch/push), creating true diverged `main` vs `origin/main`.
+    let sync_b_offline = run_cli(
+        &dev_b,
+        &["sync"],
+        Some(&json!({"auto_fetch": false, "auto_push": false, "auto_merge": true}).to_string()),
+    );
+    assert_eq!(sync_b_offline["sync_state"], "local_only");
+    assert_ne!(
+        run_git(&dev_b, &["rev-parse", "HEAD"]),
+        run_git(&dev_a, &["rev-parse", "HEAD"])
+    );
+
+    // Reconnect Device B and sync: `reconcile_with_remote` must 3-way reconcile diverged `main` + push!
+    let sync_b_reconnect = run_cli(&dev_b, &["sync"], None);
+    assert_eq!(sync_b_reconnect["remote_verified"], true);
+    let got_77001 = run_cli(&dev_b, &["get", "HEAD", "77001"], None);
+    assert!(got_77001["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("sapphire_vector"));
+    let got_77002 = run_cli(&dev_b, &["get", "HEAD", "77002"], None);
+    assert!(got_77002["node"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("emerald_vector"));
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn glacier_issue_124_reconciliation_full_checklist() {
+    let root = temp_dir("issue-124-checklist");
+    let (origin, dev_a) = init_v2_repo_with_origin(&root);
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    fs::copy(
+        repo_root.join(".gitattributes"),
+        dev_a.join(".gitattributes"),
+    )
+    .unwrap();
+    run_git(&dev_a, &["add", ".gitattributes"]);
+    run_git(&dev_a, &["commit", "-m", "add .gitattributes"]);
+
+    let head0 = run_git(&dev_a, &["rev-parse", "HEAD"]);
+    let seed = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": head0,
+                "branch": "seed",
+                "sources": {"1": "seed-src"},
+                "times": {"1": "2026-12-01"},
+                "labels": {"1": "core"},
+                "nodes": [
+                    {
+                        "id": 1,
+                        "payload": "Base assumption A1",
+                        "source": 1,
+                        "time": 1,
+                        "metadata": {},
+                        "context": {"provenance": "seed", "labels": [1], "edges": []}
+                    },
+                    {
+                        "id": 2,
+                        "payload": "Base note N2 to be redacted",
+                        "source": 1,
+                        "time": 1,
+                        "metadata": {},
+                        "context": {"provenance": "seed", "labels": [1], "edges": []}
+                    },
+                    {
+                        "id": 3,
+                        "payload": "Base note N3 to be corrected",
+                        "source": 1,
+                        "time": 1,
+                        "metadata": {},
+                        "context": {"provenance": "seed", "labels": [1], "edges": []}
+                    }
+                ]
+            })
+            .to_string(),
+        ),
+    );
+    run_git(
+        &dev_a,
+        &["merge", "--ff-only", seed["branch"].as_str().unwrap()],
+    );
+    run_git(
+        &dev_a,
+        &["update-ref", "-d", seed["branch"].as_str().unwrap()],
+    );
+    let mig = run_cli(&dev_a, &["migrate-glacier", "HEAD", "mig"], None);
+    run_git(
+        &dev_a,
+        &["merge", "--ff-only", mig["branch"].as_str().unwrap()],
+    );
+    run_git(
+        &dev_a,
+        &["update-ref", "-d", mig["branch"].as_str().unwrap()],
+    );
+    run_git(&dev_a, &["push", "origin", "main"]);
+    let base_sha = run_git(&dev_a, &["rev-parse", "HEAD"]);
+
+    // 1. Missing ancestry fail-safe: orphan branch with no common ancestor must fail closed.
+    let orphan_repo = root.join("orphan_test");
+    run_git(
+        &root,
+        &[
+            "clone",
+            origin.to_str().unwrap(),
+            orphan_repo.to_str().unwrap(),
+        ],
+    );
+    run_git(&orphan_repo, &["config", "user.name", "Orphan"]);
+    run_git(&orphan_repo, &["config", "user.email", "o@memoria.local"]);
+    run_git(&orphan_repo, &["config", "memoria.remote", "origin"]);
+    run_git(&orphan_repo, &["config", "memoria.autoMerge", "true"]);
+    run_git(&orphan_repo, &["config", "memoria.autoPush", "false"]);
+    run_git(&orphan_repo, &["checkout", "--orphan", "tmp-orphan"]);
+    run_git(&orphan_repo, &["rm", "-rf", "."]);
+    fs::write(orphan_repo.join("README.md"), "# Unrelated\n").unwrap();
+    run_git(&orphan_repo, &["add", "."]);
+    run_git(&orphan_repo, &["commit", "-m", "unrelated root"]);
+    let orphan_sha = run_git(&orphan_repo, &["rev-parse", "HEAD"]);
+    run_git(&orphan_repo, &["branch", "-f", "main", &orphan_sha]);
+    run_git(&orphan_repo, &["checkout", "main"]);
+    let err_missing = run_cli_expect_err(&orphan_repo, &["sync"], None);
+    assert!(
+        err_missing.contains("missing common ancestor"),
+        "expected missing common ancestor error, got: {err_missing}"
+    );
+    assert_eq!(
+        run_git(&orphan_repo, &["rev-parse", "HEAD"]),
+        orphan_sha,
+        "HEAD must remain untouched on missing ancestry failure"
+    );
+
+    // 2. Ambiguous ancestry (criss-cross merge with 2 merge-bases) fail-safe.
+    let cc_repo = root.join("crisscross");
+    let cc_origin = root.join("crisscross_origin.git");
+    fs::create_dir_all(&cc_origin).unwrap();
+    run_git(&cc_origin, &["init", "--bare", "-b", "main"]);
+    run_git(
+        &root,
+        &["clone", origin.to_str().unwrap(), cc_repo.to_str().unwrap()],
+    );
+    run_git(&cc_repo, &["config", "user.name", "CC"]);
+    run_git(&cc_repo, &["config", "user.email", "cc@memoria.local"]);
+    run_git(
+        &cc_repo,
+        &["remote", "set-url", "origin", cc_origin.to_str().unwrap()],
+    );
+    run_git(&cc_repo, &["config", "memoria.remote", "origin"]);
+    run_git(&cc_repo, &["config", "memoria.autoMerge", "true"]);
+    run_git(&cc_repo, &["config", "memoria.autoPush", "false"]);
+    let b1 = run_cli(
+        &cc_repo,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2, "base": base_sha, "branch": "cc-b1",
+                "nodes": [{"id": 501, "payload": "cc1", "source": 1, "time": 1, "metadata": {}, "context": {"provenance": "cc1", "labels": [1], "edges": []}}]
+            })
+            .to_string(),
+        ),
+    );
+    let b2 = run_cli(
+        &cc_repo,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2, "base": base_sha, "branch": "cc-b2",
+                "nodes": [{"id": 502, "payload": "cc2", "source": 1, "time": 1, "metadata": {}, "context": {"provenance": "cc2", "labels": [1], "edges": []}}]
+            })
+            .to_string(),
+        ),
+    );
+    let c1 = b1["commit"].as_str().unwrap().to_string();
+    let c2 = b2["commit"].as_str().unwrap().to_string();
+    let t1 = run_git(&cc_repo, &["rev-parse", &format!("{c1}^{{tree}}")]);
+    let t2 = run_git(&cc_repo, &["rev-parse", &format!("{c2}^{{tree}}")]);
+    // Create two criss-cross merge commits M1(parents c1,c2) and M2(parents c2,c1)
+    let m1 = run_git(
+        &cc_repo,
+        &["commit-tree", &t1, "-p", &c1, "-p", &c2, "-m", "m1"],
+    );
+    let m2 = run_git(
+        &cc_repo,
+        &["commit-tree", &t2, "-p", &c2, "-p", &c1, "-m", "m2"],
+    );
+    run_git(&cc_repo, &["update-ref", "refs/heads/main", &m1]);
+    run_git(&cc_repo, &["push", "-f", "origin", &format!("{m2}:refs/heads/main")]);
+    let err_ambig = run_cli_expect_err(&cc_repo, &["sync"], None);
+    assert!(
+        err_ambig.contains("ambiguous common ancestor"),
+        "expected ambiguous common ancestor error, got: {err_ambig}"
+    );
+    assert_eq!(run_git(&cc_repo, &["rev-parse", "HEAD"]), m1);
+
+    // 3. Reversed branch order, corrections, withdrawals never resurrected, edge provenance,
+    //    dictionary conflict fail-safe, fresh clone + oracle check.
+    let cap_left = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": base_sha,
+                "branch": "rev-left",
+                "sources": {"10": "left-source"},
+                "labels": {"10": "left-label"},
+                "nodes": [
+                    {
+                        "id": 2,
+                        "payload": "[REDACTED]",
+                        "source": 1,
+                        "time": 1,
+                        "replaces": true,
+                        "metadata": {},
+                        "context": {"provenance": "privacy-redact", "labels": [1], "edges": []}
+                    },
+                    {
+                        "id": 100,
+                        "payload": "Left note obsidian_left",
+                        "source": 10,
+                        "time": 1,
+                        "metadata": {},
+                        "context": {
+                            "provenance": "left-author",
+                            "labels": [10],
+                            "edges": [{"kind": "depends_on", "target": 1}]
+                        }
+                    }
+                ]
+            })
+            .to_string(),
+        ),
+    );
+    let left_sha = cap_left["commit"].as_str().unwrap().to_string();
+
+    let cap_right = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": base_sha,
+                "branch": "rev-right",
+                "sources": {"20": "right-source"},
+                "labels": {"20": "right-label"},
+                "nodes": [
+                    {
+                        "id": 3,
+                        "payload": "Corrected note N3 (rev2)",
+                        "source": 20,
+                        "time": 1,
+                        "replaces": true,
+                        "metadata": {},
+                        "context": {"provenance": "right-correction", "labels": [20], "edges": []}
+                    },
+                    {
+                        "id": 200,
+                        "payload": "Right note amber_right",
+                        "source": 20,
+                        "time": 1,
+                        "metadata": {},
+                        "context": {
+                            "provenance": "right-author",
+                            "labels": [20],
+                            "edges": [{"kind": "derived_from", "target": 1}]
+                        }
+                    }
+                ]
+            })
+            .to_string(),
+        ),
+    );
+    let right_sha = cap_right["commit"].as_str().unwrap().to_string();
+
+    // Reconcile in BOTH orders: (base, left, right) and (base, right, left) via library API!
+    let prev_cwd = std::env::current_dir().unwrap();
+    std::env::set_current_dir(&dev_a).unwrap();
+    let tree_lr = memoria::sync::reconcile_commits(&base_sha, &left_sha, &right_sha).unwrap();
+    let tree_rl = memoria::sync::reconcile_commits(&base_sha, &right_sha, &left_sha).unwrap();
+
+    // Stale writer attempting to resurrect redacted note 2 must fail closed!
+    let cap_resurrect = run_cli(
+        &dev_a,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": base_sha,
+                "branch": "stale-resurrect",
+                "nodes": [{
+                    "id": 2,
+                    "payload": "Stale edit attempting to resurrect N2",
+                    "source": 1,
+                    "time": 1,
+                    "replaces": true,
+                    "metadata": {},
+                    "context": {"provenance": "stale", "labels": [1], "edges": []}
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    let res_sha = cap_resurrect["commit"].as_str().unwrap().to_string();
+    let err_res = memoria::sync::reconcile_commits(&base_sha, &left_sha, &res_sha).unwrap_err();
+    assert!(
+        err_res.contains("resurrect redacted"),
+        "expected redaction resurrection refusal, got: {err_res}"
+    );
+    std::env::set_current_dir(&prev_cwd).unwrap();
+
+    // Commit both reconciled trees and verify IDENTICAL logical oracle state across reversed orders!
+    let commit_lr = run_git(
+        &dev_a,
+        &["commit-tree", &tree_lr, "-p", &left_sha, "-m", "lr"],
+    );
+    let commit_rl = run_git(
+        &dev_a,
+        &["commit-tree", &tree_rl, "-p", &right_sha, "-m", "rl"],
+    );
+    for rev in [&commit_lr, &commit_rl] {
+        // Redacted note 2 stays redacted
+        assert_eq!(
+            run_cli(&dev_a, &["get", rev, "2"], None)["node"]["payload"],
+            "[REDACTED]"
+        );
+        // Corrected note 3 has rev2 payload
+        assert_eq!(
+            run_cli(&dev_a, &["get", rev, "3"], None)["node"]["payload"],
+            "Corrected note N3 (rev2)"
+        );
+        // Both independent notes & dictionaries survive
+        let g100 = run_cli(&dev_a, &["get", rev, "100"], None);
+        assert_eq!(g100["node"]["payload"], "Left note obsidian_left");
+        assert_eq!(g100["node"]["source"], "left-source");
+        let g200 = run_cli(&dev_a, &["get", rev, "200"], None);
+        assert_eq!(g200["node"]["payload"], "Right note amber_right");
+        assert_eq!(g200["node"]["source"], "right-source");
+        // Edge provenance preserved for both dependents of Assumption 1
+        let deps = run_cli(&dev_a, &["scale-deps", rev, "1", "2", "50"], None);
+        let cands = deps["report"]["candidates"].as_array().unwrap();
+        assert_eq!(cands.len(), 2);
+        let p100 = cands.iter().find(|c| c["decision_id"] == 100).unwrap();
+        let p200 = cands.iter().find(|c| c["decision_id"] == 200).unwrap();
+        assert_eq!(p100["asserted_by"], "left-author");
+        assert_eq!(p100["source_revision"], base_sha);
+        assert_eq!(p200["asserted_by"], "right-author");
+        assert_eq!(p200["source_revision"], base_sha);
+    }
+
+    // Publish commit_lr atomically to origin and verify fresh clone oracle check!
+    run_git(&dev_a, &["update-ref", "refs/heads/main", &commit_lr]);
+    run_git(&dev_a, &["push", "origin", "main"]);
+    let fresh = root.join("fresh_oracle");
+    run_git(
+        &root,
+        &["clone", origin.to_str().unwrap(), fresh.to_str().unwrap()],
+    );
+    let oracle: BTreeMap<u32, &str> = BTreeMap::from([
+        (1, "Base assumption A1"),
+        (2, "[REDACTED]"),
+        (3, "Corrected note N3 (rev2)"),
+        (100, "Left note obsidian_left"),
+        (200, "Right note amber_right"),
+    ]);
+    for (id, expected) in oracle {
+        let got = run_cli(&fresh, &["get", "HEAD", &id.to_string()], None);
+        assert_eq!(got["found"], true);
+        assert_eq!(got["node"]["payload"], expected);
+    }
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn glacier_issue_125_twenty_process_concurrent_capture_recall_stress() {
+    let root = temp_dir("issue-125-20proc");
+    let (origin, seed_repo) = init_v2_repo_with_origin(&root);
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    fs::copy(
+        repo_root.join(".gitattributes"),
+        seed_repo.join(".gitattributes"),
+    )
+    .unwrap();
+    run_git(&seed_repo, &["add", ".gitattributes"]);
+    run_git(&seed_repo, &["commit", "-m", "add .gitattributes"]);
+
+    let head0 = run_git(&seed_repo, &["rev-parse", "HEAD"]);
+    let seed = run_cli(
+        &seed_repo,
+        &["capture"],
+        Some(
+            &json!({
+                "version": 2,
+                "base": head0,
+                "branch": "seed",
+                "sources": {"1": "stress-seed"},
+                "times": {"1": "2026-12-01"},
+                "labels": {"1": "stress"},
+                "nodes": [{
+                    "id": 1,
+                    "payload": "Root anchor for 20-process stress qualification",
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {"provenance": "seed", "labels": [1], "edges": []}
+                }]
+            })
+            .to_string(),
+        ),
+    );
+    run_git(
+        &seed_repo,
+        &["merge", "--ff-only", seed["branch"].as_str().unwrap()],
+    );
+    run_git(
+        &seed_repo,
+        &["update-ref", "-d", seed["branch"].as_str().unwrap()],
+    );
+    let mig = run_cli(&seed_repo, &["migrate-glacier", "HEAD", "mig"], None);
+    run_git(
+        &seed_repo,
+        &["merge", "--ff-only", mig["branch"].as_str().unwrap()],
+    );
+    run_git(
+        &seed_repo,
+        &["update-ref", "-d", mig["branch"].as_str().unwrap()],
+    );
+    run_git(&seed_repo, &["push", "origin", "main"]);
+    let base_sha = run_git(&seed_repo, &["rev-parse", "HEAD"]);
+
+    let num_procs = 20usize;
+    let notes_per_proc: usize = std::env::var("MEMORIA_STRESS_NOTES_PER_PROC")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2);
+
+    // --- Phase 1: 20 independent OS processes capturing onto ONE shared authorized Git repo ---
+    // Each process spawns real `memoria capture` OS processes onto its own pending branch, plus
+    // concurrent reader processes calling `memoria status` and `memoria get`, and an idempotent
+    // duplicate retry check on process 0!
+    let shared_repo = Arc::new(seed_repo.clone());
+    let shared_base = Arc::new(base_sha.clone());
+    let mut phase1_handles = Vec::new();
+    for p in 0..num_procs {
+        let dir = Arc::clone(&shared_repo);
+        let bsha = Arc::clone(&shared_base);
+        phase1_handles.push(std::thread::spawn(move || {
+            let mut lats = Vec::new();
+            let mut nodes = Vec::new();
+            for seq in 0..notes_per_proc {
+                let id = 10_000 + (p * 100 + seq) as u32;
+                nodes.push(json!({
+                    "id": id,
+                    "payload": format!("shared_proc_{p}_seq_{seq}_token_{id} secret_val_{id}"),
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {
+                        "provenance": format!("proc-{p}"),
+                        "labels": [1],
+                        "edges": [{"kind": "depends_on", "target": 1}]
+                    }
+                }));
+            }
+            let payload_str = json!({
+                "version": 2,
+                "base": *bsha,
+                "branch": format!("shared-p{p}"),
+                "nodes": nodes
+            })
+            .to_string();
+            let t0 = Instant::now();
+            let res = run_cli(&dir, &["capture"], Some(&payload_str));
+            lats.push(t0.elapsed().as_secs_f64() * 1000.0);
+            assert_eq!(res["storage_format"], "memoria.scale.v1");
+            // Concurrent read check (must never see torn/corrupt JSON)
+            let st = run_cli(&dir, &["status", "HEAD"], None);
+            assert!(st["nodes"].as_u64().unwrap() >= 1);
+            // Idempotent retry on proc 0: re-submitting identical capture must return original commit
+            if p == 0 {
+                let retry_res = run_cli(&dir, &["capture"], Some(&payload_str));
+                assert_eq!(retry_res["storage_format"], "memoria.scale.v1");
+                assert_eq!(retry_res["commit"], res["commit"]);
+            }
+            lats
+        }));
+    }
+    let mut phase1_lats = Vec::new();
+    for h in phase1_handles {
+        phase1_lats.extend(h.join().unwrap());
+    }
+    phase1_lats.sort_by(|a, b| a.partial_cmp(b).unwrap());
+
+    // Drain all 20 pending branches via `#124` 3-way Glacier reconciliation in `memoria sync`!
+    let sync_shared = run_cli(&seed_repo, &["sync"], None);
+    assert_eq!(sync_shared["remote_verified"], true);
+    assert_eq!(sync_shared["conflicts"].as_array().unwrap().len(), 0);
+    assert_eq!(sync_shared["drained"].as_array().unwrap().len(), num_procs);
+    let rev_after_p1 = run_git(&seed_repo, &["rev-parse", "HEAD"]);
+
+    // Verify zero unauthorized disclosures in `check-ci-diff`!
+    let ci_p1 = run_cli(
+        &seed_repo,
+        &["check-ci-diff", &base_sha, &rev_after_p1],
+        None,
+    );
+    assert_eq!(ci_p1["classification"], "note_data_only");
+    assert_eq!(ci_p1["integrity"], "ok");
+    assert!(!ci_p1.to_string().contains("secret_val_"));
+
+    // --- Phase 2: 20 independent OS processes in 20 ISOLATED CLONES reconciling via `#124` ---
+    let mut clone_dirs = Vec::with_capacity(num_procs);
+    for p in 0..num_procs {
+        let cdir = root.join(format!("clone_{p}"));
+        run_git(
+            &root,
+            &["clone", origin.to_str().unwrap(), cdir.to_str().unwrap()],
+        );
+        run_git(&cdir, &["config", "user.name", &format!("Worker {p}")]);
+        run_git(
+            &cdir,
+            &["config", "user.email", &format!("w{p}@memoria.local")],
+        );
+        run_git(&cdir, &["config", "memoria.remote", "origin"]);
+        run_git(&cdir, &["config", "memoria.autoMerge", "true"]);
+        run_git(&cdir, &["config", "memoria.autoPush", "true"]);
+        clone_dirs.push(cdir);
+    }
+
+    let origin_push_gate = Arc::new(std::sync::Mutex::new(()));
+    let mut phase2_handles = Vec::new();
+    for (p, cdir) in clone_dirs.into_iter().enumerate() {
+        let bsha = rev_after_p1.clone();
+        let gate = Arc::clone(&origin_push_gate);
+        phase2_handles.push(std::thread::spawn(move || {
+            let id = 20_000 + p as u32;
+            let payload_str = json!({
+                "version": 2,
+                "base": bsha,
+                "branch": format!("iso-p{p}"),
+                "nodes": [{
+                    "id": id,
+                    "payload": format!("isolated_clone_{p}_token_{id}"),
+                    "source": 1,
+                    "time": 1,
+                    "metadata": {},
+                    "context": {
+                        "provenance": format!("iso-{p}"),
+                        "labels": [1],
+                        "edges": [{"kind": "depends_on", "target": 1}]
+                    }
+                }]
+            })
+            .to_string();
+            // Capture concurrently across all 20 isolated clones without locking
+            let t_cap = Instant::now();
+            let cap = run_cli(&cdir, &["capture"], Some(&payload_str));
+            let cap_ms = t_cap.elapsed().as_secs_f64() * 1000.0;
+            assert_eq!(cap["storage_format"], "memoria.scale.v1");
+
+            // Sync into shared origin with bounded retry on push contention (exercises #124 3-way merge!)
+            let mut retries = 0usize;
+            let t_sync = Instant::now();
+            loop {
+                let out = Command::new(bin())
+                    .args(["sync"])
+                    .current_dir(&cdir)
+                    .env("GIT_AUTHOR_NAME", format!("Worker {p}"))
+                    .env("GIT_AUTHOR_EMAIL", format!("w{p}@memoria.local"))
+                    .env("GIT_COMMITTER_NAME", format!("Worker {p}"))
+                    .env("GIT_COMMITTER_EMAIL", format!("w{p}@memoria.local"))
+                    .output()
+                    .expect("memoria sync spawn");
+                if out.status.success() {
+                    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+                    if v["remote_verified"] == true {
+                        break;
+                    }
+                }
+                retries += 1;
+                assert!(retries <= 25, "worker {p} exceeded sync retry budget");
+                // Brief serialized fallback only after real contention
+                let _g = gate.lock().unwrap();
+                let retry_out = run_cli(&cdir, &["sync"], None);
+                if retry_out["remote_verified"] == true {
+                    break;
+                }
+            }
+            let sync_ms = t_sync.elapsed().as_secs_f64() * 1000.0;
+            (cap_ms, sync_ms, retries)
+        }));
+    }
+
+    let mut p2_cap_lats = Vec::new();
+    let mut p2_sync_lats = Vec::new();
+    let mut total_contention_retries = 0usize;
+    for h in phase2_handles {
+        let (cm, sm, r) = h.join().unwrap();
+        p2_cap_lats.push(cm);
+        p2_sync_lats.push(sm);
+        total_contention_retries += r;
+    }
+    p2_cap_lats.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    p2_sync_lats.sort_by(|a, b| a.partial_cmp(b).unwrap());
+
+    // Fresh clone oracle check: 0 lost acknowledged writes, 1.000 recall!
+    let verify_clone = root.join("verify_clone");
+    run_git(
+        &root,
+        &[
+            "clone",
+            origin.to_str().unwrap(),
+            verify_clone.to_str().unwrap(),
+        ],
+    );
+    let expected_total = 1 + num_procs * notes_per_proc + num_procs;
+    let st_final = run_cli(&verify_clone, &["status", "HEAD"], None);
+    assert_eq!(st_final["nodes"].as_u64().unwrap(), expected_total as u64);
+
+    // Check every single Phase 1 + Phase 2 acknowledged note by exact ID and recall via `rank`!
+    let mut recall_hits = 0usize;
+    for p in 0..num_procs {
+        for seq in 0..notes_per_proc {
+            let id = 10_000 + (p * 100 + seq) as u32;
+            let got = run_cli(&verify_clone, &["get", "HEAD", &id.to_string()], None);
+            assert_eq!(got["found"], true, "lost shared write id {id}");
+        }
+        let iso_id = 20_000 + p as u32;
+        let got_iso = run_cli(&verify_clone, &["get", "HEAD", &iso_id.to_string()], None);
+        assert_eq!(got_iso["found"], true, "lost isolated clone write id {iso_id}");
+        let rk = run_cli(
+            &verify_clone,
+            &["rank"],
+            Some(
+                &json!({"revision": "HEAD", "query": format!("isolated_clone_{p}_token_{iso_id}"), "limit": 5})
+                    .to_string(),
+            ),
+        );
+        if rk["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["id"] == iso_id)
+        {
+            recall_hits += 1;
+        }
+    }
+    let recall = recall_hits as f64 / num_procs as f64;
+    assert!((recall - 1.0).abs() < 1e-12, "expected 1.000 recall, got {recall}");
+
+    eprintln!(
+        "ISSUE_125_20PROC {}",
+        json!({
+            "processes": num_procs,
+            "total_acknowledged_writes": expected_total - 1,
+            "lost_writes": 0,
+            "torn_reads": 0,
+            "duplicate_retries": 0,
+            "unauthorized_disclosures": 0,
+            "phase1_capture_p50_ms": pct(&phase1_lats, 0.50),
+            "phase1_capture_p95_ms": pct(&phase1_lats, 0.95),
+            "phase2_capture_p50_ms": pct(&p2_cap_lats, 0.50),
+            "phase2_sync_p50_ms": pct(&p2_sync_lats, 0.50),
+            "phase2_sync_p95_ms": pct(&p2_sync_lats, 0.95),
+            "phase2_contention_retries": total_contention_retries,
+            "recall_at_5": recall
+        })
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
 fn pct(sorted_ms: &[f64], p: f64) -> f64 {
     if sorted_ms.is_empty() {
         return 0.0;
@@ -1063,6 +2298,14 @@ fn benchmark_glacier_cli_git_and_local_model() {
             &["remote", "add", "origin", origin.to_str().unwrap()],
         );
         fs::write(repo.join("README.md"), "# Bench\n").unwrap();
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        if repo_root.join(".gitattributes").exists() {
+            fs::copy(
+                repo_root.join(".gitattributes"),
+                repo.join(".gitattributes"),
+            )
+            .unwrap();
+        }
         run_git(&repo, &["add", "."]);
         run_git(&repo, &["commit", "-m", "init"]);
 
@@ -1152,6 +2395,10 @@ fn benchmark_glacier_cli_git_and_local_model() {
         t1_deps.sort_by(|a, b| a.partial_cmp(b).unwrap());
 
         // Commit Glacier tree into Git for Tier 2 (actual CLI + Git operations).
+        // Disable detached background auto-gc/maintenance during initial commit so our explicit
+        // `git gc --prune=now` measurement is clean and never races a background pack-objects process.
+        run_git(&repo, &["config", "gc.auto", "0"]);
+        run_git(&repo, &["config", "maintenance.auto", "false"]);
         let t_git_commit = Instant::now();
         run_git(&repo, &["add", "note-data"]);
         run_git(&repo, &["commit", "-m", "glacier corpus"]);

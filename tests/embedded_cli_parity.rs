@@ -300,6 +300,10 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
             time_to: None,
             labels: Vec::new(),
             include_graph_hops: 0,
+            min_score: None,
+            fuzzy_vocab_budget: None,
+            fuzzy_candidate_budget: None,
+            denied_sources: Vec::new(),
         })
         .unwrap();
     assert_eq!(cli_rank["hits"], emb_rank["hits"]);

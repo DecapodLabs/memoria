@@ -10,6 +10,12 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
+## Single-Note Append Verification, Packaging Isolation & Privacy Guards (`#127`, `#128`, `#142`–`#144`)
+
+- **Public-repo write block:** `src/ops.rs::setup_store` and `src/ops.rs::remember` refuse writes and pushes when `origin` points to public `DecapodLabs/memoria`, and `setup` verifies `gh repo view --json isPrivate` before reporting a remote as private.
+- **Zero-PII single-note append verification (`src/sync.rs::verify_single_append`):** Decodes only the single newly added `note-data/<u32>` blob (`records_decoded: 1`), enforces 256-byte datagram and 1..=240-byte UTF-8 payload bounds, proves preexisting records unchanged, routes mixed/unsafe edits to `full_ci_required`, and emits zero note text or private metadata (`pii_free: true`).
+- **Release & crate artifact hygiene:** Anchored `Cargo.toml` `include` list excludes `.decapod/`, notes, local state, and credentials from crate packages. `.github/workflows/release.yml` runs only on version tags or explicit `workflow_dispatch` with `contents: write` and zero note-data triggers.
+
 ## Threat Model
 ```mermaid
 flowchart LR
@@ -48,7 +54,7 @@ flowchart LR
 | Sensitive | tokens, PII, secrets | encrypted | least privilege |
 
 ## Sensitive Data Handling
-Keep private evidence and datagrams out of the public template. Git retains earlier revisions after a correction. `src/store.rs` limits data-only changes to `note-data/`, and reviewers must still check the proposed diff and enforce repository access controls.
+Keep private evidence and datagrams out of the public template. Git retains earlier revisions after a correction. `src/store.rs` and `src/sync.rs` (`verify_data_only`, `check_ci_diff`) limit data-only fast-path changes to canonical v2 (`note-data/graph`, `note-data/<u32>`) or Glacier `memoria.scale.v1` (`note-data/active/segment.bin`, `note-data/archives/**`, `note-data/routing/**`, `note-data/edges/**`, `note-data/meta/dictionaries.json`) paths, enforcing the 256-byte datagram payload limit (`MAX_DATAGRAM_PAYLOAD_BYTES = 240`) and zero-PII verification (`verify_glacier_blobs`), while `memoria scale-deps` remains strictly advisory (`auto_invalidated: false`, zero payload inflation). Reviewers must still check the proposed diff and enforce repository access controls.
 
 ### Filtered Export Privacy Boundary (#83)
 `src/lifecycle.rs` (`PermittedExportView::build`, `export_rev`) enforces a single sensitivity-governed permitted view before rendering JSON, Markdown, or `.tar.gz` bundles (`manifest.json`, `export.json`, `export.md`) and CLI command output:
@@ -70,11 +76,15 @@ Keep private evidence and datagrams out of the public template. Git retains earl
 - **Honest locator status (no fabricated links)**: Permitted-but-unavailable sources (`SourceAccessState::Unavailable`) are explicitly labeled `locator_status: "permitted_unavailable"` with `source_url: null` and `fabricated_links: false`, distinct from revoked sources (omitted entirely).
 - **Untrusted imported instructions**: All captured payloads and offline turn excerpts are scanned via `inspect_untrusted_text`, wrapped with `untrusted_data: true`, `executable: false`, and `quarantined: <bool>`, and never executed. Verified by `tests/provenance_and_recall.rs` and `tests/cross_client_qualification.rs`.
 
+### Local Conversation Indexing & Personal Librarian Isolation (#115, #116, #119, #123, #126)
+- **Pre-persistence `#84` secret redaction & root containment**: `crates/memoria-core/src/local_conversations.rs` applies `redact_secrets` (stripping PEM keys, embedded URL credentials, API/bearer tokens, key=value secrets, and canary patterns) BEFORE persisting index records, checkpoints, or quarantine diagnostics. Symlink escapes outside canonical authorized roots are rejected; unrelated profiles are never discovered; read-only indexing grants never authorize publication (`publication_granted: false`).
+- **Replay-proof `#110` revocation**: `revoke_local_conversation` and `DerivedViewRequest::RevokeSource` immediately purge matching turns, invalidate cached summaries (`cache_epoch`), and record permanent withdrawal tombstones so subsequent refreshes or full rebuilds never resurrect withdrawn content.
+- **Host-bound Personal Librarian capability & OS-isolation boundaries (#123)**: `crates/memoria-core/src/librarian.rs` binds caller, audience, purpose, permitted stores, and separated `search`/`disclose`/`cite`/`export`/`promote` actions outside the prompt. Prompt-asserted roles (`"librarian"`) are ignored; delegated calls intersect permissions (anti-proxy); grant expiry and revocation are checked both before ranking and at delivery time; unauthorized or revoked queries return byte-for-byte identical zero-leakage abstentions (`status: "abstained"`, zero counts/IDs/hints). `os_isolation_boundaries()` explicitly documents that direct filesystem reads, process memory inspection, and raw client SQLite/JSONL access across processes sharing an OS user account require OS user/container/sandbox isolation outside in-process API checks. Verified by `tests/local_conversations_115_116.rs`, `tests/recall_ablation_views_librarian_117_123.rs`, and `tests/extended_qualification_126.rs`.
+
 ### Share Intake, Reading List & Bounded Cited-Content Security Boundary (#120, #121, #122)
-- **Pre-persistence #84 redaction & sanitized diagnostics (#120)**: `crates/memoria-core/src/share_intake.rs::redact_sensitive_text` and `sanitize_source_url` scrub embedded URL credentials, sensitive query parameters, bearer/JWT/GitHub/AWS tokens, PEM private keys, and `password=`/`api_key=`/`token=` assignments BEFORE writing to the local durable queue or Git. `SanitizedShareDiagnostic` strictly omits credentials, private URLs, notes, and document bodies. Destinations default to private storage (`is_private: true`) and never silently switch when authorization is lost.
+- **Pre-persistence `#84` redaction & sanitized diagnostics (#120)**: `crates/memoria-core/src/share_intake.rs::redact_sensitive_text` and `sanitize_source_url` scrub embedded URL credentials, sensitive query parameters, bearer/JWT/GitHub/AWS tokens, PEM private keys, and `password=`/`api_key=`/`token=` assignments BEFORE writing to the local durable queue or Git. `SanitizedShareDiagnostic` strictly omits credentials, private URLs, notes, and document bodies. Destinations default to private storage (`is_private: true`) and never silently switch when authorization is lost.
 - **No implicit crawling, zero ambient credentials & redirect SSRF blocking (#122)**: `crates/memoria-core/src/cited_retrieval.rs::retain_cited_content` requires `explicit_retention_requested: true`, rejects `allow_ambient_credentials: true`, bounds bytes/time/redirects/depth, and runs `validate_retrieval_url` on every initial URL and redirect hop (blocking non-HTTP(S) schemes, embedded credentials, localhost, RFC1918, loopback, and cloud-metadata IPs). Source instructions are treated as inert (`untrusted_data: true`, `quarantined` flag).
 - **#110 withdrawal & privacy suppression (#121, #122)**: `search_reading_list` and `recall_cited_passages` suppress withdrawn passages, passages whose parent bookmark is withdrawn, `[REDACTED]` records, expired `retention_until`, and over-sensitivity/unauthorized private-repo entries before ranking. Verified by `tests/share_reading_cited.rs`.
-
 - Encryption at rest:
 - Encryption in transit:
 - Redaction in logs:
@@ -113,6 +123,11 @@ Keep private evidence and datagrams out of the public template. Git retains earl
   that is not present in the governed context.
 - Sensitive artifacts, credentials, and untrusted attachments are not executed
   or imported as instructions. `src/retrieval.rs` (`scan_injection`, `inspect_untrusted_text`) flags instruction overrides, tool invocations, HTML/script tags, path traversal/unsafe URLs, and forged provenance headers, wrapping untrusted payloads in `untrusted_data=true, executable=false` envelopes while explicitly distinguishing enforced Rust boundaries (`#![forbid(unsafe_code)]`, zero shell execution, 256-byte datagram cap, SSRF URL validator) from cooperative agent boundaries.
+- **Evolving relevance attribution & isolation boundary (#132)**: `src/relevance.rs` enforces four structural security invariants verified in `tests/evolving_relevance_132.rs`:
+  1. *Untrusted source confinement*: Saved document text and URLs are validated (`validate_safe_url`), SHA-256-pinned (`SOURCE_INTEGRITY_VIOLATION` on tampering), scanned via `inspect_untrusted_text`, and stored with `untrusted_data=true, executable=false`; quarantined passages are excluded from driving relevance and can never forge user commentary.
+  2. *No agent-to-user attribution promotion*: `UserCommentary.author` is structurally restricted to `UserAuthor::User` and `AgentInterpretation.author` to `AgentAuthor::Agent`; repeated evaluations never write to `user_commentary`, `attempt_promote_interpretation_to_user` and agent-authored `user_correction_text` fail closed with `FORBIDDEN_ATTRIBUTION_PROMOTION`, and tampered JSON fails deserialization.
+  3. *Negative-evidence exclusion*: Redacted, restricted/over-ceiling sensitivity, superseded (`MaintenanceState::Superseded` or `supersedes` target), contradicted (unresolved `contradicts` endpoints), withdrawn (`Attention::Dismissed`, `withdraws`/`retracts` edges, or `withdrawn`/`retracted` labels), and injection-quarantined prior notes are excluded from `why-now` suggestions.
+  4. *Store-scoped warm-cache isolation*: `RelevanceCache` keys entries by `(canonical_git_common_dir, commit_oid, max_sensitivity)`, preventing cross-store evidence leakage and immediately invalidating stale evidence when a store's commit advances after contradiction or withdrawal.
 - Every privileged mutation has an actor, scope, and durable evidence trail.
 
 ## Security Change Review
@@ -146,14 +161,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (4): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (4): `crates/memoria-core/src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9e58fb0771e8bb695262a17e1051b3b8894c2ad55d6dc7d745b9028d21e47ae3`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (20 files), `docs/` (1 files), `platforms/` (3 files), `src/` (10 files), `tests/` (27 files)
+- Repository signal fingerprint: `fea68beeba46267c8ce08dc65a649d5b0e9cb105de285ab5646e0fc3d929bd4d`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (21 files), `docs/` (1 files), `packaging/` (1 files), `src/` (12 files), `tests/` (33 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

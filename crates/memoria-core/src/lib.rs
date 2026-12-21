@@ -8,11 +8,14 @@ pub mod bitemporal;
 pub mod cited_retrieval;
 pub mod codec;
 pub mod conversation_recall;
+pub mod derived_views;
 pub mod edges;
 pub mod engine;
 pub mod glacier_cli;
+pub mod librarian;
 pub mod lifecycle;
 pub mod lineage;
+pub mod local_conversations;
 pub mod provenance;
 pub mod reading_list;
 pub mod retrieval;
@@ -20,6 +23,7 @@ pub mod review;
 pub mod scale_store;
 pub mod share_intake;
 pub mod store;
+pub mod unified_recall;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {

@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "product": "memoria",
+  "title": "Memoria",
+  "tagline": "Your second brain. Operated by your agents.",
+  "description": "An open-source, Git-native knowledge graph that persists across agents, models, and devices. Built in Rust. Owned by you.",
+  "badge": "v0.1.0",
+  "repo": "https://github.com/DecapodLabs/memoria",
+  "default_branch": "main",
+  "docs_root": "docs",
+  "route_base": "/docs/memoria/",
+  "primary_cta": {
+    "label": "Create Private Memoria Repo",
+    "href": "https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me"
+  },
+  "sections": [
+    {
+      "title": "Start Here",
+      "pages": [
+        {
+          "slug": "",
+          "title": "Overview",
+          "file": "index.md",
+          "description": "Understand what Memoria is, why it exists, and how to start in 60 seconds."
+        },
+        {
+          "slug": "xkcd-quickstart",
+          "title": "First Task: Save & Recall an xkcd Comic",
+          "file": "xkcd-quickstart.md",
+          "description": "Save your first xkcd comic with one agent and recall it from a different agent in a fresh conversation."
+        },
+        {
+          "slug": "getting-started",
+          "title": "5-Minute Getting Started",
+          "file": "getting-started.md",
+          "description": "Create your private Memoria repository, connect any agent, and recall your first notes."
+        },
+        {
+          "slug": "installation",
+          "title": "Installation & Setup",
+          "file": "installation.md",
+          "description": "Available installation paths today and planned package distributions."
+        }
+      ]
+    },
+    {
+      "title": "Core Concepts",
+      "pages": [
+        {
+          "slug": "interchangeable-librarian",
+          "title": "The Interchangeable Librarian",
+          "file": "interchangeable-librarian.md",
+          "description": "You own the library. Agents provide the natural-language interface."
+        },
+        {
+          "slug": "capturing-and-recalling",
+          "title": "Capturing, Searching & Recalling",
+          "file": "capturing-and-recalling.md",
+          "description": "Capture conversations, articles, bookmarks, and notes, then recall them months later."
+        },
+        {
+          "slug": "time-provenance-and-truth",
+          "title": "Time, Provenance & Dependencies",
+          "file": "time-provenance-and-truth.md",
+          "description": "Track when you learned something, where it came from, how it changed, and what depends on it."
+        },
+        {
+          "slug": "isolation-and-privacy",
+          "title": "Isolation, Privacy & Git Repos",
+          "file": "isolation-and-privacy.md",
+          "description": "Private GitHub templates, local-only directories, sensitivity controls, and redaction."
+        }
+      ]
+    },
+    {
+      "title": "Everyday Workflows",
+      "pages": [
+        {
+          "slug": "examples",
+          "title": "Practical Examples",
+          "file": "examples.md",
+          "description": "Real conversational workflows for researchers, engineers, and everyday life."
+        },
+        {
+          "slug": "sync-backup-and-migration",
+          "title": "Sync, Backup, Recovery & Migration",
+          "file": "sync-backup-and-migration.md",
+          "description": "Multi-device sync, sharing, snapshots, recovery, Glacier migration, and template upgrades."
+        },
+        {
+          "slug": "decapod-integration",
+          "title": "Independent Operation & Decapod",
+          "file": "decapod-integration.md",
+          "description": "Run Memoria completely standalone or pair it optionally with Decapod."
+        }
+      ]
+    },
+    {
+      "title": "Reference & Engineering",
+      "pages": [
+        {
+          "slug": "cli-reference",
+          "title": "CLI Reference",
+          "file": "cli-reference.md",
+          "description": "Complete source-verified reference for every Memoria CLI command, flag, and config key."
+        },
+        {
+          "slug": "architecture-and-security",
+          "title": "Architecture & Security",
+          "file": "architecture-and-security.md",
+          "description": "256-byte datagrams, 14-dimension metadata, Glacier 50M-record scale, and confinement."
+        },
+        {
+          "slug": "limitations-and-troubleshooting",
+          "title": "Limitations & Troubleshooting",
+          "file": "limitations-and-troubleshooting.md",
+          "description": "Available vs. planned capabilities, known limits, and recovery steps."
+        }
+      ]
+    }
+  ]
+}
