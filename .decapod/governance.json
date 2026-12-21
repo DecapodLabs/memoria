@@ -140,33 +140,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md Architecture Map for crates/memoria-core (#109), bitemporal.rs (#110), lineage/edges/review (#100-#102), and memoria-ai CLI crate",
-          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
-          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "reason": "Updated ARCHITECTURE.md Architecture Map for standalone crates/memoria-core (#109), bitemporal recall (#110), lineage/edges/review (#100-#102), and memoria-ai CLI after PR #150 merge",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "a0001d0f705a0bcc0d6a42f9992ea581d7276086c7a79fcb77f600206924f0ec",
           "spec_material_hash": "6de60f8ba55cd1e853884df71d16cb760016bb2bb6d0024cb6406b23173268ab"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md with MemoriaEngine embedded Rust API (#109), memoria core-info, and bitemporal-recall/lineage/edges/review-dependencies (#100-#102, #110)",
-          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
-          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "reason": "Updated INTERFACES.md for MemoriaEngine embedded Rust API (#109), memoria core-info, and bitemporal-recall/lineage/edges/review-dependencies (#100-#102, #110) after PR #150 merge",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "a0001d0f705a0bcc0d6a42f9992ea581d7276086c7a79fcb77f600206924f0ec",
           "spec_material_hash": "93215a176e361bfe3da2d55b8838ce79844dfe93b7b52b3129fa5fa2ef3bbf45"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after merging origin/main (d058767) with memoria-core (#109) and bitemporal recall (#110); standalone CLI operational contract and release pipeline remain intact",
-          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
-          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "reason": "Reviewed OPERATIONS.md after PR #150 merge; Glacier reconciliation, standalone CLI ops, and release pipeline remain intact alongside memoria-core (#109) and bitemporal recall (#110)",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "a0001d0f705a0bcc0d6a42f9992ea581d7276086c7a79fcb77f600206924f0ec",
           "spec_material_hash": "a7fd1d7c9547706e95707dd09609fad4de33d190ea2206e4faf0d3ee70807c13"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md after merging origin/main (d058767) with memoria-core (#109) and bitemporal recall (#110); zero-Decapod core isolation, #![forbid(unsafe_code)], and withdrawn/sensitivity/redaction gates preserve all security invariants",
-          "reviewed_code_fingerprint": "219ab943c96d4454214293508ab962b92bda2f5f1c1d4f912740dffa22dfb35a",
-          "reviewed_diff_fingerprint": "0e139fea8d215e3c46e21d57132b024ec3edfadcb98e2a00802839ba671bd313",
+          "reason": "Reviewed SECURITY.md after PR #150 merge; zero-Decapod core isolation, #![forbid(unsafe_code)], and withdrawn/sensitivity/redaction gates preserve all security invariants",
+          "reviewed_code_fingerprint": "650c83e2dae0cdee84c4a89b7c232d38b7a059e3ec1bdbb9b07f1b32fde79a0c",
+          "reviewed_diff_fingerprint": "a0001d0f705a0bcc0d6a42f9992ea581d7276086c7a79fcb77f600206924f0ec",
           "spec_material_hash": "742a8b1a8e06bb1987bf1a55e4542b203fd829a04417ad859adf9c6ce12d8003"
         }
       ],
@@ -178,7 +178,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797834701Z"
+      "updated_at": "1797835050Z"
     },
     "trajectory": {
       "active_boundaries": [
