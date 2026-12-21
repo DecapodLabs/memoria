@@ -61,6 +61,11 @@
       "id": "study-108df4d",
       "summary": "Measure cold correction misses and add reader isolation controls (#138)",
       "input_digest": "sha256:c6d90257cc4852705bacc4c6f794f44a6d10dcded2caa4a1eeeb104b8fd0b2f4"
+    },
+    {
+      "id": "study-3303e68",
+      "summary": "Bind reflection to final cold retrieval controls",
+      "input_digest": "sha256:994c32772a6e70c78f144fb428f5464791b5906abd50a76ad6a615a395ae40e7"
     }
   ],
   "intents": {
@@ -125,6 +130,35 @@
             "resolved_ids": [],
             "submission_id": "proof-portability",
             "touched_paths": [
+              "tests/qualification138/measure.py"
+            ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:89171b2503ed6af948e9955a254191ed22f1270ea6efd9986100718b26fff78d",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:2a9a6b78a1352d42294077dd77376efa77f1e72c64fb5462a6c7af74260fc7db",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:825cd20f45fe46cec25cc931e967018258036112a64db052f01a840828793903"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "proof-portability-current",
+            "touched_paths": [
+              "crates/memoria-core/src/prism.rs",
+              "src/main.rs",
+              "tests/cold_prism.rs",
               "tests/qualification138/measure.py"
             ]
           }
