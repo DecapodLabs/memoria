@@ -5,7 +5,7 @@ Git-native, agent-curated private second brain: capture, catalogue, retrieve, co
 
 ## Standalone CLI Contract & Agent-Run Operations (`src/ops.rs`, `src/main.rs`, `src/sync.rs`, `#127`–`#128`, `#142`–`#144`)
 
-- **Global options & discovery:** `--store <PATH>` / `--repo <PATH>` (and `MEMORIA_STORE` env var) select any store directory without `cd`. `--version` / `version` returns `{name: "memoria", crate_name: "memoria-ai", version, schema_version: 2, decapod_required_for_core: false}`; `--help` / `help` returns quickstart usage.
+- **Global options & discovery:** `--store <PATH>` / `--repo <PATH>` (and `MEMORIA_STORE` env var) select any store directory without `cd`. `--version` / `version` returns `{name: "memoria", crate_name: "memoria-ai", version, schema_version: 2, decapod_required_for_core: false}`; `--help` / `help` consistently returns `{name: "memoria", crate_name: "memoria-ai", ...}` with quickstart usage (regression-tested in `tests/ops_and_docs_142_144.rs`).
 - **Agent-run lifecycle commands:** `init [PATH] [--local-only]`, `setup [--provision-private [--name REPO] [--owner OWNER]]`, `remember`, `recall [QUERY]`, `revise`, `provenance <ID_OR_QUERY> [REV]`, `recover-store [REV]`, and `verify-append <BASE> <CANDIDATE>`. Every command emits deterministic JSON with explicit `durability_state` (`local`/`pending`/`durable`), `retry_safe`, `missing_capability`, `human_decision_required`, and `next_action`.
 - **README support link:** `README.md` preserves the verified `Support Memoria` Stripe link (`https://buy.stripe.com/9B65kD9ws16ogDxb7483C00`) prominently alongside `Install Memoria`, regression-tested by `tests/ops_and_docs_142_144.rs`.
 
@@ -174,7 +174,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7901e6acda95949d964194e42d5aaf7475670a10e90688f7b8102b17cccb3d59`
+- Repository signal fingerprint: `98e5959e8b7490a7eaed7a6788510193b8f530944dac03b388b9fb580789e2bc`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (24 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (34 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

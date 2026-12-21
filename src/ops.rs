@@ -77,7 +77,8 @@ pub fn version_info() -> Value {
 
 pub fn help_info() -> Value {
     json!({
-        "name": env!("CARGO_PKG_NAME"),
+        "name": "memoria",
+        "crate_name": env!("CARGO_PKG_NAME"),
         "version": env!("CARGO_PKG_VERSION"),
         "usage": "memoria [--store <PATH>] <command> [args...]",
         "quickstart_commands": [
