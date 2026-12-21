@@ -49,6 +49,11 @@
       "id": "ckpt-00-init",
       "summary": "Initialized PR boundary, plan, and trajectory on origin/main (600caab).",
       "input_digest": "sha256:39ecf2ce7fd9f848359e0093ad4b5f9fc5df1db2d64c9646e03161c4ca319962"
+    },
+    {
+      "id": "ckpt-file-1",
+      "summary": "feat(local_conversations): correlate tool calls/results, extract facets, and fix same-size rewrite checkpointing (#159)",
+      "input_digest": "sha256:8fc7876b88c401557ecf68ec3d2505289bb3b533115fc3ed4cd8cbb882011f29"
     }
   ],
   "intents": {
