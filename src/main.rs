@@ -12,7 +12,8 @@ use memoria::{
         WhyNowRequest,
     },
     retrieval::{
-        evidence_query, rank_search, resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
+        evidence_query, rank_search, recover_related_research, resurface_context, scan_injection,
+        DEFAULT_STALE_AFTER_SECS,
     },
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{check_ci_diff, sync_repo, verify_data_only},
@@ -274,6 +275,7 @@ fn run() -> Result<Value, String> {
         [op, path] if op == "blob-put" => blob_put(path),
         [op, sha] if op == "blob-verify" => blob_verify(sha),
         [op] if op == "rank" => rank_search(&input()?),
+        [op] if op == "recover-research" => recover_related_research(&input()?),
         [op] if op == "resurface-context" => resurface_context(&input()?),
         [op, rev, query, now] if op == "evidence" => evidence_query(
             rev,

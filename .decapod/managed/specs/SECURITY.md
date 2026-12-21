@@ -139,14 +139,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (3): `src/retrieval.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (4): `src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b`
-- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (21 files)
+- Repository signal fingerprint: `4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c`
+- Significant implementation surfaces: `.github/` (3 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `docs/` (1 files), `src/` (17 files), `tests/` (22 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

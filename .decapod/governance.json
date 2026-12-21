@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
+    "accepted_commit": "ea1789f6e7b05e66fb662cc3e67b62c6822618cf",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,61 +40,89 @@
     }
   },
   "change": {
-    "id": "change_01MABBCE5XBSSG1Y0TWZNXPSG9",
-    "base_commit": "1774820b7de94cca03a5013875a9611fe1de35c8",
+    "id": "pr-133-fuzzy-retrieval",
+    "base_commit": "ea1789f6e7b05e66fb662cc3e67b62c6822618cf",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim_132_evolving_relevance": {
-      "statement": "Memoria #132 implements offline-first evolving relevance with strictly separated immutable source material, human-only commentary, and revisable agent interpretations, why-then/why-now queries, negative-evidence exclusion, and warm-cache store isolation",
-      "falsifier": "Any test in tests/evolving_relevance_132.rs fails or shows cross-store leakage, agent-to-user promotion, source mutation, or fabricated rationales",
+    "claim-133-2001-parity": {
+      "statement": "Bounded fuzzy vocabulary candidate selection in src/archive.rs eliminates the n_docs <= 2000 cliff on zero-token-overlap queries with exact score parity against Snapshot::load at both 2000 and 2001 records while surfacing Complete vs Bounded coverage metadata.",
+      "falsifier": "Zero-token-overlap fuzzy queries (bitemproal, quorom, pg_vac_frz) fail at 2001 records, fetch unbounded blobs, or omit Bounded coverage when budgets are hit.",
       "status": "supported",
       "proof_refs": [
-        "tests/evolving_relevance_132.rs"
+        "tests/fuzzy_retrieval_133.rs::issue_133_2000_vs_2001_zero_token_overlap_parity_and_bounded_coverage"
+      ]
+    },
+    "claim-133-attribution": {
+      "statement": "Cited matches distinguish textual_resemblance, recorded_link, and inferred_association with grounded reasons, revision SHAs, permitted sources, explicit no_credible_match handling, and functional_equivalence_inferred=false.",
+      "falsifier": "Any match lacks source/revision/reason, conflates match kinds, infers functional equivalence from text similarity, or falsely matches unrelated control documents.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/fuzzy_retrieval_133.rs::issue_133_heterogeneous_cited_research_qualification_suite"
+      ]
+    },
+    "claim-133-denied-isolation": {
+      "statement": "Denied/unauthorized stores and denied_sources are excluded before Git reads, DF/IDF computation, ranking, and explanations.",
+      "falsifier": "Adding adversarial records to a denied store or denied source alters scores, DF/IDF, rankings, or explanations.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/fuzzy_retrieval_133.rs::issue_133_denied_store_isolation_proves_zero_df_idf_or_ranking_leakage"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp_132_evolving_relevance",
-      "summary": "Implement Memoria #132 evolving relevance module, CLI commands, living specs, and 8 adversarial integration tests",
-      "input_digest": "sha256:a295658c2260025b06019af83d5a56e5275265dbe0fe764c674cd186c4ff8152"
+      "id": "cp-133-rebased",
+      "summary": "Rebased #133 onto origin/main, refreshed living specs and review dispositions",
+      "input_digest": "sha256:8a651a9fd9574b7c1aead6e3a09b360666a3349140584f1fb8be87765b86f208",
+      "proof_refs": [
+        "tests/fuzzy_retrieval_133.rs"
+      ]
     },
     {
-      "id": "cp_132_plan_approved",
-      "summary": "Approve governed plan and bind release-bound projections for Memoria #132",
-      "input_digest": "sha256:edf6763aedc771d132449987f08d59523d5e13e40f84903ffcc0313b9687dd94"
+      "id": "cp-133-final",
+      "summary": "Final squashed #133 candidate on origin/main: bounded archive fuzzy retrieval, cited match attribution, denied-store isolation, living specs, and offline qualification suite",
+      "input_digest": "sha256:65a13c652a7a2ddb510218c0ac131487ba6ef37fd287ec54094a890c370c4086",
+      "proof_refs": [
+        "tests/fuzzy_retrieval_133.rs"
+      ]
     },
     {
-      "id": "cp_132_spec_reviews",
-      "summary": "Record explicit living-spec reviews for #132",
-      "input_digest": "sha256:677be2e5717316767658e3ad659db5aa2eefe40ac1fa4cfeb9191134e8e6355f"
+      "id": "cp-133-final-v2",
+      "summary": "Final squashed #133 candidate with hardened consonant-abbreviation and multi-token coverage precision passing bench71 and all #133 qualification suites",
+      "input_digest": "sha256:175a98ce94b535ecbaaa91b86d29b46a212005c7f7d918580403d8a19113944d",
+      "proof_refs": [
+        "tests/fuzzy_retrieval_133.rs"
+      ]
     },
     {
-      "id": "cp_132_docs_and_merge",
-      "summary": "Merge origin/main (#140) and document #132 ordinary URL capture, rediscovery, CLI reference, and automatic interpretation limits",
-      "input_digest": "sha256:012d156f28df1dee00be25a9ef21e7b05e3ca30f5c1cb987a0206e8d6338923d"
+      "id": "cp-133-merged-main",
+      "summary": "Merged origin/main (#132), updated docs/index.md and docs/cli-reference.md for #133, refreshed living specs and review dispositions",
+      "input_digest": "sha256:73f7d27e66b70e1b20ac0113b75909b261eb3c835cf3b46bb1f6fbc5bef67896",
+      "proof_refs": [
+        "tests/fuzzy_retrieval_133.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9": {
+    "intent:run-133-fuzzy-retrieval": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Offline pure-Rust, no unsafe, backward-compatible JSON"
       ],
       "constraints": [
-        "root"
+        "src/archive.rs,src/retrieval.rs,src/main.rs,tests/fuzzy_retrieval_133.rs,.decapod/managed/specs/ARCHITECTURE.md,.decapod/managed/specs/INTERFACES.md"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+      "id": "intent:run-133-fuzzy-retrieval",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
-      "refined_intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
+      "raw_intent": "Implement #133: Recover related research from incomplete notes, logs and code fragments with cited matches",
+      "refined_intent": "Bounded fuzzy candidate selection past 2000 records, explicit coverage, match-kind attribution, denied-store isolation, and offline qualification suite",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -107,7 +135,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
+      "intent": "Implement #133: Recover related research from incomplete notes, logs and code fragments with cited matches",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -117,87 +145,82 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified #132 architecture prose after merging origin/main (#140)",
-          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
-          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
-          "spec_material_hash": "aac0b92ffc019121e16d0fffd090ed75f8b00980712e0a99dbd43dcc0b64d773"
+          "reason": "Updated retrieval and archive indexed ranking architecture for #133 bounded fuzzy candidate selection, coverage metadata, match-kind attribution, and denied-store isolation alongside #132.",
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
+          "spec_material_hash": "8febbe36acb85d624e77461ed59c5d72cf69bcf75280666e90246d3f6bb4737d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Synced #132 CLI/JSON contracts with docs/cli-reference.md and merged #140 docs baseline",
-          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
-          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
-          "spec_material_hash": "512476d5811487fac2e998cdb030ad19d2c52f1ffd84996484ffbd625c65e48f"
+          "reason": "Documented #133 rank extensions, recover-research CLI, coverage, match_kind, no_credible_match, and denied_sources contract alongside #132.",
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
+          "spec_material_hash": "7efab44e4cbb7a4b211bc89e051659fae4c5378bb3462607f397911f632e500c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No new daemon or operational runbook requirements for #132",
-          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
-          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
+          "reason": "No operational deployment, daemon, or release procedure changes in #133.",
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
           "spec_material_hash": "0ac4b15b99557141f4002067a9bb2954288cebbfe418e64f14e022a335ba0019"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified #132 attribution, confinement, and cache-isolation invariants after merging origin/main (#140)",
-          "reviewed_code_fingerprint": "763bc8fd7d26f2b68f97eaa766b70f51d89c7fbbedaa93197a7b683518fdff6b",
-          "reviewed_diff_fingerprint": "9985a143ad7cfad5c14eb1d56ff55a1cce069f38134e94eae10a3670fac999dd",
+          "reason": "Denied-store isolation enforces existing zero-leakage privacy boundaries without changing the repository security threat model.",
+          "reviewed_code_fingerprint": "4e7cb7de527dcca3b672c44ca087f59b922a7e096235cf6b019158d10fafab8c",
+          "reviewed_diff_fingerprint": "4e24dfaafad4ec2709016a64dbf91de5787c174df2d792acdbeab8fd2e646702",
           "spec_material_hash": "8a45ea014fe231a182b8055e15a008af03e0c4cdf60f762544488df7416ff01d"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement Memoria #132: Evolving relevance with attributable evidence, independent layers, why-then/why-now, and strict isolation",
+      "title": "Implement #133: Recover related research from incomplete notes, logs and code fragments with cited matches",
       "todo_ids": [
-        "feat_01mabbb70ar7a1ea"
+        "feat_01mabbbcfsw2h1hs"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797826623Z"
+      "updated_at": "1797827063Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Offline pure-Rust, no unsafe, backward-compatible JSON"
       ],
-      "artifact_hash": "sha256:856e96b9f2d72b5d42c1d96608604633c4f300928b49b32fc28acd9b1ae22fbb",
+      "artifact_hash": "sha256:bce4ecfb8b1d0fe8d343e28b2c01a7b286d089be9f51849e081e94abc489888a",
       "checks": [
         {
-          "name": "evolving_relevance_132",
-          "status": "passed"
-        },
-        {
-          "name": "xkcd_quickstart_131",
+          "name": "fuzzy_retrieval_133",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "intent_id": "intent:run-133-fuzzy-retrieval",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "intent_id": "intent:run-133-fuzzy-retrieval",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MABBCE9QQG0J7M2P2PVMN32C",
+            "detail": "trajectory:run-133-fuzzy-retrieval",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "intent_id": "intent:run-133-fuzzy-retrieval",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MABBCE9QQG0J7M2P2PVMN32C",
+            "detail": "trajectory:run-133-fuzzy-retrieval",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "intent_id": "intent:run-133-fuzzy-retrieval",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -206,35 +229,30 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MABBCE9QQG0J7M2P2PVMN32C": {
+          "run-133-fuzzy-retrieval": {
             "evidence_only": true,
-            "id": "branch_01MABBCE9QQG0J7M2P2PVMN32C",
-            "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+            "id": "run-133-fuzzy-retrieval",
+            "intent_id": "intent:run-133-fuzzy-retrieval",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/lib.rs",
-                  "src/store.rs",
+                  "src/archive.rs",
                   "src/retrieval.rs",
-                  "src/ingest.rs",
                   "src/main.rs",
-                  "src/relevance.rs",
-                  "src/lib.rs",
+                  "src/archive.rs",
+                  "src/retrieval.rs",
                   "src/main.rs",
-                  "src/store.rs",
-                  "tests/evolving_relevance_132.rs",
-                  ".decapod/managed/specs/INTENT.md",
+                  "tests/fuzzy_retrieval_133.rs",
                   ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md"
+                  ".decapod/managed/specs/INTERFACES.md"
                 ],
                 "proof_refs": [
-                  "evolving_relevance_132"
+                  "fuzzy_retrieval_133"
                 ],
                 "scope": [
-                  "root"
+                  "src/archive.rs,src/retrieval.rs,src/main.rs,tests/fuzzy_retrieval_133.rs,.decapod/managed/specs/ARCHITECTURE.md,.decapod/managed/specs/INTERFACES.md"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -242,17 +260,12 @@
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
-                "observations": [
-                  "docs/index.md",
-                  "docs/capturing-and-recalling.md",
-                  "docs/cli-reference.md"
-                ],
+                "observations": [],
                 "proof_refs": [
-                  "evolving_relevance_132",
-                  "xkcd_quickstart_131"
+                  "fuzzy_retrieval_133"
                 ],
                 "scope": [
-                  "root"
+                  "src/archive.rs,src/retrieval.rs,src/main.rs,tests/fuzzy_retrieval_133.rs,.decapod/managed/specs/ARCHITECTURE.md,.decapod/managed/specs/INTERFACES.md"
                 ],
                 "sequence": 5,
                 "validation_findings": []
@@ -265,37 +278,26 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "src/ingest.rs",
-        "src/lib.rs",
+        "src/archive.rs",
         "src/main.rs",
-        "src/retrieval.rs",
-        "src/store.rs"
+        "src/retrieval.rs"
       ],
-      "intent_id": "intent:change_01MABBCE5XBSSG1Y0TWZNXPSG9",
+      "intent_id": "intent:run-133-fuzzy-retrieval",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SECURITY.md",
-        "docs/capturing-and-recalling.md",
-        "docs/cli-reference.md",
-        "docs/index.md",
-        "src/lib.rs",
+        "src/archive.rs",
         "src/main.rs",
-        "src/relevance.rs",
-        "src/store.rs",
-        "tests/evolving_relevance_132.rs"
-      ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+        "src/retrieval.rs",
+        "tests/fuzzy_retrieval_133.rs"
       ],
       "repo_scope": [
-        "root"
+        "src/archive.rs,src/retrieval.rs,src/main.rs,tests/fuzzy_retrieval_133.rs,.decapod/managed/specs/ARCHITECTURE.md,.decapod/managed/specs/INTERFACES.md"
       ],
-      "run_id": "branch_01MABBCE9QQG0J7M2P2PVMN32C",
+      "run_id": "run-133-fuzzy-retrieval",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mabbb70ar7a1ea",
+      "task_id": "feat_01mabbbcfsw2h1hs",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
