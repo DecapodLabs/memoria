@@ -85,6 +85,11 @@
       "id": "ckpt-refresh-codex",
       "summary": "chore(entrypoints): refresh CODEX.md for Decapod 0.198.0",
       "input_digest": "sha256:f6a5b21d99f6c787143bcdf5db7fe2bc49412835879f324faf08714179b8634e"
+    },
+    {
+      "id": "ckpt-refresh-gemini",
+      "summary": "chore(entrypoints): refresh GEMINI.md for Decapod 0.198.0",
+      "input_digest": "sha256:0ff2b71e3f21f28981ba7abdd570536ec3ed5d8c638e40bd153df3bff5807066"
     }
   ],
   "intents": {
