@@ -15,7 +15,7 @@ Use the seeded context below as a starting point to verify against repository so
 - Stable tags must agree with Cargo.toml and point to main history. Dispatch the same tag from main to resume. Native Linux and macOS runners build locked x86_64 and aarch64 binaries. The release job checks draft downloads against GitHub digests, individual sidecars and SHA256SUMS.txt before publication. Only this job writes release assets and the packaged Homebrew formula. The tap independently verifies stable assets.
 - The crates job allowlists packaged files, dry-runs publication, publishes memoria-core first and verifies its sparse index entry before publishing memoria-ai. Retries check the published source bytes. The installed command remains memoria.
 - Nix builds use the lockfile and filtered Rust sources. Successful trusted main and release builds push closures with CACHIX_AUTH_TOKEN. Separate fresh runners must obtain the output with local compilation disabled. See packaging/README.md for recovery and token scope.
-- **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
+- The three required Cargo checks use the platform-specific tools declared in .decapod/config.toml. Decapod 0.199.0 limits subprocess lookup to measured executables. A clean Rust build needs cc plus ld on Linux or xcrun for macOS SDK discovery. Issue #54 tracks approval of those missing helpers. A registry dry run or a hosted installation test cannot establish native validation readiness.
 
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
