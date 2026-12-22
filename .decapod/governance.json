@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
+    "accepted_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -55,29 +55,29 @@
     }
   },
   "change": {
-    "id": "change_01MAFXR5G79R3NYE83BRHZXNDE",
-    "base_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
+    "id": "change_01MAG141JFY3QP3JG40GMY5TJ6",
+    "base_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
     "target_base": "origin/main"
   },
   "claims": {
-    "distribution-175": {
-      "statement": "A tagged release requires a package change and excludes private stores. The CLI pins the core and publication requires it to be indexed first.",
-      "falsifier": "A note-only tag or an absent core allows release of the CLI.",
+    "claim:memoria-monotonic-scope-and-host-authority-199-200": {
+      "statement": "Intersecting disjoint scopes or multi-source audiences fails closed, mixed-dependency derived claims are withheld completely, action implications remain separated, and host-mediated recall rechecks live authority and revocations outside agent input.",
+      "falsifier": "Any disjoint intersection widens to unconstrained, any mixed-dependency derived claim leaks denied evidence, any Export/Promote implies Disclose/Cite, or any host-mediated cache hit survives grant revocation.",
       "status": "supported",
       "proof_refs": [
-        "packaging/test_release.py"
+        "tests/scope_composition_and_host_authority_199_200.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "integrated-distribution",
-      "summary": "Check the #192 release against #193 with the standard ARM Mac runner and accepted Linux container proof",
-      "input_digest": "sha256:f61374632b2b3400d77724ac930edfec056585566f85c605bfa4c45aa852760d"
+      "id": "cp-mem-199-200-authored-1",
+      "summary": "fix(scope): add fail-closed deny_all and blank-entry checks to RecallScope (#199)",
+      "input_digest": "sha256:c712deb53f421f846e551bf34fb2b82f8122581778a4493cb84cd64de240fba2"
     }
   ],
   "intents": {
-    "intent:change_01MAFXR5G79R3NYE83BRHZXNDE": {
+    "intent:change_01MAG141JFY3QP3JG40GMY5TJ6": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -87,14 +87,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+      "id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
-      "refined_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "raw_intent": "Remediate P0 scope composition (#199) and independent host-mediated authority (#200)",
+      "refined_intent": "Remediate P0 scope composition (#199) and independent host-mediated authority (#200)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -107,161 +107,63 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "intent": "Enforce monotonic ScopeConstraint intersections across LibrarianGrant, RecallScope, SourceAccessBoundary, and derived_views; separate action implications; fail closed on withdrawal index load errors; add FileBackedHostAuthority and memoria librarian-mediated CLI; align docs/isolation-and-privacy.md.",
       "phases": [],
-      "proof_hooks": [
-        "decapod validate"
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Checked the ARCHITECTURE release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "4315edd3707422e3e399e75155cae725ebc54ab48cb88472b9926ebbd2c227e0"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Checked the INTERFACES release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "f7f1544dab510348c4c690ad890949d6f52c3e577edaa763d27a403c4507666d"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Checked the OPERATIONS release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "f55d3eccde5ea8e2fea24fe609ff1861b24ca2d1fd5f74a88905f85e594d21e8"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Checked the SECURITY release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "a56d4cc658eaa4372493e1bc80506bdff77ae07ca66ede2094983a9ec22afb51"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "title": "Fail-closed monotonic scope composition (#199) and independent host-mediated authority (#200)",
       "todo_ids": [
-        "secu_01mafxjntsqbe8cp"
+        "secu_01mag12fs5hvvzc2"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797978419Z"
+      "updated_at": "1797983250Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Keep signed tag authority, required commands, data exclusions, and container custody. No publication from the verification checkout."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b3f64f7830d1b4af512ffc1fd609b3fbb8b484ad333968fdd05d181f5316ea54",
-      "checks": [
-        {
-          "name": "actionlint",
-          "status": "passed"
-        },
-        {
-          "name": "cargo-dry-run",
-          "status": "passed"
-        },
-        {
-          "name": "packaging",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:dfdf0a4cf43770d1a0530e3af60401584a9aa670960dc1e6f403288f454c9b7a",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MAFXR5SMQ2XHWSCVK2KBP25E": {
-            "evidence_only": true,
-            "id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "command": "python3.14 -B -m unittest discover -s packaging",
-                "custody_event_id": "event:4",
-                "observations": [
-                  ".decapod/config.toml",
-                  ".github/workflows/release.yml",
-                  "packaging/release.py",
-                  ".github/workflows/release.yml",
-                  "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
-                ],
-                "proof_refs": [
-                  "packaging",
-                  "actionlint",
-                  "cargo-dry-run"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
-      "declared_commands": [
-        "actionlint .github/workflows/release.yml",
-        "python3.14 -B -m unittest discover -s packaging"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
-      ],
-      "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/release.yml",
-        "packaging/release.py"
-      ],
-      "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
-      "modified_files": [
-        ".github/workflows/release.yml"
-      ],
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
+      "run_id": "branch_01MAG141WW871S9K45C0F52BTJ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "secu_01mafxjntsqbe8cp",
+      "task_id": "secu_01mag12fs5hvvzc2",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
