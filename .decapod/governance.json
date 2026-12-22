@@ -119,6 +119,11 @@
       "id": "cp-mem-199-200-authored-10",
       "summary": "test(librarian): update scope literals for fail-closed defaults (#199)",
       "input_digest": "sha256:b3cface334866de1d8567e250dca24dd2c6a88bce32f0bbd186c030398d34ba7"
+    },
+    {
+      "id": "cp-mem-199-200-authored-11",
+      "summary": "test(security): add #199 and #200 monotonic scope and host-mediated authority suite",
+      "input_digest": "sha256:11f0d0ceb79d677889eaa7cc3591cddf7fe04f9addcb2b4a4e123885076bd2cc"
     }
   ],
   "intents": {
