@@ -649,9 +649,8 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         "CLASSIFICATION_OMITTED_FIELDS: complete 14-field 'classification' form is mandatory for `remember` (see `memoria schema` or `memoria discover`)"
             .to_string()
     })?;
-    let validated_classification =
-        crate::schema::validate_classification_value(classification_raw)
-            .map_err(|e| format!("{}: {}", e.code(), e))?;
+    let validated_classification = crate::schema::validate_classification_value(classification_raw)
+        .map_err(|e| format!("{}: {}", e.code(), e))?;
     let classification_form = validated_classification.to_form_json();
     let metadata: BTreeMap<String, u8> = crate::Field::ALL
         .into_iter()
@@ -971,7 +970,9 @@ fn lookup_snapshot(requested: Option<&str>) -> Result<(String, &'static str)> {
 pub fn recall(req: RecallRequest) -> Result<Value> {
     let query = req.query.trim();
     if query.is_empty() && req.filter.is_none() {
-        return Err("recall query cannot be empty unless a classification filter is provided".into());
+        return Err(
+            "recall query cannot be empty unless a classification filter is provided".into(),
+        );
     }
     let (commit, snapshot) = lookup_snapshot(req.revision.as_deref())?;
     let limit = req.limit.unwrap_or(5).clamp(1, 25);
@@ -1309,6 +1310,8 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
         "snapshot": snapshot,
         "writer_verified": false,
         "text": payload,
+        "evidence": publication_evidence(&snap, &commit, node_id)?,
+        "membership": if snapshot == "remote_main" { "remote_main" } else { "unverified" },
         "recorded_source": source,
         "recorded_provenance": ctx.provenance,
         "recorded_time": time,
@@ -1358,5 +1361,185 @@ pub fn recover_store(rev: Option<&str>) -> Result<Value> {
         } else {
             "Canonical integrity check failed; inspect commit history before replacing any branch."
         }
+    }))
+}
+
+fn store_binding() -> Result<Option<String>> {
+    // A local owner pin allows two readers using different transport URLs
+    // to agree on a store. Never return a remote URL or its credentials.
+    let local = git(&["config", "--local", "--get", "memoria.storeId"], &[]).ok();
+    if let Some(id) = local.filter(|v| !v.trim_ascii().is_empty()) {
+        return Ok(Some(sha256_hex(id.trim_ascii())));
+    }
+    let cfg = crate::config::resolve(&ConfigOverrides::default())?;
+    Ok(crate::config::remote_url(&cfg.remote)?.map(|url| {
+        let location = url.split(['?', '#']).next().unwrap_or_default();
+        let location = location.rsplit('@').next().unwrap_or_default();
+        sha256_hex(location.as_bytes())
+    }))
+}
+
+fn publication_evidence(snap: &Snapshot, commit: &str, id: u32) -> Result<Value> {
+    let record = snap.records.get(&id).ok_or("record unavailable")?;
+    let path = format!("note-data/{id}");
+    let object = |name: &str| {
+        crate::store::oid(&["rev-parse", "--verify", &format!("{commit}:{name}")], &[])
+    };
+    Ok(json!({
+        "schema":"memoria.inclusion.v1",
+        "store":store_binding()?,
+        "revision":commit,
+        "tree":crate::store::oid(&["rev-parse","--verify",&format!("{commit}^{{tree}}")],&[])?,
+        "node_id":id,
+        "blob":object(&path)?,
+        "graph":object("note-data/graph")?,
+        "record_sha256":crate::retrieval::record_digest(snap,id)?,
+        "schema_version":VERSION,
+        "presence":record.metadata.presence(),
+        "classification":crate::schema::metadata_logical_map(record.metadata)
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VerifyProvenance {
+    pub evidence: Value,
+    /// Supplied by the reader from a previously trusted checkpoint.
+    pub trusted_revision: Option<String>,
+    pub receipt: Option<crate::schema::AdmissionReceipt>,
+}
+
+fn introducing_signer(introduction: &str) -> Option<String> {
+    let policy = crate::upgrade::local_signers_file("memoria.writerAllowedSigners").ok()??;
+    let raw = git(&["cat-file", "commit", introduction], &[]).ok()?;
+    if !raw
+        .split(|b| *b == b'\n')
+        .take_while(|line| !line.is_empty())
+        .any(|line| line == b"gpgsig -----BEGIN SSH SIGNATURE-----")
+    {
+        return None;
+    }
+    let output = git(
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("gpg.ssh.allowedSignersFile={policy}"),
+            "log",
+            "-1",
+            "--format=%G?%x00%GS",
+            introduction,
+            "--",
+        ],
+        &[],
+    )
+    .ok()?;
+    let principal = std::str::from_utf8(&output)
+        .ok()?
+        .trim_end()
+        .strip_prefix("G\0")?;
+    (!principal.is_empty() && !principal.chars().any(char::is_control))
+        .then(|| principal.to_owned())
+}
+
+/// No trust decisions arrive from the writer. Recompute membership, provenance,
+/// and the current local signature policy on every invocation.
+pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
+    let (commit, membership, currency) = match request.trusted_revision {
+        Some(pin)
+            if matches!(pin.len(), 40 | 64)
+                && pin.bytes().all(|b| b.is_ascii_hexdigit())
+                && revision(&pin)? == pin =>
+        {
+            (pin, "trusted_snapshot", "unknown")
+        }
+        Some(_) => return Err("a full independently trusted commit is required".into()),
+        None => {
+            let (tip, kind) = lookup_snapshot(None)?;
+            if kind != "remote_main" {
+                return Err(
+                    "remote main unavailable; supply an independently trusted revision".into(),
+                );
+            }
+            (tip, "remote_main", "current_at_lookup")
+        }
+    };
+    let evidence = request.evidence;
+    if evidence["revision"] != commit
+        || !evidence["store"].is_string()
+        || evidence["store"].as_str() != store_binding()?.as_deref()
+    {
+        return Err("store or trusted revision mismatch".into());
+    }
+    let id = evidence["node_id"]
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .ok_or("invalid record")?;
+    let snap = Snapshot::load(&commit)?;
+    if publication_evidence(&snap, &commit, id)? != evidence {
+        return Err("record or graph binding mismatch".into());
+    }
+    // Follow the accepted first-parent history, including squash integrations.
+    // A shallow boundary cannot prove that an entry was first added there.
+    let intro = if git(&["rev-parse", "--is-shallow-repository"], &[])?.trim_ascii() == b"false" {
+        let raw = git(
+            &[
+                "log",
+                "--first-parent",
+                "--diff-merges=first-parent",
+                "--no-patch",
+                "--no-renames",
+                "--diff-filter=A",
+                "-1",
+                "--format=%H",
+                &commit,
+                "--",
+                &format!("note-data/{id}"),
+            ],
+            &[],
+        )?;
+        let value = std::str::from_utf8(raw.trim_ascii()).map_err(|_| "invalid introduction")?;
+        if !value.is_empty()
+            && (value.len() != commit.len() || !value.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err("invalid introduction".into());
+        }
+        (!value.is_empty()).then(|| value.to_owned())
+    } else {
+        None
+    };
+    let unchanged = intro.as_deref().is_some_and(|rev| {
+        Snapshot::load(rev)
+            .and_then(|s| crate::retrieval::record_digest(&s, id))
+            .ok()
+            .as_deref()
+            == evidence["record_sha256"].as_str()
+    });
+    let principal = intro
+        .as_deref()
+        .filter(|_| unchanged)
+        .and_then(introducing_signer);
+    let admission = if let Some(receipt) = request.receipt {
+        let introduction = intro
+            .as_deref()
+            .filter(|_| unchanged)
+            .ok_or("introduction unavailable or changed")?;
+        let base = revision(&format!("{introduction}^1"))?;
+        if receipt.base != base || !receipt.records.iter().any(|r| r.id == id) {
+            return Err("foreign admission receipt".into());
+        }
+        crate::admission::verify_admission_with_receipt(&base, introduction, &receipt)
+            .map_err(|_| "admission receipt mismatch")?;
+        "receipt_matches"
+    } else {
+        "unverified"
+    };
+    Ok(json!({
+        "status":"verified_inclusion","revision":commit,"node_id":id,"membership":membership,
+        "currency":currency, "introduction":intro, "unchanged_since_introduction":unchanged,
+        "asserted_source":snap.graph.sources.get(&snap.records[&id].source),
+        "verified_signing_principal":principal,"writer_verified":false,"agent_identity":null,
+        "admission":admission,"complete_input_independently_witnessed":false,
+        "encoded_shape_valid":true,"signature_establishes_truth":false
     }))
 }

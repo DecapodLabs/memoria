@@ -1,11 +1,21 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "101372005b6a98e64cc29975e0d191f0672d37e4",
+    "accepted_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
         "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
+        "status": "open"
+      },
+      "claim:parity191": {
+        "falsifier": "The initial or captured revision differs, or any existing ranked hit or parity check fails.",
+        "statement": "CLI and embedded capture produce identical Git revisions across wall-clock seconds for the same history.",
+        "status": "open"
+      },
+      "claim:pilot138": {
+        "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
+        "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
         "status": "open"
       },
       "claim:proof-repair": {
@@ -40,51 +50,31 @@
     }
   },
   "change": {
-    "id": "change_01MAFRPK685WFJ06T0WNS2KD5G",
-    "base_commit": "101372005b6a98e64cc29975e0d191f0672d37e4",
+    "id": "change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+    "base_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
     "target_base": "origin/main"
   },
   "claims": {
-    "parity191": {
-      "statement": "CLI and embedded capture produce identical Git revisions across wall-clock seconds for the same history.",
-      "falsifier": "The initial or captured revision differs, or any existing ranked hit or parity check fails.",
-      "status": "open"
-    },
-    "pilot138": {
-      "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
-      "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
+    "pinned-evidence": {
+      "statement": "Independent readers can bind a disclosed assertion to its pinned Git snapshot without promoting an asserted source to a verified writer.",
+      "falsifier": "A swapped graph, unsigned label or wrong repository verifies, or a pending record answers accepted recall.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "pilot138-start",
-      "summary": "Bind the cold correction pilot to mandatory classification and the released proof container before reconciling #187.",
-      "input_digest": "sha256:f3b62bd1e2cb54229aef787cfda0940dba73089ba75fead593d854917e31df9e"
+      "id": "pinned-readback",
+      "summary": "feat(evidence): verify Git inclusion and classification on independent readers (#167)",
+      "input_digest": "sha256:e0da014f6e06096204d7115a0aaea1ddc5a8517df4bbe532cba1f0f9f2f0e8aa"
     },
     {
-      "id": "pilot138-paired",
-      "summary": "Check historical evidence, reader isolation and paired correction retrieval for #138.",
-      "input_digest": "sha256:63f02b746790f7b42339321e5c3743b063bd26ee8bbedc92988ff95db686f169"
-    },
-    {
-      "id": "pilot138-187",
-      "summary": "merge: reconcile origin/main (a0b8ad55d7a6) managed spec projections and governance journal",
-      "input_digest": "sha256:5be71b57d7f0925df49fcae39e518df392d2d235b79b064fa35f687b2711e587"
-    },
-    {
-      "id": "pilot138-discovery",
-      "summary": "Publish measured comparison limits and include explicit PRISM in CLI discovery (#138).",
-      "input_digest": "sha256:5735ec17659cc3f0b5eaca5634da4b3c18804394700ef4cb45a9582826d43f20"
-    },
-    {
-      "id": "parity191",
-      "summary": "Pin fixture-only Git dates and verify CLI and embedded revisions across a real second (#191).",
-      "input_digest": "sha256:8fe6e681ee7cef3b470d1d5700de83377fbcace83d509bb00d36c6eca77ff048"
+      "id": "only-intro-oid",
+      "summary": "fix(evidence): keep introduction lookup free of patch output",
+      "input_digest": "sha256:12b73b3f0f7ec6e9c863dd7635f05b239cc82f0fef266eae51387985d26f8c07"
     }
   ],
   "intents": {
-    "intent:change_01MAFRPK685WFJ06T0WNS2KD5G": {
+    "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -94,14 +84,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+      "id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
-      "refined_intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
+      "raw_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
+      "refined_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -114,7 +104,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
+      "intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -124,87 +114,83 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Describe the historical cutoff and separation of guesses from supporting evidence.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "079f622036c01c1ba98dfa9e206ffc6991dc442d187d538aca6aafd19e3189dd"
+          "reason": "Snapshot decoding and record_digest bind the datagram, its dictionaries and graph context. Provenance supplies Git object IDs. The reader resolves a separate trusted revision, recomputes the binding and checks first-parent history for introduction.",
+          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
+          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
+          "spec_material_hash": "96eea963938c2b8c6e7e444796be8679be7008ed395e33517b6640725d00f1be"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "PrismInput admits a bounded JSON request through a dedicated CLI operation.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "1a294e8aa72df6a2d675e3bd3e0e150cef1f8f86d343a40e72a16948069d2fba"
+          "reason": "provenance returns an evidence object for verify-provenance. The reader may supply a trusted_revision and the original admission receipt. An offline answer reports unknown currency. An untrusted revision does not qualify as verified main.",
+          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
+          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
+          "spec_material_hash": "911a9b321d686140e73a3359fd68b99789a36c5b16e7e23ec4c0df30d455b374"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The offline synthetic pilot requires no persistent service or deployment configuration. Reproduction is documented with the fixture.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "4100a232a7c5290b766ac7790069dc486cb84fb10db240fa10376c585d98d431"
+          "reason": "Retain the receipt outside the note history if admission rechecking is required. Verify against remote main first. For disconnected replay, use the independently pinned full commit and the same store binding.",
+          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
+          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
+          "spec_material_hash": "355ca9ec51bb4d57f6bd4c49e1701f5ebbc460ec00926b25cf9595597bcb3d6e"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The new transform reads supplied authorized inputs only and retains the existing host grant and permission model.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
+          "reason": "Use only the reader's local writerAllowedSigners file outside the tracked tree to check SSH signatures. A shared signer cannot establish an agent identity. A matching form digest cannot establish how an agent made its choices.",
+          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
+          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
+          "spec_material_hash": "3c8b5d59c0115eb0088333bd40a4e4a68359aac26d21c37b273a3d5b2e1fa87c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
+      "title": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)",
       "todo_ids": [
-        "code_01mafrnvwcj5e43v"
+        "code_01mafthdvnxv5zbc"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797974182Z"
+      "updated_at": "1797975901Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:236f9728b957ac40f6c4a879b72a3841f64ff54d1fd5a35068dd54e998d83888",
+      "artifact_hash": "sha256:4f4f99d77a776e113278cca9f16a90655ec53a9258c1c9800e49d2416741f384",
       "checks": [
         {
-          "name": "existing coverage",
-          "status": "partial"
-        },
-        {
-          "name": "parity fixture coverage",
-          "status": "partial"
+          "name": "patch_whitespace",
+          "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFRPK9CXJ20K85SWH9HNVW9",
+            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAFRPK9CXJ20K85SWH9HNVW9",
+            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -213,22 +199,30 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFRPK9CXJ20K85SWH9HNVW9": {
+          "branch_01MAFTQ6HH9DJBKDS44WAEEY5T": {
             "evidence_only": true,
-            "id": "branch_01MAFRPK9CXJ20K85SWH9HNVW9",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
+            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "validation",
+                "command": "git diff --check",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  "tests/common/mod.rs",
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "src/ops.rs",
                   "src/main.rs",
-                  "The existing branch predates mandatory 14-field classification. Carry forward only the retrieval study, code and frozen inputs. Supply explicit unknowns for synthetic capture and verify both CLI paths."
+                  "src/upgrade.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/schema.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188."
                 ],
                 "proof_refs": [
-                  "existing coverage"
+                  "patch_whitespace"
                 ],
                 "scope": [
                   "root"
@@ -237,15 +231,24 @@
                 "validation_findings": []
               },
               {
-                "action": "trajectory.record",
+                "action": "validation",
+                "command": "git diff --check",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "tests/embedded_cli_parity.rs",
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "src/ops.rs",
+                  "src/main.rs",
+                  "src/upgrade.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/schema.rs",
                   "crates/memoria-core/src/store.rs",
-                  "Hosted run 51171177711 differed only at two Git revision IDs. Fixture creates independent commits and commit-tree inherits wall time. Pin dates in a child test process and separate real capture times."
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
                 ],
                 "proof_refs": [
-                  "parity fixture coverage"
+                  "patch_whitespace"
                 ],
                 "scope": [
                   "root"
@@ -257,31 +260,39 @@
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "git diff --check"
+      ],
       "destination": "pull request",
       "evidence": [
-        "Hosted run 51171177711 differed only at two Git revision IDs. Fixture creates independent commits and commit-tree inherits wall time. Pin dates in a child test process and separate real capture times.",
-        "The existing branch predates mandatory 14-field classification. Carry forward only the retrieval study, code and frozen inputs. Supply explicit unknowns for synthetic capture and verify both CLI paths."
+        "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188.",
+        "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
       ],
       "inspected_files": [
-        ".decapod/config.toml",
-        "crates/memoria-core/src/store.rs",
-        "src/main.rs",
-        "tests/common/mod.rs",
-        "tests/embedded_cli_parity.rs"
+        "crates/memoria-core/src/admission.rs",
+        "src/sync.rs"
       ],
-      "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
-      "modified_files": [],
+      "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+      "modified_files": [
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/schema.rs",
+        "crates/memoria-core/src/store.rs",
+        "docs/cli-reference.md",
+        "src/main.rs",
+        "src/ops.rs",
+        "src/upgrade.rs",
+        "tests/sync.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFRPK9CXJ20K85SWH9HNVW9",
+      "run_id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mafrnvwcj5e43v",
+      "task_id": "code_01mafthdvnxv5zbc",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -956,7 +956,13 @@ impl AdmissionReceipt {
             let Some(binding) = by_id.get(&id) else {
                 return Err("missing classification admission binding for changed datagram".into());
             };
-            if binding.metadata_bits != meta.bits()
+            // Rebuild the canonical decisions for comparison only. This checks
+            // consistency, not whether a writer actually supplied a complete form.
+            let values: Vec<_> = Field::ALL.into_iter().filter_map(|f| meta.get(f)).collect();
+            let expected = ValidatedClassification::from_explicit_known_and_unknown(&values)
+                .map_err(|_| "invalid classification encoding")?;
+            if binding.form_sha256 != expected.form_sha256
+                || binding.metadata_bits != meta.bits()
                 || binding.metadata_present != meta.presence()
                 || binding.payload_sha256 != *payload_sha
             {

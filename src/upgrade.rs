@@ -227,8 +227,12 @@ fn clean_main() -> Result<()> {
 /// candidate tree. A candidate release can never authorize itself or replace this local trust
 /// policy (#77, #98). Rejects paths inside the replaceable repository working tree (outside `.git/`).
 fn local_allowed_signers_file() -> Result<Option<String>> {
+    local_signers_file("memoria.updateAllowedSigners")
+}
+
+pub(crate) fn local_signers_file(key: &str) -> Result<Option<String>> {
     let raw = git(
-        &["config", "--local", "--get", "memoria.updateAllowedSigners"],
+        &["config", "--local", "--get", key],
         &[],
     )
     .ok()
@@ -260,7 +264,7 @@ fn local_allowed_signers_file() -> Result<Option<String>> {
     };
     if !path.is_file() {
         return Err(format!(
-            "trust_anchor_missing: configured memoria.updateAllowedSigners '{path_str}' does not exist"
+            "trust_anchor_missing: configured {key} '{path_str}' does not exist"
         ));
     }
     let canon_path = std::fs::canonicalize(&path)
@@ -269,7 +273,7 @@ fn local_allowed_signers_file() -> Result<Option<String>> {
     let canon_git = std::fs::canonicalize(&git_dir).unwrap_or(git_dir);
     if canon_path.starts_with(&canon_root) && !canon_path.starts_with(&canon_git) {
         return Err(
-            "trust_anchor_inside_repo_rejected: memoria.updateAllowedSigners must reside outside the replaceable repository tree (e.g. ~/.config/memoria/allowed_signers or inside .git/) so a candidate release cannot replace or bootstrap its own trust policy"
+            "trust_anchor_inside_repo_rejected: {key} must reside outside the replaceable repository tree (e.g. ~/.config/memoria/allowed_signers or inside .git/) so a candidate release cannot replace or bootstrap its own trust policy"
                 .into(),
         );
     }

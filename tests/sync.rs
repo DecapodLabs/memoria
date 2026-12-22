@@ -762,9 +762,43 @@ fn connected_recall_pins_main_without_following_the_checkout() {
     let source = cli(&reader, &["provenance", phrase], &Value::Null, true);
     assert_eq!(source["revision"], proposal);
     assert_eq!(source["recorded_source"], "invented-source");
+    let evidence = &source["evidence"];
+    let receipt = &saved["capture"]["admission_receipt"];
+    assert!(receipt["records"].is_array(), "{saved}");
+    let check = json!({"evidence":evidence,"receipt":receipt});
+    let proof = cli(&reader, &["verify-provenance"], &check, true);
+    assert_eq!(proof["membership"], "remote_main");
+    assert_eq!(proof["admission"], "receipt_matches");
+    assert_eq!(proof["introduction"], proposal);
+    assert_eq!(proof["writer_verified"], false);
+    assert!(proof["verified_signing_principal"].is_null());
+    for field in [
+        "store",
+        "graph",
+        "blob",
+        "record_sha256",
+        "revision",
+        "presence",
+        "classification",
+    ] {
+        let mut forged = check.clone();
+        forged["evidence"][field] = json!("foreign");
+        cli(&reader, &["verify-provenance"], &forged, false);
+    }
+    let mut forged = check.clone();
+    forged["receipt"]["records"][0]["form_sha256"] = json!("0".repeat(64));
+    cli(&reader, &["verify-provenance"], &forged, false);
     assert_eq!(git(&reader, &["show-ref"]), before);
 
     fs::rename(remote, root.0.join("disconnected.git")).unwrap();
+    let mut replay = check;
+    replay["trusted_revision"] = json!(proposal);
+    let verified = cli(&reader, &["verify-provenance"], &replay, true);
+    assert_eq!(verified["currency"], "unknown");
+    git(&reader, &["config", "memoria.storeId", "wrong-store"]);
+    cli(&reader, &["verify-provenance"], &replay, false);
+    replay["trusted_revision"] = json!(base);
+    cli(&reader, &["verify-provenance"], &replay, false);
     let unavailable = cli(&reader, &["recall", phrase], &Value::Null, false);
     assert!(unavailable["error"]
         .as_str()
@@ -935,4 +969,85 @@ fn direct_push_rejects_reverted_corruption_without_a_tracking_ref() {
     git(&work, &["revert", "--no-edit", "HEAD"]);
     cli(&work, &["sync"], &Value::Null, false);
     assert_eq!(git(&remote, &["rev-parse", "main"]), accepted);
+}
+
+#[test]
+fn signer_is_rechecked_after_squash_and_never_authenticates_a_display_name() {
+    let root = temp_dir("signed-evidence");
+    let p = root.0.join("writer");
+    fs::create_dir(&p).unwrap();
+    init_private_repo(&p);
+    let base = git(&p, &["rev-parse", "HEAD"]);
+    let saved = cli(
+        &p,
+        &["remember"],
+        &json!({
+            "text":"ambersextant", "source":"forged-bot", "sync":false
+        }),
+        true,
+    );
+    let proposal = saved["capture"]["commit"].as_str().unwrap();
+    let tree = git(&p, &["rev-parse", &format!("{proposal}^{{tree}}")]);
+    let key = root.0.join("test_key");
+    run_env(
+        &p,
+        "ssh-keygen",
+        &["-q", "-t", "ed25519", "-N", "", "-f", key.to_str().unwrap()],
+        &[],
+        &[],
+        true,
+    );
+    let allowed = root.0.join("allowed");
+    fs::write(
+        &allowed,
+        format!(
+            "shared-account {}",
+            fs::read_to_string(key.with_extension("pub")).unwrap()
+        ),
+    )
+    .unwrap();
+    let squash = git(
+        &p,
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("user.signingkey={}", key.display()),
+            "commit-tree",
+            "-S",
+            &tree,
+            "-p",
+            &base,
+            "-m",
+            "squash",
+        ],
+    );
+    git(&p, &["update-ref", "refs/heads/main", &squash, &base]);
+    let later = git(&p, &["commit-tree", &tree, "-p", &squash, "-m", "later"]);
+    git(&p, &["update-ref", "refs/heads/main", &later, &squash]);
+    git(&root.0, &["clone", "--single-branch", "writer", "reader"]);
+    let reader = root.0.join("reader");
+    git(
+        &reader,
+        &[
+            "config",
+            "memoria.writerAllowedSigners",
+            allowed.to_str().unwrap(),
+        ],
+    );
+    let source = cli(&reader, &["provenance", "ambersextant"], &Value::Null, true);
+    let check = json!({"evidence":source["evidence"]});
+    let verified = cli(&reader, &["verify-provenance"], &check, true);
+    assert_eq!(
+        verified["verified_signing_principal"], "shared-account",
+        "{verified}"
+    );
+    assert_eq!(verified["asserted_source"], "forged-bot");
+    assert_eq!(verified["introduction"], squash);
+    assert_ne!(verified["revision"], squash);
+    assert_eq!(verified["writer_verified"], false);
+    fs::write(&allowed, "").unwrap();
+    let revoked = cli(&reader, &["verify-provenance"], &check, true);
+    assert!(revoked["verified_signing_principal"].is_null());
+    assert_eq!(revoked["membership"], "remote_main");
 }

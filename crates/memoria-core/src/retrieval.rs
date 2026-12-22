@@ -2520,6 +2520,20 @@ pub struct EvidenceV2Request {
     pub max_bytes: Option<usize>,
 }
 
+/// Bind the exact decoded datagram and its local graph meaning. Rebuilding
+/// unrelated postings or appending other notes leaves the digest unchanged.
+pub fn record_digest(snap: &Snapshot, id: u32) -> Result<String> {
+    let d = snap.records.get(&id).ok_or("record unavailable")?;
+    let g = &snap.graph;
+    let ctx = g.nodes.get(&id).ok_or("record context unavailable")?;
+    let bytes = d.encode(g).map_err(|_| "invalid datagram")?;
+    let labels: Vec<_> = ctx.labels.iter().map(|label| g.labels.get(label)).collect();
+    let binding = ("memoria.record.v1", id, bytes, ctx, labels,
+        g.sources.get(&d.source), g.times.get(&d.time), g.attachments.get(&id),
+        g.bitemporal.get(&id));
+    Ok(sha256_hex(&serde_json::to_vec(&binding).map_err(|_| "record encoding")?))
+}
+
 fn default_evidence_limit() -> usize {
     5
 }
@@ -2747,6 +2761,7 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
             "freshness": freshness,
             "stale": stale,
             "attachments": attachments,
+            "record_sha256": record_digest(&snap, tid)?,
             "signature_establishes_truth": false,
         });
         let item_len = serde_json::to_string(&item)
