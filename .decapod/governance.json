@@ -79,6 +79,11 @@
       "id": "cp-mem-199-200-authored-2",
       "summary": "fix(security): enforce monotonic ScopeConstraint algebra and host-mediated authority (#199, #200)",
       "input_digest": "sha256:c92441cf6ad776236e161b78130a874bde3a4f184d389b5b57c45742e1b509c1"
+    },
+    {
+      "id": "cp-mem-199-200-authored-3",
+      "summary": "fix(derived): require complete evidence closure and fail-closed index loading (#199, #200)",
+      "input_digest": "sha256:c8743482dfb2788b613142bbd024f3bb45527e0b5f68ac2e16774f6765a01234"
     }
   ],
   "intents": {
