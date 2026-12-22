@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
+    "accepted_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,121 +40,43 @@
     }
   },
   "change": {
-    "id": "pr-memoria-158-160",
-    "base_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
-    "target_base": "main"
+    "id": "change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
+    "base_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
+    "target_base": "origin/main"
+  },
+  "claims": {
+    "cold-study": {
+      "statement": "The cold process reports missed expected sources separately from dated verbatim citations and model answer quality.",
+      "falsifier": "A missing correction or dissent is silently scored complete or a generated guess is admitted as corroboration.",
+      "status": "open"
+    }
   },
   "checkpoints": [
     {
-      "id": "ckpt-00-init",
-      "summary": "Initialized PR boundary, plan, and trajectory on origin/main (600caab).",
-      "input_digest": "sha256:39ecf2ce7fd9f848359e0093ad4b5f9fc5df1db2d64c9646e03161c4ca319962"
-    },
-    {
-      "id": "ckpt-file-1",
-      "summary": "feat(local_conversations): correlate tool calls/results, extract facets, and fix same-size rewrite checkpointing (#159)",
-      "input_digest": "sha256:8fc7876b88c401557ecf68ec3d2505289bb3b533115fc3ed4cd8cbb882011f29"
-    },
-    {
-      "id": "ckpt-file-2",
-      "summary": "feat(unified_recall): add verified-fix structured search, checkout applicability check (#159), and bounded RRF (#160)",
-      "input_digest": "sha256:c1f2852b879053f2eef78225180deccf7eceff27988a5188228c59926ae2db78"
-    },
-    {
-      "id": "ckpt-file-3",
-      "summary": "feat(librarian): bind full grant scope digest in cache keys and add multi-source permission intersection (#139)",
-      "input_digest": "sha256:9d01b5c0e6dd16ac13e2e1b80b5883c98e705d126684df48747ccaba4cf23aef"
-    },
-    {
-      "id": "ckpt-file-4",
-      "summary": "feat(derived_views): add canonical origin/lineage accounting, pinned coverage tracking, CAS refresh, and #139 grant gating (#158, #139)",
-      "input_digest": "sha256:c6d2e5f36ea3149e16456738887d8df402b9e960a5e7989a805fae539a7c2ee3"
-    },
-    {
-      "id": "ckpt-file-5",
-      "summary": "feat(prism): add offline PRISM relevance engine with #158 origin accounting and #139 audience isolation (#135, #139)",
-      "input_digest": "sha256:2f70540099d8df2cf3965f86bf279f6cc9e6af92e08c4bd0d48e4a18dac2d1f3"
-    },
-    {
-      "id": "ckpt-file-6",
-      "summary": "feat(memoria-core): export prism relevance module (#135, #139)",
-      "input_digest": "sha256:754ed42b60b20c4f75927f3a84fe1571a31d3893895dcf1066dcbaead2be6150"
-    },
-    {
-      "id": "ckpt-file-7",
-      "summary": "fix(local_conversations): track bumped revision key during full_rescan so same-size rewrites match clean rebuild (#159)",
-      "input_digest": "sha256:778db209e9a67c546a20c249befc46b0bffd5db155531de015b5c5b290dce058"
-    },
-    {
-      "id": "ckpt-file-8",
-      "summary": "test(p0): add full qualification suite for #158 recurring answer refresh and #159 verified-fix recall",
-      "input_digest": "sha256:ebef3c40f3ab43574bddb995ac3a81265835cbe6b667f0a86d0aa632381abbfa"
-    },
-    {
-      "id": "ckpt-file-9",
-      "summary": "test(prism): add qualification suite for #135 relevance derivation and #139 audience/canary/revocation isolation",
-      "input_digest": "sha256:88cf7d3d8908fcaee100185930acb86424044dc70a7f14133edf534c2eef854d"
-    },
-    {
-      "id": "ckpt-file-10",
-      "summary": "fix(unified_recall): enforce min_score before multiplicative outcome boosts so unanswerable queries abstain (#159, #160)",
-      "input_digest": "sha256:a0ef3fc51106e942ee44054328db52bdd90d5efb02f05f5c86a75187051ac9cd"
-    },
-    {
-      "id": "ckpt-file-11",
-      "summary": "test(bench): add reproducible #160 benchmark comparing day-zero recall and shipped LocalHybrid vs bounded RRF",
-      "input_digest": "sha256:9131ce96d3057adc5aa786705754dc0a57290928ca535a1dd1eaf787394ec528"
-    },
-    {
-      "id": "ckpt-file-12",
-      "summary": "fix(bench): query exact captured commit OID and shipped rank_search hits key in #160 benchmark",
-      "input_digest": "sha256:42c23d48216471312431597581330594984b2c9a1ccac0280d9c3f428e1d9bc2"
-    },
-    {
-      "id": "ckpt-file-13",
-      "summary": "docs(bench): publish measured #160 first useful recall and bounded RRF report",
-      "input_digest": "sha256:bfb5fee64cd42f9a0a7bffbf7d7ba70df0bcc7cd989b93a145d819a7d58e560b"
-    },
-    {
-      "id": "ckpt-file-14",
-      "summary": "docs(specs): update ARCHITECTURE.md for #158, #159, #160, #135, and #139",
-      "input_digest": "sha256:0be0b842726d550676b804d1f74ed4ec272994c5089470ee6d8f1551429c039d"
-    },
-    {
-      "id": "ckpt-file-15",
-      "summary": "docs(specs): update INTERFACES.md for #158, #159, #160, #135, and #139",
-      "input_digest": "sha256:90e21a982bf2a9d825dc368819791ee564a4d973a2440de6453b2eb3a0aca3ba"
-    },
-    {
-      "id": "ckpt-specs-refresh",
-      "summary": "Refreshed generated spec attestations and manifest via specs.refresh.",
-      "input_digest": "sha256:d1f196915b0196bb3bef6d4a47f3d19f637313f8e968b675632fe67bbe46a0c0"
-    },
-    {
-      "id": "ckpt-final-158-160",
-      "summary": "Bound spec reviews, trajectory evidence, and final checkpoint for #158/#159/#160/#135/#139.",
-      "input_digest": "sha256:c43d691f1df9b8856e95afefee5fa3f159a7219c8ce419022e0add4a2f229cf0"
+      "id": "qualify138",
+      "summary": "Retain cold correction baseline and qualify PRISM through the CLI under 0.199.0",
+      "input_digest": "sha256:a1e8823bea01503fb604f0ca5f950056d6f715d475dfb9194e00525662cfbdaf"
     }
   ],
   "intents": {
-    "intent:run-memoria-158-160": {
+    "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run-memoria-158-160",
+      "id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute Memoria #158, #159, #160, #135, and #139 to completion under Decapod governance",
-      "refined_intent": "Implement P0 recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core with one-file-per-commit discipline",
+      "raw_intent": "Resume #138 cold reader study after prior custody expired. Preserve accepted proof commands.",
+      "refined_intent": "Resume #138 cold reader study after prior custody expired. Preserve accepted proof commands.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -167,129 +89,149 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core.",
+      "intent": "Resume #138 cold reader study after prior custody expired. Preserve accepted proof commands.",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #158 recurring refresh, #159 tool-call correlation & verified-fix recall, #160 bounded RRF, and #135/#139 PRISM module.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "56b32c92d6166408d3016456903cfd40ba17b827e8e560206a35df89ef67ace8"
+          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
+          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
+          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
+          "spec_material_hash": "8ad572b3de2087e8eb93e5c72460ef1021eabc7b9d01b4ba612ed4455361d1bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented new offline interfaces for #158, #159, #160, #135, and #139.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "b285ac0785a77d7a986cf884f6ed3a7ab103855111d4e9a12bb36e1d5db90e81"
+          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
+          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
+          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
+          "spec_material_hash": "35fe8867dc526b5cfcec9972856f6397e093451d48614b636251d263f5138906"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational deployment or CI workflow topology changes in this offline memoria-core release.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
+          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
+          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
+          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
           "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing offline privacy and non-authority invariants preserved and extended via #139 grant intersection and zero-leakage canary tests.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
+          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
+          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
+          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
           "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement Memoria P0 #158/#159, PRISM #135/#139, and #160 benchmark/RRF",
+      "title": "Resume #138 cold reader study after prior custody expired. Preserve accepted proof commands.",
       "todo_ids": [
-        "feat_01macdnyxvps941d"
+        "code_01mads00ka3we6z0"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797863428Z"
+      "updated_at": "1797940810Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4f9e4f7aff7cec9f154246c1dbaceddfecb6de611bb15914586336ad99e07282",
+      "artifact_hash": "sha256:2a15b7f4d6ee52094f8354ae87d6aea08fec43e7dc4156c0d25ecfcc89788688",
       "checks": [
         {
-          "name": "benchmark_160_rrf",
+          "name": "configuration parity",
           "status": "passed"
         },
         {
-          "name": "p0_refresh_and_verified_fix_158_159",
-          "status": "passed"
+          "name": "existing cold retrieval evidence",
+          "status": "partial"
         },
         {
-          "name": "prism_and_audience_isolation_135_139",
+          "name": "preserved authored files",
           "status": "passed"
         }
       ],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run-memoria-158-160",
+            "detail": "trajectory:branch_01MAEG8VCHVBZWQXHF7C0C9V7N",
             "event_id": "event:4",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAEG8VCHVBZWQXHF7C0C9V7N",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run-memoria-158-160": {
+          "branch_01MAEG8VCHVBZWQXHF7C0C9V7N": {
             "evidence_only": true,
-            "id": "run-memoria-158-160",
-            "intent_id": "intent:run-memoria-158-160",
+            "id": "branch_01MAEG8VCHVBZWQXHF7C0C9V7N",
+            "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/unified_recall.rs",
-                  "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/unified_recall.rs",
-                  "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/prism.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
+                  ".decapod/config.toml",
+                  "tests/prism_and_audience_isolation_135_139.rs",
+                  "Prior study 300e281 retained with expired custody at 3d1620c. Historical CLI rank recovered 5/5 and current rank 4/5. #54 keeps the PRISM comparison unverified until full Cargo proof."
                 ],
                 "proof_refs": [
-                  "p0_refresh_and_verified_fix_158_159",
-                  "prism_and_audience_isolation_135_139",
-                  "benchmark_160_rrf"
+                  "existing cold retrieval evidence"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/main.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "tests/cold_prism.rs",
+                  "tests/qualification138/measure.py",
+                  "git diff 300e281 -- tests src crates and git diff origin/main -- .decapod/config.toml are empty. Official Decapod 0.199.0 contains the measured tool lookup change."
+                ],
+                "proof_refs": [
+                  "preserved authored files",
+                  "configuration parity"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -297,31 +239,32 @@
         }
       },
       "declared_commands": [],
+      "destination": "pull request",
       "evidence": [
-        "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
+        "Prior study 300e281 retained with expired custody at 3d1620c. Historical CLI rank recovered 5/5 and current rank 4/5. #54 keeps the PRISM comparison unverified until full Cargo proof.",
+        "git diff 300e281 -- tests src crates and git diff origin/main -- .decapod/config.toml are empty. Official Decapod 0.199.0 contains the measured tool lookup change."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/derived_views.rs",
-        "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/local_conversations.rs",
-        "crates/memoria-core/src/unified_recall.rs"
+        ".decapod/config.toml",
+        "tests/prism_and_audience_isolation_135_139.rs"
       ],
-      "intent_id": "intent:run-memoria-158-160",
+      "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
       "modified_files": [
-        "crates/memoria-core/src/derived_views.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/local_conversations.rs",
         "crates/memoria-core/src/prism.rs",
-        "crates/memoria-core/src/unified_recall.rs"
+        "src/main.rs",
+        "tests/cold_prism.rs",
+        "tests/qualification138/measure.py"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "run-memoria-158-160",
+      "run_id": "branch_01MAEG8VCHVBZWQXHF7C0C9V7N",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01macdnyxvps941d",
+      "task_id": "code_01mads00ka3we6z0",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
