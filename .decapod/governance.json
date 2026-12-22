@@ -48,7 +48,7 @@
     "claim:embeddable-git-transport-publish-181": {
       "statement": "memoria-core v0.2.0 supports bare repos, --filter=blob:none partial clone + targeted ref fetch, scoped persistent git cat-file --batch sessions, atomic single/multi-ref CAS, disjoint per-agent writer refs with 2-parent merge rollups, zero Decapod coupling, and crates.io publish readiness.",
       "falsifier": "MemoriaEngine fails on bare repos, git_with_index ignores REPO_ROOT, concurrent racing multi-ref CAS admits two winners, partial clone fails, or cargo publish --dry-run / Decapod-isolation checks fail.",
-      "status": "open",
+      "status": "supported",
       "proof_refs": [
         "tests/phase0_memoria_core_v02_179_180_181.rs"
       ]
@@ -56,7 +56,7 @@
     "claim:glacier-v2-schema-parity-179": {
       "statement": "Glacier v2 (memoria.scale.v2) preserves all 14 Metadata dimensions, DatagramPlane (AdvisoryMemory vs ControlPlane), provenance, bitemporal envelopes, redaction anti-resurrection, and SHA-256 verified overflow blobs while keeping the 256-byte wire datagram contract and reading v1 archives seamlessly.",
       "falsifier": "Any Metadata field, sensitivity filter, DatagramPlane wall, bitemporal validity status, redaction tombstone, or >240B overflow blob is lost or bypassed during Glacier v2 capture, archive seal, query, or v2->Glacier migration.",
-      "status": "open",
+      "status": "supported",
       "proof_refs": [
         "tests/phase0_memoria_core_v02_179_180_181.rs"
       ]
@@ -64,7 +64,7 @@
     "claim:tiered-lsm-128bit-multiwriter-180": {
       "statement": "Collision-free 128-bit RecordId, per-writer sharded active segments, tiered LSM routing/adjacency deltas with Bloom filters & bounded LRU cache, and fsynced thread-safe writes eliminate monolithic rollover write amplification and multi-writer ID/segment contention.",
       "falsifier": "Rollover rewrites monolithic routing shards, sequential captures incur O(W^2) rewrite churn, concurrent threads race on temp files or corrupt id_directory, or 128-bit IDs collide across writers.",
-      "status": "open",
+      "status": "supported",
       "proof_refs": [
         "tests/phase0_memoria_core_v02_179_180_181.rs"
       ]
@@ -185,6 +185,11 @@
       "id": "ckpt-phase0-specs-refresh",
       "summary": "Refresh generated spec attestations and manifest for Phase 0 (#179, #180, #181)",
       "input_digest": "sha256:b66592b4e342448f286ee66470e833ddf42f0735e4c3d1fb16eae4ee5735a767"
+    },
+    {
+      "id": "ckpt-phase0-final-governance",
+      "summary": "Mark Phase 0 claims supported and bind all 4 canonical spec reviews (#179, #180, #181)",
+      "input_digest": "sha256:3d5265f9657aaf8b2338f345efc4ee8b5166f244c3c32cb4149ee153faac8f48"
     }
   ],
   "intents": {
@@ -225,6 +230,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented #179 Glacier v2 schema parity, #180 128-bit IDs & tiered LSM routing/adjacency/durability, and #181 embeddable pure-Git transport and v0.2.0 packaging.",
+          "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
+          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "spec_material_hash": "dca8d925e4322ec0ba8de12d7489d659a7ad37a92fb012f1f61f71833c5bf37e"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented all new memoria-core v0.2.0 public types, Glacier v2 storage/query APIs, pure-Git transport/CAS primitives, and crates.io metadata.",
+          "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
+          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "spec_material_hash": "84322b81bce2e15e76e7101337fcef9e94a46c424fd36f6af0fa5db96b913a3f"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "All changes are daemonless library/storage primitives preserving existing CLI operational workflows and zero-background-process guarantees.",
+          "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
+          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Strengthened fail-closed DatagramPlane authority isolation, sensitivity checks, SHA-256 overflow verification, and zero-Decapod boundaries without relaxing any security invariant.",
+          "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
+          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
+        }
+      ],
       "state": "DRAFT",
       "stop_conditions": [],
       "title": "Memoria Phase 0: Glacier v2 schema parity (#179), 128-bit IDs & tiered LSM routing (#180), embeddable publishable memoria-core crate (#181)",
@@ -233,7 +272,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797894868Z"
+      "updated_at": "1797898488Z"
     },
     "trajectory": {
       "active_boundaries": [
