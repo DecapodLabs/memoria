@@ -155,6 +155,11 @@
       "id": "ckpt-phase0-root-cargo-toml",
       "summary": "Pin memoria-core 0.2.0 version alongside path in workspace Cargo.toml (#181)",
       "input_digest": "sha256:6c18f10a3cffb8a8113592f128d594043a2836184e9fc04a5b66b7337f75dd74"
+    },
+    {
+      "id": "ckpt-phase0-cargo-lock",
+      "summary": "Update Cargo.lock for memoria-core v0.2.0 (#181)",
+      "input_digest": "sha256:316e70d6ae5b3180fdd7f30f8eeb348eace34ac768bf147ee15e65e17edd2d52"
     }
   ],
   "intents": {
