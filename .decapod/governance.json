@@ -160,6 +160,11 @@
       "id": "ckpt-phase0-cargo-lock",
       "summary": "Update Cargo.lock for memoria-core v0.2.0 (#181)",
       "input_digest": "sha256:316e70d6ae5b3180fdd7f30f8eeb348eace34ac768bf147ee15e65e17edd2d52"
+    },
+    {
+      "id": "ckpt-phase0-root-lib-reexport",
+      "summary": "Re-export git_transport, prism, DatagramPlane, and RecordId from memoria root crate (#179, #180, #181)",
+      "input_digest": "sha256:8559b733924832a2cb7fdaac97f2f44f696e69ff710654949f16a00eb0540514"
     }
   ],
   "intents": {
