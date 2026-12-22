@@ -24,7 +24,9 @@
 
 use crate::{
     codec::sha256_hex,
-    local_conversations::{load_local_index, ConversationScopeKind, IndexedTurn, TurnLifecycleState},
+    local_conversations::{
+        load_local_index, ConversationScopeKind, IndexedTurn, TurnLifecycleState,
+    },
     unified_recall::{search_turns_and_notes, RecallScope, SourceJump, UnifiedSearchRequest},
 };
 use serde::{Deserialize, Serialize};
@@ -48,8 +50,106 @@ pub enum LibrarianAction {
     Promote,
 }
 
-/// Host-bound capability grant created OUTSIDE the prompt (#123).
+/// Explicit monotonic scope constraint (#199).
+/// Distinguishes unconstrained (`Any`), explicit allowlist (`Set`), and explicitly empty/denied (`None`)
+/// so intersecting two disjoint nonempty sets ALWAYS yields `None` (never widens to `Any`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScopeConstraint {
+    Any,
+    Set(Set<String>),
+    None,
+}
+
+impl ScopeConstraint {
+    /// Convert a legacy `Vec<String>` scope into a normalized `ScopeConstraint`.
+    /// Rejects blank/whitespace-only entries by failing closed (`ScopeConstraint::None`).
+    pub fn from_legacy_vec(
+        items: &[String],
+        empty_means_deny: bool,
+        case_insensitive: bool,
+    ) -> Self {
+        if items.is_empty() {
+            return if empty_means_deny {
+                Self::None
+            } else {
+                Self::Any
+            };
+        }
+        let mut set = Set::new();
+        for item in items {
+            let trimmed = item.trim();
+            if trimmed.is_empty() {
+                return Self::None;
+            }
+            if case_insensitive {
+                set.insert(trimmed.to_ascii_lowercase());
+            } else {
+                set.insert(trimmed.to_string());
+            }
+        }
+        if set.is_empty() {
+            Self::None
+        } else {
+            Self::Set(set)
+        }
+    }
+
+    /// Monotonic intersection: result is ALWAYS a subset of both `self` and `other`.
+    /// Disjoint `Set ∩ Set` collapses to `ScopeConstraint::None` (fail-closed).
+    pub fn intersect(&self, other: &Self) -> Self {
+        match (self, other) {
+            (Self::None, _) | (_, Self::None) => Self::None,
+            (Self::Any, x) | (x, Self::Any) => x.clone(),
+            (Self::Set(a), Self::Set(b)) => {
+                let inter: Set<String> = a.intersection(b).cloned().collect();
+                if inter.is_empty() {
+                    Self::None
+                } else {
+                    Self::Set(inter)
+                }
+            }
+        }
+    }
+
+    /// Evaluate whether `candidate` satisfies this constraint.
+    pub fn permits(
+        &self,
+        candidate: Option<&str>,
+        case_insensitive: bool,
+        missing_allowed_when_any: bool,
+    ) -> bool {
+        match self {
+            Self::None => false,
+            Self::Any => candidate.is_some() || missing_allowed_when_any,
+            Self::Set(allowed) => match candidate.map(str::trim) {
+                Some(v) if !v.is_empty() => {
+                    let key = if case_insensitive {
+                        v.to_ascii_lowercase()
+                    } else {
+                        v.to_string()
+                    };
+                    allowed.contains(&key)
+                }
+                _ => false,
+            },
+        }
+    }
+
+    pub fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
+
+    pub fn to_vec(&self) -> Vec<String> {
+        match self {
+            Self::Set(s) => s.iter().cloned().collect(),
+            Self::Any | Self::None => Vec::new(),
+        }
+    }
+}
+
+/// Host-bound capability grant created OUTSIDE the prompt (#123, #199).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LibrarianGrant {
     pub grant_id: String,
@@ -57,12 +157,12 @@ pub struct LibrarianGrant {
     /// Bound requesting audience (e.g. `"personal_owner"`, `"project_agent:payments"`).
     pub audience: String,
     pub purpose: String,
-    /// Explicitly permitted local index directories / stores.
+    /// Explicitly permitted local index directories / stores (empty = deny all).
     pub permitted_stores: Vec<String>,
-    /// Explicitly permitted root IDs within those stores.
+    /// Explicitly permitted root IDs within those stores (empty = unconstrained unless `denied_by_empty_intersection`).
     #[serde(default)]
     pub permitted_roots: Vec<String>,
-    /// Explicitly permitted project scopes.
+    /// Explicitly permitted project scopes (empty = unconstrained unless `denied_by_empty_intersection`).
     #[serde(default)]
     pub permitted_projects: Vec<String>,
     /// Whether personal (non-repository) conversations are permitted.
@@ -75,6 +175,14 @@ pub struct LibrarianGrant {
     pub allowed_actions: Set<LibrarianAction>,
     /// Grant expiration timestamp (Unix seconds).
     pub expires_at: i64,
+    /// Fail-closed marker set when intersecting two grants yields an empty scope
+    /// on stores, roots, projects, or actions (#199). Prevents empty Vec from widening to Any.
+    #[serde(default)]
+    pub denied_by_empty_intersection: bool,
+    /// Full chain of audiences whose source-level audience constraints must ALL be satisfied
+    /// when a grant is delegated across principals (#199).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_audiences: Vec<String>,
 }
 
 fn default_sens() -> u8 {
@@ -105,47 +213,62 @@ impl LibrarianGrant {
             max_sensitivity: 1,
             allowed_actions: actions,
             expires_at,
+            denied_by_empty_intersection: false,
+            required_audiences: Vec::new(),
         }
     }
 
-    /// Intersect a broader reader grant with a narrower requesting caller's grant (anti-proxy #123).
+    pub fn effective_store_scope(&self) -> ScopeConstraint {
+        if self.denied_by_empty_intersection {
+            return ScopeConstraint::None;
+        }
+        ScopeConstraint::from_legacy_vec(&self.permitted_stores, true, false)
+    }
+
+    pub fn effective_root_scope(&self) -> ScopeConstraint {
+        if self.denied_by_empty_intersection {
+            return ScopeConstraint::None;
+        }
+        ScopeConstraint::from_legacy_vec(&self.permitted_roots, false, false)
+    }
+
+    pub fn effective_project_scope(&self) -> ScopeConstraint {
+        if self.denied_by_empty_intersection {
+            return ScopeConstraint::None;
+        }
+        ScopeConstraint::from_legacy_vec(&self.permitted_projects, false, true)
+    }
+
+    fn effective_required_audiences(&self) -> Option<Set<String>> {
+        let mut auds = Set::new();
+        let primary = self.audience.trim();
+        if primary.is_empty() {
+            return None;
+        }
+        auds.insert(primary.to_ascii_lowercase());
+        for a in &self.required_audiences {
+            let trimmed = a.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            auds.insert(trimmed.to_ascii_lowercase());
+        }
+        Some(auds)
+    }
+
+    /// Intersect a broader reader grant with a narrower requesting caller's grant (anti-proxy #123, #199).
+    /// Monotonic & fail-closed: disjoint intersections set `denied_by_empty_intersection = true`
+    /// and NEVER widen to unconstrained.
     pub fn intersect_with_requesting_caller(&self, requester: &LibrarianGrant) -> Self {
-        let permitted_stores: Vec<String> = self
-            .permitted_stores
-            .iter()
-            .filter(|s| requester.permitted_stores.contains(s))
-            .cloned()
-            .collect();
-
-        let permitted_roots = match (self.permitted_roots.is_empty(), requester.permitted_roots.is_empty()) {
-            (true, true) => Vec::new(),
-            (true, false) => requester.permitted_roots.clone(),
-            (false, true) => self.permitted_roots.clone(),
-            (false, false) => self
-                .permitted_roots
-                .iter()
-                .filter(|r| requester.permitted_roots.contains(r))
-                .cloned()
-                .collect(),
-        };
-
-        let permitted_projects =
-            match (self.permitted_projects.is_empty(), requester.permitted_projects.is_empty()) {
-                (true, true) => Vec::new(),
-                (true, false) => requester.permitted_projects.clone(),
-                (false, true) => self.permitted_projects.clone(),
-                (false, false) => self
-                    .permitted_projects
-                    .iter()
-                    .filter(|p| {
-                        requester
-                            .permitted_projects
-                            .iter()
-                            .any(|rp| rp.eq_ignore_ascii_case(p))
-                    })
-                    .cloned()
-                    .collect(),
-            };
+        let stores = self
+            .effective_store_scope()
+            .intersect(&requester.effective_store_scope());
+        let roots = self
+            .effective_root_scope()
+            .intersect(&requester.effective_root_scope());
+        let projects = self
+            .effective_project_scope()
+            .intersect(&requester.effective_project_scope());
 
         let allowed_actions: Set<LibrarianAction> = self
             .allowed_actions
@@ -153,45 +276,82 @@ impl LibrarianGrant {
             .copied()
             .collect();
 
+        let mut required_auds = Set::new();
+        let mut invalid_audience = false;
+        for maybe in [
+            self.effective_required_audiences(),
+            requester.effective_required_audiences(),
+        ] {
+            match maybe {
+                Some(set) => required_auds.extend(set),
+                None => invalid_audience = true,
+            }
+        }
+
+        let denied_by_empty_intersection = self.denied_by_empty_intersection
+            || requester.denied_by_empty_intersection
+            || stores.is_none()
+            || roots.is_none()
+            || projects.is_none()
+            || allowed_actions.is_empty()
+            || invalid_audience;
+
         Self {
             grant_id: format!("{}∩{}", self.grant_id, requester.grant_id),
             caller_id: requester.caller_id.clone(),
             audience: requester.audience.clone(),
             purpose: requester.purpose.clone(),
-            permitted_stores,
-            permitted_roots,
-            permitted_projects,
+            permitted_stores: stores.to_vec(),
+            permitted_roots: roots.to_vec(),
+            permitted_projects: projects.to_vec(),
             allow_personal: self.allow_personal && requester.allow_personal,
             max_sensitivity: self.max_sensitivity.min(requester.max_sensitivity),
             allowed_actions,
             expires_at: self.expires_at.min(requester.expires_at),
+            denied_by_empty_intersection,
+            required_audiences: required_auds.into_iter().collect(),
         }
     }
 
     /// Canonical SHA-256 digest binding caller, audience, purpose, stores, roots, projects,
-    /// sensitivity, personal access, and allowed actions (#139).
+    /// sensitivity, personal access, allowed actions, and denial/delegation markers (#139, #199).
     /// Prevents a broader cached answer from ever colliding with or transferring into a narrower context.
     pub fn scope_digest(&self) -> String {
-        let mut stores = self.permitted_stores.clone();
+        let mut stores: Vec<String> = self
+            .permitted_stores
+            .iter()
+            .map(|s| s.trim().to_string())
+            .collect();
         stores.sort();
-        let mut roots = self.permitted_roots.clone();
+        let mut roots: Vec<String> = self
+            .permitted_roots
+            .iter()
+            .map(|r| r.trim().to_string())
+            .collect();
         roots.sort();
         let mut projects: Vec<String> = self
             .permitted_projects
             .iter()
-            .map(|p| p.to_ascii_lowercase())
+            .map(|p| p.trim().to_ascii_lowercase())
             .collect();
         projects.sort();
+        let mut req_auds: Vec<String> = self
+            .required_audiences
+            .iter()
+            .map(|a| a.trim().to_ascii_lowercase())
+            .collect();
+        req_auds.sort();
         let actions: Vec<String> = self
             .allowed_actions
             .iter()
             .map(|a| format!("{a:?}"))
             .collect();
         let canonical = format!(
-            "grant={}|caller={}|aud={}|purp={}|stores={:?}|roots={:?}|projs={:?}|pers={}|sens={}|acts={:?}|exp={}",
+            "grant={}|caller={}|aud={}|req_auds={:?}|purp={}|stores={:?}|roots={:?}|projs={:?}|pers={}|sens={}|acts={:?}|exp={}|denied={}",
             self.grant_id,
             self.caller_id,
-            self.audience,
+            self.audience.trim().to_ascii_lowercase(),
+            req_auds,
             self.purpose,
             stores,
             roots,
@@ -199,18 +359,21 @@ impl LibrarianGrant {
             self.allow_personal,
             self.max_sensitivity,
             actions,
-            self.expires_at
+            self.expires_at,
+            self.denied_by_empty_intersection
         );
         sha256_hex(canonical.as_bytes())
     }
 
-    /// Check whether this grant permits reading/deriving from a supporting source at time `now` (#139).
-    pub fn permits_source(
+    fn permits_single_source(
         &self,
         source: &SourceAccessBoundary,
         now: i64,
         required_action: LibrarianAction,
     ) -> bool {
+        if self.denied_by_empty_intersection || source.audience_intersection_empty {
+            return false;
+        }
         if now >= self.expires_at {
             return false;
         }
@@ -224,39 +387,70 @@ impl LibrarianGrant {
             return false;
         }
         if let Some(ref store) = source.store_id {
-            if !self.permitted_stores.is_empty() && !self.permitted_stores.contains(store) {
+            let store_scope = self.effective_store_scope();
+            if !store_scope.permits(Some(store.as_str()), false, false) {
                 return false;
             }
         }
-        if let Some(ref root) = source.root_id {
-            if !self.permitted_roots.is_empty() && !self.permitted_roots.contains(root) {
-                return false;
-            }
+        let root_scope = self.effective_root_scope();
+        if root_scope.is_none() {
+            return false;
         }
-        if let Some(ref proj) = source.project {
-            if !self.permitted_projects.is_empty()
-                && !self
-                    .permitted_projects
-                    .iter()
-                    .any(|p| p.eq_ignore_ascii_case(proj))
-            {
-                return false;
-            }
-        }
-        if !source.allowed_audiences.is_empty()
-            && !source
-                .allowed_audiences
-                .iter()
-                .any(|a| a.eq_ignore_ascii_case(&self.audience))
+        if source.root_id.is_some() && !root_scope.permits(source.root_id.as_deref(), false, false)
         {
             return false;
+        }
+        let project_scope = self.effective_project_scope();
+        if project_scope.is_none() {
+            return false;
+        }
+        if source.project.is_some()
+            && !project_scope.permits(source.project.as_deref(), true, false)
+        {
+            return false;
+        }
+        let Some(req_audiences) = self.effective_required_audiences() else {
+            return false;
+        };
+        if !source.allowed_audiences.is_empty() {
+            let source_aud_constraint =
+                ScopeConstraint::from_legacy_vec(&source.allowed_audiences, true, true);
+            if source_aud_constraint.is_none() {
+                return false;
+            }
+            for aud in &req_audiences {
+                if !source_aud_constraint.permits(Some(aud.as_str()), true, false) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Check whether this grant permits reading/deriving from a supporting source (or multi-source
+    /// conjunction) at time `now` (#139, #199).
+    pub fn permits_source(
+        &self,
+        source: &SourceAccessBoundary,
+        now: i64,
+        required_action: LibrarianAction,
+    ) -> bool {
+        if !self.permits_single_source(source, now, required_action) {
+            return false;
+        }
+        if !source.constituent_boundaries.is_empty() {
+            for constituent in &source.constituent_boundaries {
+                if !self.permits_single_source(constituent, now, required_action) {
+                    return false;
+                }
+            }
         }
         true
     }
 }
 
-/// Access boundary descriptor attached to any supporting source in derived views or PRISM (#139).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Access boundary descriptor attached to any supporting source in derived views or PRISM (#139, #199).
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceAccessBoundary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -269,40 +463,130 @@ pub struct SourceAccessBoundary {
     pub is_personal: bool,
     #[serde(default = "default_sens")]
     pub sensitivity: u8,
-    /// Optional explicit audience allowlist (empty means governed by grant scope/sensitivity).
+    /// Optional explicit audience allowlist (empty means governed by grant scope/sensitivity unless
+    /// `audience_intersection_empty` is true).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_audiences: Vec<String>,
+    /// Fail-closed marker set when intersecting multi-source `allowed_audiences` yields an empty set
+    /// or when `intersect_source_permissions` is called on an empty slice (#199).
+    #[serde(default)]
+    pub audience_intersection_empty: bool,
+    /// Normalized, order-invariant conjunction of all supporting source boundaries (#199).
+    /// Prevents lossy collapse to `sources.first()`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constituent_boundaries: Vec<SourceAccessBoundary>,
 }
 
-/// Compute the strictest intersection of permissions across all supporting sources (#139).
+/// Compute the strictest order-invariant intersection of permissions across all supporting sources (#139, #199).
 /// A derived output may ONLY be delivered to an audience permitted by EVERY supporting source.
 pub fn intersect_source_permissions(sources: &[SourceAccessBoundary]) -> SourceAccessBoundary {
     if sources.is_empty() {
-        return SourceAccessBoundary::default();
+        return SourceAccessBoundary {
+            audience_intersection_empty: true,
+            ..SourceAccessBoundary::default()
+        };
     }
-    let max_sensitivity = sources.iter().map(|s| s.sensitivity).max().unwrap_or(1);
-    let is_personal = sources.iter().any(|s| s.is_personal);
 
-    let mut allowed_audiences: Option<Vec<String>> = None;
+    // Flatten any nested multi-source boundaries so composition is associative and order-invariant.
+    let mut flat: Vec<SourceAccessBoundary> = Vec::new();
     for s in sources {
-        if !s.allowed_audiences.is_empty() {
-            allowed_audiences = Some(match allowed_audiences {
-                None => s.allowed_audiences.clone(),
-                Some(prev) => prev
-                    .into_iter()
-                    .filter(|a| s.allowed_audiences.iter().any(|b| b.eq_ignore_ascii_case(a)))
-                    .collect(),
-            });
+        if s.constituent_boundaries.is_empty() {
+            flat.push(s.clone());
+        } else {
+            for c in &s.constituent_boundaries {
+                flat.push(c.clone());
+            }
         }
     }
+    if flat.is_empty() {
+        return SourceAccessBoundary {
+            audience_intersection_empty: true,
+            ..SourceAccessBoundary::default()
+        };
+    }
+
+    let max_sensitivity = flat.iter().map(|s| s.sensitivity).max().unwrap_or(1);
+    let is_personal = flat.iter().any(|s| s.is_personal);
+    let mut audience_constraint = ScopeConstraint::Any;
+
+    for s in &flat {
+        if s.audience_intersection_empty {
+            audience_constraint = ScopeConstraint::None;
+            break;
+        }
+        let next = ScopeConstraint::from_legacy_vec(&s.allowed_audiences, false, true);
+        audience_constraint = audience_constraint.intersect(&next);
+    }
+
+    // Normalize and sort constituent boundaries deterministically for order invariance.
+    let mut normalized_constituents: Vec<SourceAccessBoundary> = flat
+        .into_iter()
+        .map(|mut b| {
+            b.constituent_boundaries.clear();
+            b.allowed_audiences.sort_by_key(|a| a.to_ascii_lowercase());
+            b.allowed_audiences
+                .dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+            b
+        })
+        .collect();
+    normalized_constituents.sort();
+    normalized_constituents.dedup();
+
+    // Only populate top-level store_id/root_id/project if ALL constituents agree on the same value;
+    // per-source enforcement always evaluates `constituent_boundaries` conjunctively.
+    let common_store = {
+        let first = normalized_constituents
+            .first()
+            .and_then(|s| s.store_id.as_deref());
+        if normalized_constituents
+            .iter()
+            .all(|s| s.store_id.as_deref() == first)
+        {
+            first.map(str::to_string)
+        } else {
+            None
+        }
+    };
+    let common_root = {
+        let first = normalized_constituents
+            .first()
+            .and_then(|s| s.root_id.as_deref());
+        if normalized_constituents
+            .iter()
+            .all(|s| s.root_id.as_deref() == first)
+        {
+            first.map(str::to_string)
+        } else {
+            None
+        }
+    };
+    let common_project = {
+        let first = normalized_constituents
+            .first()
+            .and_then(|s| s.project.as_deref());
+        if normalized_constituents
+            .iter()
+            .all(|s| match (s.project.as_deref(), first) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                (None, None) => true,
+                _ => false,
+            })
+        {
+            first.map(str::to_string)
+        } else {
+            None
+        }
+    };
 
     SourceAccessBoundary {
-        store_id: sources.first().and_then(|s| s.store_id.clone()),
-        root_id: sources.first().and_then(|s| s.root_id.clone()),
-        project: sources.first().and_then(|s| s.project.clone()),
+        store_id: common_store,
+        root_id: common_root,
+        project: common_project,
         is_personal,
         sensitivity: max_sensitivity,
-        allowed_audiences: allowed_audiences.unwrap_or_default(),
+        allowed_audiences: audience_constraint.to_vec(),
+        audience_intersection_empty: audience_constraint.is_none(),
+        constituent_boundaries: normalized_constituents,
     }
 }
 
@@ -365,7 +649,11 @@ pub struct LibrarianMatch {
     pub instructions_inert: bool,
 }
 
-/// Zero-leakage response from the optional read-only personal librarian (#123).
+fn default_mediation_mode() -> String {
+    "caller_supplied_owner_local".to_string()
+}
+
+/// Zero-leakage response from the optional read-only personal librarian (#123, #200).
 /// Notice: NO `excluded_count`, NO `filtered_ids`, NO `unauthorized_hints`!
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LibrarianResponse {
@@ -379,12 +667,20 @@ pub struct LibrarianResponse {
     pub approval_rights: bool,
     pub execution_rights: bool,
     pub model_input_sanitized: bool,
+    /// Explicitly distinguishes independently host-mediated execution (`"host_mediated"`)
+    /// from owner-local caller-supplied grant invocation (`"caller_supplied_owner_local"`).
+    #[serde(default = "default_mediation_mode")]
+    pub mediation_mode: String,
 }
 
 impl LibrarianResponse {
     /// Honest zero-leakage abstention — byte-for-byte identical whether 0 records exist,
     /// records were out-of-scope, records were revoked, or grant expired (#123).
-    fn honest_abstention(action: LibrarianAction, claimed_role_ignored: bool) -> Self {
+    fn honest_abstention(
+        action: LibrarianAction,
+        claimed_role_ignored: bool,
+        mediation_mode: &str,
+    ) -> Self {
         Self {
             schema_version: LIBRARIAN_SCHEMA.to_string(),
             status: "abstained".to_string(),
@@ -395,6 +691,7 @@ impl LibrarianResponse {
             approval_rights: false,
             execution_rights: false,
             model_input_sanitized: true,
+            mediation_mode: mediation_mode.to_string(),
         }
     }
 }
@@ -433,90 +730,164 @@ pub fn os_isolation_boundaries() -> Value {
     })
 }
 
-/// Execute a personal librarian query with optional cache (auto-invalidated by `cache_epoch`).
-pub fn librarian_query_with_cache(
-    req: &LibrarianQueryRequest,
+/// Host-resolved live authority snapshot bound OUTSIDE agent-controlled input (#200).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HostAuthoritySnapshot {
+    pub authority_epoch: u64,
+    pub revoked: bool,
+    pub grant: LibrarianGrant,
+    #[serde(default)]
+    pub delegated_for: Option<LibrarianGrant>,
+}
+
+/// Independent host authority provider resolving live grants, revocations, and current time (#200).
+pub trait HostAuthorityProvider {
+    fn resolve_live_authority(&self) -> Result<(HostAuthoritySnapshot, i64)>;
+}
+
+/// File-backed host authority provider reading a host-owned policy file + system wall clock (#200).
+#[derive(Clone, Debug)]
+pub struct FileBackedHostAuthority {
+    pub policy_path: std::path::PathBuf,
+}
+
+impl HostAuthorityProvider for FileBackedHostAuthority {
+    fn resolve_live_authority(&self) -> Result<(HostAuthoritySnapshot, i64)> {
+        let bytes = std::fs::read(&self.policy_path)
+            .map_err(|e| format!("host authority policy unavailable (fail-closed): {e}"))?;
+        let snapshot: HostAuthoritySnapshot = serde_json::from_slice(&bytes)
+            .map_err(|e| format!("host authority policy invalid (fail-closed): {e}"))?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| format!("system clock unavailable (fail-closed): {e}"))?
+            .as_secs() as i64;
+        Ok((snapshot, now))
+    }
+}
+
+/// Scoped agent request for independently mediated librarian recall (#200).
+/// Notice: contains NO `grant`, NO `delegated_for`, and NO caller-supplied timestamps!
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MediatedLibrarianQueryRequest {
+    pub store_dir: String,
+    pub query: String,
+    pub requested_action: LibrarianAction,
+    /// Prompt-supplied self-asserted role (e.g., `"librarian"`). ALWAYS IGNORED!
+    #[serde(default)]
+    pub prompt_claimed_role: Option<String>,
+    #[serde(default = "default_max_results")]
+    pub max_results: usize,
+}
+
+fn execute_librarian_query_core(
+    store_dir: &str,
+    query: &str,
+    requested_action: LibrarianAction,
+    max_results: usize,
+    effective: &LibrarianGrant,
+    authority_epoch: u64,
+    now_start: i64,
+    now_delivery: i64,
+    claimed_role_ignored: bool,
+    mediation_mode: &str,
     mut cache: Option<&mut LibrarianQueryCache>,
+    delivery_recheck: Option<&dyn Fn() -> Result<(LibrarianGrant, u64, i64, bool)>>,
 ) -> Result<LibrarianResponse> {
-    let claimed_role_ignored = req.prompt_claimed_role.is_some();
-
-    // 1. Anti-proxy intersection: if invoked on behalf of another caller, intersect grants!
-    let effective = match &req.delegated_for {
-        Some(requester) => req.grant.intersect_with_requesting_caller(requester),
-        None => req.grant.clone(),
-    };
-
-    // 2. Check start-time grant expiry, store authorization, and action permission.
-    if req.now_start >= effective.expires_at {
+    // 1. Fail-closed start-time grant, empty-intersection, store, and action checks (#199).
+    if effective.denied_by_empty_intersection || now_start >= effective.expires_at {
         return Ok(LibrarianResponse::honest_abstention(
-            req.requested_action,
+            requested_action,
             claimed_role_ignored,
+            mediation_mode,
         ));
     }
-    if !effective.permitted_stores.contains(&req.store_dir) {
+    let store_scope = effective.effective_store_scope();
+    if !store_scope.permits(Some(store_dir), false, false) {
         return Ok(LibrarianResponse::honest_abstention(
-            req.requested_action,
+            requested_action,
             claimed_role_ignored,
+            mediation_mode,
         ));
     }
     if !effective.allowed_actions.contains(&LibrarianAction::Search)
-        || !effective.allowed_actions.contains(&req.requested_action)
+        || !effective.allowed_actions.contains(&requested_action)
     {
         return Ok(LibrarianResponse::honest_abstention(
-            req.requested_action,
+            requested_action,
             claimed_role_ignored,
+            mediation_mode,
         ));
     }
 
-    // 3. Load live index to obtain current `cache_epoch` & live revocation state.
-    let (idx, _) = load_local_index(Path::new(&req.store_dir))?;
-    let delivery_now = req.now_delivery.unwrap_or(req.now_start);
+    // 2. Load live index to obtain current `cache_epoch` & live revocation state.
+    let (idx, _) = load_local_index(Path::new(store_dir))?;
 
     // Mid-query expiry check before even returning a cached hit!
-    if delivery_now >= effective.expires_at {
+    if now_delivery >= effective.expires_at {
         return Ok(LibrarianResponse::honest_abstention(
-            req.requested_action,
+            requested_action,
             claimed_role_ignored,
+            mediation_mode,
         ));
     }
 
     let cache_key = format!(
-        "{}::{}::{:?}::{}",
+        "{}::auth_epoch={}::{}::{:?}::{}",
         effective.scope_digest(),
-        req.store_dir,
-        req.requested_action,
-        req.query
+        authority_epoch,
+        store_dir,
+        requested_action,
+        query
     );
 
     if let Some(ref c) = cache {
         if let Some((epoch, cached_resp)) = c.entries.get(&cache_key) {
             if *epoch == idx.cache_epoch {
+                // Even on cache hit, recheck live host authority at delivery time (#200)!
+                if let Some(recheck) = delivery_recheck {
+                    let (live_grant, live_auth_epoch, live_now, revoked) = recheck()?;
+                    if revoked
+                        || live_grant.denied_by_empty_intersection
+                        || live_auth_epoch != authority_epoch
+                        || live_grant.scope_digest() != effective.scope_digest()
+                        || live_now >= live_grant.expires_at
+                    {
+                        return Ok(LibrarianResponse::honest_abstention(
+                            requested_action,
+                            claimed_role_ignored,
+                            mediation_mode,
+                        ));
+                    }
+                }
                 return Ok(cached_resp.clone());
             }
         }
     }
 
-    // 4. Pre-ranking restricted search using `effective` scope.
+    // 3. Pre-ranking restricted search using `effective` scope.
     let scope = RecallScope {
         permitted_roots: effective.permitted_roots.clone(),
         permitted_projects: effective.permitted_projects.clone(),
         allow_personal: effective.allow_personal,
         max_sensitivity: effective.max_sensitivity,
         grant_expires_at: Some(effective.expires_at),
-        now: Some(req.now_start),
+        now: Some(now_start),
+        deny_all: effective.denied_by_empty_intersection,
     };
 
     let search_req = UnifiedSearchRequest {
-        index_dir: req.store_dir.clone(),
+        index_dir: store_dir.to_string(),
         note_revision: None,
-        query: req.query.clone(),
+        query: query.to_string(),
         speaker: None,
         client_kind: None,
         project: None,
         date_from: None,
         date_to: None,
         context_window: 0,
-        max_threads: req.max_results,
+        max_threads: max_results,
         min_score: Some(0.18),
         filter: None,
         scope: scope.clone(),
@@ -524,21 +895,37 @@ pub fn librarian_query_with_cache(
 
     let search_resp = search_turns_and_notes(&search_req)?;
 
-    // 5. Delivery-time recheck: reload index to catch concurrent revocations & check `delivery_now`!
-    let (live_idx, _) = load_local_index(Path::new(&req.store_dir))?;
-    if delivery_now >= effective.expires_at {
+    // 4. Delivery-time recheck: reload index AND live host authority to catch concurrent revocations!
+    let (live_idx, _) = load_local_index(Path::new(store_dir))?;
+    if now_delivery >= effective.expires_at {
         return Ok(LibrarianResponse::honest_abstention(
-            req.requested_action,
+            requested_action,
             claimed_role_ignored,
+            mediation_mode,
         ));
     }
+    if let Some(recheck) = delivery_recheck {
+        let (live_grant, live_auth_epoch, live_now, revoked) = recheck()?;
+        if revoked
+            || live_grant.denied_by_empty_intersection
+            || live_auth_epoch != authority_epoch
+            || live_grant.scope_digest() != effective.scope_digest()
+            || live_now >= live_grant.expires_at
+        {
+            return Ok(LibrarianResponse::honest_abstention(
+                requested_action,
+                claimed_role_ignored,
+                mediation_mode,
+            ));
+        }
+    }
 
-    let can_disclose = effective.allowed_actions.contains(&LibrarianAction::Disclose)
-        || effective.allowed_actions.contains(&LibrarianAction::Export)
-        || effective.allowed_actions.contains(&LibrarianAction::Promote);
-    let can_cite = effective.allowed_actions.contains(&LibrarianAction::Cite)
-        || effective.allowed_actions.contains(&LibrarianAction::Export)
-        || effective.allowed_actions.contains(&LibrarianAction::Promote);
+    // Explicit action separation (#200): `Export` and `Promote` do NOT implicitly confer
+    // `Disclose` or `Cite` unless those actions are explicitly granted!
+    let can_disclose = effective
+        .allowed_actions
+        .contains(&LibrarianAction::Disclose);
+    let can_cite = effective.allowed_actions.contains(&LibrarianAction::Cite);
 
     let mut matches = Vec::new();
     for hit in search_resp.threads {
@@ -579,26 +966,106 @@ pub fn librarian_query_with_cache(
     }
 
     let resp = if matches.is_empty() {
-        LibrarianResponse::honest_abstention(req.requested_action, claimed_role_ignored)
+        LibrarianResponse::honest_abstention(requested_action, claimed_role_ignored, mediation_mode)
     } else {
         LibrarianResponse {
             schema_version: LIBRARIAN_SCHEMA.to_string(),
             status: "ok".to_string(),
-            action_performed: req.requested_action,
+            action_performed: requested_action,
             matches,
             claimed_role_ignored,
             write_rights: false,
             approval_rights: false,
             execution_rights: false,
             model_input_sanitized: true,
+            mediation_mode: mediation_mode.to_string(),
         }
     };
 
     if let Some(ref mut c) = cache {
-        c.entries.insert(cache_key, (live_idx.cache_epoch, resp.clone()));
+        c.entries
+            .insert(cache_key, (live_idx.cache_epoch, resp.clone()));
     }
 
     Ok(resp)
+}
+
+/// Execute an independently host-mediated librarian query (#200).
+/// Grants, revocations, authority epoch, and wall-clock time are resolved EXCLUSIVELY
+/// from `authority` (outside caller-controlled request input) at both query start and delivery.
+pub fn librarian_query_mediated(
+    authority: &dyn HostAuthorityProvider,
+    req: &MediatedLibrarianQueryRequest,
+    cache: Option<&mut LibrarianQueryCache>,
+) -> Result<LibrarianResponse> {
+    let claimed_role_ignored = req.prompt_claimed_role.is_some();
+    let (snapshot, now_start) = authority.resolve_live_authority()?;
+    if snapshot.revoked {
+        return Ok(LibrarianResponse::honest_abstention(
+            req.requested_action,
+            claimed_role_ignored,
+            "host_mediated",
+        ));
+    }
+    let effective = match &snapshot.delegated_for {
+        Some(requester) => snapshot.grant.intersect_with_requesting_caller(requester),
+        None => snapshot.grant.clone(),
+    };
+    let recheck = || -> Result<(LibrarianGrant, u64, i64, bool)> {
+        let (live_snap, live_now) = authority.resolve_live_authority()?;
+        let live_eff = match &live_snap.delegated_for {
+            Some(requester) => live_snap.grant.intersect_with_requesting_caller(requester),
+            None => live_snap.grant.clone(),
+        };
+        Ok((
+            live_eff,
+            live_snap.authority_epoch,
+            live_now,
+            live_snap.revoked,
+        ))
+    };
+    execute_librarian_query_core(
+        &req.store_dir,
+        &req.query,
+        req.requested_action,
+        req.max_results,
+        &effective,
+        snapshot.authority_epoch,
+        now_start,
+        now_start,
+        claimed_role_ignored,
+        "host_mediated",
+        cache,
+        Some(&recheck),
+    )
+}
+
+/// Execute a personal librarian query with optional cache (auto-invalidated by `cache_epoch`).
+/// Marked `"caller_supplied_owner_local"` because grant and timestamps come from the caller request.
+pub fn librarian_query_with_cache(
+    req: &LibrarianQueryRequest,
+    cache: Option<&mut LibrarianQueryCache>,
+) -> Result<LibrarianResponse> {
+    let claimed_role_ignored = req.prompt_claimed_role.is_some();
+    let effective = match &req.delegated_for {
+        Some(requester) => req.grant.intersect_with_requesting_caller(requester),
+        None => req.grant.clone(),
+    };
+    let delivery_now = req.now_delivery.unwrap_or(req.now_start);
+    execute_librarian_query_core(
+        &req.store_dir,
+        &req.query,
+        req.requested_action,
+        req.max_results,
+        &effective,
+        0,
+        req.now_start,
+        delivery_now,
+        claimed_role_ignored,
+        "caller_supplied_owner_local",
+        cache,
+        None,
+    )
 }
 
 /// Stateless entry point for CLI / embedded callers.

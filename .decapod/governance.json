@@ -74,6 +74,11 @@
       "id": "cp-mem-199-200-authored-1",
       "summary": "fix(scope): add fail-closed deny_all and blank-entry checks to RecallScope (#199)",
       "input_digest": "sha256:c712deb53f421f846e551bf34fb2b82f8122581778a4493cb84cd64de240fba2"
+    },
+    {
+      "id": "cp-mem-199-200-authored-2",
+      "summary": "fix(security): enforce monotonic ScopeConstraint algebra and host-mediated authority (#199, #200)",
+      "input_digest": "sha256:c92441cf6ad776236e161b78130a874bde3a4f184d389b5b57c45742e1b509c1"
     }
   ],
   "intents": {
