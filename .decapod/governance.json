@@ -135,6 +135,11 @@
       "id": "ckpt-phase0-derived-views-durability",
       "summary": "Use ArchiveLock and fsynced thread-safe atomic_write_bytes in save_derived_view_store (#180)",
       "input_digest": "sha256:e8358b4ead9217a4bca57e2ceb547a724c1655ac8b31d73030c30aaf1752f69a"
+    },
+    {
+      "id": "ckpt-phase0-librarian-bounded-glacier",
+      "summary": "Bound LibrarianQueryCache eviction (#180) and add authorized librarian_query_glacier_v2 (#179)",
+      "input_digest": "sha256:48e4f882b8a0a259ab6eecc164b48840d68115c6e03106d30295dd5ca80d4beb"
     }
   ],
   "intents": {

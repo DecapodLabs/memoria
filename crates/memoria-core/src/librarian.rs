@@ -24,7 +24,9 @@
 
 use crate::{
     codec::sha256_hex,
-    local_conversations::{load_local_index, ConversationScopeKind, IndexedTurn, TurnLifecycleState},
+    local_conversations::{
+        load_local_index, ConversationScopeKind, IndexedTurn, TurnLifecycleState,
+    },
     unified_recall::{search_turns_and_notes, RecallScope, SourceJump, UnifiedSearchRequest},
 };
 use serde::{Deserialize, Serialize};
@@ -117,7 +119,10 @@ impl LibrarianGrant {
             .cloned()
             .collect();
 
-        let permitted_roots = match (self.permitted_roots.is_empty(), requester.permitted_roots.is_empty()) {
+        let permitted_roots = match (
+            self.permitted_roots.is_empty(),
+            requester.permitted_roots.is_empty(),
+        ) {
             (true, true) => Vec::new(),
             (true, false) => requester.permitted_roots.clone(),
             (false, true) => self.permitted_roots.clone(),
@@ -129,23 +134,25 @@ impl LibrarianGrant {
                 .collect(),
         };
 
-        let permitted_projects =
-            match (self.permitted_projects.is_empty(), requester.permitted_projects.is_empty()) {
-                (true, true) => Vec::new(),
-                (true, false) => requester.permitted_projects.clone(),
-                (false, true) => self.permitted_projects.clone(),
-                (false, false) => self
-                    .permitted_projects
-                    .iter()
-                    .filter(|p| {
-                        requester
-                            .permitted_projects
-                            .iter()
-                            .any(|rp| rp.eq_ignore_ascii_case(p))
-                    })
-                    .cloned()
-                    .collect(),
-            };
+        let permitted_projects = match (
+            self.permitted_projects.is_empty(),
+            requester.permitted_projects.is_empty(),
+        ) {
+            (true, true) => Vec::new(),
+            (true, false) => requester.permitted_projects.clone(),
+            (false, true) => self.permitted_projects.clone(),
+            (false, false) => self
+                .permitted_projects
+                .iter()
+                .filter(|p| {
+                    requester
+                        .permitted_projects
+                        .iter()
+                        .any(|rp| rp.eq_ignore_ascii_case(p))
+                })
+                .cloned()
+                .collect(),
+        };
 
         let allowed_actions: Set<LibrarianAction> = self
             .allowed_actions
@@ -290,7 +297,11 @@ pub fn intersect_source_permissions(sources: &[SourceAccessBoundary]) -> SourceA
                 None => s.allowed_audiences.clone(),
                 Some(prev) => prev
                     .into_iter()
-                    .filter(|a| s.allowed_audiences.iter().any(|b| b.eq_ignore_ascii_case(a)))
+                    .filter(|a| {
+                        s.allowed_audiences
+                            .iter()
+                            .any(|b| b.eq_ignore_ascii_case(a))
+                    })
                     .collect(),
             });
         }
@@ -306,11 +317,22 @@ pub fn intersect_source_permissions(sources: &[SourceAccessBoundary]) -> SourceA
     }
 }
 
-/// Optional in-memory query cache keyed by `(effective_scope_digest, index_cache_epoch, query)`.
-/// Automatically invalidated on any index write, revocation, or scope change (#123).
-#[derive(Clone, Debug, Default)]
+/// Default maximum entries retained by `LibrarianQueryCache` (#180).
+pub const DEFAULT_LIBRARIAN_CACHE_CAPACITY: usize = 256;
+
+/// Optional bounded in-memory query cache keyed by `(effective_scope_digest, index_cache_epoch, query)`.
+/// Automatically invalidated on any index write, revocation, or scope change (#123, #180).
+#[derive(Clone, Debug)]
 pub struct LibrarianQueryCache {
-    entries: Map<String, (u64, LibrarianResponse)>,
+    max_entries: usize,
+    tick: u64,
+    entries: Map<String, (u64, u64, LibrarianResponse)>,
+}
+
+impl Default for LibrarianQueryCache {
+    fn default() -> Self {
+        Self::with_capacity(DEFAULT_LIBRARIAN_CACHE_CAPACITY)
+    }
 }
 
 impl LibrarianQueryCache {
@@ -318,8 +340,56 @@ impl LibrarianQueryCache {
         Self::default()
     }
 
+    pub fn with_capacity(max_entries: usize) -> Self {
+        Self {
+            max_entries: max_entries.max(1),
+            tick: 0,
+            entries: Map::new(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.max_entries
+    }
+
     pub fn invalidate_all(&mut self) {
         self.entries.clear();
+    }
+
+    fn get_for_epoch(&mut self, key: &str, expected_epoch: u64) -> Option<LibrarianResponse> {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if let Some((epoch, last_used, resp)) = self.entries.get_mut(key) {
+            if *epoch == expected_epoch {
+                *last_used = tick;
+                return Some(resp.clone());
+            }
+        }
+        None
+    }
+
+    fn insert_bounded(&mut self, key: String, epoch: u64, resp: LibrarianResponse) {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if !self.entries.contains_key(&key) && self.entries.len() >= self.max_entries {
+            if let Some(evict_key) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (_, last_used, _))| *last_used)
+                .map(|(k, _)| k.clone())
+            {
+                self.entries.remove(&evict_key);
+            }
+        }
+        self.entries.insert(key, (epoch, tick, resp));
     }
 }
 
@@ -488,11 +558,9 @@ pub fn librarian_query_with_cache(
         req.query
     );
 
-    if let Some(ref c) = cache {
-        if let Some((epoch, cached_resp)) = c.entries.get(&cache_key) {
-            if *epoch == idx.cache_epoch {
-                return Ok(cached_resp.clone());
-            }
+    if let Some(ref mut c) = cache {
+        if let Some(cached_resp) = c.get_for_epoch(&cache_key, idx.cache_epoch) {
+            return Ok(cached_resp);
         }
     }
 
@@ -532,12 +600,18 @@ pub fn librarian_query_with_cache(
         ));
     }
 
-    let can_disclose = effective.allowed_actions.contains(&LibrarianAction::Disclose)
+    let can_disclose = effective
+        .allowed_actions
+        .contains(&LibrarianAction::Disclose)
         || effective.allowed_actions.contains(&LibrarianAction::Export)
-        || effective.allowed_actions.contains(&LibrarianAction::Promote);
+        || effective
+            .allowed_actions
+            .contains(&LibrarianAction::Promote);
     let can_cite = effective.allowed_actions.contains(&LibrarianAction::Cite)
         || effective.allowed_actions.contains(&LibrarianAction::Export)
-        || effective.allowed_actions.contains(&LibrarianAction::Promote);
+        || effective
+            .allowed_actions
+            .contains(&LibrarianAction::Promote);
 
     let mut matches = Vec::new();
     for hit in search_resp.threads {
@@ -594,7 +668,7 @@ pub fn librarian_query_with_cache(
     };
 
     if let Some(ref mut c) = cache {
-        c.entries.insert(cache_key, (live_idx.cache_epoch, resp.clone()));
+        c.insert_bounded(cache_key, live_idx.cache_epoch, resp.clone());
     }
 
     Ok(resp)
@@ -603,4 +677,49 @@ pub fn librarian_query_with_cache(
 /// Stateless entry point for CLI / embedded callers.
 pub fn librarian_query(req: &LibrarianQueryRequest) -> Result<LibrarianResponse> {
     librarian_query_with_cache(req, None)
+}
+
+/// Authorized, zero-leakage read-only query directly against a Glacier v2 `ScaleStore` (#179).
+/// Enforces host-bound `LibrarianGrant`, anti-proxy `delegated_for` intersection, fail-closed
+/// `max_sensitivity`, expiry/revocation, and `DatagramPlane::AdvisoryMemory` isolation.
+pub fn librarian_query_glacier_v2(
+    store: &crate::scale_store::ScaleStore,
+    words: &[&str],
+    grant: &LibrarianGrant,
+    delegated_for: Option<&LibrarianGrant>,
+    now_unix: i64,
+    limit: usize,
+) -> Result<Vec<crate::scale_store::GlacierV2Record>> {
+    let effective = match delegated_for {
+        Some(downstream) => grant.intersect_with_requesting_caller(downstream),
+        None => grant.clone(),
+    };
+    if now_unix >= effective.expires_at
+        || !effective.allowed_actions.contains(&LibrarianAction::Search)
+    {
+        return Ok(Vec::new());
+    }
+    let store_path = store.root.to_string_lossy().to_string();
+    if !effective.permitted_stores.is_empty() && !effective.permitted_stores.contains(&store_path) {
+        return Ok(Vec::new());
+    }
+    let max_sensitivity = match effective.max_sensitivity {
+        0 => crate::Sensitivity::PublicSafe,
+        1 => crate::Sensitivity::Internal,
+        2 => crate::Sensitivity::Confidential,
+        _ => crate::Sensitivity::Restricted,
+    };
+    let q = crate::scale_store::GlacierV2Query {
+        required_plane: Some(crate::DatagramPlane::AdvisoryMemory),
+        max_sensitivity: Some(max_sensitivity),
+        metadata_filter: None,
+        words: words.to_vec(),
+        required_label: None,
+        include_withdrawn: false,
+        include_redacted: false,
+        as_of_unix: u64::try_from(now_unix).ok(),
+        limit: limit.max(1),
+    };
+    let (records, _) = store.query_v2(&q, None)?;
+    Ok(records)
 }
