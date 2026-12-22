@@ -130,6 +130,11 @@
       "id": "ckpt-phase0-engine-bare-gv2",
       "summary": "Expose bare repo support, GitBatchReader, multi-ref CAS, writer-ref sync/rollups, and Glacier v2 APIs on MemoriaEngine (#179, #181)",
       "input_digest": "sha256:9b117f60bd3811355655db99b53dfd0ced730f696eab7fd819d25ea15b9e1330"
+    },
+    {
+      "id": "ckpt-phase0-derived-views-durability",
+      "summary": "Use ArchiveLock and fsynced thread-safe atomic_write_bytes in save_derived_view_store (#180)",
+      "input_digest": "sha256:e8358b4ead9217a4bca57e2ceb547a724c1655ac8b31d73030c30aaf1752f69a"
     }
   ],
   "intents": {

@@ -358,13 +358,11 @@ pub fn load_derived_view_store(view_path: &Path) -> Result<DerivedViewStore> {
 }
 
 pub fn save_derived_view_store(view_path: &Path, store: &DerivedViewStore) -> Result<()> {
-    if let Some(parent) = view_path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("create dir failed: {e}"))?;
-    }
-    let tmp = view_path.with_extension(format!("tmp.{}", std::process::id()));
+    let lock_dir = view_path.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(lock_dir).map_err(|e| format!("create dir failed: {e}"))?;
+    let _lock = crate::archive::ArchiveLock::acquire(lock_dir)?;
     let bytes = serde_json::to_vec_pretty(store).map_err(|e| format!("serialize failed: {e}"))?;
-    fs::write(&tmp, &bytes).map_err(|e| format!("write temp failed: {e}"))?;
-    fs::rename(&tmp, view_path).map_err(|e| format!("rename failed: {e}"))?;
+    crate::scale_store::atomic_write_bytes(view_path, &bytes)?;
     Ok(())
 }
 
