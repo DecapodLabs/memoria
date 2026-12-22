@@ -1213,7 +1213,11 @@ pub fn drain_share_queue(req: &ShareDrainRequest) -> Result<Value> {
             payload,
             source: source_id,
             time: time_id,
-            metadata,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&metadata)
+                    .map_err(|e| e.to_string())?,
+            ),
             context: Context {
                 provenance: format!(
                     "share_sheet:{}:{}:{}",

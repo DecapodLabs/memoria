@@ -518,6 +518,7 @@ pub fn librarian_query_with_cache(
         context_window: 0,
         max_threads: req.max_results,
         min_score: Some(0.18),
+        filter: None,
         scope: scope.clone(),
     };
 

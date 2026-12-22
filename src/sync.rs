@@ -11,114 +11,8 @@ use std::collections::{BTreeMap as Map, BTreeSet as Set};
 
 type Result<T> = std::result::Result<T, String>;
 
-fn non_data_root_entries(commit: &str) -> Result<Vec<Vec<u8>>> {
-    Ok(git(&["ls-tree", "--full-tree", "-z", commit], &[])?
-        .split(|&b| b == 0)
-        .filter(|e| {
-            !e.is_empty() && e.splitn(2, |&b| b == b'\t').nth(1) != Some(b"note-data".as_slice())
-        })
-        .map(|e| e.to_vec())
-        .collect())
-}
-
-/// Strictly classify `base..candidate` as a valid `note-data/`-only fast-path change (#50).
-/// Rejects symlinks, submodules, executables, deletions, path traversal, or any non-data edit.
-pub fn verify_data_only(base: &str, candidate: &str) -> Result<Value> {
-    let base = revision(base)?;
-    let commit = revision(candidate)?;
-
-    // 1. Non-data tree outside `note-data/` must be byte-for-byte identical.
-    if non_data_root_entries(&base)? != non_data_root_entries(&commit)? {
-        return Err("non-data paths changed; cannot use data-only fast path".into());
-    }
-
-    // 2. Inspect raw diff entries: only regular files (100644) under `note-data/graph` or `note-data/<u32>`.
-    let raw = git(
-        &[
-            "diff-tree",
-            "--no-commit-id",
-            "--no-renames",
-            "--ignore-submodules=none",
-            "-r",
-            "--raw",
-            "-z",
-            &base,
-            &commit,
-        ],
-        &[],
-    )?;
-    if raw.is_empty() {
-        return Err("empty data diff".into());
-    }
-    let parts: Vec<&[u8]> = raw.split(|&b| b == 0).filter(|p| !p.is_empty()).collect();
-    if parts.len() % 2 != 0 {
-        return Err("malformed diff-tree output".into());
-    }
-    let mut changed_paths = 0usize;
-    let mut v2_paths = 0usize;
-    let mut glacier_changed: Vec<(String, String)> = Vec::new();
-    for pair in parts.chunks_exact(2) {
-        let meta = std::str::from_utf8(pair[0]).map_err(|_| "invalid diff metadata")?;
-        let path = std::str::from_utf8(pair[1]).map_err(|_| "invalid diff path")?;
-        if path.contains("..") || !path.starts_with("note-data/") {
-            return Err("unsafe or non-data path in diff".into());
-        }
-        let rest = &path["note-data/".len()..];
-        let is_v2 = rest == "graph"
-            || rest.parse::<u32>().is_ok()
-            || crate::store::parse_aux_path(rest).is_some();
-        let is_glacier = crate::scale_store::is_glacier_note_data_path(rest);
-        if !is_v2 && !is_glacier {
-            return Err("unrecognized path under note-data/".into());
-        }
-        let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
-        if fields.len() < 5 {
-            return Err("malformed diff-tree entry".into());
-        }
-        let new_mode = fields[1];
-        let status = fields[4];
-        if new_mode != "100644" || !matches!(status, "A" | "M") {
-            return Err(
-                "only regular file additions/modifications under note-data/ are allowed".into(),
-            );
-        }
-        if is_v2 {
-            v2_paths += 1;
-        } else {
-            glacier_changed.push((path.to_owned(), fields[3].to_owned()));
-        }
-        changed_paths += 1;
-    }
-
-    if !glacier_changed.is_empty() && v2_paths == 0 {
-        let oids: Vec<String> = glacier_changed.iter().map(|(_, oid)| oid.clone()).collect();
-        let blobs = crate::store::cat_file_batch(&oids)?;
-        let pairs: Vec<(String, Vec<u8>)> = glacier_changed
-            .into_iter()
-            .zip(blobs)
-            .map(|((p, _), b)| (p, b))
-            .collect();
-        let gv = crate::scale_store::verify_glacier_blobs(&pairs)?;
-        return Ok(json!({
-            "fast_path_eligible": true,
-            "storage_format": "memoria.scale.v1",
-            "base": base,
-            "commit": commit,
-            "changed_paths": changed_paths,
-            "glacier": gv
-        }));
-    }
-
-    // 3. Verify canonical Memoria graph & datagram invariants.
-    let v = verify(&base, &commit)?;
-    Ok(json!({
-        "fast_path_eligible": true,
-        "base": v["base"],
-        "commit": v["commit"],
-        "nodes": v["nodes"],
-        "changed_paths": changed_paths
-    }))
-}
+use memoria_core::admission::non_data_root_entries;
+pub use memoria_core::admission::{verify_data_only, verify_staged};
 
 /// Verify a single-note append (`base..candidate`) with bounded reads (#127).
 ///
@@ -258,7 +152,11 @@ pub fn verify_single_append(base_rev: &str, candidate_rev: &str) -> Result<Value
     }
 
     // Routine single-note v2 append fast path: exactly 1 newly added record, 0 modified existing records.
-    if glacier_paths == 0 && graph_changed && added_v2_records.len() == 1 && modified_v2_records.is_empty() {
+    if glacier_paths == 0
+        && graph_changed
+        && added_v2_records.len() == 1
+        && modified_v2_records.is_empty()
+    {
         let (node_id, blob_oid) = &added_v2_records[0];
         let blobs = crate::store::cat_file_batch(&[blob_oid.clone()])?;
         let raw_blob = &blobs[0];
@@ -277,8 +175,9 @@ pub fn verify_single_append(base_rev: &str, candidate_rev: &str) -> Result<Value
                 true
             }
         }
-        let decoded = crate::Datagram::decode(raw_blob, &AcceptAnyRef)
-            .map_err(|e| format!("single-note append rejected: invalid datagram {node_id}: {e:?}"))?;
+        let decoded = crate::Datagram::decode(raw_blob, &AcceptAnyRef).map_err(|e| {
+            format!("single-note append rejected: invalid datagram {node_id}: {e:?}")
+        })?;
         if decoded.payload.is_empty() || decoded.payload.len() > 240 {
             return Err(format!(
                 "single-note append rejected: record {node_id} payload out of 1..=240 byte contract"
@@ -722,7 +621,7 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
     snap.tree(&left)
 }
 
-fn current_branch_name() -> Result<String> {
+pub(crate) fn current_branch_name() -> Result<String> {
     let raw = git(&["symbolic-ref", "--quiet", "--short", "HEAD"], &[])
         .map_err(|_| "sync requires an active branch (not detached HEAD)")?;
     let name = std::str::from_utf8(&raw)
@@ -743,7 +642,7 @@ fn commit_tree_on(parent: &str, tree: &str, msg: &str) -> Result<String> {
     oid(&args, &[])
 }
 
-fn advance_branch(branch: &str, old_head: &str, new_head: &str) -> Result<()> {
+pub(crate) fn advance_branch(branch: &str, old_head: &str, new_head: &str) -> Result<()> {
     let full_ref = format!("refs/heads/{branch}");
     let txn = format!("update {full_ref} {new_head} {old_head}\n");
     git(&["update-ref", "--stdin"], txn.as_bytes())?;
@@ -831,6 +730,49 @@ fn reconcile_with_remote(branch: &str, remote: &str) -> Result<bool> {
     Ok(true)
 }
 
+/// Resolve only the configured remote's main ref. No mutable FETCH_HEAD is shared
+/// between concurrent readers or publication checks.
+pub(crate) fn pinned_main(remote: &str) -> Result<String> {
+    const UNAVAILABLE: &str = "remote main unavailable";
+    let advertised = git(
+        &[
+            "ls-remote",
+            "--exit-code",
+            "--refs",
+            "--",
+            remote,
+            "refs/heads/main",
+        ],
+        &[],
+    )
+    .map_err(|_| UNAVAILABLE)?;
+    let tip = std::str::from_utf8(&advertised)
+        .ok()
+        .and_then(|line| line.trim_end().strip_suffix("\trefs/heads/main"))
+        .filter(|id| matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit()))
+        .ok_or(UNAVAILABLE)?;
+    if revision(tip).as_deref() != Ok(tip) {
+        git(
+            &[
+                "fetch",
+                "--no-tags",
+                "--no-recurse-submodules",
+                "--no-write-fetch-head",
+                "--refmap=",
+                "--",
+                remote,
+                tip,
+            ],
+            &[],
+        )
+        .map_err(|_| UNAVAILABLE)?;
+        if revision(tip).as_deref() != Ok(tip) {
+            return Err(UNAVAILABLE.into());
+        }
+    }
+    Ok(tip.to_owned())
+}
+
 /// Optional auto-fetch helper for read commands (`status`/`lookup`/`query`) when enabled.
 /// Never fails offline-only repositories.
 pub fn maybe_auto_fetch(overrides: &ConfigOverrides) -> Result<String> {
@@ -860,6 +802,45 @@ pub fn maybe_auto_fetch(overrides: &ConfigOverrides) -> Result<String> {
     }
 }
 
+// Check every commit reaching the remote, including intermediate history
+// whose changes may have been reverted in the final tree.
+pub(crate) fn admit_outgoing(tip: &str, head: &str) -> Result<()> {
+    if !is_ancestor(tip, head) {
+        return Err("remote main diverged".into());
+    }
+    let raw = git(
+        &[
+            "rev-list",
+            "--reverse",
+            "--parents",
+            &format!("{tip}..{head}"),
+        ],
+        &[],
+    )?;
+    let mut parent = tip;
+    for line in std::str::from_utf8(&raw)
+        .map_err(|_| "invalid history")?
+        .lines()
+    {
+        let (commit, previous) = line.split_once(' ').ok_or("missing parent")?;
+        if previous != parent {
+            return Err("nonlinear history requires full software governance".into());
+        }
+        if !crate::glacier_cli::is_glacier_commit(parent)
+            && crate::glacier_cli::is_glacier_commit(commit)
+        {
+            crate::glacier_cli::verify_migration(parent, commit)?;
+        } else {
+            verify_data_only(parent, commit)?;
+        }
+        parent = commit;
+    }
+    if parent != head {
+        return Err("incomplete publication history".into());
+    }
+    Ok(())
+}
+
 /// Golden-path private-instance sync (#50, #51, #52):
 /// 1. Fetch verified remote (offline-tolerant)
 /// 2. Reconcile remote advances
@@ -867,6 +848,10 @@ pub fn maybe_auto_fetch(overrides: &ConfigOverrides) -> Result<String> {
 /// 4. Fast-forward push to verified private remote (refusing public `DecapodLabs/memoria`)
 ///    with race-retry and `git ls-remote` verification.
 pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
+    sync_with_policy(overrides, true)
+}
+
+pub(crate) fn sync_with_policy(overrides: &ConfigOverrides, allow_pr: bool) -> Result<Value> {
     if !git(&["rev-parse", "--show-prefix"], &[])?
         .iter()
         .all(u8::is_ascii_whitespace)
@@ -877,6 +862,37 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
     let branch = current_branch_name()?;
     let url = remote_url(&cfg.remote)?;
 
+    if cfg.auto_push {
+        if let Some(url) = &url {
+            if is_public_memoria_url(url) {
+                return Err("refusing to push personal data to public DecapodLabs/memoria".into());
+            }
+            if branch != "main" {
+                return Err("shared note publication requires main".into());
+            }
+            let push_urls = git(
+                &["remote", "get-url", "--push", "--all", "--", &cfg.remote],
+                &[],
+            )?;
+            if String::from_utf8_lossy(&push_urls).trim() != url {
+                return Err("push destination differs from readback destination".into());
+            }
+            if !std::path::Path::new(url).is_absolute() && !url.starts_with("file:///") {
+                use crate::pr_publish::{check_visibility, parse_github_slug, Visibility};
+                match check_visibility(url, parse_github_slug(url).as_deref()) {
+                    Visibility::Public => {
+                        return Err("refusing to push personal data to public repository".into())
+                    }
+                    Visibility::Unknown => {
+                        return Ok(
+                            json!({"sync_state":"privacy_unverified","remote_verified":false}),
+                        )
+                    }
+                    Visibility::Private => {}
+                }
+            }
+        }
+    }
     let mut fetch_status = if !cfg.auto_fetch {
         "disabled".to_string()
     } else if url.is_none() {
@@ -889,7 +905,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                 "--no-recurse-submodules",
                 "--",
                 &cfg.remote,
-                &branch,
+                &format!("refs/heads/{branch}:refs/remotes/{}/{branch}", cfg.remote),
             ],
             &[],
         ) {
@@ -958,18 +974,29 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
 
     // Verified private-remote fast-forward push with race-retry and protected-branch PR fallback (#61).
     let mut remote_verified = false;
+    let mut accepted_revision = None;
+    let mut merged_revision = None;
+    let mut pr_branch = Value::Null;
     let mut pr_info: Value = Value::Null;
     let mut sync_state: String = if !cfg.auto_push || url.is_none() {
         "local_only".into()
     } else if is_public_memoria_url(url.as_deref().unwrap_or("")) {
         return Err("refusing to push personal data to public DecapodLabs/memoria".into());
-    } else if !conflicts.is_empty() {
+    } else if !conflicts.is_empty() || fetch_status == "offline" {
         "awaiting_push".into()
     } else {
         let mut state = "awaiting_push".to_string();
         for attempt in 0..3 {
             let head = revision("HEAD")?;
-            let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
+            let tip = if fetch_status == "fetched" {
+                revision(&format!("refs/remotes/{}/{branch}", cfg.remote))?
+            } else {
+                let remote = git(&["ls-remote", "--", &cfg.remote, "refs/heads/main"], &[])?;
+                let raw = std::str::from_utf8(&remote).map_err(|_| "invalid main ref")?;
+                revision(raw.split_whitespace().next().ok_or("missing main")?)?
+            };
+            admit_outgoing(&tip, &head)?;
+            let refspec = format!("{head}:refs/heads/{branch}");
             let push = git(&["push", "--", &cfg.remote, &refspec], &[]);
             if push.is_ok() {
                 // Verify remote ref matches local HEAD via `git ls-remote`.
@@ -985,14 +1012,15 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                 if let Ok(bytes) = ls {
                     let text = String::from_utf8_lossy(&bytes);
                     if text.split_whitespace().next() == Some(head.as_str()) {
+                        accepted_revision = Some(head.clone());
                         remote_verified = true;
                         state = "remotely_integrated".into();
                         break;
                     }
                 }
-                break;
+                // A concurrent writer may already have advanced main.
             }
-            // Push failed: check if remote raced ahead (re-fetch & reconcile) vs offline/protected.
+            // Push failed or acknowledgment was interrupted: check if remote raced ahead (re-fetch & reconcile) vs offline/protected.
             if attempt < 2
                 && git(
                     &[
@@ -1001,7 +1029,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                         "--no-recurse-submodules",
                         "--",
                         &cfg.remote,
-                        &branch,
+                        &format!("refs/heads/{branch}:refs/remotes/{}/{branch}", cfg.remote),
                     ],
                     &[],
                 )
@@ -1011,10 +1039,20 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                 if reconcile_with_remote(&branch, &cfg.remote)? {
                     continue;
                 }
-                // Fetch succeeded and remote did not advance: branch protection (`pr_required`).
+                // A transport error alone does not authorize a proposal.
                 let remote_ref = format!("refs/remotes/{}/{branch}", cfg.remote);
                 if let Ok(remote_tip) = revision(&remote_ref) {
                     if remote_tip != head {
+                        if push.as_ref().err().map(String::as_str)
+                            != Some("git push requires pull request")
+                        {
+                            state = "push_rejected".into();
+                            break;
+                        }
+                        if !allow_pr {
+                            state = "pr_disabled".into();
+                            break;
+                        }
                         let pr_res = crate::pr_publish::publish_protected_pr(
                             &cfg.remote,
                             &branch,
@@ -1026,9 +1064,18 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                             .unwrap_or("pr_required")
                             .to_owned();
                         remote_verified = pr_res["remote_verified"].as_bool().unwrap_or(false);
+                        accepted_revision = pr_res["accepted_revision"].as_str().map(str::to_owned);
+                        merged_revision = pr_res["merged_revision"].as_str().map(str::to_owned);
+                        pr_branch = pr_res["pr_branch"].clone();
                         pr_info = pr_res["pr"].clone();
                         break;
                     }
+                }
+                if revision(&remote_ref).ok().as_ref() == Some(&head) {
+                    accepted_revision = Some(head);
+                    remote_verified = true;
+                    state = "remotely_integrated".into();
+                    break;
                 }
                 state = "pr_required".into();
                 break;
@@ -1065,7 +1112,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                 match upd_val["status"].as_str() {
                     Some("updated") if cfg.auto_push && sync_state == "remotely_integrated" => {
                         let post_head = revision("HEAD")?;
-                        let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
+                        let refspec = format!("{post_head}:refs/heads/{branch}");
                         match git(&["push", "--", &cfg.remote, &refspec], &[]) {
                             Ok(_) => {
                                 let verified = git(
@@ -1085,6 +1132,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
                                 .as_deref()
                                     == Some(post_head.as_str());
                                 if verified {
+                                    accepted_revision = Some(post_head);
                                     upd_val["push_status"] = json!("pushed");
                                 } else {
                                     sync_state = "awaiting_push".into();
@@ -1142,6 +1190,8 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
     };
     Ok(json!({
         "commit": final_head,
+        "accepted_revision": accepted_revision.filter(|_| remote_verified),
+        "merged_revision": merged_revision,
         "branch": branch,
         "storage_format": storage_format,
         "nodes": nodes,
@@ -1152,6 +1202,7 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
         "conflicts": conflicts,
         "remote_verified": remote_verified,
         "pr": pr_info,
+        "pr_branch": pr_branch,
         "app_update": app_update,
         "config": {
             "auto_fetch": cfg.auto_fetch,

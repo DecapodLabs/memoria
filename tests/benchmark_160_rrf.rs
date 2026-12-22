@@ -312,7 +312,11 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
             payload: (*payload).to_string(),
             source: 1,
             time: tid,
-            metadata: metadata.clone(),
+            classification: Some(
+                memoria::schema::explicit_form_from_logical_map(&metadata)
+                    .expect("valid classification"),
+            ),
+            metadata: Map::new(),
             context: Context {
                 provenance: "bench:160".to_string(),
                 labels: node_labels.clone(),
@@ -380,6 +384,7 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
                 fuzzy_vocab_budget: None,
                 fuzzy_candidate_budget: None,
                 denied_sources: Vec::new(),
+                filter: None,
             })
             .unwrap();
         let hits = base_val["hits"]

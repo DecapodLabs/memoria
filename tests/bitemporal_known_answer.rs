@@ -91,7 +91,11 @@ fn node_input(
         payload: payload.to_string(),
         source: 1,
         time: 1,
-        metadata: md(3, 3, sensitivity, node_kind),
+        classification: Some(
+            memoria::schema::explicit_form_from_logical_map(&md(3, 3, sensitivity, node_kind))
+                .expect("valid test classification"),
+        ),
+        metadata: Map::new(),
         context: Context {
             provenance: format!("known-answer:node-{id}"),
             labels,
@@ -817,6 +821,7 @@ fn known_answer_set_full_bitemporal_scoped_and_withdrawn_verification() {
             fuzzy_vocab_budget: None,
             fuzzy_candidate_budget: None,
             denied_sources: Vec::new(),
+            filter: None,
         })
         .unwrap();
     assert!(ranked["hits"].as_array().unwrap().is_empty());

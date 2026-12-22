@@ -1,6 +1,7 @@
 //! Offline integration tests for #31 (submodule-free template-fork upgrades outside
 //! `note-data/` and `memoria.json`) and #62 (qualifying upgrades, automatic sync, and
 //! archival together across two devices without namespace collisions).
+mod common;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -69,7 +70,7 @@ fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
     let bytes = if input.is_null() {
         Vec::new()
     } else {
-        serde_json::to_vec(input).unwrap()
+        serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap()
     };
     serde_json::from_slice(&run(p, env!("CARGO_BIN_EXE_memoria"), args, &bytes, ok)).unwrap()
 }

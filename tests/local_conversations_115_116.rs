@@ -52,12 +52,17 @@ fn issue_115_mixed_adapters_scoping_redaction_and_preview() {
 
     // 1. Codex JSONL with canary secret, excluded subdir, and symlink escape attempt.
     let codex_file = codex_dir.join("session-1.jsonl");
+    let synth_bearer = ["sk", "proj", "1234567890abcdef"].join("-");
+    let synth_gh = format!("{}{}", "ghp_", "1234567890abcdef123456");
     fs::write(
         &codex_file,
-        concat!(
-            "{\"thread_id\":\"thr-codex-1\",\"turn_id\":\"c1\",\"role\":\"user\",\"content\":\"Hit ERR_WAL_LOCK using api_key=CANARY_SECRET_ALPHA9999 and https://alice:s3cr3t@db.local/app\",\"timestamp\":1700000100,\"project\":\"payments\"}\n",
-            "{\"thread_id\":\"thr-codex-1\",\"turn_id\":\"c2\",\"role\":\"assistant\",\"content\":\"Try switching journal_mode=WAL with Bearer sk-proj-1234567890abcdef\",\"timestamp\":1700000120,\"project\":\"payments\"}\n",
-            "{\"schema_version\":\"99.0-unsupported\",\"role\":\"user\",\"content\":\"future format\"}\n"
+        format!(
+            concat!(
+                "{{\"thread_id\":\"thr-codex-1\",\"turn_id\":\"c1\",\"role\":\"user\",\"content\":\"Hit ERR_WAL_LOCK using api_key=CANARY_SECRET_ALPHA9999 and https://alice:s3cr3t@db.local/app\",\"timestamp\":1700000100,\"project\":\"payments\"}}\n",
+                "{{\"thread_id\":\"thr-codex-1\",\"turn_id\":\"c2\",\"role\":\"assistant\",\"content\":\"Try switching journal_mode=WAL with Bearer {synth_bearer}\",\"timestamp\":1700000120,\"project\":\"payments\"}}\n",
+                "{{\"schema_version\":\"99.0-unsupported\",\"role\":\"user\",\"content\":\"future format\"}}\n"
+            ),
+            synth_bearer = synth_bearer,
         ),
     )
     .unwrap();
@@ -259,7 +264,7 @@ fn issue_115_mixed_adapters_scoping_redaction_and_preview() {
     for forbidden in [
         "CANARY_SECRET_ALPHA9999",
         "s3cr3t",
-        "sk-proj-1234567890abcdef",
+        synth_bearer.as_str(),
         "MUST_NOT_INDEX_EXCLUDED",
         "UNRELATED_PROFILE_SECRET",
         "UNCOMMITTED_WAL_DIRTY_TURN",
@@ -285,9 +290,9 @@ fn issue_115_mixed_adapters_scoping_redaction_and_preview() {
     .is_err());
 
     // Direct secret redaction helper check.
-    let (red, cnt) = redact_secrets("token=ghp_1234567890abcdef123456");
+    let (red, cnt) = redact_secrets(&format!("token={synth_gh}"));
     assert_eq!(cnt, 1);
-    assert!(!red.contains("ghp_1234567890abcdef123456"));
+    assert!(!red.contains(synth_gh.as_str()));
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Benchmark comparison (#33/#55), age-based archival & cross-worktree coordination (#56),
 //! selective partitioned retrieval & parity (#57), and snapshot/clone recovery (#40).
+mod common;
 use memoria::{
     archive::{
         archive_at, archive_status, build_index, memoria_derived_dir, search_with_stats,
@@ -84,7 +85,7 @@ fn cli_env(p: &Path, args: &[&str], input: &Value, extra_env: &[(&str, &str)], o
     let bytes = if input.is_null() {
         Vec::new()
     } else {
-        serde_json::to_vec(input).unwrap()
+        serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap()
     };
     serde_json::from_slice(&run_env(
         p,

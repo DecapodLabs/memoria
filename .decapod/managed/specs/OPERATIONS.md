@@ -27,6 +27,10 @@ Use the seeded context below as a starting point to verify against repository so
 ## Deployment Model
 Generate an independent private repository from the template or initialize a private local Git repository. Verify remote ownership, private visibility and merge protections before capture. Never publish personal data to a public fork. The template must carry portable Decapod contracts and specs without development authority, credentials or runtime state (#4, #36). Run the CLI from the repository root. On solo private instances, `memoria sync` (or `memoria capture` with `"auto_merge": true`) enforces the `note-data/`-only diff gate (`memoria verify-data`), reconciles pending `refs/heads/memoria/*` branches and remote advances, fast-forward pushes to the verified private remote (`git ls-remote` verified), falls back to zero-PII private PR publication (`src/pr_publish.rs`) when branch protection rejects direct push to `main` (verifying incorporation by `note-data` tree OID and keeping unknown visibility local), and refuses pushes to public `DecapodLabs/memoria`. Tunable via `memoria.json` < `git config memoria.*` < `MEMORIA_*` env < per-request JSON (`memoria config`).
 
+### Pre-Commit Note Admission & Workflow Event Filtering (`#127`, `#186`)
+- **Pre-commit local gate (`packaging/hooks/pre-commit` -> `memoria verify-staged`):** Private note checkouts install `packaging/hooks/pre-commit` so malformed or unadmitted `note-data/` changes (missing or mismatched `.git/memoria-admission.json` receipt) fail locally before commit with zero ref mutation.
+- **Hosted CI deduplication (`.github/workflows/memoria.yml`, `.github/workflows/decapod-validate.yml`):** Both workflows declare `paths-ignore: ['note-data/**']` on `push` and `pull_request` events (verified by `tests/sync.rs::private_note_events_are_filtered_before_job_dispatch`) so routine private note-data pushes do not trigger duplicate hosted CI runs while code/config/workflow changes still run full CI and Decapod validation.
+
 ### Note-Data-Only CI Integrity Fast Path (#90, #92)
 Both `.github/workflows/memoria.yml` (`Rust schema, retrieval and Git journeys`) and `.github/workflows/decapod-validate.yml` (`validate`) preserve their required check names on both `pull_request` and `push` to `main` while routing verified `note-data/`-only diffs (both legacy v2 and Glacier `memoria.scale.v1` including `note-data/meta/dictionaries.json`) through a single lightweight `Note integrity` check (`memoria check-ci-diff BASE HEAD`):
 - **Bounded shallow fetch & strict classification**: Both workflows default to `fetch-depth: 2` with targeted `git fetch --no-tags --depth=1 origin "${CHANGE_BASE}"` (eliminating unnecessary full-history downloads on data-only PRs) and inspect `BASE..HEAD` with `--no-renames --ignore-submodules=none` so cross-boundary renames, mixed app+data changes, deletions, symlinks, submodules, empty diffs, and missing/initial history fail closed to full engineering CI and Decapod validation.
@@ -171,8 +175,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

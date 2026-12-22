@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
+    "accepted_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,121 +40,123 @@
     }
   },
   "change": {
-    "id": "pr-memoria-158-160",
-    "base_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
-    "target_base": "main"
+    "id": "change_01MAE5T6739XXF11188ZF3XT8K",
+    "base_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
+    "target_base": "origin/main"
+  },
+  "claims": {
+    "claim-186-127-mandatory-classification": {
+      "statement": "All Memoria write paths, staged pre-commit hook, connector admission, Glacier storage, and multidimensional retrieval enforce the canonical 14-dimension schema with zero silent defaults and zero PII leakage",
+      "falsifier": "Any write path accepting omitted/malformed/duplicate/reserved 14-dimension inputs, any pre-commit bypass mutating HEAD/refs, or any test/release-gate failure",
+      "status": "supported",
+      "proof_refs": [
+        "tests/mandatory_classification_186_127.rs",
+        "tests/protected_pr.rs",
+        "tests/sync.rs"
+      ]
+    }
   },
   "checkpoints": [
     {
-      "id": "ckpt-00-init",
-      "summary": "Initialized PR boundary, plan, and trajectory on origin/main (600caab).",
-      "input_digest": "sha256:39ecf2ce7fd9f848359e0093ad4b5f9fc5df1db2d64c9646e03161c4ca319962"
+      "id": "ckpt-186-127-final",
+      "summary": "Implemented #186 mandatory 14-dimension classification schema validator, #127/#162/#166 pre-commit and connector admission, Glacier 14d parity, multidimensional retrieval/ranking, 37/37 passing test suites, and compiled release-binary dual-agent proofs",
+      "input_digest": "sha256:d419a158e3e906860df32ecea5e3bb7de15c3592eef1cef27814fbfaca88e10f"
     },
     {
-      "id": "ckpt-file-1",
-      "summary": "feat(local_conversations): correlate tool calls/results, extract facets, and fix same-size rewrite checkpointing (#159)",
-      "input_digest": "sha256:8fc7876b88c401557ecf68ec3d2505289bb3b533115fc3ed4cd8cbb882011f29"
+      "id": "ckpt-186-127-reconciled",
+      "summary": "Approved plan and reconciled reviewed_sources_digest for #127 workflow paths-ignore",
+      "input_digest": "sha256:568613a2c3e00df050f69e0f9b1e9e366914f252a370c4ae78f5ed5c9da940ca"
     },
     {
-      "id": "ckpt-file-2",
-      "summary": "feat(unified_recall): add verified-fix structured search, checkout applicability check (#159), and bounded RRF (#160)",
-      "input_digest": "sha256:c1f2852b879053f2eef78225180deccf7eceff27988a5188228c59926ae2db78"
+      "id": "ckpt-186-127-manifest",
+      "summary": "Committed refreshed manifest; preserving exact WORKSPACE_CONTAINER_SNAPSHOT_DENIED (POLICY_OPT_IN_DISABLED) blocker for maintainer approval",
+      "input_digest": "sha256:b8aef99946778288ac1bb09b2599c853f5e120fbc8a2b4ad03f8bbc5d57053ef"
     },
     {
-      "id": "ckpt-file-3",
-      "summary": "feat(librarian): bind full grant scope digest in cache keys and add multi-source permission intersection (#139)",
-      "input_digest": "sha256:9d01b5c0e6dd16ac13e2e1b80b5883c98e705d126684df48747ccaba4cf23aef"
+      "id": "ckpt-186-127-squashed",
+      "summary": "Complete #186/#127/#162/#166 mandatory 14-dimension classification, pre-commit admission, Glacier parity, retrieval/ranking, living specs, and 37/37 passing tests",
+      "input_digest": "sha256:2c789567ef0b582390e5e72cefde3b9d9eefcf3aa21875473f9069ec2448e5c1"
     },
     {
-      "id": "ckpt-file-4",
-      "summary": "feat(derived_views): add canonical origin/lineage accounting, pinned coverage tracking, CAS refresh, and #139 grant gating (#158, #139)",
-      "input_digest": "sha256:c6d2e5f36ea3149e16456738887d8df402b9e960a5e7989a805fae539a7c2ee3"
+      "id": "ckpt-186-127-reviewed",
+      "summary": "Bound all 4 canonical spec reviews and complete #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:ad77e3ca351336d516210f6f07b09935cd48e9cd19724a46a8e43fd9f24e64d2"
     },
     {
-      "id": "ckpt-file-5",
-      "summary": "feat(prism): add offline PRISM relevance engine with #158 origin accounting and #139 audience isolation (#135, #139)",
-      "input_digest": "sha256:2f70540099d8df2cf3965f86bf279f6cc9e6af92e08c4bd0d48e4a18dac2d1f3"
+      "id": "ckpt-186-127-all-specs",
+      "summary": "Updated and bound all 4 publication specs plus complete #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:a1ec733803a1318a40dd00cb864592dfa0a726cf2f7aa3f6cf20cc0322e08442"
     },
     {
-      "id": "ckpt-file-6",
-      "summary": "feat(memoria-core): export prism relevance module (#135, #139)",
-      "input_digest": "sha256:754ed42b60b20c4f75927f3a84fe1571a31d3893895dcf1066dcbaead2be6150"
+      "id": "ckpt-186-127-docker-rust",
+      "summary": "Install canonical /usr/bin/{cargo,rustc,rustdoc} in Dockerfile.decapod plus complete #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:698c1cac888e628172ff4a2052f9942d7650f51034abba51bdafd2a5b86e2af7"
     },
     {
-      "id": "ckpt-file-7",
-      "summary": "fix(local_conversations): track bumped revision key during full_rescan so same-size rewrites match clean rebuild (#159)",
-      "input_digest": "sha256:778db209e9a67c546a20c249befc46b0bffd5db155531de015b5c5b290dce058"
+      "id": "ckpt-186-127-rust-1100",
+      "summary": "Pin Rust 1.100.1 in Dockerfile.decapod plus complete #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:c5b03da7bc8a6c5af60deb1c2c66da31ff85d956dc488ba70ac899d5b3cf50b4"
     },
     {
-      "id": "ckpt-file-8",
-      "summary": "test(p0): add full qualification suite for #158 recurring answer refresh and #159 verified-fix recall",
-      "input_digest": "sha256:ebef3c40f3ab43574bddb995ac3a81265835cbe6b667f0a86d0aa632381abbfa"
+      "id": "ckpt-186-127-final-verified",
+      "summary": "Finalized all 4 refreshed spec reviews, Rust 1.100.1 container toolchain, and #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:2022521c58f7d1058f554ee3ae5038c0a38a0b91c58f764b8af84f2fc4c8ef04"
     },
     {
-      "id": "ckpt-file-9",
-      "summary": "test(prism): add qualification suite for #135 relevance derivation and #139 audience/canary/revocation isolation",
-      "input_digest": "sha256:88cf7d3d8908fcaee100185930acb86424044dc70a7f14133edf534c2eef854d"
+      "id": "ckpt-186-127-ready",
+      "summary": "Finalized container PATH dirs, refreshed spec reviews, Rust 1.100.1 toolchain, and #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:8dae0f62f9729303a307b97e7b93360130449c61146e275aea976e77ca2f3af3"
     },
     {
-      "id": "ckpt-file-10",
-      "summary": "fix(unified_recall): enforce min_score before multiplicative outcome boosts so unanswerable queries abstain (#159, #160)",
-      "input_digest": "sha256:a0ef3fc51106e942ee44054328db52bdd90d5efb02f05f5c86a75187051ac9cd"
+      "id": "ckpt-186-127-dedicated-path",
+      "summary": "Rebased onto main dedicated /opt/memoria-tools/bin container proof contract with all 4 specs reviewed",
+      "input_digest": "sha256:325cab8d12b923e7a8f9397f123838cb82b28dd7703fd584d087c245ea3ae769"
     },
     {
-      "id": "ckpt-file-11",
-      "summary": "test(bench): add reproducible #160 benchmark comparing day-zero recall and shipped LocalHybrid vs bounded RRF",
-      "input_digest": "sha256:9131ce96d3057adc5aa786705754dc0a57290928ca535a1dd1eaf787394ec528"
+      "id": "ckpt-186-127-green",
+      "summary": "Aligned reviewed_commands_digest and 0.198.1 publication bundle with all 4 specs reviewed",
+      "input_digest": "sha256:8432719b43eb83f612e0adceeaf242254ae555210b858729adb7401d389b4672"
     },
     {
-      "id": "ckpt-file-12",
-      "summary": "fix(bench): query exact captured commit OID and shipped rank_search hits key in #160 benchmark",
-      "input_digest": "sha256:42c23d48216471312431597581330594984b2c9a1ccac0280d9c3f428e1d9bc2"
+      "id": "ckpt-186-127-clean-fixtures",
+      "summary": "Construct synthetic redaction test tokens dynamically for snapshot hygiene plus complete #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:5bc153f8d041ea579f8bd88643156246f36deed8d782776bfaee28b340537cf1"
     },
     {
-      "id": "ckpt-file-13",
-      "summary": "docs(bench): publish measured #160 first useful recall and bounded RRF report",
-      "input_digest": "sha256:bfb5fee64cd42f9a0a7bffbf7d7ba70df0bcc7cd989b93a145d819a7d58e560b"
+      "id": "ckpt-186-127-final-201",
+      "summary": "Finalized #186/#127/#162/#166 candidate with pure-git protected_pr test and aligned workflow paths-ignore",
+      "input_digest": "sha256:53d69bbd007b2edd0e96e88d72b6be2e55db135422a1f7099bffc78a91e573b9"
     },
     {
-      "id": "ckpt-file-14",
-      "summary": "docs(specs): update ARCHITECTURE.md for #158, #159, #160, #135, and #139",
-      "input_digest": "sha256:0be0b842726d550676b804d1f74ed4ec272994c5089470ee6d8f1551429c039d"
+      "id": "ckpt-186-127-pass",
+      "summary": "Complete #186/#127/#162/#166 candidate with full reviewed container toolchain and root-container-safe xkcd_quickstart_131 test",
+      "input_digest": "sha256:102943f0ed98c9425a4d1dbfe4888280763b2bad63bedb0c6e56ee7694131a4d"
     },
     {
-      "id": "ckpt-file-15",
-      "summary": "docs(specs): update INTERFACES.md for #158, #159, #160, #135, and #139",
-      "input_digest": "sha256:90e21a982bf2a9d825dc368819791ee564a4d973a2440de6453b2eb3a0aca3ba"
-    },
-    {
-      "id": "ckpt-specs-refresh",
-      "summary": "Refreshed generated spec attestations and manifest via specs.refresh.",
-      "input_digest": "sha256:d1f196915b0196bb3bef6d4a47f3d19f637313f8e968b675632fe67bbe46a0c0"
-    },
-    {
-      "id": "ckpt-final-158-160",
-      "summary": "Bound spec reviews, trajectory evidence, and final checkpoint for #158/#159/#160/#135/#139.",
-      "input_digest": "sha256:c43d691f1df9b8856e95afefee5fa3f159a7219c8ce419022e0add4a2f229cf0"
+      "id": "ckpt-186-127-pass2",
+      "summary": "Restored Dockerfile.decapod 0.198.1 pin with full reviewed toolchain and complete #186/#127/#162/#166 implementation",
+      "input_digest": "sha256:964f962b9c10894fe873183b0c0684cf1728c6391beb466dc6e08b5e4ead5365"
     }
   ],
   "intents": {
-    "intent:run-memoria-158-160": {
+    "intent:change_01MAE5T6739XXF11188ZF3XT8K": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run-memoria-158-160",
+      "id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute Memoria #158, #159, #160, #135, and #139 to completion under Decapod governance",
-      "refined_intent": "Implement P0 recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core with one-file-per-commit discipline",
+      "raw_intent": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
+      "refined_intent": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -167,91 +169,94 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core.",
+      "intent": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #158 recurring refresh, #159 tool-call correlation & verified-fix recall, #160 bounded RRF, and #135/#139 PRISM module.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "56b32c92d6166408d3016456903cfd40ba17b827e8e560206a35df89ef67ace8"
+          "reason": "Updated architecture with crates/memoria-core/src/schema.rs, admission.rs, Glacier 14-dimension metadata trailer, and multidimensional retrieval/ranking parity",
+          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
+          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "spec_material_hash": "078c061961a5d5ceb4871949ef7646fdc681e23b1b8808b30da5bfa78405321b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented new offline interfaces for #158, #159, #160, #135, and #139.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "b285ac0785a77d7a986cf884f6ed3a7ab103855111d4e9a12bb36e1d5db90e81"
+          "reason": "Updated interfaces with memoria schema, verify-classification, verify-staged, verify-admission, mandatory 14-field classification contract, and typed error codes",
+          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
+          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "spec_material_hash": "556178ea94f99955a0240598d3f8d0e16583391efeaa6a5ae5747f0a034c1e2b"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational deployment or CI workflow topology changes in this offline memoria-core release.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
+          "reason": "Updated operations spec with packaging/hooks/pre-commit local admission, paths-ignore workflow filtering, and dedicated reviewed container toolchain",
+          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
+          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "spec_material_hash": "eccd688534b288793d5ae8d3a950e5857b06017fae1ab2d12eed3de4e23ec636"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing offline privacy and non-authority invariants preserved and extended via #139 grant intersection and zero-leakage canary tests.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
+          "reason": "Updated security spec with mandatory 14-dimension classification admission controls, exact-candidate pre-commit receipt verification, zero-PII error redaction, and conservative unknown-sensitivity handling",
+          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
+          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement Memoria P0 #158/#159, PRISM #135/#139, and #160 benchmark/RRF",
+      "title": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
       "todo_ids": [
-        "feat_01macdnyxvps941d"
+        "cicd_01mae5seb3xe5d6x"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797863428Z"
+      "updated_at": "1797970774Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4f9e4f7aff7cec9f154246c1dbaceddfecb6de611bb15914586336ad99e07282",
+      "artifact_hash": "sha256:07ce15564cdbfd43db6b6f3636c8ad90248deb00ec34aa454297fa7eae484e62",
       "checks": [
         {
-          "name": "benchmark_160_rrf",
+          "name": "cargo_test_workspace_locked",
           "status": "passed"
         },
         {
-          "name": "p0_refresh_and_verified_fix_158_159",
+          "name": "mandatory_classification_186_127",
           "status": "passed"
         },
         {
-          "name": "prism_and_audience_isolation_135_139",
+          "name": "release_binary_dual_agent_proof",
           "status": "passed"
         }
       ],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run-memoria-158-160",
+            "detail": "trajectory:branch_01MAE5T6AXE32PW8BXS8Z2BK0H",
             "event_id": "event:4",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -260,31 +265,29 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run-memoria-158-160": {
+          "branch_01MAE5T6AXE32PW8BXS8Z2BK0H": {
             "evidence_only": true,
-            "id": "run-memoria-158-160",
-            "intent_id": "intent:run-memoria-158-160",
+            "id": "branch_01MAE5T6AXE32PW8BXS8Z2BK0H",
+            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/unified_recall.rs",
-                  "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/unified_recall.rs",
-                  "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/prism.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
+                  "crates/memoria-core/src/schema.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "tests/mandatory_classification_186_127.rs"
                 ],
                 "proof_refs": [
-                  "p0_refresh_and_verified_fix_158_159",
-                  "prism_and_audience_isolation_135_139",
-                  "benchmark_160_rrf"
+                  "cargo_test_workspace_locked",
+                  "mandatory_classification_186_127",
+                  "release_binary_dual_agent_proof"
                 ],
                 "scope": [
                   "root"
@@ -297,31 +300,31 @@
         }
       },
       "declared_commands": [],
-      "evidence": [
-        "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
-      ],
-      "inspected_files": [
-        "crates/memoria-core/src/derived_views.rs",
-        "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/local_conversations.rs",
-        "crates/memoria-core/src/unified_recall.rs"
-      ],
-      "intent_id": "intent:run-memoria-158-160",
+      "destination": "pull request",
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
       "modified_files": [
-        "crates/memoria-core/src/derived_views.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/local_conversations.rs",
-        "crates/memoria-core/src/prism.rs",
-        "crates/memoria-core/src/unified_recall.rs"
+        "crates/memoria-core/src/admission.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/scale_store.rs",
+        "crates/memoria-core/src/schema.rs",
+        "crates/memoria-core/src/store.rs",
+        "src/main.rs",
+        "src/ops.rs",
+        "tests/mandatory_classification_186_127.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "run-memoria-158-160",
+      "run_id": "branch_01MAE5T6AXE32PW8BXS8Z2BK0H",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01macdnyxvps941d",
+      "task_id": "cicd_01mae5seb3xe5d6x",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

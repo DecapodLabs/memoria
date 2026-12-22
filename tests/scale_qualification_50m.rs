@@ -166,7 +166,9 @@ fn populate_store(store: &ScaleStore, total_records: u32) -> (u32, u32, u32, u32
                 source_id: (ord % 12 + 1) as u32,
                 labels,
                 payload,
-            });
+                metadata_bits: 0,
+        metadata_present: 0,
+    });
         }
         let (_, deltas) = store
             .seal_archive_collect_deltas(aid as u32, &mut batch, &mut stats)
@@ -205,7 +207,9 @@ fn populate_store(store: &ScaleStore, total_records: u32) -> (u32, u32, u32, u32
                 source_id: 1,
                 labels: vec![1],
                 payload,
-            })
+                metadata_bits: 0,
+        metadata_present: 0,
+    })
             .unwrap();
     }
 
@@ -368,6 +372,8 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         source_id: 1,
         labels: vec![1],
         payload: "x".repeat(241),
+        metadata_bits: 0,
+        metadata_present: 0,
     });
     assert!(oversize.is_err());
 
@@ -493,6 +499,8 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         source_id: 1,
         labels: vec![1],
         payload: "Original assumption v1.".into(),
+        metadata_bits: 0,
+        metadata_present: 0,
     })
     .unwrap();
     // Revision 2: sealed in archive 0 with updated payload
@@ -502,6 +510,8 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         source_id: 1,
         labels: vec![1],
         payload: "Revised assumption v2.".into(),
+        metadata_bits: 0,
+        metadata_present: 0,
     }];
     s2.seal_archive(0, &mut batch2, &mut IoStats::default())
         .unwrap();
@@ -512,6 +522,8 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         source_id: 1,
         labels: vec![1],
         payload: "Original assumption v1.".into(),
+        metadata_bits: 0,
+        metadata_present: 0,
     })
     .unwrap();
 
@@ -687,6 +699,8 @@ fn benchmark_progressive_scaling_50k_to_50m() {
                     source_id: 1,
                     labels: vec![1],
                     payload: format!("Incremental capture {k} at scale {n}."),
+                    metadata_bits: 0,
+                    metadata_present: 0,
                 })
                 .unwrap();
             cap_us.push(t0.elapsed().as_secs_f64() * 1_000_000.0);

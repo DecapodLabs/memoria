@@ -10,6 +10,12 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
+## Mandatory 14-Dimension Classification & Pre-Commit Admission Controls (`#186`, `#127`, `#162`, `#166`)
+
+- **Canonical zero-PII admission boundary (`crates/memoria-core/src/schema.rs`, `crates/memoria-core/src/admission.rs`):** Pure-Rust `#![forbid(unsafe_code)]` validator derived directly from `Field::ALL` (`VERSION=2`, `PRESENCE_MASK=0x3fff`). Rejects omitted fields, duplicate JSON keys (`reject_duplicate_json_keys`), unknown fields, reserved codes (`importance=0`, `priority=3`, `durability=0`), out-of-range/non-integer values, legacy partial metadata on writes, and impossible wire states with typed, redacted error codes that never echo private note payloads.
+- **Exact-candidate pre-commit & connector admission (`packaging/hooks/pre-commit`, `memoria verify-staged`, `memoria verify-admission`):** Binds every changed/added datagram's `(id, metadata.bits(), metadata.presence(), payload_sha256)` to the exact candidate `(base, tree)` and `assessed_mask == 0x3fff` before commit or ref mutation; tampered or unadmitted staged note writes fail closed leaving `HEAD` and refs unchanged.
+- **Conservative unknown-sensitivity handling & published `main` readback:** Explicit `unknown` (`presence=0`, wire slot `0`) is never silently upgraded to `PublicSafe` or `Verified`; unknown sensitivity is denied when `max_sensitivity == 0`, and connected `recall` reads back from pinned remote `main` (`snapshot == "remote_main"`).
+
 ## Single-Note Append Verification, Packaging Isolation & Privacy Guards (`#127`, `#128`, `#142`–`#144`)
 
 - **Public-repo write block:** `src/ops.rs::setup_store` and `src/ops.rs::remember` refuse writes and pushes when `origin` points to public `DecapodLabs/memoria`, and `setup` verifies `gh repo view --json isPrivate` before reporting a remote as private.
@@ -168,7 +174,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

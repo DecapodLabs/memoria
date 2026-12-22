@@ -47,6 +47,8 @@ fn run_git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
+mod common;
+
 fn run_cli(dir: &Path, args: &[&str], stdin_data: Option<&str>) -> Value {
     let mut cmd = Command::new(bin());
     cmd.args(args)
@@ -64,11 +66,12 @@ fn run_cli(dir: &Path, args: &[&str], stdin_data: Option<&str>) -> Value {
     }
     let mut child = cmd.spawn().expect("memoria spawn");
     if let Some(input) = stdin_data {
+        let upgraded = common::upgrade_write_fixture_str(args, input);
         child
             .stdin
             .as_mut()
             .unwrap()
-            .write_all(input.as_bytes())
+            .write_all(upgraded.as_bytes())
             .unwrap();
     }
     let out = child.wait_with_output().expect("memoria wait");
@@ -477,6 +480,8 @@ fn glacier_concurrent_writers_and_interrupted_write_recovery() {
                         source_id: 1,
                         labels: vec![tid],
                         payload: format!("concurrent writer {tid} note {seq}"),
+                        metadata_bits: 0,
+                        metadata_present: 0,
                     })
                     .unwrap();
                 }
@@ -535,7 +540,9 @@ fn glacier_concurrent_writers_and_interrupted_write_recovery() {
             source_id: 1,
             labels: vec![1],
             payload: "post-crash recovered capture".to_string(),
-        })
+            metadata_bits: 0,
+        metadata_present: 0,
+    })
         .unwrap();
     assert_eq!(store_total_records(&recovered), 201);
     let (rec_after, _) = recovered.get_by_id(99999).unwrap();
@@ -569,7 +576,9 @@ fn full_known_answer_dependency_qualification_all_100_assumptions() {
             source_id: 1,
             labels: vec![id % 16],
             payload,
-        });
+            metadata_bits: 0,
+        metadata_present: 0,
+    });
     }
 
     // Ground-truth dependency graph across sealed archives + active segment:
@@ -977,6 +986,8 @@ fn glacier_gitattributes_prevents_gc_delta_bloat_on_mba_archives() {
                 source_id: 1,
                 labels: vec![(i % 16) as u32],
                 payload: format!("Archive payload {id} shard {} token_{}", i % 97, i % 1009),
+                metadata_bits: 0,
+                metadata_present: 0,
             });
         }
         bulk_ingest_store(&store, records, &[]);
@@ -2330,7 +2341,9 @@ fn benchmark_glacier_cli_git_and_local_model() {
                 source_id: 1,
                 labels: vec![(i % 16) as u32],
                 payload,
-            });
+                metadata_bits: 0,
+        metadata_present: 0,
+    });
         }
         let mut edges = Vec::new();
         for d in 100..200u32 {

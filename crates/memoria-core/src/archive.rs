@@ -1722,11 +1722,13 @@ pub(crate) fn try_indexed_rank(
         } else {
             0.0
         };
-        let score = if use_semantic {
+        let base = if use_semantic {
             (0.70 * lex_norm + 0.30 * sem).clamp(0.0, 1.0)
         } else {
             lex_norm
         };
+        let boost = crate::schema::contextual_ordinal_rank_boost(node.metadata);
+        let score = (base * (1.0 + boost)).clamp(0.0, 1.0);
         final_map.insert(
             id,
             FinalHit {

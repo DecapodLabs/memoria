@@ -90,6 +90,9 @@ pub struct RankRequest {
     pub fuzzy_candidate_budget: Option<usize>,
     #[serde(default)]
     pub denied_sources: Vec<String>,
+    /// Optional multidimensional classification filter (`Predicate` JSON).
+    #[serde(default)]
+    pub filter: Option<Value>,
 }
 
 fn default_limit() -> usize {
@@ -672,12 +675,18 @@ fn node_matches_filters(
     time_to: Option<u64>,
     filter_label_ids: &Set<u32>,
     denied_sources: &[String],
+    predicate: Option<&crate::Predicate>,
 ) -> bool {
     let Some(node) = snap.records.get(&id) else {
         return false;
     };
     if node.payload == "[REDACTED]" {
         return false;
+    }
+    if let Some(pred) = predicate {
+        if !pred.matches(node.metadata) {
+            return false;
+        }
     }
     if !denied_sources.is_empty()
         && source_is_denied(
@@ -733,7 +742,7 @@ fn resolve_filter_label_ids(snap: &Snapshot, labels: &[String]) -> Set<u32> {
 }
 
 fn score_corpus(snap: &Snapshot, query: &str, use_semantic: bool) -> Vec<ScoredHit> {
-    score_corpus_filtered(snap, query, use_semantic, None, None, &[], 0, &[]).0
+    score_corpus_filtered(snap, query, use_semantic, None, None, &[], 0, &[], None).0
 }
 
 pub(crate) fn query_terms_and_synonyms(
@@ -807,6 +816,7 @@ fn score_corpus_filtered(
     filter_labels: &[String],
     include_graph_hops: u8,
     denied_sources: &[String],
+    predicate: Option<&crate::Predicate>,
 ) -> (Vec<ScoredHit>, usize) {
     let (q_terms, q_syns, content_query_str) = query_terms_and_synonyms(query, use_semantic);
     let (q_trigrams, q_tri_norm) = if use_semantic {
@@ -820,6 +830,38 @@ fn score_corpus_filtered(
         return (Vec::new(), 0);
     }
     if q_terms.is_empty() && q_trigrams.is_empty() {
+        if let Some(pred) = predicate {
+            let mut hits = Vec::new();
+            let mut n_docs = 0usize;
+            for (&id, node) in &snap.records {
+                if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+                    || !node_matches_filters(
+                        snap,
+                        id,
+                        time_from,
+                        time_to,
+                        &filter_label_ids,
+                        denied_sources,
+                        Some(pred),
+                    )
+                {
+                    continue;
+                }
+                n_docs += 1;
+                let boost = crate::schema::contextual_ordinal_rank_boost(node.metadata);
+                hits.push(ScoredHit {
+                    id,
+                    score: (0.75 * (1.0 + boost)).clamp(0.0, 1.0),
+                    lexical_score: 0.0,
+                    semantic_score: 0.0,
+                    matched_terms: Vec::new(),
+                    graph_path: vec![id],
+                    matched_via_graph: false,
+                });
+            }
+            hits.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.id.cmp(&b.id)));
+            return (hits, n_docs);
+        }
         return (Vec::new(), 0);
     }
 
@@ -898,6 +940,7 @@ fn score_corpus_filtered(
                 time_to,
                 &filter_label_ids,
                 denied_sources,
+                predicate,
             )
         {
             continue;
@@ -1009,6 +1052,7 @@ fn score_corpus_filtered(
                         time_to,
                         &filter_label_ids,
                         denied_sources,
+                        predicate,
                     )
                 {
                     continue;
@@ -1090,11 +1134,17 @@ fn score_corpus_filtered(
             } else {
                 0.0
             };
-            hit.score = if use_semantic {
+            let base = if use_semantic {
                 (0.70 * lex_norm + 0.30 * hit.semantic_score).clamp(0.0, 1.0)
             } else {
                 lex_norm
             };
+            let boost = snap
+                .records
+                .get(&hit.id)
+                .map(|n| crate::schema::contextual_ordinal_rank_boost(n.metadata))
+                .unwrap_or(0.0);
+            hit.score = (base * (1.0 + boost)).clamp(0.0, 1.0);
         }
     }
 
@@ -1133,6 +1183,7 @@ fn score_corpus_filtered(
                                 time_to,
                                 &filter_label_ids,
                                 denied_sources,
+                                predicate,
                             )
                         {
                             continue;
@@ -1186,6 +1237,12 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         );
     }
     let commit = revision(&req.revision)?;
+    let predicate = req
+        .filter
+        .as_ref()
+        .map(crate::schema::parse_predicate_json)
+        .transpose()
+        .map_err(|e| e.to_string())?;
     if crate::glacier_cli::is_glacier_commit(&commit) {
         return crate::glacier_cli::glacier_rank(&commit, req);
     }
@@ -1224,42 +1281,44 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
     // exists under `<git-common-dir>/memoria/index/<tree>/`, score BM25 directly over matching
     // posting lists (with bounded fuzzy candidate selection on zero-token-overlap queries) and
     // read only top candidate blobs from Git (falling back transparently on any miss).
-    if let Ok(Some(indexed)) = crate::archive::try_indexed_rank(
-        &commit,
-        &req.query,
-        use_semantic,
-        req.time_from,
-        req.time_to,
-        &req.labels,
-        req.include_graph_hops,
-        limit,
-        min_score,
-        fuzzy_vocab_budget,
-        fuzzy_candidate_budget,
-        &req.denied_sources,
-    ) {
-        let no_credible_match = indexed.items.is_empty();
-        return Ok(json!({
-            "version": VERSION,
-            "revision": commit,
-            "query": req.query,
-            "mode": req.mode,
-            "provider": provider,
-            "model_version": model_version,
-            "cache_key": cache_key,
-            "offline_fallback": offline_fallback,
-            "vector_db_required": false,
-            "index_used": true,
-            "time_from": req.time_from,
-            "time_to": req.time_to,
-            "labels": req.labels,
-            "include_graph_hops": req.include_graph_hops,
-            "total_candidates": indexed.total_candidates,
-            "candidates_fetched": indexed.candidates_fetched,
-            "coverage": indexed.coverage,
-            "no_credible_match": no_credible_match,
-            "hits": indexed.items,
-        }));
+    if predicate.is_none() {
+        if let Ok(Some(indexed)) = crate::archive::try_indexed_rank(
+            &commit,
+            &req.query,
+            use_semantic,
+            req.time_from,
+            req.time_to,
+            &req.labels,
+            req.include_graph_hops,
+            limit,
+            min_score,
+            fuzzy_vocab_budget,
+            fuzzy_candidate_budget,
+            &req.denied_sources,
+        ) {
+            let no_credible_match = indexed.items.is_empty();
+            return Ok(json!({
+                "version": VERSION,
+                "revision": commit,
+                "query": req.query,
+                "mode": req.mode,
+                "provider": provider,
+                "model_version": model_version,
+                "cache_key": cache_key,
+                "offline_fallback": offline_fallback,
+                "vector_db_required": false,
+                "index_used": true,
+                "time_from": req.time_from,
+                "time_to": req.time_to,
+                "labels": req.labels,
+                "include_graph_hops": req.include_graph_hops,
+                "total_candidates": indexed.total_candidates,
+                "candidates_fetched": indexed.candidates_fetched,
+                "coverage": indexed.coverage,
+                "no_credible_match": no_credible_match,
+                "hits": indexed.items,
+            }));
+        }
     }
 
     let snap = Snapshot::load(&commit)?;
@@ -1272,6 +1331,7 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         &req.labels,
         req.include_graph_hops,
         &req.denied_sources,
+        predicate.as_ref(),
     );
     let filtered_hits: Vec<ScoredHit> = hits
         .into_iter()
@@ -1301,6 +1361,16 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
                 &h.matched_terms,
                 h.semantic_score,
             );
+            let meta_map: Map<&'static str, Value> = Field::ALL
+                .iter()
+                .map(|&f| match node.metadata.get(f) {
+                    Some(v) => (
+                        crate::schema::field_name(f),
+                        json!(crate::schema::wire_to_logical(f, v.code())),
+                    ),
+                    None => (crate::schema::field_name(f), json!("unknown")),
+                })
+                .collect();
             json!({
                 "id": h.id,
                 "revision": commit,
@@ -1317,6 +1387,9 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
                 "source": snap.graph.sources.get(&node.source),
                 "time": snap.graph.times.get(&node.time),
                 "labels": labels,
+                "metadata": meta_map,
+                "metadata_bits": node.metadata.bits(),
+                "metadata_present": node.metadata.presence(),
             })
         })
         .collect();
@@ -1358,6 +1431,9 @@ pub struct ResearchStoreScope {
     pub permitted: bool,
     #[serde(default)]
     pub denied_sources: Vec<String>,
+    /// Optional multidimensional classification filter (`Predicate` JSON).
+    #[serde(default)]
+    pub filter: Option<Value>,
 }
 
 /// Request for #133 cited research recovery across one or more store scopes with strict
@@ -1420,6 +1496,7 @@ pub fn recover_related_research(req: &ResearchRecoveryRequest) -> Result<Value> 
             fuzzy_vocab_budget: req.fuzzy_vocab_budget,
             fuzzy_candidate_budget: req.fuzzy_candidate_budget,
             denied_sources: store.denied_sources.clone(),
+            filter: None,
         };
         let res = rank_search(&rank_req)?;
         let rev = res["revision"].as_str().unwrap_or(&store.revision).to_string();

@@ -924,7 +924,10 @@ pub fn capture_conversation_notes(req: &ConversationCaptureRequest) -> Result<Va
             payload: wire_payload,
             source: source_id,
             time: time_id,
-            metadata: meta,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&meta).map_err(|e| e.to_string())?,
+            ),
             context: Context {
                 provenance: provenance_summary,
                 labels: node_labels,

@@ -108,6 +108,7 @@ Run `memoria discover` before opening a repository. Use `memoria status REV` to 
 | Surface | Invocation/Shape | Reads | Writes | Output Stability | Proof |
 |---|---|---|---|---|---|
 | Human CLI | `memoria lookup REV LABEL HOPS` | Git revision, label and 0–3 hops | None | JSON | `tests/journey.rs` |
+| Mandatory 14-dimension schema & admission (#186, #127) | `memoria schema` / `memoria verify-classification [--file PATH]` / `memoria verify-staged` / `memoria verify-admission BASE CANDIDATE RECEIPT_PATH` (and embedded `classification_schema` in `memoria discover`) | Canonical `Field::ALL` schema, stdin/file classification JSON, staged index + `.git/memoria-admission.json`, or pinned `BASE..CANDIDATE` + `AdmissionReceipt` | None (read-only verification; `capture`/`remember`/`revise` require complete 14-field `classification` and emit `admission_receipt` without PII) | JSON with typed, redacted error codes (`CLASSIFICATION_OMITTED_FIELDS`, `CLASSIFICATION_DUPLICATE_FIELD`, `CLASSIFICATION_UNKNOWN_FIELD`, `CLASSIFICATION_RESERVED_CODE`, `CLASSIFICATION_LEGACY_METADATA_REJECTED`, `CLASSIFICATION_ADMISSION_MISSING`, `CLASSIFICATION_ADMISSION_INVALID`) | `tests/mandatory_classification_186_127.rs`, `tests/sync.rs`, `tests/protected_pr.rs` |
 | JSON/automation | `memoria capture` | JSON on stdin and expected base (optional `archive_now`, `archive_age_secs`) | Pending branch (plus optional derived archive under `<git-common-dir>/memoria/`) | JSON with commit and branch | `tests/journey.rs`, `tests/archival.rs` |
 | Archival | `memoria archive REV NOW CUTOFF` / `memoria archive-status REV NOW CUTOFF` | Pinned revision and incremental Git commit timestamps (never `mtime`) | Atomic `.tar.gz` + `state.json` under `<git-common-dir>/memoria/` (never `note-data/`) | JSON with status, `eligible_count`, `next_due_ts`, `archive_path` | `tests/archival.rs` |
 | Selective index | `memoria index REV` | Pinned `note-data` tree | Disposable revision-bound `.json.gz` time partitions under `<git-common-dir>/memoria/index/<tree>/` | JSON with `partitions`, `nodes`, `index_bytes` | `tests/archival.rs` |
@@ -175,8 +176,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

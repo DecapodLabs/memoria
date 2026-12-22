@@ -6,6 +6,7 @@
 //! - Zero personal note contents in PR title, body, or branch name
 //! - Successful incorporation verified by `note-data` tree OID even when the provider rewrites the commit SHA,
 //!   plus fresh clone recall.
+mod common;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -83,7 +84,7 @@ fn cli_env(p: &Path, args: &[&str], input: &Value, extra_env: &[(&str, &str)], o
     let bytes = if input.is_null() {
         Vec::new()
     } else {
-        serde_json::to_vec(input).unwrap()
+        serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap()
     };
     serde_json::from_slice(&run_env(
         p,
@@ -264,7 +265,7 @@ if [ "$1" = "repo" ]; then echo true; exit 0; fi
 if [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo '[{{"number":7,"url":"https://github.com/alice/private-memoria/pull/7","reviewDecision":"APPROVED"}}]'; exit 0; fi
 if [ "$1" = "pr" ] && [ "$2" = "merge" ]; then
   # Simulate provider squash-merge on bare remote creating a brand-new commit SHA with the PR branch's tree.
-  PR_REF=$(git --git-dir="{bare}" for-each-ref --format='%(refname)' refs/heads/memoria/ | head -n 1)
+  PR_REF=$(git --git-dir="{bare}" for-each-ref --count=1 --format='%(refname)' refs/heads/memoria/)
   TREE=$(git --git-dir="{bare}" rev-parse "$PR_REF^{{tree}}")
   PARENT=$(git --git-dir="{bare}" rev-parse refs/heads/main)
   SQUASH=$(GIT_AUTHOR_NAME=Bot GIT_AUTHOR_EMAIL=bot@example.invalid GIT_COMMITTER_NAME=Bot GIT_COMMITTER_EMAIL=bot@example.invalid git --git-dir="{bare}" commit-tree "$TREE" -p "$PARENT" -m "Squash PR #7")
@@ -312,4 +313,50 @@ exit 0
         .as_str()
         .unwrap()
         .contains("TOPSECRET_PII_MARKER_99441"));
+}
+
+#[test]
+fn rejection_is_not_permission_to_create_a_proposal() {
+    let root = temp_dir("push-policy");
+    let work = root.0.join("writer");
+    let bare = root.0.join("private.git");
+    fs::create_dir(&work).unwrap();
+    git(&work, &["init", "-q", "-b", "main"]);
+    git(&work, &["commit", "-qm", "base", "--allow-empty"]);
+    git(&root.0, &["clone", "--bare", "writer", "private.git"]);
+    git(&work, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    let base = git(&bare, &["rev-parse", "main"]);
+    let hook = bare.join("hooks/pre-receive");
+    write_mock_gh(&hook, "#!/bin/sh\necho 'access denied' >&2\nexit 1\n");
+    let gh = root.0.join("gh");
+    let log = root.0.join("pr-called");
+    write_mock_gh(
+        &gh,
+        &format!("#!/bin/sh\ntouch '{}'\nexit 1\n", log.display()),
+    );
+    let save = |no_pr: bool| {
+        cli_env(
+            &work,
+            &["remember"],
+            &json!({"text":"ruby sundial","source":"synthetic","sync":true,"no_pr":no_pr}),
+            &[
+                ("MEMORIA_GH_BIN", gh.to_str().unwrap()),
+                ("MEMORIA_REPO_SLUG", "owner/private"),
+            ],
+            true,
+        )
+    };
+    let denied = save(false);
+    assert_eq!(denied["sync"]["sync_state"], "push_rejected", "{denied}");
+    install_protected_main_hook(&bare);
+    let forbidden = save(true);
+    assert_eq!(
+        forbidden["sync"]["sync_state"], "pr_disabled",
+        "{forbidden}"
+    );
+    assert_eq!(forbidden["node_ids"], denied["node_ids"]);
+    assert_eq!(forbidden["durability_state"], "pending");
+    assert!(!log.exists());
+    assert_eq!(git(&bare, &["rev-parse", "main"]), base);
+    assert!(git(&bare, &["for-each-ref", "refs/heads/memoria/"]).is_empty());
 }

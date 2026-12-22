@@ -85,9 +85,12 @@ fn memoria_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_memoria"))
 }
 
+mod common;
+
 fn memoria(p: &Path, args: &[&str], input: &str) -> Value {
     let bin = memoria_bin();
-    let out = run_raw(p, bin.to_str().unwrap(), args, input.as_bytes(), true);
+    let upgraded = common::upgrade_write_fixture_str(args, input);
+    let out = run_raw(p, bin.to_str().unwrap(), args, upgraded.as_bytes(), true);
     serde_json::from_slice(&out).unwrap_or_else(|e| {
         panic!(
             "invalid json from memoria {args:?}: {e}; raw={}",

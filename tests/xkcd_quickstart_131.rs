@@ -16,6 +16,7 @@
 //!    - Pending PR (feature branch / open PR invisible on default branch until merged)
 //!    - Wrong repository (returns empty / abstention, never leaks comic N)
 //!    - Revoked read access (fails cleanly, never discloses inaccessible or redacted notes)
+mod common;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -56,7 +57,15 @@ impl Fixture {
         let mut perms = fs::metadata(dir).unwrap().permissions();
         perms.set_mode(0o000);
         fs::set_permissions(dir, perms).unwrap();
-        self.locked_paths.push(dir.to_path_buf());
+        // Inside root Linux containers, CAP_DAC_OVERRIDE bypasses mode 000; relocate the
+        // bare remote so revoked clone attempts fail closed without leaking note content.
+        if fs::read_dir(dir).is_ok() {
+            let revoked = dir.with_extension("revoked");
+            fs::rename(dir, &revoked).unwrap();
+            self.locked_paths.push(revoked);
+        } else {
+            self.locked_paths.push(dir.to_path_buf());
+        }
     }
 }
 
@@ -161,7 +170,7 @@ fn cli_env(p: &Path, args: &[&str], input: &Value, extra_env: &[(&str, &str)], o
     let bytes = if input.is_null() {
         Vec::new()
     } else {
-        serde_json::to_vec(input).unwrap()
+        serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap()
     };
     serde_json::from_slice(&run_env(
         p,
@@ -665,7 +674,7 @@ exit 0
 if [ "$1" = "repo" ]; then echo true; exit 0; fi
 if [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo '[{{"number":42,"url":"https://github.com/alice/memoria/pull/42","reviewDecision":"APPROVED"}}]'; exit 0; fi
 if [ "$1" = "pr" ] && [ "$2" = "merge" ]; then
-  PR_REF=$(git --git-dir="{bare}" for-each-ref --format='%(refname)' refs/heads/memoria/ | head -n 1)
+  PR_REF=$(git --git-dir="{bare}" for-each-ref --count=1 --format='%(refname)' refs/heads/memoria/)
   TREE=$(git --git-dir="{bare}" rev-parse "$PR_REF^{{tree}}")
   PARENT=$(git --git-dir="{bare}" rev-parse refs/heads/main)
   SQUASH=$(GIT_AUTHOR_NAME=Bot GIT_AUTHOR_EMAIL=bot@example.invalid GIT_COMMITTER_NAME=Bot GIT_COMMITTER_EMAIL=bot@example.invalid git --git-dir="{bare}" commit-tree "$TREE" -p "$PARENT" -m "Merge PR #42")

@@ -22,11 +22,13 @@ pub mod reading_list;
 pub mod retrieval;
 pub mod review;
 pub mod scale_store;
+pub mod schema;
 pub mod share_intake;
+pub mod admission;
 pub mod store;
 pub mod unified_recall;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
     Version(u8),
     ReservedPresence(u16),

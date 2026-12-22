@@ -5,6 +5,8 @@
 //! - Single-note append verifier (`verify-append`) positive and negative controls
 //! - Automated documentation integrity gate (`docs/docs.json` + `docs/*.md`)
 
+mod common;
+
 use serde_json::Value;
 use std::{
     fs,
@@ -42,7 +44,8 @@ fn run_memoria(args: &[&str], stdin_json: Option<&str>, env_extra: &[(&str, &str
     }
     let mut child = cmd.spawn().expect("spawn memoria");
     if let Some(body) = stdin_json {
-        child.stdin.as_mut().unwrap().write_all(body.as_bytes()).unwrap();
+        let upgraded = common::upgrade_write_fixture_str(args, body);
+        child.stdin.as_mut().unwrap().write_all(upgraded.as_bytes()).unwrap();
     }
     let out = child.wait_with_output().unwrap();
     (
@@ -163,11 +166,12 @@ fn end_to_end_remember_idempotent_retry_cross_clone_recall_revise_provenance_and
     let (ok, stdout, stderr) = run_memoria(
         &["--store", fresh_clone.to_str().unwrap(), "recall", "comic", "students", "database"],
         None,
-        &[],
+        &[("MEMORIA_AUTO_FETCH", "false")],
     );
     assert!(ok, "fresh recall failed: {stderr}");
     let recalled: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(recalled["status"], "ok");
+    assert_eq!(recalled["snapshot"], "cached_unverified");
     assert_eq!(recalled["offline"], true);
     let matches = recalled["matches"].as_array().unwrap();
     assert!(!matches.is_empty());

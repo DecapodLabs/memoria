@@ -10,10 +10,8 @@ use crate::{
     config::{is_public_memoria_url, ConfigOverrides},
     ingest::validate_safe_url,
     retrieval::{evidence_query, rank_search, RankRequest, SemanticMode, DEFAULT_STALE_AFTER_SECS},
-    store::{
-        capture, git, recover, revision, status, Capture, Context, Edge, Input, Snapshot,
-    },
-    sync::sync_repo,
+    store::{capture, git, recover, revision, status, Capture, Context, Edge, Input, Snapshot},
+    sync::sync_with_policy,
     VERSION,
 };
 use serde::Deserialize;
@@ -280,7 +278,8 @@ pub fn setup_store(
         }));
     }
 
-    let root = git_in(&cwd, &["rev-parse", "--show-toplevel"]).unwrap_or_else(|_| cwd.display().to_string());
+    let root = git_in(&cwd, &["rev-parse", "--show-toplevel"])
+        .unwrap_or_else(|_| cwd.display().to_string());
     let head = git_in(&cwd, &["rev-parse", "HEAD"]).ok();
     let remote_url = git_in(&cwd, &["remote", "get-url", "origin"]).ok();
     let (store_kind, privacy, human_decision_required, next_action) = match remote_url.as_deref() {
@@ -368,6 +367,8 @@ pub struct RememberRequest {
     #[serde(default)]
     pub time: Option<u64>,
     #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
     pub importance: Option<u8>,
     #[serde(default)]
     pub confidence: Option<u8>,
@@ -381,6 +382,8 @@ pub struct RememberRequest {
     pub branch: Option<String>,
     #[serde(default)]
     pub supersedes: Option<u32>,
+    #[serde(default)]
+    pub no_pr: bool,
 }
 
 /// Split UTF-8 text into bounded chunks <= `max_bytes` on whitespace/char boundaries.
@@ -418,7 +421,7 @@ pub fn chunk_utf8(text: &str, max_bytes: usize) -> Vec<String> {
 }
 
 fn load_existing_ids_and_dicts(
-    base: &str,
+    snap: &Snapshot,
 ) -> (
     u32,
     BTreeMap<String, u32>,
@@ -436,7 +439,7 @@ fn load_existing_ids_and_dicts(
     let mut next_source_id = 1u32;
     let mut next_time_id = 1u32;
 
-    if let Ok(snap) = Snapshot::load(base) {
+    {
         if let Some((&max_id, _)) = snap.graph.nodes.iter().next_back() {
             next_node_id = max_id.saturating_add(1);
         }
@@ -464,9 +467,72 @@ fn load_existing_ids_and_dicts(
     )
 }
 
+// A logical note is a root and its ordered derived chunks. Match dictionary
+// values, since reconciliation can allocate different numeric identities.
+fn matching_note(
+    snap: &Snapshot,
+    chunks: &[String],
+    source: &str,
+    provenance: &str,
+    labels: &BTreeSet<String>,
+    metadata: &BTreeMap<String, u8>,
+    supersedes: Option<u32>,
+) -> Option<Vec<u32>> {
+    let mut children = BTreeMap::<u32, Vec<u32>>::new();
+    for (&id, ctx) in &snap.graph.nodes {
+        for edge in &ctx.edges {
+            if edge.kind == "derived_from" {
+                children.entry(edge.target).or_default().push(id);
+            }
+        }
+    }
+    for (&root, ctx) in &snap.graph.nodes {
+        if snap.records[&root].payload != chunks[0]
+            || ctx.edges.len() != usize::from(supersedes.is_some())
+            || ctx
+                .edges
+                .iter()
+                .any(|e| e.kind != "supersedes" || Some(e.target) != supersedes)
+        {
+            continue;
+        }
+        let ids: Vec<_> = std::iter::once(root)
+            .chain(children.get(&root).into_iter().flatten().copied())
+            .collect();
+        if ids.len() == chunks.len()
+            && ids.iter().zip(chunks).all(|(id, chunk)| {
+                let record = &snap.records[id];
+                let context = &snap.graph.nodes[id];
+                record.payload == *chunk
+                    && context.provenance == provenance
+                    && record.time == snap.records[&root].time
+                    && (*id == root || context.edges.len() == 1)
+                    && snap.graph.sources.get(&record.source).map(String::as_str) == Some(source)
+                    && context
+                        .labels
+                        .iter()
+                        .map(|l| snap.graph.labels[l].trim().to_lowercase())
+                        .collect::<BTreeSet<_>>()
+                        == *labels
+                    && crate::Field::ALL.iter().all(|f| {
+                        record.metadata.get(*f).map(|v| v.logical())
+                            == metadata.get(f.name()).copied()
+                    })
+            })
+        {
+            return Some(ids);
+        }
+    }
+    None
+}
+
 /// High-level, idempotent, agent-run capture with automatic 240-byte chunking,
 /// URL safety validation, optional sync, and explicit durability state.
 pub fn remember(req: RememberRequest) -> Result<Value> {
+    remember_attempt(&req, 2)
+}
+
+fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
     let body_text = req.text.trim();
     if body_text.is_empty() {
         return Err("cannot remember empty text; provide readable content or abstain".into());
@@ -487,7 +553,12 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
     }
 
     let base = revision("HEAD")?;
-    let combined = match req.title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let combined = match req
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         Some(title) if !body_text.starts_with(title) => format!("{title}: {body_text}"),
         _ => body_text.to_string(),
     };
@@ -509,39 +580,7 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         .or_else(|| req.source.clone())
         .unwrap_or_else(|| "direct-capture".to_string());
 
-    // Deterministic idempotent branch name derived from content + source + base.
-    let digest = sha256_hex(format!("{combined}\n{source_label}\n{ts}").as_bytes());
-    let branch = req
-        .branch
-        .clone()
-        .unwrap_or_else(|| format!("remember-{}", &digest[..16]));
-
-    // Check if an identical note already exists on HEAD (idempotent retry guard).
-    if let Ok(snap) = Snapshot::load(&base) {
-        for (&id, ctx) in &snap.graph.nodes {
-            if let Some(d) = snap.records.get(&id) {
-                if d.payload == chunks[0] && ctx.provenance == provenance_str {
-                    return Ok(json!({
-                        "status": "ok",
-                        "deduplicated": true,
-                        "durability_state": "local",
-                        "node_ids": [id],
-                        "base": base,
-                        "head": base,
-                        "branch": branch,
-                        "source": source_label,
-                        "provenance": provenance_str,
-                        "time": ts,
-                        "retry_safe": true,
-                        "missing_capability": Value::Null,
-                        "human_decision_required": false,
-                        "next_action": "Note already recorded at HEAD; no duplicate created."
-                    }));
-                }
-            }
-        }
-    }
-
+    let base_snapshot = Snapshot::load(&base)?;
     let (
         mut next_node_id,
         mut label_by_name,
@@ -550,7 +589,7 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         mut next_label_id,
         next_source_id,
         next_time_id,
-    ) = load_existing_ids_and_dicts(&base);
+    ) = load_existing_ids_and_dicts(&base_snapshot);
 
     let mut new_sources = BTreeMap::new();
     let source_id = if let Some(&id) = source_by_name.get(&source_label) {
@@ -576,7 +615,7 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
     } else {
         req.labels.clone()
     };
-    for raw_label in requested_labels {
+    for raw_label in &requested_labels {
         let clean = raw_label.trim().to_string();
         if clean.is_empty() {
             continue;
@@ -594,12 +633,85 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         label_ids.insert(lid);
     }
 
-    let mut metadata = BTreeMap::new();
-    metadata.insert("importance".to_string(), req.importance.unwrap_or(2).clamp(1, 3));
-    metadata.insert("confidence".to_string(), req.confidence.unwrap_or(3).min(3));
-    metadata.insert("durability".to_string(), req.durability.unwrap_or(3).clamp(1, 4));
-    metadata.insert("sensitivity".to_string(), req.sensitivity.unwrap_or(1).min(3));
+    // Runtime-enforced mandatory 14-dimension classification contract (#186):
+    // reject legacy partial fields, silent defaults, clamping, and omitted dimensions.
+    if req.importance.is_some()
+        || req.confidence.is_some()
+        || req.durability.is_some()
+        || req.sensitivity.is_some()
+    {
+        return Err(
+            "CLASSIFICATION_LEGACY_FIELDS_REJECTED: partial importance/confidence/durability/sensitivity fields are rejected; submit a complete 14-field 'classification' form (see `memoria schema`)"
+                .into(),
+        );
+    }
+    let classification_raw = req.classification.as_ref().ok_or_else(|| {
+        "CLASSIFICATION_OMITTED_FIELDS: complete 14-field 'classification' form is mandatory for `remember` (see `memoria schema` or `memoria discover`)"
+            .to_string()
+    })?;
+    let validated_classification =
+        crate::schema::validate_classification_value(classification_raw)
+            .map_err(|e| format!("{}: {}", e.code(), e))?;
+    let classification_form = validated_classification.to_form_json();
+    let metadata: BTreeMap<String, u8> = crate::Field::ALL
+        .into_iter()
+        .filter_map(|f| {
+            validated_classification
+                .metadata
+                .get(f)
+                .map(|v| (f.name().to_owned(), v.logical()))
+        })
+        .collect();
 
+    let labels: BTreeSet<_> = requested_labels
+        .iter()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let digest = sha256_hex(
+        &serde_json::to_vec(&(
+            &chunks,
+            &source_label,
+            &provenance_str,
+            &labels,
+            &metadata,
+            req.supersedes,
+        ))
+        .map_err(|_| "invalid capture identity")?,
+    );
+    let branch = req
+        .branch
+        .clone()
+        .unwrap_or_else(|| format!("remember-{}", &digest[..24]));
+    if branch.is_empty()
+        || branch.len() > 64
+        || !branch
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    {
+        return Err("invalid pending branch".into());
+    }
+    let pending_ref = format!("refs/heads/memoria/{branch}");
+    let matches = |snapshot: &Snapshot| {
+        matching_note(
+            snapshot,
+            &chunks,
+            &source_label,
+            &provenance_str,
+            &labels,
+            &metadata,
+            req.supersedes,
+        )
+    };
+    let find = |rev: &str| -> Result<Option<Vec<u32>>> { Ok(matches(&Snapshot::load(rev)?)) };
+    let prior = matches(&base_snapshot);
+    drop(base_snapshot);
+    let pending = revision(&pending_ref).ok();
+    let resumed = pending.as_deref().map(&find).transpose()?.flatten();
+    if pending.is_some() && resumed.is_none() {
+        return Err("pending branch contains a different capture".into());
+    }
+    let deduplicated = prior.is_some() || resumed.is_some();
     let mut nodes = Vec::new();
     let mut node_ids = Vec::new();
     let first_id = next_node_id;
@@ -635,7 +747,8 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
             payload: chunk.clone(),
             source: source_id,
             time: time_id,
-            metadata: metadata.clone(),
+            metadata: BTreeMap::new(),
+            classification: Some(classification_form.clone()),
             context: Context {
                 provenance: provenance_str.clone(),
                 labels: label_ids.clone(),
@@ -669,7 +782,12 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         auto_push: Some(false),
         remote: None,
     };
-    let cap_out = capture(cap)?;
+    let cap_out = if let Some(ids) = prior.or(resumed) {
+        node_ids = ids;
+        json!({"commit":pending.as_ref().unwrap_or(&base), "branch":pending_ref})
+    } else {
+        capture(cap)?
+    };
 
     let pending_commit = cap_out
         .get("commit")
@@ -677,7 +795,12 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         .unwrap_or(&base)
         .to_string();
     let mut sync_out = Value::Null;
-    let mut durability_state = "pending";
+    let mut durability_state = if deduplicated && pending.is_none() {
+        "local"
+    } else {
+        "pending"
+    };
+    let mut accepted_revision = None;
     let mut remote_verified = false;
     let mut head = revision("HEAD").unwrap_or_else(|_| base.clone());
 
@@ -691,44 +814,81 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
             },
             _ => ConfigOverrides::default(),
         };
-        let pending_ref = format!("refs/heads/memoria/{branch}");
-        match sync_repo(&overrides) {
-            Ok(s) => {
-                let remote_ok = s
-                    .get("remote_verified")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                let pr_opened = s.get("pr").map(|v| !v.is_null()).unwrap_or(false);
-                let drained_this = s
-                    .get("drained")
-                    .and_then(Value::as_array)
-                    .map(|a| a.iter().any(|v| v.as_str() == Some(pending_ref.as_str())))
-                    .unwrap_or(false);
-                let new_head = revision("HEAD").unwrap_or_else(|_| base.clone());
-                let integrated = drained_this || new_head != base;
-                if integrated && remote_ok {
+        let cfg = crate::config::resolve(&overrides)?;
+        sync_out = sync_with_policy(&overrides, !req.no_pr)
+            .unwrap_or_else(|e| json!({"status":"deferred","reason":e}));
+        head = revision("HEAD")?;
+        let shared = cfg.auto_push && crate::config::remote_url(&cfg.remote)?.is_some();
+        durability_state = "pending";
+        if shared && sync_out["branch"] == "main" {
+            if let Some(tip) = sync_out["accepted_revision"]
+                .as_str()
+                .or_else(|| sync_out["merged_revision"].as_str())
+            {
+                if let Some(ids) = find(tip)? {
+                    node_ids = ids;
+                    accepted_revision = Some(tip.to_owned());
                     durability_state = "durable";
                     remote_verified = true;
-                } else if pr_opened || !integrated {
-                    durability_state = "pending";
-                } else {
-                    durability_state = "local";
                 }
-                head = new_head;
-                sync_out = s;
             }
-            Err(e) => {
-                // Keep pending commit safely on refs/heads/memoria/<branch>.
-                sync_out = json!({"status": "deferred", "reason": e});
-                durability_state = "pending";
-                head = revision("HEAD").unwrap_or_else(|_| base.clone());
+        } else if !shared && find(&head)?.is_some() {
+            durability_state = "local";
+        }
+
+        // Two independent writers can allocate identical IDs. Replay only this
+        // exact append, never a correction or unrelated local history.
+        let tip = revision(&format!("refs/remotes/{}/main", cfg.remote)).ok();
+        if let Some(tip) = tip {
+            if retries > 0
+                && shared
+                && !remote_verified
+                && req.supersedes.is_none()
+                && sync_out["pr"].is_null()
+                && (sync_out["conflicts"]
+                    .as_array()
+                    .is_some_and(|v| !v.is_empty())
+                    || sync_out["reason"]
+                        .as_str()
+                        .is_some_and(|e| e.contains("conflict") || e.contains("collision")))
+                && crate::sync::current_branch_name()? == "main"
+                && tip != pending_commit
+                && (head == pending_commit || head == tip)
+            {
+                let parent = revision(&format!("{pending_commit}^1"))?;
+                let before = Snapshot::load(&parent)?;
+                let after = Snapshot::load(&pending_commit)?;
+                // Never detach another local edit when replaying an interrupted append.
+                if git(&["merge-base", "--is-ancestor", &parent, &tip], &[]).is_err()
+                    || crate::sync::verify_data_only(&parent, &pending_commit).is_err()
+                    || before.records.len() + node_ids.len() != after.records.len()
+                    || node_ids.iter().any(|id| before.records.contains_key(id))
+                    || before.records.iter().any(|(id, record)| {
+                        after.records.get(id) != Some(record)
+                            || after.graph.nodes.get(id) != before.graph.nodes.get(id)
+                    })
+                {
+                    return Err("conflicting history requires explicit reconciliation".into());
+                }
+                let backup = format!("refs/memoria-retry/{pending_commit}");
+                git(&["update-ref", &backup, &pending_commit], &[])?;
+                if head == pending_commit {
+                    crate::sync::advance_branch("main", &head, &tip)?;
+                }
+                let _ = git(&["update-ref", "-d", &pending_ref, &pending_commit], &[]);
+                let result = remember_attempt(req, retries - 1)?;
+                if result["remote_verified"] == true {
+                    let _ = git(&["update-ref", "-d", &backup, &pending_commit], &[]);
+                }
+                return Ok(result);
             }
         }
     }
 
     Ok(json!({
         "status": "ok",
-        "deduplicated": false,
+        "deduplicated": deduplicated,
+        "accepted_revision": accepted_revision,
         "durability_state": durability_state,
         "remote_verified": remote_verified,
         "node_ids": node_ids,
@@ -740,15 +900,25 @@ pub fn remember(req: RememberRequest) -> Result<Value> {
         "source": source_label,
         "provenance": provenance_str,
         "time": ts,
+        "classification": validated_classification.summary_json(),
         "capture": cap_out,
         "sync": sync_out,
         "retry_safe": true,
         "missing_capability": Value::Null,
-        "human_decision_required": false,
+        "human_decision_required": sync_out["sync_state"] == "pr_awaiting_review",
         "next_action": match durability_state {
             "durable" => "Saved and verified on remote default branch; fresh readers can recall it now.",
             "local" => "Saved locally on HEAD (no remote push completed). Run `memoria recall` offline or configure a private remote.",
-            _ => "Saved on a pending branch/PR; not yet visible on remote default branch until merged."
+            _ => match sync_out["sync_state"].as_str() {
+                Some("pr_awaiting_review") => "Required review is outstanding. Resume the same save after review.",
+                Some("pr_awaiting_checks") => "Checks remain outstanding. Resume tracking the recorded PR.",
+                Some("pr_closed_or_changed") => "Inspect the recorded PR and reconcile its state before retrying.",
+                Some("pr_disabled") => "Main requires a PR and this request forbids one. The note remains local.",
+                Some("push_rejected") => "Check write access and remote policy before retrying. No proposal was authorized.",
+                Some("main_unavailable") => "Retry remote main readback when access returns.",
+                Some("merged_needs_readback") => "The merge did not verify the complete note. Inspect the accepted revision.",
+                _ => "Pending remote main verification. Resume this operation after resolving the reported sync blocker."
+            }
         }
     }))
 }
@@ -761,16 +931,49 @@ pub struct RecallRequest {
     pub revision: Option<String>,
     #[serde(default)]
     pub limit: Option<usize>,
+    #[serde(default)]
+    pub filter: Option<Value>,
 }
 
-/// Offline grounded recall with provenance, citations, evidence status, and honest abstention.
+/// Resolve once. Never consult FETCH_HEAD, which another reader can overwrite.
+fn lookup_snapshot(requested: Option<&str>) -> Result<(String, &'static str)> {
+    if let Some(rev) = requested {
+        return Ok((revision(rev)?, "explicit_unverified"));
+    }
+    let cfg = crate::config::resolve(&ConfigOverrides::default())?;
+    let remotes = git(&["remote"], &[])?;
+    if remotes.is_empty() {
+        return Ok((
+            revision("refs/heads/main").or_else(|_| revision("HEAD"))?,
+            "local_only",
+        ));
+    }
+    if !cfg.auto_fetch {
+        let cached = format!("refs/remotes/{}/main", cfg.remote);
+        return Ok((
+            revision(&cached)
+                .map_err(|_| "cached main unavailable; specify an offline revision")?,
+            "cached_unverified",
+        ));
+    }
+    const UNAVAILABLE: &str =
+        "remote main unavailable; specify a revision for unverified offline recall";
+    if !remotes
+        .split(|b| *b == b'\n')
+        .any(|name| name == cfg.remote.as_bytes())
+    {
+        return Err(UNAVAILABLE.into());
+    }
+    let tip = crate::sync::pinned_main(&cfg.remote).map_err(|_| UNAVAILABLE)?;
+    Ok((tip, "remote_main"))
+}
+
 pub fn recall(req: RecallRequest) -> Result<Value> {
     let query = req.query.trim();
-    if query.is_empty() {
-        return Err("recall query cannot be empty".into());
+    if query.is_empty() && req.filter.is_none() {
+        return Err("recall query cannot be empty unless a classification filter is provided".into());
     }
-    let rev = req.revision.as_deref().unwrap_or("HEAD");
-    let commit = revision(rev)?;
+    let (commit, snapshot) = lookup_snapshot(req.revision.as_deref())?;
     let limit = req.limit.unwrap_or(5).clamp(1, 25);
 
     let rank_out = rank_search(&RankRequest {
@@ -789,19 +992,19 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         fuzzy_candidate_budget: None,
         denied_sources: Vec::new(),
         min_score: None,
-    });
-
-    let mut hits = match rank_out {
-        Ok(ref v) => v
-            .get("hits")
-            .or_else(|| v.get("results"))
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default(),
-        Err(_) => Vec::new(),
+        filter: req.filter.clone(),
+    })?;
+    let mut hits = rank_out
+        .get("hits")
+        .or_else(|| rank_out.get("results"))
+        .and_then(Value::as_array)
+        .cloned()
+        .ok_or("missing ranking results")?;
+    let snap = if crate::glacier_cli::is_glacier_commit(&commit) {
+        None
+    } else {
+        Some(Snapshot::load(&commit).map_err(|_| "invalid snapshot at pinned revision")?)
     };
-
-    let snap = Snapshot::load(&commit).ok();
 
     // If lexical/hybrid ranking returned no hits, check label postings for query tokens
     // (e.g., "What was that comic I saved?" when "comic" is a label rather than payload prose).
@@ -842,11 +1045,12 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "revision": commit,
             "query": query,
             "matches": [],
-            "offline": true,
+            "offline": snapshot != "remote_main",
+            "snapshot": snapshot,
             "retry_safe": true,
             "missing_capability": Value::Null,
             "human_decision_required": false,
-            "next_action": "No grounded notes matched this query in the current store revision."
+            "next_action": if snapshot == "remote_main" { "not found on main" } else { "No grounded notes matched this query in the current store revision." }
         }));
     }
     let mut matches = Vec::new();
@@ -898,7 +1102,12 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "provenance": provenance,
             "time": time,
             "labels": labels,
-            "revision": commit
+            "metadata": hit.get("metadata").cloned().unwrap_or(Value::Null),
+            "metadata_bits": hit.get("metadata_bits").cloned().unwrap_or(Value::Null),
+            "metadata_present": hit.get("metadata_present").cloned().unwrap_or(Value::Null),
+            "revision": commit,
+            "snapshot": snapshot,
+            "writer_verified": false
         }));
     }
 
@@ -909,7 +1118,8 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "revision": commit,
             "query": query,
             "matches": [],
-            "offline": true,
+            "offline": snapshot != "remote_main",
+            "snapshot": snapshot,
             "retry_safe": true,
             "missing_capability": Value::Null,
             "human_decision_required": false,
@@ -925,7 +1135,8 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         "query": query,
         "matches": matches,
         "evidence": evidence,
-        "offline": true,
+        "offline": snapshot != "remote_main",
+        "snapshot": snapshot,
         "retry_safe": true,
         "missing_capability": Value::Null,
         "human_decision_required": false,
@@ -948,7 +1159,11 @@ pub struct ReviseRequest {
     #[serde(default)]
     pub labels: Vec<String>,
     #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
     pub sync: Option<bool>,
+    #[serde(default)]
+    pub no_pr: bool,
 }
 
 /// Handle "Actually that changed": resolve target note, record a superseding revision
@@ -959,8 +1174,10 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
     } else if let Some(q) = req.query.as_deref() {
         let r = recall(RecallRequest {
             query: q.to_string(),
-            revision: None,
+            // Resolve edits against the local write base, including sync=false.
+            revision: Some("HEAD".into()),
             limit: Some(3),
+            filter: None,
         })?;
         let matches = r
             .get("matches")
@@ -985,7 +1202,12 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         return Err("revise requires either target_id or query".into());
     };
 
-    let combined = match req.reason.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let combined = match req
+        .reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         Some(reason) => format!("{} (revised: {reason})", req.new_text.trim()),
         None => req.new_text.trim().to_string(),
     };
@@ -996,13 +1218,15 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         url: None,
         labels: req.labels,
         time: None,
-        importance: Some(3),
-        confidence: Some(3),
-        durability: Some(3),
+        classification: req.classification,
+        importance: None,
+        confidence: None,
+        durability: None,
         sensitivity: None,
         sync: req.sync,
         branch: None,
         supersedes: Some(target_id),
+        no_pr: req.no_pr,
     })?;
 
     Ok(json!({
@@ -1015,16 +1239,17 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         "pending_commit": saved.get("pending_commit").cloned().unwrap_or(Value::Null),
         "branch": saved.get("branch").cloned().unwrap_or(Value::Null),
         "sync": saved.get("sync").cloned().unwrap_or(Value::Null),
+        "accepted_revision": saved["accepted_revision"],
         "result": saved,
         "retry_safe": true,
-        "human_decision_required": false
+        "human_decision_required": saved["human_decision_required"]
     }))
 }
 
 /// Handle "Where did I see that?" and "Why did I save it?" with strict separation
 /// between recorded provenance/reasons and inference (`inferred: false`).
 pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
-    let commit = revision(rev.unwrap_or("HEAD"))?;
+    let (commit, snapshot) = lookup_snapshot(rev)?;
     let node_id = if let Ok(id) = target.trim().parse::<u32>() {
         id
     } else {
@@ -1032,6 +1257,7 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
             query: target.to_string(),
             revision: Some(commit.clone()),
             limit: Some(1),
+            filter: None,
         })?;
         match r
             .get("matches")
@@ -1046,6 +1272,8 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
                     "status": "abstained",
                     "abstention_reason": "no_matching_note_for_provenance",
                     "revision": commit,
+                    "snapshot": snapshot,
+                    "writer_verified": false,
                     "inferred": false,
                     "recorded_reason_present": false,
                     "retry_safe": true
@@ -1072,13 +1300,14 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
         .iter()
         .filter_map(|lid| snap.graph.labels.get(lid).cloned())
         .collect();
-    let recorded_reason_present =
-        !ctx.provenance.is_empty() && ctx.provenance != "direct-capture";
+    let recorded_reason_present = !ctx.provenance.is_empty() && ctx.provenance != "direct-capture";
 
     Ok(json!({
         "status": "ok",
         "node_id": node_id,
         "revision": commit,
+        "snapshot": snapshot,
+        "writer_verified": false,
         "text": payload,
         "recorded_source": source,
         "recorded_provenance": ctx.provenance,

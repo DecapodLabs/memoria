@@ -1,4 +1,5 @@
 //! Exercise the actual executable and a disconnected Git clone.
+mod common;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -64,7 +65,7 @@ fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
         p,
         env!("CARGO_BIN_EXE_memoria"),
         args,
-        &serde_json::to_vec(input).unwrap(),
+        &serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap(),
         ok,
     ))
     .unwrap()
