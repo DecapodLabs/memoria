@@ -3,8 +3,10 @@ name: Decapod Validate
 on:
   push:
     branches: [ main, master ]
+    paths-ignore: ['note-data/**']
   pull_request:
     branches: [ main, master ]
+    paths-ignore: ['note-data/**']
 
 jobs:
   validate:
