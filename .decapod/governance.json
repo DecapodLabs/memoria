@@ -80,6 +80,11 @@
       "id": "migration-review011",
       "summary": "Review release guidance against CLI and classification schema",
       "input_digest": "sha256:84081fd261cf4846ac30f6a052612de29e978bce457d9a111a0f7193320fd87e"
+    },
+    {
+      "id": "sync-138",
+      "summary": "merge: reconcile origin/main (fb7dbb1a7ec5) managed spec projections and governance journal",
+      "input_digest": "sha256:40b806db519be7424a954a0e306292bd3f7c889f53f254f8f42eede83f8fa1a3"
     }
   ],
   "intents": {

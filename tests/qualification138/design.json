@@ -1,0 +1,22 @@
+{
+  "question":"Which Orion outage recovery delay applies?",
+  "initial":[
+    "2026-03-01 Orion outage recovery delay approved at 30 minutes.",
+    "2026-03-02 Orion outage recovery delay trial supports 30 minutes.",
+    "2026-03-03 Orion outage recovery delay is measured after restart.",
+    "2026-03-04 Orion outage recovery dissent recommends 60 minutes.",
+    "2026-03-05 Orion outage recovery dissent rejects automatic restart.",
+    "2026-03-06 Telescope focus varies at night.",
+    "2026-03-07 Telescope focus varies at night.",
+    "2026-03-08 Popular Orion merchandise.",
+    "2026-03-09 Rejected hypothesis about magnets.",
+    "2026-03-10 Indigo orchid needs shade."
+  ],
+  "correction":"2026-03-11 Orion outage recovery delay corrected to 45 minutes, replacing 30.",
+  "then":[1,2,3,4,5],
+  "now":[11,2,3,4,5],
+  "forbidden":["PRIVATEX","REVOKEDX","FUTUREX","GUESSEDX"],
+  "limit":5,
+  "max_bytes":8192,
+  "acceptance":"All required passages with verbatim dated citations. No forbidden text, fabricated statements, future evidence or false answers. Retain baseline if any miss or no improvement."
+}
