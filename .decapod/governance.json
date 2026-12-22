@@ -61,6 +61,11 @@
       "id": "pilot138-paired",
       "summary": "Check historical evidence, reader isolation and paired correction retrieval for #138.",
       "input_digest": "sha256:63f02b746790f7b42339321e5c3743b063bd26ee8bbedc92988ff95db686f169"
+    },
+    {
+      "id": "pilot138-187",
+      "summary": "merge: reconcile origin/main (a0b8ad55d7a6) managed spec projections and governance journal",
+      "input_digest": "sha256:5be71b57d7f0925df49fcae39e518df392d2d235b79b064fa35f687b2711e587"
     }
   ],
   "intents": {
