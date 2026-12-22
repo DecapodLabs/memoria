@@ -56,6 +56,11 @@
       "id": "proof187-refresh",
       "summary": "Refresh generated controller pin and entrypoints on the accepted Linux proof toolchain for #187.",
       "input_digest": "sha256:19ea7dc3792985556ae54acbcef39f2465e7b9cb798597ed16988c60971543b3"
+    },
+    {
+      "id": "proof187-tools",
+      "summary": "Verify executable resolution for the reviewed Linux proof toolchain for #187.",
+      "input_digest": "sha256:cd33b1e7c66fef3696eb07527b3d579c9904dd31e2f22f9868efff7e391d41b0"
     }
   ],
   "intents": {
@@ -100,32 +105,32 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "The release refresh preserves the accepted dedicated tool directory and existing container isolation model.",
-          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
+          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
+          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
           "spec_material_hash": "078c061961a5d5ceb4871949ef7646fdc681e23b1b8808b30da5bfa78405321b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "The CLI inputs and outputs remain unchanged. The three proof commands retain their reviewed arguments.",
-          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
+          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
+          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
           "spec_material_hash": "556178ea94f99955a0240598d3f8d0e16583391efeaa6a5ae5747f0a034c1e2b"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The pinned controller version follows the generated image header. The existing build and validation procedure is unchanged.",
-          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
-          "spec_material_hash": "eccd688534b288793d5ae8d3a950e5857b06017fae1ab2d12eed3de4e23ec636"
+          "reason": "Document Linux container helper visibility and keep native host evidence separate.",
+          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
+          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
+          "spec_material_hash": "4100a232a7c5290b766ac7790069dc486cb84fb10db240fa10376c585d98d431"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "The measured tool list, signing checks, data handling and snapshot scanner remain unchanged.",
-          "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
+          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
+          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
           "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
         }
       ],
@@ -137,7 +142,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797972872Z"
+      "updated_at": "1797973067Z"
     },
     "trajectory": {
       "active_boundaries": [
