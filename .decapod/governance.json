@@ -109,6 +109,11 @@
       "id": "cp-mem-199-200-authored-8",
       "summary": "test(rrf): update RecallScope literal for deny_all default (#199)",
       "input_digest": "sha256:181bdd5a239dffc3d5fa65e11fff57d8299879eff494cbf4b6e64ca5c7795d7a"
+    },
+    {
+      "id": "cp-mem-199-200-authored-9",
+      "summary": "test(qual): update scope literals for fail-closed defaults (#199)",
+      "input_digest": "sha256:202c2b7c394c20ffb632de5980b65486cd1e05cefb1433a78660f84414f63191"
     }
   ],
   "intents": {
