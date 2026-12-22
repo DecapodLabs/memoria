@@ -114,6 +114,11 @@
       "id": "cp-mem-199-200-authored-9",
       "summary": "test(qual): update scope literals for fail-closed defaults (#199)",
       "input_digest": "sha256:202c2b7c394c20ffb632de5980b65486cd1e05cefb1433a78660f84414f63191"
+    },
+    {
+      "id": "cp-mem-199-200-authored-10",
+      "summary": "test(librarian): update scope literals for fail-closed defaults (#199)",
+      "input_digest": "sha256:b3cface334866de1d8567e250dca24dd2c6a88bce32f0bbd186c030398d34ba7"
     }
   ],
   "intents": {
