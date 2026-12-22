@@ -70,6 +70,11 @@
       "id": "release011-integrated",
       "summary": "Reconcile #175 release workflow on #190 with 0.1.1 migration notes and exact sibling pin under continuous custody",
       "input_digest": "sha256:83741f7999f5c417a63390add14c19883f989ffcc2e75b8d2afd8f9ba3c7f84d"
+    },
+    {
+      "id": "review-after-138",
+      "summary": "Bind 0.1.1 release checks to accepted ranking and parity changes",
+      "input_digest": "sha256:6b2db54ba7402c069b8413d4d5fecece61559cd9199c6b65e5d85f67be64fc67"
     }
   ],
   "intents": {
@@ -187,6 +192,40 @@
         "task_id": "code_01maftmqty8cgvr3"
       },
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Reviewed ARCHITECTURE after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
+          "spec_material_hash": "e8adca2eb01324c4cd96264826f618f68504e7c19790b4df8f366657d65edd78"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Reviewed INTERFACES after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
+          "spec_material_hash": "b3f9e7a37410047bc719d330019efa4f82883253ca098d54e63a93bcc550d261"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Reviewed OPERATIONS after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
+          "spec_material_hash": "819f4db8ed0610d654c8034064912440c65c7cff3f00a69b2e5b1a67974fb0ae"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Reviewed SECURITY after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
+          "spec_material_hash": "b30246c934954e52fedbd44472f8b833c883acfed15ba74732a9ce2d1a301a34"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Prepare verified Memoria 0.1.1 delivery",
@@ -195,16 +234,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797975207Z"
+      "updated_at": "1797975264Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:258dc78f0896d8997ce1defbed0256c2b9fce191db398eaf6616364172784139",
+      "artifact_hash": "sha256:3c2337d00f3c0c8da99a8c035f803920c05ba0037b0358c980c847357dd21ccc",
       "checks": [
         {
           "name": "actionlint",
+          "status": "passed"
+        },
+        {
+          "name": "release-cli",
           "status": "passed"
         },
         {
@@ -233,10 +276,17 @@
             "intent_id": "intent:change_01MAFTPN263QZTKD9EQGFAM82B",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAFTPN62MNRY0RRCAG8G906H",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAFTPN263QZTKD9EQGFAM82B",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAFTPN62MNRY0RRCAG8G906H": {
@@ -262,6 +312,23 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/ops.rs",
+                  "For identical product sources at f6afc4c after #190: ten release tests, actionlint and locked workspace publish dry run passed. Packaged discover lists rank and prism-relevance."
+                ],
+                "proof_refs": [
+                  "release-cli",
+                  "release-tests"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -270,12 +337,14 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "For identical product sources at f6afc4c after #190: ten release tests, actionlint and locked workspace publish dry run passed. Packaged discover lists rank and prism-relevance.",
         "Retained f6afc4c after initial task custody changed during handoff. Same public sources and proof commands. Release publication held until full Linux proof and approved release coordination."
       ],
       "inspected_files": [
         ".github/workflows/release.yml",
         "docs/installation.md",
-        "packaging/release.py"
+        "packaging/release.py",
+        "src/ops.rs"
       ],
       "intent_id": "intent:change_01MAFTPN263QZTKD9EQGFAM82B",
       "modified_files": [],
