@@ -159,6 +159,11 @@
       "id": "cp-mem-199-200-refresh-5",
       "summary": "Refresh generated projection .decapod/managed/specs/OPERATIONS.md",
       "input_digest": "sha256:ed78270db6779a5d73a9b099d1fee9a360367d4a80d8de252639aad056e1e33b"
+    },
+    {
+      "id": "cp-mem-199-200-refresh-6",
+      "summary": "Refresh generated projection .decapod/managed/specs/README.md",
+      "input_digest": "sha256:df2e46e3c6e9a75297aa9007c75832dd263f058207d27e84f47509f7962c763d"
     }
   ],
   "intents": {
