@@ -200,6 +200,11 @@
       "id": "ckpt-phase0-approved-bound",
       "summary": "Approve Phase 0 plan and re-bind canonical spec reviews against reconciled config",
       "input_digest": "sha256:74f371d0e6724da3e4b087100b92f95281c6ab8a25a3a554429095dea5dfcf94"
+    },
+    {
+      "id": "ckpt-phase0-core-manifest-url",
+      "summary": "Use .git repository URL in crates/memoria-core/Cargo.toml preserving core_engine zero-decapod manifest checks (#181)",
+      "input_digest": "sha256:b39be56cd2e33ebc168311bff28ade43cc28e7a5b08df5857ad3e159473e6f9d"
     }
   ],
   "intents": {
