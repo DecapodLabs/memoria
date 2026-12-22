@@ -144,6 +144,19 @@ def verify(directory, tag, assets):
     return sums
 
 
+def release_notes(tag):
+    notes = "Verify downloads with SHA256SUMS.txt."
+    if tag == "v0.1.1":
+        notes += (
+            "\n\n**Breaking write change.** Supply all 14 `classification` fields on each "
+            "`memoria remember` request and each node in `memoria capture`. "
+            "Run `memoria schema` for an example or see `classification_schema` in `memoria discover`."
+            "\n\n`memoria rank` remains the default. The opt-in `memoria prism-relevance` "
+            "command requires caller-supplied history."
+        )
+    return notes
+
+
 def github():
     repo = "repos/DecapodLabs/memoria"
     require(output("git", "rev-parse", "HEAD") == output("git", "rev-parse", TAG + "^{commit}"), TAG)
@@ -151,7 +164,7 @@ def github():
     existing = next((r for page in releases for r in page if r["tag_name"] == TAG), None)
     if not existing:
         subprocess.run(["gh", "release", "create", TAG, "--verify-tag", "--draft",
-                        "--title", "Memoria " + TAG, "--notes", "Verify downloads with SHA256SUMS.txt."], check=True)
+                        "--title", "Memoria " + TAG, "--notes", release_notes(TAG)], check=True)
 
     def metadata():
         return json.loads(output("gh", "release", "view", TAG, "--json", "assets,isDraft,isPrerelease"))

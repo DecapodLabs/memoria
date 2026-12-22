@@ -4,6 +4,12 @@ Memoria compiles to a single standalone Rust binary with zero external database 
 
 ---
 
+## Upgrading to 0.1.1
+
+**Breaking write change.** Update clients before writing. Supply a complete `classification` object on each `memoria remember` request and each entry in `nodes` for `memoria capture`. All 14 fields are required. Replace legacy partial metadata and use `"unknown"` for unknown values. Run `memoria schema` for a complete example or read `classification_schema` in `memoria discover`.
+
+`memoria rank` remains the default ranking method. To opt in to `memoria prism-relevance`, supply your own history with the request on standard input.
+
 ## Available installation methods
 
 Homebrew, release archives and Cargo are available today. Nix can build a checkout with the flake. **Planned** formats include Windows MSI and native Linux DEB and RPM packages.

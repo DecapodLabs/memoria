@@ -70,6 +70,11 @@
       "id": "review-release011",
       "summary": "Bind reviewed distribution interfaces, security and operations to accepted Linux profile",
       "input_digest": "sha256:8521217868a60ffd2a763be2b9acc36fc5600a85210aa81e7662f739d940e329"
+    },
+    {
+      "id": "migration-release011",
+      "summary": "Document complete write classification and the opt-in relevance command for 0.1.1",
+      "input_digest": "sha256:e8146ea1c0fb8b750f4015ad0fcb07b5b7b852edfe437d96c61ea2950517e749"
     }
   ],
   "intents": {
