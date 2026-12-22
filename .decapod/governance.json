@@ -79,6 +79,11 @@
       "id": "evidence",
       "summary": "Verified public tap 32d8cde and unified portal. Issue 175 has lifecycle evidence and issue 54 tracks the required proof failure. No validation bypass.",
       "input_digest": "sha256:5a1f8382d7b32adf80a201afbf8914f0b9c33dc782d51765903a7e30b2dfe332"
+    },
+    {
+      "id": "preserve-185",
+      "summary": "Preserve 0.198.2 refreshed projections and previous release candidate after reflection custody changed. No publication readiness claimed.",
+      "input_digest": "sha256:6629228ac8e3f7906f6eccbdc194def0ee9c951b5ab1c99d5a40a6024e57dad4"
     }
   ],
   "intents": {
