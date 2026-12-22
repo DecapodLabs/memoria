@@ -84,6 +84,11 @@
       "id": "cp-mem-199-200-authored-3",
       "summary": "fix(derived): require complete evidence closure and fail-closed index loading (#199, #200)",
       "input_digest": "sha256:c8743482dfb2788b613142bbd024f3bb45527e0b5f68ac2e16774f6765a01234"
+    },
+    {
+      "id": "cp-mem-199-200-authored-4",
+      "summary": "feat(cli): add host-mediated librarian-mediated subcommand (#200)",
+      "input_digest": "sha256:4d719b76bb1fbb869510a82e61989271f77339a62788a3082f34f4216aec8ee4"
     }
   ],
   "intents": {
