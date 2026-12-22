@@ -165,6 +165,11 @@
       "id": "ckpt-phase0-root-lib-reexport",
       "summary": "Re-export git_transport, prism, DatagramPlane, and RecordId from memoria root crate (#179, #180, #181)",
       "input_digest": "sha256:8559b733924832a2cb7fdaac97f2f44f696e69ff710654949f16a00eb0540514"
+    },
+    {
+      "id": "ckpt-phase0-qualification-tests",
+      "summary": "Add Phase 0 qualification and adversarial regression suite for #179, #180, and #181",
+      "input_digest": "sha256:dfbcdd6aeb1cdee7b41d9827e7bc391dcdf4ca303d2297b2567baf45ecf73feb"
     }
   ],
   "intents": {
