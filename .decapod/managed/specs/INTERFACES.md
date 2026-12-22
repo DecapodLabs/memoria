@@ -8,6 +8,10 @@ provenance returns an evidence object for verify-provenance. The reader may supp
 
 # Interfaces
 
+## Release delivery (#175, #185)
+
+The product name is Memoria. The crate memoria-ai installs the memoria executable. Both workspace packages inherit one release version and the CLI requires exactly that version of memoria-core. The version command returns name, crate_name and version in JSON. Stable release archives contain the executable and ship with individual SHA-256 files and an aggregate SHA256SUMS.txt.
+
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
@@ -184,8 +188,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4b828f61f602a2bd0fc955d666e4ef07aa8d1515afd1725a57c7a45adf7e6cbf`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
+- Repository signal fingerprint: `adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

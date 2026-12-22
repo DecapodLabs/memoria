@@ -28,7 +28,7 @@ Use the seeded context below as a starting point to verify against repository so
 
 - **Public-repo write block:** `src/ops.rs::setup_store` and `src/ops.rs::remember` refuse writes and pushes when `origin` points to public `DecapodLabs/memoria`, and `setup` verifies `gh repo view --json isPrivate` before reporting a remote as private.
 - **Zero-PII single-note append verification (`src/sync.rs::verify_single_append`):** Decodes only the single newly added `note-data/<u32>` blob (`records_decoded: 1`), enforces 256-byte datagram and 1..=240-byte UTF-8 payload bounds, proves preexisting records unchanged, routes mixed/unsafe edits to `full_ci_required`, and emits zero note text or private metadata (`pii_free: true`).
-- **Release & crate artifact hygiene:** Anchored `Cargo.toml` `include` list excludes `.decapod/`, notes (`note-data/`), local state, and credentials from crate packages, enforced by an explicit package-list grep gate in `publish-crates-io` before dry-run and upload. `.github/workflows/release.yml` uses least-privilege workflow `contents: read` (elevating `contents: write` only on `publish-github-release`), sets `persist-credentials: false` on checkout, restricts all release jobs to `DecapodLabs/memoria` on `v*` tags or explicit `workflow_dispatch` (never PR builds, private template instances, or note-data workflows), and scopes `CARGO_REGISTRY_TOKEN` strictly to the crates.io publish step.
+- **Release and crate artifact hygiene.** Reject release trees containing note data, local store metadata or environment files checked by the release gate. Restrict Cargo contents to reviewed package metadata and Rust sources. Verify indexed archive hashes, contents and sibling version on retries. Only the release job receives repository write permission. The registry credential is confined to the two publish steps. Pull requests cannot upload a release, publish crates or write the build cache.
 
 ## Threat Model
 ```mermaid
@@ -182,7 +182,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4b828f61f602a2bd0fc955d666e4ef07aa8d1515afd1725a57c7a45adf7e6cbf`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
+- Repository signal fingerprint: `adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
