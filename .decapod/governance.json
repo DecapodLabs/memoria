@@ -125,6 +125,11 @@
       "id": "ckpt-phase0-glacier-cli-v2",
       "summary": "Fix git_with_index isolation and thread-safe staging dirs; add Glacier v2 atomic CAS capture, persistent batch-reader query, overflow read, and lossless v2->Glacier v2 migration in glacier_cli.rs (#179, #180, #181)",
       "input_digest": "sha256:cedfc8070822e66f3878b1e050b45f0bf99fe1c80af71d22b0da906508639e81"
+    },
+    {
+      "id": "ckpt-phase0-engine-bare-gv2",
+      "summary": "Expose bare repo support, GitBatchReader, multi-ref CAS, writer-ref sync/rollups, and Glacier v2 APIs on MemoriaEngine (#179, #181)",
+      "input_digest": "sha256:9b117f60bd3811355655db99b53dfd0ced730f696eab7fd819d25ea15b9e1330"
     }
   ],
   "intents": {
