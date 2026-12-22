@@ -43,6 +43,10 @@ ln -sf /usr/bin/cargo /opt/memoria-tools/bin/cargo && \
 ln -sf /usr/bin/rustc /opt/memoria-tools/bin/rustc && \
 ln -sf /usr/bin/rustdoc /opt/memoria-tools/bin/rustdoc && \
 ln -sf /usr/bin/git /opt/memoria-tools/bin/git && \
+ln -sf /usr/bin/ssh-keygen /opt/memoria-tools/bin/ssh-keygen && \
+ln -sf /usr/bin/head /opt/memoria-tools/bin/head && \
+ln -sf /usr/bin/chmod /opt/memoria-tools/bin/chmod && \
+ln -sf /usr/local/bin/decapod /opt/memoria-tools/bin/decapod && \
 ln -sf "$(readlink -f /usr/bin/cc)" /opt/memoria-tools/bin/cc && \
 ln -sf "$(readlink -f /usr/bin/ld)" /opt/memoria-tools/bin/ld && \
 ln -sf "$(readlink -f /usr/bin/sh)" /opt/memoria-tools/bin/sh

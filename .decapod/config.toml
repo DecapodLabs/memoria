@@ -56,7 +56,7 @@ required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:11e94d896db0159daf1fe3f25f59cd4d1ab3e398563c393c83c4abcad13b5ff5"
+reviewed_commands_digest = "sha256:0ab63e8f634266fa61bb5c58c3fa38e544a597a4cde8d465942030d8f5cc59cf"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -84,11 +84,11 @@ environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-tools/bin
 
 [proof.repository_contract.executions.memoria-journey-fixture.platforms.linux-aarch64]
 program = "/usr/bin/cargo"
-toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
+toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
 
 [proof.repository_contract.executions.memoria-journey-fixture.platforms.linux-x86_64]
 program = "/usr/bin/cargo"
-toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
+toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
 
 [proof.repository_contract.executions.memoria-journey-fixture.platforms.macos-aarch64]
 program = "/opt/homebrew/opt/rust/bin/cargo"
@@ -105,11 +105,11 @@ environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-tools/bin
 
 [proof.repository_contract.executions.memoria-retrieval-fixture.platforms.linux-aarch64]
 program = "/usr/bin/cargo"
-toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
+toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
 
 [proof.repository_contract.executions.memoria-retrieval-fixture.platforms.linux-x86_64]
 program = "/usr/bin/cargo"
-toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
+toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
 
 [proof.repository_contract.executions.memoria-retrieval-fixture.platforms.macos-aarch64]
 program = "/opt/homebrew/opt/rust/bin/cargo"
@@ -126,11 +126,11 @@ environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-tools/bin
 
 [proof.repository_contract.executions.memoria-schema-fixtures.platforms.linux-aarch64]
 program = "/usr/bin/cargo"
-toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
+toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
 
 [proof.repository_contract.executions.memoria-schema-fixtures.platforms.linux-x86_64]
 program = "/usr/bin/cargo"
-toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
+toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
 
 [proof.repository_contract.executions.memoria-schema-fixtures.platforms.macos-aarch64]
 program = "/opt/homebrew/opt/rust/bin/cargo"
