@@ -85,6 +85,11 @@
       "id": "accepted-container-reviews",
       "summary": "Bind the spec reviews to the committed diff against 921154c",
       "input_digest": "sha256:2a3b9c2abb9c78a9f7f7e19d099f4c0fb3dda3f8d1725f842b89cde650eb9a15"
+    },
+    {
+      "id": "accepted-tools",
+      "summary": "Merge main tool declarations and retain the stable controller for the release branch",
+      "input_digest": "sha256:5fa13336567f3f4fe9ccce1451ad61ce936bd9eb3de4227740dff59640296df8"
     }
   ],
   "intents": {
@@ -130,7 +135,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Checked the Intel Nixpkgs pin, workspace version and source filtering, including the exclusion of integration fixtures.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
+          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
           "spec_material_hash": "c6d822b425538139cd2ef871c34662adb87210a3a21a5ffdbe1167e2116b6656"
         },
         {
@@ -138,23 +143,23 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Checked release artifact names and installed executable against the verified public formulae. Test inputs retain both redaction assertions.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
+          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
           "spec_material_hash": "13f438caa8d290c534e3099f31137556d59435f2de72db328d2f41ca81d8269a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rechecked the recovery paths and the separate requirement to measure the native linker tools for the Cargo fixtures.",
+          "reason": "Compared the Linux compiler paths and shared helper directory in the accepted toolchain with Dockerfile.decapod and the Cargo fixtures. Direct macOS linkage remains separate.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
-          "spec_material_hash": "8790571146e7fb723fa25541fbce62de637016790b716b18abd718eb23dbfc24"
+          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
+          "spec_material_hash": "59b76a1990366b7f48329ecb32a08b1b80b5bde1403caf06728e2d1b279d355c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Reviewed both generated synthetic test credentials against 42e96fd. Redaction assertions still use the generated inputs, and no credential scanner or release boundary changed.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
+          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
           "spec_material_hash": "d85289725db9e804f492444eab84b9c391146f94bbd99e5b45438584a3e821f2"
         }
       ],
@@ -166,14 +171,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797967807Z"
+      "updated_at": "1797968909Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "No version or tag creation. No document workflow changes. Preserve #54 native gates and recheck with 0.198.2."
       ],
-      "artifact_hash": "sha256:2566025c3b8a0222c7a414c248808f43a0686d71813fdb0b5789febd2d7a7406",
+      "artifact_hash": "sha256:140cf067708d2e958fc853d0f2c6c139f8493d715fb0f31f3535697b7fd2a34c",
       "checks": [
         {
           "name": "actionlint",
@@ -217,6 +222,10 @@
         },
         {
           "name": "native-proof",
+          "status": "failed"
+        },
+        {
+          "name": "reviewed-command-digest",
           "status": "failed"
         },
         {
@@ -292,10 +301,17 @@
             "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
             "kind": "trajectory_step_recorded",
             "sequence": 9
+          },
+          {
+            "detail": "trajectory:branch_01MADQJFP97Z30NWDAKHAQABJX",
+            "event_id": "event:10",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
+            "kind": "trajectory_step_recorded",
+            "sequence": 10
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 9,
+        "next_sequence": 10,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MADQJFP97Z30NWDAKHAQABJX": {
@@ -427,6 +443,24 @@
                 ],
                 "sequence": 9,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op agent.init",
+                "custody_event_id": "event:10",
+                "observations": [
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  "Reconciled the accepted 5c74296 container tool definitions without changing the protected declarations. Decapod reported the old reviewed command digest on main and denied a candidate-only correction. The exact digest and scoped remedy are in #54."
+                ],
+                "proof_refs": [
+                  "reviewed-command-digest"
+                ],
+                "scope": [
+                  "Complete distribution from bf40b02 on accepted b158213. Preserve implementation and proof history from code_01mad4exa49fychb.",
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
               }
             ]
           }
@@ -435,6 +469,7 @@
       "declared_commands": [
         "actionlint .github/workflows/release.yml",
         "cargo publish --workspace --dry-run --locked",
+        "decapod rpc --op agent.init",
         "decapod validate --format json",
         "git diff --exit-code 42e96fd -- tests/p0_refresh_and_verified_fix_158_159.rs tests/share_reading_cited.rs",
         "nix flake check --no-build --all-systems",
@@ -447,6 +482,7 @@
         "Decapod rejected credential-shaped redaction fixtures on e6e656d. Reused only the two synthetic test changes from 42e96fd. The rustfmt diagnostics are identical to the base after normalizing file names and line numbers.",
         "Public tap 7992b79 matched both verified releases. Decapod upgraded from 0.198.2 to 0.199.0 and Memoria 0.1.0 installed in an isolated macOS ARM64 prefix. All four narinfo lookups missed. #54 still requires independent authorization.",
         "Reconciled accepted 921154c database maintenance grant. The reviewed command digest is unchanged. Decapod 0.199.0 reached the first required fixture on 2f009f5 and could not find cc. See #54.",
+        "Reconciled the accepted 5c74296 container tool definitions without changing the protected declarations. Decapod reported the old reviewed command digest on main and denied a candidate-only correction. The exact digest and scoped remedy are in #54.",
         "https://github.com/DecapodLabs/memoria/issues/175#issuecomment-7931133131"
       ],
       "inspected_files": [
