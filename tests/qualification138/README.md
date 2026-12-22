@@ -25,3 +25,33 @@ Five new local stores on macOS arm64, local hybrid CLI 0.1.0 executable SHA-256 
 First denotes the first call per store revision. Repeat columns are medians across stores of within-store nearest-rank percentiles for five subsequent calls. Each call starts a fresh process, without flushing OS caches. Capture delta is median total capture time since the previous size, excluding migration. Peak child RSS across the entire Git and CLI run was 10,190,848 bytes. Glacier reported 146,869 bytes read and one inflated block per query. The flat path exposed no comparable I/O counters. Estimated tokens use ceiling(bytes / 4), including the entire serialized response.
 
 These historical baseline measurements alone establish no personalization effect. The comparison reports retrieval behavior and excludes model-generated answers.
+
+## Paired classification pilot
+
+At commit `362503d`, the Linux arm64 debug CLI from the Decapod proof had SHA-256
+`b3a9be70fd436033fdfe881bf3e1636789f8d2297935368ecddf17a2bdf5eb92`.
+Run the command above without the baseline flag. Five new offline stores used
+Git 2.56.1 and Python 3.12.3. Each arm made six calls per revision per store.
+
+Both arms returned all five historical targets in all 30 historical calls.
+After correction, rank recovered four of five in all 120 calls (1, 2, 3, 11, 4).
+PRISM returned all five in all 120 calls (11, 2, 3, 4, 5). Each of 1,500
+citations matched the dated source verbatim. No forbidden strings appeared.
+The source validity cutoff and evidence kinds were supplied explicitly to PRISM.
+The test measures the use of those labels, without establishing that Memoria can
+infer them. In particular, no model generated an answer or attributed a belief.
+
+|Size|Revision|Rank first / repeat ms|PRISM first / repeat ms|Capture ms|Peak response bytes rank / PRISM|Estimated tokens rank / PRISM|
+|---:|---|---|---|---:|---|---|
+|10|c561b4a7|21/22 · 21/22|14/15 · 14/14|33|5412 / 2713|1353 / 679|
+|11|997c9e23|21/23 · 21/23|14/16 · 13/14|31|5438 / 2733|1360 / 684|
+|2000|63f9b816|93/106 · 93/97|56/63 · 56/58|457|5449 / 2733|1363 / 684|
+|2001|de43af24|92/117 · 95/100|55/61 · 57/59|65|5449 / 2733|1363 / 684|
+|4100|f500d0b4|30/41 · 30/34|75/84 · 74/76|702|3924 / 2754|981 / 689|
+
+Timing pairs use the p50/p95 convention above. Peak child RSS across all calls,
+including Git, was 106,976 KiB. At 4,100 records rank read 146,869 bytes and
+inflated one block. PRISM examined 32 archived items in caller-supplied history
+and exposed no disk read count. Its median first call took 75 ms versus 30 ms
+for rank there. The supplied history and fixed execution order limit comparisons.
+The ordinary retrieval path stays available and remains the default.

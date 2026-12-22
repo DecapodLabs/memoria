@@ -164,3 +164,16 @@ fn replayed_guess_does_not_become_corroborating_evidence() {
         }));
     }
 }
+
+#[test]
+fn discovery_lists_the_explicit_relevance_command() {
+    let output = Command::new(env!("CARGO_BIN_EXE_memoria"))
+        .arg("discover")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let discovery: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let commands = discovery["commands"].as_array().unwrap();
+    assert!(commands.contains(&json!("prism-relevance")));
+    assert!(commands.contains(&json!("rank")));
+}

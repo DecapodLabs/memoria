@@ -66,6 +66,11 @@
       "id": "pilot138-187",
       "summary": "merge: reconcile origin/main (a0b8ad55d7a6) managed spec projections and governance journal",
       "input_digest": "sha256:5be71b57d7f0925df49fcae39e518df392d2d235b79b064fa35f687b2711e587"
+    },
+    {
+      "id": "pilot138-discovery",
+      "summary": "Publish measured comparison limits and include explicit PRISM in CLI discovery (#138).",
+      "input_digest": "sha256:5735ec17659cc3f0b5eaca5634da4b3c18804394700ef4cb45a9582826d43f20"
     }
   ],
   "intents": {
@@ -110,32 +115,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Describe the historical cutoff and separation of guesses from supporting evidence.",
-          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
-          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
+          "reviewed_code_fingerprint": "4e7eca8b1369164d14e0bbaae7b1484789c75c986c2053acdf285e8c9368e65a",
+          "reviewed_diff_fingerprint": "194f047e255b2cc27aba69f855c759b9f085edcfaff9f5aadbfd2d391c68225f",
           "spec_material_hash": "079f622036c01c1ba98dfa9e206ffc6991dc442d187d538aca6aafd19e3189dd"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "PrismInput admits a bounded JSON request through a dedicated CLI operation.",
-          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
-          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
+          "reviewed_code_fingerprint": "4e7eca8b1369164d14e0bbaae7b1484789c75c986c2053acdf285e8c9368e65a",
+          "reviewed_diff_fingerprint": "194f047e255b2cc27aba69f855c759b9f085edcfaff9f5aadbfd2d391c68225f",
           "spec_material_hash": "1a294e8aa72df6a2d675e3bd3e0e150cef1f8f86d343a40e72a16948069d2fba"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "The offline synthetic pilot requires no persistent service or deployment configuration. Reproduction is documented with the fixture.",
-          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
-          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
-          "spec_material_hash": "eccd688534b288793d5ae8d3a950e5857b06017fae1ab2d12eed3de4e23ec636"
+          "reviewed_code_fingerprint": "4e7eca8b1369164d14e0bbaae7b1484789c75c986c2053acdf285e8c9368e65a",
+          "reviewed_diff_fingerprint": "194f047e255b2cc27aba69f855c759b9f085edcfaff9f5aadbfd2d391c68225f",
+          "spec_material_hash": "4100a232a7c5290b766ac7790069dc486cb84fb10db240fa10376c585d98d431"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "The new transform reads supplied authorized inputs only and retains the existing host grant and permission model.",
-          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
-          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
+          "reviewed_code_fingerprint": "4e7eca8b1369164d14e0bbaae7b1484789c75c986c2053acdf285e8c9368e65a",
+          "reviewed_diff_fingerprint": "194f047e255b2cc27aba69f855c759b9f085edcfaff9f5aadbfd2d391c68225f",
           "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
         }
       ],
@@ -147,7 +152,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797973453Z"
+      "updated_at": "1797973672Z"
     },
     "trajectory": {
       "active_boundaries": [
