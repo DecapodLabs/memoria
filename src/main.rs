@@ -230,6 +230,7 @@ fn run() -> Result<Value, String> {
             filter: None,
         }),
         [op] if op == "revise" => revise(input_strict()?),
+        [op] if op == "verify-provenance" => memoria::ops::verify_provenance(input_strict()?),
         [op, target] if op == "provenance" => provenance(target, None),
         [op, target, rev] if op == "provenance" => provenance(target, Some(rev)),
         [op] if op == "recover-store" => recover_store(None),

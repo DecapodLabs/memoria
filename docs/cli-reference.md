@@ -181,3 +181,35 @@ Existing pending writes remain local until synchronized. Direct publication
 checks every outgoing commit against its parent, including reverted changes.
 A v2 to Glacier conversion is verified by rebuilding the migration from its
 parent. Other mixed histories must be reconciled through software governance.
+
+### Verify publication evidence
+
+Run `memoria provenance 1` from a reader clone. Pass its `evidence` object to
+`memoria verify-provenance` on standard input. The reader independently
+resolves remote main and compares the commit, tree, record, graph and decoded
+classification. A newer main requires fresh evidence. For example, in a
+private clone with Git and jq installed, run
+
+```sh
+memoria provenance 1 | jq '{evidence}' | memoria verify-provenance
+```
+
+For offline replay add `trusted_revision` from a previously trusted main
+checkpoint. Never take that pin from the writer. Currency remains unknown.
+The default store binding uses the configured remote location. For different
+transport URLs set the same independently agreed, non-secret identifier in
+each clone with `git config --local memoria.storeId ID`. Treat the evidence
+itself as private. It includes decoded metadata.
+
+An optional `receipt` from `remember` (`capture.admission_receipt`) must
+match the exact introduction, tree, classification and payload. An unsigned
+receipt establishes consistency only. Packed bytes cannot prove that the
+writer actually supplied the form. An integration with a different parent
+or tree may require a new receipt.
+
+To check SSH signatures set `memoria.writerAllowedSigners` in local Git
+configuration to an owner-maintained allowed-signers file outside the working
+tree. The result distinguishes the first-parent introduction, current
+membership and verified signing principal. A shared signer does not identify
+an agent or establish the truth of the note. Unsigned notes stay readable.
+Shallow clones may lack introduction history.
