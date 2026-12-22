@@ -124,6 +124,11 @@
       "id": "cp-mem-199-200-authored-11",
       "summary": "test(security): add #199 and #200 monotonic scope and host-mediated authority suite",
       "input_digest": "sha256:11f0d0ceb79d677889eaa7cc3591cddf7fe04f9addcb2b4a4e123885076bd2cc"
+    },
+    {
+      "id": "cp-mem-199-200-authored-12",
+      "summary": "docs(specs): document #199/#200 scope composition and host-mediated authority in SECURITY.md",
+      "input_digest": "sha256:d0364dd256c5fe026d6a6d1c80a9e4b148e1a61486515e5eee62cbdd2c30f4fd"
     }
   ],
   "intents": {
