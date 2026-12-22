@@ -1487,6 +1487,7 @@ pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
                 "log",
                 "--first-parent",
                 "--diff-merges=first-parent",
+                "--no-patch",
                 "--no-renames",
                 "--diff-filter=A",
                 "-1",
@@ -1497,10 +1498,13 @@ pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
             ],
             &[],
         )?;
-        String::from_utf8(raw)
-            .ok()
-            .map(|s| s.trim().to_owned())
-            .filter(|s| !s.is_empty())
+        let value = std::str::from_utf8(raw.trim_ascii()).map_err(|_| "invalid introduction")?;
+        if !value.is_empty()
+            && (value.len() != commit.len() || !value.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err("invalid introduction".into());
+        }
+        (!value.is_empty()).then(|| value.to_owned())
     } else {
         None
     };
