@@ -85,6 +85,11 @@
       "id": "sync-138",
       "summary": "merge: reconcile origin/main (fb7dbb1a7ec5) managed spec projections and governance journal",
       "input_digest": "sha256:40b806db519be7424a954a0e306292bd3f7c889f53f254f8f42eede83f8fa1a3"
+    },
+    {
+      "id": "review-after-138",
+      "summary": "Bind 0.1.1 release checks to accepted ranking and parity changes",
+      "input_digest": "sha256:ea2640ef42295b37dd7f645f37f66a0c732686412e4d484f9a3d0e4ed9330d1b"
     }
   ],
   "intents": {
@@ -170,33 +175,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed ARCHITECTURE for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
-          "reviewed_code_fingerprint": "2a8d318e7f389d20a29c634bc70f6e4b291e4e947a14e35468cf560902620c48",
-          "reviewed_diff_fingerprint": "ef4bab2adb3aec462505d82d604851a5f5c4f91644324e78d369d4f788390b61",
-          "spec_material_hash": "9a3347aca7a9ed78a2dfb6665134b4584781634cbb4f4cc3a4d8d5f0d308799a"
+          "reason": "Reviewed ARCHITECTURE after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
+          "spec_material_hash": "e8adca2eb01324c4cd96264826f618f68504e7c19790b4df8f366657d65edd78"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
-          "reviewed_code_fingerprint": "2a8d318e7f389d20a29c634bc70f6e4b291e4e947a14e35468cf560902620c48",
-          "reviewed_diff_fingerprint": "ef4bab2adb3aec462505d82d604851a5f5c4f91644324e78d369d4f788390b61",
-          "spec_material_hash": "6682f33e868c21c49db792ed1b4043005721f385661ed949f5017a0b1bd3ffe3"
+          "reason": "Reviewed INTERFACES after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
+          "spec_material_hash": "b3f9e7a37410047bc719d330019efa4f82883253ca098d54e63a93bcc550d261"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
-          "reviewed_code_fingerprint": "2a8d318e7f389d20a29c634bc70f6e4b291e4e947a14e35468cf560902620c48",
-          "reviewed_diff_fingerprint": "ef4bab2adb3aec462505d82d604851a5f5c4f91644324e78d369d4f788390b61",
+          "reason": "Reviewed OPERATIONS after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
           "spec_material_hash": "819f4db8ed0610d654c8034064912440c65c7cff3f00a69b2e5b1a67974fb0ae"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
-          "reviewed_code_fingerprint": "2a8d318e7f389d20a29c634bc70f6e4b291e4e947a14e35468cf560902620c48",
-          "reviewed_diff_fingerprint": "ef4bab2adb3aec462505d82d604851a5f5c4f91644324e78d369d4f788390b61",
+          "reason": "Reviewed SECURITY after the #190 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Publication gates and the accepted proof profile are unchanged.",
+          "reviewed_code_fingerprint": "047d5a720e9452a6f30896c01cc3f7f4966778e2837fabf3c2535bf8d4e3b4bb",
+          "reviewed_diff_fingerprint": "b3416bb8d3390c45edac42b8de9308743d3ee53754f46110fee2aa53ccb3385b",
           "spec_material_hash": "b30246c934954e52fedbd44472f8b833c883acfed15ba74732a9ce2d1a301a34"
         }
       ],
@@ -208,13 +213,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797974130Z"
+      "updated_at": "1797974769Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c686200a688f0c7296ecfbfa6bd341f2a5080ca6aa4c379a12605599beec909f",
+      "artifact_hash": "sha256:235658b4f14321e54c0a9055664907cbb70250f68a65bec6ed3bb220c6b23ebc",
       "checks": [
         {
           "name": "10 release tests, actionlint and two-package locked dry run",
@@ -234,6 +239,10 @@
         },
         {
           "name": "classification-example",
+          "status": "passed"
+        },
+        {
+          "name": "release-cli",
           "status": "passed"
         },
         {
@@ -276,10 +285,17 @@
             "intent_id": "intent:change_01MAFRN100CNFZ867YE67CJADZ",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAFRN12WDMN8X2NGDRSNM5MM",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAFRN100CNFZ867YE67CJADZ",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAFRN12WDMN8X2NGDRSNM5MM": {
@@ -342,6 +358,23 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "src/ops.rs",
+                  "After reconciling accepted #190: ten release tests, actionlint and locked workspace publish dry run passed. Packaged discover lists rank and prism-relevance."
+                ],
+                "proof_refs": [
+                  "release-cli",
+                  "release-tests"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -351,6 +384,7 @@
       "destination": "pull request",
       "evidence": [
         "After merging #189, ten Python tests passed and both packaged crates compiled at 0.1.1, uploads disabled. Four Nix outputs evaluated, cache hits and publication pending.",
+        "After reconciling accepted #190: ten release tests, actionlint and locked workspace publish dry run passed. Packaged discover lists rank and prism-relevance.",
         "CLI discover and schema agree on all 14 fields. verify-classification accepts the complete example. Version-specific migration text keeps checksum advice.",
         "Cache readback missed all four outputs. No tag, trusted cache or crate upload attempted."
       ],
