@@ -1,138 +1,199 @@
-name: Release standalone Memoria binaries and crates.io package
+name: Memoria distribution
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    tags: ['v*']
+    paths: &inputs
+      - Cargo.toml
+      - Cargo.lock
+      - src/**
+      - crates/memoria-core/Cargo.toml
+      - crates/memoria-core/src/**
+      - flake.nix
+      - flake.lock
+      - packaging/**
+      - .github/workflows/release.yml
+  pull_request:
+    branches: [main]
+    paths: *inputs
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v0.1.0)"
+        description: Existing stable tag on main to resume
         required: true
         type: string
 
 permissions:
   contents: read
 
+concurrency: distribution-${{ inputs.tag || github.ref_name }}
+
 jobs:
-  build:
-    name: Build ${{ matrix.target }}
-    if: github.repository == 'DecapodLabs/memoria'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
-          - os: macos-latest
-            target: aarch64-apple-darwin
-          - os: macos-latest
-            target: x86_64-apple-darwin
+  plan:
+    if: github.repository == 'DecapodLabs/memoria' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: |
+          sha=$GITHUB_SHA
+          if [[ -n "$TAG" ]]; then
+            sha=$(python3 packaging/release.py gate "$TAG")
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - run: python3 -m unittest discover -s packaging
+
+  nix:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: &platforms
+        include:
+          - {os: ubuntu-24.04, system: x86_64-linux, target: x86_64-unknown-linux-gnu}
+          - {os: ubuntu-24.04-arm, system: aarch64-linux, target: aarch64-unknown-linux-gnu}
+          - {os: macos-15, system: aarch64-darwin, target: aarch64-apple-darwin}
+          - {os: macos-15-intel, system: x86_64-darwin, target: x86_64-apple-darwin}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      - name: Build and smoke test
+        run: |
+          test "$(nix eval --impure --raw --expr builtins.currentSystem)" = "${{ matrix.system }}"
+          nix build --accept-flake-config --no-update-lock-file
+          version=$(nix eval --raw .#packages.${{ matrix.system }}.default.version)
+          ./result/bin/memoria --version | jq -e --arg v "$version" '.name=="memoria" and .version==$v'
+      - name: Publish verified closure
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || needs.plan.outputs.tag != '')
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          : "${CACHIX_AUTH_TOKEN:?Missing memoria cache write token}"
+          nix run --no-update-lock-file .#cachix -- push memoria ./result
+
+  substitute:
+    needs: [plan, nix]
+    if: github.event_name != 'pull_request'
+    strategy:
+      matrix: *platforms
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      - name: Require actual substitution on a fresh runner
+        run: |
+          out=$(nix eval --raw .#packages.${{ matrix.system }}.default.outPath)
+          test ! -e "$out"
+          nix path-info --store https://memoria.cachix.org "$out"
+          nix build --accept-flake-config --no-update-lock-file --max-jobs 0
+          test "$(readlink result)" = "$out"
+          ./result/bin/memoria --version
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    strategy:
+      matrix: *platforms
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - name: Build release binary
-        run: cargo build --release --locked --target ${{ matrix.target }}
-      - name: Package archive and SHA-256 checksum
-        shell: bash
+      - name: Build and verify native archive
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
         run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.tag }}"
-          fi
-          ARCHIVE="memoria-${TAG}-${{ matrix.target }}.tar.gz"
-          mkdir -p dist/stage
-          cp "target/${{ matrix.target }}/release/memoria" dist/stage/memoria
-          chmod +x dist/stage/memoria
-          tar -C dist/stage -czf "dist/${ARCHIVE}" memoria
-          rm -rf dist/stage
-          if command -v sha256sum >/dev/null 2>&1; then
-            (cd dist && sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256")
-          else
-            (cd dist && shasum -a 256 "${ARCHIVE}" > "${ARCHIVE}.sha256")
-          fi
+          rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
+          cargo build --release --locked --bin memoria
+          target/release/memoria --version | jq -e --arg v "${TAG#v}" '.name=="memoria" and .version==$v'
+          mkdir dist
+          python3 - "dist/memoria-$TAG-${{ matrix.target }}.tar.gz" <<'PY'
+          import gzip, sys, tarfile
+          with gzip.GzipFile(sys.argv[1], "wb", mtime=0) as stream:
+              with tarfile.open(mode="w", fileobj=stream) as archive:
+                  with open("target/release/memoria", "rb") as binary:
+                      entry = tarfile.TarInfo("memoria")
+                      entry.size = binary.seek(0, 2)
+                      binary.seek(0)
+                      entry.mode = 0o755
+                      archive.addfile(entry, binary)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: memoria-${{ matrix.target }}
-          path: dist/*
+          path: dist/*.tar.gz
+          overwrite: true
 
-  publish-github-release:
-    name: Publish GitHub Release
-    if: github.repository == 'DecapodLabs/memoria'
-    needs: build
-    runs-on: ubuntu-latest
+  release:
+    needs: [plan, build]
     permissions:
       contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-      - name: Publish release assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.tag }}"
-          fi
-          sha256sum artifacts/*.tar.gz | sed 's|artifacts/||' > artifacts/SHA256SUMS.txt
-          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" artifacts/*.tar.gz artifacts/*.sha256 artifacts/SHA256SUMS.txt --repo "${GITHUB_REPOSITORY}" --clobber
-          else
-            gh release create "${TAG}" artifacts/*.tar.gz artifacts/*.sha256 artifacts/SHA256SUMS.txt \
-              --repo "${GITHUB_REPOSITORY}" \
-              --title "Memoria ${TAG}" \
-              --notes "Standalone Memoria ${TAG} binaries built from governed source revision \`${GITHUB_SHA}\`. Verify checksums with \`SHA256SUMS.txt\` before executing."
-          fi
-
-  publish-crates-io:
-    name: Publish memoria-ai to crates.io
-    if: github.repository == 'DecapodLabs/memoria'
-    needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: memoria-*
+          path: artifacts
+          merge-multiple: true
+      - name: Verify release and synchronize packaged formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          python3 packaging/release.py github
+          file=packaging/homebrew/memoria.rb
+          git diff --quiet -- "$file" && exit 0
+          test "$(gh release view --json tagName -q .tagName)" = "$TAG" || exit 0
+          api="repos/$GITHUB_REPOSITORY/contents/$file"
+          current=$(gh api "$api?ref=main" -q .sha)
+          test "$current" != "$(git hash-object "$file")" || exit 0
+          test "$current" = "$(git rev-parse "HEAD:$file")"
+          gh api -X PUT "$api" -f branch=main -f sha="$current" \
+            -f message="Sync Homebrew formula for $TAG" -f content="$(base64 -w0 "$file")" --silent
+
+  crates:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      - name: Verify package contents, hygiene, and dry-run
-        shell: bash
-        run: |
-          set -euo pipefail
-          PKG_LIST="$(cargo package --list --locked)"
-          echo "${PKG_LIST}"
-          if printf '%s\n' "${PKG_LIST}" | grep -Eq '(^|/)(\.decapod|note-data|\.git|memoria\.json|config\.toml|\.env)'; then
-            echo "error: forbidden private/local state detected in crate package list" >&2
-            exit 1
-          fi
-          cargo publish --dry-run --locked
-      - name: Publish memoria-ai to crates.io
+      - name: Publish core and wait for its index entry
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: python3 packaging/release.py memoria-core
+      - name: Publish CLI and wait for its index entry
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: python3 packaging/release.py memoria-ai
+      - name: Install the indexed release in an empty prefix
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
         run: |
-          set -euo pipefail
-          if [ -z "${CARGO_REGISTRY_TOKEN}" ]; then
-            echo "CARGO_REGISTRY_TOKEN is empty" >&2
-            exit 1
-          fi
-          OUT=$(cargo publish --locked 2>&1) || {
-            echo "$OUT"
-            if echo "$OUT" | grep -qi "already exists on crates.io"; then
-              echo "Version already published on crates.io; continuing idempotently."
-              exit 0
-            fi
-            exit 1
-          }
-          echo "$OUT"
+          cargo install --locked --root "$RUNNER_TEMP/check" memoria-ai --version "=${TAG#v}"
+          "$RUNNER_TEMP/check/bin/memoria" --version | jq -e --arg v "${TAG#v}" '.version==$v'

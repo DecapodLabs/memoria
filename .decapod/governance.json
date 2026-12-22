@@ -1,11 +1,21 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "101372005b6a98e64cc29975e0d191f0672d37e4",
+    "accepted_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
         "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
+        "status": "open"
+      },
+      "claim:parity191": {
+        "falsifier": "The initial or captured revision differs, or any existing ranked hit or parity check fails.",
+        "statement": "CLI and embedded capture produce identical Git revisions across wall-clock seconds for the same history.",
+        "status": "open"
+      },
+      "claim:pilot138": {
+        "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
+        "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
         "status": "open"
       },
       "claim:proof-repair": {
@@ -40,51 +50,30 @@
     }
   },
   "change": {
-    "id": "change_01MAFRPK685WFJ06T0WNS2KD5G",
-    "base_commit": "101372005b6a98e64cc29975e0d191f0672d37e4",
+    "id": "change_01MAFTY189KPQS131MT98NPH8A",
+    "base_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
     "target_base": "origin/main"
   },
   "claims": {
-    "parity191": {
-      "statement": "CLI and embedded capture produce identical Git revisions across wall-clock seconds for the same history.",
-      "falsifier": "The initial or captured revision differs, or any existing ranked hit or parity check fails.",
-      "status": "open"
-    },
-    "pilot138": {
-      "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
-      "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
-      "status": "open"
+    "package-order": {
+      "statement": "The release workflow checks stable tags and exact sibling pinning, requires the core index entry before CLI upload and verifies archive checksums.",
+      "falsifier": "A note-only tag, stale sibling pin or checksum mismatch passes release verification.",
+      "status": "supported",
+      "proof_refs": [
+        ".github/workflows/release.yml",
+        "packaging/test_release.py"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "pilot138-start",
-      "summary": "Bind the cold correction pilot to mandatory classification and the released proof container before reconciling #187.",
-      "input_digest": "sha256:f3b62bd1e2cb54229aef787cfda0940dba73089ba75fead593d854917e31df9e"
-    },
-    {
-      "id": "pilot138-paired",
-      "summary": "Check historical evidence, reader isolation and paired correction retrieval for #138.",
-      "input_digest": "sha256:63f02b746790f7b42339321e5c3743b063bd26ee8bbedc92988ff95db686f169"
-    },
-    {
-      "id": "pilot138-187",
-      "summary": "merge: reconcile origin/main (a0b8ad55d7a6) managed spec projections and governance journal",
-      "input_digest": "sha256:5be71b57d7f0925df49fcae39e518df392d2d235b79b064fa35f687b2711e587"
-    },
-    {
-      "id": "pilot138-discovery",
-      "summary": "Publish measured comparison limits and include explicit PRISM in CLI discovery (#138).",
-      "input_digest": "sha256:5735ec17659cc3f0b5eaca5634da4b3c18804394700ef4cb45a9582826d43f20"
-    },
-    {
-      "id": "parity191",
-      "summary": "Pin fixture-only Git dates and verify CLI and embedded revisions across a real second (#191).",
-      "input_digest": "sha256:8fe6e681ee7cef3b470d1d5700de83377fbcace83d509bb00d36c6eca77ff048"
+      "id": "release011-integrated",
+      "summary": "Reconcile #175 release workflow on #190 with 0.1.1 migration notes and exact sibling pin under continuous custody",
+      "input_digest": "sha256:e48087cd85f577d1cb8b3904ffb6b7f9bda2159842a1c05a032cc556f6cf2a42"
     }
   ],
   "intents": {
-    "intent:change_01MAFRPK685WFJ06T0WNS2KD5G": {
+    "intent:change_01MAFTY189KPQS131MT98NPH8A": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -94,14 +83,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+      "id": "intent:change_01MAFTY189KPQS131MT98NPH8A",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
-      "refined_intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
+      "raw_intent": "Run integrated distribution validation for #185 with a continuous authenticated session\n\nCarry the reviewed 0.1.1 release content from c8846e4. Both earlier handoff attempts failed due to session release and are preserved. Maintain uninterrupted task custody through proof in a fresh clone.",
+      "refined_intent": "Run integrated distribution validation for #185 with a continuous authenticated session\n\nCarry the reviewed 0.1.1 release content from c8846e4. Both earlier handoff attempts failed due to session release and are preserved. Maintain uninterrupted task custody through proof in a fresh clone.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -114,69 +103,113 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
+      "intent": "Re-admit the #175 release material at c8846e4 on accepted #190 via the #185 verification task. Retain both previous custody failures in history and reconcile 1113f5d with accepted Memoria proof constraints. Preserve protected data. Stage 0.1.1 after #138 with binary assets and exact two-crate delivery. Hold publication for coordination.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:a52846fd577f5c0065e4519c5c21754b2ee0b403856c71d9a78c0ee22ebff40b",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:99228391d186711c5a961335e1fda9b04169f4378eab8fd96abd17ad4ae55d61",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:9d43f68bebfe205f4b1b65400d3720fb6c9f524a2d382435b509bf81b20b0514",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:4d0a9c4f3d288d5d700179256a10e5391d8280c8f11988f790cf67d150fbcf4a"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "prepare-185",
+            "touched_paths": [
+              ".decapod/config.toml",
+              ".github/workflows/release.yml",
+              "cargo.lock",
+              "cargo.toml",
+              "crates/memoria-core/cargo.toml",
+              "docs/installation.md",
+              "flake.lock",
+              "flake.nix",
+              "packaging/readme.md",
+              "packaging/release.py",
+              "packaging/test_release.py"
+            ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:e729f1f49fcf866000407c69274e3e20c618deaa2a8254ad4c32f1f0598b4135",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:3d97d408d5332ebc3b138b61f998f0510b9220df6feddad4175c3a1602dfbcd9",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:7082573ff9e072bbb946f38975a33ecf3c0b6d9f2cb32286dc149d71f3fa93ed"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "review-185-stage2",
+            "touched_paths": [
+              ".decapod/config.toml",
+              ".github/workflows/release.yml",
+              "cargo.lock",
+              "cargo.toml",
+              "crates/memoria-core/cargo.toml",
+              "docs/installation.md",
+              "flake.lock",
+              "flake.nix",
+              "packaging/readme.md",
+              "packaging/release.py",
+              "packaging/test_release.py"
+            ]
+          }
+        ],
+        "task_id": "secu_01maftx9g5rpfa65"
+      },
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Describe the historical cutoff and separation of guesses from supporting evidence.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "079f622036c01c1ba98dfa9e206ffc6991dc442d187d538aca6aafd19e3189dd"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "PrismInput admits a bounded JSON request through a dedicated CLI operation.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "1a294e8aa72df6a2d675e3bd3e0e150cef1f8f86d343a40e72a16948069d2fba"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The offline synthetic pilot requires no persistent service or deployment configuration. Reproduction is documented with the fixture.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "4100a232a7c5290b766ac7790069dc486cb84fb10db240fa10376c585d98d431"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The new transform reads supplied authorized inputs only and retains the existing host grant and permission model.",
-          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
-          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
-          "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
+      "title": "Prepare verified Memoria 0.1.1 delivery",
       "todo_ids": [
-        "code_01mafrnvwcj5e43v"
+        "secu_01maftx9g5rpfa65"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797974182Z"
+      "updated_at": "1797975415Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:236f9728b957ac40f6c4a879b72a3841f64ff54d1fd5a35068dd54e998d83888",
+      "artifact_hash": "sha256:87ceaeb748dcd4a6d7355c9b2086d32a2a27c6e5b040934ca0a347e24eacaaec",
       "checks": [
         {
-          "name": "existing coverage",
-          "status": "partial"
+          "name": "actionlint",
+          "status": "passed"
         },
         {
-          "name": "parity fixture coverage",
-          "status": "partial"
+          "name": "release-tests",
+          "status": "passed"
         }
       ],
       "current_phase": "intent",
@@ -184,73 +217,50 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "intent_id": "intent:change_01MAFTY189KPQS131MT98NPH8A",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "intent_id": "intent:change_01MAFTY189KPQS131MT98NPH8A",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFRPK9CXJ20K85SWH9HNVW9",
+            "detail": "trajectory:branch_01MAFTY1BR9ZXA7ZCNJDMAK9XK",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "intent_id": "intent:change_01MAFTY189KPQS131MT98NPH8A",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAFRPK9CXJ20K85SWH9HNVW9",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFRPK9CXJ20K85SWH9HNVW9": {
+          "branch_01MAFTY1BR9ZXA7ZCNJDMAK9XK": {
             "evidence_only": true,
-            "id": "branch_01MAFRPK9CXJ20K85SWH9HNVW9",
-            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "id": "branch_01MAFTY1BR9ZXA7ZCNJDMAK9XK",
+            "intent_id": "intent:change_01MAFTY189KPQS131MT98NPH8A",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  "tests/common/mod.rs",
-                  "src/main.rs",
-                  "The existing branch predates mandatory 14-field classification. Carry forward only the retrieval study, code and frozen inputs. Supply explicit unknowns for synthetic capture and verify both CLI paths."
+                  "packaging/release.py",
+                  ".github/workflows/release.yml",
+                  "docs/installation.md",
+                  "Retained f6afc4c and c8846e4 after earlier custody changes during proof handoff. Same public sources and proof commands. Release publication held until full Linux proof and approved release coordination."
                 ],
                 "proof_refs": [
-                  "existing coverage"
+                  "release-tests",
+                  "actionlint"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "tests/embedded_cli_parity.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "Hosted run 51171177711 differed only at two Git revision IDs. Fixture creates independent commits and commit-tree inherits wall time. Pin dates in a child test process and separate real capture times."
-                ],
-                "proof_refs": [
-                  "parity fixture coverage"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -260,17 +270,14 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Hosted run 51171177711 differed only at two Git revision IDs. Fixture creates independent commits and commit-tree inherits wall time. Pin dates in a child test process and separate real capture times.",
-        "The existing branch predates mandatory 14-field classification. Carry forward only the retrieval study, code and frozen inputs. Supply explicit unknowns for synthetic capture and verify both CLI paths."
+        "Retained f6afc4c and c8846e4 after earlier custody changes during proof handoff. Same public sources and proof commands. Release publication held until full Linux proof and approved release coordination."
       ],
       "inspected_files": [
-        ".decapod/config.toml",
-        "crates/memoria-core/src/store.rs",
-        "src/main.rs",
-        "tests/common/mod.rs",
-        "tests/embedded_cli_parity.rs"
+        ".github/workflows/release.yml",
+        "docs/installation.md",
+        "packaging/release.py"
       ],
-      "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+      "intent_id": "intent:change_01MAFTY189KPQS131MT98NPH8A",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -278,10 +285,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFRPK9CXJ20K85SWH9HNVW9",
+      "run_id": "branch_01MAFTY1BR9ZXA7ZCNJDMAK9XK",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mafrnvwcj5e43v",
+      "task_id": "secu_01maftx9g5rpfa65",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
