@@ -93,6 +93,12 @@ pub struct RankRequest {
     /// Optional multidimensional classification filter (`Predicate` JSON).
     #[serde(default)]
     pub filter: Option<Value>,
+    /// Optional fail-closed maximum sensitivity filter (0..=3; unknown treated conservatively).
+    #[serde(default)]
+    pub max_sensitivity: Option<u8>,
+    /// Optional explicit authority-plane filter (defaults to `AdvisoryMemory` only).
+    #[serde(default)]
+    pub allowed_plane: Option<crate::DatagramPlane>,
 }
 
 fn default_limit() -> usize {
@@ -1497,6 +1503,8 @@ pub fn recover_related_research(req: &ResearchRecoveryRequest) -> Result<Value> 
             fuzzy_candidate_budget: req.fuzzy_candidate_budget,
             denied_sources: store.denied_sources.clone(),
             filter: None,
+            max_sensitivity: None,
+            allowed_plane: None,
         };
         let res = rank_search(&rank_req)?;
         let rev = res["revision"].as_str().unwrap_or(&store.revision).to_string();

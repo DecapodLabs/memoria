@@ -1131,6 +1131,7 @@ fn cited_122_partial_intake_redirects_changed_content_dedupe_and_110_withdrawal(
                         .expect("valid classification"),
                 ),
                 metadata: Map::new(),
+                plane: memoria::DatagramPlane::AdvisoryMemory,
                 context: bm_ctx.clone(),
                 replaces: true,
             }],

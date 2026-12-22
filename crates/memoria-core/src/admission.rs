@@ -122,6 +122,7 @@ pub(crate) fn verify_tree_with_admission(
     let mut changed_paths = 0usize;
     let mut v2_paths = 0usize;
     let mut glacier_changed: Vec<(String, String)> = Vec::new();
+    let mut aux_changed: Vec<(String, String)> = Vec::new();
     for pair in parts.chunks_exact(2) {
         let meta = std::str::from_utf8(pair[0]).map_err(|_| "invalid diff metadata")?;
         let path = std::str::from_utf8(pair[1]).map_err(|_| "invalid diff path")?;
@@ -129,13 +130,13 @@ pub(crate) fn verify_tree_with_admission(
             return Err("unsafe or non-data path in diff".into());
         }
         let rest = &path["note-data/".len()..];
+        let is_aux = crate::store::parse_aux_path(rest).is_some();
         let is_v2 = rest == "graph"
             || rest
                 .parse::<u32>()
-                .is_ok_and(|id| id > 0 && id.to_string() == rest)
-            || crate::store::parse_aux_path(rest).is_some();
-        let is_glacier = crate::scale_store::is_glacier_note_data_path(rest);
-        if !is_v2 && !is_glacier {
+                .is_ok_and(|id| id > 0 && id.to_string() == rest);
+        let is_glacier = !is_aux && crate::scale_store::is_glacier_note_data_path(rest);
+        if !is_v2 && !is_glacier && !is_aux {
             return Err("unrecognized path under note-data/".into());
         }
         let fields: Vec<&str> = meta.trim_start_matches(':').split_whitespace().collect();
@@ -152,7 +153,9 @@ pub(crate) fn verify_tree_with_admission(
                 "only regular file additions/modifications under note-data/ are allowed".into(),
             );
         }
-        if is_v2 {
+        if is_aux {
+            aux_changed.push((path.to_owned(), fields[3].to_owned()));
+        } else if is_v2 {
             v2_paths += 1;
         } else {
             glacier_changed.push((path.to_owned(), fields[3].to_owned()));
@@ -160,10 +163,14 @@ pub(crate) fn verify_tree_with_admission(
         changed_paths += 1;
     }
 
-    if !glacier_changed.is_empty() {
+    let is_glacier_target = !glacier_changed.is_empty()
+        || (v2_paths == 0 && !aux_changed.is_empty() && crate::glacier_cli::is_glacier_commit(base));
+
+    if is_glacier_target {
         if v2_paths != 0 {
             return Err("mixed storage formats".into());
         }
+        glacier_changed.extend(aux_changed);
         for (path, _) in &glacier_changed {
             if path.ends_with(".mba") || path.ends_with(".led") {
                 let stem = &path[..path.len() - 4];
@@ -188,12 +195,71 @@ pub(crate) fn verify_tree_with_admission(
             .map(|((p, _), b)| (p, b))
             .collect();
         let gv = crate::scale_store::verify_glacier_blobs(&pairs)?;
+
+        if let Some(rcpt) = receipt {
+            let mut changed_records: BTreeMap<u32, (Metadata, String)> = BTreeMap::new();
+            // Load base active segment to identify which records were added or modified in active.
+            let base_active: BTreeMap<u32, crate::scale_store::ScaleRecord> = git(
+                &["cat-file", "blob", &format!("{base}:note-data/active/segment.bin")],
+                &[],
+            )
+            .ok()
+            .and_then(|b| crate::scale_store::decode_records(&b).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| (r.id, r))
+            .collect();
+            for (path, bytes) in &pairs {
+                if path == "note-data/active/segment.bin" {
+                    for r in crate::scale_store::decode_records(bytes)? {
+                        if base_active.get(&r.id) != Some(&r) {
+                            let m = r.metadata()?;
+                            changed_records
+                                .insert(r.id, (m, payload_sha256_hex(r.payload.as_bytes())));
+                        }
+                    }
+                } else if path.ends_with(".mba") {
+                    let block_count =
+                        u32::from_le_bytes(bytes[16..20].try_into().unwrap()) as usize;
+                    for bidx in 0..block_count {
+                        let row = &bytes[20 + bidx * crate::scale_store::BLOCK_DIR_ROW
+                            ..20 + (bidx + 1) * crate::scale_store::BLOCK_DIR_ROW];
+                        let off = u32::from_le_bytes(row[8..12].try_into().unwrap()) as usize;
+                        let clen = u32::from_le_bytes(row[12..16].try_into().unwrap()) as usize;
+                        let raw = crate::codec::gzip_decompress(&bytes[off..off + clen])?;
+                        for r in crate::scale_store::decode_records(&raw)? {
+                            if base_active.get(&r.id) != Some(&r) {
+                                let m = r.metadata()?;
+                                changed_records
+                                    .insert(r.id, (m, payload_sha256_hex(r.payload.as_bytes())));
+                            }
+                        }
+                    }
+                }
+            }
+            // Also verify any receipt-bound record whose id was not in the delta (e.g. identical replace).
+            for br in &rcpt.records {
+                if !changed_records.contains_key(&br.id) {
+                    if let Some((rec, _, _)) =
+                        crate::glacier_cli::glacier_get_record(commit, br.id)?
+                    {
+                        let m = rec.metadata()?;
+                        changed_records
+                            .insert(rec.id, (m, payload_sha256_hex(rec.payload.as_bytes())));
+                    }
+                }
+            }
+            let tree_oid = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
+            rcpt.verify_against(base, &tree_oid, &changed_records)?;
+        }
+
         return Ok(json!({
             "fast_path_eligible": true,
-            "storage_format": "memoria.scale.v1",
+            "storage_format": crate::scale_store::SCALE_FORMAT_V2,
             "base": base,
             "commit": commit,
             "changed_paths": changed_paths,
+            "classification_admitted": receipt.is_some(),
             "glacier": gv
         }));
     }

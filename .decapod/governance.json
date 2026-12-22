@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
+    "accepted_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -16,6 +16,11 @@
       "claim:pilot138": {
         "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
         "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
+        "status": "open"
+      },
+      "claim:pinned-evidence": {
+        "falsifier": "A swapped graph, unsigned label or wrong repository verifies, or a pending record answers accepted recall.",
+        "statement": "Independent readers can bind a disclosed assertion to its pinned Git snapshot without promoting an asserted source to a verified writer.",
         "status": "open"
       },
       "claim:proof-repair": {
@@ -50,48 +55,50 @@
     }
   },
   "change": {
-    "id": "change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
-    "base_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
+    "id": "pr-179-glacier-v2",
+    "base_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
     "target_base": "origin/main"
   },
   "claims": {
-    "pinned-evidence": {
-      "statement": "Independent readers can bind a disclosed assertion to its pinned Git snapshot without promoting an asserted source to a verified writer.",
-      "falsifier": "A swapped graph, unsigned label or wrong repository verifies, or a pending record answers accepted recall.",
-      "status": "open"
+    "claim-179-glacier-v2": {
+      "statement": "memoria.scale.v2 preserves all 14 Metadata dimensions, DatagramPlane, provenance, attention, attachments, bitemporal state, and SHA-256 overflow blobs across capture, migration, archive seal, 3-way reconciliation, and native MemoriaEngine/unified_recall/librarian/derived_views/prism reads with zero Decapod deps in memoria-core and bit-for-bit wire-byte parity",
+      "falsifier": "Any field drop, plane/sensitivity leak, wire-byte drift, or failed cargo test --workspace --locked / decapod validate",
+      "status": "supported",
+      "proof_refs": [
+        "tests/glacier_cli_qualification.rs",
+        "tests/glacier_v2_parity_179.rs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "pinned-readback",
-      "summary": "feat(evidence): verify Git inclusion and classification on independent readers (#167)",
-      "input_digest": "sha256:e0da014f6e06096204d7115a0aaea1ddc5a8517df4bbe532cba1f0f9f2f0e8aa"
-    },
-    {
-      "id": "only-intro-oid",
-      "summary": "fix(evidence): keep introduction lookup free of patch output",
-      "input_digest": "sha256:12b73b3f0f7ec6e9c863dd7635f05b239cc82f0fef266eae51387985d26f8c07"
+      "id": "chk-179-glacier-v2",
+      "summary": "Implement memoria.scale.v2 schema parity, DatagramPlane wall, native Glacier subsystem wiring, and 2026-12-22 wire-byte regression suite (#179)",
+      "input_digest": "sha256:b3a7bb09cbf86cc30c3ae0a81f8717a1d2e1e2cdd20f5c9bdb714e00bf10b58e",
+      "proof_refs": [
+        "tests/glacier_v2_parity_179.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q": {
+    "intent:run-179-glacier-v2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero Decapod dependencies in crates/memoria-core; preserve backward-compatible memoria.scale.v1 reads; do not reopen #186 or #127"
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core,src,tests,.decapod/managed/specs"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+      "id": "intent:run-179-glacier-v2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
-      "refined_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
+      "raw_intent": "Execute DecapodLabs/memoria#179 Glacier v2 schema parity and 2026-12-22 wire-byte regression suite",
+      "refined_intent": "Implement memoria.scale.v2 wire format, DatagramPlane authority wall, lossless v2->Glacier migration and aux blob custody, native Glacier wiring across MemoriaEngine and subsystems, and raw wire-byte cross-format regression suite",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -104,7 +111,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
+      "intent": "Complete memoria.scale.v2 schema parity, DatagramPlane wall, native Glacier subsystem wiring, and 2026-12-22 wire-byte regression suite (#179)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -114,185 +121,162 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Snapshot decoding and record_digest bind the datagram, its dictionaries and graph context. Provenance supplies Git object IDs. The reader resolves a separate trusted revision, recomputes the binding and checks first-parent history for introduction.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "96eea963938c2b8c6e7e444796be8679be7008ed395e33517b6640725d00f1be"
+          "reason": "Documented memoria.scale.v2 wire format, DatagramPlane wall, aux overflow preservation, and native Glacier subsystem wiring",
+          "reviewed_code_fingerprint": "4ccb86b5d565874099c6233f155e902c0a8a1620f54fd15cf2d36747375d7034",
+          "reviewed_diff_fingerprint": "83ae0c4700091c866a489812e13b4f6df0eb42b552d10e661c8547b17af123e2",
+          "spec_material_hash": "3d2ed3b9d1fadb1d9abdc770db88caba3a8f68920365f78532507064699cd0d0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "provenance returns an evidence object for verify-provenance. The reader may supply a trusted_revision and the original admission receipt. An offline answer reports unknown currency. An untrusted revision does not qualify as verified main.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "911a9b321d686140e73a3359fd68b99789a36c5b16e7e23ec4c0df30d455b374"
+          "reason": "Documented memoria.scale.v2 CLI/engine interfaces and fail-closed sensitivity/plane separation",
+          "reviewed_code_fingerprint": "4ccb86b5d565874099c6233f155e902c0a8a1620f54fd15cf2d36747375d7034",
+          "reviewed_diff_fingerprint": "83ae0c4700091c866a489812e13b4f6df0eb42b552d10e661c8547b17af123e2",
+          "spec_material_hash": "fd979c79a986b9af97f047e96c6e5c26320c5c50fbab46889e68f3a07b043b3f"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Retain the receipt outside the note history if admission rechecking is required. Verify against remote main first. For disconnected replay, use the independently pinned full commit and the same store binding.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
+          "reason": "Operational runbooks unchanged by Glacier v2 storage format upgrade",
+          "reviewed_code_fingerprint": "4ccb86b5d565874099c6233f155e902c0a8a1620f54fd15cf2d36747375d7034",
+          "reviewed_diff_fingerprint": "83ae0c4700091c866a489812e13b4f6df0eb42b552d10e661c8547b17af123e2",
           "spec_material_hash": "355ca9ec51bb4d57f6bd4c49e1701f5ebbc460ec00926b25cf9595597bcb3d6e"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Use only the reader's local writerAllowedSigners file outside the tracked tree to check SSH signatures. A shared signer cannot establish an agent identity. A matching form digest cannot establish how an agent made its choices.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
+          "reason": "Security baseline unchanged; plane/sensitivity fail-closed enforcement documented in ARCHITECTURE.md and INTERFACES.md",
+          "reviewed_code_fingerprint": "4ccb86b5d565874099c6233f155e902c0a8a1620f54fd15cf2d36747375d7034",
+          "reviewed_diff_fingerprint": "83ae0c4700091c866a489812e13b4f6df0eb42b552d10e661c8547b17af123e2",
           "spec_material_hash": "3c8b5d59c0115eb0088333bd40a4e4a68359aac26d21c37b273a3d5b2e1fa87c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)",
+      "title": "Glacier v2 schema parity and 2026-12-22 wire-byte regression suite (#179)",
       "todo_ids": [
-        "code_01mafthdvnxv5zbc"
+        "cicd_01mafw0hq9epdayb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797975901Z"
+      "updated_at": "1797979253Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero Decapod dependencies in crates/memoria-core; preserve backward-compatible memoria.scale.v1 reads; do not reopen #186 or #127"
       ],
-      "artifact_hash": "sha256:4f4f99d77a776e113278cca9f16a90655ec53a9258c1c9800e49d2416741f384",
+      "artifact_hash": "sha256:961b88154e43590ef13096e2660930bc9285554604770ade61c4b302480b0b5e",
       "checks": [
         {
-          "name": "patch_whitespace",
+          "name": "glacier_v2_parity_179",
+          "status": "passed"
+        },
+        {
+          "name": "workspace_tests_locked",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:run-179-glacier-v2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:run-179-glacier-v2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
+            "detail": "trajectory:run-179-glacier-v2",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:run-179-glacier-v2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFTQ6HH9DJBKDS44WAEEY5T": {
+          "run-179-glacier-v2": {
             "evidence_only": true,
-            "id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "id": "run-179-glacier-v2",
+            "intent_id": "intent:run-179-glacier-v2",
             "steps": [
               {
-                "action": "validation",
-                "command": "git diff --check",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/sync.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/engine.rs",
                   "crates/memoria-core/src/admission.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/upgrade.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/schema.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
                   "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188."
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "crates/memoria-core/src/lineage.rs",
+                  "crates/memoria-core/src/lifecycle.rs",
+                  "crates/memoria-core/src/provenance.rs",
+                  "crates/memoria-core/src/unified_recall.rs",
+                  "crates/memoria-core/src/librarian.rs",
+                  "crates/memoria-core/src/derived_views.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "tests/glacier_v2_parity_179.rs"
                 ],
                 "proof_refs": [
-                  "patch_whitespace"
+                  "glacier_v2_parity_179",
+                  "workspace_tests_locked"
                 ],
                 "scope": [
-                  "root"
+                  "crates/memoria-core,src,tests,.decapod/managed/specs"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/upgrade.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/schema.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "git diff --check"
-      ],
-      "destination": "pull request",
-      "evidence": [
-        "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188.",
-        "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
-      ],
+      "declared_commands": [],
+      "evidence": [],
       "inspected_files": [
         "crates/memoria-core/src/admission.rs",
-        "src/sync.rs"
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/scale_store.rs"
       ],
-      "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+      "intent_id": "intent:run-179-glacier-v2",
       "modified_files": [
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/schema.rs",
+        "crates/memoria-core/src/admission.rs",
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/librarian.rs",
+        "crates/memoria-core/src/lifecycle.rs",
+        "crates/memoria-core/src/lineage.rs",
+        "crates/memoria-core/src/prism.rs",
+        "crates/memoria-core/src/provenance.rs",
+        "crates/memoria-core/src/scale_store.rs",
         "crates/memoria-core/src/store.rs",
-        "docs/cli-reference.md",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/upgrade.rs",
-        "tests/sync.rs"
-      ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+        "crates/memoria-core/src/unified_recall.rs",
+        "tests/glacier_v2_parity_179.rs"
       ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core,src,tests,.decapod/managed/specs"
       ],
-      "run_id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
+      "run_id": "run-179-glacier-v2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mafthdvnxv5zbc",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

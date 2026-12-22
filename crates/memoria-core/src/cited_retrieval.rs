@@ -795,6 +795,7 @@ fn update_bookmark_status(
                 crate::schema::explicit_form_from_logical_map(&metadata)
                     .map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: ctx.clone(),
             replaces: true,
         }],
@@ -1348,6 +1349,7 @@ pub fn retain_cited_content(
                 crate::schema::explicit_form_from_logical_map(&metadata)
                     .map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: format!("cited_passage:{}", &content_sha256[..16]),
                 labels: Set::new(),
@@ -1431,6 +1433,7 @@ pub fn retain_cited_content(
                 crate::schema::explicit_form_from_logical_map(&metadata)
                     .map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: format!("cited_summary:{}", &content_sha256[..16]),
                 labels: Set::new(),
@@ -1497,6 +1500,7 @@ pub fn retain_cited_content(
         classification: Some(
             crate::schema::explicit_form_from_logical_map(&bm_meta).map_err(|e| e.to_string())?,
         ),
+        plane: crate::DatagramPlane::AdvisoryMemory,
         context: bm_ctx.clone(),
         replaces: true,
     });

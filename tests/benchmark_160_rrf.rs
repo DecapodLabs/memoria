@@ -317,6 +317,7 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
                     .expect("valid classification"),
             ),
             metadata: Map::new(),
+            plane: memoria::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: "bench:160".to_string(),
                 labels: node_labels.clone(),
@@ -385,6 +386,8 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
                 fuzzy_candidate_budget: None,
                 denied_sources: Vec::new(),
                 filter: None,
+            max_sensitivity: None,
+            allowed_plane: None,
             })
             .unwrap();
         let hits = base_val["hits"]

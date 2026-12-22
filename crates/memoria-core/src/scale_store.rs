@@ -29,13 +29,25 @@ pub const ADJ_SHARDS: usize = 4096;
 /// Preserves Memoria's canonical 256-byte datagram contract (16-byte header + <=240-byte payload).
 pub const MAX_DATAGRAM_PAYLOAD_BYTES: usize = 240;
 
+pub const SCALE_FORMAT_V1: &str = "memoria.scale.v1";
+pub const SCALE_FORMAT_V2: &str = "memoria.scale.v2";
+
 pub(crate) const MBA_MAGIC: &[u8; 8] = b"MMBA0001";
+const RECORD_FLAG_HAS_META: u8 = 0x80;
+const RECORD_FLAG_HAS_V2_EXT: u8 = 0x40;
+const RECORD_LABEL_MASK: u8 = 0x3f;
+const RECORD_V2_EXT_VERSION: u8 = 2;
+const V2_EXT_FLAG_ATTENTION: u8 = 0x01;
+const V2_EXT_FLAG_BITEMPORAL: u8 = 0x02;
+const V2_EXT_FLAG_ATTACHMENTS: u8 = 0x04;
+const V2_EXT_VALID_FLAGS: u8 =
+    V2_EXT_FLAG_ATTENTION | V2_EXT_FLAG_BITEMPORAL | V2_EXT_FLAG_ATTACHMENTS;
 const LED_MAGIC: &[u8; 8] = b"MLED0001";
 const RTG_MAGIC: &[u8; 8] = b"MRTG0001";
 const ADJ_MAGIC: &[u8; 8] = b"MADJ0002";
 const ADJ_MAGIC_V1: &[u8; 8] = b"MADJ0001";
 pub(crate) const ID_DIR_ROW: usize = 48; // archive_id(4) + min_id(4) + max_id(4) + count(4) + sha256(32)
-pub(crate) const BLOCK_DIR_ROW: usize = 28; // min_id(4) + max_id(4) + off(4) + comp_len(4) + raw_len(4) + cnt(4) + crc(4)
+pub const BLOCK_DIR_ROW: usize = 28; // min_id(4) + max_id(4) + off(4) + comp_len(4) + raw_len(4) + cnt(4) + crc(4)
 const RTG_DIR_ROW: usize = 14; // key_off(4) + key_len(2) + post_off(4) + post_cnt(4)
 
 pub const NS_WORD: u8 = 0;
@@ -103,7 +115,7 @@ pub struct ReverseDepReport {
     pub auto_invalidated: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ScaleRecord {
     pub id: u32,
     pub time_unix: u64,
@@ -116,20 +128,62 @@ pub struct ScaleRecord {
     /// Packed 14-bit multidimensional metadata presence mask (`Metadata::presence()`).
     #[serde(default)]
     pub metadata_present: u16,
+    /// Explicit authority-plane discriminator (`AdvisoryMemory` vs `ControlPlane`).
+    #[serde(default)]
+    pub plane: crate::DatagramPlane,
+    /// Original v2 dictionary time ID (0 for legacy v1 records without a dictionary time ID).
+    #[serde(default)]
+    pub time_id: u32,
+    /// Provenance reference (`Context::provenance`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub provenance: String,
+    /// Optional attention state (`Graph::attention`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attention: Option<crate::store::Attention>,
+    /// Optional bitemporal envelope (`Graph::bitemporal`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bitemporal: Option<crate::bitemporal::BitemporalRecord>,
+    /// Optional attachments (`Graph::attachments`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<crate::store::Attachment>,
+    /// Content-addressed Git blob OID for >240B overflow payload (`note-data/aux/<id>.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aux_blob_oid: Option<String>,
+    /// SHA-256 hex digest for >240B overflow payload verification.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aux_sha256: Option<String>,
 }
 
 impl ScaleRecord {
-    /// Decode and validate the 14-dimension metadata attached to this Glacier record.
-    pub fn metadata(&self) -> Result<crate::Metadata> {
+    /// Raw 6-byte packed metadata wire trailer (`bits` LE u32 + `present` LE u16).
+    pub fn metadata_raw_bytes(&self) -> [u8; 6] {
         let mut raw = [0u8; 6];
         raw[0..4].copy_from_slice(&self.metadata_bits.to_le_bytes());
         raw[4..6].copy_from_slice(&self.metadata_present.to_le_bytes());
-        crate::Metadata::decode(raw).map_err(|e| format!("invalid glacier record metadata: {e:?}"))
+        raw
+    }
+
+    /// Decode and validate the 14-dimension metadata attached to this Glacier record.
+    pub fn metadata(&self) -> Result<crate::Metadata> {
+        crate::Metadata::decode(self.metadata_raw_bytes())
+            .map_err(|e| format!("invalid glacier record metadata: {e:?}"))
     }
 
     pub fn set_metadata(&mut self, meta: crate::Metadata) {
         self.metadata_bits = meta.bits();
         self.metadata_present = meta.presence();
+    }
+
+    /// Returns true if any `memoria.scale.v2` extension field is populated.
+    pub fn has_v2_extension(&self) -> bool {
+        self.plane != crate::DatagramPlane::AdvisoryMemory
+            || self.time_id != 0
+            || !self.provenance.is_empty()
+            || self.attention.is_some()
+            || self.bitemporal.is_some()
+            || !self.attachments.is_empty()
+            || self.aux_blob_oid.is_some()
+            || self.aux_sha256.is_some()
     }
 }
 
@@ -225,18 +279,58 @@ pub(crate) fn sha256_bytes32(data: &[u8]) -> [u8; 32] {
     out
 }
 
-pub(crate) fn encode_record(buf: &mut Vec<u8>, r: &ScaleRecord) {
+fn push_u16_str(buf: &mut Vec<u8>, s: &str) {
+    let b = s.as_bytes();
+    let len = b.len().min(u16::MAX as usize) as u16;
+    buf.extend_from_slice(&len.to_le_bytes());
+    buf.extend_from_slice(&b[..len as usize]);
+}
+
+fn push_u32_bytes(buf: &mut Vec<u8>, b: &[u8]) {
+    buf.extend_from_slice(&(b.len() as u32).to_le_bytes());
+    buf.extend_from_slice(b);
+}
+
+fn read_u16_str(raw: &[u8], pos: &mut usize) -> Result<String> {
+    if *pos + 2 > raw.len() {
+        return Err("truncated v2 extension string length".into());
+    }
+    let len = u16::from_le_bytes(raw[*pos..*pos + 2].try_into().unwrap()) as usize;
+    *pos += 2;
+    if *pos + len > raw.len() {
+        return Err("truncated v2 extension string body".into());
+    }
+    let s = std::str::from_utf8(&raw[*pos..*pos + len])
+        .map_err(|_| "invalid utf8 in v2 extension")?
+        .to_owned();
+    *pos += len;
+    Ok(s)
+}
+
+fn read_u32_slice<'a>(raw: &'a [u8], pos: &mut usize) -> Result<&'a [u8]> {
+    if *pos + 4 > raw.len() {
+        return Err("truncated v2 extension blob length".into());
+    }
+    let len = u32::from_le_bytes(raw[*pos..*pos + 4].try_into().unwrap()) as usize;
+    *pos += 4;
+    if *pos + len > raw.len() {
+        return Err("truncated v2 extension blob body".into());
+    }
+    let slice = &raw[*pos..*pos + len];
+    *pos += len;
+    Ok(slice)
+}
+
+/// Encode a `ScaleRecord` in legacy `memoria.scale.v1` wire format (for backward-compat testing).
+pub fn encode_record_v1(buf: &mut Vec<u8>, r: &ScaleRecord) {
     buf.extend_from_slice(&r.id.to_le_bytes());
     buf.extend_from_slice(&r.time_unix.to_le_bytes());
     buf.extend_from_slice(&r.source_id.to_le_bytes());
     let has_meta = r.metadata_present != 0 || r.metadata_bits != 0;
-    let lc = if has_meta {
-        (r.labels.len().min(127) as u8) | 0x80
-    } else {
-        r.labels.len().min(127) as u8
-    };
+    let lc = (r.labels.len().min(RECORD_LABEL_MASK as usize) as u8)
+        | if has_meta { RECORD_FLAG_HAS_META } else { 0 };
     buf.push(lc);
-    for &l in r.labels.iter().take((lc & 0x7f) as usize) {
+    for &l in r.labels.iter().take((lc & RECORD_LABEL_MASK) as usize) {
         buf.extend_from_slice(&l.to_le_bytes());
     }
     let pb = r.payload.as_bytes();
@@ -249,7 +343,64 @@ pub(crate) fn encode_record(buf: &mut Vec<u8>, r: &ScaleRecord) {
     }
 }
 
-pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
+pub fn encode_record(buf: &mut Vec<u8>, r: &ScaleRecord) {
+    buf.extend_from_slice(&r.id.to_le_bytes());
+    buf.extend_from_slice(&r.time_unix.to_le_bytes());
+    buf.extend_from_slice(&r.source_id.to_le_bytes());
+    let has_meta = r.metadata_present != 0 || r.metadata_bits != 0;
+    let has_v2 = r.has_v2_extension();
+    let lc = (r.labels.len().min(RECORD_LABEL_MASK as usize) as u8)
+        | if has_meta { RECORD_FLAG_HAS_META } else { 0 }
+        | if has_v2 { RECORD_FLAG_HAS_V2_EXT } else { 0 };
+    buf.push(lc);
+    for &l in r.labels.iter().take((lc & RECORD_LABEL_MASK) as usize) {
+        buf.extend_from_slice(&l.to_le_bytes());
+    }
+    let pb = r.payload.as_bytes();
+    let plen = pb.len().min(u16::MAX as usize) as u16;
+    buf.extend_from_slice(&plen.to_le_bytes());
+    buf.extend_from_slice(&pb[..plen as usize]);
+    if has_meta {
+        buf.extend_from_slice(&r.metadata_bits.to_le_bytes());
+        buf.extend_from_slice(&r.metadata_present.to_le_bytes());
+    }
+    if has_v2 {
+        let mut ext = Vec::with_capacity(64);
+        ext.push(RECORD_V2_EXT_VERSION);
+        ext.push(r.plane.as_u8());
+        ext.extend_from_slice(&r.time_id.to_le_bytes());
+        push_u16_str(&mut ext, &r.provenance);
+        push_u16_str(&mut ext, r.aux_blob_oid.as_deref().unwrap_or(""));
+        push_u16_str(&mut ext, r.aux_sha256.as_deref().unwrap_or(""));
+        let mut flags = 0u8;
+        if r.attention.is_some() {
+            flags |= V2_EXT_FLAG_ATTENTION;
+        }
+        if r.bitemporal.is_some() {
+            flags |= V2_EXT_FLAG_BITEMPORAL;
+        }
+        if !r.attachments.is_empty() {
+            flags |= V2_EXT_FLAG_ATTACHMENTS;
+        }
+        ext.push(flags);
+        if let Some(ref att) = r.attention {
+            let jb = serde_json::to_vec(att).unwrap_or_default();
+            push_u32_bytes(&mut ext, &jb);
+        }
+        if let Some(ref bt) = r.bitemporal {
+            let jb = serde_json::to_vec(bt).unwrap_or_default();
+            push_u32_bytes(&mut ext, &jb);
+        }
+        if !r.attachments.is_empty() {
+            let jb = serde_json::to_vec(&r.attachments).unwrap_or_default();
+            push_u32_bytes(&mut ext, &jb);
+        }
+        buf.extend_from_slice(&(ext.len() as u32).to_le_bytes());
+        buf.extend_from_slice(&ext);
+    }
+}
+
+pub fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
     let mut pos = 0usize;
     let mut out = Vec::new();
     while pos < raw.len() {
@@ -260,8 +411,9 @@ pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
         let time_unix = u64::from_le_bytes(raw[pos + 4..pos + 12].try_into().unwrap());
         let source_id = u32::from_le_bytes(raw[pos + 12..pos + 16].try_into().unwrap());
         let lc_byte = raw[pos + 16];
-        let has_meta = (lc_byte & 0x80) != 0;
-        let lc = (lc_byte & 0x7f) as usize;
+        let has_meta = (lc_byte & RECORD_FLAG_HAS_META) != 0;
+        let has_v2 = (lc_byte & RECORD_FLAG_HAS_V2_EXT) != 0;
+        let lc = (lc_byte & RECORD_LABEL_MASK) as usize;
         pos += 17;
         if pos + lc * 4 + 2 > raw.len() {
             return Err("truncated record labels".into());
@@ -292,6 +444,100 @@ pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
         } else {
             (0, 0)
         };
+        let (
+            plane,
+            time_id,
+            provenance,
+            attention,
+            bitemporal,
+            attachments,
+            aux_blob_oid,
+            aux_sha256,
+        ) = if has_v2 {
+            if pos + 4 > raw.len() {
+                return Err("truncated v2 extension length".into());
+            }
+            let ext_len = u32::from_le_bytes(raw[pos..pos + 4].try_into().unwrap()) as usize;
+            pos += 4;
+            if pos + ext_len > raw.len() {
+                return Err("truncated v2 extension body".into());
+            }
+            let ext = &raw[pos..pos + ext_len];
+            pos += ext_len;
+            let mut ep = 0usize;
+            if ext.len() < 7 {
+                return Err("truncated v2 extension header".into());
+            }
+            let ver = ext[ep];
+            ep += 1;
+            if ver != RECORD_V2_EXT_VERSION {
+                return Err(format!("unsupported glacier record v2 extension version {ver}"));
+            }
+            let plane = crate::DatagramPlane::from_u8(ext[ep])?;
+            ep += 1;
+            let time_id = u32::from_le_bytes(ext[ep..ep + 4].try_into().unwrap());
+            ep += 4;
+            let provenance = read_u16_str(ext, &mut ep)?;
+            let aux_oid_s = read_u16_str(ext, &mut ep)?;
+            let aux_sha_s = read_u16_str(ext, &mut ep)?;
+            if ep >= ext.len() {
+                return Err("truncated v2 extension flags".into());
+            }
+            let flags = ext[ep];
+            ep += 1;
+            if flags & !V2_EXT_VALID_FLAGS != 0 {
+                return Err(format!("invalid reserved v2 extension flags 0x{flags:02x}"));
+            }
+            let attention = if (flags & V2_EXT_FLAG_ATTENTION) != 0 {
+                let jb = read_u32_slice(ext, &mut ep)?;
+                Some(
+                    serde_json::from_slice(jb)
+                        .map_err(|e| format!("invalid v2 attention json: {e}"))?,
+                )
+            } else {
+                None
+            };
+            let bitemporal = if (flags & V2_EXT_FLAG_BITEMPORAL) != 0 {
+                let jb = read_u32_slice(ext, &mut ep)?;
+                Some(
+                    serde_json::from_slice(jb)
+                        .map_err(|e| format!("invalid v2 bitemporal json: {e}"))?,
+                )
+            } else {
+                None
+            };
+            let attachments = if (flags & V2_EXT_FLAG_ATTACHMENTS) != 0 {
+                let jb = read_u32_slice(ext, &mut ep)?;
+                serde_json::from_slice(jb)
+                    .map_err(|e| format!("invalid v2 attachments json: {e}"))?
+            } else {
+                Vec::new()
+            };
+            if ep != ext.len() {
+                return Err("trailing bytes in v2 extension".into());
+            }
+            (
+                plane,
+                time_id,
+                provenance,
+                attention,
+                bitemporal,
+                attachments,
+                (!aux_oid_s.is_empty()).then_some(aux_oid_s),
+                (!aux_sha_s.is_empty()).then_some(aux_sha_s),
+            )
+        } else {
+            (
+                crate::DatagramPlane::AdvisoryMemory,
+                0,
+                String::new(),
+                None,
+                None,
+                Vec::new(),
+                None,
+                None,
+            )
+        };
         out.push(ScaleRecord {
             id,
             time_unix,
@@ -300,6 +546,14 @@ pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
             payload,
             metadata_bits,
             metadata_present,
+            plane,
+            time_id,
+            provenance,
+            attention,
+            bitemporal,
+            attachments,
+            aux_blob_oid,
+            aux_sha256,
         });
     }
     Ok(out)
@@ -1109,11 +1363,12 @@ impl ScaleStore {
 }
 
 /// Returns true iff `rest` (the path under `note-data/`) is a recognized Glacier-native
-/// `memoria.scale.v1` storage path (#90 + #92 integration).
+/// `memoria.scale.v2` (or legacy `v1`) storage path (#90 + #92 + #179 integration).
 pub fn is_glacier_note_data_path(rest: &str) -> bool {
     if rest == "active/segment.bin"
         || rest == "routing/id_directory.bin"
         || rest == "meta/dictionaries.json"
+        || crate::store::parse_aux_path(rest).is_some()
     {
         return true;
     }
@@ -1158,14 +1413,27 @@ pub fn verify_glacier_blobs(changed: &[(String, Vec<u8>)]) -> Result<serde_json:
     let mut verified_ledgers = 0usize;
     let mut verified_routing = 0usize;
     let mut verified_edges = 0usize;
+    let mut verified_aux = 0usize;
     let mut mba_hashes: HashMap<String, [u8; 32]> = HashMap::new();
     let mut led_expected: Vec<(String, [u8; 32])> = Vec::new();
+    let mut aux_digests: HashMap<u32, String> = HashMap::new();
+    let mut rec_aux_expected: Vec<(u32, String)> = Vec::new();
 
     for (path, bytes) in changed {
         let rest = path
             .strip_prefix("note-data/")
             .ok_or_else(|| format!("non-data path '{path}'"))?;
-        if rest == "active/segment.bin" {
+        if let Some(aux_id) = crate::store::parse_aux_path(rest) {
+            let aux: crate::engine::AuxiliaryRecord = serde_json::from_slice(bytes)
+                .map_err(|e| format!("corrupt auxiliary record {path}: {e}"))?;
+            aux.verify_integrity(aux_id)?;
+            let digest = aux
+                .body_sha256
+                .clone()
+                .unwrap_or_else(|| sha256_hex(bytes));
+            aux_digests.insert(aux_id, digest);
+            verified_aux += 1;
+        } else if rest == "active/segment.bin" {
             let recs = decode_records(bytes)
                 .map_err(|e| format!("corrupt active segment ({path}): {e}"))?;
             if recs.len() > ARCHIVE_CAPACITY {
@@ -1179,6 +1447,9 @@ pub fn verify_glacier_blobs(changed: &[(String, Vec<u8>)]) -> Result<serde_json:
                         "record {} exceeds 256-byte datagram payload limit",
                         r.id
                     ));
+                }
+                if let Some(ref sha) = r.aux_sha256 {
+                    rec_aux_expected.push((r.id, sha.clone()));
                 }
             }
             verified_records += recs.len();
@@ -1216,6 +1487,9 @@ pub fn verify_glacier_blobs(changed: &[(String, Vec<u8>)]) -> Result<serde_json:
                             "record {} in {path} exceeds 256-byte datagram payload limit",
                             r.id
                         ));
+                    }
+                    if let Some(ref sha) = r.aux_sha256 {
+                        rec_aux_expected.push((r.id, sha.clone()));
                     }
                 }
                 verified_records += recs.len();
@@ -1256,13 +1530,24 @@ pub fn verify_glacier_blobs(changed: &[(String, Vec<u8>)]) -> Result<serde_json:
         }
     }
 
+    for (id, expected_sha) in rec_aux_expected {
+        if let Some(actual_sha) = aux_digests.get(&id) {
+            if actual_sha != &expected_sha {
+                return Err(format!(
+                    "glacier_aux_sha256_mismatch for record {id}: expected {expected_sha}, got {actual_sha}"
+                ));
+            }
+        }
+    }
+
     Ok(serde_json::json!({
-        "storage_format": "memoria.scale.v1",
+        "storage_format": SCALE_FORMAT_V2,
         "verified_records": verified_records,
         "verified_archives": verified_archives,
         "verified_ledgers": verified_ledgers,
         "verified_routing_shards": verified_routing,
-        "verified_edges": verified_edges
+        "verified_edges": verified_edges,
+        "verified_aux": verified_aux
     }))
 }
 

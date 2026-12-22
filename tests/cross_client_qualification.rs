@@ -786,6 +786,8 @@ fn cross_client_bidirectional_clean_clone_reindex_archive_and_baseline_vs_candid
                 fuzzy_candidate_budget: None,
                 denied_sources: vec![],
                 filter: None,
+            max_sensitivity: None,
+            allowed_plane: None,
             })
             .unwrap();
         let b_hits = b_res["hits"].as_array().unwrap();
@@ -1119,6 +1121,7 @@ fn scale_50k_records_conversation_recall_cold_and_warm_latency() {
                 payload: note.payload.clone(),
                 metadata_bits: 0,
                 metadata_present: 0,
+            ..Default::default()
             }
         } else {
             let topic = id % 200;
@@ -1132,6 +1135,7 @@ fn scale_50k_records_conversation_recall_cold_and_warm_latency() {
                 ),
                 metadata_bits: 0,
                 metadata_present: 0,
+            ..Default::default()
             }
         };
 

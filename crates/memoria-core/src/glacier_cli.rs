@@ -17,10 +17,10 @@ use crate::{
         normalize_words, routing_bucket, routing_shard_binary_search, sha256_bytes32,
         DependencyClass, EdgeRecord, IdDirEntry, IoStats, ReverseDepHit, ReverseDepReport,
         RevisionOccurrence, ScaleRecord, ScaleStore, ARCHIVE_CAPACITY, BLOCK_DIR_ROW, BLOCK_SIZE,
-        ID_DIR_ROW, MAX_DATAGRAM_PAYLOAD_BYTES, MBA_MAGIC, NS_LABEL, NS_WORD,
+        ID_DIR_ROW, MAX_DATAGRAM_PAYLOAD_BYTES, MBA_MAGIC, NS_LABEL, NS_WORD, SCALE_FORMAT_V2,
     },
-    store::{git, oid, revision, Capture, Snapshot},
-    VERSION,
+    store::{git, oid, revision, Attention, Capture, Edge, Request, Selector, Snapshot},
+    Datagram, DatagramPlane, Field, MaintenanceState, Predicate, VERSION,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -28,7 +28,22 @@ use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     io::Write,
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static STAGE_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn unique_stage_dir(prefix: &str) -> PathBuf {
+    let seq = STAGE_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!(
+        "{prefix}-{}-{nanos}-{seq}",
+        std::process::id()
+    ))
+}
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -231,6 +246,215 @@ fn get_by_id_git(
     Ok(None)
 }
 
+pub fn glacier_load_dictionaries(commit: &str, stats: &mut IoStats) -> GlacierDictionaries {
+    load_dictionaries(commit, stats)
+}
+
+/// Exact-ID Glacier record lookup returning the decoded `ScaleRecord`, storage tier, and I/O stats.
+pub fn glacier_get_record(
+    commit: &str,
+    id: u32,
+) -> Result<Option<(ScaleRecord, &'static str, IoStats)>> {
+    let mut stats = IoStats::default();
+    let hit = get_by_id_git(commit, id, &mut stats)?;
+    Ok(hit.map(|(rec, tier)| (rec, tier, stats)))
+}
+
+/// Load adjacency edges for a single node ID from its `.adj` shard (O(1) shard read).
+pub fn glacier_load_edges_for_node(
+    commit: &str,
+    id: u32,
+    stats: &mut IoStats,
+) -> Result<Vec<EdgeRecord>> {
+    let b = adj_bucket(id);
+    let rel = format!("edges/{:02x}/{b:03x}.adj", b >> 8);
+    match read_git_blob_opt(commit, &rel, stats) {
+        Some(raw) => {
+            stats.adjacency_shards_opened += 1;
+            decode_adj_shard(&raw)
+        }
+        None => Ok(Vec::new()),
+    }
+}
+
+/// Load all Glacier records (active shadowing sealed archives), dictionaries, and active edges.
+pub fn glacier_load_all_records(
+    commit: &str,
+) -> Result<(
+    GlacierDictionaries,
+    BTreeMap<u32, ScaleRecord>,
+    Vec<EdgeRecord>,
+    IoStats,
+)> {
+    let mut stats = IoStats::default();
+    let dicts = load_dictionaries(commit, &mut stats);
+    let dir = load_id_dir_git(commit, &mut stats)?;
+    let mut records: BTreeMap<u32, ScaleRecord> = BTreeMap::new();
+    for entry in &dir {
+        let rel = format!(
+            "archives/{:02x}/{:08}.mba",
+            (entry.archive_id >> 8) & 0xff,
+            entry.archive_id
+        );
+        let Some(bytes) = read_git_blob_opt(commit, &rel, &mut stats) else {
+            continue;
+        };
+        if bytes.len() < 20 || &bytes[0..8] != MBA_MAGIC {
+            return Err(format!("invalid mba magic in {rel}"));
+        }
+        let block_count = u32::from_le_bytes(bytes[16..20].try_into().unwrap()) as usize;
+        for bidx in 0..block_count {
+            let row = &bytes[20 + bidx * BLOCK_DIR_ROW..20 + (bidx + 1) * BLOCK_DIR_ROW];
+            let off = u32::from_le_bytes(row[8..12].try_into().unwrap()) as usize;
+            let clen = u32::from_le_bytes(row[12..16].try_into().unwrap()) as usize;
+            let comp = bytes.get(off..off + clen).ok_or("truncated mba block")?;
+            let raw = gzip_decompress(comp)?;
+            let recs = decode_records(&raw)?;
+            stats.blocks_inflated += 1;
+            stats.payloads_decoded += recs.len();
+            for r in recs {
+                records.insert(r.id, r);
+            }
+        }
+    }
+    // Active segment shadows immutable sealed archives for the same ID.
+    for r in load_active_git(commit, &mut stats)? {
+        records.insert(r.id, r);
+    }
+
+    // Load all active edges from `note-data/edges/**/*.adj`
+    let mut edges_map: BTreeMap<(u32, u32, String), EdgeRecord> = BTreeMap::new();
+    let listing = git(
+        &[
+            "ls-tree",
+            "--full-tree",
+            "-rz",
+            commit,
+            "--",
+            "note-data/edges",
+        ],
+        &[],
+    )
+    .unwrap_or_default();
+    let mut adj_oids = Vec::new();
+    for entry in listing.split(|&b| b == 0).filter(|e| !e.is_empty()) {
+        if let Ok(s) = std::str::from_utf8(entry) {
+            if let Some((hdr, path)) = s.split_once('\t') {
+                if path.ends_with(".adj") {
+                    if let Some(oid_s) = hdr.strip_prefix("100644 blob ") {
+                        adj_oids.push(oid_s.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    if !adj_oids.is_empty() {
+        let blobs = crate::store::cat_file_batch(&adj_oids)?;
+        for raw in blobs {
+            stats.adjacency_shards_opened += 1;
+            stats.bytes_read += raw.len() as u64;
+            for e in decode_adj_shard(&raw)? {
+                if e.active {
+                    edges_map.insert((e.src, e.dst, e.kind.clone()), e);
+                }
+            }
+        }
+    }
+    let edges: Vec<EdgeRecord> = edges_map.into_values().collect();
+    Ok((dicts, records, edges, stats))
+}
+
+/// Construct a full in-memory `Snapshot` natively from a Glacier v2 commit (zero v2 flat-tree fallback).
+pub fn glacier_load_snapshot_view(commit: &str) -> Result<(Snapshot, IoStats)> {
+    let (dicts, scale_recs, edges, stats) = glacier_load_all_records(commit)?;
+    let mut graph = crate::store::Graph {
+        sources: dicts.sources,
+        times: dicts.times,
+        labels: dicts.labels,
+        postings: BTreeMap::new(),
+        nodes: BTreeMap::new(),
+        attention: BTreeMap::new(),
+        aliases: dicts.aliases,
+        attachments: BTreeMap::new(),
+        bitemporal: BTreeMap::new(),
+        planes: BTreeMap::new(),
+    };
+    let mut edges_by_src: BTreeMap<u32, Vec<Edge>> = BTreeMap::new();
+    for e in edges {
+        edges_by_src.entry(e.src).or_default().push(Edge {
+            kind: e.kind,
+            target: e.dst,
+            reason: None,
+            asserted_by: (!e.asserted_by.is_empty()).then_some(e.asserted_by),
+            evidence_ref: (!e.evidence_ref.is_empty()).then_some(e.evidence_ref),
+            source_revision: (!e.source_revision.is_empty()).then_some(e.source_revision),
+        });
+    }
+    let mut records = BTreeMap::new();
+    for (id, r) in scale_recs {
+        let meta = r.metadata()?;
+        let time_id = if r.time_id != 0 {
+            r.time_id
+        } else {
+            graph
+                .times
+                .iter()
+                .find(|(_, ts)| parse_timestamp_str(ts) == Some(r.time_unix))
+                .map(|(&tid, _)| tid)
+                .unwrap_or(0)
+        };
+        let label_set: BTreeSet<u32> = r.labels.iter().copied().collect();
+        for &lid in &label_set {
+            graph.postings.entry(lid).or_default().insert(id);
+        }
+        if let Some(att) = r.attention {
+            graph.attention.insert(id, att);
+        }
+        if let Some(bt) = r.bitemporal {
+            graph.bitemporal.insert(id, bt);
+        }
+        if !r.attachments.is_empty() {
+            graph.attachments.insert(id, r.attachments);
+        }
+        if r.plane != DatagramPlane::AdvisoryMemory {
+            graph.planes.insert(id, r.plane);
+        }
+        let provenance = if r.provenance.is_empty() {
+            "glacier:v1".to_owned()
+        } else {
+            r.provenance
+        };
+        graph.nodes.insert(
+            id,
+            crate::store::Context {
+                provenance,
+                labels: label_set,
+                edges: edges_by_src.remove(&id).unwrap_or_default(),
+            },
+        );
+        records.insert(
+            id,
+            Datagram {
+                metadata: meta,
+                source: r.source_id,
+                time: time_id,
+                payload: r.payload,
+            },
+        );
+    }
+    Ok((Snapshot { graph, records }, stats))
+}
+
+/// Check whether a record's `Sensitivity` passes `max_sensitivity`.
+/// Unknown sensitivity is handled conservatively (treated as `Restricted` = 3).
+pub(crate) fn sensitivity_permitted(meta: crate::Metadata, max_sensitivity: u8) -> bool {
+    let sens = meta
+        .get(Field::Sensitivity)
+        .map(|v| v.code())
+        .unwrap_or(3);
+    sens <= max_sensitivity
+}
+
 /// O(archives) Glacier `memoria status REV` — inflates ZERO compressed archive blocks!
 pub fn glacier_status(commit: &str) -> Result<Value> {
     let mut stats = IoStats::default();
@@ -241,7 +465,7 @@ pub fn glacier_status(commit: &str) -> Result<Value> {
     let total_nodes = sealed_nodes + active.len() as u64;
     Ok(json!({
         "version": VERSION,
-        "storage_format": "memoria.scale.v1",
+        "storage_format": SCALE_FORMAT_V2,
         "commit": commit,
         "nodes": total_nodes,
         "sealed_archives": dir.len(),
@@ -278,7 +502,7 @@ pub fn glacier_get_by_id(rev: &str, id: u32) -> Result<Value> {
                 .collect();
             Ok(json!({
                 "version": VERSION,
-                "storage_format": "memoria.scale.v1",
+                "storage_format": SCALE_FORMAT_V2,
                 "commit": commit,
                 "found": true,
                 "storage_tier": tier,
@@ -287,8 +511,16 @@ pub fn glacier_get_by_id(rev: &str, id: u32) -> Result<Value> {
                     "payload": rec.payload,
                     "source_id": rec.source_id,
                     "source": dicts.sources.get(&rec.source_id),
+                    "time_id": rec.time_id,
                     "time_unix": rec.time_unix,
                     "labels": labels,
+                    "plane": rec.plane,
+                    "provenance": rec.provenance,
+                    "attention": rec.attention,
+                    "bitemporal": rec.bitemporal,
+                    "attachments": rec.attachments,
+                    "aux_blob_oid": rec.aux_blob_oid,
+                    "aux_sha256": rec.aux_sha256,
                     "metadata": meta_map,
                     "metadata_bits": rec.metadata_bits,
                     "metadata_present": rec.metadata_present
@@ -298,7 +530,7 @@ pub fn glacier_get_by_id(rev: &str, id: u32) -> Result<Value> {
         }
         None => Ok(json!({
             "version": VERSION,
-            "storage_format": "memoria.scale.v1",
+            "storage_format": SCALE_FORMAT_V2,
             "commit": commit,
             "found": false,
             "id": id,
@@ -404,6 +636,7 @@ pub fn glacier_lookup(commit: &str, label: &str, hops: u8) -> Result<Value> {
 
     let nodes: Vec<Value> = matched
         .into_iter()
+        .filter(|r| r.plane == DatagramPlane::AdvisoryMemory)
         .map(|r| {
             let labels: BTreeMap<u32, &str> = r
                 .labels
@@ -416,6 +649,10 @@ pub fn glacier_lookup(commit: &str, label: &str, hops: u8) -> Result<Value> {
                 "source_id": r.source_id,
                 "source": dicts.sources.get(&r.source_id),
                 "time_unix": r.time_unix,
+                "plane": r.plane,
+                "provenance": r.provenance,
+                "metadata_bits": r.metadata_bits,
+                "metadata_present": r.metadata_present,
                 "labels": labels
             })
         })
@@ -423,12 +660,366 @@ pub fn glacier_lookup(commit: &str, label: &str, hops: u8) -> Result<Value> {
 
     Ok(json!({
         "version": VERSION,
-        "storage_format": "memoria.scale.v1",
+        "storage_format": SCALE_FORMAT_V2,
         "commit": commit,
         "label_id": lid,
         "nodes": nodes,
         "io_stats": stats
     }))
+}
+
+/// Transparent Glacier `store::search` / `store::query` / `store::resurface` execution
+/// using paged term/label routing, `.led` slot intersection, selective `.mba` block reads,
+/// `.adj` hop expansion (forward + backlinks), `Predicate` matching, `Sensitivity` fail-closed
+/// filtering, and `DatagramPlane` separation (default `AdvisoryMemory` only).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn glacier_retrieve(
+    rev: &str,
+    commit: &str,
+    selector: Selector<'_>,
+    hops: u8,
+    filter: &Predicate,
+    time: Option<u32>,
+    request: Request,
+    backlinks: bool,
+    max_sensitivity: Option<u8>,
+    allowed_plane: Option<DatagramPlane>,
+) -> Result<Value> {
+    let mut stats = IoStats::default();
+    let dicts = load_dictionaries(commit, &mut stats);
+    let target_plane = allowed_plane.unwrap_or(DatagramPlane::AdvisoryMemory);
+
+    let active = load_active_git(commit, &mut stats)?;
+    let active_by_id: BTreeMap<u32, ScaleRecord> =
+        active.into_iter().map(|r| (r.id, r)).collect();
+
+    let mut direct_recs: BTreeMap<u32, ScaleRecord> = BTreeMap::new();
+    let label_id = match selector {
+        Selector::Name(name) => {
+            let low = name.trim().to_ascii_lowercase();
+            let lid = dicts
+                .aliases
+                .get(&low)
+                .copied()
+                .or_else(|| {
+                    dicts
+                        .labels
+                        .iter()
+                        .find(|(_, v)| v.to_ascii_lowercase() == low)
+                        .map(|(&id, _)| id)
+                })
+                .ok_or("unknown label")?;
+            collect_by_label_git(commit, lid, &active_by_id, &mut direct_recs, &mut stats)?;
+            Some(lid)
+        }
+        Selector::Id(lid) => {
+            if !dicts.labels.contains_key(&lid) {
+                return Err("unknown label ID".into());
+            }
+            collect_by_label_git(commit, lid, &active_by_id, &mut direct_recs, &mut stats)?;
+            Some(lid)
+        }
+        Selector::Text(text) => {
+            let terms: Vec<String> = normalize_words(text);
+            if terms.is_empty() {
+                return Err("missing search terms".into());
+            }
+            collect_by_words_git(commit, &terms, &active_by_id, &mut direct_recs, &mut stats)?;
+            None
+        }
+    };
+
+    let direct_ids: BTreeSet<u32> = direct_recs.keys().copied().collect();
+    let mut all_recs = direct_recs;
+
+    // Optional bounded hop expansion via `.adj` shards (forward or backlinks).
+    if hops > 0 && !direct_ids.is_empty() {
+        let mut visited: BTreeSet<u32> = direct_ids.clone();
+        let mut frontier: Vec<u32> = direct_ids.iter().copied().collect();
+        for _ in 0..hops.min(3) {
+            let mut next = Vec::new();
+            for cur in frontier {
+                let edges = glacier_load_edges_for_node(commit, cur, &mut stats)?;
+                for e in edges {
+                    if !e.active {
+                        continue;
+                    }
+                    let neighbor = if backlinks && e.dst == cur {
+                        Some(e.src)
+                    } else if !backlinks && e.src == cur {
+                        Some(e.dst)
+                    } else {
+                        None
+                    };
+                    if let Some(nid) = neighbor {
+                        if visited.insert(nid) {
+                            next.push(nid);
+                        }
+                    }
+                }
+            }
+            for &nid in &next {
+                if let Some(r) = active_by_id.get(&nid) {
+                    all_recs.insert(nid, r.clone());
+                } else if let Some((r, _)) = get_by_id_git(commit, nid, &mut stats)? {
+                    all_recs.insert(nid, r);
+                }
+            }
+            if next.is_empty() {
+                break;
+            }
+            frontier = next;
+        }
+    }
+
+    // Filter by plane, sensitivity (fail-closed), Predicate, and time.
+    let mut ids: BTreeSet<u32> = BTreeSet::new();
+    for (&id, r) in &all_recs {
+        if r.plane != target_plane {
+            continue;
+        }
+        let meta = r.metadata()?;
+        if let Some(max_s) = max_sensitivity {
+            if !sensitivity_permitted(meta, max_s) {
+                continue;
+            }
+        }
+        if !filter.matches(meta) {
+            continue;
+        }
+        if let Some(t) = time {
+            if r.time_id != t {
+                continue;
+            }
+        }
+        ids.insert(id);
+    }
+
+    let mut next_after = None;
+    let now = match request {
+        Request::All if ids.len() > crate::store::MAX_PAGE => {
+            return Err("result limit exceeded, use paginated query".into());
+        }
+        Request::All => None,
+        Request::Due(clock) => Some(clock),
+        Request::Page { limit, after } => {
+            if let Some(cursor) = after {
+                if rev != commit || !ids.contains(&cursor) {
+                    return Err("continuation requires a full commit ID and matching node".into());
+                }
+                ids.retain(|id| *id > cursor);
+            }
+            if ids.len() > limit {
+                ids = ids.into_iter().take(limit).collect();
+                next_after = ids.last().copied();
+            }
+            None
+        }
+    };
+
+    let mut nodes = Vec::new();
+    for id in ids {
+        let r = &all_recs[&id];
+        let meta = r.metadata()?;
+        let attention = r.attention.unwrap_or_default();
+        let reason = if let Some(clock) = now {
+            let state = meta.get(Field::MaintenanceState);
+            if state == Some(MaintenanceState::Stale.into())
+                || state == Some(MaintenanceState::Superseded.into())
+            {
+                continue;
+            }
+            match attention {
+                Attention::Dormant => Some("dormant_label_match"),
+                Attention::Deferred(due) if due <= clock => Some("due_label_match"),
+                _ => continue,
+            }
+        } else {
+            None
+        };
+        let metadata: BTreeMap<_, _> = Field::ALL
+            .into_iter()
+            .filter_map(|f| meta.get(f).map(|v| (f.name(), v.logical())))
+            .collect();
+        let labels: BTreeMap<u32, &str> = r
+            .labels
+            .iter()
+            .filter_map(|l| dicts.labels.get(l).map(|s| (*l, s.as_str())))
+            .collect();
+        let node_edges: Vec<Edge> = glacier_load_edges_for_node(commit, id, &mut stats)?
+            .into_iter()
+            .filter(|e| e.active && e.src == id)
+            .map(|e| Edge {
+                kind: e.kind,
+                target: e.dst,
+                reason: None,
+                asserted_by: (!e.asserted_by.is_empty()).then_some(e.asserted_by),
+                evidence_ref: (!e.evidence_ref.is_empty()).then_some(e.evidence_ref),
+                source_revision: (!e.source_revision.is_empty()).then_some(e.source_revision),
+            })
+            .collect();
+        nodes.push(json!({
+            "attention": attention,
+            "resurface_reason": reason,
+            "id": id,
+            "direct": direct_ids.contains(&id),
+            "payload": r.payload,
+            "bytes": 16 + r.payload.len(),
+            "metadata": metadata,
+            "descriptor": meta.bits(),
+            "presence": meta.presence(),
+            "plane": r.plane,
+            "labels": labels,
+            "edges": node_edges,
+            "provenance": r.provenance,
+            "source_id": r.source_id,
+            "source": dicts.sources.get(&r.source_id),
+            "time_id": r.time_id,
+            "time": dicts.times.get(&r.time_id),
+            "bitemporal": r.bitemporal,
+            "attachments": r.attachments,
+            "aux_blob_oid": r.aux_blob_oid,
+            "aux_sha256": r.aux_sha256
+        }));
+        if now.is_some() && nodes.len() == 10 {
+            break;
+        }
+    }
+    let mut result = json!({
+        "version": VERSION,
+        "storage_format": SCALE_FORMAT_V2,
+        "commit": commit,
+        "label_id": label_id,
+        "nodes": nodes,
+        "io_stats": stats
+    });
+    if matches!(request, Request::Page { .. }) {
+        result["next_after"] = json!(next_after);
+    }
+    Ok(result)
+}
+
+fn collect_by_label_git(
+    commit: &str,
+    lid: u32,
+    active_by_id: &BTreeMap<u32, ScaleRecord>,
+    out: &mut BTreeMap<u32, ScaleRecord>,
+    stats: &mut IoStats,
+) -> Result<()> {
+    let key = lid.to_le_bytes();
+    let bucket = routing_bucket(NS_LABEL, &key);
+    let rtg_rel = format!("routing/terms/{bucket:02x}.rtg");
+    if let Some(rtg_raw) = read_git_blob_opt(commit, &rtg_rel, stats) {
+        stats.routing_shards_opened += 1;
+        let archives = routing_shard_binary_search(&rtg_raw, NS_LABEL, &key)?;
+        for (aid, _) in archives {
+            let led_rel = format!("archives/{:02x}/{aid:08}.led", (aid >> 8) & 0xff);
+            if let Some(led_raw) = read_git_blob_opt(commit, &led_rel, stats) {
+                stats.ledgers_opened += 1;
+                let slots = ledger_lookup_label_slots(&led_raw, lid)?;
+                let mut by_block: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+                for s in slots {
+                    let su = s as usize;
+                    by_block
+                        .entry(su / BLOCK_SIZE)
+                        .or_default()
+                        .push(su % BLOCK_SIZE);
+                }
+                for (bidx, offs) in by_block {
+                    let recs = read_mba_block_git(commit, aid, bidx, stats)?;
+                    for off in offs {
+                        if let Some(r) = recs.get(off) {
+                            if !active_by_id.contains_key(&r.id) {
+                                out.insert(r.id, r.clone());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for r in active_by_id.values() {
+        if r.labels.contains(&lid) {
+            out.insert(r.id, r.clone());
+        }
+    }
+    Ok(())
+}
+
+fn collect_by_words_git(
+    commit: &str,
+    terms: &[String],
+    active_by_id: &BTreeMap<u32, ScaleRecord>,
+    out: &mut BTreeMap<u32, ScaleRecord>,
+    stats: &mut IoStats,
+) -> Result<()> {
+    let mut cand_archives: Option<BTreeSet<u32>> = None;
+    for w in terms {
+        let bucket = routing_bucket(NS_WORD, w.as_bytes());
+        let rtg_rel = format!("routing/terms/{bucket:02x}.rtg");
+        let set: BTreeSet<u32> = if let Some(rtg_raw) = read_git_blob_opt(commit, &rtg_rel, stats)
+        {
+            stats.routing_shards_opened += 1;
+            routing_shard_binary_search(&rtg_raw, NS_WORD, w.as_bytes())?
+                .into_iter()
+                .map(|(aid, _)| aid)
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
+        cand_archives = Some(match cand_archives {
+            None => set,
+            Some(prev) => prev.intersection(&set).copied().collect(),
+        });
+        if cand_archives.as_ref().is_some_and(BTreeSet::is_empty) {
+            break;
+        }
+    }
+    for aid in cand_archives.unwrap_or_default() {
+        let led_rel = format!("archives/{:02x}/{aid:08}.led", (aid >> 8) & 0xff);
+        let Some(led_raw) = read_git_blob_opt(commit, &led_rel, stats) else {
+            continue;
+        };
+        stats.ledgers_opened += 1;
+        let mut slot_set: Option<BTreeSet<u16>> = None;
+        for w in terms {
+            let s: BTreeSet<u16> = ledger_lookup_word_slots(&led_raw, w.as_bytes())?
+                .into_iter()
+                .collect();
+            slot_set = Some(match slot_set {
+                None => s,
+                Some(prev) => prev.intersection(&s).copied().collect(),
+            });
+            if slot_set.as_ref().is_some_and(BTreeSet::is_empty) {
+                break;
+            }
+        }
+        let mut by_block: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for s in slot_set.unwrap_or_default() {
+            let su = s as usize;
+            by_block
+                .entry(su / BLOCK_SIZE)
+                .or_default()
+                .push(su % BLOCK_SIZE);
+        }
+        for (bidx, offs) in by_block {
+            let recs = read_mba_block_git(commit, aid, bidx, stats)?;
+            for off in offs {
+                if let Some(r) = recs.get(off) {
+                    if !active_by_id.contains_key(&r.id) {
+                        out.insert(r.id, r.clone());
+                    }
+                }
+            }
+        }
+    }
+    for r in active_by_id.values() {
+        let rwords: HashSet<String> = normalize_words(&r.payload).into_iter().collect();
+        if terms.iter().all(|w| rwords.contains(w)) {
+            out.insert(r.id, r.clone());
+        }
+    }
+    Ok(())
 }
 
 /// Transparent Glacier `memoria rank` using paged term routing + selective block inflation.
@@ -554,7 +1145,17 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
     let mut scored: Vec<(ScaleRecord, crate::Metadata, f64, f64, f64, Vec<String>)> = Vec::new();
     let mut max_lex = 0.0_f64;
 
+    let target_plane = req.allowed_plane.unwrap_or(DatagramPlane::AdvisoryMemory);
     for r in cand_recs {
+        if r.plane != target_plane {
+            continue;
+        }
+        if matches!(
+            r.bitemporal,
+            Some(ref bt) if matches!(bt.status, crate::bitemporal::GuidanceStatus::Withdrawn { .. })
+        ) {
+            continue;
+        }
         if let Some(f) = req.time_from {
             if r.time_unix < f {
                 continue;
@@ -566,6 +1167,11 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
             }
         }
         let meta = r.metadata()?;
+        if let Some(max_s) = req.max_sensitivity {
+            if !sensitivity_permitted(meta, max_s) {
+                continue;
+            }
+        }
         if let Some(ref pred) = predicate {
             if !pred.matches(meta) {
                 continue;
@@ -646,6 +1252,10 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
                 "payload": r.payload,
                 "source": dicts.sources.get(&r.source_id),
                 "time_unix": r.time_unix,
+                "plane": r.plane,
+                "provenance": r.provenance,
+                "aux_blob_oid": r.aux_blob_oid,
+                "aux_sha256": r.aux_sha256,
                 "labels": labels,
                 "metadata": meta_map,
                 "metadata_bits": r.metadata_bits,
@@ -656,7 +1266,7 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
 
     Ok(json!({
         "version": VERSION,
-        "storage_format": "memoria.scale.v1",
+        "storage_format": SCALE_FORMAT_V2,
         "revision": commit,
         "query": req.query,
         "mode": req.mode,
@@ -794,7 +1404,7 @@ pub fn glacier_reverse_deps(
     };
     Ok(json!({
         "revision": commit,
-        "storage_format": "memoria.scale.v1",
+        "storage_format": SCALE_FORMAT_V2,
         "report": report,
         "io_stats": stats
     }))
@@ -851,8 +1461,24 @@ pub fn glacier_trace_history(note_id: u32, revs: &[&str]) -> Result<Value> {
 
 /// O(1) incremental Glacier capture onto `refs/heads/memoria/<branch>` via `git fast-import`.
 /// Enforces the 256-byte datagram payload limit, updates only active segment + touched edge shards
-/// (and seals a 4,096-record archive on rollover), never rewriting untouched sealed archives.
+/// + auxiliary overflow blobs (and seals a 4,096-record archive on rollover), never rewriting
+/// untouched sealed archives.
 pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Value> {
+    glacier_capture_conditional(
+        base,
+        branch,
+        request,
+        crate::engine::WriteCondition::ExpectedBase(base.to_owned()),
+    )
+}
+
+/// Conditional Glacier capture supporting `WriteCondition::ExpectedBase` and `ExpectedRef` CAS.
+pub fn glacier_capture_conditional(
+    base: &str,
+    branch: &str,
+    request: Capture,
+    condition: crate::engine::WriteCondition,
+) -> Result<Value> {
     let mut stats = IoStats::default();
     let mut active = load_active_git(base, &mut stats)?;
     let mut dicts = load_dictionaries(base, &mut stats);
@@ -866,8 +1492,37 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
     for (k, v) in request.labels {
         dicts.labels.entry(k).or_insert(v);
     }
+    for (id, name) in request.rename_labels {
+        if let Some(old) = dicts.labels.get_mut(&id) {
+            let key = name.trim().to_ascii_lowercase();
+            let old_key = old.trim().to_ascii_lowercase();
+            if key != old_key {
+                if dicts.aliases.get(&key) == Some(&id) {
+                    dicts.aliases.remove(&key);
+                }
+                dicts.aliases.insert(old_key, id);
+            }
+            *old = name;
+        }
+    }
+
+    // Validate and encode auxiliary overflow blobs (`note-data/aux/<id>.json`).
+    let mut aux_blobs: BTreeMap<u32, (Vec<u8>, String, String, Option<String>)> = BTreeMap::new();
+    for (id, aux) in &request.auxiliary {
+        aux.verify_integrity(*id)?;
+        let bytes = serde_json::to_vec(aux).map_err(|_| "auxiliary encoding")?;
+        let blob_oid = oid(&["hash-object", "--stdin"], &bytes)?;
+        let digest = aux
+            .body_sha256
+            .clone()
+            .unwrap_or_else(|| sha256_hex(&bytes));
+        aux_blobs.insert(*id, (bytes, blob_oid, digest, aux.external_id.clone()));
+    }
 
     let mut touched_edges: BTreeMap<usize, Vec<EdgeRecord>> = BTreeMap::new();
+    let mut bindings: Vec<crate::schema::AdmittedRecordBinding> =
+        Vec::with_capacity(request.nodes.len());
+
     for n in &request.nodes {
         if n.payload.len() > MAX_DATAGRAM_PAYLOAD_BYTES {
             return Err(format!(
@@ -876,12 +1531,68 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
                 n.payload.len()
             ));
         }
+        if n.id == 0 || n.context.provenance.trim().is_empty() {
+            return Err("missing identity or provenance".into());
+        }
+        // Anti-resurrection check on existing active or sealed redacted records.
+        if n.replaces && n.payload != "[REDACTED]" {
+            let existing = active
+                .iter()
+                .find(|r| r.id == n.id)
+                .cloned()
+                .or_else(|| get_by_id_git(base, n.id, &mut stats).ok().flatten().map(|(r, _)| r));
+            if let Some(old_rec) = existing {
+                if let Ok(old_meta) = old_rec.metadata() {
+                    let old_superseded = old_meta.get(Field::MaintenanceState)
+                        == Some(MaintenanceState::Superseded.into());
+                    let old_dismissed = old_rec.attention == Some(Attention::Dismissed);
+                    if old_rec.payload == "[REDACTED]" && old_superseded && old_dismissed {
+                        return Err(format!(
+                            "cannot silently resurrect redacted node {}",
+                            n.id
+                        ));
+                    }
+                }
+            }
+        }
         let validated = crate::store::resolve_input_classification(n)?;
         let time_unix = dicts
             .times
             .get(&n.time)
             .and_then(|s| parse_timestamp_str(s))
             .unwrap_or(0);
+        let mut attachments = request
+            .attachments
+            .get(&n.id)
+            .cloned()
+            .unwrap_or_default();
+        let (aux_blob_oid, aux_sha256) = if let Some((_, blob_oid, digest, ext_id)) =
+            aux_blobs.get(&n.id)
+        {
+            if request
+                .auxiliary
+                .get(&n.id)
+                .is_some_and(|a| a.long_body.is_some())
+            {
+                let att = crate::store::Attachment {
+                    kind: "long_body".into(),
+                    content_ref: format!("note-data/aux/{}.json", n.id),
+                    sha256: Some(digest.clone()),
+                    label: ext_id.clone(),
+                    asserted_by: None,
+                    verified: true,
+                };
+                if !attachments.iter().any(|a| a.content_ref == att.content_ref) {
+                    attachments.push(att);
+                }
+            }
+            (Some(blob_oid.clone()), Some(digest.clone()))
+        } else {
+            (None, None)
+        };
+        if n.replaces && n.payload == "[REDACTED]" {
+            attachments.clear();
+        }
         let rec = ScaleRecord {
             id: n.id,
             time_unix,
@@ -890,7 +1601,23 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
             payload: n.payload.clone(),
             metadata_bits: validated.metadata.bits(),
             metadata_present: validated.metadata.presence(),
+            plane: n.plane,
+            time_id: n.time,
+            provenance: n.context.provenance.clone(),
+            attention: request.attention.get(&n.id).copied(),
+            bitemporal: request.bitemporal.get(&n.id).cloned(),
+            attachments,
+            aux_blob_oid,
+            aux_sha256,
         };
+        bindings.push(crate::schema::AdmittedRecordBinding {
+            id: n.id,
+            metadata_bits: validated.metadata.bits(),
+            metadata_present: validated.metadata.presence(),
+            assessed_mask: validated.assessed_mask,
+            form_sha256: validated.form_sha256,
+            payload_sha256: crate::schema::payload_sha256_hex(n.payload.as_bytes()),
+        });
         if let Some(pos) = active.iter().position(|r| r.id == n.id) {
             active[pos] = rec;
         } else {
@@ -903,13 +1630,61 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
                 kind: e.kind.clone(),
                 version: 1,
                 active: true,
-                source_revision: base.to_owned(),
-                asserted_by: n.context.provenance.clone(),
-                evidence_ref: format!("note:{}", n.id),
+                source_revision: e
+                    .source_revision
+                    .clone()
+                    .unwrap_or_else(|| base.to_owned()),
+                asserted_by: e
+                    .asserted_by
+                    .clone()
+                    .unwrap_or_else(|| n.context.provenance.clone()),
+                evidence_ref: e
+                    .evidence_ref
+                    .clone()
+                    .unwrap_or_else(|| format!("note:{}", n.id)),
             };
             for b in [adj_bucket(er.src), adj_bucket(er.dst)] {
                 touched_edges.entry(b).or_default().push(er.clone());
             }
+        }
+    }
+
+    // Apply standalone attention / bitemporal / attachment / auxiliary updates to existing nodes
+    // (pulling a shadow copy into active if the node lives in an immutable sealed archive).
+    let captured_ids: BTreeSet<u32> = request.nodes.iter().map(|n| n.id).collect();
+    let mut side_update_ids: BTreeSet<u32> = BTreeSet::new();
+    side_update_ids.extend(request.attention.keys().copied());
+    side_update_ids.extend(request.bitemporal.keys().copied());
+    side_update_ids.extend(request.attachments.keys().copied());
+    side_update_ids.extend(request.auxiliary.keys().copied());
+    for uid in side_update_ids {
+        if captured_ids.contains(&uid) {
+            continue;
+        }
+        let mut rec = if let Some(pos) = active.iter().position(|r| r.id == uid) {
+            active[pos].clone()
+        } else if let Some((r, _)) = get_by_id_git(base, uid, &mut stats)? {
+            r
+        } else {
+            return Err(format!("unknown update target node {uid}"));
+        };
+        if let Some(&att) = request.attention.get(&uid) {
+            rec.attention = Some(att);
+        }
+        if let Some(bt) = request.bitemporal.get(&uid) {
+            rec.bitemporal = Some(bt.clone());
+        }
+        if let Some(atts) = request.attachments.get(&uid) {
+            rec.attachments.extend(atts.iter().cloned());
+        }
+        if let Some((_, blob_oid, digest, _)) = aux_blobs.get(&uid) {
+            rec.aux_blob_oid = Some(blob_oid.clone());
+            rec.aux_sha256 = Some(digest.clone());
+        }
+        if let Some(pos) = active.iter().position(|r| r.id == uid) {
+            active[pos] = rec;
+        } else {
+            active.push(rec);
         }
     }
 
@@ -920,8 +1695,7 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
     if active.len() >= ARCHIVE_CAPACITY {
         // Seal an immutable 4,096-record archive in a temp staging dir, then emit its `.mba`, `.led`,
         // updated `id_directory.bin`, and touched `.rtg` shards cleanly into `git fast-import`.
-        let stage =
-            std::env::temp_dir().join(format!("memoria-glacier-seal-{}", std::process::id()));
+        let stage = unique_stage_dir("memoria-glacier-seal");
         let _ = std::fs::remove_dir_all(&stage);
         let store = ScaleStore::open(&stage)?;
         // Copy existing id_directory.bin into stage if present
@@ -974,6 +1748,10 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
         files_to_write.push(("active/segment.bin".into(), raw));
     }
 
+    for (id, (bytes, _, _, _)) in aux_blobs {
+        files_to_write.push((format!("aux/{id}.json"), bytes));
+    }
+
     let dict_bytes = serde_json::to_vec(&dicts).map_err(|_| "encode dicts")?;
     files_to_write.push(("meta/dictionaries.json".into(), dict_bytes));
 
@@ -996,28 +1774,91 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
         files_to_write.push((rel, encode_adj_shard(&existing)));
     }
 
-    let commit = commit_glacier_files(base, branch, &files_to_write, "Capture Glacier datagrams")?;
+    let (commit, final_branch, receipt) = commit_glacier_files_conditional(
+        base,
+        branch,
+        &files_to_write,
+        "Capture Glacier datagrams",
+        bindings,
+        condition,
+    )?;
     Ok(json!({
         "status": "pending",
-        "storage_format": "memoria.scale.v1",
+        "storage_format": SCALE_FORMAT_V2,
         "commit": commit,
-        "branch": branch,
+        "branch": final_branch,
         "base": base,
-        "rolled_over": rolled_over
+        "rolled_over": rolled_over,
+        "admission_receipt": receipt
     }))
 }
 
-/// Reversible v2 -> Glacier (`memoria.scale.v1`) migration command (`memoria migrate-glacier`).
+/// Native Glacier redaction (`lifecycle::redact_node`) with anti-resurrection semantics (#179).
+/// Shadows any immutable sealed archive entry in `active/segment.bin` with `[REDACTED]`,
+/// `MaintenanceState::Superseded`, and `Attention::Dismissed`.
+pub fn glacier_redact_node(base: &str, node_id: u32, branch_slug: &str) -> Result<Value> {
+    let commit = revision(base)?;
+    if branch_slug.is_empty()
+        || branch_slug.len() > 64
+        || !branch_slug
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    {
+        return Err("invalid pending branch".into());
+    }
+    let mut stats = IoStats::default();
+    let Some((mut rec, _)) = get_by_id_git(&commit, node_id, &mut stats)? else {
+        return Err(format!("unknown node {node_id}"));
+    };
+    let mut meta = rec.metadata()?;
+    meta.set(MaintenanceState::Superseded);
+    rec.set_metadata(meta);
+    rec.payload = "[REDACTED]".to_owned();
+    rec.attention = Some(Attention::Dismissed);
+    rec.attachments.clear();
+    rec.aux_blob_oid = None;
+    rec.aux_sha256 = None;
+
+    let mut active = load_active_git(&commit, &mut stats)?;
+    if let Some(pos) = active.iter().position(|r| r.id == node_id) {
+        active[pos] = rec;
+    } else {
+        active.push(rec);
+    }
+    let mut raw = Vec::with_capacity(active.len() * 128);
+    for r in &active {
+        encode_record(&mut raw, r);
+    }
+    let full_branch = format!("refs/heads/memoria/{branch_slug}");
+    let (new_commit, final_branch, _) = commit_glacier_files_conditional(
+        &commit,
+        &full_branch,
+        &[("active/segment.bin".into(), raw)],
+        "Redact Glacier datagram",
+        Vec::new(),
+        crate::engine::WriteCondition::ExpectedBase(commit.clone()),
+    )?;
+    Ok(json!({
+        "status": "pending",
+        "storage_format": SCALE_FORMAT_V2,
+        "commit": new_commit,
+        "branch": final_branch,
+        "base": commit,
+        "redacted_node_id": node_id,
+        "hard_delete_guidance": "Git preserves prior revisions. For irreversible erasure, export excluding restricted/redacted nodes (`memoria export HEAD json <out> 1`) into a fresh repository and destroy old clones, archives, backups, and remotes."
+    }))
+}
+
+/// Reversible v2 -> Glacier (`memoria.scale.v2`) migration command (`memoria migrate-glacier`).
 /// Reads canonical v2 `Snapshot::load(base)`, packs records into sealed 4,096-record archives +
-/// bounded active window + `meta/dictionaries.json` + `.adj` edge shards, and commits onto
-/// `refs/heads/memoria/<branch>` (removing legacy v2 flat `note-data/<id>` & `note-data/graph`
-/// only in the new commit while preserving complete v2 Git history!).
+/// bounded active window + `meta/dictionaries.json` + `.adj` edge shards + `aux/*.json`, and
+/// commits onto `refs/heads/memoria/<branch>` (preserving complete v2 Git history!).
 pub fn migrate_v2_to_glacier(base_rev: &str, branch_slug: &str) -> Result<Value> {
     let base = revision(base_rev)?;
     if is_glacier_commit(&base) {
         return Ok(json!({
             "status": "already_glacier",
-            "storage_format": "memoria.scale.v1",
+            "storage_format": SCALE_FORMAT_V2,
             "base": base
         }));
     }
@@ -1028,11 +1869,11 @@ pub fn migrate_v2_to_glacier(base_rev: &str, branch_slug: &str) -> Result<Value>
         &base,
         &full_branch,
         &files,
-        "Migrate note-data to memoria.scale.v1 Glacier layout",
+        "Migrate note-data to memoria.scale.v2 Glacier layout",
     )?;
     Ok(json!({
         "status": "migrated",
-        "storage_format": "memoria.scale.v1",
+        "storage_format": SCALE_FORMAT_V2,
         "base": base,
         "commit": commit,
         "branch": full_branch,
@@ -1081,13 +1922,13 @@ pub fn verify_migration(base: &str, candidate: &str) -> Result<()> {
 
 fn migration_files(base: &str) -> Result<(Vec<(String, Vec<u8>)>, usize, usize)> {
     let snap = Snapshot::load(&base)?;
-    let stage =
-        std::env::temp_dir().join(format!("memoria-migrate-glacier-{}", std::process::id()));
+    let stage = unique_stage_dir("memoria-migrate-glacier");
     let _ = std::fs::remove_dir_all(&stage);
     let store = ScaleStore::open(&stage)?;
     let mut stats = IoStats::default();
 
     let mut all_recs: Vec<ScaleRecord> = Vec::with_capacity(snap.records.len());
+    let mut migrated_aux_files: Vec<(String, Vec<u8>)> = Vec::new();
     for (&id, dg) in &snap.records {
         let time_unix = snap
             .graph
@@ -1095,12 +1936,34 @@ fn migration_files(base: &str) -> Result<(Vec<(String, Vec<u8>)>, usize, usize)>
             .get(&dg.time)
             .and_then(|s| parse_timestamp_str(s))
             .unwrap_or(0);
-        let labels = snap
-            .graph
-            .nodes
-            .get(&id)
+        let ctx = snap.graph.nodes.get(&id);
+        let labels = ctx
             .map(|c| c.labels.iter().copied().collect())
             .unwrap_or_default();
+        let provenance = ctx.map(|c| c.provenance.clone()).unwrap_or_default();
+        let plane = snap.graph.planes.get(&id).copied().unwrap_or_default();
+        let attention = snap.graph.attention.get(&id).copied();
+        let bitemporal = snap.graph.bitemporal.get(&id).cloned();
+        let attachments = snap.graph.attachments.get(&id).cloned().unwrap_or_default();
+
+        // Preserve any >240B auxiliary overflow blob (`note-data/aux/<id>.json`) losslessly.
+        let aux_rel = format!("aux/{id}.json");
+        let (aux_blob_oid, aux_sha256) =
+            if let Some(raw_aux) = read_git_blob_opt(base, &aux_rel, &mut stats) {
+                let aux: crate::engine::AuxiliaryRecord = serde_json::from_slice(&raw_aux)
+                    .map_err(|e| format!("corrupt auxiliary record {id} during migration: {e}"))?;
+                aux.verify_integrity(id)?;
+                let blob_oid = oid(&["hash-object", "--stdin"], &raw_aux)?;
+                let digest = aux
+                    .body_sha256
+                    .clone()
+                    .unwrap_or_else(|| sha256_hex(&raw_aux));
+                migrated_aux_files.push((aux_rel, raw_aux));
+                (Some(blob_oid), Some(digest))
+            } else {
+                (None, None)
+            };
+
         all_recs.push(ScaleRecord {
             id,
             time_unix,
@@ -1109,6 +1972,14 @@ fn migration_files(base: &str) -> Result<(Vec<(String, Vec<u8>)>, usize, usize)>
             payload: dg.payload.clone(),
             metadata_bits: dg.metadata.bits(),
             metadata_present: dg.metadata.presence(),
+            plane,
+            time_id: dg.time,
+            provenance,
+            attention,
+            bitemporal,
+            attachments,
+            aux_blob_oid,
+            aux_sha256,
         });
     }
     all_recs.sort_by_key(|r| r.id);
@@ -1181,6 +2052,7 @@ fn migration_files(base: &str) -> Result<(Vec<(String, Vec<u8>)>, usize, usize)>
             }
         }
     }
+    files.extend(migrated_aux_files);
     let _ = std::fs::remove_dir_all(&stage);
 
     Ok((files, all_recs.len(), edges_migrated))
@@ -1191,37 +2063,56 @@ fn glacier_repo_lock() -> Result<crate::archive::ArchiveLock> {
     let common = std::str::from_utf8(&raw)
         .map_err(|_| "invalid git-common-dir")?
         .trim();
-    let dir = PathBuf::from(common).join("memoria");
+    let p = PathBuf::from(common);
+    let abs = if p.is_absolute() {
+        p
+    } else {
+        crate::store::current_repo_root()?.join(p)
+    };
+    let dir = abs.join("memoria");
     crate::archive::ArchiveLock::acquire(&dir)
 }
 
-fn commit_glacier_files(
+fn commit_glacier_files_conditional(
     base: &str,
     branch: &str,
     files: &[(String, Vec<u8>)],
     msg: &str,
-) -> Result<String> {
+    bindings: Vec<crate::schema::AdmittedRecordBinding>,
+    condition: crate::engine::WriteCondition,
+) -> Result<(String, String, Option<crate::schema::AdmissionReceipt>)> {
     let _lock = glacier_repo_lock()?;
 
     let tree = crate::store::prepare_tree(base, files, false)?;
-    crate::admission::verify_tree(base, &tree)?;
-    if let Ok(existing) = revision(branch) {
-        if oid(
-            &["rev-parse", "--verify", &format!("{existing}^{{tree}}")],
-            &[],
-        )? != tree
-        {
-            return Err("pending branch contains a different capture".into());
+    let receipt = (!bindings.is_empty())
+        .then(|| crate::schema::AdmissionReceipt::new(base.to_owned(), tree.clone(), bindings));
+    crate::admission::verify_tree_with_admission(base, &tree, receipt.as_ref())?;
+    let (final_branch, expected) = match condition {
+        crate::engine::WriteCondition::ExpectedRef {
+            ref_name,
+            expected_oid,
+        } => (ref_name, expected_oid),
+        crate::engine::WriteCondition::ExpectedBase(_) => {
+            if let Ok(existing) = revision(branch) {
+                if oid(
+                    &["rev-parse", "--verify", &format!("{existing}^{{tree}}")],
+                    &[],
+                )? != tree
+                {
+                    return Err("pending branch contains a different capture".into());
+                }
+                crate::admission::verify_data_only(base, &existing)?;
+                git(&["check-ref-format", branch], &[])?;
+                let check = format!("verify HEAD {base}\nverify {branch} {existing}\n");
+                git(&["update-ref", "--stdin"], check.as_bytes())?;
+                return Ok((existing, branch.to_owned(), receipt));
+            }
+            (branch.to_owned(), None)
         }
-        crate::admission::verify_data_only(base, &existing)?;
-        git(&["check-ref-format", branch], &[])?;
-        let check = format!("verify HEAD {base}\nverify {branch} {existing}\n");
-        git(&["update-ref", "--stdin"], check.as_bytes())?;
-        return Ok(existing);
-    }
+    };
     let commit = crate::store::commit_prepared(base, &tree, msg)?;
-    crate::store::publish_pending(base, branch, &commit, None)?;
-    Ok(commit)
+    crate::store::publish_pending(base, &final_branch, &commit, expected.as_deref())?;
+    Ok((commit, final_branch, receipt))
 }
 
 fn commit_glacier_replace_note_data(
@@ -1894,6 +2785,22 @@ pub fn reconcile_glacier_commits(
             }
         }
         updates.push((rel.clone(), TreeUpdate::Inline(encode_adj_shard(&merged_edges))));
+    }
+
+    // 7. O(delta) 3-way merge of touched `aux/<id>.json` overflow blobs.
+    for (rel, r_oid) in &r_diff {
+        if crate::store::parse_aux_path(rel).is_none() {
+            continue;
+        }
+        match l_diff.get(rel) {
+            None => {
+                updates.push((rel.clone(), TreeUpdate::ExistingOid(r_oid.clone())));
+            }
+            Some(l_oid) if l_oid == r_oid => {}
+            Some(_) => {
+                return Err(format!("conflict: contradictory edits to auxiliary blob '{rel}'"));
+            }
+        }
     }
 
     build_merged_glacier_tree(left, &updates)

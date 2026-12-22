@@ -66,7 +66,7 @@ pub fn version_info() -> Value {
         "crate_name": env!("CARGO_PKG_NAME"),
         "version": env!("CARGO_PKG_VERSION"),
         "schema_version": VERSION,
-        "storage_formats": ["v2_flat", "memoria.scale.v1"],
+        "storage_formats": ["v2_flat", "memoria.scale.v1", "memoria.scale.v2"],
         "decapod_required_for_core": false,
         "global_flags": ["--store <PATH>", "--repo <PATH>", "--version", "--help"],
         "env_store_var": "MEMORIA_STORE"
@@ -748,6 +748,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             time: time_id,
             metadata: BTreeMap::new(),
             classification: Some(classification_form.clone()),
+            plane: memoria_core::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: provenance_str.clone(),
                 labels: label_ids.clone(),
@@ -994,6 +995,8 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         denied_sources: Vec::new(),
         min_score: None,
         filter: req.filter.clone(),
+        max_sensitivity: None,
+        allowed_plane: None,
     })?;
     let mut hits = rank_out
         .get("hits")

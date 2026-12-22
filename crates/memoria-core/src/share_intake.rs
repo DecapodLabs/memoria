@@ -1218,6 +1218,7 @@ pub fn drain_share_queue(req: &ShareDrainRequest) -> Result<Value> {
                 crate::schema::explicit_form_from_logical_map(&metadata)
                     .map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: format!(
                     "share_sheet:{}:{}:{}",

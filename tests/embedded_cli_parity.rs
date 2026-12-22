@@ -239,6 +239,7 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
                             .expect("valid classification"),
                     ),
                     metadata: Map::new(),
+                    plane: memoria::DatagramPlane::AdvisoryMemory,
                     context: Context {
                         provenance: "fixture:1".to_string(),
                         labels: lset.clone(),
@@ -256,6 +257,7 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
                             .expect("valid classification"),
                     ),
                     metadata: Map::new(),
+                    plane: memoria::DatagramPlane::AdvisoryMemory,
                     context: Context {
                         provenance: "fixture:2".to_string(),
                         labels: lset,
@@ -340,6 +342,8 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
             fuzzy_candidate_budget: None,
             denied_sources: Vec::new(),
             filter: None,
+            max_sensitivity: None,
+            allowed_plane: None,
         })
         .unwrap();
     assert_eq!(cli_rank["hits"], emb_rank["hits"]);

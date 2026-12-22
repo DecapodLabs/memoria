@@ -549,3 +549,105 @@ pub fn derive_prism_relevance(
         elapsed_ms_tenths: (started.elapsed().as_secs_f64() * 10.0) as u64,
     }
 }
+
+/// Load authorized `PrismHistoryItem`s directly from a Glacier v2 commit (#179).
+/// Enforces `LibrarianGrant` (`Sensitivity` fail-closed + `DatagramPlane::AdvisoryMemory` wall),
+/// excludes `[REDACTED]` and `Withdrawn` records, preserves `provenance` as `origin_id` and
+/// `bitemporal` validity windows, with zero v2 flat-tree fallback.
+pub fn load_prism_history_from_glacier(
+    rev: &str,
+    grant: &LibrarianGrant,
+    now: i64,
+) -> Result<(Vec<PrismHistoryItem>, Set<String>), String> {
+    let commit = crate::store::revision(rev)?;
+    if !crate::glacier_cli::is_glacier_commit(&commit) {
+        return Err("commit is not a Glacier store".into());
+    }
+    let (_dicts, records, _edges, _stats) = crate::glacier_cli::glacier_load_all_records(&commit)?;
+    let mut items = Vec::new();
+    let mut withdrawn = Set::new();
+
+    for (id, rec) in records {
+        let source_id = format!("note:{id}");
+        if rec.payload == "[REDACTED]"
+            || matches!(
+                rec.bitemporal,
+                Some(ref bt) if matches!(bt.status, crate::bitemporal::GuidanceStatus::Withdrawn { .. })
+            )
+        {
+            withdrawn.insert(source_id);
+            continue;
+        }
+        if !grant.permits_glacier_record(&rec, now, LibrarianAction::Disclose) {
+            continue;
+        }
+        let meta = rec.metadata()?;
+        let sens = meta
+            .get(crate::Field::Sensitivity)
+            .map(|v| v.code())
+            .unwrap_or(3);
+        let origin_id = if rec.provenance.is_empty() {
+            format!("glacier::note::{id}")
+        } else {
+            rec.provenance.clone()
+        };
+        let (valid_from, valid_until) = rec
+            .bitemporal
+            .as_ref()
+            .map(|bt| {
+                (
+                    bt.temporal.valid_from.as_ref().and_then(|p| p.timestamp),
+                    bt.temporal.valid_until.as_ref().and_then(|p| p.timestamp),
+                )
+            })
+            .unwrap_or((None, None));
+        let kind = match meta.get(crate::Field::NodeKind) {
+            Some(crate::Value::NodeKind(crate::NodeKind::Goal))
+            | Some(crate::Value::NodeKind(crate::NodeKind::Task)) => PrismReasonKind::CurrentTask,
+            Some(crate::Value::NodeKind(crate::NodeKind::Preference)) => {
+                PrismReasonKind::ExplicitInterest
+            }
+            _ => PrismReasonKind::CorroboratingObservation,
+        };
+        items.push(PrismHistoryItem {
+            source_id,
+            origin_id,
+            revision: 1,
+            text: rec.payload.clone(),
+            kind,
+            tier: PrismSourceTier::GlacierArchive,
+            span_start: 0,
+            span_end: rec.payload.len(),
+            timestamp: rec.time_unix as i64,
+            valid_from,
+            valid_until,
+            relationship_path: vec![format!("glacier:{id}")],
+            graph_hops: 0,
+            is_prism_or_summary: false,
+            exposure_only: false,
+            access: SourceAccessBoundary {
+                store_id: None,
+                root_id: None,
+                project: None,
+                is_personal: false,
+                sensitivity: sens,
+                allowed_audiences: Vec::new(),
+            },
+        });
+    }
+    Ok((items, withdrawn))
+}
+
+/// Run PRISM relevance derivation directly against a Glacier v2 commit (#179).
+pub fn derive_prism_relevance_from_glacier(
+    req: &PrismRelevanceRequest,
+) -> Result<PrismRelevanceResponse, String> {
+    let effective_grant = match &req.delegated_for {
+        Some(requester) => req.grant.intersect_with_requesting_caller(requester),
+        None => req.grant.clone(),
+    };
+    let (items, withdrawn) =
+        load_prism_history_from_glacier(&req.library_revision, &effective_grant, req.now)?;
+    let lineage_map: Map<String, OriginLineageRecord> = Map::new();
+    Ok(derive_prism_relevance(req, &items, &lineage_map, &withdrawn))
+}

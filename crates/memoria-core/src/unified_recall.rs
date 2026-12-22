@@ -586,10 +586,75 @@ pub fn search_turns_and_notes(req: &UnifiedSearchRequest) -> Result<UnifiedSearc
     let mut note_hits = Vec::new();
     if let Some(ref rev) = req.note_revision {
         if let Ok(commit) = revision(rev) {
-            if let Ok(snap) = Snapshot::load(&commit) {
-                let mut scratch = HashMap::new();
+            let mut scratch = HashMap::new();
+            if crate::glacier_cli::is_glacier_commit(&commit) {
+                if let Ok((_dicts, records, _edges, _stats)) =
+                    crate::glacier_cli::glacier_load_all_records(&commit)
+                {
+                    for (id, rec) in records {
+                        if rec.plane != crate::DatagramPlane::AdvisoryMemory
+                            || rec.payload == "[REDACTED]"
+                            || matches!(
+                                rec.bitemporal,
+                                Some(ref bt) if matches!(bt.status, crate::bitemporal::GuidanceStatus::Withdrawn { .. })
+                            )
+                        {
+                            continue;
+                        }
+                        let Ok(meta) = rec.metadata() else {
+                            continue;
+                        };
+                        if !crate::glacier_cli::sensitivity_permitted(
+                            meta,
+                            req.scope.max_sensitivity,
+                        ) {
+                            continue;
+                        }
+                        if let Some(ref pred) = note_predicate {
+                            if !pred.matches(meta) {
+                                continue;
+                            }
+                        }
+                        let pl = rec.payload.to_ascii_lowercase();
+                        let stems: Set<String> =
+                            tokenize(&pl).into_iter().map(|t| stem_token(&t)).collect();
+                        let lex = if pq.stemmed_tokens.is_empty() {
+                            0.0
+                        } else {
+                            pq.stemmed_tokens
+                                .iter()
+                                .filter(|s| stems.contains(s.as_str()))
+                                .count() as f64
+                                / pq.stemmed_tokens.len() as f64
+                        };
+                        let tri =
+                            packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&pl], &mut scratch);
+                        let base = 0.6 * lex + 0.4 * tri;
+                        let s = (base * (1.0 + crate::schema::contextual_ordinal_rank_boost(meta)))
+                            .clamp(0.0, 1.0);
+                        if s >= min_score {
+                            note_hits.push(MatchedNoteHit {
+                                node_id: id,
+                                payload: rec.payload,
+                                score: (s * 10000.0).round() / 10000.0,
+                                untrusted_data: true,
+                                instructions_inert: true,
+                            });
+                        }
+                    }
+                    note_hits.sort_by(|a, b| {
+                        b.score
+                            .partial_cmp(&a.score)
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then_with(|| a.node_id.cmp(&b.node_id))
+                    });
+                    note_hits.truncate(req.max_threads);
+                }
+            } else if let Ok(snap) = Snapshot::load(&commit) {
                 for (&id, dg) in &snap.records {
-                    if dg.payload == "[REDACTED]"
+                    if snap.graph.planes.get(&id).copied().unwrap_or_default()
+                        != crate::DatagramPlane::AdvisoryMemory
+                        || dg.payload == "[REDACTED]"
                         || crate::bitemporal::is_withdrawn_current(&snap.graph, id)
                     {
                         continue;

@@ -46,6 +46,7 @@ flowchart LR
 |---|---|---|
 | Core workflow | Capture a classified note and retrieve its evidence and links from a fresh clone | `tests/journey.rs` |
 | Mandatory 14-dimension classification & pre-commit admission (#186, #127, #162, #166) | Enforce complete 14-dimension datagram classification as a runtime admission contract across CLI (`remember`, `revise`, `capture`), embedded library, internal writers, Glacier storage, staged `pre-commit` hook (`verify-staged`), and connector admission (`verify-admission`), distinguishing explicit `unknown` from known zero (`priority=0`/`P0`) and omitted input, while verifying private note writes before commit/ref mutation and pinning published `main` readback | `tests/mandatory_classification_186_127.rs`, `tests/sync.rs`, `tests/protected_pr.rs` |
+| Glacier v2 schema parity & wire-byte qualification (#179) | Upgrade Glacier storage to `memoria.scale.v2` preserving the 6-byte 14-dimension `Metadata` trailer alongside typed `DatagramPlane` (`AdvisoryMemory` vs `ControlPlane`), `provenance`, `Attention`, `Attachments`, `BitemporalRecord`, and SHA-256-verified `note-data/aux/<id>.json` overflow blobs with backward-compatible `memoria.scale.v1` reads, lossless `migrate_v2_to_glacier`, 3-way Glacier reconciliation, fail-closed `Sensitivity` + plane separation across `MemoriaEngine`, `bitemporal`, `lineage`, `lifecycle::redact_node`, `provenance`, `unified_recall`, `librarian`, `derived_views`, and `prism`, and raw wire-byte cross-format regression verification (linking #172/#173/#167) | `tests/glacier_v2_parity_179.rs`, `tests/glacier_cli_qualification.rs` |
 | Standalone embedded engine (#109) | Expose pure offline storage, atomic CAS writes, long-body/aux round-trip, lineage, dependency review, and bitemporal recall via `memoria-core` with zero Decapod dependency | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
 | Bitemporal & scoped recall (#110) | Resolve valid-time vs known-time, scoped exceptions, negative/expired rules, contradictions under tight budgets, independent evidence dimensions, and withdrawn suppression | `tests/bitemporal_known_answer.rs` |
 | Conversation & turn provenance (#112) | Link derived notes to source conversation ID, client ref, turn/span range, edit revision, branch, and available time via auxiliary metadata (preserving 256-byte core datagrams), with replay dedup, optional transcripts, credential-free URLs, and untrusted-data quarantine | `tests/provenance_and_recall.rs` |
@@ -152,16 +153,16 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 94 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (27), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (43)
-- Core modules: 12 | Workflows: 4 | Integration targets: 41
+- Tracked significant codebase files: 95 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (27), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (44)
+- Core modules: 12 | Workflows: 4 | Integration targets: 42
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
+- Repository signal fingerprint: `4ccb86b5d565874099c6233f155e902c0a8a1620f54fd15cf2d36747375d7034`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (44 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

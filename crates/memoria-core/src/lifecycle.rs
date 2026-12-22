@@ -266,7 +266,11 @@ pub fn export_rev(
     max_sensitivity: Option<u8>,
 ) -> Result<Value> {
     let commit = revision(rev)?;
-    let snap = Snapshot::load(&commit)?;
+    let snap = if crate::glacier_cli::is_glacier_commit(&commit) {
+        crate::glacier_cli::glacier_load_snapshot_view(&commit)?.0
+    } else {
+        Snapshot::load(&commit)?
+    };
     let note_tree = oid(
         &["rev-parse", "--verify", &format!("{commit}:note-data")],
         &[],
@@ -421,6 +425,9 @@ pub fn privacy_audit(rev: &str) -> Result<Value> {
 /// linked copies without printing their contents, and honestly documents Git history retention.
 pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
     let commit = revision(base)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_redact_node(&commit, node_id, branch);
+    }
     let snap = Snapshot::load(&commit)?;
     let existing = snap.records.get(&node_id).ok_or("unknown node ID")?;
     let existing_ctx = snap.graph.nodes[&node_id].clone();
@@ -536,6 +543,7 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
                 crate::schema::explicit_form_from_logical_map(&metadata)
                     .map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: redacted_ctx,
             replaces: true,
         }],
@@ -577,7 +585,11 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
 /// Detect exact and near-duplicate nodes (>= 80% token Jaccard similarity) without mutating state (#15).
 pub fn find_duplicates(rev: &str) -> Result<Value> {
     let commit = revision(rev)?;
-    let snap = Snapshot::load(&commit)?;
+    let snap = if crate::glacier_cli::is_glacier_commit(&commit) {
+        crate::glacier_cli::glacier_load_snapshot_view(&commit)?.0
+    } else {
+        Snapshot::load(&commit)?
+    };
     let mut exact_groups: Map<String, Vec<u32>> = Map::new();
     let mut token_sets: Vec<(u32, Set<String>)> = Vec::with_capacity(snap.records.len());
 
@@ -638,7 +650,11 @@ pub fn find_duplicates(rev: &str) -> Result<Value> {
 /// Detect active unresolved contradictions and supersession anomalies (#24).
 pub fn find_contradictions(rev: &str) -> Result<Value> {
     let commit = revision(rev)?;
-    let snap = Snapshot::load(&commit)?;
+    let snap = if crate::glacier_cli::is_glacier_commit(&commit) {
+        crate::glacier_cli::glacier_load_snapshot_view(&commit)?.0
+    } else {
+        Snapshot::load(&commit)?
+    };
     let mut active_contradictions = Vec::new();
     let mut supersession_anomalies = Vec::new();
     let mut supersession_chains = Vec::new();

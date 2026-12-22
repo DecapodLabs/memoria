@@ -96,6 +96,7 @@ fn node_input(
                 .expect("valid test classification"),
         ),
         metadata: Map::new(),
+        plane: memoria::DatagramPlane::AdvisoryMemory,
         context: Context {
             provenance: format!("known-answer:node-{id}"),
             labels,
@@ -822,6 +823,8 @@ fn known_answer_set_full_bitemporal_scoped_and_withdrawn_verification() {
             fuzzy_candidate_budget: None,
             denied_sources: Vec::new(),
             filter: None,
+            max_sensitivity: None,
+            allowed_plane: None,
         })
         .unwrap();
     assert!(ranked["hits"].as_array().unwrap().is_empty());
