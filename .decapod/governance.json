@@ -56,6 +56,11 @@
       "id": "qualify138",
       "summary": "Retain cold correction baseline and qualify PRISM through the CLI under 0.199.0",
       "input_digest": "sha256:a1e8823bea01503fb604f0ca5f950056d6f715d475dfb9194e00525662cfbdaf"
+    },
+    {
+      "id": "synthetic-redaction",
+      "summary": "Generate synthetic test canaries at runtime without changing retrieval or redaction assertions",
+      "input_digest": "sha256:d414bae8864d687d381db9f11b0349cafc40bba155f44a362b8d46f3494b94ad"
     }
   ],
   "intents": {
@@ -99,33 +104,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
-          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
-          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
+          "reason": "Redaction test canaries stay synthetic and isolated from repository snapshots. The PRISM command preserves the existing permission and release boundaries.",
+          "reviewed_code_fingerprint": "6fc390a317504b7304aa7740c0e115532b5082dbf9d8dbccbd94c6eef83ef454",
+          "reviewed_diff_fingerprint": "66d9528c6012f05142b02430c71cde4a9ce8fabf1a3ceb1effedb8525b6f9902",
           "spec_material_hash": "8ad572b3de2087e8eb93e5c72460ef1021eabc7b9d01b4ba612ed4455361d1bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
-          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
-          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
+          "reason": "Redaction test canaries stay synthetic and isolated from repository snapshots. The PRISM command preserves the existing permission and release boundaries.",
+          "reviewed_code_fingerprint": "6fc390a317504b7304aa7740c0e115532b5082dbf9d8dbccbd94c6eef83ef454",
+          "reviewed_diff_fingerprint": "66d9528c6012f05142b02430c71cde4a9ce8fabf1a3ceb1effedb8525b6f9902",
           "spec_material_hash": "35fe8867dc526b5cfcec9972856f6397e093451d48614b636251d263f5138906"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
-          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
-          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
+          "reason": "Redaction test canaries stay synthetic and isolated from repository snapshots. The PRISM command preserves the existing permission and release boundaries.",
+          "reviewed_code_fingerprint": "6fc390a317504b7304aa7740c0e115532b5082dbf9d8dbccbd94c6eef83ef454",
+          "reviewed_diff_fingerprint": "66d9528c6012f05142b02430c71cde4a9ce8fabf1a3ceb1effedb8525b6f9902",
           "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The PRISM command only transforms submitted records and preserves local authority. The accepted proof commands and execution policy remain unchanged.",
-          "reviewed_code_fingerprint": "4997c1db0d5b30ba41b7dab0e27a765948f7e0aa0fa1a93eabeef4dcf6810857",
-          "reviewed_diff_fingerprint": "70e1a0e82b3c49bd49dc7f22b9821217b403ff1354cf0a78ed8fffef5dc8fcc0",
+          "reason": "Redaction test canaries stay synthetic and isolated from repository snapshots. The PRISM command preserves the existing permission and release boundaries.",
+          "reviewed_code_fingerprint": "6fc390a317504b7304aa7740c0e115532b5082dbf9d8dbccbd94c6eef83ef454",
+          "reviewed_diff_fingerprint": "66d9528c6012f05142b02430c71cde4a9ce8fabf1a3ceb1effedb8525b6f9902",
           "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
         }
       ],
@@ -137,13 +142,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797940810Z"
+      "updated_at": "1797940871Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2a15b7f4d6ee52094f8354ae87d6aea08fec43e7dc4156c0d25ecfcc89788688",
+      "artifact_hash": "sha256:58282f2f52f23208095c85357a29d23e1c2b893ed29ce4a15bdea4dcf3751bc4",
       "checks": [
         {
           "name": "configuration parity",
@@ -152,6 +157,10 @@
         {
           "name": "existing cold retrieval evidence",
           "status": "partial"
+        },
+        {
+          "name": "native snapshot",
+          "status": "failed"
         },
         {
           "name": "preserved authored files",
@@ -186,10 +195,17 @@
             "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAEG8VCHVBZWQXHF7C0C9V7N",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAEG8V9PB3BG3MGVHMFQ3GXZ",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAEG8VCHVBZWQXHF7C0C9V7N": {
@@ -233,6 +249,23 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "tests/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/share_reading_cited.rs",
+                  "Snapshot input rejected static synthetic credentials before tests. Generate deterministic redaction canaries at test runtime, preserving positive and negative controls."
+                ],
+                "proof_refs": [
+                  "native snapshot"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -242,6 +275,7 @@
       "destination": "pull request",
       "evidence": [
         "Prior study 300e281 retained with expired custody at 3d1620c. Historical CLI rank recovered 5/5 and current rank 4/5. #54 keeps the PRISM comparison unverified until full Cargo proof.",
+        "Snapshot input rejected static synthetic credentials before tests. Generate deterministic redaction canaries at test runtime, preserving positive and negative controls.",
         "git diff 300e281 -- tests src crates and git diff origin/main -- .decapod/config.toml are empty. Official Decapod 0.199.0 contains the measured tool lookup change."
       ],
       "inspected_files": [
@@ -253,7 +287,9 @@
         "crates/memoria-core/src/prism.rs",
         "src/main.rs",
         "tests/cold_prism.rs",
-        "tests/qualification138/measure.py"
+        "tests/p0_refresh_and_verified_fix_158_159.rs",
+        "tests/qualification138/measure.py",
+        "tests/share_reading_cited.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"

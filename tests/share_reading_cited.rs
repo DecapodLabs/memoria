@@ -281,6 +281,7 @@ fn share_120_url_text_document_durable_queue_and_256_byte_contract() {
 #[test]
 fn share_120_redaction_before_persistence_and_sanitized_diagnostics() {
     let dir = make_temp_repo("share_120_redact");
+    let synthetic_key = format!("AKIA{}", "TEST".repeat(4));
     let engine = MemoriaEngine::open(&dir).unwrap();
 
     let ack = engine
@@ -292,7 +293,7 @@ fn share_120_redaction_before_persistence_and_sanitized_diagnostics() {
             },
             destination: None,
             remember_destination: false,
-            note: Some("AWS key AKIAIOSFODNN7EXAMPLE for rotation".into()),
+            note: Some(format!("AWS key {synthetic_key} for rotation")),
             read_later: true,
             provenance: prov("macos", "safari", "2026-12-20T11:00:00Z", 1797764400),
             client_nonce: None,
@@ -305,7 +306,7 @@ fn share_120_redaction_before_persistence_and_sanitized_diagnostics() {
         "topsecret",
         "ghp_1234567890abcdef1234",
         "SuperSecretPassword99",
-        "AKIAIOSFODNN7EXAMPLE",
+        synthetic_key.as_str(),
         "private.corp.example",
         "signature123456",
         "Internal Auth",
@@ -326,7 +327,7 @@ fn share_120_redaction_before_persistence_and_sanitized_diagnostics() {
         "topsecret",
         "ghp_1234567890abcdef1234",
         "SuperSecretPassword99",
-        "AKIAIOSFODNN7EXAMPLE",
+        synthetic_key.as_str(),
         "signature123456",
     ] {
         assert!(
