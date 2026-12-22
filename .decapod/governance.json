@@ -145,6 +145,11 @@
       "id": "ckpt-phase0-core-readme",
       "summary": "Add crate-local README.md for memoria-core crates.io publication (#181)",
       "input_digest": "sha256:2cedc9e8bb0b593b65d91f21b64d18e51fcc7bff4e9d22f7a4e5b0c535a57566"
+    },
+    {
+      "id": "ckpt-phase0-core-cargo-toml",
+      "summary": "Prepare crates/memoria-core/Cargo.toml for v0.2.0 crates.io publication with MSRV 1.89, metadata, and feature flags (#181)",
+      "input_digest": "sha256:ecfe1ebb1be90d6528d1505f36899ff142449ec1506f260674b023bf163003a0"
     }
   ],
   "intents": {
