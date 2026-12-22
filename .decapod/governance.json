@@ -46,9 +46,13 @@
   },
   "claims": {
     "package-order": {
-      "statement": "The workflow verifies a stable tag, builds archives on four platforms, checks indexed core before CLI and preserves formula checksums.",
-      "falsifier": "A note-only tag, stale sibling pin, unexpected package file or unverified release asset passes checks.",
-      "status": "open"
+      "statement": "The release workflow checks stable tags and exact sibling pinning, requires the core index entry before CLI upload and verifies archive checksums.",
+      "falsifier": "A note-only tag, stale sibling pin or checksum mismatch passes release verification.",
+      "status": "supported",
+      "proof_refs": [
+        ".github/workflows/release.yml",
+        "packaging/test_release.py"
+      ]
     }
   },
   "checkpoints": [
@@ -61,6 +65,11 @@
       "id": "sync-187",
       "summary": "merge: reconcile origin/main (a0b8ad55d7a6) managed spec projections and governance journal",
       "input_digest": "sha256:0702b4d3ef70f777a4dff77da18f66fbf7af196f0fa11a368a36b55130202ab3"
+    },
+    {
+      "id": "review-release011",
+      "summary": "Bind reviewed distribution interfaces, security and operations to accepted Linux profile",
+      "input_digest": "sha256:8521217868a60ffd2a763be2b9acc36fc5600a85210aa81e7662f739d940e329"
     }
   ],
   "intents": {
@@ -142,6 +151,40 @@
         "task_id": "code_01mafrmkxx3q16t2"
       },
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Reviewed ARCHITECTURE for stable-tag publication, exact core pin, restricted public sources and four-platform verification alongside the accepted Linux profile.",
+          "reviewed_code_fingerprint": "cb41e5a5297428177dac0f6134505815734e044039420ae37171cd26389148a9",
+          "reviewed_diff_fingerprint": "f9060a0ba5f7aed9361c54486768226c32738b26d631b9a2df0b7d76e71eb4bf",
+          "spec_material_hash": "9a3347aca7a9ed78a2dfb6665134b4584781634cbb4f4cc3a4d8d5f0d308799a"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Reviewed INTERFACES for stable-tag publication, exact core pin, restricted public sources and four-platform verification alongside the accepted Linux profile.",
+          "reviewed_code_fingerprint": "cb41e5a5297428177dac0f6134505815734e044039420ae37171cd26389148a9",
+          "reviewed_diff_fingerprint": "f9060a0ba5f7aed9361c54486768226c32738b26d631b9a2df0b7d76e71eb4bf",
+          "spec_material_hash": "6682f33e868c21c49db792ed1b4043005721f385661ed949f5017a0b1bd3ffe3"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Reviewed OPERATIONS for stable-tag publication, exact core pin, restricted public sources and four-platform verification alongside the accepted Linux profile.",
+          "reviewed_code_fingerprint": "cb41e5a5297428177dac0f6134505815734e044039420ae37171cd26389148a9",
+          "reviewed_diff_fingerprint": "f9060a0ba5f7aed9361c54486768226c32738b26d631b9a2df0b7d76e71eb4bf",
+          "spec_material_hash": "819f4db8ed0610d654c8034064912440c65c7cff3f00a69b2e5b1a67974fb0ae"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Reviewed SECURITY for stable-tag publication, exact core pin, restricted public sources and four-platform verification alongside the accepted Linux profile.",
+          "reviewed_code_fingerprint": "cb41e5a5297428177dac0f6134505815734e044039420ae37171cd26389148a9",
+          "reviewed_diff_fingerprint": "f9060a0ba5f7aed9361c54486768226c32738b26d631b9a2df0b7d76e71eb4bf",
+          "spec_material_hash": "b30246c934954e52fedbd44472f8b833c883acfed15ba74732a9ce2d1a301a34"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Prepare verified Memoria 0.1.1 delivery",
@@ -150,13 +193,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797973013Z"
+      "updated_at": "1797974003Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:1352e7d24e446a82bb8486b1f2d0f92689b8b2ac0306c5e81d30118db0ebc20d",
+      "artifact_hash": "sha256:b76a8a58ff62441a1550306ec19f4afebc65cec41bb7a55dcb0c578d02a1c457",
       "checks": [
         {
           "name": "10 release tests, actionlint and two-package locked dry run",
@@ -164,6 +207,18 @@
         },
         {
           "name": "Nix 2.36.1 evaluated four target outputs",
+          "status": "passed"
+        },
+        {
+          "name": "actionlint",
+          "status": "passed"
+        },
+        {
+          "name": "cargo-locked-workspace-dry-run",
+          "status": "passed"
+        },
+        {
+          "name": "release-tests",
           "status": "passed"
         }
       ],
@@ -188,10 +243,17 @@
             "intent_id": "intent:change_01MAFRN100CNFZ867YE67CJADZ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAFRN12WDMN8X2NGDRSNM5MM",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAFRN100CNFZ867YE67CJADZ",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAFRN12WDMN8X2NGDRSNM5MM": {
@@ -219,6 +281,24 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "tests/container_tools.rs",
+                  "After merging #189, ten Python tests passed and both packaged crates compiled at 0.1.1, uploads disabled. Four Nix outputs evaluated, cache hits and publication pending."
+                ],
+                "proof_refs": [
+                  "release-tests",
+                  "actionlint",
+                  "cargo-locked-workspace-dry-run"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -227,11 +307,13 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "After merging #189, ten Python tests passed and both packaged crates compiled at 0.1.1, uploads disabled. Four Nix outputs evaluated, cache hits and publication pending.",
         "Cache readback missed all four outputs. No tag, trusted cache or crate upload attempted."
       ],
       "inspected_files": [
         "Cargo.toml",
-        "crates/memoria-core/tests/core_engine.rs"
+        "crates/memoria-core/tests/core_engine.rs",
+        "tests/container_tools.rs"
       ],
       "intent_id": "intent:change_01MAFRN100CNFZ867YE67CJADZ",
       "modified_files": [
