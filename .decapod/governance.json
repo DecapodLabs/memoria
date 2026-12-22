@@ -175,6 +175,11 @@
       "id": "ckpt-phase0-spec-arch",
       "summary": "Document #179 Glacier v2, #180 tiered LSM/128-bit IDs/durability, and #181 embeddable Git transport in ARCHITECTURE.md",
       "input_digest": "sha256:4fe8cd0d5906d94695fbb56f74f9fc98d2f65ff96322a46074445cc79dafcf29"
+    },
+    {
+      "id": "ckpt-phase0-spec-interfaces",
+      "summary": "Document #179, #180, and #181 memoria-core v0.2.0 APIs and packaging in INTERFACES.md",
+      "input_digest": "sha256:3d17fe21c86d6bb474d501df63a73509246fafc3ac9c06477c9acb8a7fab6e48"
     }
   ],
   "intents": {
