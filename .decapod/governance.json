@@ -75,6 +75,11 @@
       "id": "release011-integrated",
       "summary": "Reconcile #175 release workflow on #193 with 0.1.1 migration notes and exact sibling pin under continuous custody",
       "input_digest": "sha256:f9ced24774023dd9af553d6afbae80a6aba5f279d76d28948fb48895560dcfbd"
+    },
+    {
+      "id": "review-after-193",
+      "summary": "Bind 0.1.1 release checks to the accepted evidence interface and native Apple Silicon runner",
+      "input_digest": "sha256:9b75507c7031021da3cb4cb3cf1481c8756801ea47df72eed35f4acaf731d584"
     }
   ],
   "intents": {
@@ -156,6 +161,40 @@
         "task_id": "code_01mafwt3w34cadx1"
       },
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Reviewed ARCHITECTURE after the #193 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Apple Silicon uses macos-latest with native architecture checks, and proof commands remain unchanged.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "4315edd3707422e3e399e75155cae725ebc54ab48cb88472b9926ebbd2c227e0"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Reviewed INTERFACES after the #193 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Apple Silicon uses macos-latest with native architecture checks, and proof commands remain unchanged.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "f7f1544dab510348c4c690ad890949d6f52c3e577edaa763d27a403c4507666d"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Reviewed OPERATIONS after the #193 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Apple Silicon uses macos-latest with native architecture checks, and proof commands remain unchanged.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "f55d3eccde5ea8e2fea24fe609ff1861b24ca2d1fd5f74a88905f85e594d21e8"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Reviewed SECURITY after the #193 merge for the 0.1.1 migration warning, complete classification on write and opt-in relevance history. Apple Silicon uses macos-latest with native architecture checks, and proof commands remain unchanged.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "a56d4cc658eaa4372493e1bc80506bdff77ae07ca66ede2094983a9ec22afb51"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Prepare verified Memoria 0.1.1 delivery",
@@ -164,13 +203,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797977419Z"
+      "updated_at": "1797977489Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3c5c2848db75da8e950bcb5baa2237d99a4276210b3ba65f46e0276e002ee87f",
+      "artifact_hash": "sha256:2bca5a05daf2c952be315fb58f9824cef645f0a37febdbc452278bae93d8fd7a",
       "checks": [
         {
           "name": "actionlint",
@@ -202,10 +241,17 @@
             "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAFWV1CVSRCJ4K0H4C129059",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAFWV1CVSRCJ4K0H4C129059": {
@@ -231,6 +277,22 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/ops.rs",
+                  "After #193 ten release tests and actionlint passed. The Apple Silicon job checks the native system and Rust host before accepting any artifact."
+                ],
+                "proof_refs": [
+                  "release-tests"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -239,12 +301,14 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "After #193 ten release tests and actionlint passed. The Apple Silicon job checks the native system and Rust host before accepting any artifact.",
         "Retained #192 proof at 8be4abb and #193 reconciliation e440a96. Change only the arm64 macOS runner and re-bind the source digest with the same proof commands. Release publication held until full Linux proof and approved release coordination."
       ],
       "inspected_files": [
         ".github/workflows/release.yml",
         "docs/installation.md",
-        "packaging/release.py"
+        "packaging/release.py",
+        "src/ops.rs"
       ],
       "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
       "modified_files": [],
