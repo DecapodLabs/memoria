@@ -129,6 +129,16 @@ fn read_stdin_utf8() -> Result<String, String> {
     }
     String::from_utf8(bytes).map_err(|_| "invalid UTF-8 input".into())
 }
+/// A pure transform over caller-supplied history. No implicit store access.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrismInput {
+    request: memoria_core::prism::PrismRelevanceRequest,
+    history: Vec<memoria_core::prism::PrismHistoryItem>,
+    lineage: std::collections::BTreeMap<String, memoria_core::derived_views::OriginLineageRecord>,
+    withdrawn: std::collections::BTreeSet<String>,
+}
+
 fn run() -> Result<Value, String> {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
     let mut store_override: Option<String> = std::env::var("MEMORIA_STORE")
@@ -399,6 +409,16 @@ fn run() -> Result<Value, String> {
         [op, url] if op == "check-url" => validate_safe_url(url),
         [op, path] if op == "blob-put" => blob_put(path),
         [op, sha] if op == "blob-verify" => blob_verify(sha),
+        [op] if op == "prism-relevance" => {
+            let args: PrismInput = input_strict()?;
+            serde_json::to_value(memoria_core::prism::derive_prism_relevance(
+                &args.request,
+                &args.history,
+                &args.lineage,
+                &args.withdrawn,
+            ))
+            .map_err(|e| e.to_string())
+        }
         [op] if op == "rank" => rank_search(&input()?),
         [op] if op == "recover-research" => recover_related_research(&input()?),
         [op] if op == "resurface-context" => resurface_context(&input()?),

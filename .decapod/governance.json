@@ -56,6 +56,11 @@
       "id": "pilot138-start",
       "summary": "Bind the cold correction pilot to mandatory classification and the released proof container before reconciling #187.",
       "input_digest": "sha256:f3b62bd1e2cb54229aef787cfda0940dba73089ba75fead593d854917e31df9e"
+    },
+    {
+      "id": "pilot138-paired",
+      "summary": "Check historical evidence, reader isolation and paired correction retrieval for #138.",
+      "input_digest": "sha256:63f02b746790f7b42339321e5c3743b063bd26ee8bbedc92988ff95db686f169"
     }
   ],
   "intents": {
@@ -95,6 +100,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Describe the historical cutoff and separation of guesses from supporting evidence.",
+          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
+          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
+          "spec_material_hash": "079f622036c01c1ba98dfa9e206ffc6991dc442d187d538aca6aafd19e3189dd"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "PrismInput admits a bounded JSON request through a dedicated CLI operation.",
+          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
+          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
+          "spec_material_hash": "1a294e8aa72df6a2d675e3bd3e0e150cef1f8f86d343a40e72a16948069d2fba"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "The offline synthetic pilot requires no persistent service or deployment configuration. Reproduction is documented with the fixture.",
+          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
+          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
+          "spec_material_hash": "eccd688534b288793d5ae8d3a950e5857b06017fae1ab2d12eed3de4e23ec636"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "The new transform reads supplied authorized inputs only and retains the existing host grant and permission model.",
+          "reviewed_code_fingerprint": "199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c",
+          "reviewed_diff_fingerprint": "ab04768d2ee92ec276e10cb86660242e9f77bdbe6501140ea4e7365ba277b92d",
+          "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
@@ -103,7 +142,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797973092Z"
+      "updated_at": "1797973453Z"
     },
     "trajectory": {
       "active_boundaries": [

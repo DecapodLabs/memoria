@@ -168,8 +168,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
+- Repository signal fingerprint: `199507ca2c8a98d6f79462695ee76560ab50d78fc025c5bbbc2e89d377a77b2c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (42 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -182,3 +182,6 @@ Memoria consumes Decapod's `#2601` upgrade preservation and `#2602` external TOM
 - `src/lineage.rs` (`note_lineage`) reconstructs offline note occurrence history `(repo, commit, logical_id, content_ref)` strictly from Git parent commits and `note-data/` objects without a second ledger, daemon, network, or compulsory signing. It handles A → B → A recurrence, concurrent writers, unresolved forks vs reconciled merges (no timestamp winner), deletions, ID collisions, storage rollovers, shallow clones, divergent heads vs supplied `trusted_checkpoint`, and `#83/#84` disclosure bounds (`max_sensitivity`) while separating `claimed_attribution`, `commit_authorship`, and `verified_evidence`.
 - `src/retrieval.rs` (`evidence_query_v2`) extends obsolete-statement queries to return permitted current disposition, revision paths (with reasons, asserting parties, evidence references, and source revisions), forks, contrary evidence, and missing context under `#86` serialized budgets and `#83/#84` privacy across all fields.
 - `src/review.rs` (`review_dependencies`) compares two explicit Git revisions read-only ("what changed, which decisions depend on it, and why should I review them?"), distinguishing `explicit_correction`, `unresolved_dispute`, `changed_evidence`, `missing_evidence`, and non-invalidating `age_signals`, following declared dependencies in reverse with reproducible witness paths, cycle/diamond/fork/divergence/restricted-intermediate handling, pagination, and explicit partial-coverage reporting.
+
+## Historical support
+In crates/memoria-core/src/prism.rs, build_disposable_prism_index drops observations later than the requested time before archive budgeting. derive_prism_relevance keeps guesses out of supporting origin counts. This is independent of validity windows, since a later correction can refer to an earlier event.
