@@ -1,5 +1,5 @@
 //! Git object storage. Only a new pending branch becomes visible on capture.
-use crate::{Datagram, Field, MaintenanceState, Metadata, Predicate, References, VERSION};
+use crate::{Datagram, Field, MaintenanceState, Predicate, References, VERSION};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -147,10 +147,32 @@ pub struct Input {
     pub source: u32,
     #[serde(default)]
     pub time: u32,
+    #[serde(default)]
     pub metadata: Map<String, u8>,
+    #[serde(default)]
+    pub classification: Option<serde_json::Value>,
     pub context: Context,
     #[serde(default)]
     pub replaces: bool,
+}
+
+/// Canonical runtime-enforced 14-dimension classification check for every datagram write (#186).
+pub fn resolve_input_classification(
+    input: &Input,
+) -> Result<crate::schema::ValidatedClassification> {
+    if !input.metadata.is_empty() {
+        return Err(
+            "CLASSIFICATION_LEGACY_METADATA_REJECTED: legacy partial 'metadata' map is not accepted; submit a complete 14-field 'classification' form (see `memoria schema`)"
+                .into(),
+        );
+    }
+    let Some(raw) = input.classification.as_ref() else {
+        return Err(
+            "CLASSIFICATION_OMITTED_FIELDS: complete 14-field 'classification' form is mandatory for every admitted datagram (see `memoria schema` or `memoria discover`)"
+                .into(),
+        );
+    };
+    crate::schema::validate_classification_value(raw).map_err(|e| format!("{}: {}", e.code(), e))
 }
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -191,8 +213,15 @@ pub struct Capture {
 }
 
 pub fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+    git_indexed(None, args, input)
+}
+
+fn git_indexed(index: Option<&Path>, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
     let git_bin = std::env::var("MEMORIA_GIT_BIN").unwrap_or_else(|_| "git".to_string());
     let mut cmd = Command::new(git_bin);
+    if let Some(index) = index {
+        cmd.env("GIT_INDEX_FILE", index);
+    }
     if let Some(root) = REPO_ROOT.with(|cell| cell.borrow().clone()) {
         cmd.current_dir(root);
     }
@@ -227,6 +256,17 @@ pub fn git(args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
     };
     let out = out?;
     if !out.status.success() || sent.is_err() {
+        // Classify the rejection without returning remote diagnostics, which can contain private data.
+        if args.first() == Some(&"push") {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            if stderr.lines().any(|line| {
+                line.starts_with("remote:")
+                    && (line.contains("GH006: Protected branch update failed")
+                        || line.contains("Changes must be made through a pull request"))
+            }) {
+                return Err("git push requires pull request".into());
+            }
+        }
         return Err(format!("git {} failed", args[0]));
     }
     Ok(out.stdout)
@@ -363,6 +403,13 @@ impl Graph {
                 return Err("invalid dictionary".into());
             }
         }
+        if self
+            .bitemporal
+            .keys()
+            .any(|id| !self.nodes.contains_key(id))
+        {
+            return Err("unknown bitemporal target".into());
+        }
         if self.attention.keys().any(|id| !self.nodes.contains_key(id)) {
             return Err("unknown attention target".into());
         }
@@ -480,7 +527,11 @@ impl Snapshot {
     fn apply_delta_bytes(
         graph: &mut Graph,
         request: Capture,
-    ) -> Result<(Vec<(u32, Vec<u8>)>, Vec<(u32, Vec<u8>)>)> {
+    ) -> Result<(
+        Vec<(u32, Vec<u8>)>,
+        Vec<(u32, Vec<u8>)>,
+        Vec<crate::schema::AdmittedRecordBinding>,
+    )> {
         if request.version != VERSION
             || (request.nodes.is_empty()
                 && request.attention.is_empty()
@@ -537,6 +588,8 @@ impl Snapshot {
         extend(&mut graph.labels, request.labels)?;
         let mut seen = Set::new();
         let mut encoded_nodes: Vec<(u32, Vec<u8>)> = Vec::with_capacity(request.nodes.len());
+        let mut bindings: Vec<crate::schema::AdmittedRecordBinding> =
+            Vec::with_capacity(request.nodes.len());
         let mut touched_ids = Vec::with_capacity(request.nodes.len());
         for n in request.nodes {
             if !seen.insert(n.id) || graph.nodes.contains_key(&n.id) != n.replaces {
@@ -568,14 +621,9 @@ impl Snapshot {
             if n.id == 0 || n.context.provenance.trim().is_empty() {
                 return Err("missing identity or provenance".into());
             }
-            let mut metadata = Metadata::default();
-            for (key, val) in n.metadata {
-                let field = Field::ALL
-                    .into_iter()
-                    .find(|f| f.name() == key)
-                    .ok_or("unknown field")?;
-                metadata.set(field.logical(val).map_err(|e| format!("{e:?}"))?);
-            }
+            let validated = resolve_input_classification(&n)?;
+            let metadata = validated.metadata;
+            let payload_sha256 = crate::schema::payload_sha256_hex(n.payload.as_bytes());
             let record = Datagram {
                 metadata,
                 source: n.source,
@@ -583,6 +631,14 @@ impl Snapshot {
                 payload: n.payload,
             };
             let bytes = record.encode(graph).map_err(|e| format!("{e:?}"))?;
+            bindings.push(crate::schema::AdmittedRecordBinding {
+                id: n.id,
+                metadata_bits: metadata.bits(),
+                metadata_present: metadata.presence(),
+                assessed_mask: validated.assessed_mask,
+                form_sha256: validated.form_sha256,
+                payload_sha256,
+            });
             // Remove old label postings if replacing an existing node.
             if let Some(old_ctx) = graph.nodes.get(&n.id) {
                 for &old_lbl in &old_ctx.labels {
@@ -661,7 +717,7 @@ impl Snapshot {
                 return Err("invalid or ambiguous alias".into());
             }
         }
-        Ok((encoded_nodes, encoded_aux))
+        Ok((encoded_nodes, encoded_aux, bindings))
     }
 
     fn build_tree_from_blobs(
@@ -701,33 +757,117 @@ impl Snapshot {
     }
 }
 
-fn committer_ident() -> Result<String> {
-    if let (Ok(name), Ok(email)) = (
-        std::env::var("GIT_COMMITTER_NAME"),
-        std::env::var("GIT_COMMITTER_EMAIL"),
-    ) {
-        if !name.trim().is_empty() && !email.trim().is_empty() {
-            let date = std::env::var("GIT_COMMITTER_DATE").unwrap_or_else(|_| {
-                let secs = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0);
-                format!("{secs} +0000")
-            });
-            return Ok(format!(
-                "{} <{}> {}",
-                name.trim(),
-                email.trim(),
-                date.trim()
-            ));
-        }
+/// Import blobs in one stream. Neither a commit nor a ref is created by fast-import.
+pub(crate) fn prepare_tree(
+    base: &str,
+    files: &[(String, Vec<u8>)],
+    replace: bool,
+) -> Result<String> {
+    let mut stream = Vec::new();
+    for (i, (_, data)) in files.iter().enumerate() {
+        let mark = i + 1;
+        let _ = writeln!(stream, "blob\nmark :{mark}\ndata {}", data.len());
+        stream.extend_from_slice(data);
+        let _ = writeln!(stream, "\nget-mark :{mark}");
     }
-    let raw = git(&["var", "GIT_COMMITTER_IDENT"], &[])?;
-    Ok(String::from_utf8_lossy(&raw).trim().to_owned())
+    stream.extend_from_slice(b"done\n");
+    let marks = git(
+        &[
+            "-c",
+            "pack.compression=1",
+            "fast-import",
+            "--quiet",
+            "--done",
+        ],
+        &stream,
+    )?;
+    let ids = std::str::from_utf8(&marks)
+        .map_err(|_| "invalid import output")?
+        .lines();
+    if ids.clone().count() != files.len() {
+        return Err("incomplete blob import".into());
+    }
+    let mut info = Vec::new();
+    for ((path, _), id) in files.iter().zip(ids) {
+        if id.len() != base.len()
+            || !id.bytes().all(|b| b.is_ascii_hexdigit())
+            || path.contains('\0')
+        {
+            return Err("invalid imported object".into());
+        }
+        let _ = write!(info, "100644 blob {id}\tnote-data/{path}\0");
+    }
+    indexed_tree(base, &info, replace)
 }
 
-/// Write immutable objects first via `git fast-import` (O(delta), 2 git calls on fast path).
-/// Verify the base and create a new pending ref in one transaction.
+/// Use a private index so preexisting staged changes cannot enter or be displaced by a capture.
+pub(crate) fn indexed_tree(base: &str, info: &[u8], replace: bool) -> Result<String> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "memoria-index-{}-{seq}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir).map_err(|_| "cannot create private index directory")?;
+    let index = dir.join("index");
+    let run = |args: &[&str], input: &[u8]| git_indexed(Some(&index), args, input);
+    let result = (|| {
+        run(&["read-tree", base], &[])?;
+        if replace {
+            let names = git(
+                &["ls-tree", "-rz", "--name-only", base, "--", "note-data"],
+                &[],
+            )?;
+            run(&["update-index", "--force-remove", "-z", "--stdin"], &names)?;
+        }
+        run(&["update-index", "-z", "--index-info"], info)?;
+        let raw = run(&["write-tree"], &[])?;
+        Ok(String::from_utf8(raw)
+            .map_err(|_| "invalid tree id")?
+            .trim()
+            .to_owned())
+    })();
+    let _ = std::fs::remove_dir_all(dir);
+    result
+}
+
+pub(crate) fn commit_prepared(base: &str, tree: &str, message: &str) -> Result<String> {
+    if revision("HEAD")? != base {
+        return Err("stale base".into());
+    }
+    oid(&["commit-tree", tree, "-p", base, "-m", message], &[])
+}
+
+/// Publish only if the write base and the destination are still as observed.
+pub(crate) fn publish_pending(
+    base: &str,
+    branch: &str,
+    commit: &str,
+    old: Option<&str>,
+) -> Result<()> {
+    if !branch.starts_with("refs/") || branch == "refs/heads/" {
+        return Err("invalid destination ref".into());
+    }
+    git(&["check-ref-format", branch], &[])?;
+    let op = match old {
+        Some(id) if id.len() == base.len() && id.bytes().all(|c| c.is_ascii_hexdigit()) => {
+            format!("update {branch} {commit} {id}")
+        }
+        Some(_) => return Err("invalid expected revision".into()),
+        None => format!("create {branch} {commit}"),
+    };
+    git(
+        &["update-ref", "--stdin"],
+        format!("verify HEAD {base}\n{op}\n").as_bytes(),
+    )
+    .map_err(|_| "cas failed: stale base or concurrent modification")?;
+    Ok(())
+}
+
 struct DictRefs<'a> {
     sources: &'a Dict,
     times: &'a Dict,
@@ -815,7 +955,13 @@ fn scan_json_object_max_key(raw: &[u8], start: usize) -> Option<(usize, u32)> {
 fn try_fast_append_graph(
     raw: &[u8],
     request: &Capture,
-) -> Option<Result<(Vec<u8>, Vec<(u32, Vec<u8>)>)>> {
+) -> Option<
+    Result<(
+        Vec<u8>,
+        Vec<(u32, Vec<u8>)>,
+        Vec<crate::schema::AdmittedRecordBinding>,
+    )>,
+> {
     if raw.len() < 2
         || raw[0] != b'{'
         || request.version != VERSION
@@ -929,23 +1075,19 @@ fn try_fast_append_graph(
         times: &times,
     };
     let mut encoded_nodes: Vec<(u32, Vec<u8>)> = Vec::with_capacity(request.nodes.len());
+    let mut bindings: Vec<crate::schema::AdmittedRecordBinding> =
+        Vec::with_capacity(request.nodes.len());
     let mut postings_add: Map<u32, Vec<u32>> = Map::new();
     for n in &request.nodes {
         if n.context.provenance.trim().is_empty() {
             return Some(Err("missing identity or provenance".into()));
         }
-        let mut metadata = Metadata::default();
-        for (key, &val) in &n.metadata {
-            let field = match Field::ALL.into_iter().find(|f| f.name() == key) {
-                Some(f) => f,
-                None => return Some(Err("unknown field".into())),
-            };
-            let lv = match field.logical(val) {
-                Ok(v) => v,
-                Err(e) => return Some(Err(format!("{e:?}"))),
-            };
-            metadata.set(lv);
-        }
+        let validated = match resolve_input_classification(n) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        let metadata = validated.metadata;
+        let payload_sha256 = crate::schema::payload_sha256_hex(n.payload.as_bytes());
         let record = Datagram {
             metadata,
             source: n.source,
@@ -962,6 +1104,14 @@ fn try_fast_append_graph(
             }
             postings_add.entry(lbl).or_default().push(n.id);
         }
+        bindings.push(crate::schema::AdmittedRecordBinding {
+            id: n.id,
+            metadata_bits: metadata.bits(),
+            metadata_present: metadata.presence(),
+            assessed_mask: validated.assessed_mask,
+            form_sha256: validated.form_sha256,
+            payload_sha256,
+        });
         encoded_nodes.push((n.id, bytes));
     }
 
@@ -1051,7 +1201,7 @@ fn try_fast_append_graph(
     }
     out.extend_from_slice(&raw[cursor..]);
 
-    Some(Ok((out, encoded_nodes)))
+    Some(Ok((out, encoded_nodes, bindings)))
 }
 
 pub fn capture_local(request: Capture) -> Result<Value> {
@@ -1136,130 +1286,46 @@ pub fn capture_local_conditional(
         }
     }
 
-    let (graph_bytes, encoded_nodes, encoded_aux) = match raw_graph
+    let (graph_bytes, encoded_nodes, encoded_aux, bindings) = match raw_graph
         .as_deref()
         .and_then(|raw| try_fast_append_graph(raw, &request))
     {
         Some(res) => {
-            let (gb, en) = res?;
-            (gb, en, Vec::new())
+            let (gb, en, bd) = res?;
+            (gb, en, Vec::new(), bd)
         }
         None => {
             let mut graph: Graph = match raw_graph {
                 Some(raw) => serde_json::from_slice(&raw).map_err(|_| "invalid graph")?,
                 None => Graph::default(),
             };
-            let (encoded, aux) = Snapshot::apply_delta_bytes(&mut graph, request)?;
+            let (encoded, aux, bd) = Snapshot::apply_delta_bytes(&mut graph, request)?;
             let bytes = serde_json::to_vec(&graph).map_err(|_| "graph encoding")?;
-            (bytes, encoded, aux)
+            (bytes, encoded, aux, bd)
         }
     };
 
-    // 2nd git call: `git fast-import` writes ONLY the delta blobs + updated graph onto `base`.
-    let ident = committer_ident()?;
-    let use_staging_ref = existing_branch.is_some()
-        || matches!(condition, crate::engine::WriteCondition::ExpectedRef { .. });
-    let target_ref = if !use_staging_ref {
-        branch.clone()
-    } else {
-        format!(
-            "refs/memoria-staging/p{}-t{}-{}",
-            std::process::id(),
-            format!("{:?}", std::thread::current().id())
-                .chars()
-                .filter(|c| c.is_ascii_alphanumeric())
-                .collect::<String>(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        )
-    };
-    let mut stream = Vec::with_capacity(
-        graph_bytes.len()
-            + encoded_nodes.len() * 280
-            + encoded_aux.iter().map(|(_, b)| b.len() + 64).sum::<usize>()
-            + 512,
+    let mut files = vec![("graph".to_owned(), graph_bytes)];
+    files.extend(
+        encoded_nodes
+            .into_iter()
+            .map(|(id, bytes)| (id.to_string(), bytes)),
     );
-    let _ = write!(
-        stream,
-        "commit {target_ref}\nmark :1\ncommitter {ident}\ndata 25\nCapture Memoria datagrams\nfrom {base}\n"
+    files.extend(
+        encoded_aux
+            .into_iter()
+            .map(|(id, bytes)| (format!("aux/{id}.json"), bytes)),
     );
-    let _ = write!(
-        stream,
-        "M 100644 inline note-data/graph\ndata {}\n",
-        graph_bytes.len()
-    );
-    stream.extend_from_slice(&graph_bytes);
-    stream.push(b'\n');
-    for (id, bytes) in &encoded_nodes {
-        let _ = write!(
-            stream,
-            "M 100644 inline note-data/{id}\ndata {}\n",
-            bytes.len()
-        );
-        stream.extend_from_slice(bytes);
-        stream.push(b'\n');
-    }
-    for (id, bytes) in &encoded_aux {
-        let _ = write!(
-            stream,
-            "M 100644 inline note-data/aux/{id}.json\ndata {}\n",
-            bytes.len()
-        );
-        stream.extend_from_slice(bytes);
-        stream.push(b'\n');
-    }
-    stream.extend_from_slice(b"get-mark :1\ndone\n");
-
-    let fi_out = git(
-        &[
-            "-c",
-            "pack.compression=1",
-            "-c",
-            "core.compression=1",
-            "fast-import",
-            "--quiet",
-            "--done",
-        ],
-        &stream,
-    )?;
-    let commit = std::str::from_utf8(&fi_out)
-        .map_err(|_| "invalid fast-import output")?
-        .trim()
-        .to_owned();
-    if !matches!(commit.len(), 40 | 64) || !commit.bytes().all(|x| x.is_ascii_hexdigit()) {
-        return Err("invalid commit id from fast-import".into());
-    }
-
-    let (final_branch, commit) = match condition {
+    let tree = prepare_tree(&base, &files, false)?;
+    let receipt = crate::schema::AdmissionReceipt::new(base.clone(), tree.clone(), bindings);
+    crate::admission::verify_tree_with_admission(&base, &tree, Some(&receipt))?;
+    let (final_branch, expected) = match condition {
         crate::engine::WriteCondition::ExpectedRef {
             ref_name,
             expected_oid,
-        } => {
-            let verify_res = verify(&base, &commit);
-            let old = expected_oid
-                .as_deref()
-                .unwrap_or("0000000000000000000000000000000000000000");
-            let cas = if verify_res.is_ok() {
-                let cmd = format!("update {ref_name} {commit} {old}\n");
-                git(&["update-ref", "--stdin"], cmd.as_bytes())
-                    .map_err(|_| format!("cas failed on {ref_name}: concurrent modification"))
-            } else {
-                Err(verify_res.unwrap_err())
-            };
-            let _ = git(&["update-ref", "-d", &target_ref], &[]);
-            cas?;
-            (ref_name, commit)
-        }
+        } => (ref_name, expected_oid),
         crate::engine::WriteCondition::ExpectedBase(_) => {
-            let commit = if let Some(prior) = existing_branch {
-                let _ = git(&["update-ref", "-d", &target_ref], &[]);
-                // A previous attempt may have committed successfully before losing its response.
-                let tree = oid(
-                    &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
-                    &[],
-                )?;
+            if let Some(prior) = existing_branch {
                 if oid(
                     &["rev-parse", "--verify", &format!("{prior}^{{tree}}")],
                     &[],
@@ -1267,17 +1333,29 @@ pub fn capture_local_conditional(
                 {
                     return Err("pending branch contains a different capture".into());
                 }
-                verify(&base, &prior)?;
+                crate::admission::verify_data_only(&base, &prior)?;
                 let check = format!("verify HEAD {base}\nverify {branch} {prior}\n");
                 git(&["update-ref", "--stdin"], check.as_bytes())?;
-                prior
-            } else {
-                commit
-            };
-            (branch, commit)
+                return Ok(json!({
+                    "status": "pending",
+                    "commit": prior,
+                    "branch": branch,
+                    "base": base,
+                    "admission_receipt": receipt
+                }));
+            }
+            (branch, None)
         }
     };
-    Ok(json!({"status":"pending","commit":commit,"branch":final_branch,"base":base}))
+    let commit = commit_prepared(&base, &tree, "Capture Memoria datagrams")?;
+    publish_pending(&base, &final_branch, &commit, expected.as_deref())?;
+    Ok(json!({
+        "status": "pending",
+        "commit": commit,
+        "branch": final_branch,
+        "base": base,
+        "admission_receipt": receipt
+    }))
 }
 
 /// Verify a single pending data commit without trusting the checkout or advancing any ref.
@@ -1289,6 +1367,10 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     if parents != format!("{commit} {base}\n").as_bytes() {
         return Err("expected a single capture based on the specified revision".into());
     }
+    verify_v2_tree(&base, &commit)
+}
+
+pub(crate) fn verify_v2_tree(base: &str, commit: &str) -> Result<Value> {
     let delta = git(
         &[
             "diff-tree",
@@ -1349,7 +1431,8 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     };
     let after_graph: Graph = serde_json::from_slice(&blobs[cursor]).map_err(|_| "invalid graph")?;
     cursor += 1;
-    if after_graph.index()? != after_graph.postings || after_blobs.len() != after_graph.nodes.len()
+    if after_graph.index()? != after_graph.postings
+        || after_blobs.keys().ne(after_graph.nodes.keys())
     {
         return Err("inconsistent graph".into());
     }
@@ -1403,7 +1486,7 @@ pub const MAX_PAGE: usize = 256;
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
-        "commands": ["discover", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
+        "commands": ["discover", "schema", "verify-classification", "verify-staged", "verify-admission", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
             "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "check-ci-diff BASE CANDIDATE", "config", "config --redacted", "migrate-config",
             "retention-preview REV [UNIX_SECONDS]", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
@@ -1421,6 +1504,7 @@ pub fn discover() -> Value {
             "scan-injection REV [NODE_ID]",
             "mascot MODE [OUT_PATH]",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
+        "classification_schema": crate::schema::schema_contract_json(),
         "config_precedence": ["defaults", "config.toml", "git_config", "env", "cli_flags"],
         "upgrade": {
             "upstream": "https://github.com/DecapodLabs/memoria.git",

@@ -785,6 +785,7 @@ fn cross_client_bidirectional_clean_clone_reindex_archive_and_baseline_vs_candid
                 fuzzy_vocab_budget: None,
                 fuzzy_candidate_budget: None,
                 denied_sources: vec![],
+                filter: None,
             })
             .unwrap();
         let b_hits = b_res["hits"].as_array().unwrap();
@@ -1116,6 +1117,8 @@ fn scale_50k_records_conversation_recall_cold_and_warm_latency() {
                 source_id: 1,
                 labels: vec![1],
                 payload: note.payload.clone(),
+                metadata_bits: 0,
+                metadata_present: 0,
             }
         } else {
             let topic = id % 200;
@@ -1127,6 +1130,8 @@ fn scale_50k_records_conversation_recall_cold_and_warm_latency() {
                 payload: format!(
                     "synthetic background note {id} subsystem_{topic} routine telemetry status ok"
                 ),
+                metadata_bits: 0,
+                metadata_present: 0,
             }
         };
 

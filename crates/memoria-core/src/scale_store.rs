@@ -110,6 +110,27 @@ pub struct ScaleRecord {
     pub source_id: u32,
     pub labels: Vec<u32>,
     pub payload: String,
+    /// Packed 32-bit multidimensional metadata bits (`Metadata::bits()`).
+    #[serde(default)]
+    pub metadata_bits: u32,
+    /// Packed 14-bit multidimensional metadata presence mask (`Metadata::presence()`).
+    #[serde(default)]
+    pub metadata_present: u16,
+}
+
+impl ScaleRecord {
+    /// Decode and validate the 14-dimension metadata attached to this Glacier record.
+    pub fn metadata(&self) -> Result<crate::Metadata> {
+        let mut raw = [0u8; 6];
+        raw[0..4].copy_from_slice(&self.metadata_bits.to_le_bytes());
+        raw[4..6].copy_from_slice(&self.metadata_present.to_le_bytes());
+        crate::Metadata::decode(raw).map_err(|e| format!("invalid glacier record metadata: {e:?}"))
+    }
+
+    pub fn set_metadata(&mut self, meta: crate::Metadata) {
+        self.metadata_bits = meta.bits();
+        self.metadata_present = meta.presence();
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -208,15 +229,24 @@ pub(crate) fn encode_record(buf: &mut Vec<u8>, r: &ScaleRecord) {
     buf.extend_from_slice(&r.id.to_le_bytes());
     buf.extend_from_slice(&r.time_unix.to_le_bytes());
     buf.extend_from_slice(&r.source_id.to_le_bytes());
-    let lc = r.labels.len().min(255) as u8;
+    let has_meta = r.metadata_present != 0 || r.metadata_bits != 0;
+    let lc = if has_meta {
+        (r.labels.len().min(127) as u8) | 0x80
+    } else {
+        r.labels.len().min(127) as u8
+    };
     buf.push(lc);
-    for &l in r.labels.iter().take(255) {
+    for &l in r.labels.iter().take((lc & 0x7f) as usize) {
         buf.extend_from_slice(&l.to_le_bytes());
     }
     let pb = r.payload.as_bytes();
     let plen = pb.len().min(u16::MAX as usize) as u16;
     buf.extend_from_slice(&plen.to_le_bytes());
     buf.extend_from_slice(&pb[..plen as usize]);
+    if has_meta {
+        buf.extend_from_slice(&r.metadata_bits.to_le_bytes());
+        buf.extend_from_slice(&r.metadata_present.to_le_bytes());
+    }
 }
 
 pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
@@ -229,7 +259,9 @@ pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
         let id = u32::from_le_bytes(raw[pos..pos + 4].try_into().unwrap());
         let time_unix = u64::from_le_bytes(raw[pos + 4..pos + 12].try_into().unwrap());
         let source_id = u32::from_le_bytes(raw[pos + 12..pos + 16].try_into().unwrap());
-        let lc = raw[pos + 16] as usize;
+        let lc_byte = raw[pos + 16];
+        let has_meta = (lc_byte & 0x80) != 0;
+        let lc = (lc_byte & 0x7f) as usize;
         pos += 17;
         if pos + lc * 4 + 2 > raw.len() {
             return Err("truncated record labels".into());
@@ -248,12 +280,26 @@ pub(crate) fn decode_records(raw: &[u8]) -> Result<Vec<ScaleRecord>> {
             .map_err(|_| "invalid utf8 payload")?
             .to_owned();
         pos += plen;
+        let (metadata_bits, metadata_present) = if has_meta {
+            if pos + 6 > raw.len() {
+                return Err("truncated record metadata trailer".into());
+            }
+            let meta_bytes: [u8; 6] = raw[pos..pos + 6].try_into().unwrap();
+            let meta = crate::Metadata::decode(meta_bytes)
+                .map_err(|e| format!("invalid glacier record {id} metadata: {e:?}"))?;
+            pos += 6;
+            (meta.bits(), meta.presence())
+        } else {
+            (0, 0)
+        };
         out.push(ScaleRecord {
             id,
             time_unix,
             source_id,
             labels,
             payload,
+            metadata_bits,
+            metadata_present,
         });
     }
     Ok(out)

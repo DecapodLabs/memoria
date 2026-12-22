@@ -41,6 +41,7 @@ flowchart LR
 | Area | In Scope | Proof Surface |
 |---|---|---|
 | Core workflow | Capture a classified note and retrieve its evidence and links from a fresh clone | `tests/journey.rs` |
+| Mandatory 14-dimension classification & pre-commit admission (#186, #127, #162, #166) | Enforce complete 14-dimension datagram classification as a runtime admission contract across CLI (`remember`, `revise`, `capture`), embedded library, internal writers, Glacier storage, staged `pre-commit` hook (`verify-staged`), and connector admission (`verify-admission`), distinguishing explicit `unknown` from known zero (`priority=0`/`P0`) and omitted input, while verifying private note writes before commit/ref mutation and pinning published `main` readback | `tests/mandatory_classification_186_127.rs`, `tests/sync.rs`, `tests/protected_pr.rs` |
 | Standalone embedded engine (#109) | Expose pure offline storage, atomic CAS writes, long-body/aux round-trip, lineage, dependency review, and bitemporal recall via `memoria-core` with zero Decapod dependency | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
 | Bitemporal & scoped recall (#110) | Resolve valid-time vs known-time, scoped exceptions, negative/expired rules, contradictions under tight budgets, independent evidence dimensions, and withdrawn suppression | `tests/bitemporal_known_answer.rs` |
 | Conversation & turn provenance (#112) | Link derived notes to source conversation ID, client ref, turn/span range, edit revision, branch, and available time via auxiliary metadata (preserving 256-byte core datagrams), with replay dedup, optional transcripts, credential-free URLs, and untrusted-data quarantine | `tests/provenance_and_recall.rs` |
@@ -147,15 +148,15 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 86 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (25), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (37)
-- Core modules: 12 | Workflows: 4 | Integration targets: 37
+- Tracked significant codebase files: 90 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (27), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (39)
+- Core modules: 12 | Workflows: 4 | Integration targets: 39
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

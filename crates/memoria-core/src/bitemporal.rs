@@ -293,6 +293,9 @@ pub struct BitemporalRecallRequest {
     /// Whether to include explicit dependency review candidates vs invalidation report.
     #[serde(default = "default_true")]
     pub include_review_candidates: bool,
+    /// Optional multidimensional classification filter (`Predicate` JSON).
+    #[serde(default)]
+    pub filter: Option<Value>,
 }
 
 impl Default for BitemporalRecallRequest {
@@ -311,6 +314,7 @@ impl Default for BitemporalRecallRequest {
             max_sensitivity: None,
             limit: None,
             include_review_candidates: true,
+            filter: None,
         }
     }
 }
@@ -403,6 +407,12 @@ struct CandidateEval {
 /// Execute a bitemporal, scope-aware, contradiction-preserving recall query (#110).
 pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
     let commit = revision(&req.revision)?;
+    let predicate = req
+        .filter
+        .as_ref()
+        .map(crate::schema::parse_predicate_json)
+        .transpose()
+        .map_err(|e| e.to_string())?;
     let snap = Snapshot::load(&commit)?;
 
     let mut blobs_read = 1usize + snap.records.len(); // note-data/graph + node blobs
@@ -519,10 +529,15 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             }
         }
 
-        // 3. Topic filter (if requested).
+        // 3. Topic & multidimensional classification filter (if requested).
         if let Some(ref want_topic) = req.topic_key {
             let got_topic = rec.and_then(|r| r.topic_key.as_deref());
             if got_topic != Some(want_topic.as_str()) {
+                continue;
+            }
+        }
+        if let Some(ref pred) = predicate {
+            if !pred.matches(datagram.metadata) {
                 continue;
             }
         }

@@ -108,15 +108,26 @@ fn current_version() -> u8 {
     VERSION
 }
 fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
+    let raw = read_stdin_utf8()?;
+    serde_json::from_str(&raw).map_err(|_| "invalid request JSON".into())
+}
+fn input_strict<T: serde::de::DeserializeOwned>() -> Result<T, String> {
+    let raw = read_stdin_utf8()?;
+    memoria::schema::reject_duplicate_json_keys(&raw)
+        .map_err(|e| format!("{}: {}", e.code(), e))?;
+    serde_json::from_str(&raw).map_err(|_| "invalid request JSON".into())
+}
+fn read_stdin_utf8() -> Result<String, String> {
+    const MAX_STDIN_BYTES: usize = 8 * 1024 * 1024;
     let mut bytes = Vec::new();
     std::io::stdin()
-        .take(1048577)
+        .take((MAX_STDIN_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(|_| "input error")?;
-    if bytes.len() > 1048576 {
-        return Err("input exceeds 1 MiB".into());
+    if bytes.len() > MAX_STDIN_BYTES {
+        return Err("input exceeds 8 MiB".into());
     }
-    serde_json::from_slice(&bytes).map_err(|_| "invalid request JSON".into())
+    String::from_utf8(bytes).map_err(|_| "invalid UTF-8 input".into())
 }
 fn run() -> Result<Value, String> {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
@@ -180,18 +191,40 @@ fn run() -> Result<Value, String> {
         {
             setup_store(true, Some(name), Some(owner))
         }
-        [op] if op == "remember" => remember(input()?),
+        [op] if op == "schema" => Ok(memoria::schema::schema_contract_json()),
+        [op] if op == "verify-classification" => {
+            let raw = read_stdin_utf8()?;
+            let v = memoria::schema::validate_classification_json(&raw)
+                .map_err(|e| format!("{}: {}", e.code(), e))?;
+            Ok(v.summary_json())
+        }
+        [op, flag, path] if op == "verify-classification" && flag == "--file" => {
+            let raw = std::fs::read_to_string(path).map_err(|_| "failed reading classification file")?;
+            let v = memoria::schema::validate_classification_json(&raw)
+                .map_err(|e| format!("{}: {}", e.code(), e))?;
+            Ok(v.summary_json())
+        }
+        [op, base, candidate, receipt_path] if op == "verify-admission" => {
+            let raw = std::fs::read_to_string(receipt_path)
+                .map_err(|_| "failed reading admission receipt file")?;
+            let rcpt: memoria::schema::AdmissionReceipt = serde_json::from_str(&raw)
+                .map_err(|_| "CLASSIFICATION_ADMISSION_INVALID: malformed admission receipt")?;
+            memoria::admission::verify_admission_with_receipt(base, candidate, &rcpt)
+        }
+        [op] if op == "remember" => remember(input_strict()?),
         [op] if op == "recall" => recall(input()?),
         [op, query @ ..] if op == "recall" && !query.is_empty() => recall(RecallRequest {
             query: query.join(" "),
             revision: None,
             limit: None,
+            filter: None,
         }),
-        [op] if op == "revise" => revise(input()?),
+        [op] if op == "revise" => revise(input_strict()?),
         [op, target] if op == "provenance" => provenance(target, None),
         [op, target, rev] if op == "provenance" => provenance(target, Some(rev)),
         [op] if op == "recover-store" => recover_store(None),
         [op, rev] if op == "recover-store" => recover_store(Some(rev)),
+        [op] if op == "verify-staged" => memoria::sync::verify_staged(),
         [op, base, candidate] if op == "verify-append" => verify_single_append(base, candidate),
         [op] if op == "auto-update" => memoria::upgrade::auto_update(),
         [op] if op == "update-check" => memoria::upgrade::update_check(),
@@ -268,7 +301,7 @@ fn run() -> Result<Value, String> {
                 &rev_refs,
             )
         }
-        [op] if op == "capture" => capture(input()?),
+        [op] if op == "capture" => capture(input_strict()?),
         [op] if op == "query" => {
             let q: Query = input()?;
             if q.version != VERSION {

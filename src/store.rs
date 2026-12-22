@@ -85,6 +85,7 @@ pub fn discover() -> Value {
             "provenance ID_OR_QUERY [REV]",
             "recover-store [REV]",
             "verify-append BASE CANDIDATE",
+            "verify-staged",
             "get REV ID",
             "migrate-glacier BASE BRANCH",
             "scale-deps REV ID [HOPS] [MAX_RESULTS]",

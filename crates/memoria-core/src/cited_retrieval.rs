@@ -790,7 +790,11 @@ fn update_bookmark_status(
             payload: node.payload.clone(),
             source: node.source,
             time: node.time,
-            metadata,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&metadata)
+                    .map_err(|e| e.to_string())?,
+            ),
             context: ctx.clone(),
             replaces: true,
         }],
@@ -1339,7 +1343,11 @@ pub fn retain_cited_content(
             payload: wire_payload,
             source: source_id,
             time: time_id,
-            metadata,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&metadata)
+                    .map_err(|e| e.to_string())?,
+            ),
             context: Context {
                 provenance: format!("cited_passage:{}", &content_sha256[..16]),
                 labels: Set::new(),
@@ -1418,7 +1426,11 @@ pub fn retain_cited_content(
             payload: truncate_utf8_bytes(&summary_text, MAX_WIRE_PAYLOAD_BYTES),
             source: source_id,
             time: time_id,
-            metadata,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&metadata)
+                    .map_err(|e| e.to_string())?,
+            ),
             context: Context {
                 provenance: format!("cited_summary:{}", &content_sha256[..16]),
                 labels: Set::new(),
@@ -1481,7 +1493,10 @@ pub fn retain_cited_content(
         payload: bm_node.payload.clone(),
         source: bm_node.source,
         time: bm_node.time,
-        metadata: bm_meta,
+        metadata: Map::new(),
+        classification: Some(
+            crate::schema::explicit_form_from_logical_map(&bm_meta).map_err(|e| e.to_string())?,
+        ),
         context: bm_ctx.clone(),
         replaces: true,
     });

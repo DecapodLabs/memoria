@@ -1,5 +1,6 @@
 //! Integration tests for #30 (portable export/exit), #28 (privacy audit & redaction),
 //! #15 (deduplication), and #24 (contradictions & supersession anomalies).
+mod common;
 use memoria::codec::{gzip_decompress, tar_extract};
 use serde_json::{json, Value};
 use std::{
@@ -69,7 +70,7 @@ fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
     let bytes = if input.is_null() {
         Vec::new()
     } else {
-        serde_json::to_vec(input).unwrap()
+        serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap()
     };
     serde_json::from_slice(&run(p, env!("CARGO_BIN_EXE_memoria"), args, &bytes, ok)).unwrap()
 }

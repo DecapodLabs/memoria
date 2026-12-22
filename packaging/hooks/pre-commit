@@ -1,0 +1,3 @@
+#!/bin/sh
+# Install only in a private note checkout with a trusted Memoria on PATH.
+exec memoria verify-staged

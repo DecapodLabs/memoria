@@ -6,6 +6,7 @@
 //! - #8 Lossless capture and LCM applicability (SHA-256 blob custody + historical preservation)
 //! - #32, #35, #41 Independent end-to-end qualification across all Memoria subsystems
 
+mod common;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -75,7 +76,7 @@ fn git(p: &Path, args: &[&str]) -> String {
 
 fn cli(p: &Path, args: &[&str], body: Option<Value>, ok: bool) -> Value {
     let input = body
-        .map(|v| serde_json::to_vec(&v).unwrap())
+        .map(|v| serde_json::to_vec(&common::upgrade_write_fixture(args, &v)).unwrap())
         .unwrap_or_default();
     let out = run(p, env!("CARGO_BIN_EXE_memoria"), args, &input, ok);
     serde_json::from_slice(&out).unwrap()

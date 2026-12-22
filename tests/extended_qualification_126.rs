@@ -189,6 +189,7 @@ fn issue_126_extended_cross_client_qualification_end_to_end() {
         context_window: 2,
         max_threads: 5,
         min_score: Some(0.18),
+        filter: None,
         scope: RecallScope {
             permitted_projects: vec!["payments".into()],
             allow_personal: false,

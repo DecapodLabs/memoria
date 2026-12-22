@@ -9,7 +9,7 @@
 use crate::{
     config::{is_public_memoria_url, remote_url},
     store::{git, oid},
-    sync::verify_data_only,
+    sync::{admit_outgoing, pinned_main},
 };
 use serde_json::{json, Value};
 use std::process::Command;
@@ -45,7 +45,11 @@ fn run_gh(args: &[&str]) -> std::result::Result<String, String> {
 
 /// Extract `owner/repo` slug from SSH or HTTPS GitHub URL (or `MEMORIA_REPO_SLUG` override in tests).
 pub fn parse_github_slug(url: &str) -> Option<String> {
-    if let Ok(slug) = std::env::var("MEMORIA_REPO_SLUG") {
+    // A fixture slug must never override a real hosted destination.
+    if let Some(slug) = std::env::var("MEMORIA_REPO_SLUG")
+        .ok()
+        .filter(|_| std::path::Path::new(url).is_absolute())
+    {
         let s = slug.trim();
         if !s.is_empty() {
             return Some(s.to_owned());
@@ -59,7 +63,6 @@ pub fn parse_github_slug(url: &str) -> Option<String> {
     }
     for prefix in [
         "https://github.com/",
-        "http://github.com/",
         "ssh://git@github.com/",
     ] {
         if let Some(rest) = clean.strip_prefix(prefix) {
@@ -133,7 +136,10 @@ pub fn publish_protected_pr(
     let repo = slug.unwrap();
 
     // Ensure candidate is strictly data-only against remote_tip before pushing any branch.
-    verify_data_only(remote_tip, candidate_commit)?;
+    if base_branch != "main" || remote_tip == candidate_commit {
+        return Err("expected private main and a nonempty data change".into());
+    }
+    admit_outgoing(remote_tip, candidate_commit)?;
     let note_tree = oid(
         &[
             "rev-parse",
@@ -186,24 +192,32 @@ pub fn publish_protected_pr(
         "--head",
         &pr_branch,
         "--state",
-        "open",
+        "all",
+        "--base",
+        base_branch,
         "--json",
-        "number,url,reviewDecision",
-    ]);
+        "number,url,reviewDecision,state,headRefOid",
+    ])?;
+    let items: Vec<Value> =
+        serde_json::from_str(&existing).map_err(|_| "invalid private PR listing")?;
     let mut pr_number: Option<u64> = None;
     let mut pr_url: Option<String> = None;
     let mut review_decision: Option<String> = None;
-    if let Ok(raw) = existing {
-        if let Ok(Value::Array(items)) = serde_json::from_str::<Value>(&raw) {
-            if let Some(first) = items.first() {
-                pr_number = first.get("number").and_then(Value::as_u64);
-                pr_url = first.get("url").and_then(Value::as_str).map(str::to_owned);
-                review_decision = first
-                    .get("reviewDecision")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned);
-            }
+    if let Some(first) = items.first() {
+        if first["state"] == "CLOSED"
+            || first["state"] == "MERGED"
+            || first["headRefOid"]
+                .as_str()
+                .is_some_and(|id| id != candidate_commit)
+        {
+            return Ok(
+                json!({"sync_state": "pr_closed_or_changed", "remote_verified":false,
+                "pr":first, "pr_branch":pr_branch}),
+            );
         }
+        pr_number = Some(first["number"].as_u64().ok_or("missing PR identity")?);
+        pr_url = first["url"].as_str().map(str::to_owned);
+        review_decision = first["reviewDecision"].as_str().map(str::to_owned);
     }
     let reused = pr_number.is_some();
     if pr_number.is_none() {
@@ -239,41 +253,95 @@ pub fn publish_protected_pr(
     let pr_target = pr_number
         .map(|n| n.to_string())
         .unwrap_or_else(|| pr_branch.clone());
-    let merge_res = run_gh(&[
-        "pr", "merge", &pr_target, "--repo", &repo, "--auto", "--merge",
+    let mut merge_res = run_gh(&[
+        "pr",
+        "merge",
+        &pr_target,
+        "--repo",
+        &repo,
+        "--auto",
+        "--merge",
+        "--match-head-commit",
+        candidate_commit,
     ]);
 
-    // Verify incorporation on remote `base_branch` by comparing `note-data` tree OID
-    // (works even when the provider squash- or rebase-merges and changes commit SHA!).
-    let _ = git(
-        &[
-            "fetch",
-            "--no-tags",
-            "--no-recurse-submodules",
-            "--",
-            remote,
-            base_branch,
-        ],
-        &[],
-    );
-    let remote_ref = format!("refs/remotes/{remote}/{base_branch}");
-    let remote_note_tree = oid(
-        &["rev-parse", "--verify", &format!("{remote_ref}:note-data")],
-        &[],
-    )
-    .ok();
-
-    if remote_note_tree.as_deref() == Some(note_tree.as_str()) {
-        return Ok(json!({
-            "sync_state": "remotely_integrated",
-            "remote_verified": true,
-            "pr_branch": pr_branch,
-            "pr": {
-                "number": pr_number,
-                "url": pr_url,
-                "reused": reused
-            }
-        }));
+    // Bounded foreground observation. No cached tracking ref can certify a failed fetch.
+    for attempt in 0..8 {
+        let Ok(tip) = pinned_main(remote) else {
+            return Ok(
+                json!({"sync_state":"main_unavailable","remote_verified":false,
+                "pr_branch":pr_branch,"pr":{"number":pr_number,"url":pr_url,"reused":reused}}),
+            );
+        };
+        let tree = oid(&["rev-parse", "--verify", &format!("{tip}:note-data")], &[]).ok();
+        if tree.as_deref() == Some(note_tree.as_str()) && tip != remote_tip {
+            return Ok(
+                json!({"sync_state":"remotely_integrated", "remote_verified":true,
+                "accepted_revision":tip, "pr_branch":pr_branch,
+                "pr":{"number":pr_number,"url":pr_url,"reused":reused}}),
+            );
+        }
+        let state = run_gh(&[
+            "pr",
+            "view",
+            &pr_target,
+            "--repo",
+            &repo,
+            "--json",
+            "state,reviewDecision,mergeStateStatus,headRefOid,baseRefOid",
+        ]);
+        let Some(info) = state
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        else {
+            break;
+        };
+        if info["state"] == "MERGED" && info["headRefOid"] == candidate_commit {
+            // Read after observing MERGED. The previous pin may predate the merge.
+            let Ok(tip) = pinned_main(remote) else {
+                return Ok(
+                    json!({"sync_state":"main_unavailable","remote_verified":false,
+                    "pr_branch":pr_branch,"pr":{"number":pr_number,"url":pr_url,"reused":reused}}),
+                );
+            };
+            // The remote may already contain subsequent unrelated writes.
+            // Only the caller with the complete logical request can confirm it.
+            return Ok(
+                json!({"sync_state":"merged_needs_readback","remote_verified":false,
+                "merged_revision":tip,"pr_branch":pr_branch,
+                "pr":{"number":pr_number,"url":pr_url,"reused":reused}}),
+            );
+        }
+        if info["state"] != "OPEN"
+            || info["headRefOid"] != candidate_commit
+            || info["baseRefOid"] != remote_tip
+        {
+            return Ok(
+                json!({"sync_state":"pr_closed_or_changed","remote_verified":false,
+                "pr":{"number":pr_number,"url":pr_url,"reused":reused},"pr_branch":pr_branch}),
+            );
+        }
+        if info["reviewDecision"] == "REVIEW_REQUIRED"
+            || info["reviewDecision"] == "CHANGES_REQUESTED"
+        {
+            merge_res = Err("review required".into());
+            break;
+        }
+        if info["mergeStateStatus"] == "CLEAN" {
+            merge_res = run_gh(&[
+                "pr",
+                "merge",
+                &pr_target,
+                "--repo",
+                &repo,
+                "--merge",
+                "--match-head-commit",
+                candidate_commit,
+            ]);
+        }
+        if attempt < 7 {
+            std::thread::sleep(std::time::Duration::from_secs(1 << attempt.min(3)));
+        }
     }
 
     let sync_state = match merge_res {

@@ -93,7 +93,11 @@ fn sample_capture(base: &str, branch: &str, id: u32, payload: &str) -> Capture {
             payload: payload.to_string(),
             source: 1,
             time: 1,
-            metadata,
+            classification: Some(
+                memoria_core::schema::explicit_form_from_logical_map(&metadata)
+                    .expect("valid test classification"),
+            ),
+            metadata: Map::new(),
             context: Context {
                 provenance: "embedded:test".to_string(),
                 labels: node_labels,

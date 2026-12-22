@@ -74,9 +74,11 @@ fn git(p: &Path, args: &[&str]) -> String {
         .into()
 }
 
+mod common;
+
 fn cli_json(p: &Path, args: &[&str], body: Option<&Value>, ok: bool) -> Value {
     let input = body
-        .map(|v| serde_json::to_vec(v).unwrap())
+        .map(|v| serde_json::to_vec(&common::upgrade_write_fixture(args, v)).unwrap())
         .unwrap_or_default();
     serde_json::from_slice(&run(p, env!("CARGO_BIN_EXE_memoria"), args, &input, ok)).unwrap()
 }

@@ -1,6 +1,7 @@
 //! Integration tests for #50 (data-only fast-path diff gate), #51 (offline burst,
 //! duplicate draining, remote race reconciliation, conflict fail-closed), and
 //! #52 (5-level config precedence, verified private-remote push, public Memoria refusal).
+mod common;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -77,7 +78,7 @@ fn cli_env(p: &Path, args: &[&str], input: &Value, extra_env: &[(&str, &str)], o
     let bytes = if input.is_null() {
         Vec::new()
     } else {
-        serde_json::to_vec(input).unwrap()
+        serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap()
     };
     serde_json::from_slice(&run_env(
         p,
@@ -635,6 +636,8 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
             source_id: 1,
             labels: vec![1],
             payload: "GLACIER_PRIVATE_CANARY_90 never print in CI output.".into(),
+            metadata_bits: 0,
+            metadata_present: 0,
         })
         .unwrap();
     git(p, &["add", "note-data/active/segment.bin"]);
@@ -704,4 +707,232 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
             "{name} must support Glacier-native paths"
         );
     }
+}
+
+#[test]
+fn connected_recall_pins_main_without_following_the_checkout() {
+    let root = temp_dir("accepted-read");
+    let writer = root.0.join("writer");
+    fs::create_dir(&writer).unwrap();
+    init_private_repo(&writer);
+    git(&root.0, &["clone", "--bare", "writer", "private.git"]);
+    let remote = root.0.join("private.git");
+    git(
+        &writer,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    git(
+        &root.0,
+        &["clone", "--single-branch", "private.git", "reader"],
+    );
+    let reader = root.0.join("reader");
+    let before = git(&reader, &["show-ref"]);
+    let base = git(&writer, &["rev-parse", "HEAD"]);
+    let phrase = "cinnabarsundial";
+    let saved = cli(
+        &writer,
+        &["remember"],
+        &json!({
+            "text":phrase,"source":"invented-source","sync":false
+        }),
+        true,
+    );
+    let proposal = saved["capture"]["commit"].as_str().unwrap();
+    git(&writer, &["checkout", "--detach", proposal]);
+    git(&writer, &["push", "origin", "HEAD:refs/heads/proposal"]);
+
+    for store in [&writer, &reader] {
+        let miss = cli(store, &["recall", phrase], &Value::Null, true);
+        assert_eq!(miss["status"], "abstained", "{miss}");
+        assert_eq!(miss["revision"], base);
+        assert_eq!(miss["next_action"], "not found on main");
+    }
+    let explicit = cli(
+        &writer,
+        &["recall"],
+        &json!({"query":phrase,"revision":proposal}),
+        true,
+    );
+    assert_eq!(explicit["matches"][0]["snapshot"], "explicit_unverified");
+    git(&writer, &["push", "origin", "HEAD:refs/heads/main"]);
+    let accepted = cli(&reader, &["recall", phrase], &Value::Null, true);
+    assert_eq!(accepted["revision"], proposal);
+    assert_eq!(accepted["matches"][0]["snapshot"], "remote_main");
+    assert_eq!(accepted["matches"][0]["writer_verified"], false);
+    let source = cli(&reader, &["provenance", phrase], &Value::Null, true);
+    assert_eq!(source["revision"], proposal);
+    assert_eq!(source["recorded_source"], "invented-source");
+    assert_eq!(git(&reader, &["show-ref"]), before);
+
+    fs::rename(remote, root.0.join("disconnected.git")).unwrap();
+    let unavailable = cli(&reader, &["recall", phrase], &Value::Null, false);
+    assert!(unavailable["error"]
+        .as_str()
+        .unwrap()
+        .contains("remote main unavailable"));
+    let offline = cli_env(
+        &reader,
+        &["recall", phrase],
+        &Value::Null,
+        &[("MEMORIA_AUTO_FETCH", "false")],
+        true,
+    );
+    assert_eq!(offline["revision"], base);
+    assert_eq!(offline["snapshot"], "cached_unverified");
+}
+
+#[test]
+fn logical_retry_and_staged_admission_are_bound_to_the_complete_note() {
+    let root = temp_dir("logical-retry");
+    let p = &root.0;
+    init_private_repo(p);
+    let prefix = "x".repeat(232);
+    let save = |text: &str, source: &str, sync: bool| {
+        cli(
+            p,
+            &["remember"],
+            &json!({"text":text,"source":source,"sync":sync}),
+            true,
+        )
+    };
+    let east = format!("{prefix}East");
+    let pending = save(&east, "test", false);
+    git(
+        p,
+        &["read-tree", pending["pending_commit"].as_str().unwrap()],
+    );
+    // Without the exact-candidate classification admission receipt, verify-staged MUST reject.
+    let missing_rcpt = cli(p, &["verify-staged"], &Value::Null, false);
+    assert!(
+        missing_rcpt["error"]
+            .as_str()
+            .unwrap()
+            .contains("CLASSIFICATION_ADMISSION_MISSING"),
+        "expected CLASSIFICATION_ADMISSION_MISSING, got: {missing_rcpt}"
+    );
+    // With the exact-candidate receipt bound to the staged tree, verify-staged passes.
+    fs::write(
+        p.join(".git/memoria-admission.json"),
+        serde_json::to_vec(&pending["capture"]["admission_receipt"]).unwrap(),
+    )
+    .unwrap();
+    let staged = cli(p, &["verify-staged"], &Value::Null, true);
+    assert_eq!(staged["tree"], git(p, &["write-tree"]));
+    git(p, &["update-index", "--chmod=+x", "README.md"]);
+    cli(p, &["verify-staged"], &Value::Null, false);
+    let _ = fs::remove_file(p.join(".git/memoria-admission.json"));
+    git(p, &["read-tree", "HEAD"]);
+    let first = save(&east, "test", true);
+    assert_eq!(first["node_ids"], json!([1, 2]));
+    assert_eq!(first["deduplicated"], true);
+    let west = save(&format!("{prefix}West"), "test", true);
+    assert_eq!(west["node_ids"], json!([3, 4]));
+    assert_eq!(save(&prefix, "test", true)["node_ids"], json!([5]));
+    assert_eq!(save(&east, "other", true)["node_ids"], json!([6, 7]));
+    assert_eq!(save(&east, "test", true)["node_ids"], json!([1, 2]));
+    let unicode = format!("{}🚀West", "x".repeat(231));
+    let multi = save(&unicode, "test", true);
+    assert_eq!(multi["chunks"], 2);
+    assert_eq!(save(&unicode, "test", true)["node_ids"], multi["node_ids"]);
+}
+
+#[test]
+fn private_note_events_are_filtered_before_job_dispatch() {
+    for workflow in ["memoria", "decapod-validate"] {
+        let yaml = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(".github/workflows/{workflow}.yml")),
+        )
+        .unwrap();
+        for event in ["push", "pull_request"] {
+            let block = yaml.split_once(&format!("  {event}:\n")).unwrap().1;
+            assert!(block
+                .lines()
+                .take_while(|line| line.starts_with("    "))
+                .any(|line| line.trim() == "paths-ignore: ['note-data/**']"));
+        }
+    }
+}
+
+#[test]
+fn simultaneous_writers_and_lost_response_retry_reach_fresh_main() {
+    let root = temp_dir("writer-race");
+    let a = root.0.join("a");
+    fs::create_dir(&a).unwrap();
+    init_private_repo(&a);
+    git(&root.0, &["clone", "--bare", "a", "private.git"]);
+    let remote = root.0.join("private.git");
+    git(&a, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&root.0, &["clone", "private.git", "b"]);
+    let b = root.0.join("b");
+    let barrier = std::sync::Barrier::new(2);
+    let save = |path: &Path, text: &str| {
+        cli(
+            path,
+            &["remember"],
+            &json!({"text":text,"source":text,"sync":true}),
+            true,
+        )
+    };
+    std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            barrier.wait();
+            save(&a, "east-lab")
+        });
+        barrier.wait();
+        let west = save(&b, "west-lab");
+        let east = writer.join().unwrap();
+        for result in [east, west] {
+            assert_eq!(result["durability_state"], "durable", "{result}");
+            assert!(result["accepted_revision"].is_string());
+        }
+    });
+    let retry = save(&a, "east-lab");
+    assert_eq!(retry["remote_verified"], true);
+    assert_eq!(retry["deduplicated"], true);
+    git(
+        &root.0,
+        &[
+            "clone",
+            "--single-branch",
+            "-b",
+            "main",
+            "private.git",
+            "reader",
+        ],
+    );
+    let reader = root.0.join("reader");
+    let graph: Value =
+        serde_json::from_str(&git(&reader, &["show", "HEAD:note-data/graph"])).unwrap();
+    assert_eq!(graph["nodes"].as_object().unwrap().len(), 2);
+    for phrase in ["east-lab", "west-lab"] {
+        let read = cli(
+            &reader,
+            &["recall"],
+            &json!({"query":phrase,"revision":retry["accepted_revision"]}),
+            true,
+        );
+        assert_eq!(read["status"], "ok");
+    }
+}
+
+#[test]
+fn direct_push_rejects_reverted_corruption_without_a_tracking_ref() {
+    let root = temp_dir("untrusted-history");
+    let work = root.0.join("work");
+    fs::create_dir(&work).unwrap();
+    init_private_repo(&work);
+    git(&root.0, &["clone", "--bare", "work", "private.git"]);
+    let remote = root.0.join("private.git");
+    git(
+        &work,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    let accepted = git(&remote, &["rev-parse", "main"]);
+    fs::create_dir(work.join("note-data")).unwrap();
+    fs::write(work.join("note-data/1"), b"truncated").unwrap();
+    git(&work, &["add", "note-data/1"]);
+    git(&work, &["commit", "-qm", "invalid record"]);
+    git(&work, &["revert", "--no-edit", "HEAD"]);
+    cli(&work, &["sync"], &Value::Null, false);
+    assert_eq!(git(&remote, &["rev-parse", "main"]), accepted);
 }

@@ -5,6 +5,7 @@
 //! - #29 Prompt injection and execution confinement
 //! - #33 Retrieval utility and performance benchmark
 
+mod common;
 use memoria::retrieval::inspect_untrusted_text;
 use serde_json::{json, Value};
 use std::{
@@ -68,7 +69,7 @@ fn memoria_bin() -> &'static str {
 
 fn run_json(path: &Path, args: &[&str], body: Option<Value>, ok: bool) -> Value {
     let input = body
-        .map(|v| serde_json::to_vec(&v).unwrap())
+        .map(|v| serde_json::to_vec(&common::upgrade_write_fixture(args, &v)).unwrap())
         .unwrap_or_default();
     let out = run(path, memoria_bin(), args, &input, ok);
     serde_json::from_slice(&out).unwrap()

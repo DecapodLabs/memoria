@@ -4,6 +4,7 @@
 //! - `benchmark_52k_nodes_1000_single_note_captures`: `#[ignore]` release benchmark measuring
 //!   cold + 1,000 individual warm single-note captures (including process startup) on a
 //!   52,000-node synthetic repository with no discarded outliers.
+mod common;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -72,7 +73,7 @@ fn cli(p: &Path, args: &[&str], input: &Value, ok: bool) -> Value {
     let bytes = if input.is_null() {
         Vec::new()
     } else {
-        serde_json::to_vec(input).unwrap()
+        serde_json::to_vec(&common::upgrade_write_fixture(args, input)).unwrap()
     };
     serde_json::from_slice(&run(p, env!("CARGO_BIN_EXE_memoria"), args, &bytes, ok)).unwrap()
 }

@@ -111,6 +111,7 @@ fn issue_117_search_turns_filters_handoff_and_inert_instructions() {
         context_window: 2,
         max_threads: 5,
         min_score: Some(0.18),
+        filter: None,
         scope: RecallScope {
             permitted_projects: vec!["payments".into()],
             allow_personal: false,

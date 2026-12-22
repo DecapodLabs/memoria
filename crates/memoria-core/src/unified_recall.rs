@@ -126,6 +126,8 @@ pub struct UnifiedSearchRequest {
     #[serde(default)]
     pub min_score: Option<f64>,
     #[serde(default)]
+    pub filter: Option<serde_json::Value>,
+    #[serde(default)]
     pub scope: RecallScope,
 }
 
@@ -575,6 +577,12 @@ pub fn search_turns_and_notes(req: &UnifiedSearchRequest) -> Result<UnifiedSearc
     thread_hits.truncate(req.max_threads);
 
     // Search canonical Memoria notes alongside local turns if a revision is provided (optional!).
+    let note_predicate = req
+        .filter
+        .as_ref()
+        .map(crate::schema::parse_predicate_json)
+        .transpose()
+        .map_err(|e| e.to_string())?;
     let mut note_hits = Vec::new();
     if let Some(ref rev) = req.note_revision {
         if let Ok(commit) = revision(rev) {
@@ -594,6 +602,11 @@ pub fn search_turns_and_notes(req: &UnifiedSearchRequest) -> Result<UnifiedSearc
                     if sens > req.scope.max_sensitivity {
                         continue;
                     }
+                    if let Some(ref pred) = note_predicate {
+                        if !pred.matches(dg.metadata) {
+                            continue;
+                        }
+                    }
                     let pl = dg.payload.to_ascii_lowercase();
                     let stems: Set<String> =
                         tokenize(&pl).into_iter().map(|t| stem_token(&t)).collect();
@@ -607,7 +620,9 @@ pub fn search_turns_and_notes(req: &UnifiedSearchRequest) -> Result<UnifiedSearc
                             / pq.stemmed_tokens.len() as f64
                     };
                     let tri = packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&pl], &mut scratch);
-                    let s = 0.6 * lex + 0.4 * tri;
+                    let base = 0.6 * lex + 0.4 * tri;
+                    let s = (base * (1.0 + crate::schema::contextual_ordinal_rank_boost(dg.metadata)))
+                        .clamp(0.0, 1.0);
                     if s >= min_score {
                         note_hits.push(MatchedNoteHit {
                             node_id: id,

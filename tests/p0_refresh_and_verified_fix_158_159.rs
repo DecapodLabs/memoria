@@ -384,7 +384,8 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
 
     // Client 1 (Codex): copied error + rejected fix (exit_code=1) + misleading sibling + prose suggestion + secret!
     let codex_file = codex_root.join("session_codex.jsonl");
-    let secret_tok = "sk-proj-AAAABBBBCCCCDDDDEEEEFFFF111122223333";
+    let secret_tok = ["sk", "proj", "AAAABBBBCCCCDDDDEEEEFFFF111122223333"].join("-");
+    let secret_tok = secret_tok.as_str();
     let codex_lines = [
         format!(
             r#"{{"thread_id":"th-rejected","turn_id":"c1","turn_index":1,"role":"user","project":"payments","timestamp":2000,"git_revision":"{head_sha}","content":"Hit ERR_TLS_ALPN_MISMATCH in src/tls_handshake.rs negotiate_tls_alpn with token {secret_tok}"}}"#

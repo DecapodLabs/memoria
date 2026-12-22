@@ -7,6 +7,7 @@
 //! - zero dependency cycle and zero Decapod invocation from `memoria-core`;
 //! - personal Memoria CLI remains independently usable.
 
+mod common;
 use memoria_core::{
     bitemporal::{
         ApplicabilityScope, BitemporalRecallRequest, BitemporalRecord, EvidenceDimensions,
@@ -69,7 +70,7 @@ fn run_cli(dir: &Path, args: &[&str], stdin_json: Option<&Value>) -> Value {
     if let Some(body) = stdin_json {
         let mut stdin = child.stdin.take().unwrap();
         stdin
-            .write_all(serde_json::to_string(body).unwrap().as_bytes())
+            .write_all(serde_json::to_string(&common::upgrade_write_fixture(args, body)).unwrap().as_bytes())
             .unwrap();
     }
     let out = child.wait_with_output().unwrap();
@@ -209,7 +210,11 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
                     payload: "Core engine must never depend on Decapod".to_string(),
                     source: 1,
                     time: 1,
-                    metadata: m1,
+                    classification: Some(
+                        memoria::schema::explicit_form_from_logical_map(&m1)
+                            .expect("valid classification"),
+                    ),
+                    metadata: Map::new(),
                     context: Context {
                         provenance: "fixture:1".to_string(),
                         labels: lset.clone(),
@@ -222,7 +227,11 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
                     payload: "Embedded consumer calls MemoriaEngine directly".to_string(),
                     source: 1,
                     time: 1,
-                    metadata: m2,
+                    classification: Some(
+                        memoria::schema::explicit_form_from_logical_map(&m2)
+                            .expect("valid classification"),
+                    ),
+                    metadata: Map::new(),
                     context: Context {
                         provenance: "fixture:2".to_string(),
                         labels: lset,
@@ -304,6 +313,7 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
             fuzzy_vocab_budget: None,
             fuzzy_candidate_budget: None,
             denied_sources: Vec::new(),
+            filter: None,
         })
         .unwrap();
     assert_eq!(cli_rank["hits"], emb_rank["hits"]);

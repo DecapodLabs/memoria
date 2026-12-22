@@ -531,7 +531,11 @@ pub fn redact_node(base: &str, node_id: u32, branch: &str) -> Result<Value> {
             payload: "[REDACTED]".into(),
             source: 0,
             time: 0,
-            metadata,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&metadata)
+                    .map_err(|e| e.to_string())?,
+            ),
             context: redacted_ctx,
             replaces: true,
         }],
