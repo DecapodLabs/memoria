@@ -90,6 +90,11 @@
       "id": "accepted-tools",
       "summary": "Merge main tool declarations and retain the stable controller for the release branch",
       "input_digest": "sha256:5fa13336567f3f4fe9ccce1451ad61ce936bd9eb3de4227740dff59640296df8"
+    },
+    {
+      "id": "accepted-tools-reviews",
+      "summary": "Bind final distribution spec reviews to the committed toolchain diff against 5c74296",
+      "input_digest": "sha256:bb107bff1ee5a3873de2bd4631efe681a3ea5cd1b81f86dbdb8b0839a21a9767"
     }
   ],
   "intents": {
@@ -135,7 +140,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Checked the Intel Nixpkgs pin, workspace version and source filtering, including the exclusion of integration fixtures.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
+          "reviewed_diff_fingerprint": "2f4dd94af5baba7a8370056b6c78a27aa4a25181fce55ee786c2276b10bb4f9f",
           "spec_material_hash": "c6d822b425538139cd2ef871c34662adb87210a3a21a5ffdbe1167e2116b6656"
         },
         {
@@ -143,15 +148,15 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Checked release artifact names and installed executable against the verified public formulae. Test inputs retain both redaction assertions.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
+          "reviewed_diff_fingerprint": "2f4dd94af5baba7a8370056b6c78a27aa4a25181fce55ee786c2276b10bb4f9f",
           "spec_material_hash": "13f438caa8d290c534e3099f31137556d59435f2de72db328d2f41ca81d8269a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Compared the Linux compiler paths and shared helper directory in the accepted toolchain with Dockerfile.decapod and the Cargo fixtures. Direct macOS linkage remains separate.",
+          "reason": "Verified the accepted Linux compiler and binutils paths and the dedicated tools directory against the Linux container. Direct macOS linkage remains separate.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
+          "reviewed_diff_fingerprint": "2f4dd94af5baba7a8370056b6c78a27aa4a25181fce55ee786c2276b10bb4f9f",
           "spec_material_hash": "59b76a1990366b7f48329ecb32a08b1b80b5bde1403caf06728e2d1b279d355c"
         },
         {
@@ -159,7 +164,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Reviewed both generated synthetic test credentials against 42e96fd. Redaction assertions still use the generated inputs, and no credential scanner or release boundary changed.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "f8f1de69a6b9b209f3b55ae32b0ae2362a10226492ccf3ea2094bebd5b5c5af2",
+          "reviewed_diff_fingerprint": "2f4dd94af5baba7a8370056b6c78a27aa4a25181fce55ee786c2276b10bb4f9f",
           "spec_material_hash": "d85289725db9e804f492444eab84b9c391146f94bbd99e5b45438584a3e821f2"
         }
       ],
@@ -171,7 +176,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797968909Z"
+      "updated_at": "1797968967Z"
     },
     "trajectory": {
       "active_boundaries": [
