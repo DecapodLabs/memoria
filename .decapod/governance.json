@@ -60,6 +60,11 @@
       "id": "release-recovery",
       "summary": "Resume #175 from bf40b02 with updated credential evidence, fail-closed crate recovery, two-package dry run and release gates. No live uploads.",
       "input_digest": "sha256:28858816995403dcf23fd5721299ee6d9d63814724d20aa0cb2fb89adf638192"
+    },
+    {
+      "id": "intel-nix",
+      "summary": "Pin last compatible Intel Nixpkgs and check both derivations on all systems",
+      "input_digest": "sha256:8068ad102df3d04c5ff0586ff2e03564df40de5b15d0e63fdb1a9a0c8884fafe"
     }
   ],
   "intents": {
@@ -104,32 +109,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Compared Cargo workspace versions, flake source filtering and stable artifact reconciliation with release.yml.",
-          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
-          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
-          "spec_material_hash": "a20a6dad51347b7f381edd0915739d14c361309bfe7b8f24ebf99501c81e875d"
+          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
+          "reviewed_diff_fingerprint": "6ff436ab960d91abc1b479bcdd5e68c404e9ef86d5a5def829eed511ff5086a2",
+          "spec_material_hash": "c6d822b425538139cd2ef871c34662adb87210a3a21a5ffdbe1167e2116b6656"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Checked the packaged memoria executable, core dependency pin and release archive names against the install paths.",
-          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
-          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
+          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
+          "reviewed_diff_fingerprint": "6ff436ab960d91abc1b479bcdd5e68c404e9ef86d5a5def829eed511ff5086a2",
           "spec_material_hash": "13f438caa8d290c534e3099f31137556d59435f2de72db328d2f41ca81d8269a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Confirmed ordered publication dry run for both crates, indexed archive verification and retry behavior against packaging/release.py.",
-          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
-          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
+          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
+          "reviewed_diff_fingerprint": "6ff436ab960d91abc1b479bcdd5e68c404e9ef86d5a5def829eed511ff5086a2",
           "spec_material_hash": "e22de5e7ed1453674268d7e0655bcd16fb4723012ceaaac395ecaae214c031fa"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Checked public source allowlists, refusal of private tags, checksum validation and secret scopes for trusted builds.",
-          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
-          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
+          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
+          "reviewed_diff_fingerprint": "6ff436ab960d91abc1b479bcdd5e68c404e9ef86d5a5def829eed511ff5086a2",
           "spec_material_hash": "ea399166657cf51c6f12fe3ddbf99b1f9f400a60d18ddd5ae8a311ffc74fd877"
         }
       ],
@@ -141,17 +146,25 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797904974Z"
+      "updated_at": "1797905323Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "No version or tag creation. No document workflow changes. Preserve #54 native gates and recheck with 0.198.2."
       ],
-      "artifact_hash": "sha256:839fb56360ff363a9899dbefa8fa501d11fa3c53d56ae93f2571d7022e21b0bd",
+      "artifact_hash": "sha256:470dad4277ea6533c92eeeb999ca618dfbc5e77c32ca52cb2c1a36ddfab8bd7e",
       "checks": [
         {
           "name": "actionlint",
+          "status": "passed"
+        },
+        {
+          "name": "clean-cache-hit",
+          "status": "failed"
+        },
+        {
+          "name": "draft-recovery-replay",
           "status": "passed"
         },
         {
@@ -159,8 +172,16 @@
           "status": "passed"
         },
         {
+          "name": "flake-matrix",
+          "status": "passed"
+        },
+        {
           "name": "live-cache-write",
           "status": "unavailable"
+        },
+        {
+          "name": "native-proof",
+          "status": "failed"
         },
         {
           "name": "workspace-dry-run",
@@ -195,10 +216,17 @@
             "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MADQJFP97Z30NWDAKHAQABJX",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MADQJFP97Z30NWDAKHAQABJX": {
@@ -245,6 +273,29 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "nix flake check --no-build --all-systems",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "flake.nix",
+                  "flake.lock",
+                  ".github/workflows/release.yml",
+                  "Decapod 0.198.2 rejected clippy-driver before all three required checks at 1765407, #54. Existing cache missing all four outputs. No publication attempted."
+                ],
+                "proof_refs": [
+                  "flake-matrix",
+                  "clean-cache-hit",
+                  "native-proof",
+                  "draft-recovery-replay"
+                ],
+                "scope": [
+                  "Complete distribution from bf40b02 on accepted b158213. Preserve implementation and proof history from code_01mad4exa49fychb.",
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -253,11 +304,13 @@
       "declared_commands": [
         "actionlint .github/workflows/release.yml",
         "cargo publish --workspace --dry-run --locked",
+        "nix flake check --no-build --all-systems",
         "python3.14 -B -m unittest discover -s packaging"
       ],
       "destination": "pull request",
       "evidence": [
         "Cargo verified both staged packages with an exact local core version and a temporary registry. No uploads. Existing tap evidence https://github.com/DecapodLabs/homebrew-tap/pull/7#issuecomment-7931874784",
+        "Decapod 0.198.2 rejected clippy-driver before all three required checks at 1765407, #54. Existing cache missing all four outputs. No publication attempted.",
         "https://github.com/DecapodLabs/memoria/issues/175#issuecomment-7931133131"
       ],
       "inspected_files": [
@@ -268,6 +321,7 @@
       "modified_files": [
         ".github/workflows/release.yml",
         "Cargo.toml",
+        "flake.lock",
         "flake.nix",
         "packaging/release.py",
         "packaging/test_release.py"

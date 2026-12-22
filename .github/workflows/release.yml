@@ -82,7 +82,7 @@ jobs:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
           : "${CACHIX_AUTH_TOKEN:?Missing memoria cache write token}"
-          nix run --inputs-from . nixpkgs#cachix -- push memoria ./result
+          nix run --no-update-lock-file .#cachix -- push memoria ./result
 
   substitute:
     needs: [plan, nix]

@@ -8,14 +8,19 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # 26.05 is the last Nixpkgs branch with native Intel macOS support.
+    intelDarwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
   };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, intelDarwin }:
     let
       systems = [ "aarch64-darwin" "x86_64-darwin" "x86_64-linux" "aarch64-linux" ];
-      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system:
+        let source = if system == "x86_64-darwin" then intelDarwin else nixpkgs;
+        in f source.legacyPackages.${system});
     in {
       packages = forAllSystems (pkgs: {
+        inherit (pkgs) cachix;
         default = pkgs.rustPlatform.buildRustPackage {
           pname = "memoria-ai";
           version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;

@@ -5,7 +5,7 @@ Git-native, agent-curated private second brain: capture, catalogue, retrieve, co
 
 ## Distribution
 
-Cargo.toml workspace.package.version supplies both crate versions and flake.nix. The release workflow uses packaging/release.py for tag checks, checksum verification and ordered registry publication. The tap reconciles public assets independently. Nix uses a filtered Rust source tree and pinned dependencies.
+Cargo.toml workspace.package.version supplies both crate versions and flake.nix. The release workflow uses packaging/release.py for tag checks, checksum verification and ordered registry publication. The tap reconciles public assets independently. Nix uses a filtered Rust source tree and pinned dependencies. Intel macOS uses Nixpkgs 26.05 for Memoria and the Cachix client. The other three targets share the locked unstable input.
 
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
@@ -165,7 +165,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d`
+- Repository signal fingerprint: `0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
