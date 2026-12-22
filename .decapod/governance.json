@@ -150,6 +150,11 @@
       "id": "ckpt-phase0-core-cargo-toml",
       "summary": "Prepare crates/memoria-core/Cargo.toml for v0.2.0 crates.io publication with MSRV 1.89, metadata, and feature flags (#181)",
       "input_digest": "sha256:ecfe1ebb1be90d6528d1505f36899ff142449ec1506f260674b023bf163003a0"
+    },
+    {
+      "id": "ckpt-phase0-root-cargo-toml",
+      "summary": "Pin memoria-core 0.2.0 version alongside path in workspace Cargo.toml (#181)",
+      "input_digest": "sha256:6c18f10a3cffb8a8113592f128d594043a2836184e9fc04a5b66b7337f75dd74"
     }
   ],
   "intents": {
