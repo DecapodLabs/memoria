@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
+    "accepted_commit": "101372005b6a98e64cc29975e0d191f0672d37e4",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,106 +40,26 @@
     }
   },
   "change": {
-    "id": "change_01MAE5T6739XXF11188ZF3XT8K",
-    "base_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
+    "id": "change_01MAFREH0S956H6KR509WBSJM3",
+    "base_commit": "101372005b6a98e64cc29975e0d191f0672d37e4",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-186-127-mandatory-classification": {
-      "statement": "All Memoria write paths, staged pre-commit hook, connector admission, Glacier storage, and multidimensional retrieval enforce the canonical 14-dimension schema with zero silent defaults and zero PII leakage",
-      "falsifier": "Any write path accepting omitted/malformed/duplicate/reserved 14-dimension inputs, any pre-commit bypass mutating HEAD/refs, or any test/release-gate failure",
-      "status": "supported",
-      "proof_refs": [
-        "tests/mandatory_classification_186_127.rs",
-        "tests/protected_pr.rs",
-        "tests/sync.rs"
-      ]
+    "measured187": {
+      "statement": "The three reviewed Cargo commands execute in the accepted Linux arm64 container.",
+      "falsifier": "A tool declaration, fixture failure or custody error prevents full current candidate validation.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-186-127-final",
-      "summary": "Implemented #186 mandatory 14-dimension classification schema validator, #127/#162/#166 pre-commit and connector admission, Glacier 14d parity, multidimensional retrieval/ranking, 37/37 passing test suites, and compiled release-binary dual-agent proofs",
-      "input_digest": "sha256:d419a158e3e906860df32ecea5e3bb7de15c3592eef1cef27814fbfaca88e10f"
-    },
-    {
-      "id": "ckpt-186-127-reconciled",
-      "summary": "Approved plan and reconciled reviewed_sources_digest for #127 workflow paths-ignore",
-      "input_digest": "sha256:568613a2c3e00df050f69e0f9b1e9e366914f252a370c4ae78f5ed5c9da940ca"
-    },
-    {
-      "id": "ckpt-186-127-manifest",
-      "summary": "Committed refreshed manifest; preserving exact WORKSPACE_CONTAINER_SNAPSHOT_DENIED (POLICY_OPT_IN_DISABLED) blocker for maintainer approval",
-      "input_digest": "sha256:b8aef99946778288ac1bb09b2599c853f5e120fbc8a2b4ad03f8bbc5d57053ef"
-    },
-    {
-      "id": "ckpt-186-127-squashed",
-      "summary": "Complete #186/#127/#162/#166 mandatory 14-dimension classification, pre-commit admission, Glacier parity, retrieval/ranking, living specs, and 37/37 passing tests",
-      "input_digest": "sha256:2c789567ef0b582390e5e72cefde3b9d9eefcf3aa21875473f9069ec2448e5c1"
-    },
-    {
-      "id": "ckpt-186-127-reviewed",
-      "summary": "Bound all 4 canonical spec reviews and complete #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:ad77e3ca351336d516210f6f07b09935cd48e9cd19724a46a8e43fd9f24e64d2"
-    },
-    {
-      "id": "ckpt-186-127-all-specs",
-      "summary": "Updated and bound all 4 publication specs plus complete #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:a1ec733803a1318a40dd00cb864592dfa0a726cf2f7aa3f6cf20cc0322e08442"
-    },
-    {
-      "id": "ckpt-186-127-docker-rust",
-      "summary": "Install canonical /usr/bin/{cargo,rustc,rustdoc} in Dockerfile.decapod plus complete #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:698c1cac888e628172ff4a2052f9942d7650f51034abba51bdafd2a5b86e2af7"
-    },
-    {
-      "id": "ckpt-186-127-rust-1100",
-      "summary": "Pin Rust 1.100.1 in Dockerfile.decapod plus complete #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:c5b03da7bc8a6c5af60deb1c2c66da31ff85d956dc488ba70ac899d5b3cf50b4"
-    },
-    {
-      "id": "ckpt-186-127-final-verified",
-      "summary": "Finalized all 4 refreshed spec reviews, Rust 1.100.1 container toolchain, and #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:2022521c58f7d1058f554ee3ae5038c0a38a0b91c58f764b8af84f2fc4c8ef04"
-    },
-    {
-      "id": "ckpt-186-127-ready",
-      "summary": "Finalized container PATH dirs, refreshed spec reviews, Rust 1.100.1 toolchain, and #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:8dae0f62f9729303a307b97e7b93360130449c61146e275aea976e77ca2f3af3"
-    },
-    {
-      "id": "ckpt-186-127-dedicated-path",
-      "summary": "Rebased onto main dedicated /opt/memoria-tools/bin container proof contract with all 4 specs reviewed",
-      "input_digest": "sha256:325cab8d12b923e7a8f9397f123838cb82b28dd7703fd584d087c245ea3ae769"
-    },
-    {
-      "id": "ckpt-186-127-green",
-      "summary": "Aligned reviewed_commands_digest and 0.198.1 publication bundle with all 4 specs reviewed",
-      "input_digest": "sha256:8432719b43eb83f612e0adceeaf242254ae555210b858729adb7401d389b4672"
-    },
-    {
-      "id": "ckpt-186-127-clean-fixtures",
-      "summary": "Construct synthetic redaction test tokens dynamically for snapshot hygiene plus complete #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:5bc153f8d041ea579f8bd88643156246f36deed8d782776bfaee28b340537cf1"
-    },
-    {
-      "id": "ckpt-186-127-final-201",
-      "summary": "Finalized #186/#127/#162/#166 candidate with pure-git protected_pr test and aligned workflow paths-ignore",
-      "input_digest": "sha256:53d69bbd007b2edd0e96e88d72b6be2e55db135422a1f7099bffc78a91e573b9"
-    },
-    {
-      "id": "ckpt-186-127-pass",
-      "summary": "Complete #186/#127/#162/#166 candidate with full reviewed container toolchain and root-container-safe xkcd_quickstart_131 test",
-      "input_digest": "sha256:102943f0ed98c9425a4d1dbfe4888280763b2bad63bedb0c6e56ee7694131a4d"
-    },
-    {
-      "id": "ckpt-186-127-pass2",
-      "summary": "Restored Dockerfile.decapod 0.198.1 pin with full reviewed toolchain and complete #186/#127/#162/#166 implementation",
-      "input_digest": "sha256:964f962b9c10894fe873183b0c0684cf1728c6391beb466dc6e08b5e4ead5365"
+      "id": "proof187-refresh",
+      "summary": "Refresh generated controller pin and entrypoints on the accepted Linux proof toolchain for #187.",
+      "input_digest": "sha256:19ea7dc3792985556ae54acbcef39f2465e7b9cb798597ed16988c60971543b3"
     }
   ],
   "intents": {
-    "intent:change_01MAE5T6739XXF11188ZF3XT8K": {
+    "intent:change_01MAFREH0S956H6KR509WBSJM3": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -149,14 +69,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
+      "id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
-      "refined_intent": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
+      "raw_intent": "Verify container proof on accepted platform helpers (#187)",
+      "refined_intent": "Verify container proof on accepted platform helpers (#187)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -169,7 +89,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
+      "intent": "Verify container proof on accepted platform helpers (#187)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -177,65 +97,57 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated architecture with crates/memoria-core/src/schema.rs, admission.rs, Glacier 14-dimension metadata trailer, and multidimensional retrieval/ranking parity",
+          "reason": "The release refresh preserves the accepted dedicated tool directory and existing container isolation model.",
           "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
           "spec_material_hash": "078c061961a5d5ceb4871949ef7646fdc681e23b1b8808b30da5bfa78405321b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated interfaces with memoria schema, verify-classification, verify-staged, verify-admission, mandatory 14-field classification contract, and typed error codes",
+          "reason": "The CLI inputs and outputs remain unchanged. The three proof commands retain their reviewed arguments.",
           "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
           "spec_material_hash": "556178ea94f99955a0240598d3f8d0e16583391efeaa6a5ae5747f0a034c1e2b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated operations spec with packaging/hooks/pre-commit local admission, paths-ignore workflow filtering, and dedicated reviewed container toolchain",
+          "reason": "The pinned controller version follows the generated image header. The existing build and validation procedure is unchanged.",
           "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
           "spec_material_hash": "eccd688534b288793d5ae8d3a950e5857b06017fae1ab2d12eed3de4e23ec636"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated security spec with mandatory 14-dimension classification admission controls, exact-candidate pre-commit receipt verification, zero-PII error redaction, and conservative unknown-sensitivity handling",
+          "reason": "The measured tool list, signing checks, data handling and snapshot scanner remain unchanged.",
           "reviewed_code_fingerprint": "72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4",
-          "reviewed_diff_fingerprint": "2a485454f8c79e266ee403025946bb6789fc5f28ec729b3397a743ff4bdb0b14",
+          "reviewed_diff_fingerprint": "0e931224d57ece1fab692986ad3fb65b02f83944c1ba1e53c78018c43d525e17",
           "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Execute Memoria #186 and #127: mandatory 14-dimension datagram classification contract, single canonical Rust validator across CLI/library/pre-commit, Glacier parity, retrieval/history proof, and dual-agent harness verification",
+      "title": "Verify container proof on accepted platform helpers (#187)",
       "todo_ids": [
-        "cicd_01mae5seb3xe5d6x"
+        "code_01mafr9691pvn38k"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797970774Z"
+      "updated_at": "1797972872Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:07ce15564cdbfd43db6b6f3636c8ad90248deb00ec34aa454297fa7eae484e62",
+      "artifact_hash": "sha256:de801d85415af5dea45accbf1c819fb6229ac011ef034d0eb8ee0ecd183dd761",
       "checks": [
         {
-          "name": "cargo_test_workspace_locked",
-          "status": "passed"
-        },
-        {
-          "name": "mandatory_classification_186_127",
-          "status": "passed"
-        },
-        {
-          "name": "release_binary_dual_agent_proof",
-          "status": "passed"
+          "name": "existing coverage",
+          "status": "partial"
         }
       ],
       "current_phase": "intent",
@@ -243,20 +155,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
+            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
+            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAE5T6AXE32PW8BXS8Z2BK0H",
+            "detail": "trajectory:branch_01MAFREH8FFH74M6VF6E7Q7P36",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
+            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -265,29 +177,21 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAE5T6AXE32PW8BXS8Z2BK0H": {
+          "branch_01MAFREH8FFH74M6VF6E7Q7P36": {
             "evidence_only": true,
-            "id": "branch_01MAE5T6AXE32PW8BXS8Z2BK0H",
-            "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
+            "id": "branch_01MAFREH8FFH74M6VF6E7Q7P36",
+            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/schema.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/scale_store.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "tests/mandatory_classification_186_127.rs"
+                  ".decapod/config.toml",
+                  ".decapod/managed/Dockerfile.decapod",
+                  "Linux linker and fixture helpers are now accepted. Verify all three locked proof commands with the released container controller and reconcile release-derived entrypoints."
                 ],
                 "proof_refs": [
-                  "cargo_test_workspace_locked",
-                  "mandatory_classification_186_127",
-                  "release_binary_dual_agent_proof"
+                  "existing coverage"
                 ],
                 "scope": [
                   "root"
@@ -301,30 +205,25 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAE5T6739XXF11188ZF3XT8K",
-      "modified_files": [
-        "crates/memoria-core/src/admission.rs",
-        "crates/memoria-core/src/glacier_cli.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/scale_store.rs",
-        "crates/memoria-core/src/schema.rs",
-        "crates/memoria-core/src/store.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/mandatory_classification_186_127.rs"
+      "evidence": [
+        "Linux linker and fixture helpers are now accepted. Verify all three locked proof commands with the released container controller and reconcile release-derived entrypoints."
       ],
+      "inspected_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/Dockerfile.decapod"
+      ],
+      "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAE5T6AXE32PW8BXS8Z2BK0H",
+      "run_id": "branch_01MAFREH8FFH74M6VF6E7Q7P36",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mae5seb3xe5d6x",
+      "task_id": "code_01mafr9691pvn38k",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
