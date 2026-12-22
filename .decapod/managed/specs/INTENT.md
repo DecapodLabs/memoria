@@ -148,15 +148,18 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 91 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (27), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (40)
-- Core modules: 12 | Workflows: 4 | Integration targets: 40
+- Tracked significant codebase files: 94 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (27), `docs/` (1), `packaging/` (1), `platforms/` (3), `src/` (12), `tests/` (43)
+- Core modules: 12 | Workflows: 4 | Integration targets: 41
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (40 files)
+- Repository signal fingerprint: `8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Cold correction retrieval
+A replacement reader should recover the applicable dated decision and its dissent, even after unrelated captures. The synthetic oracle in tests/qualification138/design.json sets a full-response limit and a historical cutoff. A missing correction counts against retrieval independently of model answers.

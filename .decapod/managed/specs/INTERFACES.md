@@ -176,8 +176,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (40 files)
+- Repository signal fingerprint: `8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -192,3 +192,6 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 - Root `config.toml` `[updates]` (`check_on_session_start`, `auto_apply`, `channel`, `mode`, `check_interval_hours`) is declared under `[[external_configs]]` in `.decapod/config.toml` and resolved via Decapod v0.196.4.
 - `memoria auto-update` obeys `[updates]` (instant interval cache in `.git/memoria-last-update-check`, offline tolerance, `ff_only` or `branch_only` application).
 - When `updates.auto_apply = true`, `memoria sync` / `memoria capture` (`auto_merge: true`) runs the post-sync auto-update flywheel automatically after note durability is guaranteed, refreshing mainline template files (including `README.md`) while preserving `note-data/`, `config.toml`, and `memoria.json`.
+
+## PRISM qualification
+The local `prism-relevance` command accepts a JSON request, history, lineage map and withdrawn keys via stdin as defined by `PrismInput` in src/main.rs. It returns relevance reasons only for the supplied data. The caller must supply authorized data and authentic grants. This pure transformation never fetches private history. Ordinary `rank` remains the default retrieval path.

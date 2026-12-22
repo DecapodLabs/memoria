@@ -96,12 +96,29 @@ fn git_in(dir: &Path, args: &[&str]) -> String {
 
 #[test]
 fn cli_and_embedded_consumer_parity_on_identical_fixture() {
-    let cli_dir = temp_repo("cli");
-    let emb_dir = temp_repo("embedded");
+    // Both initial commits and commit-tree during capture inherit Git dates.
+    // Keep the fixture clock local to this test and its CLI and embedded children.
+    const DATE: &str = "1700001000 +0000";
+    if std::env::var("GIT_AUTHOR_DATE").as_deref() != Ok(DATE)
+        || std::env::var("GIT_COMMITTER_DATE").as_deref() != Ok(DATE)
+    {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "cli_and_embedded_consumer_parity_on_identical_fixture"])
+            .env("GIT_AUTHOR_DATE", DATE)
+            .env("GIT_COMMITTER_DATE", DATE)
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&child.stdout);
+        assert!(
+            child.status.success() && stdout.contains("1 passed"),
+            "isolated parity test: {stdout} {}",
+            String::from_utf8_lossy(&child.stderr)
+        );
+        return;
+    }
 
+    let cli_dir = temp_repo("cli");
     let cli_base = git_in(&cli_dir, &["rev-parse", "HEAD"]);
-    let emb_engine = MemoriaEngine::open(&emb_dir).unwrap();
-    let emb_base = emb_engine.head_oid().unwrap();
 
     // 1. Capture identical 2-node graph with dependency edge and bitemporal metadata.
     let cli_cap_json = json!({
@@ -147,6 +164,13 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
     });
     let cli_cap = run_cli(&cli_dir, &["capture"], Some(&cli_cap_json));
     let cli_c1 = cli_cap["commit"].as_str().unwrap().to_string();
+
+    // Force the two histories across a wall-clock second (#191).
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let emb_dir = temp_repo("embedded");
+    let emb_engine = MemoriaEngine::open(&emb_dir).unwrap();
+    let emb_base = emb_engine.head_oid().unwrap();
+    assert_eq!(cli_base, emb_base, "initial Git revisions");
 
     let mut sources = Map::new();
     sources.insert(1, "spec:architecture".to_string());
@@ -256,6 +280,8 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
         })
         .unwrap();
     let emb_c1 = emb_cap["commit"].as_str().unwrap().to_string();
+
+    assert_eq!(cli_c1, emb_c1, "captured Git revisions");
 
     // 2. Verify parity.
     let cli_ver = run_cli(&cli_dir, &["verify", &cli_base, &cli_c1], None);

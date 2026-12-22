@@ -40,31 +40,51 @@
     }
   },
   "change": {
-    "id": "change_01MAFREH0S956H6KR509WBSJM3",
+    "id": "change_01MAFRPK685WFJ06T0WNS2KD5G",
     "base_commit": "101372005b6a98e64cc29975e0d191f0672d37e4",
     "target_base": "origin/main"
   },
   "claims": {
-    "measured187": {
-      "statement": "The three reviewed Cargo commands execute in the accepted Linux arm64 container.",
-      "falsifier": "A tool declaration, fixture failure or custody error prevents full current candidate validation.",
+    "parity191": {
+      "statement": "CLI and embedded capture produce identical Git revisions across wall-clock seconds for the same history.",
+      "falsifier": "The initial or captured revision differs, or any existing ranked hit or parity check fails.",
+      "status": "open"
+    },
+    "pilot138": {
+      "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
+      "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "proof187-refresh",
-      "summary": "Refresh generated controller pin and entrypoints on the accepted Linux proof toolchain for #187.",
-      "input_digest": "sha256:19ea7dc3792985556ae54acbcef39f2465e7b9cb798597ed16988c60971543b3"
+      "id": "pilot138-start",
+      "summary": "Bind the cold correction pilot to mandatory classification and the released proof container before reconciling #187.",
+      "input_digest": "sha256:f3b62bd1e2cb54229aef787cfda0940dba73089ba75fead593d854917e31df9e"
     },
     {
-      "id": "proof187-tools",
-      "summary": "Verify executable resolution for the reviewed Linux proof toolchain for #187.",
-      "input_digest": "sha256:cd33b1e7c66fef3696eb07527b3d579c9904dd31e2f22f9868efff7e391d41b0"
+      "id": "pilot138-paired",
+      "summary": "Check historical evidence, reader isolation and paired correction retrieval for #138.",
+      "input_digest": "sha256:63f02b746790f7b42339321e5c3743b063bd26ee8bbedc92988ff95db686f169"
+    },
+    {
+      "id": "pilot138-187",
+      "summary": "merge: reconcile origin/main (a0b8ad55d7a6) managed spec projections and governance journal",
+      "input_digest": "sha256:5be71b57d7f0925df49fcae39e518df392d2d235b79b064fa35f687b2711e587"
+    },
+    {
+      "id": "pilot138-discovery",
+      "summary": "Publish measured comparison limits and include explicit PRISM in CLI discovery (#138).",
+      "input_digest": "sha256:5735ec17659cc3f0b5eaca5634da4b3c18804394700ef4cb45a9582826d43f20"
+    },
+    {
+      "id": "parity191",
+      "summary": "Pin fixture-only Git dates and verify CLI and embedded revisions across a real second (#191).",
+      "input_digest": "sha256:8fe6e681ee7cef3b470d1d5700de83377fbcace83d509bb00d36c6eca77ff048"
     }
   ],
   "intents": {
-    "intent:change_01MAFREH0S956H6KR509WBSJM3": {
+    "intent:change_01MAFRPK685WFJ06T0WNS2KD5G": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -74,14 +94,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
+      "id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify container proof on accepted platform helpers (#187)",
-      "refined_intent": "Verify container proof on accepted platform helpers (#187)",
+      "raw_intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
+      "refined_intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -94,7 +114,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify container proof on accepted platform helpers (#187)",
+      "intent": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -102,56 +122,60 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The release refresh preserves the accepted dedicated tool directory and existing container isolation model.",
-          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
-          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
-          "spec_material_hash": "078c061961a5d5ceb4871949ef7646fdc681e23b1b8808b30da5bfa78405321b"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The CLI inputs and outputs remain unchanged. The three proof commands retain their reviewed arguments.",
-          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
-          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
-          "spec_material_hash": "556178ea94f99955a0240598d3f8d0e16583391efeaa6a5ae5747f0a034c1e2b"
+          "reason": "Describe the historical cutoff and separation of guesses from supporting evidence.",
+          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
+          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
+          "spec_material_hash": "079f622036c01c1ba98dfa9e206ffc6991dc442d187d538aca6aafd19e3189dd"
         },
         {
           "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "PrismInput admits a bounded JSON request through a dedicated CLI operation.",
+          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
+          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
+          "spec_material_hash": "1a294e8aa72df6a2d675e3bd3e0e150cef1f8f86d343a40e72a16948069d2fba"
+        },
+        {
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Document Linux container helper visibility and keep native host evidence separate.",
-          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
-          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
+          "reason": "The offline synthetic pilot requires no persistent service or deployment configuration. Reproduction is documented with the fixture.",
+          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
+          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
           "spec_material_hash": "4100a232a7c5290b766ac7790069dc486cb84fb10db240fa10376c585d98d431"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The measured tool list, signing checks, data handling and snapshot scanner remain unchanged.",
-          "reviewed_code_fingerprint": "b79e85ec2f814b66a1aa5af2a511e1fcc0fb0e06ad2bdaee84b454b9d0e2b2e7",
-          "reviewed_diff_fingerprint": "f8baf5ed09b7be4b21ad429df3e13fe72de8560c9defc71018a6c59315f4d416",
+          "reason": "The new transform reads supplied authorized inputs only and retains the existing host grant and permission model.",
+          "reviewed_code_fingerprint": "8f3b13b36108bdaa0308063336367f7d4f35834d0707c7613065b0d041cdd8de",
+          "reviewed_diff_fingerprint": "f8cb6d6c2e0b926fa0031ac60921d5ad04a49a9229fd1d7fe204fd3b7487cbf6",
           "spec_material_hash": "439af2684d7af62cba5b67c4f40b87d96c6477d4afbf601b4ee44950f3036adf"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify container proof on accepted platform helpers (#187)",
+      "title": "Integrate cold correction and PRISM comparison on mandatory classification base (#138)",
       "todo_ids": [
-        "code_01mafr9691pvn38k"
+        "code_01mafrnvwcj5e43v"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797973067Z"
+      "updated_at": "1797974182Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:de801d85415af5dea45accbf1c819fb6229ac011ef034d0eb8ee0ecd183dd761",
+      "artifact_hash": "sha256:236f9728b957ac40f6c4a879b72a3841f64ff54d1fd5a35068dd54e998d83888",
       "checks": [
         {
           "name": "existing coverage",
+          "status": "partial"
+        },
+        {
+          "name": "parity fixture coverage",
           "status": "partial"
         }
       ],
@@ -160,40 +184,48 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
+            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
+            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFREH8FFH74M6VF6E7Q7P36",
+            "detail": "trajectory:branch_01MAFRPK9CXJ20K85SWH9HNVW9",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
+            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAFRPK9CXJ20K85SWH9HNVW9",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFREH8FFH74M6VF6E7Q7P36": {
+          "branch_01MAFRPK9CXJ20K85SWH9HNVW9": {
             "evidence_only": true,
-            "id": "branch_01MAFREH8FFH74M6VF6E7Q7P36",
-            "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
+            "id": "branch_01MAFRPK9CXJ20K85SWH9HNVW9",
+            "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
                   ".decapod/config.toml",
-                  ".decapod/managed/Dockerfile.decapod",
-                  "Linux linker and fixture helpers are now accepted. Verify all three locked proof commands with the released container controller and reconcile release-derived entrypoints."
+                  "tests/common/mod.rs",
+                  "src/main.rs",
+                  "The existing branch predates mandatory 14-field classification. Carry forward only the retrieval study, code and frozen inputs. Supply explicit unknowns for synthetic capture and verify both CLI paths."
                 ],
                 "proof_refs": [
                   "existing coverage"
@@ -203,6 +235,23 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "tests/embedded_cli_parity.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "Hosted run 51171177711 differed only at two Git revision IDs. Fixture creates independent commits and commit-tree inherits wall time. Pin dates in a child test process and separate real capture times."
+                ],
+                "proof_refs": [
+                  "parity fixture coverage"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -211,13 +260,17 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Linux linker and fixture helpers are now accepted. Verify all three locked proof commands with the released container controller and reconcile release-derived entrypoints."
+        "Hosted run 51171177711 differed only at two Git revision IDs. Fixture creates independent commits and commit-tree inherits wall time. Pin dates in a child test process and separate real capture times.",
+        "The existing branch predates mandatory 14-field classification. Carry forward only the retrieval study, code and frozen inputs. Supply explicit unknowns for synthetic capture and verify both CLI paths."
       ],
       "inspected_files": [
         ".decapod/config.toml",
-        ".decapod/managed/Dockerfile.decapod"
+        "crates/memoria-core/src/store.rs",
+        "src/main.rs",
+        "tests/common/mod.rs",
+        "tests/embedded_cli_parity.rs"
       ],
-      "intent_id": "intent:change_01MAFREH0S956H6KR509WBSJM3",
+      "intent_id": "intent:change_01MAFRPK685WFJ06T0WNS2KD5G",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -225,10 +278,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFREH8FFH74M6VF6E7Q7P36",
+      "run_id": "branch_01MAFRPK9CXJ20K85SWH9HNVW9",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mafr9691pvn38k",
+      "task_id": "code_01mafrnvwcj5e43v",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

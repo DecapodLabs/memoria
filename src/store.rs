@@ -98,6 +98,7 @@ pub fn discover() -> Value {
             "inspect-link LINK_ID",
             "bitemporal-recall",
             "core-info",
+            "prism-relevance",
         ] {
             if !cmds.iter().any(|v| v.as_str() == Some(extra)) {
                 cmds.push(serde_json::json!(extra));
