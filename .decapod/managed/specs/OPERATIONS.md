@@ -16,6 +16,7 @@ Use the seeded context below as a starting point to verify against repository so
 - The crates job allowlists packaged files, dry-runs publication, publishes memoria-core first and verifies its sparse index entry before publishing memoria-ai. Retries check the published source bytes. The installed command remains memoria.
 - Nix builds use the lockfile and filtered Rust sources. Successful trusted main and release builds push closures with CACHIX_AUTH_TOKEN. Separate fresh runners must obtain the output with local compilation disabled. See packaging/README.md for recovery and token scope.
 - The three required Cargo checks use the platform-specific tools declared in .decapod/config.toml. Decapod 0.199.0 limits subprocess lookup to measured executables. A clean Rust build needs cc plus ld on Linux or xcrun for macOS SDK discovery. Issue #54 tracks approval of those missing helpers. A registry dry run or a hosted installation test cannot establish native validation readiness.
+- Container workspace preparation can use the accepted database maintenance grant to create a local snapshot. This grant has no release permissions. Database files and workspace state remain outside the Nix, Cargo and binary release inputs.
 
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
