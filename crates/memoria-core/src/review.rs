@@ -863,6 +863,8 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
     let mut inactive = Set::new();
     let mut suggestions = Set::new();
     let mut disputes: Map<u32, Set<u32>> = Map::new();
+    let mut checked = Map::new();
+    let mut incomplete = false;
     for (&id, note) in &visible {
         for link in &snap.graph.nodes[&id].edges {
             let Some(target) = visible.get(&link.target) else {
@@ -872,6 +874,46 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                 continue;
             }
             let kind = EdgeKind::classify(&link.kind);
+            // Captures can also enter through the low-level API. Recheck response
+            // targets on the accepted lineage before allowing them to settle a request.
+            if matches!(
+                link.kind.as_str(),
+                "withdraws"
+                    | "fulfills"
+                    | "answers"
+                    | "acknowledges"
+                    | "cancels"
+                    | "reschedules"
+                    | "replies"
+                    | "resolves"
+                    | "reopens"
+                    | "supported_by"
+            ) {
+                let Some(pin) = link.source_revision.as_ref() else {
+                    incomplete = true;
+                    continue;
+                };
+                let key = (pin, link.target);
+                if checked.len() >= 128 && !checked.contains_key(&key) {
+                    incomplete = true;
+                    continue;
+                }
+                let valid = checked.entry(key).or_insert_with(|| {
+                    pin.len() == commit.len()
+                        && pin.bytes().all(|b| b.is_ascii_hexdigit())
+                        && git(&["merge-base", "--is-ancestor", pin, &commit], &[]).is_ok()
+                        && Snapshot::load(pin)
+                            .and_then(|old| crate::retrieval::record_digest(&old, link.target))
+                            .is_ok_and(|digest| {
+                                crate::retrieval::record_digest(&snap, link.target).as_ref()
+                                    == Ok(&digest)
+                            })
+                });
+                if !*valid {
+                    incomplete = true;
+                    continue;
+                }
+            }
             if kind.is_supersession() || link.kind == "withdraws" {
                 inactive.insert(link.target);
             }
@@ -890,7 +932,7 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
     let mut confirmed = Set::new();
     let mut candidates = Vec::new();
     for (&id, note) in &visible {
-        if inactive.contains(&id) {
+        if inactive.contains(&id) && !disputes.contains_key(&id) {
             continue;
         }
         let mut events: Vec<_> = incoming
@@ -916,34 +958,59 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         if let Some(sides) = disputes.get(&id) {
             let mut history = Vec::new();
             for &(child, e) in &events {
+                if EdgeKind::classify(&e.kind).is_contradiction() {
+                    resolved = false;
+                }
                 if matches!(e.kind.as_str(), "resolves" | "reopens") {
                     resolved = e.kind == "resolves";
                     history.push(json!({"node_id":child,"event":e.kind}));
                 }
             }
             item["dispute"] = json!({"id":format!("dispute:{id}"),"sides":sides,"history":history,
+                "citations":sides.iter().map(|side|json!({"node_id":side,"time":visible[side].time,"inactive":inactive.contains(side),"source":snap.graph.sources.get(&snap.records[side].source)})).collect::<Vec<_>>(),
                 "state":if resolved {"resolved"} else {"open"}});
             if !resolved {
                 suggestions.insert(id);
             }
             relevant = true;
         }
+        if inactive.contains(&id) {
+            item.as_object_mut().unwrap().remove("text");
+            item["inactive"] = true.into();
+            if q.dispute
+                .as_deref()
+                .is_none_or(|key| item["dispute"]["id"].as_str() == Some(key))
+            {
+                rows.insert(id, item);
+            }
+            continue;
+        }
         if note.has("commitment") || note.has("reply-requested") || note.has("ack-requested") {
             let mut due = note.number("due:");
             let mut state = "waiting";
             let mut evidence = Vec::new();
+            let mut pending: Set<_> = ["commitment", "reply-requested", "ack-requested"]
+                .into_iter()
+                .filter(|label| note.has(label))
+                .collect();
             for &(child, e) in &events {
                 match e.kind.as_str() {
-                    "fulfills" if note.has("commitment") => state = "fulfilled",
-                    "answers" if note.has("reply-requested") => state = "answered",
-                    "acknowledges" if note.has("ack-requested") => state = "acknowledged",
-                    "cancels" => state = "cancelled",
+                    "fulfills" if pending.remove("commitment") => state = "fulfilled",
+                    "answers" if pending.remove("reply-requested") => state = "answered",
+                    "acknowledges" if pending.remove("ack-requested") => state = "acknowledged",
+                    "cancels" => {
+                        pending.clear();
+                        state = "cancelled";
+                    }
                     "reschedules" if state == "waiting" => {
                         if let Some(date) = visible[&child].number("due:") {
                             due = Some(date);
                         }
                     }
                     _ => continue,
+                }
+                if !pending.is_empty() {
+                    state = "waiting";
                 }
                 evidence.push(child);
             }
@@ -955,7 +1022,7 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                 state = "disputed";
             }
             item["obligation"] = json!({"owner":note.field("owner:"),"due":due,"state":state,
-                "outstanding":open || state=="disputed","evidence":evidence,
+                "outstanding":open || state=="disputed","pending":pending,"evidence":evidence,
                 "finding":if open {Some("no completion found in this scope")} else {None}});
             relevant = true;
         }
@@ -972,7 +1039,9 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         if let (Some(alias), Some(entity)) = (note.field("alias:"), note.field("entity:")) {
             let from = note.number("from:").unwrap_or(note.time);
             let until = note.number("until:");
-            if q.alias.as_deref() == Some(alias)
+            if !["from:", "until:"].iter().any(|key| {
+                note.labels.iter().any(|label| label.starts_with(key)) && note.number(key).is_none()
+            }) && q.alias.as_deref() == Some(alias)
                 && from <= q.as_of
                 && until.is_none_or(|end| q.as_of < end)
             {
@@ -980,6 +1049,11 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                     .iter()
                     .filter(|e| {
                         e.kind == "supported_by"
+                            && incoming.get(&e.target).is_some_and(|events| {
+                                events
+                                    .iter()
+                                    .any(|(child, edge)| *child == id && edge == e)
+                            })
                             && visible.contains_key(&e.target)
                             && !inactive.contains(&e.target)
                             && e.target != id
@@ -1085,7 +1159,8 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         _ => "ambiguous",
     };
     Ok(
-        json!({"revision":commit,"as_of":q.as_of,"status":"ok","items":items,"outstanding":outstanding,
+        json!({"revision":commit,"as_of":q.as_of,"status":if incomplete {"partial"}else{"ok"},"items":items,"outstanding":outstanding,
+        "link_verification_incomplete":incomplete,"link_check_limit":128,
         "identity":{"status":resolution,"candidates":candidates.iter().take(limit).collect::<Vec<_>>(),"truncated":candidates.len()>limit},
         "checkpoint":checkpoint,"superseded_or_withdrawn":removed.iter().take(limit).collect::<Vec<_>>(),
         "review_suggestions":suggestions.iter().take(limit).collect::<Vec<_>>(),"integrity_errors":[],

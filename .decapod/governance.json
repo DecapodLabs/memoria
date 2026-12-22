@@ -71,6 +71,11 @@
       "id": "scoped-projection",
       "summary": "Derive scoped handoffs and outstanding evidence from versioned graph links",
       "input_digest": "sha256:06e318a174170570b5c9ff6dd405d7202701c65014b023dbe24f961c64c66ad4"
+    },
+    {
+      "id": "continuity-replay",
+      "summary": "Recheck scoped links and exercise a corrected handoff through fresh readers",
+      "input_digest": "sha256:e21d29aeb31cee846f2280e46a486ad095de3d821209c50ce1c0651ea899242d"
     }
   ],
   "intents": {
@@ -115,32 +120,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Derive handoffs, outstanding promises, addressed responses and disagreements on demand from the accepted graph. Reuse typed edges and immutable records without maintaining a parallel mailbox.",
-          "reviewed_code_fingerprint": "553eeb308bb34416a14df90848e8d2c430ae9575024c39a65352a2cd4e9b5898",
-          "reviewed_diff_fingerprint": "d09c77e4f87f60d531227bb1c4577611772ad8f2bc1dac8815fb2b122d32bebc",
+          "reviewed_code_fingerprint": "4b828f61f602a2bd0fc955d666e4ef07aa8d1515afd1725a57c7a45adf7e6cbf",
+          "reviewed_diff_fingerprint": "165c89386a405c7f78ae421f069902b5b675c00309233acd34c47ff12a1c6f97",
           "spec_material_hash": "48db244fdff867b4887dc6ba8d1d94f396427ad941ecc68ebd886c91336129dc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "continuity accepts project and as_of, with optional role, recipient, revision and checkpoint. remember accepts versioned links and an outgoing preview. revise accepts an expected store, revision, node ID and record digest.",
-          "reviewed_code_fingerprint": "553eeb308bb34416a14df90848e8d2c430ae9575024c39a65352a2cd4e9b5898",
-          "reviewed_diff_fingerprint": "d09c77e4f87f60d531227bb1c4577611772ad8f2bc1dac8815fb2b122d32bebc",
+          "reviewed_code_fingerprint": "4b828f61f602a2bd0fc955d666e4ef07aa8d1515afd1725a57c7a45adf7e6cbf",
+          "reviewed_diff_fingerprint": "165c89386a405c7f78ae421f069902b5b675c00309233acd34c47ff12a1c6f97",
           "spec_material_hash": "c31b487fea2ac51006d67ce4e99e663ad34e0ccd2352be0be1db93b7603df8b1"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Read cached main offline by default and report its freshness limitations. Keep rejected drafts out of Git and inspect integrity failures before any explicit repair. No background scan or execution is scheduled.",
-          "reviewed_code_fingerprint": "553eeb308bb34416a14df90848e8d2c430ae9575024c39a65352a2cd4e9b5898",
-          "reviewed_diff_fingerprint": "d09c77e4f87f60d531227bb1c4577611772ad8f2bc1dac8815fb2b122d32bebc",
+          "reviewed_code_fingerprint": "4b828f61f602a2bd0fc955d666e4ef07aa8d1515afd1725a57c7a45adf7e6cbf",
+          "reviewed_diff_fingerprint": "165c89386a405c7f78ae421f069902b5b675c00309233acd34c47ff12a1c6f97",
           "spec_material_hash": "42ef67eeee0f26603c95042cb11d196115d7a73f813aaf0d83b857ba6c83976c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Filter records by scope before deriving relationships. Scope labels are reader filters, never access control. Require independent store authorization and treat claims, preferences and directed messages as untrusted data.",
-          "reviewed_code_fingerprint": "553eeb308bb34416a14df90848e8d2c430ae9575024c39a65352a2cd4e9b5898",
-          "reviewed_diff_fingerprint": "d09c77e4f87f60d531227bb1c4577611772ad8f2bc1dac8815fb2b122d32bebc",
+          "reviewed_code_fingerprint": "4b828f61f602a2bd0fc955d666e4ef07aa8d1515afd1725a57c7a45adf7e6cbf",
+          "reviewed_diff_fingerprint": "165c89386a405c7f78ae421f069902b5b675c00309233acd34c47ff12a1c6f97",
           "spec_material_hash": "573a213b3a2a6afa547f23484c975e8d7074a477c67845401a5195390c78240f"
         }
       ],
@@ -152,13 +157,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797977575Z"
+      "updated_at": "1797977920Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2469c3cb5ab234cacf37efcd1df81c10fa22f677df5f5057ba564078e636317b",
+      "artifact_hash": "sha256:8d36d99b28ccddba8040dfa39d319601d7f804a0216fb1e50e4bd5f7c82a43c3",
       "checks": [
         {
           "name": "patch_whitespace",
@@ -186,10 +191,17 @@
             "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAFWHE7T0JF8NP1JTF5VS41F": {
@@ -220,6 +232,34 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "tests/cross_client_qualification.rs",
+                  "README.md",
+                  "docs/examples.md",
+                  "docs/interchangeable-librarian.md",
+                  "Freeze multilingual routing controls and test the documented correction on independent real Git clones. Bound response verification and separate simultaneous requests."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -230,7 +270,8 @@
       ],
       "destination": "pull request",
       "evidence": [
-        "Exercise accepted graph replay, addressed evidence, projection changes and version conflicts in disposable Git stores."
+        "Exercise accepted graph replay, addressed evidence, projection changes and version conflicts in disposable Git stores.",
+        "Freeze multilingual routing controls and test the documented correction on independent real Git clones. Bound response verification and separate simultaneous requests."
       ],
       "inspected_files": [
         "crates/memoria-core/src/admission.rs",
@@ -238,11 +279,15 @@
       ],
       "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
       "modified_files": [
+        "README.md",
         "crates/memoria-core/src/review.rs",
         "crates/memoria-core/src/store.rs",
         "docs/cli-reference.md",
+        "docs/examples.md",
+        "docs/interchangeable-librarian.md",
         "src/main.rs",
         "src/ops.rs",
+        "tests/cross_client_qualification.rs",
         "tests/sync.rs"
       ],
       "next_transitions": [

@@ -723,6 +723,30 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             );
         }
     }
+    if (req.expected.is_some() || req.preview || req.approval.is_some() || !req.links.is_empty())
+        && (crate::retrieval::inspect_untrusted_text(
+            &combined,
+            None,
+            Some(&source_label),
+            Some(&provenance_str),
+        )["quarantined"]
+            == true
+            || [&combined, &source_label, &provenance_str]
+                .into_iter()
+                .chain(requested_labels.iter())
+                .any(|value| crate::share_intake::redact_sensitive_text(value).1)
+            || req
+                .links
+                .iter()
+                .flat_map(|edge| {
+                    [&edge.reason, &edge.asserted_by, &edge.evidence_ref]
+                        .into_iter()
+                        .flatten()
+                })
+                .any(|value| crate::share_intake::redact_sensitive_text(value).1))
+    {
+        return Err("unsafe shared or edited content".into());
+    }
     let mut links = req.links.clone();
     if links.len() > 32 {
         return Err("too many linked records".into());
@@ -741,7 +765,9 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             .iter()
             .map(|id| base_snapshot.graph.labels[id].trim().to_lowercase())
             .collect();
-        if scope(&target) != scope(&labels) {
+        if scope(&target) != scope(&labels)
+            || target.contains("preference") != labels.contains("preference")
+        {
             return Err("link scope mismatch".into());
         }
     }
@@ -771,7 +797,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
     }
     if req.preview || req.approval.is_some() {
         let destination = store_binding()?.ok_or("configure a store identity before sharing")?;
-        let projection = json!({"store":destination,"base":base,"source":source_label,"provenance":provenance_str,
+        let projection = json!({"store":destination,"attachments":[],"base":base,"source":source_label,"provenance":provenance_str,
             "labels":requested_labels,"chunks":chunks,"classification":classification_form,"links":links,"time":ts,
             "branch":req.branch,"sync":req.sync.unwrap_or(true),"no_pr":req.no_pr});
         let bytes = projection.to_string();
@@ -1338,8 +1364,8 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
                 "next_action": "Provide an explicit target_id or narrower query for the note to revise."
             }));
         }
-        if matches.len() != 1 {
-            return Ok(json!({"status":"abstained","abstention_reason":"ambiguous_target"}));
+        if matches.len() != 1 || req.expected.is_none() {
+            return Ok(json!({"status":"abstained","abstention_reason":"confirm_target_version"}));
         }
         matches[0]
             .get("node_id")
