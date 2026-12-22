@@ -134,6 +134,11 @@
       "id": "cp-mem-199-200-authored-13",
       "summary": "docs(specs): document #199/#200 scope algebra and mediated recall in ARCHITECTURE.md",
       "input_digest": "sha256:e0b2a502704d1bae878d2d89ae154c5957eb0f1c8dcfb9edb9f987907595bde3"
+    },
+    {
+      "id": "cp-mem-199-200-refresh-1",
+      "summary": "Refresh generated projection .decapod/managed/.manifest.json",
+      "input_digest": "sha256:f0f22aedb292cd87cb50fd7d3803bd157e07ded6c297030fc773b07da035533f"
     }
   ],
   "intents": {
