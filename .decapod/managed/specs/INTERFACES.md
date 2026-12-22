@@ -23,6 +23,10 @@ Repository-owned user documentation lives under `docs/` (`docs/index.md`, `docs/
 
 `DecapodLabs/decapodlabs.github.io` consumes `docs/docs.json` and the referenced Markdown files via its deterministic `scripts/build-docs.ts` publisher to render `https://decapodlabs.ai/docs/memoria/` without duplicating Markdown content across repositories. User-facing documentation under `docs/` is strictly separated from `.decapod/managed/specs/` (which are engineering/governance specifications) and never links to `.decapod/managed/specs/`. Every documented CLI command, flag, configuration key, and availability status (`Available` vs `Planned`) is verified directly against `src/main.rs`, `src/config.rs`, `Cargo.toml`, and `.github/workflows/`.
 
+## Distribution
+
+The memoria-ai package installs memoria. Its --version JSON identifies the binary and version. Stable GitHub releases include four target-specific tarballs and SHA256SUMS.txt. See docs/installation.md for Homebrew, Nix, Cargo and archive installation.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -175,8 +179,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
+- Repository signal fingerprint: `064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

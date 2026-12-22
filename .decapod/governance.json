@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
+    "accepted_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -40,121 +40,47 @@
     }
   },
   "change": {
-    "id": "pr-memoria-158-160",
-    "base_commit": "600caabb2b7512e6a06295b426fea50051a81aef",
-    "target_base": "main"
+    "id": "change_01MADQJDWQKADTV7M5WTQ2WJPP",
+    "base_commit": "b158213864a676c2917a2b02dc17a2b0da12a9d8",
+    "target_base": "origin/main"
+  },
+  "claims": {
+    "release": {
+      "statement": "An indexed version with a missing archive does not authorize another upload. Retried crates and native archives are checked before accepting delivery.",
+      "falsifier": "A retry uploads an indexed version or accepts a mismatched checksum or package source.",
+      "status": "supported",
+      "proof_refs": [
+        "packaging/release.py",
+        "packaging/test_release.py"
+      ]
+    }
   },
   "checkpoints": [
     {
-      "id": "ckpt-00-init",
-      "summary": "Initialized PR boundary, plan, and trajectory on origin/main (600caab).",
-      "input_digest": "sha256:39ecf2ce7fd9f848359e0093ad4b5f9fc5df1db2d64c9646e03161c4ca319962"
-    },
-    {
-      "id": "ckpt-file-1",
-      "summary": "feat(local_conversations): correlate tool calls/results, extract facets, and fix same-size rewrite checkpointing (#159)",
-      "input_digest": "sha256:8fc7876b88c401557ecf68ec3d2505289bb3b533115fc3ed4cd8cbb882011f29"
-    },
-    {
-      "id": "ckpt-file-2",
-      "summary": "feat(unified_recall): add verified-fix structured search, checkout applicability check (#159), and bounded RRF (#160)",
-      "input_digest": "sha256:c1f2852b879053f2eef78225180deccf7eceff27988a5188228c59926ae2db78"
-    },
-    {
-      "id": "ckpt-file-3",
-      "summary": "feat(librarian): bind full grant scope digest in cache keys and add multi-source permission intersection (#139)",
-      "input_digest": "sha256:9d01b5c0e6dd16ac13e2e1b80b5883c98e705d126684df48747ccaba4cf23aef"
-    },
-    {
-      "id": "ckpt-file-4",
-      "summary": "feat(derived_views): add canonical origin/lineage accounting, pinned coverage tracking, CAS refresh, and #139 grant gating (#158, #139)",
-      "input_digest": "sha256:c6d2e5f36ea3149e16456738887d8df402b9e960a5e7989a805fae539a7c2ee3"
-    },
-    {
-      "id": "ckpt-file-5",
-      "summary": "feat(prism): add offline PRISM relevance engine with #158 origin accounting and #139 audience isolation (#135, #139)",
-      "input_digest": "sha256:2f70540099d8df2cf3965f86bf279f6cc9e6af92e08c4bd0d48e4a18dac2d1f3"
-    },
-    {
-      "id": "ckpt-file-6",
-      "summary": "feat(memoria-core): export prism relevance module (#135, #139)",
-      "input_digest": "sha256:754ed42b60b20c4f75927f3a84fe1571a31d3893895dcf1066dcbaead2be6150"
-    },
-    {
-      "id": "ckpt-file-7",
-      "summary": "fix(local_conversations): track bumped revision key during full_rescan so same-size rewrites match clean rebuild (#159)",
-      "input_digest": "sha256:778db209e9a67c546a20c249befc46b0bffd5db155531de015b5c5b290dce058"
-    },
-    {
-      "id": "ckpt-file-8",
-      "summary": "test(p0): add full qualification suite for #158 recurring answer refresh and #159 verified-fix recall",
-      "input_digest": "sha256:ebef3c40f3ab43574bddb995ac3a81265835cbe6b667f0a86d0aa632381abbfa"
-    },
-    {
-      "id": "ckpt-file-9",
-      "summary": "test(prism): add qualification suite for #135 relevance derivation and #139 audience/canary/revocation isolation",
-      "input_digest": "sha256:88cf7d3d8908fcaee100185930acb86424044dc70a7f14133edf534c2eef854d"
-    },
-    {
-      "id": "ckpt-file-10",
-      "summary": "fix(unified_recall): enforce min_score before multiplicative outcome boosts so unanswerable queries abstain (#159, #160)",
-      "input_digest": "sha256:a0ef3fc51106e942ee44054328db52bdd90d5efb02f05f5c86a75187051ac9cd"
-    },
-    {
-      "id": "ckpt-file-11",
-      "summary": "test(bench): add reproducible #160 benchmark comparing day-zero recall and shipped LocalHybrid vs bounded RRF",
-      "input_digest": "sha256:9131ce96d3057adc5aa786705754dc0a57290928ca535a1dd1eaf787394ec528"
-    },
-    {
-      "id": "ckpt-file-12",
-      "summary": "fix(bench): query exact captured commit OID and shipped rank_search hits key in #160 benchmark",
-      "input_digest": "sha256:42c23d48216471312431597581330594984b2c9a1ccac0280d9c3f428e1d9bc2"
-    },
-    {
-      "id": "ckpt-file-13",
-      "summary": "docs(bench): publish measured #160 first useful recall and bounded RRF report",
-      "input_digest": "sha256:bfb5fee64cd42f9a0a7bffbf7d7ba70df0bcc7cd989b93a145d819a7d58e560b"
-    },
-    {
-      "id": "ckpt-file-14",
-      "summary": "docs(specs): update ARCHITECTURE.md for #158, #159, #160, #135, and #139",
-      "input_digest": "sha256:0be0b842726d550676b804d1f74ed4ec272994c5089470ee6d8f1551429c039d"
-    },
-    {
-      "id": "ckpt-file-15",
-      "summary": "docs(specs): update INTERFACES.md for #158, #159, #160, #135, and #139",
-      "input_digest": "sha256:90e21a982bf2a9d825dc368819791ee564a4d973a2440de6453b2eb3a0aca3ba"
-    },
-    {
-      "id": "ckpt-specs-refresh",
-      "summary": "Refreshed generated spec attestations and manifest via specs.refresh.",
-      "input_digest": "sha256:d1f196915b0196bb3bef6d4a47f3d19f637313f8e968b675632fe67bbe46a0c0"
-    },
-    {
-      "id": "ckpt-final-158-160",
-      "summary": "Bound spec reviews, trajectory evidence, and final checkpoint for #158/#159/#160/#135/#139.",
-      "input_digest": "sha256:c43d691f1df9b8856e95afefee5fa3f159a7219c8ce419022e0add4a2f229cf0"
+      "id": "release-recovery",
+      "summary": "Resume #175 from bf40b02 with updated credential evidence, fail-closed crate recovery, two-package dry run and release gates. No live uploads.",
+      "input_digest": "sha256:28858816995403dcf23fd5721299ee6d9d63814724d20aa0cb2fb89adf638192"
     }
   ],
   "intents": {
-    "intent:run-memoria-158-160": {
+    "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run-memoria-158-160",
+      "id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute Memoria #158, #159, #160, #135, and #139 to completion under Decapod governance",
-      "refined_intent": "Implement P0 recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core with one-file-per-commit discipline",
+      "raw_intent": "Resume #185 distribution under refreshed task custody and verify partial-release recovery for #175",
+      "refined_intent": "Resume #185 distribution under refreshed task custody and verify partial-release recovery for #175",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -167,161 +93,196 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement recurring answer refresh (#158), day-zero verified-fix recall (#159), PRISM relevance & audience isolation (#135, #139), and frozen benchmark/RRF (#160) in memoria-core.",
+      "intent": "Resume #185 distribution under refreshed task custody and verify partial-release recovery for #175",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #158 recurring refresh, #159 tool-call correlation & verified-fix recall, #160 bounded RRF, and #135/#139 PRISM module.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "56b32c92d6166408d3016456903cfd40ba17b827e8e560206a35df89ef67ace8"
+          "reason": "Compared Cargo workspace versions, flake source filtering and stable artifact reconciliation with release.yml.",
+          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
+          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
+          "spec_material_hash": "a20a6dad51347b7f381edd0915739d14c361309bfe7b8f24ebf99501c81e875d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented new offline interfaces for #158, #159, #160, #135, and #139.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "b285ac0785a77d7a986cf884f6ed3a7ab103855111d4e9a12bb36e1d5db90e81"
+          "reason": "Checked the packaged memoria executable, core dependency pin and release archive names against the install paths.",
+          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
+          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
+          "spec_material_hash": "13f438caa8d290c534e3099f31137556d59435f2de72db328d2f41ca81d8269a"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational deployment or CI workflow topology changes in this offline memoria-core release.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
+          "reason": "Confirmed ordered publication dry run for both crates, indexed archive verification and retry behavior against packaging/release.py.",
+          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
+          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
+          "spec_material_hash": "e22de5e7ed1453674268d7e0655bcd16fb4723012ceaaac395ecaae214c031fa"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing offline privacy and non-authority invariants preserved and extended via #139 grant intersection and zero-leakage canary tests.",
-          "reviewed_code_fingerprint": "3db74c730e45bac8d0c12e6b0986cb759517899fcb12532585d781f3dcc36808",
-          "reviewed_diff_fingerprint": "774882da586a0bedd2674d34e177b74b8463e955786c7f8eb3fae446cd8e1868",
-          "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
+          "reason": "Checked public source allowlists, refusal of private tags, checksum validation and secret scopes for trusted builds.",
+          "reviewed_code_fingerprint": "064a2efd1bc14e853c0485fa4461b1ec29b7980e06da01347c528d1666b6f95d",
+          "reviewed_diff_fingerprint": "3ef2c825f66a073c80f648a5647ec4526cbb9f18e5be5f3805de64b9022ff644",
+          "spec_material_hash": "ea399166657cf51c6f12fe3ddbf99b1f9f400a60d18ddd5ae8a311ffc74fd877"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement Memoria P0 #158/#159, PRISM #135/#139, and #160 benchmark/RRF",
+      "title": "Resume #185 distribution under refreshed task custody and verify partial-release recovery for #175",
       "todo_ids": [
-        "feat_01macdnyxvps941d"
+        "code_01madqharn9cnhps"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797863428Z"
+      "updated_at": "1797904974Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated worktree; preserve 256-byte datagram and offline zero-Decapod memoria-core"
+        "Current claimed task and isolated work branch",
+        "No version or tag creation. No document workflow changes. Preserve #54 native gates and recheck with 0.198.2."
       ],
-      "artifact_hash": "sha256:4f9e4f7aff7cec9f154246c1dbaceddfecb6de611bb15914586336ad99e07282",
+      "artifact_hash": "sha256:839fb56360ff363a9899dbefa8fa501d11fa3c53d56ae93f2571d7022e21b0bd",
       "checks": [
         {
-          "name": "benchmark_160_rrf",
+          "name": "actionlint",
           "status": "passed"
         },
         {
-          "name": "p0_refresh_and_verified_fix_158_159",
+          "name": "eight-release-tests",
           "status": "passed"
         },
         {
-          "name": "prism_and_audience_isolation_135_139",
+          "name": "live-cache-write",
+          "status": "unavailable"
+        },
+        {
+          "name": "workspace-dry-run",
           "status": "passed"
         }
       ],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run-memoria-158-160",
+            "detail": "trajectory:branch_01MADQJFP97Z30NWDAKHAQABJX",
             "event_id": "event:4",
-            "intent_id": "intent:run-memoria-158-160",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MADQJFP97Z30NWDAKHAQABJX",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run-memoria-158-160": {
+          "branch_01MADQJFP97Z30NWDAKHAQABJX": {
             "evidence_only": true,
-            "id": "run-memoria-158-160",
-            "intent_id": "intent:run-memoria-158-160",
+            "id": "branch_01MADQJFP97Z30NWDAKHAQABJX",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/unified_recall.rs",
-                  "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/unified_recall.rs",
-                  "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/prism.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
+                  ".decapod/config.toml",
+                  ".github/workflows/release.yml",
+                  "https://github.com/DecapodLabs/memoria/issues/175#issuecomment-7931133131"
                 ],
-                "proof_refs": [
-                  "p0_refresh_and_verified_fix_158_159",
-                  "prism_and_audience_isolation_135_139",
-                  "benchmark_160_rrf"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo publish --workspace --dry-run --locked",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "packaging/release.py",
+                  "packaging/test_release.py",
+                  ".github/workflows/release.yml",
+                  "Cargo.toml",
+                  "flake.nix",
+                  "Cargo verified both staged packages with an exact local core version and a temporary registry. No uploads. Existing tap evidence https://github.com/DecapodLabs/homebrew-tap/pull/7#issuecomment-7931874784"
+                ],
+                "proof_refs": [
+                  "workspace-dry-run",
+                  "eight-release-tests",
+                  "actionlint",
+                  "live-cache-write"
+                ],
+                "scope": [
+                  "Complete distribution from bf40b02 on accepted b158213. Preserve implementation and proof history from code_01mad4exa49fychb.",
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "actionlint .github/workflows/release.yml",
+        "cargo publish --workspace --dry-run --locked",
+        "python3.14 -B -m unittest discover -s packaging"
+      ],
+      "destination": "pull request",
       "evidence": [
-        "cargo test --locked passed all P0 #158/#159, PRISM #135/#139, and #160 benchmark suites"
+        "Cargo verified both staged packages with an exact local core version and a temporary registry. No uploads. Existing tap evidence https://github.com/DecapodLabs/homebrew-tap/pull/7#issuecomment-7931874784",
+        "https://github.com/DecapodLabs/memoria/issues/175#issuecomment-7931133131"
       ],
       "inspected_files": [
-        "crates/memoria-core/src/derived_views.rs",
-        "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/local_conversations.rs",
-        "crates/memoria-core/src/unified_recall.rs"
+        ".decapod/config.toml",
+        ".github/workflows/release.yml"
       ],
-      "intent_id": "intent:run-memoria-158-160",
+      "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
       "modified_files": [
-        "crates/memoria-core/src/derived_views.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/local_conversations.rs",
-        "crates/memoria-core/src/prism.rs",
-        "crates/memoria-core/src/unified_recall.rs"
+        ".github/workflows/release.yml",
+        "Cargo.toml",
+        "flake.nix",
+        "packaging/release.py",
+        "packaging/test_release.py"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
+        "Complete distribution from bf40b02 on accepted b158213. Preserve implementation and proof history from code_01mad4exa49fychb.",
         "root"
       ],
-      "run_id": "run-memoria-158-160",
+      "run_id": "branch_01MADQJFP97Z30NWDAKHAQABJX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01macdnyxvps941d",
+      "task_id": "code_01madqharn9cnhps",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

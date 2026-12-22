@@ -6,6 +6,8 @@ Memoria is an open-source, Git-native personal knowledge graph built in Rust. Yo
 
 ---
 
+Install the native CLI with `brew install DecapodLabs/tap/memoria` or see [installation options](installation.md) for Nix, verified downloads and Cargo.
+
 ## Start With One Request
 
 Tell any terminal- or repository-capable agent:
