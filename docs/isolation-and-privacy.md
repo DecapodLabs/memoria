@@ -28,13 +28,19 @@ Memoria enforces multiple fail-closed privacy guards in code:
 
 ## Personal, Organizational & Project-Specific Isolation
 
-In Memoria, **one Git repository = one isolated knowledge library**.
+In Memoria, **one Git repository = one isolated knowledge library** at the repository-ACL boundary.
 
-This gives you clean, unbreakable boundaries with zero risk of accidentally leaking personal notes into a work context (or vice versa):
+Be explicit about what each isolation layer enforces—and what it does **not** enforce:
+
+1. **Git repository ACLs:** Anyone who can clone a Git repository can read every reachable object in its Git history. Repository separation prevents accidental cross-repo leakage, but Git itself does **not** provide record-level access control inside a single cloned repository.
+2. **In-process capability grants (`LibrarianGrant`):** Enforce fail-closed monotonic scope intersections (`stores`, `roots`, `projects`, `audiences`, `sensitivity`, `allowed_actions`, and `expires_at`) before candidate ranking and again at delivery time.
+3. **Independently mediated access (`memoria librarian-mediated` / `HostAuthorityProvider`):** Resolves grants, revocations, and wall-clock time outside agent-controlled input. By contrast, direct owner-local CLI commands (`memoria librarian`, unmediated `derived-view query/export`) trust the local owner invoking them.
+4. **OS / container filesystem isolation (required when sharing a host UID):** Any unsandboxed process running under the same OS user account can directly open local files, indexes, or Git clones on disk bypassing Memoria's API. Scoped agents MUST run under separate OS principals, containers, or restricted mount namespaces where raw private stores and host authority files are unreadable.
+5. **Disclosure, publication & irrevocable copies:** Knowledge recall never grants write, approval, execution, or publication authority. Once content is disclosed to a recipient or copied into an external system, revoking a future grant stops subsequent deliveries—it cannot recall bytes already copied.
 
 | Library | Where It Lives | Access Control |
 |---|---|---|
-| **Personal Second Brain** | Private personal GitHub repo (`github.com/<you>/memoria`) or local-only folder | Only you |
+| **Personal Second Brain** | Private personal GitHub repo (`github.com/<you>/memoria`) or local-only folder | Only you (Git repo ACL + OS file permissions) |
 | **Team / Organization Knowledge** | Private org GitHub repo (`github.com/<org>/team-memoria`) | Org GitHub teams & branch protection |
 | **Project-Specific Knowledge** | Dedicated private repo per client or project (`github.com/<org>/project-x-memoria`) | Project collaborators only |
 

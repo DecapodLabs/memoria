@@ -89,6 +89,11 @@
       "id": "cp-mem-199-200-authored-4",
       "summary": "feat(cli): add host-mediated librarian-mediated subcommand (#200)",
       "input_digest": "sha256:4d719b76bb1fbb869510a82e61989271f77339a62788a3082f34f4216aec8ee4"
+    },
+    {
+      "id": "cp-mem-199-200-authored-5",
+      "summary": "docs(security): distinguish Git ACL, grant, mediated, and OS isolation boundaries (#200)",
+      "input_digest": "sha256:15e216d4b53ea101aa669b7ece62d7d44dd1d7f29b4789760ad69002a9e8442f"
     }
   ],
   "intents": {
