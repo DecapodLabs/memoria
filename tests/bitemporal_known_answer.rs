@@ -1063,6 +1063,7 @@ fn known_answer_set_full_bitemporal_scoped_and_withdrawn_verification() {
             max_commits: None,
             max_blobs: None,
             additional_heads: vec![c_right.clone()],
+            redact_omitted_counts: false,
         })
         .unwrap();
     let occs = lin["occurrences"].as_array().unwrap();

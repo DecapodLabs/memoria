@@ -386,6 +386,7 @@ fn cli_and_embedded_consumer_parity_on_identical_fixture() {
             max_commits: None,
             max_blobs: None,
             additional_heads: Vec::new(),
+            redact_omitted_counts: false,
         })
         .unwrap();
     assert_eq!(cli_lin["logical_id"], emb_lin["logical_id"]);

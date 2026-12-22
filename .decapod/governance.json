@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
+    "accepted_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -55,29 +55,31 @@
     }
   },
   "change": {
-    "id": "change_01MAFXR5G79R3NYE83BRHZXNDE",
-    "base_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
+    "id": "change_01MAG0K5NT26ES57SFW70X93GA",
+    "base_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
     "target_base": "origin/main"
   },
   "claims": {
-    "distribution-175": {
-      "statement": "A tagged release requires a package change and excludes private stores. The CLI pins the core and publication requires it to be indexed first.",
-      "falsifier": "A note-only tag or an absent core allows release of the CLI.",
-      "status": "supported",
-      "proof_refs": [
-        "packaging/test_release.py"
-      ]
+    "shared-domain-boundaries": {
+      "statement": "Shared second brains explicitly distinguish the 5 principal roles, reject unsupported per-record ACLs and unenforceable write-limited claims in full Git clones with UNSUPPORTED_ENFORCEMENT and prior_copies_non_recallable=true, fail closed on wrong/ambiguous destinations or read-only writes, and prove non-transferable authority.",
+      "falsifier": "Any handle/signature/forwarded bundle grants access, a full-clone per-record ACL request succeeds, a wrong-store or read-only write mutates Git, or shared-store access transfers authority to personal stores.",
+      "status": "open"
+    },
+    "shared-signing-concurrency-isolation": {
+      "statement": "SSH-signed captures honor commit.gpgsign=true, concurrent additions and linked revisions preserve append-only history without rewriting, ambiguous revise queries fail closed with AMBIGUOUS_TARGET, recall/recover-research/glacier_rank enforce filters and denied sources before scoring/evidence without canary or count leakage, and offline snapshots explicitly declare unknown currency and permission currency.",
+      "falsifier": "Signed captures omit SSH signatures, filtered or denied records leak into matches/evidence/DF-IDF/counts, ambiguous revise silently picks matches[0], concurrent revise loses history, or offline reads omit unknown currency/permission limitations.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "integrated-distribution",
-      "summary": "Check the #192 release against #193 with the standard ARM Mac runner and accepted Linux container proof",
-      "input_digest": "sha256:f61374632b2b3400d77724ac930edfec056585566f85c605bfa4c45aa852760d"
+      "id": "shared-brains-194-v1",
+      "summary": "feat(shared-domain): qualify shared second brains across independent stores and human principals (#194)",
+      "input_digest": "sha256:5b087a8108739477bc97f99742b144ec0a7eb84970ff26349e44d55f02681924"
     }
   ],
   "intents": {
-    "intent:change_01MAFXR5G79R3NYE83BRHZXNDE": {
+    "intent:change_01MAG0K5NT26ES57SFW70X93GA": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -87,14 +89,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+      "id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
-      "refined_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "raw_intent": "Qualify shared second brains across independently owned stores and human principals (#194)\n\nImplement shared-domain 5-role principal & Git clone boundary contracts, fix signing/filter/evidence/revise/multi-repo/glacier/count-redaction gaps, add two-human two-client walkthrough & comprehensive qualification tests, and validate in Decapod Linux container.",
+      "refined_intent": "Qualify shared second brains across independently owned stores and human principals (#194)\n\nImplement shared-domain 5-role principal & Git clone boundary contracts, fix signing/filter/evidence/revise/multi-repo/glacier/count-redaction gaps, add two-human two-client walkthrough & comprehensive qualification tests, and validate in Decapod Linux container.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -107,7 +109,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "intent": "Qualify shared second brains across independently owned stores and human principals (#194)\n\nImplement shared-domain 5-role principal & Git clone boundary contracts, fix signing/filter/evidence/revise/multi-repo/glacier/count-redaction gaps, add two-human two-client walkthrough & comprehensive qualification tests, and validate in Decapod Linux container.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -117,85 +119,71 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Checked the ARCHITECTURE release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "4315edd3707422e3e399e75155cae725ebc54ab48cb88472b9926ebbd2c227e0"
+          "reason": "Documented crates/memoria-core/src/shared_domain.rs, commit_prepared SSH signing, ops destination/revise/recall/verify-provenance hardening, multi-repo recover_related_research, glacier_rank filtering, and zero-leakage count redaction.",
+          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
+          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "spec_material_hash": "a4fb6e7e1ab537b46664ef2d1c373554150a377d9536508ad58cc003ca351f1b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Checked the INTERFACES release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "f7f1544dab510348c4c690ad890949d6f52c3e577edaa763d27a403c4507666d"
+          "reason": "Documented store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience binding fields, and typed zero-PII error codes.",
+          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
+          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "spec_material_hash": "bea0f2dc041b4bfa0875bd0712a6775b7c0f5343faebe354bb41a53082c04156"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Checked the OPERATIONS release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "f55d3eccde5ea8e2fea24fe609ff1861b24ca2d1fd5f74a88905f85e594d21e8"
+          "reason": "Documented repository-per-audience shared store operations, host pre-receive ACL enforcement, revocation non-recallability, concurrent revisions, and offline pinned snapshots.",
+          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
+          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "spec_material_hash": "1229c7912d07c2481237a4c84da6f963ec98da4eeb8d9a48ca1421aa7e73d599"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Checked the SECURITY release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "a56d4cc658eaa4372493e1bc80506bdff77ae07ca66ede2094983a9ec22afb51"
+          "reason": "Documented 5-role principal separation, honest full-clone & non-recallability boundaries, forwarded-reference non-authority, pre-scoring filter isolation, and zero-leakage count redaction.",
+          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
+          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "spec_material_hash": "a844c6100ce44ec0332621c531e5c25a969affa78ce5175d84722a42d618a016"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "title": "Qualify shared second brains across independently owned stores and human principals (#194)",
       "todo_ids": [
-        "secu_01mafxjntsqbe8cp"
+        "cicd_01mag0gqz0a8zc0v"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797978419Z"
+      "updated_at": "1797981487Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Keep signed tag authority, required commands, data exclusions, and container custody. No publication from the verification checkout."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b3f64f7830d1b4af512ffc1fd609b3fbb8b484ad333968fdd05d181f5316ea54",
-      "checks": [
-        {
-          "name": "actionlint",
-          "status": "passed"
-        },
-        {
-          "name": "cargo-dry-run",
-          "status": "passed"
-        },
-        {
-          "name": "packaging",
-          "status": "passed"
-        }
-      ],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:8a385a7ff1857ca7ad6c8ef47225cd324ec5d9f679bcf4905936856878bd8c41",
+      "checks": [],
+      "current_phase": "implementation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
+            "detail": "trajectory:branch_01MAG0K5XMTC5V90JWGN48EFMG",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -204,27 +192,53 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFXR5SMQ2XHWSCVK2KBP25E": {
+          "branch_01MAG0K5XMTC5V90JWGN48EFMG": {
             "evidence_only": true,
-            "id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "id": "branch_01MAG0K5XMTC5V90JWGN48EFMG",
+            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
             "steps": [
               {
-                "action": "trajectory.record",
-                "command": "python3.14 -B -m unittest discover -s packaging",
+                "action": "implementation",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  ".github/workflows/release.yml",
-                  "packaging/release.py",
-                  ".github/workflows/release.yml",
-                  "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/lineage.rs",
+                  "crates/memoria-core/src/lifecycle.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "src/store.rs",
+                  "src/sync.rs",
+                  "crates/memoria-core/src/shared_domain.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/lineage.rs",
+                  "crates/memoria-core/src/lifecycle.rs",
+                  "crates/memoria-core/tests/core_engine.rs",
+                  "src/lib.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "src/store.rs",
+                  "tests/shared_second_brain_194.rs",
+                  "tests/bitemporal_known_answer.rs",
+                  "tests/embedded_cli_parity.rs",
+                  "docs/shared-second-brains.md",
+                  "docs/docs.json",
+                  "docs/cli-reference.md",
+                  "docs/isolation-and-privacy.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/VALIDATION.md"
                 ],
-                "proof_refs": [
-                  "packaging",
-                  "actionlint",
-                  "cargo-dry-run"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
@@ -235,33 +249,61 @@
           }
         }
       },
-      "declared_commands": [
-        "actionlint .github/workflows/release.yml",
-        "python3.14 -B -m unittest discover -s packaging"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
-      ],
+      "evidence": [],
       "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/release.yml",
-        "packaging/release.py"
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/lifecycle.rs",
+        "crates/memoria-core/src/lineage.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/store.rs",
+        "src/main.rs",
+        "src/ops.rs",
+        "src/store.rs",
+        "src/sync.rs"
       ],
-      "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+      "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
       "modified_files": [
-        ".github/workflows/release.yml"
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/lifecycle.rs",
+        "crates/memoria-core/src/lineage.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/shared_domain.rs",
+        "crates/memoria-core/src/store.rs",
+        "crates/memoria-core/tests/core_engine.rs",
+        "docs/cli-reference.md",
+        "docs/docs.json",
+        "docs/isolation-and-privacy.md",
+        "docs/limitations-and-troubleshooting.md",
+        "docs/shared-second-brains.md",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/ops.rs",
+        "src/store.rs",
+        "tests/bitemporal_known_answer.rs",
+        "tests/embedded_cli_parity.rs",
+        "tests/shared_second_brain_194.rs"
       ],
       "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+        "Refine plan and declare falsifiable checks",
+        "Run full Decapod Linux container validation"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
+      "run_id": "branch_01MAG0K5XMTC5V90JWGN48EFMG",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "secu_01mafxjntsqbe8cp",
+      "task_id": "cicd_01mag0gqz0a8zc0v",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

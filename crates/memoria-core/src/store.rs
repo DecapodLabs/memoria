@@ -839,7 +839,11 @@ pub(crate) fn commit_prepared(base: &str, tree: &str, message: &str) -> Result<S
     if revision("HEAD")? != base {
         return Err("stale base".into());
     }
-    oid(&["commit-tree", tree, "-p", base, "-m", message], &[])
+    let mut args = vec!["commit-tree", tree, "-p", base, "-m", message];
+    if git(&["config", "--bool", "--get", "commit.gpgsign"], &[]).as_deref() == Ok(b"true\n") {
+        args.push("-S");
+    }
+    oid(&args, &[])
 }
 
 /// Publish only if the write base and the destination are still as observed.
@@ -1486,7 +1490,7 @@ pub const MAX_PAGE: usize = 256;
 pub fn discover() -> Value {
     json!({
         "version": VERSION, "package": env!("CARGO_PKG_VERSION"),
-        "commands": ["discover", "schema", "verify-provenance", "verify-classification", "verify-staged", "verify-admission", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
+        "commands": ["discover", "schema", "store-boundaries", "store-boundaries --check", "verify-forwarded-reference", "verify-provenance", "verify-classification", "verify-staged", "verify-admission", "auto-update", "update-check", "update [--approve COMMIT] [--allow-rollback] [--branch SLUG]", "status REV", "capture", "query", "lookup REV LABEL HOPS",
             "verify BASE CANDIDATE", "verify-data BASE CANDIDATE", "check-ci-diff BASE CANDIDATE", "config", "config --redacted", "migrate-config",
             "retention-preview REV [UNIX_SECONDS]", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
@@ -1505,6 +1509,7 @@ pub fn discover() -> Value {
             "mascot MODE [OUT_PATH]",
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "classification_schema": crate::schema::schema_contract_json(),
+        "store_boundaries": crate::shared_domain::store_boundaries_json(),
         "config_precedence": ["defaults", "config.toml", "git_config", "env", "cli_flags"],
         "upgrade": {
             "upstream": "https://github.com/DecapodLabs/memoria.git",
