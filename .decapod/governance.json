@@ -80,6 +80,11 @@
       "id": "review-after-193",
       "summary": "Bind 0.1.1 release checks to the accepted evidence interface and native Apple Silicon runner",
       "input_digest": "sha256:9b75507c7031021da3cb4cb3cf1481c8756801ea47df72eed35f4acaf731d584"
+    },
+    {
+      "id": "final-review-185",
+      "summary": "Confirm reviewed release scope after all four spec reviews",
+      "input_digest": "sha256:97545fa3b78022052a131f78d8502ca7a3e4c1d570365b0acc81798aeb67d514"
     }
   ],
   "intents": {
@@ -143,6 +148,42 @@
             "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
             "resolved_ids": [],
             "submission_id": "review-185-stage2",
+            "touched_paths": [
+              ".decapod/config.toml",
+              ".github/workflows/release.yml",
+              "cargo.lock",
+              "cargo.toml",
+              "crates/memoria-core/cargo.toml",
+              "docs/installation.md",
+              "flake.lock",
+              "flake.nix",
+              "packaging/readme.md",
+              "packaging/release.py",
+              "packaging/test_release.py"
+            ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:bf9a5f27adf44c4801b4940529860804a4826c8b10e8eb90c15f5fbf9ca3974a",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:89951da5b86263b6e2e33e3af358f72ace4e94c0cbaf7b6e50db606402c6b536",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:b62a3b5dd72eba933ee9c1ad3d2de2683f37baf1479a700ae58ca77051209831"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "review-185-stage3",
             "touched_paths": [
               ".decapod/config.toml",
               ".github/workflows/release.yml",
