@@ -225,13 +225,6 @@ pub fn validate_destination_binding(
                 .into(),
         );
     }
-    if let (Some(cfg_role), Some(req_role)) = (ctx.configured_role, eff_role) {
-        if cfg_role != req_role {
-            return Err(
-                "ROLE_MISMATCH: requested participant role does not match local store role".into(),
-            );
-        }
-    }
 
     // 3. Enforce explicit destination binding whenever shared binding is active on this store.
     let shared_binding_active =
@@ -301,6 +294,15 @@ pub fn validate_destination_binding(
         return Err(
             "AUDIENCE_MISMATCH: personal store does not match requested shared audience".into(),
         );
+    }
+
+    // 7. Enforce non-read-only role match after store kind, store ID, and audience checks.
+    if let (Some(cfg_role), Some(req_role)) = (ctx.configured_role, eff_role) {
+        if cfg_role != req_role {
+            return Err(
+                "ROLE_MISMATCH: requested participant role does not match local store role".into(),
+            );
+        }
     }
 
     let resolved_kind = ctx

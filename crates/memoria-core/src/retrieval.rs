@@ -2183,7 +2183,7 @@ pub fn evidence_query_filtered(
     now: u64,
     limit: usize,
     stale_after_secs: u64,
-    predicate: Option<&Predicate>,
+    predicate: Option<&crate::Predicate>,
 ) -> Result<Value> {
     let commit = revision(rev)?;
     let snap = Snapshot::load(&commit)?;

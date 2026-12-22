@@ -63,12 +63,20 @@
     "shared-domain-boundaries": {
       "statement": "Shared second brains explicitly distinguish the 5 principal roles, reject unsupported per-record ACLs and unenforceable write-limited claims in full Git clones with UNSUPPORTED_ENFORCEMENT and prior_copies_non_recallable=true, fail closed on wrong/ambiguous destinations or read-only writes, and prove non-transferable authority.",
       "falsifier": "Any handle/signature/forwarded bundle grants access, a full-clone per-record ACL request succeeds, a wrong-store or read-only write mutates Git, or shared-store access transfers authority to personal stores.",
-      "status": "open"
+      "status": "supported",
+      "proof_refs": [
+        "crates/memoria-core/src/shared_domain.rs",
+        "tests/shared_second_brain_194.rs"
+      ]
     },
     "shared-signing-concurrency-isolation": {
       "statement": "SSH-signed captures honor commit.gpgsign=true, concurrent additions and linked revisions preserve append-only history without rewriting, ambiguous revise queries fail closed with AMBIGUOUS_TARGET, recall/recover-research/glacier_rank enforce filters and denied sources before scoring/evidence without canary or count leakage, and offline snapshots explicitly declare unknown currency and permission currency.",
       "falsifier": "Signed captures omit SSH signatures, filtered or denied records leak into matches/evidence/DF-IDF/counts, ambiguous revise silently picks matches[0], concurrent revise loses history, or offline reads omit unknown currency/permission limitations.",
-      "status": "open"
+      "status": "supported",
+      "proof_refs": [
+        "tests/shared_second_brain_194.rs",
+        "tests/sync.rs"
+      ]
     }
   },
   "checkpoints": [
@@ -76,6 +84,15 @@
       "id": "shared-brains-194-v1",
       "summary": "feat(shared-domain): qualify shared second brains across independent stores and human principals (#194)",
       "input_digest": "sha256:5b087a8108739477bc97f99742b144ec0a7eb84970ff26349e44d55f02681924"
+    },
+    {
+      "id": "shared-brains-194-v2",
+      "summary": "fix(shared-domain): qualify Predicate path, destination precedence, and deterministic Glacier timestamps (#194)",
+      "input_digest": "sha256:3aea792b0853d443323c15a3f97768c20b615609c0c1819f7f1ad8f68c1ff50e",
+      "proof_refs": [
+        "crates/memoria-core/src/shared_domain.rs",
+        "tests/shared_second_brain_194.rs"
+      ]
     }
   ],
   "intents": {
@@ -119,33 +136,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented crates/memoria-core/src/shared_domain.rs, commit_prepared SSH signing, ops destination/revise/recall/verify-provenance hardening, multi-repo recover_related_research, glacier_rank filtering, and zero-leakage count redaction.",
-          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
-          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "reason": "Verified shared_domain.rs, commit_prepared SSH signing, ops destination/revise/recall/verify-provenance hardening, multi-repo recover_related_research, glacier_rank filtering, and zero-leakage count redaction against passing Linux tests.",
+          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
+          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
           "spec_material_hash": "a4fb6e7e1ab537b46664ef2d1c373554150a377d9536508ad58cc003ca351f1b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience binding fields, and typed zero-PII error codes.",
-          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
-          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "reason": "Verified store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience precedence, and typed zero-PII error codes against passing Linux tests.",
+          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
+          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
           "spec_material_hash": "bea0f2dc041b4bfa0875bd0712a6775b7c0f5343faebe354bb41a53082c04156"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented repository-per-audience shared store operations, host pre-receive ACL enforcement, revocation non-recallability, concurrent revisions, and offline pinned snapshots.",
-          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
-          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "reason": "Verified repository-per-audience shared store operations, host pre-receive ACL enforcement, revocation non-recallability, concurrent revisions, and offline pinned snapshots.",
+          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
+          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
           "spec_material_hash": "1229c7912d07c2481237a4c84da6f963ec98da4eeb8d9a48ca1421aa7e73d599"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented 5-role principal separation, honest full-clone & non-recallability boundaries, forwarded-reference non-authority, pre-scoring filter isolation, and zero-leakage count redaction.",
-          "reviewed_code_fingerprint": "5a8298a8d0a51b78cd12f6fa5d5df260641ee6b283286b9741ca8598524f5b62",
-          "reviewed_diff_fingerprint": "0921bd3063f431ae23d5e69253a525c8b8cc193e5e14664ecf1733b31f3c95de",
+          "reason": "Verified 5-role principal separation, honest full-clone & non-recallability boundaries, forwarded-reference non-authority, pre-scoring filter isolation, and zero-leakage count redaction.",
+          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
+          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
           "spec_material_hash": "a844c6100ce44ec0332621c531e5c25a969affa78ce5175d84722a42d618a016"
         }
       ],
@@ -157,15 +174,28 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797981487Z"
+      "updated_at": "1797983488Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:8a385a7ff1857ca7ad6c8ef47225cd324ec5d9f679bcf4905936856878bd8c41",
-      "checks": [],
-      "current_phase": "implementation",
+      "artifact_hash": "sha256:39b15478ac8b4c590c3c700e8552f751256c45e8ef4759b13c8c3914c9b87bf3",
+      "checks": [
+        {
+          "name": "shared_domain_unit_tests",
+          "status": "passed"
+        },
+        {
+          "name": "shared_second_brain_194",
+          "status": "passed"
+        },
+        {
+          "name": "sync_and_regression_suites",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
@@ -186,10 +216,17 @@
             "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAG0K5XMTC5V90JWGN48EFMG",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAG0K5XMTC5V90JWGN48EFMG": {
@@ -244,6 +281,23 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "verification",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "Linux arm64 container targeted suites passed: shared_second_brain_194 (2/2), sync (10/10), memoria-core lib (4/4), core_engine (5/5), ops_and_docs_142_144 (5/5), lifecycle (3/3), lineage_and_edges (4/4), fuzzy_retrieval_133 (3/3), bitemporal_known_answer (1/1), embedded_cli_parity (1/1)"
+                ],
+                "proof_refs": [
+                  "shared_second_brain_194",
+                  "shared_domain_unit_tests",
+                  "sync_and_regression_suites"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -251,7 +305,9 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
+      "evidence": [
+        "Linux arm64 container targeted suites passed: shared_second_brain_194 (2/2), sync (10/10), memoria-core lib (4/4), core_engine (5/5), ops_and_docs_142_144 (5/5), lifecycle (3/3), lineage_and_edges (4/4), fuzzy_retrieval_133 (3/3), bitemporal_known_answer (1/1), embedded_cli_parity (1/1)"
+      ],
       "inspected_files": [
         "crates/memoria-core/src/glacier_cli.rs",
         "crates/memoria-core/src/lib.rs",
@@ -295,7 +351,8 @@
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks",
-        "Run full Decapod Linux container validation"
+        "Run full Decapod Linux container validation",
+        "Run full authorized Decapod Linux container validation"
       ],
       "repo_scope": [
         "root"

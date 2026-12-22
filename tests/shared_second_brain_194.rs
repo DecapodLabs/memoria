@@ -1200,7 +1200,7 @@ fn recall_filter_evidence_stale_index_count_redaction_and_multi_repo_canary_non_
         &store_s,
         &["remember"],
         Some(&json!({
-            "text": "STALE_PROJECTION_CANARY_5518 temporary oscillator reading.",
+            "text": "EPHEMERAL_QUINTET_5518 temporary oscillator reading.",
             "source": "temp-sensor",
             "labels": ["oscillator"],
             "classification": full_14d_classification(1, 1),
@@ -1228,12 +1228,12 @@ fn recall_filter_evidence_stale_index_count_redaction_and_multi_repo_canary_non_
     let stale_check = memoria_cli(
         &store_s,
         &["recall"],
-        Some(&json!({"query": "STALE_PROJECTION_CANARY_5518", "revision": rev_s})),
+        Some(&json!({"query": "EPHEMERAL_QUINTET_5518", "revision": rev_s})),
         &[],
         true,
     );
-    assert_eq!(stale_check["status"], "abstained");
-    assert!(!stale_check["matches"].to_string().contains("STALE_PROJECTION_CANARY_5518"));
+    assert_eq!(stale_check["status"], "abstained", "{stale_check}");
+    assert!(!stale_check["matches"].to_string().contains("EPHEMERAL_QUINTET_5518"));
 
     // Also test label fallback does NOT resurrect redacted Note 3 via its old label or text.
     let stale_label_check = memoria_cli(
@@ -1427,6 +1427,7 @@ fn recall_filter_evidence_stale_index_count_redaction_and_multi_repo_canary_non_
                 "text": "Glacier spectroscopy mirror alignment verified at 405nm.",
                 "source": "permitted-optics",
                 "labels": ["optics", "verified"],
+                "time": 1766000000u64,
                 "classification": full_14d_classification(1, 2),
                 "sync": true
             })),
@@ -1440,6 +1441,7 @@ fn recall_filter_evidence_stale_index_count_redaction_and_multi_repo_canary_non_
                 "text": "Glacier spectroscopy thermal chamber log.",
                 "source": "permitted-thermal",
                 "labels": ["thermal"],
+                "time": 1766000001u64,
                 "classification": full_14d_classification(1, 1),
                 "sync": true
             })),
