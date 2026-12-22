@@ -190,6 +190,11 @@
       "id": "ckpt-phase0-final-governance",
       "summary": "Mark Phase 0 claims supported and bind all 4 canonical spec reviews (#179, #180, #181)",
       "input_digest": "sha256:3d5265f9657aaf8b2338f345efc4ee8b5166f244c3c32cb4149ee153faac8f48"
+    },
+    {
+      "id": "ckpt-phase0-config-digest",
+      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after memoria-core v0.2.0 Cargo.toml/Cargo.lock update (non-weakening)",
+      "input_digest": "sha256:a3b6ce01987d8453b31bc3dce1c58e9364946374372521f38b3082411583173a"
     }
   ],
   "intents": {
