@@ -80,15 +80,15 @@ reason = "Tag-triggered/manual release workflow builds standalone multi-platform
 [proof.repository_contract.executions.memoria-journey-fixture]
 directory = "."
 timeout_seconds = 600
-environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/homebrew/opt/rust/bin:/usr/local/opt/rust/bin:/usr/bin:/bin" }
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-tools/bin" }
 
 [proof.repository_contract.executions.memoria-journey-fixture.platforms.linux-aarch64]
 program = "/usr/bin/cargo"
-toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
 
 [proof.repository_contract.executions.memoria-journey-fixture.platforms.linux-x86_64]
 program = "/usr/bin/cargo"
-toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
 
 [proof.repository_contract.executions.memoria-journey-fixture.platforms.macos-aarch64]
 program = "/opt/homebrew/opt/rust/bin/cargo"
@@ -101,15 +101,15 @@ toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc
 [proof.repository_contract.executions.memoria-retrieval-fixture]
 directory = "."
 timeout_seconds = 600
-environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/homebrew/opt/rust/bin:/usr/local/opt/rust/bin:/usr/bin:/bin" }
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-tools/bin" }
 
 [proof.repository_contract.executions.memoria-retrieval-fixture.platforms.linux-aarch64]
 program = "/usr/bin/cargo"
-toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
 
 [proof.repository_contract.executions.memoria-retrieval-fixture.platforms.linux-x86_64]
 program = "/usr/bin/cargo"
-toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
 
 [proof.repository_contract.executions.memoria-retrieval-fixture.platforms.macos-aarch64]
 program = "/opt/homebrew/opt/rust/bin/cargo"
@@ -122,15 +122,15 @@ toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc
 [proof.repository_contract.executions.memoria-schema-fixtures]
 directory = "."
 timeout_seconds = 600
-environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/homebrew/opt/rust/bin:/usr/local/opt/rust/bin:/usr/bin:/bin" }
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-tools/bin" }
 
 [proof.repository_contract.executions.memoria-schema-fixtures.platforms.linux-aarch64]
 program = "/usr/bin/cargo"
-toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+toolchain_files = { cc = "/usr/bin/aarch64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
 
 [proof.repository_contract.executions.memoria-schema-fixtures.platforms.linux-x86_64]
 program = "/usr/bin/cargo"
-toolchain_files = { git = "/usr/bin/git", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc" }
+toolchain_files = { cc = "/usr/bin/x86_64-linux-gnu-gcc-12", git = "/usr/bin/git", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash" }
 
 [proof.repository_contract.executions.memoria-schema-fixtures.platforms.macos-aarch64]
 program = "/opt/homebrew/opt/rust/bin/cargo"
