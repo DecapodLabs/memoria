@@ -195,6 +195,11 @@
       "id": "ckpt-phase0-config-digest",
       "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after memoria-core v0.2.0 Cargo.toml/Cargo.lock update (non-weakening)",
       "input_digest": "sha256:a3b6ce01987d8453b31bc3dce1c58e9364946374372521f38b3082411583173a"
+    },
+    {
+      "id": "ckpt-phase0-approved-bound",
+      "summary": "Approve Phase 0 plan and re-bind canonical spec reviews against reconciled config",
+      "input_digest": "sha256:74f371d0e6724da3e4b087100b92f95281c6ab8a25a3a554429095dea5dfcf94"
     }
   ],
   "intents": {
@@ -241,7 +246,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented #179 Glacier v2 schema parity, #180 128-bit IDs & tiered LSM routing/adjacency/durability, and #181 embeddable pure-Git transport and v0.2.0 packaging.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
           "spec_material_hash": "dca8d925e4322ec0ba8de12d7489d659a7ad37a92fb012f1f61f71833c5bf37e"
         },
         {
@@ -249,7 +254,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented all new memoria-core v0.2.0 public types, Glacier v2 storage/query APIs, pure-Git transport/CAS primitives, and crates.io metadata.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
           "spec_material_hash": "84322b81bce2e15e76e7101337fcef9e94a46c424fd36f6af0fa5db96b913a3f"
         },
         {
@@ -257,7 +262,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "All changes are daemonless library/storage primitives preserving existing CLI operational workflows and zero-background-process guarantees.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
           "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
         },
         {
@@ -265,11 +270,11 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Strengthened fail-closed DatagramPlane authority isolation, sensitivity checks, SHA-256 overflow verification, and zero-Decapod boundaries without relaxing any security invariant.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "c193b7d688ad6c02bfd7648b6ce7409566138633e2bcd7ffef9ebb05155bab5f",
+          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
           "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
         }
       ],
-      "state": "DRAFT",
+      "state": "APPROVED",
       "stop_conditions": [],
       "title": "Memoria Phase 0: Glacier v2 schema parity (#179), 128-bit IDs & tiered LSM routing (#180), embeddable publishable memoria-core crate (#181)",
       "todo_ids": [
@@ -277,7 +282,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797898488Z"
+      "updated_at": "1797898741Z"
     },
     "trajectory": {
       "active_boundaries": [
