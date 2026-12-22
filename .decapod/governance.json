@@ -80,6 +80,11 @@
       "id": "accepted-container",
       "summary": "Integrate the accepted database maintenance grant from main without modifying release or native proof authority",
       "input_digest": "sha256:8202a4b39049cb3ae9eedc129b0b2f04c0ee6a95ea8fd7656e55a76328a58c09"
+    },
+    {
+      "id": "accepted-container-reviews",
+      "summary": "Bind the spec reviews to the committed diff against 921154c",
+      "input_digest": "sha256:2a3b9c2abb9c78a9f7f7e19d099f4c0fb3dda3f8d1725f842b89cde650eb9a15"
     }
   ],
   "intents": {
@@ -125,7 +130,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Checked the Intel Nixpkgs pin, workspace version and source filtering, including the exclusion of integration fixtures.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "a56e34cbd180e91923d355f38b63c0b99ccb7f9a0d41a3e700daadfc8d82315d",
+          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
           "spec_material_hash": "c6d822b425538139cd2ef871c34662adb87210a3a21a5ffdbe1167e2116b6656"
         },
         {
@@ -133,7 +138,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Checked release artifact names and installed executable against the verified public formulae. Test inputs retain both redaction assertions.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "a56e34cbd180e91923d355f38b63c0b99ccb7f9a0d41a3e700daadfc8d82315d",
+          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
           "spec_material_hash": "13f438caa8d290c534e3099f31137556d59435f2de72db328d2f41ca81d8269a"
         },
         {
@@ -141,7 +146,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Rechecked the recovery paths and the separate requirement to measure the native linker tools for the Cargo fixtures.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "a56e34cbd180e91923d355f38b63c0b99ccb7f9a0d41a3e700daadfc8d82315d",
+          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
           "spec_material_hash": "8790571146e7fb723fa25541fbce62de637016790b716b18abd718eb23dbfc24"
         },
         {
@@ -149,7 +154,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Reviewed both generated synthetic test credentials against 42e96fd. Redaction assertions still use the generated inputs, and no credential scanner or release boundary changed.",
           "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
-          "reviewed_diff_fingerprint": "a56e34cbd180e91923d355f38b63c0b99ccb7f9a0d41a3e700daadfc8d82315d",
+          "reviewed_diff_fingerprint": "29ee2aea6ca99eed4b6803198e913a17a9f5c20133d47b0e89d5d8b0d0c01a8b",
           "spec_material_hash": "d85289725db9e804f492444eab84b9c391146f94bbd99e5b45438584a3e821f2"
         }
       ],
@@ -161,7 +166,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797967706Z"
+      "updated_at": "1797967807Z"
     },
     "trajectory": {
       "active_boundaries": [
