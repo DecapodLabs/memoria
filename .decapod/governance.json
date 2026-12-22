@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
+    "accepted_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -16,6 +16,11 @@
       "claim:pilot138": {
         "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
         "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
+        "status": "open"
+      },
+      "claim:pinned-evidence": {
+        "falsifier": "A swapped graph, unsigned label or wrong repository verifies, or a pending record answers accepted recall.",
+        "statement": "Independent readers can bind a disclosed assertion to its pinned Git snapshot without promoting an asserted source to a verified writer.",
         "status": "open"
       },
       "claim:proof-repair": {
@@ -50,31 +55,30 @@
     }
   },
   "change": {
-    "id": "change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
-    "base_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
+    "id": "change_01MAFWV17XV01W4JRTBFN7RXQG",
+    "base_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
     "target_base": "origin/main"
   },
   "claims": {
-    "pinned-evidence": {
-      "statement": "Independent readers can bind a disclosed assertion to its pinned Git snapshot without promoting an asserted source to a verified writer.",
-      "falsifier": "A swapped graph, unsigned label or wrong repository verifies, or a pending record answers accepted recall.",
-      "status": "open"
+    "package-order": {
+      "statement": "The release workflow checks stable tags and exact sibling pinning, requires the core index entry before CLI upload and verifies archive checksums.",
+      "falsifier": "A note-only tag, stale sibling pin or checksum mismatch passes release verification.",
+      "status": "supported",
+      "proof_refs": [
+        ".github/workflows/release.yml",
+        "packaging/test_release.py"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "pinned-readback",
-      "summary": "feat(evidence): verify Git inclusion and classification on independent readers (#167)",
-      "input_digest": "sha256:e0da014f6e06096204d7115a0aaea1ddc5a8517df4bbe532cba1f0f9f2f0e8aa"
-    },
-    {
-      "id": "only-intro-oid",
-      "summary": "fix(evidence): keep introduction lookup free of patch output",
-      "input_digest": "sha256:12b73b3f0f7ec6e9c863dd7635f05b239cc82f0fef266eae51387985d26f8c07"
+      "id": "release011-integrated",
+      "summary": "Reconcile #175 release workflow on #193 with 0.1.1 migration notes and exact sibling pin under continuous custody",
+      "input_digest": "sha256:f9ced24774023dd9af553d6afbae80a6aba5f279d76d28948fb48895560dcfbd"
     }
   ],
   "intents": {
-    "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q": {
+    "intent:change_01MAFWV17XV01W4JRTBFN7RXQG": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -84,14 +88,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+      "id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
-      "refined_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
+      "raw_intent": "Qualify Memoria distribution after #193 and Apple Silicon runner outage\n\nReconcile #192 with accepted #193 and the reviewed macos-latest migration. Preserve 8be4abb success and e440a96 merge evidence with exhausted review context. Verify the integrated release using uninterrupted custody on exact main before replacement PR.",
+      "refined_intent": "Qualify Memoria distribution after #193 and Apple Silicon runner outage\n\nReconcile #192 with accepted #193 and the reviewed macos-latest migration. Preserve 8be4abb success and e440a96 merge evidence with exhausted review context. Verify the integrated release using uninterrupted custody on exact main before replacement PR.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -104,195 +108,156 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
+      "intent": "Re-admit the #175 release material at 8be4abb with the Apple Silicon runner fix on accepted #193 via the #185 verification task. Preserve the original #192 validation and the changed context at e440a96 in history and reconcile 1113f5d with accepted Memoria proof constraints. Preserve protected data. Stage 0.1.1 after #138 with binary assets and exact two-crate delivery. Hold publication for coordination.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:4c9141d84cc9856251e3fdea5fe2a9dd04919f67924eab2d061a76a714dbe591",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:d99891fc7ba2bb42fb6296580a55b8d2232c8cd453ce53e326313f01b30cb504",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:1e176984e3a8eaaeef8e567c07b089cb04a92d7bece3023280603994d95c4e04",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:b196b3ffe02a289f46d3910c6a7c5e72fca6a9dbaacd51786b49488fd9cf2bd2"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "review-185-stage2",
+            "touched_paths": [
+              ".decapod/config.toml",
+              ".github/workflows/release.yml",
+              "cargo.lock",
+              "cargo.toml",
+              "crates/memoria-core/cargo.toml",
+              "docs/installation.md",
+              "flake.lock",
+              "flake.nix",
+              "packaging/readme.md",
+              "packaging/release.py",
+              "packaging/test_release.py"
+            ]
+          }
+        ],
+        "task_id": "code_01mafwt3w34cadx1"
+      },
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Snapshot decoding and record_digest bind the datagram, its dictionaries and graph context. Provenance supplies Git object IDs. The reader resolves a separate trusted revision, recomputes the binding and checks first-parent history for introduction.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "96eea963938c2b8c6e7e444796be8679be7008ed395e33517b6640725d00f1be"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "provenance returns an evidence object for verify-provenance. The reader may supply a trusted_revision and the original admission receipt. An offline answer reports unknown currency. An untrusted revision does not qualify as verified main.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "911a9b321d686140e73a3359fd68b99789a36c5b16e7e23ec4c0df30d455b374"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Retain the receipt outside the note history if admission rechecking is required. Verify against remote main first. For disconnected replay, use the independently pinned full commit and the same store binding.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "355ca9ec51bb4d57f6bd4c49e1701f5ebbc460ec00926b25cf9595597bcb3d6e"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Use only the reader's local writerAllowedSigners file outside the tracked tree to check SSH signatures. A shared signer cannot establish an agent identity. A matching form digest cannot establish how an agent made its choices.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "3c8b5d59c0115eb0088333bd40a4e4a68359aac26d21c37b273a3d5b2e1fa87c"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)",
+      "title": "Prepare verified Memoria 0.1.1 delivery",
       "todo_ids": [
-        "code_01mafthdvnxv5zbc"
+        "code_01mafwt3w34cadx1"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797975901Z"
+      "updated_at": "1797977419Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4f4f99d77a776e113278cca9f16a90655ec53a9258c1c9800e49d2416741f384",
+      "artifact_hash": "sha256:3c5c2848db75da8e950bcb5baa2237d99a4276210b3ba65f46e0276e002ee87f",
       "checks": [
         {
-          "name": "patch_whitespace",
+          "name": "actionlint",
+          "status": "passed"
+        },
+        {
+          "name": "release-tests",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
+            "detail": "trajectory:branch_01MAFWV1CVSRCJ4K0H4C129059",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFTQ6HH9DJBKDS44WAEEY5T": {
+          "branch_01MAFWV1CVSRCJ4K0H4C129059": {
             "evidence_only": true,
-            "id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "id": "branch_01MAFWV1CVSRCJ4K0H4C129059",
+            "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
             "steps": [
               {
-                "action": "validation",
-                "command": "git diff --check",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/upgrade.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/schema.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188."
+                  "packaging/release.py",
+                  ".github/workflows/release.yml",
+                  "docs/installation.md",
+                  "Retained #192 proof at 8be4abb and #193 reconciliation e440a96. Change only the arm64 macOS runner and re-bind the source digest with the same proof commands. Release publication held until full Linux proof and approved release coordination."
                 ],
                 "proof_refs": [
-                  "patch_whitespace"
+                  "release-tests",
+                  "actionlint"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/upgrade.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/schema.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "git diff --check"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188.",
-        "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
+        "Retained #192 proof at 8be4abb and #193 reconciliation e440a96. Change only the arm64 macOS runner and re-bind the source digest with the same proof commands. Release publication held until full Linux proof and approved release coordination."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/admission.rs",
-        "src/sync.rs"
+        ".github/workflows/release.yml",
+        "docs/installation.md",
+        "packaging/release.py"
       ],
-      "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
-      "modified_files": [
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/schema.rs",
-        "crates/memoria-core/src/store.rs",
-        "docs/cli-reference.md",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/upgrade.rs",
-        "tests/sync.rs"
-      ],
+      "intent_id": "intent:change_01MAFWV17XV01W4JRTBFN7RXQG",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
+      "run_id": "branch_01MAFWV1CVSRCJ4K0H4C129059",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mafthdvnxv5zbc",
+      "task_id": "code_01mafwt3w34cadx1",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -14,11 +14,13 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
-## Standalone Release & Distribution Pipeline (`.github/workflows/release.yml`, `flake.nix`, `packaging/homebrew/memoria.rb`, `#128`)
+## Standalone release and distribution (#175, #185)
 
-- **Multi-platform GitHub Releases (`.github/workflows/release.yml`):** Restricted to `DecapodLabs/memoria` on tag-triggered (`v*`) and `workflow_dispatch` runs with least-privilege workflow `contents: read` (elevating `contents: write` only on `publish-github-release`). Compiles `memoria` (`--release --locked`) for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` (both macOS targets built on `macos-latest`), packages `.tar.gz` archives + `.sha256` checksums + aggregate `SHA256SUMS.txt`, and publishes them via `publish-github-release` (`gh release --repo "${GITHUB_REPOSITORY}"`).
-- **crates.io & package distribution (`memoria-ai`):** `Cargo.toml` publishes crate `memoria-ai` (`publish` enabled, keywords/categories populated) while preserving executable `[[bin]] name = "memoria"` and library `[lib] name = "memoria"`, with anchored `include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md"]`. After `build` succeeds, `publish-crates-io` verifies `cargo package --list --locked` excludes `.decapod/`, `note-data/`, `.git`, `memoria.json`, `config.toml`, and `.env`, runs `cargo publish --dry-run --locked`, and runs idempotent `cargo publish --locked` using repository secret `CARGO_REGISTRY_TOKEN`. `flake.nix` (`pname = "memoria-ai"`) provides Nix packaging, and `packaging/homebrew/memoria.rb` mirrors the published `DecapodLabs/homebrew-tap` `Formula/memoria.rb` (`v0.1.0`) referencing the verified multi-platform GitHub Release tarballs and SHA-256 checksums.
-- **Linux validation path:** `.decapod/config.toml` covers `.github/workflows/release.yml` (`ci_only = true`) and executes all required Cargo proof fixtures natively on `linux-aarch64` / `linux-x86_64` against canonical `/usr/bin/{cargo,rustc,rustdoc,git}`.
+Use a stable signed tag on a package-changing commit already in main. The tag must match the shared workspace version. The distribution workflow never creates a tag. For a partial release, dispatch from main with the existing tag. Preserve every existing archive, verify GitHub digests against the checksum files and resume any incomplete draft before publishing it.
+
+Build the executable natively on ARM64 and x86-64 for both Linux and macOS. The registry job dry-runs and publishes the core first. It verifies the indexed archive, uploads the CLI, then installs the indexed CLI into an empty prefix and checks its JSON version. The packaged formula follows the latest GitHub release. The public tap polls independently.
+
+Only trusted main and release jobs may populate Cachix. Verify substitution separately on clean runners with local compilation disabled. A local Nix evaluation or source build does not prove a cache hit.
 
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
@@ -179,8 +181,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
+- Repository signal fingerprint: `bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
