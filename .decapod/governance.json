@@ -56,6 +56,11 @@
       "id": "release-011-prep",
       "summary": "Reconcile #175 release workflow with #185 packaging checks and exact 0.1.1 sibling version",
       "input_digest": "sha256:b6f30522185328c38d9544e18aee59cf11fdfc479e958bfbebff40e015eb7a66"
+    },
+    {
+      "id": "sync-187",
+      "summary": "merge: reconcile origin/main (a0b8ad55d7a6) managed spec projections and governance journal",
+      "input_digest": "sha256:0702b4d3ef70f777a4dff77da18f66fbf7af196f0fa11a368a36b55130202ab3"
     }
   ],
   "intents": {

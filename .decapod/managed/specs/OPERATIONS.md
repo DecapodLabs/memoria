@@ -177,8 +177,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c30fc194bedd29dc6106ebf34b09c081df5f37c1e17c5b365234aae980aec38a`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
+- Repository signal fingerprint: `cb41e5a5297428177dac0f6134505815734e044039420ae37171cd26389148a9`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (40 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -189,3 +189,11 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Automated Capture/Sync Update Flywheel
 - Setting `[updates] auto_apply = true` in root `config.toml` enables the post-capture/sync auto-update flywheel: writing a note via `memoria capture` (with `auto_merge: true`) persists the note first, then runs `memoria auto-update` to pull in the latest mainline template files (including `README.md`) while preserving `note-data/`, `config.toml`, and `memoria.json`, and pushes to the verified private remote when `auto_push = true`.
+
+## Linux proof container (#187)
+
+Run Decapod validation in the prepared Linux workspace. The reviewed Cargo commands
+use `/opt/memoria-tools/bin` to expose the compiler, linker, shell, Git, signing
+and fixture helpers. The full suite checks executable lookup there. A missing
+helper calls for inspecting its image link and measured platform declaration.
+Keep proof evidence specific to the tested architecture and execution environment.
