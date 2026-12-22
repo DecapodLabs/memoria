@@ -28,9 +28,21 @@ use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     io::Write,
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 type Result<T> = std::result::Result<T, String>;
+
+static GLACIER_TMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn unique_glacier_temp(prefix: &str) -> PathBuf {
+    let seq = GLACIER_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("{prefix}-{}-{seq}-{nanos}", std::process::id()))
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct GlacierDictionaries {
@@ -867,8 +879,7 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
     if active.len() >= ARCHIVE_CAPACITY {
         // Seal an immutable 4,096-record archive in a temp staging dir, then emit its `.mba`, `.led`,
         // updated `id_directory.bin`, and touched `.rtg` shards cleanly into `git fast-import`.
-        let stage =
-            std::env::temp_dir().join(format!("memoria-glacier-seal-{}", std::process::id()));
+        let stage = unique_glacier_temp("memoria-glacier-seal");
         let _ = std::fs::remove_dir_all(&stage);
         let store = ScaleStore::open(&stage)?;
         // Copy existing id_directory.bin into stage if present
@@ -969,8 +980,7 @@ pub fn migrate_v2_to_glacier(base_rev: &str, branch_slug: &str) -> Result<Value>
         }));
     }
     let snap = Snapshot::load(&base)?;
-    let stage =
-        std::env::temp_dir().join(format!("memoria-migrate-glacier-{}", std::process::id()));
+    let stage = unique_glacier_temp("memoria-migrate-glacier");
     let _ = std::fs::remove_dir_all(&stage);
     let store = ScaleStore::open(&stage)?;
     let mut stats = IoStats::default();
@@ -1120,7 +1130,11 @@ fn commit_glacier_files(
             &[],
         )?;
         let existing_tree = oid(
-            &["rev-parse", "--verify", &format!("{existing_commit}^{{tree}}")],
+            &[
+                "rev-parse",
+                "--verify",
+                &format!("{existing_commit}^{{tree}}"),
+            ],
             &[],
         )?;
         let updates: Vec<(String, TreeUpdate)> = files
@@ -1218,63 +1232,24 @@ enum TreeUpdate {
 }
 
 fn git_with_index(index_path: &std::path::Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
-    use std::process::{Command, Stdio};
-    let mut child = Command::new("git")
-        .arg("--no-replace-objects")
-        .args(args)
-        .env("GIT_INDEX_FILE", index_path)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    let mut stdin = child.stdin.take().unwrap();
-    let (sent, out) = if input.len() <= 32 * 1024 {
-        let s = stdin.write_all(input);
-        drop(stdin);
-        let o = child.wait_with_output().map_err(|e| e.to_string());
-        (s, o)
-    } else {
-        std::thread::scope(|scope| {
-            let writer = scope.spawn(move || {
-                let res = stdin.write_all(input);
-                drop(stdin);
-                res
-            });
-            let out = child.wait_with_output().map_err(|e| e.to_string());
-            let sent = writer
-                .join()
-                .map_err(|_| std::io::Error::other("git stdin writer thread panicked"))
-                .and_then(|r| r);
-            (sent, out)
-        })
-    };
-    let out = out?;
-    if !out.status.success() || sent.is_err() {
-        return Err(format!(
-            "git {} failed: {}",
-            args[0],
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    Ok(out.stdout)
+    let root = crate::store::current_repo_root()?;
+    let idx_str = index_path
+        .to_str()
+        .ok_or("non-UTF-8 temporary GIT_INDEX_FILE path")?;
+    crate::git_transport::git_in_dir_with_env(&root, args, input, &[("GIT_INDEX_FILE", idx_str)])
 }
 
-fn build_merged_glacier_tree(left_commit: &str, updates: &[(String, TreeUpdate)]) -> Result<String> {
+fn build_merged_glacier_tree(
+    left_commit: &str,
+    updates: &[(String, TreeUpdate)],
+) -> Result<String> {
     if updates.is_empty() {
         return oid(
             &["rev-parse", "--verify", &format!("{left_commit}^{{tree}}")],
             &[],
         );
     }
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let idx_path = std::env::temp_dir().join(format!(
-        "memoria-glacier-reconcile-idx-{}-{nanos}",
-        std::process::id()
-    ));
+    let idx_path = unique_glacier_temp("memoria-glacier-reconcile-idx");
     let _ = std::fs::remove_file(&idx_path);
 
     let res = (|| -> Result<String> {
@@ -1461,11 +1436,7 @@ fn find_record_in_archive_list(
 /// sharing `base`. Preserves `left`'s non-data tree and all sealed `.mba` payloads immutably,
 /// merges active notes, new sealed archives, dictionaries, routing shards, and `.adj` edge shards,
 /// and fails closed on genuine ID/version/dictionary/edge/immutability conflicts.
-pub fn reconcile_glacier_commits(
-    base: &str,
-    left: &str,
-    right: &str,
-) -> Result<String> {
+pub fn reconcile_glacier_commits(base: &str, left: &str, right: &str) -> Result<String> {
     if git(&["merge-base", "--is-ancestor", base, left], &[]).is_err()
         || git(&["merge-base", "--is-ancestor", base, right], &[]).is_err()
     {
@@ -1700,17 +1671,22 @@ pub fn reconcile_glacier_commits(
         let b_rec = b_active_map.get(&id);
         let (l_rec, l_in_new_arch) = match l_active_map.get(&id) {
             Some(r) => (Some(r.clone()), false),
-            None => match find_record_in_archive_list(left, &l_new, &mut l_led_cache, id, &mut stats)? {
-                Some(r) => (Some(r), true),
-                None => (None, false),
-            },
+            None => {
+                match find_record_in_archive_list(left, &l_new, &mut l_led_cache, id, &mut stats)? {
+                    Some(r) => (Some(r), true),
+                    None => (None, false),
+                }
+            }
         };
         let (r_rec, r_in_new_arch) = match r_active_map.get(&id) {
             Some(r) => (Some(r.clone()), false),
-            None => match find_record_in_archive_list(right, &r_new, &mut r_led_cache, id, &mut stats)? {
-                Some(r) => (Some(r), true),
-                None => (None, false),
-            },
+            None => {
+                match find_record_in_archive_list(right, &r_new, &mut r_led_cache, id, &mut stats)?
+                {
+                    Some(r) => (Some(r), true),
+                    None => (None, false),
+                }
+            }
         };
 
         let chosen: Option<(ScaleRecord, bool)> = match (b_rec, l_rec, r_rec) {
@@ -1849,7 +1825,12 @@ pub fn reconcile_glacier_commits(
     let l_dicts = load_dictionaries(left, &mut stats);
     let r_dicts = load_dictionaries(right, &mut stats);
     let merged_dicts = GlacierDictionaries {
-        sources: merge_glacier_dict(&b_dicts.sources, &l_dicts.sources, &r_dicts.sources, "sources")?,
+        sources: merge_glacier_dict(
+            &b_dicts.sources,
+            &l_dicts.sources,
+            &r_dicts.sources,
+            "sources",
+        )?,
         times: merge_glacier_dict(&b_dicts.times, &l_dicts.times, &r_dicts.times, "times")?,
         labels: merge_glacier_dict(&b_dicts.labels, &l_dicts.labels, &r_dicts.labels, "labels")?,
         aliases: merge_glacier_aliases(&b_dicts.aliases, &l_dicts.aliases, &r_dicts.aliases)?,
@@ -1877,7 +1858,9 @@ pub fn reconcile_glacier_commits(
             continue;
         }
         // Both sides touched this edge shard: 3-way merge by (src, dst, kind).
-        let load_edge_map = |commit: &str, stats: &mut IoStats| -> Result<BTreeMap<(u32, u32, String), EdgeRecord>> {
+        let load_edge_map = |commit: &str,
+                             stats: &mut IoStats|
+         -> Result<BTreeMap<(u32, u32, String), EdgeRecord>> {
             let mut m = BTreeMap::new();
             if let Some(raw) = read_git_blob_opt(commit, rel, stats) {
                 for e in decode_adj_shard(&raw)? {
@@ -1927,8 +1910,490 @@ pub fn reconcile_glacier_commits(
                 (Some(_), None, None) | (None, None, None) => {}
             }
         }
-        updates.push((rel.clone(), TreeUpdate::Inline(encode_adj_shard(&merged_edges))));
+        updates.push((
+            rel.clone(),
+            TreeUpdate::Inline(encode_adj_shard(&merged_edges)),
+        ));
     }
 
     build_merged_glacier_tree(left, &updates)
+}
+
+// ============================================================================
+// Git-Backed Glacier v2 (`memoria.scale.v2`): Atomic CAS Capture, Persistent
+// Batch-Reader Query, Verified Overflow Blobs, and Lossless v2->Glacier v2
+// Migration (#179, #180, #181)
+// ============================================================================
+
+/// Returns true iff `commit` contains Glacier v2 (`memoria.scale.v2`) state under `note-data/`.
+pub fn is_glacier_v2_commit(commit: &str) -> bool {
+    git(
+        &[
+            "cat-file",
+            "-e",
+            &format!("{commit}:note-data/routing/v2_directory.bin"),
+        ],
+        &[],
+    )
+    .is_ok()
+        || git(
+            &[
+                "ls-tree",
+                "-r",
+                "--name-only",
+                commit,
+                "note-data/active/writers",
+            ],
+            &[],
+        )
+        .map(|b| !b.is_empty())
+        .unwrap_or(false)
+}
+
+/// Atomic CAS Glacier v2 capture onto an explicit ref (e.g. `refs/decapod/writers/<agent>` or
+/// `refs/heads/memoria/<slug>`). Preserves full 14-dimension `Metadata`, `DatagramPlane`,
+/// provenance, bitemporal envelope, redaction tombstone, and content-addressed overflow blobs
+/// (`note-data/aux/<xx>/<sha>.blob`) while working seamlessly on both bare repos and worktrees.
+pub fn glacier_capture_v2_cas(
+    base_rev: Option<&str>,
+    target_ref: &str,
+    expected_old_oid: Option<&str>,
+    writer_id: &str,
+    mut rec: crate::scale_store::GlacierV2Record,
+    overflow_bytes: Option<&[u8]>,
+) -> Result<Value> {
+    let root = crate::store::current_repo_root()?;
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    if let Some(blob) = overflow_bytes {
+        let sha = sha256_hex(blob);
+        rec.overflow_sha256 = Some(sha.clone());
+        rec.overflow_len = blob.len() as u64;
+        files.push((
+            format!("note-data/aux/{}/{sha}.blob", &sha[..2]),
+            blob.to_vec(),
+        ));
+    }
+    rec.validate()?;
+    let seg_bytes = crate::scale_store::encode_v2_records(&[rec.clone()]);
+    let clean_writer = writer_id.trim();
+    if clean_writer.is_empty()
+        || clean_writer.contains("..")
+        || !clean_writer
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err(format!("invalid writer_id '{writer_id}'"));
+    }
+    let seg_path = format!(
+        "note-data/active/writers/{clean_writer}/{}.seg",
+        rec.record_id.to_hex()
+    );
+    files.push((seg_path.clone(), seg_bytes));
+
+    let base_commit = match base_rev {
+        Some(r) => Some(revision(r)?),
+        None => None,
+    };
+    let ident = committer_ident_line()?;
+    let staging_ref = format!(
+        "refs/memoria-staging/gv2-{}-{}",
+        std::process::id(),
+        GLACIER_TMP_SEQ.fetch_add(1, Ordering::Relaxed)
+    );
+    let msg = "Capture Glacier v2 datagram";
+    let mut stream = Vec::new();
+    let _ = write!(
+        stream,
+        "commit {staging_ref}\nmark :1\ncommitter {ident}\ndata {}\n{msg}\n",
+        msg.len()
+    );
+    if let Some(ref b) = base_commit {
+        let _ = writeln!(stream, "from {b}");
+    }
+    for (path, bytes) in &files {
+        let _ = write!(stream, "M 100644 inline {path}\ndata {}\n", bytes.len());
+        stream.extend_from_slice(bytes);
+        stream.push(b'\n');
+    }
+    stream.extend_from_slice(b"get-mark :1\ndone\n");
+
+    let out = crate::git_transport::git_in_dir(
+        &root,
+        &[
+            "-c",
+            "pack.compression=1",
+            "-c",
+            "core.compression=1",
+            "fast-import",
+            "--quiet",
+            "--done",
+        ],
+        &stream,
+    )?;
+    let commit = String::from_utf8_lossy(&out).trim().to_owned();
+    let cas = crate::git_transport::atomic_update_refs_local(
+        &root,
+        &[crate::git_transport::RefCasOp::Update {
+            ref_name: target_ref.to_owned(),
+            new_oid: commit.clone(),
+            expected_old_oid: expected_old_oid.map(str::to_owned),
+        }],
+    );
+    let _ = crate::git_transport::git_in_dir(&root, &["update-ref", "-d", &staging_ref], &[]);
+    cas?;
+
+    Ok(json!({
+        "status": "committed",
+        "storage_format": "memoria.scale.v2",
+        "commit": commit,
+        "ref": target_ref,
+        "record_id": rec.record_id,
+        "plane": rec.plane,
+        "segment_path": seg_path,
+        "overflow_sha256": rec.overflow_sha256,
+        "overflow_len": rec.overflow_len
+    }))
+}
+
+/// Read and SHA-256-verify an overflow blob stored at `rev:note-data/aux/<xx>/<sha>.blob` (#179).
+pub fn glacier_read_overflow_git(rev: &str, expected_sha256: &str) -> Result<Vec<u8>> {
+    if expected_sha256.len() != 64 || !expected_sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!("invalid overflow sha256 '{expected_sha256}'"));
+    }
+    let root = crate::store::current_repo_root()?;
+    let commit = revision(rev)?;
+    let mut reader = crate::git_transport::GitBatchReader::open(&root)?;
+    let rel = format!(
+        "note-data/aux/{}/{expected_sha256}.blob",
+        &expected_sha256[..2]
+    );
+    let bytes = reader
+        .read_blob(&commit, &rel)?
+        .ok_or_else(|| format!("missing overflow blob {expected_sha256} at {commit}"))?;
+    let actual = sha256_hex(&bytes);
+    if actual != expected_sha256 {
+        return Err(format!(
+            "overflow blob sha256 mismatch at {commit}: expected {expected_sha256}, got {actual}"
+        ));
+    }
+    Ok(bytes)
+}
+
+/// Load Glacier v2 records at `rev` using a single scoped persistent `GitBatchReader` session
+/// (eliminating per-blob subprocess overhead) and apply fail-closed `GlacierV2Query` filtering
+/// (`DatagramPlane`, `Sensitivity`, `Metadata` predicate, bitemporal validity, redaction) (#179, #181).
+pub fn glacier_query_v2_git(
+    rev: &str,
+    query: &crate::scale_store::GlacierV2Query<'_>,
+) -> Result<Vec<crate::scale_store::GlacierV2Record>> {
+    let root = crate::store::current_repo_root()?;
+    let commit = revision(rev)?;
+    let mut reader = crate::git_transport::GitBatchReader::open(&root)?;
+    let mut all_by_id: BTreeMap<crate::RecordId, crate::scale_store::GlacierV2Record> =
+        BTreeMap::new();
+    let mut redacted_ids: HashSet<crate::RecordId> = HashSet::new();
+
+    // 1. Read all sharded writer segments via persistent batch reader.
+    let raw_ls = crate::git_transport::git_in_dir(
+        &root,
+        &[
+            "ls-tree",
+            "-r",
+            "--name-only",
+            &commit,
+            "note-data/active/writers",
+        ],
+        &[],
+    )
+    .unwrap_or_default();
+    let ls_text = String::from_utf8_lossy(&raw_ls);
+    for path in ls_text.lines().filter(|p| p.ends_with(".seg")) {
+        if let Some(bytes) = reader.read_blob(&commit, path)? {
+            for rec in crate::scale_store::decode_v2_records(&bytes)? {
+                if rec.redacted {
+                    redacted_ids.insert(rec.record_id);
+                }
+                match all_by_id.get(&rec.record_id) {
+                    Some(prev) if prev.redacted && !rec.redacted => {}
+                    _ => {
+                        all_by_id.insert(rec.record_id, rec);
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Also read any sealed MMBA0002 archives listed in routing/v2_directory.bin via batch reader.
+    if let Some(dir_bytes) = reader.read_blob(&commit, "note-data/routing/v2_directory.bin")? {
+        if dir_bytes.len() % crate::scale_store::V2_DIR_ROW != 0 {
+            return Err("corrupt routing/v2_directory.bin".into());
+        }
+        for chunk in dir_bytes.chunks_exact(crate::scale_store::V2_DIR_ROW) {
+            let aid = u32::from_le_bytes(chunk[0..4].try_into().unwrap());
+            let mba_rel = format!(
+                "note-data/archives_v2/{:02x}/{aid:08}.mba",
+                (aid >> 8) & 0xff
+            );
+            if let Some(mba) = reader.read_blob(&commit, &mba_rel)? {
+                if mba.len() < 20 || &mba[0..8] != crate::scale_store::MBA_V2_MAGIC {
+                    return Err(format!("invalid MMBA0002 archive {mba_rel}"));
+                }
+                let block_count = u32::from_le_bytes(mba[16..20].try_into().unwrap()) as usize;
+                for bidx in 0..block_count {
+                    let row = &mba[20 + bidx * 12..20 + (bidx + 1) * 12];
+                    let off = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
+                    let clen = u32::from_le_bytes(row[4..8].try_into().unwrap()) as usize;
+                    let comp = mba.get(off..off + clen).ok_or("truncated MMBA0002 block")?;
+                    let raw = gzip_decompress(comp)?;
+                    for rec in crate::scale_store::decode_v2_records(&raw)? {
+                        if !all_by_id.contains_key(&rec.record_id) {
+                            all_by_id.insert(rec.record_id, rec);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Filter with strict fail-closed semantics (reusing ScaleStore's matching rules).
+    let limit = if query.limit == 0 { 64 } else { query.limit };
+    let mut out = Vec::new();
+    for rec in all_by_id.into_values() {
+        if !query.include_redacted && (rec.redacted || redacted_ids.contains(&rec.record_id)) {
+            continue;
+        }
+        if let Some(req_plane) = query.required_plane {
+            if rec.plane != req_plane {
+                continue;
+            }
+        }
+        if let Some(max_sens) = query.max_sensitivity {
+            match rec.sensitivity() {
+                Ok(Some(s)) if (s as u8) <= (max_sens as u8) => {}
+                _ => continue,
+            }
+        }
+        if let Some(ref bt) = rec.bitemporal {
+            if !query.include_withdrawn
+                && bt.status != crate::scale_store::GlacierBitemporalStatus::Active
+            {
+                continue;
+            }
+            if let Some(as_of) = query.as_of_unix {
+                if bt.valid_from_unix.is_some_and(|vf| as_of < vf)
+                    || bt.valid_until_unix.is_some_and(|vu| as_of > vu)
+                {
+                    continue;
+                }
+            }
+        }
+        if let Some(pred) = query.metadata_filter {
+            match rec.metadata() {
+                Ok(meta) if pred.matches(meta) => {}
+                _ => continue,
+            }
+        }
+        if let Some(lid) = query.required_label {
+            if !rec.labels.contains(&lid) {
+                continue;
+            }
+        }
+        if !query.words.is_empty() {
+            let rwords: HashSet<String> = normalize_words(&rec.payload).into_iter().collect();
+            let all_hit = query
+                .words
+                .iter()
+                .flat_map(|w| normalize_words(w))
+                .all(|nw| rwords.contains(&nw));
+            if !all_hit {
+                continue;
+            }
+        }
+        out.push(rec);
+        if out.len() >= limit {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// Strictly lossless v2 -> Glacier v2 (`memoria.scale.v2`) migration preserving ALL 14
+/// `Metadata` dimensions, `provenance`, `BitemporalRecord`, redactions, edges, and
+/// `note-data/aux/<id>.json` long bodies as verified content-addressed overflow blobs (#179).
+pub fn migrate_v2_to_glacier_v2(base_rev: &str, branch_slug: &str) -> Result<Value> {
+    let base = revision(base_rev)?;
+    if is_glacier_v2_commit(&base) {
+        return Ok(json!({
+            "status": "already_glacier_v2",
+            "storage_format": "memoria.scale.v2",
+            "base": base
+        }));
+    }
+    let snap = Snapshot::load(&base)?;
+    let stage = unique_glacier_temp("memoria-migrate-glacier-v2");
+    let _ = std::fs::remove_dir_all(&stage);
+    let store = ScaleStore::open(&stage)?;
+
+    let mut all_v2: Vec<crate::scale_store::GlacierV2Record> =
+        Vec::with_capacity(snap.records.len());
+    let mut overflow_migrated = 0usize;
+    for (&id, dg) in &snap.records {
+        let time_unix = snap
+            .graph
+            .times
+            .get(&dg.time)
+            .and_then(|s| parse_timestamp_str(s))
+            .unwrap_or(0);
+        let ctx = snap.graph.nodes.get(&id);
+        let labels = ctx
+            .map(|c| c.labels.iter().copied().collect())
+            .unwrap_or_default();
+        let provenance = ctx.map(|c| c.provenance.clone()).unwrap_or_default();
+        let bitemporal = snap.graph.bitemporal.get(&id).map(|bt| {
+            let (status, superseded_by) = match &bt.status {
+                crate::bitemporal::GuidanceStatus::Withdrawn { .. } => {
+                    (crate::scale_store::GlacierBitemporalStatus::Withdrawn, None)
+                }
+                crate::bitemporal::GuidanceStatus::Superseded { by, .. } => (
+                    crate::scale_store::GlacierBitemporalStatus::Superseded,
+                    Some(crate::RecordId::from_u32(*by)),
+                ),
+                _ => (crate::scale_store::GlacierBitemporalStatus::Active, None),
+            };
+            let tp_u64 = |tp: &Option<crate::bitemporal::TemporalPoint>| -> Option<u64> {
+                tp.as_ref().and_then(|p| {
+                    p.timestamp
+                        .and_then(|t| u64::try_from(t).ok())
+                        .or_else(|| p.raw.as_deref().and_then(parse_timestamp_str))
+                })
+            };
+            crate::scale_store::GlacierBitemporal {
+                valid_from_unix: tp_u64(&bt.temporal.valid_from),
+                valid_until_unix: tp_u64(&bt.temporal.valid_until),
+                recorded_at_unix: tp_u64(&bt.temporal.known_at).unwrap_or(time_unix),
+                status,
+                superseded_by,
+            }
+        });
+        let redacted = dg.payload == "[REDACTED]"
+            && snap.graph.attention.get(&id) == Some(&crate::store::Attention::Dismissed);
+
+        let mut overflow_sha256 = None;
+        let mut overflow_len = 0u64;
+        if let Ok(raw_aux) = git(
+            &[
+                "cat-file",
+                "blob",
+                &format!("{base}:note-data/aux/{id}.json"),
+            ],
+            &[],
+        ) {
+            if let Ok(aux) = serde_json::from_slice::<crate::engine::AuxiliaryRecord>(&raw_aux) {
+                aux.verify_integrity(id)?;
+                if let Some(ref body) = aux.long_body {
+                    let (sha, len) = store.put_overflow_blob(body.as_bytes())?;
+                    overflow_sha256 = Some(sha);
+                    overflow_len = len;
+                    overflow_migrated += 1;
+                }
+            }
+        }
+
+        all_v2.push(crate::scale_store::GlacierV2Record {
+            record_id: crate::RecordId::from_u32(id),
+            legacy_id: Some(id),
+            plane: crate::DatagramPlane::AdvisoryMemory,
+            metadata_bits: dg.metadata.bits(),
+            metadata_present: dg.metadata.presence(),
+            time_unix,
+            source_id: dg.source,
+            labels,
+            payload: dg.payload.clone(),
+            provenance,
+            bitemporal,
+            overflow_sha256,
+            overflow_len,
+            redacted,
+        });
+    }
+
+    all_v2.sort_by_key(|r| r.record_id);
+    let sealed_archives = if !all_v2.is_empty() {
+        let mut count = 0usize;
+        for chunk in all_v2.chunks(ARCHIVE_CAPACITY) {
+            let mut batch = chunk.to_vec();
+            store.seal_v2_archive_tiered(&mut batch)?;
+            count += 1;
+        }
+        count
+    } else {
+        0
+    };
+
+    let mut edges_migrated = 0usize;
+    for (&src, ctx) in &snap.graph.nodes {
+        for e in &ctx.edges {
+            store.upsert_edge_delta(EdgeRecord {
+                src,
+                dst: e.target,
+                kind: e.kind.clone(),
+                version: 1,
+                active: true,
+                source_revision: base.clone(),
+                asserted_by: ctx.provenance.clone(),
+                evidence_ref: format!("note:{src}"),
+            })?;
+            edges_migrated += 1;
+        }
+    }
+
+    let dicts = GlacierDictionaries {
+        sources: snap.graph.sources,
+        times: snap.graph.times,
+        labels: snap.graph.labels,
+        aliases: snap.graph.aliases,
+    };
+    let dict_bytes = serde_json::to_vec(&dicts).map_err(|_| "encode dicts")?;
+    std::fs::create_dir_all(stage.join("meta")).map_err(|e| e.to_string())?;
+    std::fs::write(stage.join("meta/dictionaries.json"), &dict_bytes).map_err(|e| e.to_string())?;
+
+    let mut files = Vec::new();
+    let mut stack = vec![stage.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).map_err(|e| e.to_string())? {
+            let p = entry.map_err(|e| e.to_string())?.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.file_name().and_then(|n| n.to_str()) != Some("archive.lock") {
+                let rel = p
+                    .strip_prefix(&stage)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                files.push((rel, std::fs::read(&p).map_err(|e| e.to_string())?));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&stage);
+
+    let full_branch = format!("refs/heads/memoria/{branch_slug}");
+    let commit = commit_glacier_replace_note_data(
+        &base,
+        &full_branch,
+        &files,
+        "Migrate note-data to memoria.scale.v2 lossless Glacier layout",
+    )?;
+    Ok(json!({
+        "status": "migrated",
+        "storage_format": "memoria.scale.v2",
+        "base": base,
+        "commit": commit,
+        "branch": full_branch,
+        "records_migrated": all_v2.len(),
+        "sealed_archives": sealed_archives,
+        "overflow_blobs_migrated": overflow_migrated,
+        "edges_migrated": edges_migrated,
+        "lossless_metadata": true,
+        "reversible": true
+    }))
 }

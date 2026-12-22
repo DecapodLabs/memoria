@@ -120,6 +120,11 @@
       "id": "ckpt-phase0-store-bare-clean",
       "summary": "Support bare repos in store::capture_local_conditional and remove stray Decapod kernel_contract string from store::discover (#181)",
       "input_digest": "sha256:84345ead4ab98625464c16c3747c3de969c6d4e5728a426703e2ba7e6bf820e1"
+    },
+    {
+      "id": "ckpt-phase0-glacier-cli-v2",
+      "summary": "Fix git_with_index isolation and thread-safe staging dirs; add Glacier v2 atomic CAS capture, persistent batch-reader query, overflow read, and lossless v2->Glacier v2 migration in glacier_cli.rs (#179, #180, #181)",
+      "input_digest": "sha256:cedfc8070822e66f3878b1e050b45f0bf99fe1c80af71d22b0da906508639e81"
     }
   ],
   "intents": {
