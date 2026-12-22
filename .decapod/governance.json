@@ -205,6 +205,11 @@
       "id": "ckpt-phase0-core-manifest-url",
       "summary": "Use .git repository URL in crates/memoria-core/Cargo.toml preserving core_engine zero-decapod manifest checks (#181)",
       "input_digest": "sha256:b39be56cd2e33ebc168311bff28ade43cc28e7a5b08df5857ad3e159473e6f9d"
+    },
+    {
+      "id": "ckpt-phase0-final-reviews",
+      "summary": "Re-bind canonical spec reviews after crates/memoria-core/Cargo.toml manifest URL fix",
+      "input_digest": "sha256:74053625aa654d7a9f6b052a6b5b2ec16d36b2a583987216c21b0d0be95cb9a1"
     }
   ],
   "intents": {
@@ -251,7 +256,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented #179 Glacier v2 schema parity, #180 128-bit IDs & tiered LSM routing/adjacency/durability, and #181 embeddable pure-Git transport and v0.2.0 packaging.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
+          "reviewed_diff_fingerprint": "de579d0fc547b2a7d92b6588349aaed514a4e6184e4dc22887fe90c8f71ccbd7",
           "spec_material_hash": "dca8d925e4322ec0ba8de12d7489d659a7ad37a92fb012f1f61f71833c5bf37e"
         },
         {
@@ -259,7 +264,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented all new memoria-core v0.2.0 public types, Glacier v2 storage/query APIs, pure-Git transport/CAS primitives, and crates.io metadata.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
+          "reviewed_diff_fingerprint": "de579d0fc547b2a7d92b6588349aaed514a4e6184e4dc22887fe90c8f71ccbd7",
           "spec_material_hash": "84322b81bce2e15e76e7101337fcef9e94a46c424fd36f6af0fa5db96b913a3f"
         },
         {
@@ -267,7 +272,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "All changes are daemonless library/storage primitives preserving existing CLI operational workflows and zero-background-process guarantees.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
+          "reviewed_diff_fingerprint": "de579d0fc547b2a7d92b6588349aaed514a4e6184e4dc22887fe90c8f71ccbd7",
           "spec_material_hash": "19c2110d68147a952aa180c4f2e0846bbdc8433fd7c503222e1b6deb856046a2"
         },
         {
@@ -275,7 +280,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Strengthened fail-closed DatagramPlane authority isolation, sensitivity checks, SHA-256 overflow verification, and zero-Decapod boundaries without relaxing any security invariant.",
           "reviewed_code_fingerprint": "4089dc2d6c4da83074bc2c48ed391e74434a7649250659afc97521205bd826c5",
-          "reviewed_diff_fingerprint": "adee9881829ad94cbc38b032fb3b5eabb502a2e95eaed1118083f6bf60cc3106",
+          "reviewed_diff_fingerprint": "de579d0fc547b2a7d92b6588349aaed514a4e6184e4dc22887fe90c8f71ccbd7",
           "spec_material_hash": "3a3af9262f5f3eb08635b1013f3a5ee4b836362fff35749be4d87734916e9561"
         }
       ],
@@ -287,7 +292,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797898741Z"
+      "updated_at": "1797899813Z"
     },
     "trajectory": {
       "active_boundaries": [
