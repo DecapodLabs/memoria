@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
+    "accepted_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -16,6 +16,11 @@
       "claim:pilot138": {
         "falsifier": "Any fabricated attribution, private text, revoked evidence, unauthorized write or failed regression rejects the pilot.",
         "statement": "Cold readers receive only authorized, current relevance reasons for the supplied history. The study preserves the ordinary retrieval baseline.",
+        "status": "open"
+      },
+      "claim:pinned-evidence": {
+        "falsifier": "A swapped graph, unsigned label or wrong repository verifies, or a pending record answers accepted recall.",
+        "statement": "Independent readers can bind a disclosed assertion to its pinned Git snapshot without promoting an asserted source to a verified writer.",
         "status": "open"
       },
       "claim:proof-repair": {
@@ -50,31 +55,29 @@
     }
   },
   "change": {
-    "id": "change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
-    "base_commit": "fb7dbb1a7ec548f7df819bfc21d2e660c5868e71",
+    "id": "change_01MAFXR5G79R3NYE83BRHZXNDE",
+    "base_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
     "target_base": "origin/main"
   },
   "claims": {
-    "pinned-evidence": {
-      "statement": "Independent readers can bind a disclosed assertion to its pinned Git snapshot without promoting an asserted source to a verified writer.",
-      "falsifier": "A swapped graph, unsigned label or wrong repository verifies, or a pending record answers accepted recall.",
-      "status": "open"
+    "distribution-175": {
+      "statement": "A tagged release requires a package change and excludes private stores. The CLI pins the core and publication requires it to be indexed first.",
+      "falsifier": "A note-only tag or an absent core allows release of the CLI.",
+      "status": "supported",
+      "proof_refs": [
+        "packaging/test_release.py"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "pinned-readback",
-      "summary": "feat(evidence): verify Git inclusion and classification on independent readers (#167)",
-      "input_digest": "sha256:e0da014f6e06096204d7115a0aaea1ddc5a8517df4bbe532cba1f0f9f2f0e8aa"
-    },
-    {
-      "id": "only-intro-oid",
-      "summary": "fix(evidence): keep introduction lookup free of patch output",
-      "input_digest": "sha256:12b73b3f0f7ec6e9c863dd7635f05b239cc82f0fef266eae51387985d26f8c07"
+      "id": "integrated-distribution",
+      "summary": "Check the #192 release against #193 with the standard ARM Mac runner and accepted Linux container proof",
+      "input_digest": "sha256:f61374632b2b3400d77724ac930edfec056585566f85c605bfa4c45aa852760d"
     }
   ],
   "intents": {
-    "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q": {
+    "intent:change_01MAFXR5G79R3NYE83BRHZXNDE": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -84,14 +87,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+      "id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
-      "refined_intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
+      "raw_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "refined_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -104,7 +107,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)\n\nVerify membership and schema on accepted main, separate signer trust and writer claims, test offline and pending isolation from fresh clients and record residual publication limitations.",
+      "intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -114,146 +117,118 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Snapshot decoding and record_digest bind the datagram, its dictionaries and graph context. Provenance supplies Git object IDs. The reader resolves a separate trusted revision, recomputes the binding and checks first-parent history for introduction.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "96eea963938c2b8c6e7e444796be8679be7008ed395e33517b6640725d00f1be"
+          "reason": "Checked the ARCHITECTURE release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "4315edd3707422e3e399e75155cae725ebc54ab48cb88472b9926ebbd2c227e0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "provenance returns an evidence object for verify-provenance. The reader may supply a trusted_revision and the original admission receipt. An offline answer reports unknown currency. An untrusted revision does not qualify as verified main.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "911a9b321d686140e73a3359fd68b99789a36c5b16e7e23ec4c0df30d455b374"
+          "reason": "Checked the INTERFACES release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "f7f1544dab510348c4c690ad890949d6f52c3e577edaa763d27a403c4507666d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Retain the receipt outside the note history if admission rechecking is required. Verify against remote main first. For disconnected replay, use the independently pinned full commit and the same store binding.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "355ca9ec51bb4d57f6bd4c49e1701f5ebbc460ec00926b25cf9595597bcb3d6e"
+          "reason": "Checked the OPERATIONS release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "f55d3eccde5ea8e2fea24fe609ff1861b24ca2d1fd5f74a88905f85e594d21e8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Use only the reader's local writerAllowedSigners file outside the tracked tree to check SSH signatures. A shared signer cannot establish an agent identity. A matching form digest cannot establish how an agent made its choices.",
-          "reviewed_code_fingerprint": "28eb30f115bdcb5068e85fab84e30c8289d8f82274e2d40f63569fca2ca75bbd",
-          "reviewed_diff_fingerprint": "090d645fbe2e85f46e373bba37f5d290be075f36a6a21fcdb4a776242b8086b9",
-          "spec_material_hash": "3c8b5d59c0115eb0088333bd40a4e4a68359aac26d21c37b273a3d5b2e1fa87c"
+          "reason": "Checked the SECURITY release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
+          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
+          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
+          "spec_material_hash": "a56d4cc658eaa4372493e1bc80506bdff77ae07ca66ede2094983a9ec22afb51"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify pinned publication evidence, provenance and independent recall (#167 #166 #127)",
+      "title": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
       "todo_ids": [
-        "code_01mafthdvnxv5zbc"
+        "secu_01mafxjntsqbe8cp"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797975901Z"
+      "updated_at": "1797978419Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Current claimed task and isolated work branch",
+        "Keep signed tag authority, required commands, data exclusions, and container custody. No publication from the verification checkout."
       ],
-      "artifact_hash": "sha256:4f4f99d77a776e113278cca9f16a90655ec53a9258c1c9800e49d2416741f384",
+      "artifact_hash": "sha256:b3f64f7830d1b4af512ffc1fd609b3fbb8b484ad333968fdd05d181f5316ea54",
       "checks": [
         {
-          "name": "patch_whitespace",
+          "name": "actionlint",
+          "status": "passed"
+        },
+        {
+          "name": "cargo-dry-run",
+          "status": "passed"
+        },
+        {
+          "name": "packaging",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
+            "detail": "trajectory:branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFTQ6HH9DJBKDS44WAEEY5T": {
+          "branch_01MAFXR5SMQ2XHWSCVK2KBP25E": {
             "evidence_only": true,
-            "id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
-            "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+            "id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
+            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
             "steps": [
               {
-                "action": "validation",
-                "command": "git diff --check",
+                "action": "trajectory.record",
+                "command": "python3.14 -B -m unittest discover -s packaging",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/upgrade.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/schema.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188."
+                  ".decapod/config.toml",
+                  ".github/workflows/release.yml",
+                  "packaging/release.py",
+                  ".github/workflows/release.yml",
+                  "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
                 ],
                 "proof_refs": [
-                  "patch_whitespace"
+                  "packaging",
+                  "actionlint",
+                  "cargo-dry-run"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/upgrade.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/schema.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -261,27 +236,21 @@
         }
       },
       "declared_commands": [
-        "git diff --check"
+        "actionlint .github/workflows/release.yml",
+        "python3.14 -B -m unittest discover -s packaging"
       ],
       "destination": "pull request",
       "evidence": [
-        "Compare trusted main membership separately from signing principal and claimed author. Derive the form digest from all fourteen decoded decisions to reject substituted receipt hashes. Exercise signed squash and offline replay after checking the implementation merged in #188.",
-        "The first container proof found Git patch output appended to the introduction hash. Suppress patches and require a single exact object ID before returning it or passing it to Git."
+        "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/admission.rs",
-        "src/sync.rs"
+        ".decapod/config.toml",
+        ".github/workflows/release.yml",
+        "packaging/release.py"
       ],
-      "intent_id": "intent:change_01MAFTQ6DW6R2CWPXE1HJGT93Q",
+      "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
       "modified_files": [
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/schema.rs",
-        "crates/memoria-core/src/store.rs",
-        "docs/cli-reference.md",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/upgrade.rs",
-        "tests/sync.rs"
+        ".github/workflows/release.yml"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -289,10 +258,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFTQ6HH9DJBKDS44WAEEY5T",
+      "run_id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mafthdvnxv5zbc",
+      "task_id": "secu_01mafxjntsqbe8cp",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
