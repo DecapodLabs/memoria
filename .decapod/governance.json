@@ -140,6 +140,11 @@
       "id": "ckpt-phase0-librarian-bounded-glacier",
       "summary": "Bound LibrarianQueryCache eviction (#180) and add authorized librarian_query_glacier_v2 (#179)",
       "input_digest": "sha256:48e4f882b8a0a259ab6eecc164b48840d68115c6e03106d30295dd5ca80d4beb"
+    },
+    {
+      "id": "ckpt-phase0-core-readme",
+      "summary": "Add crate-local README.md for memoria-core crates.io publication (#181)",
+      "input_digest": "sha256:2cedc9e8bb0b593b65d91f21b64d18e51fcc7bff4e9d22f7a4e5b0c535a57566"
     }
   ],
   "intents": {
