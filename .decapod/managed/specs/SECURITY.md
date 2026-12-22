@@ -7,6 +7,8 @@ Git-native, agent-curated private second brain: capture, catalogue, retrieve, co
 
 The distribution workflow accepts stable tags pointing to main history with a matching workspace version. PRs have read access only. Release archives contain the native executable, crate file lists are checked before publish, and flake.nix filters the source tree to manifests, the lockfile and Rust sources. Keep notes outside these public inputs. The Cachix and registry tokens belong only in repository secrets. The GitHub release job alone needs contents write permission.
 
+The verified-fix and share-reading integration tests generate synthetic tokens in memory. They check those same values for leaks after redaction. This keeps credential-shaped literals out of validation snapshots while preserving the test inputs and the scanner policy.
+
 ## Authoring Scope and Evidence
 Project: Memoria. This is an initial authoring scaffold, not an implementation attestation.
 
@@ -172,7 +174,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297`
+- Repository signal fingerprint: `4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (25 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (37 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

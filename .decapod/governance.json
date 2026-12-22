@@ -70,6 +70,11 @@
       "id": "controller199",
       "summary": "Align release projections with the stable controller and describe required native link helpers for #54",
       "input_digest": "sha256:37b2054670e882cbbb872023192dbad6348d300f5105f74c4713389187fc652a"
+    },
+    {
+      "id": "redaction-inputs",
+      "summary": "Generate synthetic credentials inside redaction tests to admit the release validation snapshot. Preserve assertions and proof policy.",
+      "input_digest": "sha256:9c0c856401442e187f56bb6ae400d034925b86071ab457fe4dad634ae7acb994"
     }
   ],
   "intents": {
@@ -113,34 +118,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified the split Intel Nixpkgs input, filtered source and Cargo version authority against flake.nix.",
-          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
-          "reviewed_diff_fingerprint": "a957134b4a994c7925fe25d98450fb0f0050d6098461a09e58240231451f4257",
+          "reason": "Checked the Intel Nixpkgs pin, workspace version and source filtering, including the exclusion of integration fixtures.",
+          "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
+          "reviewed_diff_fingerprint": "3764643690749cc97b971d205abe9d2afdd6989e0a65a5faed0c38d8e50b42e9",
           "spec_material_hash": "c6d822b425538139cd2ef871c34662adb87210a3a21a5ffdbe1167e2116b6656"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Compared installed memoria 0.1.0 version JSON and four native release artifact names with the tap and package scripts.",
-          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
-          "reviewed_diff_fingerprint": "a957134b4a994c7925fe25d98450fb0f0050d6098461a09e58240231451f4257",
+          "reason": "Checked release artifact names and installed executable against the verified public formulae. Test inputs retain both redaction assertions.",
+          "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
+          "reviewed_diff_fingerprint": "3764643690749cc97b971d205abe9d2afdd6989e0a65a5faed0c38d8e50b42e9",
           "spec_material_hash": "13f438caa8d290c534e3099f31137556d59435f2de72db328d2f41ca81d8269a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented the missing native linker helpers required under Decapod 0.199.0. Checked the accepted proof declaration and release retry paths.",
-          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
-          "reviewed_diff_fingerprint": "a957134b4a994c7925fe25d98450fb0f0050d6098461a09e58240231451f4257",
+          "reason": "Rechecked the recovery paths and the separate requirement to measure the native linker tools for the Cargo fixtures.",
+          "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
+          "reviewed_diff_fingerprint": "3764643690749cc97b971d205abe9d2afdd6989e0a65a5faed0c38d8e50b42e9",
           "spec_material_hash": "6086fd72423b96b82fb6c55e76c841db7d21a1c00189f1c8f015506075975fe9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rechecked release allowlists, excluded note paths, credential scopes and GitHub artifact hashes.",
-          "reviewed_code_fingerprint": "0089fbf61923ce159ab3c34559c330fa06e6a7cc60e0cf1fa32eb0b306e60297",
-          "reviewed_diff_fingerprint": "a957134b4a994c7925fe25d98450fb0f0050d6098461a09e58240231451f4257",
-          "spec_material_hash": "ea399166657cf51c6f12fe3ddbf99b1f9f400a60d18ddd5ae8a311ffc74fd877"
+          "reason": "Reviewed both generated synthetic test credentials against 42e96fd. Redaction assertions still use the generated inputs, and no credential scanner or release boundary changed.",
+          "reviewed_code_fingerprint": "4080446d96dc4452d12d9fc027ec2544bb143d122b686e5c5a34059f95e48683",
+          "reviewed_diff_fingerprint": "3764643690749cc97b971d205abe9d2afdd6989e0a65a5faed0c38d8e50b42e9",
+          "spec_material_hash": "d85289725db9e804f492444eab84b9c391146f94bbd99e5b45438584a3e821f2"
         }
       ],
       "state": "APPROVED",
@@ -151,14 +156,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797966973Z"
+      "updated_at": "1797967090Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "No version or tag creation. No document workflow changes. Preserve #54 native gates and recheck with 0.198.2."
       ],
-      "artifact_hash": "sha256:1a8e1b4a3d1da8accff17354580fcec9c7db5709cdebc741e2aec4ac5144fcc1",
+      "artifact_hash": "sha256:efba7ef0db7acbd45f20402f8a9b867d1da06ae4baa9b77dc657f22ff89a228e",
       "checks": [
         {
           "name": "actionlint",
@@ -185,6 +190,10 @@
           "status": "passed"
         },
         {
+          "name": "fixture-parity",
+          "status": "passed"
+        },
+        {
           "name": "flake-matrix",
           "status": "passed"
         },
@@ -194,6 +203,14 @@
         },
         {
           "name": "native-proof",
+          "status": "failed"
+        },
+        {
+          "name": "rustfmt",
+          "status": "failed"
+        },
+        {
+          "name": "snapshot-e6e656d",
           "status": "failed"
         },
         {
@@ -243,10 +260,17 @@
             "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
             "kind": "trajectory_step_recorded",
             "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MADQJFP97Z30NWDAKHAQABJX",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MADQJFP97Z30NWDAKHAQABJX": {
@@ -337,6 +361,28 @@
                 ],
                 "sequence": 7,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git diff --exit-code 42e96fd -- tests/p0_refresh_and_verified_fix_158_159.rs tests/share_reading_cited.rs",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "tests/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/share_reading_cited.rs",
+                  ".decapod/managed/specs/SECURITY.md",
+                  "Decapod rejected credential-shaped redaction fixtures on e6e656d. Reused only the two synthetic test changes from 42e96fd. The rustfmt diagnostics are identical to the base after normalizing file names and line numbers."
+                ],
+                "proof_refs": [
+                  "fixture-parity",
+                  "rustfmt",
+                  "snapshot-e6e656d"
+                ],
+                "scope": [
+                  "Complete distribution from bf40b02 on accepted b158213. Preserve implementation and proof history from code_01mad4exa49fychb.",
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -345,6 +391,7 @@
       "declared_commands": [
         "actionlint .github/workflows/release.yml",
         "cargo publish --workspace --dry-run --locked",
+        "git diff --exit-code 42e96fd -- tests/p0_refresh_and_verified_fix_158_159.rs tests/share_reading_cited.rs",
         "nix flake check --no-build --all-systems",
         "python3.14 -B -m unittest discover -s packaging"
       ],
@@ -352,6 +399,7 @@
       "evidence": [
         "Cargo verified both staged packages with an exact local core version and a temporary registry. No uploads. Existing tap evidence https://github.com/DecapodLabs/homebrew-tap/pull/7#issuecomment-7931874784",
         "Decapod 0.198.2 rejected clippy-driver before all three required checks at 1765407, #54. Existing cache missing all four outputs. No publication attempted.",
+        "Decapod rejected credential-shaped redaction fixtures on e6e656d. Reused only the two synthetic test changes from 42e96fd. The rustfmt diagnostics are identical to the base after normalizing file names and line numbers.",
         "Public tap 7992b79 matched both verified releases. Decapod upgraded from 0.198.2 to 0.199.0 and Memoria 0.1.0 installed in an isolated macOS ARM64 prefix. All four narinfo lookups missed. #54 still requires independent authorization.",
         "https://github.com/DecapodLabs/memoria/issues/175#issuecomment-7931133131"
       ],
@@ -362,12 +410,15 @@
       "intent_id": "intent:change_01MADQJDWQKADTV7M5WTQ2WJPP",
       "modified_files": [
         ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
         ".github/workflows/release.yml",
         "Cargo.toml",
         "flake.lock",
         "flake.nix",
         "packaging/release.py",
-        "packaging/test_release.py"
+        "packaging/test_release.py",
+        "tests/p0_refresh_and_verified_fix_158_159.rs",
+        "tests/share_reading_cited.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
