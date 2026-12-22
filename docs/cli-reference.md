@@ -213,3 +213,23 @@ tree. The result distinguishes the first-parent introduction, current
 membership and verified signing principal. A shared signer does not identify
 an agent or establish the truth of the note. Unsigned notes stay readable.
 Shallow clones may lack introduction history.
+
+### Scoped continuity
+
+Run `memoria continuity` with JSON on stdin in an authorized store.
+
+```json
+{"project":"orchard","role":"reviewer","recipient":"sam","as_of":2000000000,"alias":"lee","limit":10}
+```
+
+Use lowercase identifiers and Unix seconds. The command reads local main or cached remote main offline. Set `online:true` to use configured recall freshness. Check `snapshot` before asserting freshness. Supply an accepted full `revision` for replay and an ancestral `since` for changes. An unusable checkpoint requests a rebuild. Continue items with `after` set to `next_after` and pin the same revision and time. Auxiliary lists have their own truncation limits. Request `include_text:true` for root passages. Use cited node IDs at this revision to inspect supporting records.
+
+Use standard remember labels such as `project:orchard`, `role:reviewer`, `to:sam`, `commitment`, `owner:lee` and `due:1999999999`. Scope labels filter a view within a store. Anyone who can clone the store can read its history. Keep private content in a separate authorized store. A missing response only describes the dated visible graph. Health suggestions never schedule work.
+
+Add `links` to a subsequent remember request with the same project, role and recipient. Each entry takes a kind, target node number and source_revision containing the full Git commit at which that target was read. Link fulfills to a commitment, answers to reply-requested, or acknowledges to ack-requested. Reads never acknowledge. Use cancels, reschedules (include a new due label), withdraws, replies, contradicts, resolves and reopens for explicit events. Query a specific target with `"dispute":"dispute:1"`. Decisions, blockers, questions, session-summary, correction and preference use singular labels. Preferences remain unverified.
+
+Alias assertions use alias, entity and optional from and until labels with colon-separated values. The interval excludes until. Only explicit confirmed labels with visible supported_by evidence count as confirmed assertions. They do not authenticate anyone. Multiple confirmed entities require disambiguation.
+
+For a checked revision pass `expected` to revise with store and revision from the view plus node_id and record_sha256 from the selected row. Preserve scope. On conflict reread and compare the newer evidence. Legacy unguarded callers lack this check.
+
+For an outgoing preview include only the intended text, source and metadata, an explicit time, one project, one recipient and the complete classification form in remember. Set `preview:true`. Inspect projection locally. Submit the same request with preview false and the returned approval digest. Changed content, base or store requires a fresh preview. A digest checks consistency only. Obtain permission independently and review for sensitive context even when automated checks pass. Local stores without a remote need a locally configured memoria.storeId.
