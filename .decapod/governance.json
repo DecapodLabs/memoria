@@ -179,6 +179,11 @@
       "id": "cp-mem-199-200-refresh-9",
       "summary": "Refresh generated projection .decapod/managed/specs/VALIDATION.md",
       "input_digest": "sha256:6a5708b5aa2cffc6af6a4b5b1840fed83774831146bf8a8d34ef4a66e0b88b26"
+    },
+    {
+      "id": "cp-mem-199-200-bind-reviews",
+      "summary": "Bind living-spec reviews for #199/#200",
+      "input_digest": "sha256:b1760b76ddf5842206fe277423df2a2083c026a08015253b85468c5f5268ce3c"
     }
   ],
   "intents": {
@@ -216,6 +221,40 @@
       "phases": [],
       "proof_hooks": [],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented #199/#200 monotonic ScopeConstraint algebra and host-mediated recall.",
+          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
+          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
+          "spec_material_hash": "0ce5ada42cad345ccadb824a320f1d0c7dffd4f790fb03ca62fe802e697e1f07"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Additive CLI subcommand memoria librarian-mediated preserves existing CLI/library interfaces.",
+          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
+          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
+          "spec_material_hash": "f7f1544dab510348c4c690ad890949d6f52c3e577edaa763d27a403c4507666d"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Preserves daemonless local-first operational model.",
+          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
+          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
+          "spec_material_hash": "f55d3eccde5ea8e2fea24fe609ff1861b24ca2d1fd5f74a88905f85e594d21e8"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented #199/#200 fail-closed scope composition, mixed-dependency withholding, and host-mediated authority.",
+          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
+          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
+          "spec_material_hash": "fe8f5e1cc4cbff35a54100b6130549411143190e26a5ff2763d9abe2939c2cf9"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Fail-closed monotonic scope composition (#199) and independent host-mediated authority (#200)",
@@ -224,7 +263,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797983250Z"
+      "updated_at": "1797983322Z"
     },
     "trajectory": {
       "active_boundaries": [
