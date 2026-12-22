@@ -4,38 +4,74 @@ Memoria compiles to a single standalone Rust binary with zero external database 
 
 ---
 
-## Verified Availability Matrix
+## Upgrading to 0.1.1
 
-| Channel | Status | Observed Details |
-|---|---|---|
-| **Crates.io (`cargo install memoria-ai --locked`)** | **Available & Verified** | Published as crate `memoria-ai` (`v0.1.0`) on [crates.io](https://crates.io/crates/memoria-ai); installs executable `memoria`. Verified on a clean host under `PATH=<root>/bin:/usr/bin:/bin` with `init`, `remember`, `sync`, and offline `recall`. |
-| **Private GitHub Template** | **Available & Verified** | One-click [private template](https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me) or `memoria setup --provision-private --name memoria` (verified live end-to-end with independent fresh-clone offline recall). |
-| **Local-Only Store (`memoria init`)** | **Available & Verified** | `memoria init <path>` initializes or validates a local Git store without clobbering existing files. Zero GitHub account required. |
-| **Standalone binary (build from source)** | **Available & Verified** | `cargo build --release --locked` produces `target/release/memoria` with zero runtime dependency on Cargo or Decapod. |
-| **Prebuilt GitHub Release Tarballs** | **Available & Verified** | Published at [GitHub Releases `v0.1.0`](https://github.com/DecapodLabs/memoria/releases/tag/v0.1.0) for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknown-linux-gnu`, and `x86_64-unknown-linux-gnu` with per-archive `.sha256` and `SHA256SUMS.txt`. Verified `shasum -a 256 -c` + clean-host execution. |
-| **Homebrew (`brew install decapodlabs/tap/memoria`)** | **Available & Verified** | Published to [`DecapodLabs/homebrew-tap`](https://github.com/DecapodLabs/homebrew-tap) (`v0.1.0`); verified via `brew install decapodlabs/tap/memoria` and `brew test decapodlabs/tap/memoria`. |
-| **Nix Flake (`flake.nix`)** | **In-Repo (Ready for Nix hosts)** | Reproducible `flake.nix` (`pname = "memoria-ai"`) included at repository root (`nix build` / `nix run`). |
-| **Native Windows MSI / Linux `.deb` & `.rpm`** | **Planned** | Not yet packaged; use Cargo (`cargo install memoria-ai --locked`) or Linux/macOS release archives today. |
+**Breaking write change.** Update clients before writing. Supply a complete `classification` object on each `memoria remember` request and each entry in `nodes` for `memoria capture`. All 14 fields are required. Replace legacy partial metadata and use `"unknown"` for unknown values. Run `memoria schema` for a complete example or read `classification_schema` in `memoria discover`.
 
----
+`memoria rank` remains the default ranking method. To opt in to `memoria prism-relevance`, supply your own history with the request on standard input.
 
-## Install From Homebrew or Crates.io (Recommended)
+## Available installation methods
 
-**Homebrew (macOS / Linux):**
+Homebrew, release archives and Cargo are available today. Nix can build a checkout with the flake. **Planned** formats include Windows MSI and native Linux DEB and RPM packages.
 
-```bash
-brew install decapodlabs/tap/memoria
+### Install with Homebrew
+
+Homebrew and [GitHub Releases](https://github.com/DecapodLabs/memoria/releases/latest) provide native binaries for Apple Silicon and Intel macOS, and ARM64 and x86-64 Linux with glibc. Git manages the store. No Rust toolchain is needed for these binaries.
+
+```sh
+brew install DecapodLabs/tap/memoria
 memoria --version
 ```
 
-**Crates.io (any platform with Cargo):**
+Run `brew update` followed by `brew upgrade memoria` to upgrade and `brew test DecapodLabs/tap/memoria` to check the installed version. Agents can parse the JSON from `memoria --version` and check `name`, `crate_name` and `version` before writing data.
 
-```bash
+### Nix with optional Cachix substitution
+
+```sh
+nix run --accept-flake-config github:DecapodLabs/memoria -- --version
+nix profile install --accept-flake-config github:DecapodLabs/memoria
+```
+
+The default reference follows main. Append `/vX.Y.Z` to pin a release with flake support. Only accept configuration from a trusted revision. The flake requests read access to `https://memoria.cachix.org` with public key `memoria.cachix.org-1:lLNMjIbmkPi6neaLUIXz9fIWNj5aOhbtgiNtbRqku20=`. Multi-user Nix may require the administrator to trust that substituter and key. No token is needed. Cache misses build from pinned sources. In a checkout use `nix build --accept-flake-config` and run `./result/bin/memoria --version`.
+
+### Verify a GitHub Release
+
+Run with GitHub CLI and `shasum` installed. All four hashes are also in the release's `SHA256SUMS.txt`.
+
+```sh
+set -eu
+repo=DecapodLabs/memoria
+tag=$(gh release view -R "$repo" --json tagName -q .tagName)
+case "$(uname -s)" in
+  Darwin) os=apple-darwin ;;
+  Linux) os=unknown-linux-gnu ;;
+  *) exit 1 ;;
+esac
+case "$(uname -m)" in
+  arm64|aarch64) arch=aarch64 ;;
+  x86_64) arch=x86_64 ;;
+  *) exit 1 ;;
+esac
+archive="memoria-$tag-$arch-$os.tar.gz"
+cd "$(mktemp -d)"
+gh release download "$tag" -R "$repo" -p "$archive" -p "$archive.sha256"
+shasum -a 256 -c "$archive.sha256"
+tar -xzf "$archive" memoria
+mkdir -p "$HOME/.local/bin"
+install -m 755 memoria "$HOME/.local/bin/memoria"
+"$HOME/.local/bin/memoria" --version
+```
+
+Keep `~/.local/bin` on your PATH.
+
+### Build from source
+
+```sh
 cargo install memoria-ai --locked
 memoria --version
 ```
 
-The crate name on crates.io is `memoria-ai`, and the installed command is `memoria`.
+The published package is `memoria-ai` and the command is `memoria`. To install a checkout instead, run `cargo install --path . --locked` at its root.
 
 ---
 
