@@ -2,9 +2,12 @@
 members = [".", "crates/memoria-core"]
 resolver = "2"
 
+[workspace.package]
+version = "0.1.1"
+
 [package]
 name = "memoria-ai"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 license = "MIT"
 description = "Git-native, agent-operated personal knowledge graph"
@@ -14,7 +17,7 @@ readme = "README.md"
 keywords = ["knowledge-graph", "git", "ai-agents", "memory", "cli"]
 categories = ["command-line-utilities", "database"]
 include = [
-    "/src/**",
+    "/src/**/*.rs",
     "/Cargo.toml",
     "/Cargo.lock",
     "/README.md",
@@ -29,6 +32,6 @@ name = "memoria"
 path = "src/main.rs"
 
 [dependencies]
-memoria-core = { path = "crates/memoria-core" }
+memoria-core = { path = "crates/memoria-core", version = "=0.1.1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

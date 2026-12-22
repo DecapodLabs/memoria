@@ -1,5 +1,9 @@
 # Validation
 
+## Release delivery (#175, #185)
+
+Before release, run the packaging unit tests with Python 3.11 or later, lint the workflow and dry-run a locked Cargo workspace publication. Verify the prepared CLI version and inspect package contents. Keep these checks separate from the required Linux Decapod proof. After publication verify all four archives, both indexed packages, a fresh CLI installation, the Homebrew upgrade and trusted cache substitution.
+
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
 
@@ -157,7 +161,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `72c0a845aa2d1c3e2bde8a7bd4d903563ca8a4a18cf865901d23298023f5a9f4`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (1 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
+- Repository signal fingerprint: `c30fc194bedd29dc6106ebf34b09c081df5f37c1e17c5b365234aae980aec38a`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (39 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
