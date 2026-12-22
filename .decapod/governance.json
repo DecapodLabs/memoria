@@ -129,6 +129,11 @@
       "id": "cp-mem-199-200-authored-12",
       "summary": "docs(specs): document #199/#200 scope composition and host-mediated authority in SECURITY.md",
       "input_digest": "sha256:d0364dd256c5fe026d6a6d1c80a9e4b148e1a61486515e5eee62cbdd2c30f4fd"
+    },
+    {
+      "id": "cp-mem-199-200-authored-13",
+      "summary": "docs(specs): document #199/#200 scope algebra and mediated recall in ARCHITECTURE.md",
+      "input_digest": "sha256:e0b2a502704d1bae878d2d89ae154c5957eb0f1c8dcfb9edb9f987907595bde3"
     }
   ],
   "intents": {

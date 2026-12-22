@@ -1,3 +1,7 @@
+## Monotonic Scope Algebra & Host-Mediated Recall (`#199`, `#200`)
+
+`crates/memoria-core/src/librarian.rs` models explicit `ScopeConstraint` (`Any | Set | None`) intersections, conjunctive order-invariant `SourceAccessBoundary.constituent_boundaries`, and `HostAuthorityProvider` (`FileBackedHostAuthority`) for `librarian_query_mediated` (exposed in `src/main.rs` as `memoria librarian-mediated` bound via `MEMORIA_HOST_AUTHORITY_FILE`). `crates/memoria-core/src/derived_views.rs` gates derived claims on complete evidence closure and fail-closed `index_dir` loading.
+
 ## Independent publication evidence (#167)
 
 Snapshot decoding and record_digest bind the datagram, its dictionaries and graph context. Provenance supplies Git object IDs. The reader resolves a separate trusted revision, recomputes the binding and checks first-parent history for introduction.
