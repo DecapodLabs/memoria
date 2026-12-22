@@ -180,6 +180,11 @@
       "id": "ckpt-phase0-spec-interfaces",
       "summary": "Document #179, #180, and #181 memoria-core v0.2.0 APIs and packaging in INTERFACES.md",
       "input_digest": "sha256:3d17fe21c86d6bb474d501df63a73509246fafc3ac9c06477c9acb8a7fab6e48"
+    },
+    {
+      "id": "ckpt-phase0-specs-refresh",
+      "summary": "Refresh generated spec attestations and manifest for Phase 0 (#179, #180, #181)",
+      "input_digest": "sha256:b66592b4e342448f286ee66470e833ddf42f0735e4c3d1fb16eae4ee5735a767"
     }
   ],
   "intents": {
