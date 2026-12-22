@@ -56,7 +56,7 @@ required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:6446247ec49e6ff6fb5d14c285814a55fd4ebd6d2a860d9cfece49e0b08a7e73"
+reviewed_commands_digest = "sha256:11e94d896db0159daf1fe3f25f59cd4d1ab3e398563c393c83c4abcad13b5ff5"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
