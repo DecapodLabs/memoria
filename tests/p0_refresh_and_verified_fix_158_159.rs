@@ -109,7 +109,12 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
                 lineage_known: true,
             },
         );
-        primary_spans.push(span(&copy_id, &format!("t-copy-{i}"), 1001 + i as i64, Some("r-pub")));
+        primary_spans.push(span(
+            &copy_id,
+            &format!("t-copy-{i}"),
+            1001 + i as i64,
+            Some("r-pub"),
+        ));
     }
     // Cyclic summaries A <-> B without external root must NEVER inflate support.
     store.origin_lineage.insert(
@@ -154,7 +159,9 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
         "20 copies + cyclic summary + unknown lineage must collapse to exactly 1 independent origin"
     );
     assert!(acct.uncertain_independence_origins.contains("orig-cycle-a"));
-    assert!(acct.uncertain_independence_origins.contains("orig-unknown-src"));
+    assert!(acct
+        .uncertain_independence_origins
+        .contains("orig-unknown-src"));
 
     store.claims.insert(
         "c-initial".to_string(),
@@ -201,7 +208,14 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
     assert_eq!(pin_cur.freshness, AnswerFreshness::Fresh);
     assert_eq!(pin_asof.freshness, AnswerFreshness::Fresh);
     assert_eq!(
-        pin_cur.last_answer.as_ref().unwrap().current_decision.as_ref().unwrap().independent_support_count,
+        pin_cur
+            .last_answer
+            .as_ref()
+            .unwrap()
+            .current_decision
+            .as_ref()
+            .unwrap()
+            .independent_support_count,
         1
     );
 
@@ -214,7 +228,10 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
         false,
     );
     assert!(inv_unrelated.is_empty());
-    assert_eq!(store.pinned_questions["pin-current"].freshness, AnswerFreshness::Fresh);
+    assert_eq!(
+        store.pinned_questions["pin-current"].freshness,
+        AnswerFreshness::Fresh
+    );
 
     // 3. Uncited reversal captured outside the original citations at t=1200!
     store.claims.insert(
@@ -239,7 +256,10 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
         false,
     );
     assert_eq!(inv_rev, vec!["pin-current".to_string()]);
-    assert_eq!(store.pinned_questions["pin-current"].freshness, AnswerFreshness::Stale);
+    assert_eq!(
+        store.pinned_questions["pin-current"].freshness,
+        AnswerFreshness::Stale
+    );
     assert_eq!(
         store.pinned_questions["pin-asof-1100"].freshness,
         AnswerFreshness::Fresh,
@@ -281,7 +301,16 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
         "c-reversal"
     );
     // Clean rebuild parity at rev-3:
-    let clean_rebuild = evaluate_question(&store, &empty_w, "deploy-strategy", 1250, None, None, 1, None);
+    let clean_rebuild = evaluate_question(
+        &store,
+        &empty_w,
+        "deploy-strategy",
+        1250,
+        None,
+        None,
+        1,
+        None,
+    );
     assert_eq!(refreshed.answer, clean_rebuild);
 
     // 6. Late evidence / branch divergence / conservative invalidation (unknown impact -> None).
@@ -319,6 +348,7 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
             is_personal: true,
             sensitivity: 2,
             allowed_audiences: vec!["personal_owner".to_string()],
+            ..Default::default()
         },
     );
     let mut actions = Set::new();
@@ -337,6 +367,7 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
         max_sensitivity: 1,
         allowed_actions: actions,
         expires_at: 9_999_999,
+        ..Default::default()
     };
     let auth_ans = evaluate_question_authorized(
         &store,
@@ -350,7 +381,10 @@ fn issue_158_pinned_refresh_uncited_reversal_origin_accounting_and_cas_fencing()
         1350,
         None,
     );
-    assert_eq!(auth_ans.current_decision.as_ref().unwrap().claim_id, "c-reversal");
+    assert_eq!(
+        auth_ans.current_decision.as_ref().unwrap().claim_id,
+        "c-reversal"
+    );
     let exp = export_authorized_views(&store, &empty_w, 1350, &narrow_grant, 1350);
     let exp_str = exp.to_string();
     assert!(!exp_str.contains("Private canary secret override"));
@@ -374,7 +408,11 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
     let head_sha = init_git_checkout(&checkout_dir);
 
     // Symlink escape fixture (must be quarantined, never indexed!).
-    fs::write(outside_root.join("escaped.jsonl"), "{\"role\":\"user\",\"content\":\"SECRET_OUTSIDE_TOKEN\"}\n").unwrap();
+    fs::write(
+        outside_root.join("escaped.jsonl"),
+        "{\"role\":\"user\",\"content\":\"SECRET_OUTSIDE_TOKEN\"}\n",
+    )
+    .unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(
         outside_root.join("escaped.jsonl"),
@@ -479,7 +517,10 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
     })
     .unwrap();
     assert!(indexed.total_secrets_redacted >= 1);
-    assert!(indexed.total_quarantined >= 1, "symlink escape must be quarantined");
+    assert!(
+        indexed.total_quarantined >= 1,
+        "symlink escape must be quarantined"
+    );
 
     // Verify zero secret leakage in persisted index.json and checkpoint.json sidecars!
     let raw_idx_bytes = fs::read_to_string(index_dir.join("index.json")).unwrap();
@@ -512,6 +553,7 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
             max_sensitivity: 1,
             grant_expires_at: Some(9_999_999),
             now: Some(2200),
+            ..Default::default()
         },
     })
     .unwrap();
@@ -521,7 +563,10 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
         fix_resp.hits[0].thread_id, "th-resolved",
         "the single correlated resolving turn must be rank 1"
     );
-    assert_eq!(fix_resp.hits[0].execution_outcome, ExecutionOutcome::Success);
+    assert_eq!(
+        fix_resp.hits[0].execution_outcome,
+        ExecutionOutcome::Success
+    );
     assert_eq!(fix_resp.hits[0].checkout_comparison.status, "unchanged");
     assert!(fix_resp.hits[0].instructions_inert);
     assert!(fix_resp.hits[0].untrusted_data);
@@ -545,6 +590,7 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
             max_sensitivity: 1,
             grant_expires_at: Some(9_999_999),
             now: Some(2200),
+            ..Default::default()
         },
         ..Default::default()
     })
@@ -564,11 +610,15 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
             max_sensitivity: 1,
             grant_expires_at: Some(9_999_999),
             now: Some(2200),
+            ..Default::default()
         },
         ..Default::default()
     })
     .unwrap();
-    assert_eq!(sibling_resp.hits[0].execution_outcome, ExecutionOutcome::Unknown);
+    assert_eq!(
+        sibling_resp.hits[0].execution_outcome,
+        ExecutionOutcome::Unknown
+    );
     assert!(sibling_resp.hits[0].explicit_uncertainty.is_some());
 
     // 6. One-turn append -> measure bytes reread (must be ONLY the appended turn!) + same-size rewrite equivalence!
@@ -632,7 +682,10 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
         .filter(|t| t.lifecycle == memoria_core::local_conversations::TurnLifecycleState::Active)
         .map(|t| (t.identity.logical_turn_key(), t.text.clone()))
         .collect();
-    assert_eq!(inc_active, clean_active, "active turns must match clean rebuild identically");
+    assert_eq!(
+        inc_active, clean_active,
+        "active turns must match clean rebuild identically"
+    );
     assert!(
         inc_active.values().any(|t| t.contains("UNRELATED_XX")),
         "same-size rewrite after byte 512 MUST be detected by incremental indexing"
@@ -659,6 +712,7 @@ fn issue_159_day_zero_verified_fix_two_clients_checkout_diff_and_same_size_rewri
             max_sensitivity: 1,
             grant_expires_at: Some(9_999_999),
             now: Some(2280),
+            ..Default::default()
         },
         ..Default::default()
     })

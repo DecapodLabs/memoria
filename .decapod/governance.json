@@ -94,6 +94,11 @@
       "id": "cp-mem-199-200-authored-5",
       "summary": "docs(security): distinguish Git ACL, grant, mediated, and OS isolation boundaries (#200)",
       "input_digest": "sha256:15e216d4b53ea101aa669b7ece62d7d44dd1d7f29b4789760ad69002a9e8442f"
+    },
+    {
+      "id": "cp-mem-199-200-authored-6",
+      "summary": "test(scope): update struct literals for fail-closed scope defaults (#199)",
+      "input_digest": "sha256:73288fe2b1e2417d9f186228b5105c2a68faf4ee170740a8386964b6845a890b"
     }
   ],
   "intents": {
