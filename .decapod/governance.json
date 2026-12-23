@@ -191,6 +191,11 @@
       "id": "spec-file-5",
       "summary": "Update living spec / projection .decapod/managed/specs/INTENT.md (#138, #168)",
       "input_digest": "sha256:eb0900a989f672dfc7ca53fa1ac12f8f6b551ca128fc8d8034ed83427da7ab5e"
+    },
+    {
+      "id": "spec-file-6",
+      "summary": "Update living spec / projection .decapod/managed/specs/OPERATIONS.md (#138, #168)",
+      "input_digest": "sha256:bfc62f544a09a3baff9f8ae141269c5bcc1e08e10bd0e856c914f86670a86557"
     }
   ],
   "intents": {
