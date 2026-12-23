@@ -435,7 +435,10 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
                     continue;
                 }
                 let list = rev_deps.entry(e.target).or_default();
-                if !list.iter().any(|(s, existing)| *s == src_id && existing.kind == e.kind) {
+                if !list
+                    .iter()
+                    .any(|(s, existing)| *s == src_id && existing.kind == e.kind)
+                {
                     list.push((src_id, e.clone()));
                 }
             }
@@ -732,4 +735,437 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
             "total_candidates_after_cursor": total_candidates_after_cursor,
         }
     }))
+}
+
+/// An on-demand projection of existing datagrams. Scope is supplied by the
+/// authorized reader. No cursor, identity registry or derived index is written.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContinuityRequest {
+    #[serde(default)]
+    pub online: bool,
+    pub dispute: Option<String>,
+    pub project: String,
+    pub as_of: u64,
+    pub role: Option<String>,
+    pub recipient: Option<String>,
+    pub alias: Option<String>,
+    pub max_sensitivity: Option<u8>,
+    pub revision: Option<String>,
+    pub since: Option<String>,
+    pub limit: Option<usize>,
+    pub after: Option<u32>,
+    pub include_text: Option<bool>,
+}
+
+struct ScopedNote {
+    labels: Set<String>,
+    time: u64,
+}
+
+impl ScopedNote {
+    fn field(&self, key: &str) -> Option<&str> {
+        let mut matches = self.labels.iter().filter_map(|s| s.strip_prefix(key));
+        let first = matches.next()?;
+        (matches.next().is_none() && !first.is_empty()).then_some(first)
+    }
+
+    fn has(&self, label: &str) -> bool {
+        self.labels.contains(label)
+    }
+
+    fn number(&self, key: &str) -> Option<u64> {
+        self.field(key)?.parse().ok()
+    }
+}
+
+fn scoped_notes(snap: &Snapshot, q: &ContinuityRequest) -> Map<u32, ScopedNote> {
+    let mut notes = Map::new();
+    for (&id, d) in &snap.records {
+        if !is_permitted(d, q.max_sensitivity) || d.payload == "[REDACTED]" {
+            continue;
+        }
+        let Some(time) = snap
+            .graph
+            .times
+            .get(&d.time)
+            .and_then(|s| s.parse::<u64>().ok())
+        else {
+            continue;
+        };
+        if time > q.as_of {
+            continue;
+        }
+        let note = ScopedNote {
+            labels: snap.graph.nodes[&id]
+                .labels
+                .iter()
+                .map(|k| snap.graph.labels[k].trim().to_lowercase())
+                .collect(),
+            time,
+        };
+        if note.field("project:") != Some(q.project.as_str()) {
+            continue;
+        }
+        if note.labels.iter().any(|l| l.starts_with("role:"))
+            && (q.role.is_none() || note.field("role:") != q.role.as_deref())
+        {
+            continue;
+        }
+        if note.labels.iter().any(|l| l.starts_with("to:"))
+            && (q.recipient.is_none() || note.field("to:") != q.recipient.as_deref())
+        {
+            continue;
+        }
+        if !is_quarantined_untrusted(snap, id) {
+            notes.insert(id, note);
+        }
+    }
+    notes
+}
+
+/// The caller resolves the accepted tip once. An explicit historical revision
+/// must be an ancestor, even if another local ref has a matching payload.
+pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
+    if q.project.trim().is_empty() || q.max_sensitivity.is_some_and(|v| v > 3) {
+        return Err("invalid review scope".into());
+    }
+    let tip = revision(tip)?;
+    let commit = match &q.revision {
+        None => tip,
+        Some(pin) => {
+            if pin.len() != tip.len()
+                || !pin.bytes().all(|b| b.is_ascii_hexdigit())
+                || git(&["merge-base", "--is-ancestor", pin, &tip], &[]).is_err()
+            {
+                return Err("revision outside accepted history".into());
+            }
+            pin.clone()
+        }
+    };
+    let snap = match Snapshot::load(&commit) {
+        Ok(snap) => snap,
+        Err(problem) => {
+            let finding = match problem.as_str() {
+                "invalid edge" | "missing node" | "unknown label" => "dangling_reference",
+                "inconsistent graph" | "missing graph" => "index_or_record_mismatch",
+                _ => "snapshot_unavailable_or_invalid",
+            };
+            return Ok(
+                json!({"revision":commit,"status":"incomplete","coverage":"unknown",
+                "integrity_errors":[finding],"items":[],"external_links":"unchecked",
+                "suggested_action":"Verify the accepted tree and compare its derived index before any explicit repair."}),
+            );
+        }
+    };
+    let visible = scoped_notes(&snap, q);
+    let mut incoming: Map<u32, Vec<(u32, &Edge)>> = Map::new();
+    let mut inactive = Set::new();
+    let mut suggestions = Set::new();
+    let mut disputes: Map<u32, Set<u32>> = Map::new();
+    let mut checked = Map::new();
+    let mut incomplete = false;
+    for (&id, note) in &visible {
+        for link in &snap.graph.nodes[&id].edges {
+            let Some(target) = visible.get(&link.target) else {
+                continue;
+            };
+            if note.time < target.time {
+                continue;
+            }
+            let kind = EdgeKind::classify(&link.kind);
+            // Captures can also enter through the low-level API. Recheck response
+            // targets on the accepted lineage before allowing them to settle a request.
+            if matches!(
+                link.kind.as_str(),
+                "withdraws"
+                    | "fulfills"
+                    | "answers"
+                    | "acknowledges"
+                    | "cancels"
+                    | "reschedules"
+                    | "replies"
+                    | "resolves"
+                    | "reopens"
+                    | "supported_by"
+            ) {
+                let Some(pin) = link.source_revision.as_ref() else {
+                    incomplete = true;
+                    continue;
+                };
+                let key = (pin, link.target);
+                if checked.len() >= 128 && !checked.contains_key(&key) {
+                    incomplete = true;
+                    continue;
+                }
+                let valid = checked.entry(key).or_insert_with(|| {
+                    pin.len() == commit.len()
+                        && pin.bytes().all(|b| b.is_ascii_hexdigit())
+                        && git(&["merge-base", "--is-ancestor", pin, &commit], &[]).is_ok()
+                        && Snapshot::load(pin)
+                            .and_then(|old| crate::retrieval::record_digest(&old, link.target))
+                            .is_ok_and(|digest| {
+                                crate::retrieval::record_digest(&snap, link.target).as_ref()
+                                    == Ok(&digest)
+                            })
+                });
+                if !*valid {
+                    incomplete = true;
+                    continue;
+                }
+            }
+            if kind.is_supersession() || link.kind == "withdraws" {
+                inactive.insert(link.target);
+            }
+            if kind.is_contradiction() {
+                disputes
+                    .entry(link.target)
+                    .or_default()
+                    .extend([link.target, id]);
+            }
+            incoming.entry(link.target).or_default().push((id, link));
+        }
+    }
+    // Only a live response to a specific version is evidence of completion.
+    // Cancellations and withdrawals are themselves correctable records.
+    let mut rows = Map::new();
+    let mut confirmed = Set::new();
+    let mut candidates = Vec::new();
+    for (&id, note) in &visible {
+        if inactive.contains(&id) && !disputes.contains_key(&id) {
+            continue;
+        }
+        let mut events: Vec<_> = incoming
+            .get(&id)
+            .into_iter()
+            .flatten()
+            .filter(|(child, _)| !inactive.contains(child))
+            .copied()
+            .collect();
+        events.sort_by_key(|(child, _)| (visible[child].time, *child));
+        let edges = &snap.graph.nodes[&id].edges;
+        if edges.iter().any(|e| e.kind == "derived_from") {
+            continue;
+        }
+        let digest = crate::retrieval::record_digest(&snap, id)?;
+        let mut item = json!({"node_id":id,"record_sha256":digest,"time":note.time,
+            "source":snap.graph.sources.get(&snap.records[&id].source),"untrusted_data":true});
+        if q.include_text == Some(true) {
+            item["text"] = json!(snap.records[&id].payload);
+        }
+        let mut relevant = false;
+        let mut resolved = false;
+        if let Some(sides) = disputes.get(&id) {
+            let mut history = Vec::new();
+            for &(child, e) in &events {
+                if EdgeKind::classify(&e.kind).is_contradiction() {
+                    resolved = false;
+                }
+                if matches!(e.kind.as_str(), "resolves" | "reopens") {
+                    resolved = e.kind == "resolves";
+                    history.push(json!({"node_id":child,"event":e.kind}));
+                }
+            }
+            item["dispute"] = json!({"id":format!("dispute:{id}"),"sides":sides,"history":history,
+                "citations":sides.iter().map(|side|json!({"node_id":side,"time":visible[side].time,"inactive":inactive.contains(side),"source":snap.graph.sources.get(&snap.records[side].source)})).collect::<Vec<_>>(),
+                "state":if resolved {"resolved"} else {"open"}});
+            if !resolved {
+                suggestions.insert(id);
+            }
+            relevant = true;
+        }
+        if inactive.contains(&id) {
+            item.as_object_mut().unwrap().remove("text");
+            item["inactive"] = true.into();
+            if q.dispute
+                .as_deref()
+                .is_none_or(|key| item["dispute"]["id"].as_str() == Some(key))
+            {
+                rows.insert(id, item);
+            }
+            continue;
+        }
+        if note.has("commitment") || note.has("reply-requested") || note.has("ack-requested") {
+            let mut due = note.number("due:");
+            let mut state = "waiting";
+            let mut evidence = Vec::new();
+            let mut pending: Set<_> = ["commitment", "reply-requested", "ack-requested"]
+                .into_iter()
+                .filter(|label| note.has(label))
+                .collect();
+            for &(child, e) in &events {
+                match e.kind.as_str() {
+                    "fulfills" if pending.remove("commitment") => state = "fulfilled",
+                    "answers" if pending.remove("reply-requested") => state = "answered",
+                    "acknowledges" if pending.remove("ack-requested") => state = "acknowledged",
+                    "cancels" => {
+                        pending.clear();
+                        state = "cancelled";
+                    }
+                    "reschedules" if state == "waiting" => {
+                        if let Some(date) = visible[&child].number("due:") {
+                            due = Some(date);
+                        }
+                    }
+                    _ => continue,
+                }
+                if !pending.is_empty() {
+                    state = "waiting";
+                }
+                evidence.push(child);
+            }
+            let open = state == "waiting";
+            if open && due.is_some_and(|deadline| deadline < q.as_of) {
+                state = "overdue";
+            }
+            if disputes.contains_key(&id) && !resolved {
+                state = "disputed";
+            }
+            item["obligation"] = json!({"owner":note.field("owner:"),"due":due,"state":state,
+                "outstanding":open || state=="disputed","pending":pending,"evidence":evidence,
+                "finding":if open {Some("no completion found in this scope")} else {None}});
+            relevant = true;
+        }
+        if let Some(to) = note.field("to:") {
+            let responses: Vec<_> = events
+                .iter()
+                .filter(|(_, e)| matches!(e.kind.as_str(), "answers" | "acknowledges" | "replies"))
+                .map(|(child, e)| json!({"node_id":child,"kind":e.kind}))
+                .collect();
+            item["message"] =
+                json!({"recipient":to,"responses":responses,"grants_authority":false});
+            relevant = true;
+        }
+        if let (Some(alias), Some(entity)) = (note.field("alias:"), note.field("entity:")) {
+            let from = note.number("from:").unwrap_or(note.time);
+            let until = note.number("until:");
+            if !["from:", "until:"].iter().any(|key| {
+                note.labels.iter().any(|label| label.starts_with(key)) && note.number(key).is_none()
+            }) && q.alias.as_deref() == Some(alias)
+                && from <= q.as_of
+                && until.is_none_or(|end| q.as_of < end)
+            {
+                let support: Vec<_> = edges
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "supported_by"
+                            && incoming.get(&e.target).is_some_and(|events| {
+                                events
+                                    .iter()
+                                    .any(|(child, edge)| *child == id && edge == e)
+                            })
+                            && visible.contains_key(&e.target)
+                            && !inactive.contains(&e.target)
+                            && e.target != id
+                    })
+                    .map(|e| e.target)
+                    .collect();
+                let accepted = note.has("confirmed") && !support.is_empty();
+                if accepted {
+                    confirmed.insert(entity);
+                }
+                candidates.push(json!({"node_id":id,"entity":entity,"from":from,"until":until,"support":support,"confirmed":accepted}));
+            }
+        }
+        for kind in [
+            "decision",
+            "blocker",
+            "question",
+            "session-summary",
+            "correction",
+            "preference",
+        ] {
+            if note.has(kind) {
+                item["kind"] = json!(kind);
+                if kind == "preference" {
+                    item["owner_approval"] = "unverified".into();
+                }
+                relevant = true;
+            }
+        }
+        let changed: Vec<_> = edges
+            .iter()
+            .filter(|e| {
+                EdgeKind::classify(&e.kind).propagates_dependency() && inactive.contains(&e.target)
+            })
+            .map(|e| e.target)
+            .collect();
+        if !changed.is_empty() {
+            suggestions.insert(id);
+            item["dependencies_to_review"] = json!(changed);
+            relevant = true;
+        }
+        if relevant
+            && q.dispute
+                .as_deref()
+                .is_none_or(|key| item["dispute"]["id"].as_str() == Some(key))
+        {
+            rows.insert(id, item);
+        }
+    }
+    let mut checkpoint = "none";
+    let mut removed = Vec::new();
+    if let Some(since) = &q.since {
+        checkpoint = "rebuilt";
+        if since.len() == commit.len()
+            && since.bytes().all(|b| b.is_ascii_hexdigit())
+            && git(&["merge-base", "--is-ancestor", since, &commit], &[]).is_ok()
+        {
+            let previous = Snapshot::load(since)?;
+            let prior = scoped_notes(&previous, q);
+            checkpoint = "accepted";
+            for (&id, item) in &mut rows {
+                if !prior.contains_key(&id) {
+                    item["change"] = "added".into();
+                } else if incoming.get(&id).is_some_and(|events| {
+                    events.iter().any(|(child, _)| !prior.contains_key(child))
+                }) || item["record_sha256"]
+                    != crate::retrieval::record_digest(&previous, id)?
+                {
+                    item["change"] = "updated".into();
+                } else {
+                    item["change"] = "unchanged".into();
+                }
+            }
+            for id in &inactive {
+                if prior.contains_key(id)
+                    && incoming.get(id).is_some_and(|events| {
+                        events.iter().any(|(child, e)| {
+                            !prior.contains_key(child)
+                                && (e.kind == "withdraws"
+                                    || EdgeKind::classify(&e.kind).is_supersession())
+                        })
+                    })
+                {
+                    removed.push(*id);
+                }
+            }
+        }
+    }
+    let limit = q.limit.unwrap_or(20).clamp(1, 100);
+    let mut page = rows
+        .into_iter()
+        .filter(|(id, _)| *id > q.after.unwrap_or_default());
+    let items: Vec<_> = page.by_ref().take(limit).map(|(_, v)| v).collect();
+    let more = page.next().is_some();
+    let outstanding: Vec<_> = items
+        .iter()
+        .filter(|v| v["obligation"]["outstanding"] == true)
+        .map(|v| &v["node_id"])
+        .collect();
+    let resolution = match confirmed.len() {
+        0 => "abstain",
+        1 => "confirmed",
+        _ => "ambiguous",
+    };
+    Ok(
+        json!({"revision":commit,"as_of":q.as_of,"status":if incomplete {"partial"}else{"ok"},"items":items,"outstanding":outstanding,
+        "link_verification_incomplete":incomplete,"link_check_limit":128,
+        "identity":{"status":resolution,"candidates":candidates.iter().take(limit).collect::<Vec<_>>(),"truncated":candidates.len()>limit},
+        "checkpoint":checkpoint,"superseded_or_withdrawn":removed.iter().take(limit).collect::<Vec<_>>(),
+        "review_suggestions":suggestions.iter().take(limit).collect::<Vec<_>>(),"integrity_errors":[],
+        "coverage":"dated, scoped v2 graph only; no external or archive scan","external_links":"unchecked",
+        "truncated":more || suggestions.len()>limit || removed.len()>limit || candidates.len()>limit,
+        "next_after":if more {items.last().map(|v|&v["node_id"])}else{None}}),
+    )
 }

@@ -383,6 +383,12 @@ pub struct RememberRequest {
     #[serde(default)]
     pub supersedes: Option<u32>,
     #[serde(default)]
+    pub links: Vec<Edge>,
+    #[serde(default)]
+    pub preview: bool,
+    pub approval: Option<String>,
+    pub expected: Option<ExpectedRecord>,
+    #[serde(default)]
     pub no_pr: bool,
 }
 
@@ -476,7 +482,7 @@ fn matching_note(
     provenance: &str,
     labels: &BTreeSet<String>,
     metadata: &BTreeMap<String, u8>,
-    supersedes: Option<u32>,
+    links: &[Edge],
 ) -> Option<Vec<u32>> {
     let mut children = BTreeMap::<u32, Vec<u32>>::new();
     for (&id, ctx) in &snap.graph.nodes {
@@ -487,13 +493,7 @@ fn matching_note(
         }
     }
     for (&root, ctx) in &snap.graph.nodes {
-        if snap.records[&root].payload != chunks[0]
-            || ctx.edges.len() != usize::from(supersedes.is_some())
-            || ctx
-                .edges
-                .iter()
-                .any(|e| e.kind != "supersedes" || Some(e.target) != supersedes)
-        {
+        if snap.records[&root].payload != chunks[0] || ctx.edges != links {
             continue;
         }
         let ids: Vec<_> = std::iter::once(root)
@@ -528,6 +528,49 @@ fn matching_note(
 
 /// High-level, idempotent, agent-run capture with automatic 240-byte chunking,
 /// URL safety validation, optional sync, and explicit durability state.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExpectedRecord {
+    store: String,
+    revision: String,
+    node_id: u32,
+    record_sha256: String,
+}
+
+fn unchanged_target(base: &str, current: &Snapshot, pin: &str, id: u32) -> Result<String> {
+    if pin.len() != base.len()
+        || !pin.bytes().all(|b| b.is_ascii_hexdigit())
+        || git(&["merge-base", "--is-ancestor", pin, base], &[]).is_err()
+    {
+        return Err("unrelated target revision".into());
+    }
+    let digest = crate::retrieval::record_digest(current, id)?;
+    if (pin != base && crate::retrieval::record_digest(&Snapshot::load(pin)?, id)? != digest)
+        || current.graph.nodes.values().any(|n| {
+            n.edges.iter().any(|e| {
+                e.target == id
+                    && (crate::edges::EdgeKind::classify(&e.kind).is_supersession()
+                        || e.kind == "withdraws")
+            })
+        })
+    {
+        return Err("target changed".into());
+    }
+    Ok(digest)
+}
+
+fn scope(labels: &BTreeSet<String>) -> BTreeSet<&str> {
+    labels
+        .iter()
+        .map(String::as_str)
+        .filter(|l| {
+            ["project:", "role:", "to:"]
+                .iter()
+                .any(|p| l.starts_with(p))
+        })
+        .collect()
+}
+
 pub fn remember(req: RememberRequest) -> Result<Value> {
     remember_attempt(&req, 2)
 }
@@ -667,6 +710,117 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         .map(|s| s.trim().to_lowercase())
         .filter(|s| !s.is_empty())
         .collect();
+    if let Some(expected) = &req.expected {
+        if req.supersedes != Some(expected.node_id)
+            || store_binding()?.as_ref() != Some(&expected.store)
+            || unchanged_target(&base, &base_snapshot, &expected.revision, expected.node_id)
+                .as_ref()
+                .ok()
+                != Some(&expected.record_sha256)
+        {
+            return Ok(
+                json!({"status":"conflict","reason":"store_or_target_changed","retry_safe":false}),
+            );
+        }
+    }
+    if (req.expected.is_some() || req.preview || req.approval.is_some() || !req.links.is_empty())
+        && (crate::retrieval::inspect_untrusted_text(
+            &combined,
+            None,
+            Some(&source_label),
+            Some(&provenance_str),
+        )["quarantined"]
+            == true
+            || [&combined, &source_label, &provenance_str]
+                .into_iter()
+                .chain(requested_labels.iter())
+                .any(|value| crate::share_intake::redact_sensitive_text(value).1)
+            || req
+                .links
+                .iter()
+                .flat_map(|edge| {
+                    [&edge.reason, &edge.asserted_by, &edge.evidence_ref]
+                        .into_iter()
+                        .flatten()
+                })
+                .any(|value| crate::share_intake::redact_sensitive_text(value).1))
+    {
+        return Err("unsafe shared or edited content".into());
+    }
+    let mut links = req.links.clone();
+    if links.len() > 32 {
+        return Err("too many linked records".into());
+    }
+    for edge in &links {
+        if crate::edges::EdgeKind::classify(&edge.kind) == crate::edges::EdgeKind::DerivedFrom {
+            return Err("reserved chunk relationship".into());
+        }
+        let pin = edge
+            .source_revision
+            .as_deref()
+            .ok_or("link requires source_revision")?;
+        unchanged_target(&base, &base_snapshot, pin, edge.target)?;
+        let target = base_snapshot.graph.nodes[&edge.target]
+            .labels
+            .iter()
+            .map(|id| base_snapshot.graph.labels[id].trim().to_lowercase())
+            .collect();
+        if scope(&target) != scope(&labels)
+            || target.contains("preference") != labels.contains("preference")
+        {
+            return Err("link scope mismatch".into());
+        }
+    }
+    if let Some(target) = req.supersedes {
+        if req.expected.is_some() {
+            let old = base_snapshot.graph.nodes[&target]
+                .labels
+                .iter()
+                .map(|id| base_snapshot.graph.labels[id].trim().to_lowercase())
+                .collect();
+            if scope(&old) != scope(&labels)
+                || labels.contains("preference") != old.contains("preference")
+            {
+                return Ok(
+                    json!({"status":"conflict","reason":"edit_scope_changed","retry_safe":false}),
+                );
+            }
+        }
+        links.push(Edge {
+            kind: "supersedes".into(),
+            target,
+            reason: None,
+            asserted_by: None,
+            evidence_ref: None,
+            source_revision: req.expected.as_ref().map(|v| v.revision.clone()),
+        });
+    }
+    if req.preview || req.approval.is_some() {
+        let destination = store_binding()?.ok_or("configure a store identity before sharing")?;
+        let projection = json!({"store":destination,"attachments":[],"base":base,"source":source_label,"provenance":provenance_str,
+            "labels":requested_labels,"chunks":chunks,"classification":classification_form,"links":links,"time":ts,
+            "branch":req.branch,"sync":req.sync.unwrap_or(true),"no_pr":req.no_pr});
+        let bytes = projection.to_string();
+        if bytes.len() > 16384
+            || req.time.is_none()
+            || ["to:", "project:"].iter().any(|key| {
+                let mut values = labels.iter().filter_map(|l| l.strip_prefix(key));
+                values.next().is_none_or(|v| v.trim().is_empty()) || values.next().is_some()
+            })
+            || crate::share_intake::redact_sensitive_text(&bytes).1
+            || crate::retrieval::inspect_untrusted_text(&bytes, None, None, None)["quarantined"]
+                == true
+        {
+            return Err("unsafe, undated, ambiguous or oversized outgoing projection".into());
+        }
+        let approval = sha256_hex(bytes.as_bytes());
+        if req.preview {
+            return Ok(json!({"status":"preview","projection":projection,"approval":approval}));
+        }
+        if req.approval.as_ref() != Some(&approval) {
+            return Err("outgoing projection changed".into());
+        }
+    }
     let digest = sha256_hex(
         &serde_json::to_vec(&(
             &chunks,
@@ -678,6 +832,11 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         ))
         .map_err(|_| "invalid capture identity")?,
     );
+    let digest = if req.links.is_empty() && req.expected.is_none() {
+        digest
+    } else {
+        sha256_hex(&serde_json::to_vec(&(digest, &links)).map_err(|_| "invalid links")?)
+    };
     let branch = req
         .branch
         .clone()
@@ -699,7 +858,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             &provenance_str,
             &labels,
             &metadata,
-            req.supersedes,
+            &links,
         )
     };
     let find = |rev: &str| -> Result<Option<Vec<u32>>> { Ok(matches(&Snapshot::load(rev)?)) };
@@ -730,16 +889,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             });
         }
         if idx == 0 {
-            if let Some(sup_id) = req.supersedes {
-                edges.push(Edge {
-                    kind: "supersedes".to_string(),
-                    target: sup_id,
-                    reason: None,
-                    asserted_by: None,
-                    evidence_ref: None,
-                    source_revision: None,
-                });
-            }
+            edges.clone_from(&links);
         }
         nodes.push(Input {
             id,
@@ -842,7 +992,8 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             if retries > 0
                 && shared
                 && !remote_verified
-                && req.supersedes.is_none()
+                && links.is_empty()
+                && req.approval.is_none()
                 && sync_out["pr"].is_null()
                 && (sync_out["conflicts"]
                     .as_array()
@@ -965,6 +1116,24 @@ fn lookup_snapshot(requested: Option<&str>) -> Result<(String, &'static str)> {
     }
     let tip = crate::sync::pinned_main(&cfg.remote).map_err(|_| UNAVAILABLE)?;
     Ok((tip, "remote_main"))
+}
+
+pub fn continuity(req: crate::review::ContinuityRequest) -> Result<Value> {
+    let (tip, source) = if req.online {
+        lookup_snapshot(None)?
+    } else if git(&["remote"], &[])?.is_empty() {
+        (revision("refs/heads/main")?, "local_only")
+    } else {
+        let cfg = crate::config::resolve(&ConfigOverrides::default())?;
+        (
+            revision(&format!("refs/remotes/{}/main", cfg.remote))?,
+            "cached_unverified",
+        )
+    };
+    let mut view = crate::review::continuity(&req, &tip)?;
+    view["snapshot"] = json!(source);
+    view["store"] = json!(store_binding()?);
+    Ok(view)
 }
 
 pub fn recall(req: RecallRequest) -> Result<Value> {
@@ -1148,6 +1317,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReviseRequest {
+    pub expected: Option<ExpectedRecord>,
     #[serde(default)]
     pub target_id: Option<u32>,
     #[serde(default)]
@@ -1194,6 +1364,9 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
                 "next_action": "Provide an explicit target_id or narrower query for the note to revise."
             }));
         }
+        if matches.len() != 1 || req.expected.is_none() {
+            return Ok(json!({"status":"abstained","abstention_reason":"confirm_target_version"}));
+        }
         matches[0]
             .get("node_id")
             .and_then(Value::as_u64)
@@ -1227,9 +1400,16 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         sync: req.sync,
         branch: None,
         supersedes: Some(target_id),
+        links: vec![],
+        preview: false,
+        approval: None,
+        expected: req.expected,
         no_pr: req.no_pr,
     })?;
 
+    if saved["status"] == "conflict" {
+        return Ok(saved);
+    }
     Ok(json!({
         "status": "ok",
         "superseded_node_id": target_id,

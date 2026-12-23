@@ -1,3 +1,7 @@
+## Scoped continuity and linked evidence
+
+Derive handoffs, outstanding promises, addressed responses and disagreements on demand from the accepted graph. Reuse typed edges and immutable records without maintaining a parallel mailbox.
+
 ## Independent publication evidence (#167)
 
 Snapshot decoding and record_digest bind the datagram, its dictionaries and graph context. Provenance supplies Git object IDs. The reader resolves a separate trusted revision, recomputes the binding and checks first-parent history for introduction.
@@ -176,7 +180,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51`
+- Repository signal fingerprint: `adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

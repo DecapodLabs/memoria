@@ -1,3 +1,7 @@
+## Scoped continuity and linked evidence
+
+Independent readers can resume one project, check what remains unanswered and inspect conflicting claims at a reproducible time.
+
 ## Independent publication evidence (#167)
 
 Let a fresh reader verify a note at remote main or a previously trusted offline commit. Separate an asserted source from the signing principal and from any claim of agent identity.
@@ -160,7 +164,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51`
+- Repository signal fingerprint: `adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

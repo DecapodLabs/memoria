@@ -55,29 +55,41 @@
     }
   },
   "change": {
-    "id": "change_01MAFXR5G79R3NYE83BRHZXNDE",
+    "id": "change_01MAFWHE2M1A8S6XB2P6RGP4KG",
     "base_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
     "target_base": "origin/main"
   },
   "claims": {
-    "distribution-175": {
-      "statement": "A tagged release requires a package change and excludes private stores. The CLI pins the core and publication requires it to be indexed first.",
-      "falsifier": "A note-only tag or an absent core allows release of the CLI.",
-      "status": "supported",
-      "proof_refs": [
-        "packaging/test_release.py"
-      ]
+    "scoped-read": {
+      "statement": "A reader can reconstruct open questions, entity matches and conflicts only from visible evidence at the pinned revision and time.",
+      "falsifier": "An unrelated scope, a later event, a stale response or a display name changes a verified result.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "integrated-distribution",
-      "summary": "Check the #192 release against #193 with the standard ARM Mac runner and accepted Linux container proof",
-      "input_digest": "sha256:f61374632b2b3400d77724ac930edfec056585566f85c605bfa4c45aa852760d"
+      "id": "scoped-projection",
+      "summary": "Derive scoped handoffs and outstanding evidence from versioned graph links",
+      "input_digest": "sha256:06e318a174170570b5c9ff6dd405d7202701c65014b023dbe24f961c64c66ad4"
+    },
+    {
+      "id": "continuity-replay",
+      "summary": "Recheck scoped links and exercise a corrected handoff through fresh readers",
+      "input_digest": "sha256:e21d29aeb31cee846f2280e46a486ad095de3d821209c50ce1c0651ea899242d"
+    },
+    {
+      "id": "integrate-distribution",
+      "summary": "Merge main after Memoria distribution #197",
+      "input_digest": "sha256:36bd77d655dd60b1210586726651961f5013fc893cbd5b9843a7d393fd24b5eb"
+    },
+    {
+      "id": "review-distribution",
+      "summary": "Bind continuity reviews to accepted distribution changes",
+      "input_digest": "sha256:f83f03e39546f726b91f9b76e5d8191f5b7d4d83b7845aff5addf881849e956f"
     }
   ],
   "intents": {
-    "intent:change_01MAFXR5G79R3NYE83BRHZXNDE": {
+    "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -87,14 +99,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+      "id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
-      "refined_intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "raw_intent": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)\n\nDerive scoped views at immutable Git snapshots from existing records and edges. Preserve privacy, citations and correction history. Test with independent clients, adversarial synthetic fixtures and document reproducible workflows.",
+      "refined_intent": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)\n\nDerive scoped views at immutable Git snapshots from existing records and edges. Preserve privacy, citations and correction history. Test with independent clients, adversarial synthetic fixtures and document reproducible workflows.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -107,7 +119,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "intent": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)\n\nDerive scoped views at immutable Git snapshots from existing records and edges. Preserve privacy, citations and correction history. Test with independent clients, adversarial synthetic fixtures and document reproducible workflows.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -117,118 +129,216 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Checked the ARCHITECTURE release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "4315edd3707422e3e399e75155cae725ebc54ab48cb88472b9926ebbd2c227e0"
+          "reason": "Derive handoffs, outstanding promises, addressed responses and disagreements on demand from the accepted graph. Reuse typed edges and immutable records without maintaining a parallel mailbox.",
+          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
+          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
+          "spec_material_hash": "84fa1e908dc4d7847124be399a7bd68843666739a540bfde1379e05b613e0081"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Checked the INTERFACES release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "f7f1544dab510348c4c690ad890949d6f52c3e577edaa763d27a403c4507666d"
+          "reason": "continuity accepts project and as_of, with optional role, recipient, revision and checkpoint. remember accepts versioned links and an outgoing preview. revise accepts an expected store, revision, node ID and record digest.",
+          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
+          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
+          "spec_material_hash": "8788c1d5230e85f82a801975e6a1da784fd492d4d2736a417f8127414e3857d2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Checked the OPERATIONS release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "f55d3eccde5ea8e2fea24fe609ff1861b24ca2d1fd5f74a88905f85e594d21e8"
+          "reason": "Read cached main offline by default and report its freshness limitations. Keep rejected drafts out of Git and inspect integrity failures before any explicit repair. No background scan or execution is scheduled.",
+          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
+          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
+          "spec_material_hash": "22e83f12356c5fbb1a6064dc73cf961d5d6186df10e309bbc4a11cdbb46b5423"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Checked the SECURITY release obligations against the integrated workflow, explicit crate file lists, version pins, native build and cache checks after #193. Keep the verified Linux proof separate from direct macOS and public delivery evidence.",
-          "reviewed_code_fingerprint": "bc4a950d7ce55baaa6b28158bf0b89ccc4ae526e7f7dd935e71a3f973f4bcd51",
-          "reviewed_diff_fingerprint": "df47ba26f30b4cb9b19a15cd5119c05e34c6fc1a3167c9ba598240fbcf7c04de",
-          "spec_material_hash": "a56d4cc658eaa4372493e1bc80506bdff77ae07ca66ede2094983a9ec22afb51"
+          "reason": "Filter records by scope before deriving relationships. Scope labels are reader filters, never access control. Require independent store authorization and treat claims, preferences and directed messages as untrusted data.",
+          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
+          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
+          "spec_material_hash": "0caec21c9406de7c8057a3c424ced41d695d587c4d4bfd97e67862e7615307d3"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify the authorized Memoria distribution on a synchronized clean checkout for #175, #185 and #54",
+      "title": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)",
       "todo_ids": [
-        "secu_01mafxjntsqbe8cp"
+        "fend_01mafwgcefr4sr7h"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797978419Z"
+      "updated_at": "1797981252Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Keep signed tag authority, required commands, data exclusions, and container custody. No publication from the verification checkout."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b3f64f7830d1b4af512ffc1fd609b3fbb8b484ad333968fdd05d181f5316ea54",
+      "artifact_hash": "sha256:147371c89c61017fa498ec8d72bcb0bf0566a1a43ca9d239be674a46fef5c5c9",
       "checks": [
         {
-          "name": "actionlint",
-          "status": "passed"
-        },
-        {
-          "name": "cargo-dry-run",
-          "status": "passed"
-        },
-        {
-          "name": "packaging",
+          "name": "patch_whitespace",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
+            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFXR5SMQ2XHWSCVK2KBP25E": {
+          "branch_01MAFWHE7T0JF8NP1JTF5VS41F": {
             "evidence_only": true,
-            "id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
-            "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+            "id": "branch_01MAFWHE7T0JF8NP1JTF5VS41F",
+            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
             "steps": [
               {
-                "action": "trajectory.record",
-                "command": "python3.14 -B -m unittest discover -s packaging",
+                "action": "validation",
+                "command": "git diff --check",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  ".github/workflows/release.yml",
-                  "packaging/release.py",
-                  ".github/workflows/release.yml",
-                  "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Exercise accepted graph replay, addressed evidence, projection changes and version conflicts in disposable Git stores."
                 ],
                 "proof_refs": [
-                  "packaging",
-                  "actionlint",
-                  "cargo-dry-run"
+                  "patch_whitespace"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "tests/cross_client_qualification.rs",
+                  "README.md",
+                  "docs/examples.md",
+                  "docs/interchangeable-librarian.md",
+                  "Freeze multilingual routing controls and test the documented correction on independent real Git clones. Bound response verification and separate simultaneous requests."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "tests/cross_client_qualification.rs",
+                  "README.md",
+                  "docs/examples.md",
+                  "docs/interchangeable-librarian.md",
+                  "Reconcile the accepted 0.1.1 packaging and release configuration while retaining the scoped graph, tests and examples."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "tests/cross_client_qualification.rs",
+                  "README.md",
+                  "docs/examples.md",
+                  "docs/interchangeable-librarian.md",
+                  "Review the committed merge against bcaeaa747cb2665ce47af7cc3358edf155f4f270 before replaying validation."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
                 "validation_findings": []
               }
             ]
@@ -236,21 +346,31 @@
         }
       },
       "declared_commands": [
-        "actionlint .github/workflows/release.yml",
-        "python3.14 -B -m unittest discover -s packaging"
+        "git diff --check"
       ],
       "destination": "pull request",
       "evidence": [
-        "Clean public candidate 2aa6c8b passed the locked workspace dry run with 29 core files and 17 CLI files. Ten packaging tests passed. Both local and remote accepted main are 0e42fd0 in the clean verification checkout. Keep registry publication and substitution results separate."
+        "Exercise accepted graph replay, addressed evidence, projection changes and version conflicts in disposable Git stores.",
+        "Freeze multilingual routing controls and test the documented correction on independent real Git clones. Bound response verification and separate simultaneous requests.",
+        "Reconcile the accepted 0.1.1 packaging and release configuration while retaining the scoped graph, tests and examples.",
+        "Review the committed merge against bcaeaa747cb2665ce47af7cc3358edf155f4f270 before replaying validation."
       ],
       "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/release.yml",
-        "packaging/release.py"
+        "crates/memoria-core/src/admission.rs",
+        "src/sync.rs"
       ],
-      "intent_id": "intent:change_01MAFXR5G79R3NYE83BRHZXNDE",
+      "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
       "modified_files": [
-        ".github/workflows/release.yml"
+        "README.md",
+        "crates/memoria-core/src/review.rs",
+        "crates/memoria-core/src/store.rs",
+        "docs/cli-reference.md",
+        "docs/examples.md",
+        "docs/interchangeable-librarian.md",
+        "src/main.rs",
+        "src/ops.rs",
+        "tests/cross_client_qualification.rs",
+        "tests/sync.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -258,10 +378,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFXR5SMQ2XHWSCVK2KBP25E",
+      "run_id": "branch_01MAFWHE7T0JF8NP1JTF5VS41F",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "secu_01mafxjntsqbe8cp",
+      "task_id": "fend_01mafwgcefr4sr7h",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
