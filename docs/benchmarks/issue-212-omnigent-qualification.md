@@ -59,3 +59,11 @@
 - Fixture: [make_memoria_fixture.sh](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/fixtures/make_memoria_fixture.sh)
 - Live Cross-Harness Receipts: [cross_harness_complete.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/cross_harness_complete.json)
 - Adversarial & Native MCP Receipts: [adversarial_matrix.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/adversarial_matrix.json), [adversarial_matrix_v2.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/adversarial_matrix_v2.json), [native_mcp_qualification_182.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/native_mcp_qualification_182.json)
+
+## 5. Artifact Distinction: Released vs Release-Candidate vs Dev Build (`#182`)
+
+| Artifact | Binary / Commit | SHA-256 | Native MCP (`memoria mcp serve`) Status |
+| --- | --- | --- | --- |
+| Released Homebrew binary | `memoria 0.1.1` (`/opt/homebrew/bin/memoria`) | `aecf41390c81b65c7cb7b561f0ef67101054cc364584db0b0372f2894384894d` | `unsupported` (not shipped in `0.1.1`; CLI path qualified) |
+| Development build (`dev`) | `target/debug/memoria` (`v0.2.0` + `src/mcp.rs`) | `da7e5676781732c09a2f4f9cdbbc9280dd0c0e5d3c8ac7c39a566d641b875dd6` | `pass` (Content-Length & JSONL, RO/store-override/delete refusals, `CLI <-> MCP` parity) |
+| Optimized release candidate (`--release`) | `target/release/memoria` (`v0.2.0` + `src/mcp.rs`) | `ad86b7c4d90ab2c44f1fd37129d8798fb9a99689f0b543ec9a58c56487fd02c3` | `pass` (independently qualified separately from dev build; identical security & `CLI <-> MCP` parity) |

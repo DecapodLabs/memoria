@@ -119,18 +119,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Implement optional native Rust stdio MCP adapter (#182/#212)",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Implement optional native Rust stdio MCP adapter (#182/#212)",
       "todo_ids": [
         "feat_01mahyfr0a3g4y14"
       ],
-      "updated_at": "1798047248Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1798047609Z"
     },
     "trajectory": {
       "active_boundaries": [
