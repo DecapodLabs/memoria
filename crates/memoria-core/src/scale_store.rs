@@ -147,7 +147,7 @@ impl ScaleRecord {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IoStats {
     pub routing_shards_opened: usize,
     pub ledgers_opened: usize,
@@ -211,16 +211,58 @@ pub fn adj_bucket(node_id: u32) -> usize {
     (node_id as usize) & (ADJ_SHARDS - 1)
 }
 
+#[inline]
+fn is_cjk_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{3040}'..='\u{30FF}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{AC00}'..='\u{D7AF}'
+            | '\u{F900}'..='\u{FAFF}'
+    )
+}
+
+fn flush_cjk_run(cjk: &mut Vec<char>, out: &mut Vec<String>) {
+    if cjk.is_empty() {
+        return;
+    }
+    if cjk.len() == 1 {
+        out.push(cjk[0].to_string());
+    } else {
+        for win in cjk.windows(2) {
+            let mut bg = String::with_capacity(8);
+            bg.push(win[0]);
+            bg.push(win[1]);
+            out.push(bg);
+        }
+    }
+    cjk.clear();
+}
+
 pub fn normalize_words(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
+    let mut cjk = Vec::new();
     for ch in text.chars() {
-        if ch.is_alphanumeric() {
-            cur.push(ch.to_ascii_lowercase());
-        } else if !cur.is_empty() {
-            out.push(std::mem::take(&mut cur));
+        if is_cjk_char(ch) {
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+            cjk.push(ch);
+        } else if ch.is_alphanumeric() {
+            flush_cjk_run(&mut cjk, &mut out);
+            for lc in ch.to_lowercase() {
+                cur.push(lc);
+            }
+        } else {
+            flush_cjk_run(&mut cjk, &mut out);
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
         }
     }
+    flush_cjk_run(&mut cjk, &mut out);
     if !cur.is_empty() {
         out.push(cur);
     }
