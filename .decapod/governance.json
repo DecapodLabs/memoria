@@ -102,6 +102,14 @@
         "tests/shared_second_brain_194.rs",
         "tests/sync.rs"
       ]
+    },
+    {
+      "id": "shared-brains-194-post-merge-review",
+      "summary": "chore(governance): bind spec reviews to post-merge diff against origin/main (#194)",
+      "input_digest": "sha256:167cfda3112c4ca44bd502166070a424b65baa93aa5ab5a068b079e73d1be840",
+      "proof_refs": [
+        "tests/shared_second_brain_194.rs"
+      ]
     }
   ],
   "intents": {
@@ -145,33 +153,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Merged PR #198 continuity prose with #194 shared_domain.rs, SSH signing, ops destination/revise/recall hardening, multi-repo recover_related_research, glacier_rank filtering, and zero-leakage count redaction.",
+          "reason": "Post-merge spec review bound to committed HEAD vs origin/main 7ea6dfc: shared_domain.rs, commit_prepared SSH signing, ops destination/revise/recall hardening, multi-repo recover_related_research, glacier_rank filtering, and zero-leakage count redaction.",
           "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
-          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "reviewed_diff_fingerprint": "b074361abf856d458f0cf66b87d8b228272e7a9d49054578cdae0039aeb398a6",
           "spec_material_hash": "37977f23a3b49ae0923d93717cc8991779175acfc465d201ca3e6032a6c17252"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Merged PR #198 continuity interface prose with #194 store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience binding, and typed zero-PII errors.",
+          "reason": "Post-merge spec review bound to committed HEAD vs origin/main 7ea6dfc: store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience binding, and typed zero-PII errors.",
           "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
-          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "reviewed_diff_fingerprint": "b074361abf856d458f0cf66b87d8b228272e7a9d49054578cdae0039aeb398a6",
           "spec_material_hash": "59808fab75c0b590d1972e70a56196e8185836c5e20307ecca8432fdba385305"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Merged PR #198 offline continuity operations with #194 repository-per-audience shared store operations, host ACL hooks, revocation non-recallability, and offline pinned snapshots.",
+          "reason": "Post-merge spec review bound to committed HEAD vs origin/main 7ea6dfc: repository-per-audience shared store operations, host ACL hooks, revocation non-recallability, and offline pinned snapshots.",
           "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
-          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "reviewed_diff_fingerprint": "b074361abf856d458f0cf66b87d8b228272e7a9d49054578cdae0039aeb398a6",
           "spec_material_hash": "0af08878848874144504df8bc234f3e89285f8bad86fd9d538e4fb367f932288"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Merged PR #198 continuity scope-filter security with #194 5-role principal separation, full-clone boundaries, forwarded-reference non-authority, and zero-leakage count redaction.",
+          "reason": "Post-merge spec review bound to committed HEAD vs origin/main 7ea6dfc: 5-role principal separation, full-clone boundaries, forwarded-reference non-authority, and zero-leakage count redaction.",
           "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
-          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "reviewed_diff_fingerprint": "b074361abf856d458f0cf66b87d8b228272e7a9d49054578cdae0039aeb398a6",
           "spec_material_hash": "3d8a641fa562f159dd5db946c3f5c28c89a2cfa85fcf24a0b69e7fd5eeef517a"
         }
       ],
@@ -183,7 +191,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797985233Z"
+      "updated_at": "1797985510Z"
     },
     "trajectory": {
       "active_boundaries": [
