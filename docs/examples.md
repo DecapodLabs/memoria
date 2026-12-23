@@ -75,3 +75,26 @@ memoria inbox-list
 ```
 
 Then ask your agent: *"Review my Memoria inbox, pull out the 10 most useful engineering articles and decisions, and capture them into my library with proper labels."*
+
+## Inter-Bot Communications walkthrough
+
+**Expected transcript after correction**
+
+> Reader — Ana left me “Meet at Amber”. What does Amber mean?
+>
+> Third reader — Gate 7. The first definition said Gate 3. The message itself is unchanged.
+
+Use an empty private Git repository with an initial commit on main. Give Ana read and proposal or push access. Give Lee and the third reader read access only. Use separate clones and fresh sessions. Install a Memoria build that lists continuity in discover. No skill is required. A generic Git connector can inspect accepted Git objects if granted access. It needs compatible decoding and verification tools to reproduce this CLI journey. If the store is missing or access is denied, abstain and report that coverage gap.
+
+1. Ask Ana “Leave Lee a note for project Dock saying Meet at Amber. Explain separately that Amber means Gate 3.” The writer runs `memoria schema`, supplies the full form below, checks the outgoing projection and runs `memoria remember` for each note. Use labels project:dock and to:lee, source Ana and an explicit Unix time. Link the second note to the message with replies and the accepted source_revision. Save the second publication pin.
+2. Ask Lee “Did Ana leave me anything in Memoria?” In the authorized clone run `memoria continuity` with project dock, recipient lee, include_text true and as_of set to the current Unix time. Check the linked definition and its attribution. Ana is an asserted source. Use [independent verification](cli-reference.md#scoped-continuity) before relying on publication or signer claims.
+3. Ask Ana “Correct Amber to Gate 7. Keep the meeting note.” Append a definition with corrects targeting the old definition and replies targeting the original message. Check remote_verified and read back main. If the result is pending, retain pending_commit and branch locally. Resume the same save after the reported blocker clears. A pending proposal stays outside current answers.
+4. Ask a fresh third reader “What does Amber mean now and what did it mean before?” Repeat the scoped read, then supply the second publication pin as revision. Check the unchanged message at both pins.
+
+The test reads this exact classification. Only priority and node_kind are assessed. A decoy with unknown priority has the same words. A pinned rank query with both equal predicates selects the known zero. An out-of-range priority fails before any ref changes.
+
+```json
+{"schema_version":2,"fields":{"importance":"unknown","priority":0,"relation_weight":"unknown","relation_depth":"unknown","source_value":"unknown","confidence":"unknown","durability":"unknown","sensitivity":"unknown","node_kind":8,"source_kind":"unknown","knowledge_kind":"unknown","temporal_kind":"unknown","derivation_kind":"unknown","maintenance_state":"unknown"}}
+```
+
+The executable replay is [dock_walkthrough](../tests/sync.rs) in the Rust integration suite. It creates a local bare remote and two fresh readers. The [multilingual control](../tests/cross_client_qualification.rs) compares graph routing with a Markdown list in six directed English, Spanish and Chinese cases and six absent-recipient probes per format. Both paths know the store and recipient. The control uses Git show and exact line matching. The graph uses the CLI on cached main. No translation, token measurement, provider sessions or connector grants are simulated by these checks. Run the repository's governed validation to reproduce the suite.

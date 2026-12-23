@@ -1253,3 +1253,96 @@ fn scale_50k_records_conversation_recall_cold_and_warm_latency() {
     });
     println!("QUAL_114_SCALE_50K={report}");
 }
+
+mod common;
+
+// Deterministic routing given an explicit store and recipient. No model, translation,
+// provider adapter or transcript is available to either read path.
+#[test]
+fn multilingual_addressed_replay_against_markdown() {
+    let root = temp_dir("ibc");
+    let p = &root.0;
+    let writer = p.join("writer");
+    fs::create_dir(&writer).unwrap();
+    init_git_repo(&writer);
+    git(p, &["clone", "--bare", "writer", "shared.git"]);
+    git(
+        &writer,
+        &[
+            "remote",
+            "add",
+            "origin",
+            p.join("shared.git").to_str().unwrap(),
+        ],
+    );
+    let phrases = [
+        "María chose the amber dock",
+        "María eligió el muelle ámbar",
+        "玛丽亚选了琥珀码头",
+    ];
+    let mut expected = Vec::new();
+    let mut control = String::new();
+    let nonce = sha256_hex(p.to_string_lossy().as_bytes());
+    for (from, to) in [("ana", "lee"), ("lee", "ana")] {
+        for (i, phrase) in phrases.iter().enumerate() {
+            let project = format!("dock-{i}");
+            let payload = format!("{phrase} / turno B {from}-{}", &nonce[..12]);
+            let follow = format!("gate {i} / {from}");
+            expected.push((project.clone(), from, to, payload.clone(), follow.clone()));
+            let save = |text: &str, user: &str, links: Value| {
+                let request = json!({"text":text,"time":10,"source":from,
+                    "labels":[format!("project:{project}"),format!("to:{user}")],
+                    "links":links,"classification":common::explicit_classification_from_obj(None)});
+                let saved = cli(&writer, &["remember"], Some(request), true);
+                assert_eq!(saved["remote_verified"], true);
+                saved["node_ids"][0].clone()
+            };
+            let id = save(&payload, to, json!([]));
+            let pin = git(&writer, &["rev-parse", "main"]);
+            save(
+                &follow,
+                to,
+                json!([{"kind":"replies","target":id,"source_revision":pin}]),
+            );
+            let decoy = format!("{payload}x");
+            save(&decoy, "other", json!([]));
+            control.push_str(&format!("- {project} | {to} | {from} | {payload} | {follow}\n- {project} | other | {from} | {decoy} | {follow}\n"));
+        }
+    }
+    let markdown = p.join("markdown");
+    fs::create_dir(&markdown).unwrap();
+    init_git_repo(&markdown);
+    fs::write(markdown.join("messages.md"), control).unwrap();
+    git(&markdown, &["add", "messages.md"]);
+    git(&markdown, &["commit", "-qm", "messages"]);
+    git(p, &["clone", "--no-local", "shared.git", "reader"]);
+    git(p, &["clone", "--no-local", "markdown", "control"]);
+    let reader = p.join("reader");
+    let document = git(&p.join("control"), &["show", "origin/main:messages.md"]);
+    for (project, from, to, payload, follow) in expected {
+        for recipient in [to, "absent"] {
+            let req = json!({"project":project,"recipient":recipient,"include_text":true,"as_of":11,"limit":2});
+            let view = cli(&reader, &["continuity"], Some(req), true);
+            let prefix = format!("- {project} | {recipient} | ");
+            let lines: Vec<_> = document
+                .lines()
+                .filter_map(|l| l.strip_prefix(&prefix))
+                .collect();
+            let items = view["items"].as_array().unwrap();
+            assert_eq!(view["truncated"], false);
+            if recipient == "absent" {
+                assert!(lines.is_empty() && items.is_empty());
+                continue;
+            }
+            assert_eq!(lines, vec![format!("{from} | {payload} | {follow}")]);
+            assert_eq!(items.len(), 2);
+            assert_eq!(items[0]["source"], from);
+            assert_eq!(items[0]["text"], payload);
+            assert_eq!(items[1]["text"], follow);
+            assert_eq!(
+                items[0]["message"]["responses"][0]["node_id"],
+                items[1]["node_id"]
+            );
+        }
+    }
+}

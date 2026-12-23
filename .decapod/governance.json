@@ -93,6 +93,15 @@
         "crates/memoria-core/src/shared_domain.rs",
         "tests/shared_second_brain_194.rs"
       ]
+    },
+    {
+      "id": "shared-brains-194-merge-198",
+      "summary": "Merge origin/main (#198) and preserve shared second-brain qualification (#194)",
+      "input_digest": "sha256:6da600f959a38d052fe6b541f5d4fdbe9d6a3008ead1a3a1dba5007953e6133c",
+      "proof_refs": [
+        "tests/shared_second_brain_194.rs",
+        "tests/sync.rs"
+      ]
     }
   ],
   "intents": {
@@ -136,34 +145,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified shared_domain.rs, commit_prepared SSH signing, ops destination/revise/recall/verify-provenance hardening, multi-repo recover_related_research, glacier_rank filtering, and zero-leakage count redaction against passing Linux tests.",
-          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
-          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
-          "spec_material_hash": "a4fb6e7e1ab537b46664ef2d1c373554150a377d9536508ad58cc003ca351f1b"
+          "reason": "Merged PR #198 continuity prose with #194 shared_domain.rs, SSH signing, ops destination/revise/recall hardening, multi-repo recover_related_research, glacier_rank filtering, and zero-leakage count redaction.",
+          "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
+          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "spec_material_hash": "37977f23a3b49ae0923d93717cc8991779175acfc465d201ca3e6032a6c17252"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience precedence, and typed zero-PII error codes against passing Linux tests.",
-          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
-          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
-          "spec_material_hash": "bea0f2dc041b4bfa0875bd0712a6775b7c0f5343faebe354bb41a53082c04156"
+          "reason": "Merged PR #198 continuity interface prose with #194 store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience binding, and typed zero-PII errors.",
+          "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
+          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "spec_material_hash": "59808fab75c0b590d1972e70a56196e8185836c5e20307ecca8432fdba385305"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified repository-per-audience shared store operations, host pre-receive ACL enforcement, revocation non-recallability, concurrent revisions, and offline pinned snapshots.",
-          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
-          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
-          "spec_material_hash": "1229c7912d07c2481237a4c84da6f963ec98da4eeb8d9a48ca1421aa7e73d599"
+          "reason": "Merged PR #198 offline continuity operations with #194 repository-per-audience shared store operations, host ACL hooks, revocation non-recallability, and offline pinned snapshots.",
+          "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
+          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "spec_material_hash": "0af08878848874144504df8bc234f3e89285f8bad86fd9d538e4fb367f932288"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified 5-role principal separation, honest full-clone & non-recallability boundaries, forwarded-reference non-authority, pre-scoring filter isolation, and zero-leakage count redaction.",
-          "reviewed_code_fingerprint": "adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1",
-          "reviewed_diff_fingerprint": "950053b82698b3ceb609909f2dc5ccc9bc4937f72381adb9d339abeef1d4901a",
-          "spec_material_hash": "a844c6100ce44ec0332621c531e5c25a969affa78ce5175d84722a42d618a016"
+          "reason": "Merged PR #198 continuity scope-filter security with #194 5-role principal separation, full-clone boundaries, forwarded-reference non-authority, and zero-leakage count redaction.",
+          "reviewed_code_fingerprint": "ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05",
+          "reviewed_diff_fingerprint": "c5b4402e43f6b36e9577b636fa575cd6627d4e52f3078d88ef4d912a1da9faa3",
+          "spec_material_hash": "3d8a641fa562f159dd5db946c3f5c28c89a2cfa85fcf24a0b69e7fd5eeef517a"
         }
       ],
       "state": "APPROVED",
@@ -174,14 +183,22 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797983488Z"
+      "updated_at": "1797985233Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:39b15478ac8b4c590c3c700e8552f751256c45e8ef4759b13c8c3914c9b87bf3",
+      "artifact_hash": "sha256:d084cf0107543e793fa8e207659653b8c92c5e7ab4d7590f74545c6327f49e68",
       "checks": [
+        {
+          "name": "merge_198_shared_second_brain_194",
+          "status": "passed"
+        },
+        {
+          "name": "merge_198_sync_and_continuity",
+          "status": "passed"
+        },
         {
           "name": "shared_domain_unit_tests",
           "status": "passed"
@@ -223,10 +240,17 @@
             "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAG0K5XMTC5V90JWGN48EFMG",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAG0K5XMTC5V90JWGN48EFMG": {
@@ -298,6 +322,22 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "verification",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "Merged origin/main 7ea6dfc (PR #198) cleanly; Linux arm64 container verified tests/shared_second_brain_194.rs (2/2), tests/sync.rs (14/14), and tests/cross_client_qualification.rs::multilingual_addressed_replay_against_markdown (1/1)"
+                ],
+                "proof_refs": [
+                  "merge_198_shared_second_brain_194",
+                  "merge_198_sync_and_continuity"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -306,7 +346,8 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Linux arm64 container targeted suites passed: shared_second_brain_194 (2/2), sync (10/10), memoria-core lib (4/4), core_engine (5/5), ops_and_docs_142_144 (5/5), lifecycle (3/3), lineage_and_edges (4/4), fuzzy_retrieval_133 (3/3), bitemporal_known_answer (1/1), embedded_cli_parity (1/1)"
+        "Linux arm64 container targeted suites passed: shared_second_brain_194 (2/2), sync (10/10), memoria-core lib (4/4), core_engine (5/5), ops_and_docs_142_144 (5/5), lifecycle (3/3), lineage_and_edges (4/4), fuzzy_retrieval_133 (3/3), bitemporal_known_answer (1/1), embedded_cli_parity (1/1)",
+        "Merged origin/main 7ea6dfc (PR #198) cleanly; Linux arm64 container verified tests/shared_second_brain_194.rs (2/2), tests/sync.rs (14/14), and tests/cross_client_qualification.rs::multilingual_addressed_replay_against_markdown (1/1)"
       ],
       "inspected_files": [
         "crates/memoria-core/src/glacier_cli.rs",
@@ -352,7 +393,8 @@
       "next_transitions": [
         "Refine plan and declare falsifiable checks",
         "Run full Decapod Linux container validation",
-        "Run full authorized Decapod Linux container validation"
+        "Run full authorized Decapod Linux container validation",
+        "Run full authorized Decapod Linux container validation on merged candidate"
       ],
       "repo_scope": [
         "root"

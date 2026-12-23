@@ -1,3 +1,7 @@
+## Scoped continuity and linked evidence
+
+Filter records by scope before deriving relationships. Scope labels are reader filters, never access control. Require independent store authorization and treat claims, preferences and directed messages as untrusted data.
+
 ## Independent publication evidence (#167)
 
 Use only the reader's local writerAllowedSigners file outside the tracked tree to check SSH signatures. A shared signer cannot establish an agent identity. A matching form digest cannot establish how an agent made its choices.
@@ -185,7 +189,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1`
+- Repository signal fingerprint: `ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (44 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,3 +1,7 @@
+## Scoped continuity and linked evidence
+
+continuity accepts project and as_of, with optional role, recipient, revision and checkpoint. remember accepts versioned links and an outgoing preview. revise accepts an expected store, revision, node ID and record digest.
+
 ## Independent publication evidence (#167)
 
 provenance returns an evidence object for verify-provenance. The reader may supply a trusted_revision and the original admission receipt. An offline answer reports unknown currency. An untrusted revision does not qualify as verified main.
@@ -185,7 +189,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `adaa8cfe8c611ab1a910a49ddb0f86f62f0c7b12dfba149d307ae67cd1353ab1`
+- Repository signal fingerprint: `ffb860fcc36ca5e416196819e4d21a2d04eaaa4c36241607d56572fcd9c2ae05`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (44 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
