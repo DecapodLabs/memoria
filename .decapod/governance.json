@@ -1,8 +1,18 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "aa9ab202464a5c18810a3ba93aaec49e5e4a18de",
+    "accepted_commit": "c2a8919de8f0ef8be8b227ff943b894e48370faa",
     "unresolved": {
+      "claim:claim:independent-follow-195": {
+        "falsifier": "Any followed content modifies policies/grants/preferences, triggers recursive full-graph import, accepts spoofed/divergent history silently, conflates distinct owners, or fetches inaccessible private source ancestry.",
+        "statement": "Independent following maintains a Git-native local registry and isolated read-only mirrors supporting pinned read-only recall, on-demand refresh with divergent/fork/replay/truncated/renamed/spoofed/revoked/interrupted handling, untrusted-data quarantine, and deliberate non-recursive local import without mutating personal preferences or granting authority.",
+        "status": "open"
+      },
+      "claim:claim:selective-publish-196": {
+        "falsifier": "Any destination Git object contains excluded private canaries or shares commit ancestry with the private source, or any unauthorized/stale/wrong-remote/changed-visibility/missing-public-intent/bad-digest/failed-admission attempt mutates source or destination.",
+        "statement": "Selective publication constructs an independent destination Git transaction with deterministic ID remapping, exact preview/approval digest, #199 monotonic scope and #200 host-mediated authority, idempotency, 3-way reconciliation, and withdrawal without leaking excluded canaries or private commit ancestry.",
+        "status": "open"
+      },
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
         "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
@@ -65,31 +75,41 @@
     }
   },
   "change": {
-    "id": "change_01MAGMRED4HTM598SDV28KN36J",
-    "base_commit": "aa9ab202464a5c18810a3ba93aaec49e5e4a18de",
+    "id": "change_01MAGRMTMZQK5G6MGF7J4GRS6H",
+    "base_commit": "c2a8919de8f0ef8be8b227ff943b894e48370faa",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim:independent-follow-195": {
-      "statement": "Independent following maintains a Git-native local registry and isolated read-only mirrors supporting pinned read-only recall, on-demand refresh with divergent/fork/replay/truncated/renamed/spoofed/revoked/interrupted handling, untrusted-data quarantine, and deliberate non-recursive local import without mutating personal preferences or granting authority.",
-      "falsifier": "Any followed content modifies policies/grants/preferences, triggers recursive full-graph import, accepts spoofed/divergent history silently, conflates distinct owners, or fetches inaccessible private source ancestry.",
+    "claim:embeddable-core-181": {
+      "statement": "memoria-core v0.2.0 is a standalone publishable pure-Git library crate with zero Decapod dependencies, exporting all required downstream symbols (DatagramPlane, RecordId, codec::sha256_hex, git_transport::*, scale_store::*) and supporting bare repos, blobless partial clone, scoped GitBatchReader, multi-ref CAS, and multi-parent writer rollups.",
+      "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
       "status": "open"
     },
-    "claim:selective-publish-196": {
-      "statement": "Selective publication constructs an independent destination Git transaction with deterministic ID remapping, exact preview/approval digest, #199 monotonic scope and #200 host-mediated authority, idempotency, 3-way reconciliation, and withdrawal without leaking excluded canaries or private commit ancestry.",
-      "falsifier": "Any destination Git object contains excluded private canaries or shares commit ancestry with the private source, or any unauthorized/stale/wrong-remote/changed-visibility/missing-public-intent/bad-digest/failed-admission attempt mutates source or destination.",
+    "claim:glacier-v2-179": {
+      "statement": "Glacier v2 (memoria.scale.v2) preserves all 14 Metadata dimensions, DatagramPlane authority wall, bitemporal envelopes, redaction anti-resurrection, SHA-256-verified overflow blobs, and lossless migration from v2 flat repositories while preserving #186/#127/#194/#199/#200 contracts.",
+      "falsifier": "Any 14D metadata field lost, ControlPlane record leaked into AdvisoryMemory query, tampered overflow blob accepted, redacted record resurrected, or existing origin/main security/classification test regresses.",
+      "status": "open"
+    },
+    "claim:scale-lsm-180": {
+      "statement": "128-bit RecordId, per-writer sharded active segments, tiered LSM routing (.rdlt) and adjacency (.adlt) deltas with compaction, Bloom filters, bounded LRU caches, interval pruning, and fsynced atomic writes eliminate multi-writer contention and write amplification without corrupting concurrent state.",
+      "falsifier": "Any 128-bit ID collision under 16 concurrent threads, stale/missing hit before or after .rdlt/.adlt compaction, unbounded cache growth, or partial write corruption.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-196-195-1",
-      "summary": "Implement selective publication (#196), independent cross-owner following (#195), withdrawn graph-hop fix, CLI/docs/specs, and full E2E qualification suite completing #194.",
-      "input_digest": "sha256:e49e73c567d33146a0d22440e85a63ac17682ffdab39a4927ebcf07ffabf6ee3"
+      "id": "cp-phase0-v020-1",
+      "summary": "Reconcile Phase 0 (#179 Glacier v2 schema parity, #180 128-bit IDs/sharded segments/tiered LSM, #181 embeddable publishable memoria-core v0.2.0 with git_transport) cleanly onto origin/main preserving #127/#186/#189/#190/#193/#194/#195/#196/#197/#198/#199/#200/#204, update living specs and v0.2.0 workspace manifests.",
+      "input_digest": "sha256:309de2b6441e9e191ccc4e7ae0b04930a65598ea235dbad3b102f436e7293620"
+    },
+    {
+      "id": "cp-phase0-v020-2",
+      "summary": "Fallback committer identity on unconfigured bare repos in git_transport::rollup_writer_refs_two_parent and glacier_cli::glacier_capture_v2_cas so clean containers and CI runners pass without global gitconfig.",
+      "input_digest": "sha256:462b02a910c3d286649d02f7a868dcde52a1425bda0722678b585b2c58936c0a"
     }
   ],
   "intents": {
-    "intent:change_01MAGMRED4HTM598SDV28KN36J": {
+    "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -99,14 +119,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+      "id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement selective publication (#196) and independent following (#195)",
-      "refined_intent": "Implement selective publication (#196) and independent following (#195)",
+      "raw_intent": "Reconcile Phase 0 (#179, #180, #181) onto main and release Memoria v0.2.0\n\nReconcile Phase 0 (#179 Glacier v2 schema parity, #180 128-bit IDs/sharded segments/tiered LSM, #181 embeddable publishable memoria-core with git_transport) cleanly onto origin/main, preserve all recent security/packaging/shared-brain/publish-follow work, validate in Linux arm64 container, merge to main, and release v0.2.0.",
+      "refined_intent": "Reconcile Phase 0 (#179, #180, #181) onto main and release Memoria v0.2.0\n\nReconcile Phase 0 (#179 Glacier v2 schema parity, #180 128-bit IDs/sharded segments/tiered LSM, #181 embeddable publishable memoria-core with git_transport) cleanly onto origin/main, preserve all recent security/packaging/shared-brain/publish-follow work, validate in Linux arm64 container, merge to main, and release v0.2.0.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -119,7 +139,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement P0 selective publication (#196) and independent cross-owner following (#195) under Decapod governance, completing the Selective publication and independent following subsection of #194.",
+      "intent": "Reconcile Phase 0 (#179, #180, #181) onto main and release Memoria v0.2.0\n\nReconcile Phase 0 (#179 Glacier v2 schema parity, #180 128-bit IDs/sharded segments/tiered LSM, #181 embeddable publishable memoria-core with git_transport) cleanly onto origin/main, preserve all recent security/packaging/shared-brain/publish-follow work, validate in Linux arm64 container, merge to main, and release v0.2.0.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -129,130 +149,174 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented crates/memoria-core/src/selective_publish.rs and crates/memoria-core/src/follow.rs module boundaries, zero-ancestry destination transactions, and isolated follow mirrors.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "ddae8d5c766d93dc169d6db371e53826c6fa5b71b8b025e72757f0ff938e463c"
+          "reason": "Re-bound after hardening bare-repo fallback committer identity in git_transport::rollup_writer_refs_two_parent and glacier_cli::glacier_capture_v2_cas.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
+          "spec_material_hash": "86177b3fc5a2b65783e0bae3fbc45f43fcc009d9da01bfba312815d73f54ba81"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Added publish-preview, publish-apply, publish-withdraw, follow-add, follow-list, follow-remove, follow-refresh, follow-recall, and follow-import CLI contracts.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "b94f0b4c460e413f6c093b166f12e0baaa9f8cc45e7350053fe43a4178867d15"
+          "reason": "Re-bound after bare-repo identity fallback fix in git_transport and glacier_cli.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
+          "spec_material_hash": "b63dabb469cf60f81c6fc67df993e19d3f5633078e39e6dcd120c7646d6e741b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented selective publication preview/apply/withdraw workflows, forge visibility unobservability, prior-copy non-recallability, and isolated mirror follow operations.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "230530430117f89e309bef24585e5bd9b18dd0e1cd6749bf343001715ae09c4e"
+          "reason": "Re-bound after bare-repo identity fallback fix for clean Linux container and CI environments without global gitconfig.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
+          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented independent destination ancestry, #199/#200 Promote authority preconditions, graph-hop withdrawn-node suppression in retrieval.rs, and untrusted external follow quarantine.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "2a22cc8ee171c38b78a098c9f173fd17c8c1c0ed755a1c0754a001052046c9c9"
+          "reason": "Re-bound after bare-repo identity fallback fix; security boundaries unchanged.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
+          "spec_material_hash": "f605abc0c5a0e40791df84b000bacce25290ad9a972922fa13c6a275f9711d5d"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement selective publication (#196) and independent following (#195)",
+      "title": "Reconcile Phase 0 (#179, #180, #181) onto main and release Memoria v0.2.0",
       "todo_ids": [
-        "feat_01magmr2ana4bzak"
+        "cicd_01magrkvrdtbgyjp"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798002461Z"
+      "updated_at": "1798007955Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:41e44f391e1e2ffc34af3992a6bb48b011e32e1cc3f37375ba0fe03318bcfc7f",
+      "artifact_hash": "sha256:fa7df36658b196e28df6a44c64bf66b694a93f44d56cd0600c956bdb944e48b2",
       "checks": [
         {
-          "name": "ops_and_docs_142_144",
+          "name": "cargo_package_memoria_core",
           "status": "passed"
         },
         {
-          "name": "selective_publish_and_follow_196_195",
+          "name": "linux_arm64_existing_44_suites",
+          "status": "passed"
+        },
+        {
+          "name": "memoria_core_tests",
+          "status": "passed"
+        },
+        {
+          "name": "packaging_unittest",
+          "status": "passed"
+        },
+        {
+          "name": "phase0_memoria_core_v02_179_180_181",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "implementation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAGMREDRKTYQGAS43GZ4KP6N",
+            "detail": "trajectory:branch_01MAGRMTS4TEMA4GPRV53EFA5P",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAGRMTS4TEMA4GPRV53EFA5P",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAGMREDRKTYQGAS43GZ4KP6N": {
+          "branch_01MAGRMTS4TEMA4GPRV53EFA5P": {
             "evidence_only": true,
-            "id": "branch_01MAGMREDRKTYQGAS43GZ4KP6N",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "id": "branch_01MAGRMTS4TEMA4GPRV53EFA5P",
+            "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "implementation",
                 "custody_event_id": "event:4",
                 "observations": [
+                  "crates/memoria-core/src/derived_views.rs",
                   "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/shared_domain.rs",
-                  "crates/memoria-core/src/lifecycle.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/scale_store.rs",
                   "crates/memoria-core/src/store.rs",
                   "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/bitemporal.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "src/ops.rs",
-                  "src/sync.rs",
-                  "src/main.rs",
-                  "crates/memoria-core/src/selective_publish.rs",
-                  "crates/memoria-core/src/follow.rs",
+                  "packaging/release.py",
+                  "packaging/test_release.py",
+                  "flake.nix",
+                  "Cargo.toml",
+                  "Cargo.lock",
+                  "flake.nix",
+                  "crates/memoria-core/Cargo.toml",
+                  "crates/memoria-core/README.md",
                   "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/librarian.rs",
+                  "crates/memoria-core/src/derived_views.rs",
                   "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/retrieval.rs",
                   "src/lib.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "tests/selective_publish_and_follow_196_195.rs",
-                  "docs/selective-publication-and-following.md",
-                  "docs/docs.json",
-                  "docs/cli-reference.md",
-                  "docs/shared-second-brains.md",
-                  "docs/isolation-and-privacy.md"
+                  "tests/phase0_memoria_core_v02_179_180_181.rs",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/VALIDATION.md"
                 ],
                 "proof_refs": [
-                  "selective_publish_and_follow_196_195",
-                  "ops_and_docs_142_144"
+                  "phase0_memoria_core_v02_179_180_181",
+                  "memoria_core_tests",
+                  "packaging_unittest",
+                  "cargo_package_memoria_core"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "implementation",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/glacier_cli.rs"
+                ],
+                "proof_refs": [
+                  "linux_arm64_existing_44_suites"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -264,32 +328,39 @@
       "evidence": [],
       "inspected_files": [
         "crates/memoria-core/src/admission.rs",
-        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
         "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/lifecycle.rs",
-        "crates/memoria-core/src/review.rs",
-        "crates/memoria-core/src/shared_domain.rs",
+        "crates/memoria-core/src/scale_store.rs",
         "crates/memoria-core/src/store.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/sync.rs"
+        "flake.nix",
+        "packaging/release.py",
+        "packaging/test_release.py"
       ],
-      "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+      "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
       "modified_files": [
-        "crates/memoria-core/src/follow.rs",
+        ".decapod/config.toml",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/memoria-core/Cargo.toml",
+        "crates/memoria-core/README.md",
+        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
         "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/selective_publish.rs",
+        "crates/memoria-core/src/librarian.rs",
+        "crates/memoria-core/src/scale_store.rs",
         "crates/memoria-core/src/store.rs",
-        "docs/cli-reference.md",
-        "docs/docs.json",
-        "docs/isolation-and-privacy.md",
-        "docs/selective-publication-and-following.md",
-        "docs/shared-second-brains.md",
+        "flake.nix",
         "src/lib.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/selective_publish_and_follow_196_195.rs"
+        "tests/phase0_memoria_core_v02_179_180_181.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -297,10 +368,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAGMREDRKTYQGAS43GZ4KP6N",
+      "run_id": "branch_01MAGRMTS4TEMA4GPRV53EFA5P",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01magmr2ana4bzak",
+      "task_id": "cicd_01magrkvrdtbgyjp",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

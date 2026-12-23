@@ -590,11 +590,22 @@ pub fn intersect_source_permissions(sources: &[SourceAccessBoundary]) -> SourceA
     }
 }
 
-/// Optional in-memory query cache keyed by `(effective_scope_digest, index_cache_epoch, query)`.
-/// Automatically invalidated on any index write, revocation, or scope change (#123).
-#[derive(Clone, Debug, Default)]
+/// Default maximum entries retained by `LibrarianQueryCache` (#180).
+pub const DEFAULT_LIBRARIAN_CACHE_CAPACITY: usize = 256;
+
+/// Optional bounded in-memory query cache keyed by `(effective_scope_digest, index_cache_epoch, query)`.
+/// Automatically invalidated on any index write, revocation, or scope change (#123, #180).
+#[derive(Clone, Debug)]
 pub struct LibrarianQueryCache {
-    entries: Map<String, (u64, LibrarianResponse)>,
+    max_entries: usize,
+    tick: u64,
+    entries: Map<String, (u64, u64, LibrarianResponse)>,
+}
+
+impl Default for LibrarianQueryCache {
+    fn default() -> Self {
+        Self::with_capacity(DEFAULT_LIBRARIAN_CACHE_CAPACITY)
+    }
 }
 
 impl LibrarianQueryCache {
@@ -602,8 +613,56 @@ impl LibrarianQueryCache {
         Self::default()
     }
 
+    pub fn with_capacity(max_entries: usize) -> Self {
+        Self {
+            max_entries: max_entries.max(1),
+            tick: 0,
+            entries: Map::new(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.max_entries
+    }
+
     pub fn invalidate_all(&mut self) {
         self.entries.clear();
+    }
+
+    fn get_for_epoch(&mut self, key: &str, expected_epoch: u64) -> Option<LibrarianResponse> {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if let Some((epoch, last_used, resp)) = self.entries.get_mut(key) {
+            if *epoch == expected_epoch {
+                *last_used = tick;
+                return Some(resp.clone());
+            }
+        }
+        None
+    }
+
+    fn insert_bounded(&mut self, key: String, epoch: u64, resp: LibrarianResponse) {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if !self.entries.contains_key(&key) && self.entries.len() >= self.max_entries {
+            if let Some(evict_key) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (_, last_used, _))| *last_used)
+                .map(|(k, _)| k.clone())
+            {
+                self.entries.remove(&evict_key);
+            }
+        }
+        self.entries.insert(key, (epoch, tick, resp));
     }
 }
 
@@ -842,27 +901,25 @@ fn execute_librarian_query_core(
         query
     );
 
-    if let Some(ref c) = cache {
-        if let Some((epoch, cached_resp)) = c.entries.get(&cache_key) {
-            if *epoch == idx.cache_epoch {
-                // Even on cache hit, recheck live host authority at delivery time (#200)!
-                if let Some(recheck) = delivery_recheck {
-                    let (live_grant, live_auth_epoch, live_now, revoked) = recheck()?;
-                    if revoked
-                        || live_grant.denied_by_empty_intersection
-                        || live_auth_epoch != authority_epoch
-                        || live_grant.scope_digest() != effective.scope_digest()
-                        || live_now >= live_grant.expires_at
-                    {
-                        return Ok(LibrarianResponse::honest_abstention(
-                            requested_action,
-                            claimed_role_ignored,
-                            mediation_mode,
-                        ));
-                    }
+    if let Some(ref mut c) = cache {
+        if let Some(cached_resp) = c.get_for_epoch(&cache_key, idx.cache_epoch) {
+            // Even on cache hit, recheck live host authority at delivery time (#200)!
+            if let Some(recheck) = delivery_recheck {
+                let (live_grant, live_auth_epoch, live_now, revoked) = recheck()?;
+                if revoked
+                    || live_grant.denied_by_empty_intersection
+                    || live_auth_epoch != authority_epoch
+                    || live_grant.scope_digest() != effective.scope_digest()
+                    || live_now >= live_grant.expires_at
+                {
+                    return Ok(LibrarianResponse::honest_abstention(
+                        requested_action,
+                        claimed_role_ignored,
+                        mediation_mode,
+                    ));
                 }
-                return Ok(cached_resp.clone());
             }
+            return Ok(cached_resp);
         }
     }
 
@@ -983,8 +1040,7 @@ fn execute_librarian_query_core(
     };
 
     if let Some(ref mut c) = cache {
-        c.entries
-            .insert(cache_key, (live_idx.cache_epoch, resp.clone()));
+        c.insert_bounded(cache_key, live_idx.cache_epoch, resp.clone());
     }
 
     Ok(resp)
@@ -1071,4 +1127,53 @@ pub fn librarian_query_with_cache(
 /// Stateless entry point for CLI / embedded callers.
 pub fn librarian_query(req: &LibrarianQueryRequest) -> Result<LibrarianResponse> {
     librarian_query_with_cache(req, None)
+}
+
+/// Authorized, zero-leakage read-only query directly against a Glacier v2 `ScaleStore` (#179).
+/// Enforces host-bound `LibrarianGrant`, anti-proxy `delegated_for` monotonic intersection (#199),
+/// fail-closed `max_sensitivity`, expiry/revocation, and `DatagramPlane::AdvisoryMemory` isolation.
+pub fn librarian_query_glacier_v2(
+    store: &crate::scale_store::ScaleStore,
+    words: &[&str],
+    grant: &LibrarianGrant,
+    delegated_for: Option<&LibrarianGrant>,
+    now_unix: i64,
+    limit: usize,
+) -> Result<Vec<crate::scale_store::GlacierV2Record>> {
+    let effective = match delegated_for {
+        Some(downstream) => grant.intersect_with_requesting_caller(downstream),
+        None => grant.clone(),
+    };
+    if effective.denied_by_empty_intersection
+        || now_unix >= effective.expires_at
+        || !effective.allowed_actions.contains(&LibrarianAction::Search)
+    {
+        return Ok(Vec::new());
+    }
+    let store_path = store.root.to_string_lossy().to_string();
+    if !effective
+        .effective_store_scope()
+        .permits(Some(&store_path), false, false)
+    {
+        return Ok(Vec::new());
+    }
+    let max_sensitivity = match effective.max_sensitivity {
+        0 => crate::Sensitivity::PublicSafe,
+        1 => crate::Sensitivity::Internal,
+        2 => crate::Sensitivity::Confidential,
+        _ => crate::Sensitivity::Restricted,
+    };
+    let q = crate::scale_store::GlacierV2Query {
+        required_plane: Some(crate::DatagramPlane::AdvisoryMemory),
+        max_sensitivity: Some(max_sensitivity),
+        metadata_filter: None,
+        words: words.to_vec(),
+        required_label: None,
+        include_withdrawn: false,
+        include_redacted: false,
+        as_of_unix: u64::try_from(now_unix).ok(),
+        limit: limit.max(1),
+    };
+    let (records, _) = store.query_v2(&q, None)?;
+    Ok(records)
 }

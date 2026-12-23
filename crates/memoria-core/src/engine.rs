@@ -202,6 +202,11 @@ pub fn core_info() -> Value {
         "datagram_max_payload_bytes": 240,
         "decapod_dependency": false,
         "decapod_executable_invocation": false,
+        "glacier_v2": true,
+        "bare_repo_supported": true,
+        "partial_clone_supported": true,
+        "multi_ref_cas_supported": true,
+        "datagram_planes": ["advisory_memory", "control_plane"],
         "compatibility_policy": {
             "older_repos_supported": true,
             "optional_graph_fields": ["attention", "aliases", "attachments", "bitemporal"],
@@ -222,16 +227,21 @@ pub struct MemoriaEngine {
 }
 
 impl MemoriaEngine {
-    /// Open an existing Git repository (or linked worktree) at `repo_root`.
+    /// Open an existing Git repository (standard checkout, linked worktree, OR bare Git
+    /// repository) at `repo_root` (#181).
     pub fn open(repo_root: impl Into<PathBuf>) -> Result<Self, CoreError> {
         let root = repo_root.into();
-        if !root.join(".git").exists() {
+        if !crate::git_transport::is_git_repository(&root) {
             return Err(CoreError::InvalidRepo(format!(
-                "{} does not contain a .git directory or worktree pointer",
+                "{} is neither a Git worktree (.git) nor a bare Git repository",
                 root.display()
             )));
         }
         Ok(Self { repo_root: root })
+    }
+
+    pub fn is_bare(&self) -> bool {
+        crate::git_transport::is_bare_git_repository(&self.repo_root)
     }
 
     pub fn repo_root(&self) -> &Path {
@@ -326,7 +336,9 @@ impl MemoriaEngine {
         rev: &str,
         node_id: u32,
     ) -> Result<Option<ConversationProvenance>, CoreError> {
-        Ok(self.read_auxiliary(rev, node_id)?.and_then(|aux| provenance_from_aux(&aux)))
+        Ok(self
+            .read_auxiliary(rev, node_id)?
+            .and_then(|aux| provenance_from_aux(&aux)))
     }
 
     pub fn list_provenance(
@@ -339,10 +351,7 @@ impl MemoriaEngine {
         })
     }
 
-    pub fn conversation_recall(
-        &self,
-        req: &ConversationRecallRequest,
-    ) -> Result<Value, CoreError> {
+    pub fn conversation_recall(&self, req: &ConversationRecallRequest) -> Result<Value, CoreError> {
         self.run(|| conversation_recall(req))
     }
 
@@ -498,12 +507,153 @@ impl MemoriaEngine {
         new_oid: &str,
         expected_old_oid: Option<&str>,
     ) -> Result<(), CoreError> {
+        self.atomic_update_refs_local(&[crate::git_transport::RefCasOp::Update {
+            ref_name: ref_name.to_owned(),
+            new_oid: new_oid.to_owned(),
+            expected_old_oid: expected_old_oid.map(str::to_owned),
+        }])
+    }
+
+    /// Open a scoped persistent `git cat-file --batch` reader against this repository (#181).
+    pub fn batch_reader(&self) -> Result<crate::git_transport::GitBatchReader, CoreError> {
+        crate::git_transport::GitBatchReader::open(&self.repo_root)
+            .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Fetch explicit refspecs (optionally with `--filter=blob:none`) from `remote` (#181).
+    pub fn fetch_targeted_refs(
+        &self,
+        remote: &str,
+        refspecs: &[&str],
+        filter_blobless: bool,
+    ) -> Result<(), CoreError> {
+        crate::git_transport::fetch_targeted_refs(
+            &self.repo_root,
+            remote,
+            refspecs,
+            filter_blobless,
+        )
+        .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Execute an all-or-nothing local multi-ref CAS transaction (`git update-ref --stdin`) (#181).
+    pub fn atomic_update_refs_local(
+        &self,
+        ops: &[crate::git_transport::RefCasOp],
+    ) -> Result<(), CoreError> {
+        crate::git_transport::atomic_update_refs_local(&self.repo_root, ops)
+            .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Execute an all-or-nothing remote multi-ref CAS push (`git push --atomic --force-with-lease`) (#181).
+    pub fn atomic_push_refs_cas(
+        &self,
+        remote: &str,
+        ops: &[crate::git_transport::RefCasOp],
+    ) -> Result<(), CoreError> {
+        crate::git_transport::atomic_push_refs_cas(&self.repo_root, remote, ops)
+            .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Commit files onto a disjoint per-agent writer ref atomically via CAS (#181).
+    pub fn commit_files_to_writer_ref(
+        &self,
+        writer_ref: &str,
+        files: &[(String, Vec<u8>)],
+        message: &str,
+    ) -> Result<String, CoreError> {
+        crate::git_transport::commit_files_to_writer_ref(
+            &self.repo_root,
+            writer_ref,
+            files,
+            message,
+        )
+        .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Push a disjoint writer ref with bounded jittered retry backoff (#181).
+    pub fn push_writer_ref_with_retry(
+        &self,
+        remote: &str,
+        writer_ref: &str,
+        max_attempts: usize,
+    ) -> Result<usize, CoreError> {
+        crate::git_transport::push_writer_ref_with_retry(
+            &self.repo_root,
+            remote,
+            writer_ref,
+            max_attempts,
+        )
+        .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Create a true multi-parent rollup merge commit advancing `target_ref` via CAS (#181).
+    pub fn rollup_writer_refs_two_parent(
+        &self,
+        target_ref: &str,
+        base_oid: Option<&str>,
+        writer_tips: &[&str],
+        merged_tree_oid: &str,
+        message: &str,
+    ) -> Result<String, CoreError> {
+        crate::git_transport::rollup_writer_refs_two_parent(
+            &self.repo_root,
+            target_ref,
+            base_oid,
+            writer_tips,
+            merged_tree_oid,
+            message,
+        )
+        .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Capture a full-metadata Glacier v2 record (`memoria.scale.v2`) onto `target_ref` via CAS (#179).
+    pub fn capture_glacier_v2_cas(
+        &self,
+        base_rev: Option<&str>,
+        target_ref: &str,
+        expected_old_oid: Option<&str>,
+        writer_id: &str,
+        rec: crate::scale_store::GlacierV2Record,
+        overflow_bytes: Option<&[u8]>,
+    ) -> Result<Value, CoreError> {
         self.run(|| {
-            let old = expected_old_oid.unwrap_or("0000000000000000000000000000000000000000");
-            let cmd = format!("update {ref_name} {new_oid} {old}\n");
-            git(&["update-ref", "--stdin"], cmd.as_bytes())
-                .map_err(|_| format!("cas failed updating {ref_name} from {old} to {new_oid}"))?;
-            Ok(())
+            crate::glacier_cli::glacier_capture_v2_cas(
+                base_rev,
+                target_ref,
+                expected_old_oid,
+                writer_id,
+                rec,
+                overflow_bytes,
+            )
         })
+    }
+
+    /// Query Glacier v2 records at `rev` using persistent `GitBatchReader` with strict
+    /// `DatagramPlane`, `Sensitivity`, `Metadata`, bitemporal, and redaction enforcement (#179).
+    pub fn query_glacier_v2(
+        &self,
+        rev: &str,
+        query: &crate::scale_store::GlacierV2Query<'_>,
+    ) -> Result<Vec<crate::scale_store::GlacierV2Record>, CoreError> {
+        self.run(|| crate::glacier_cli::glacier_query_v2_git(rev, query))
+    }
+
+    /// Read and SHA-256-verify a Glacier v2 overflow blob at `rev` (#179).
+    pub fn read_glacier_overflow(
+        &self,
+        rev: &str,
+        expected_sha256: &str,
+    ) -> Result<Vec<u8>, CoreError> {
+        self.run(|| crate::glacier_cli::glacier_read_overflow_git(rev, expected_sha256))
+    }
+
+    /// Losslessly migrate a v2 flat repository revision to Glacier v2 (`memoria.scale.v2`) (#179).
+    pub fn migrate_to_glacier_v2(
+        &self,
+        base_rev: &str,
+        branch_slug: &str,
+    ) -> Result<Value, CoreError> {
+        self.run(|| crate::glacier_cli::migrate_v2_to_glacier_v2(base_rev, branch_slug))
     }
 }

@@ -12,6 +12,7 @@ pub mod derived_views;
 pub mod edges;
 pub mod engine;
 pub mod follow;
+pub mod git_transport;
 pub mod glacier_cli;
 pub mod librarian;
 pub mod lifecycle;
@@ -312,5 +313,125 @@ impl Datagram {
         };
         n.validate(refs)?;
         Ok(n)
+    }
+}
+
+/// Strict authority-plane discriminator for Glacier v2 and embedded consumers (#179).
+///
+/// Advisory memory (`AdvisoryMemory`) can NEVER confer authority, mutate control-plane
+/// state, or discharge obligations; control-plane records (`ControlPlane`) are isolated.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DatagramPlane {
+    #[default]
+    AdvisoryMemory = 0,
+    ControlPlane = 1,
+}
+
+impl DatagramPlane {
+    pub const fn as_u8(self) -> u8 {
+        self as u8
+    }
+
+    pub fn from_u8(code: u8) -> Result<Self, String> {
+        match code {
+            0 => Ok(Self::AdvisoryMemory),
+            1 => Ok(Self::ControlPlane),
+            other => Err(format!("unknown DatagramPlane discriminant {other}")),
+        }
+    }
+}
+
+/// Collision-free, time-ordered 128-bit record identifier for parallel multi-writer
+/// Glacier v2 ingestion (#180).
+///
+/// Bit layout (big-endian sortable):
+/// - bits `127..80` (48 bits): Unix epoch milliseconds
+/// - bits `79..48`  (32 bits): deterministic writer tag (FNV-1a32 over writer_id)
+/// - bits `47..0`   (48 bits): process-monotonic sequence counter
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RecordId(pub u128);
+
+static RECORD_ID_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+impl RecordId {
+    /// Generate a collision-free 128-bit ID scoped to `writer_id`.
+    pub fn generate(writer_id: &str) -> Self {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0)
+            & 0x0000_ffff_ffff_ffff;
+        let mut h: u32 = 0x811c_9dc5;
+        for &b in writer_id.as_bytes() {
+            h ^= b as u32;
+            h = h.wrapping_mul(0x0100_0193);
+        }
+        if writer_id.is_empty() {
+            h ^= std::process::id();
+            h = h.wrapping_mul(0x0100_0193);
+        }
+        let seq = RECORD_ID_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            & 0x0000_ffff_ffff_ffff;
+        let raw = ((now_ms as u128) << 80) | ((h as u128) << 48) | (seq as u128);
+        Self(raw)
+    }
+
+    /// Construct a deterministic `RecordId` from a legacy sequential `u32` ID.
+    pub const fn from_u32(legacy_id: u32) -> Self {
+        Self(legacy_id as u128)
+    }
+
+    pub const fn to_le_bytes(self) -> [u8; 16] {
+        self.0.to_le_bytes()
+    }
+
+    pub const fn from_le_bytes(bytes: [u8; 16]) -> Self {
+        Self(u128::from_le_bytes(bytes))
+    }
+
+    pub fn to_hex(self) -> String {
+        format!("{:032x}", self.0)
+    }
+
+    pub fn from_hex(s: &str) -> Result<Self, String> {
+        let trimmed = s.trim();
+        if trimmed.len() != 32 {
+            return Err(format!("invalid RecordId hex length: {}", trimmed.len()));
+        }
+        u128::from_str_radix(trimmed, 16)
+            .map(Self)
+            .map_err(|e| format!("invalid RecordId hex: {e}"))
+    }
+}
+
+impl std::fmt::Display for RecordId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:032x}", self.0)
+    }
+}
+
+impl serde::Serialize for RecordId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_hex())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for RecordId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        Self::from_hex(&s).map_err(serde::de::Error::custom)
     }
 }
