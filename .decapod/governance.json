@@ -167,6 +167,11 @@
       "id": "cp-store-discover-epistemic",
       "summary": "Advertise epistemic reconciliation, disputes, correction advisories, and graph-backed PRISM subcommands in memoria discover",
       "input_digest": "sha256:8f19729af90de505688a13cee20f4351b372c56fe44f654c591490e4d17e6839"
+    },
+    {
+      "id": "cp-sync-merge-bitemporal",
+      "summary": "Preserve bitemporal metadata across both branches during deterministic 3-way sync reconciliation",
+      "input_digest": "sha256:209a0e0affab9067706d82e84f8b8d4898fc6d596511554c5402353d7f4a4a39"
     }
   ],
   "intents": {
