@@ -889,7 +889,19 @@ const STOPWORDS: &[&str] = &[
     "between", "through", "across", "per", "via", "use", "uses", "used", "using", "set", "sets",
     "value", "values", "default", "defaults", "is", "be", "to", "of", "in", "on", "at", "by",
     "as", "or", "if", "it", "we", "our", "they", "their", "no", "yes", "true", "false",
+    "require", "requires", "required", "prohibit", "prohibits", "prohibited", "mandate",
+    "mandates", "mandated", "allow", "allows", "allowed", "forbid", "forbids", "forbidden",
+    "enable", "enables", "enabled", "disable", "disables", "disabled", "policy", "policies",
+    "rule", "rules", "second", "seconds", "minute", "minutes", "hour", "hours", "day", "days",
+    "week", "weeks", "month", "months", "year", "years", "percent",
 ];
+
+fn current_unix_epoch() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
 
 const NEGATIVE_CUES: &[&str] = &[
     "not", "never", "no", "none", "disabled", "disable", "forbidden", "forbid", "prohibited",
@@ -1176,7 +1188,10 @@ pub fn discover_semantic_contradictions(
     let (commit, main_only_verified) =
         verify_accepted_ancestry(&req.revision, req.accepted_tip.as_deref())?;
     let snap = Snapshot::load(&commit)?;
-    let now = req.as_of_valid.unwrap_or(i64::MAX / 2);
+    let now = req
+        .as_of_valid
+        .or(req.as_of_known)
+        .unwrap_or_else(current_unix_epoch);
     let (withdrawn_ids, superseded_ids, explicit_contradicts) = collect_lifecycle_sets(&snap);
 
     let subject_stems: Set<String> = req
@@ -1512,7 +1527,10 @@ pub fn list_disputes(q: &DisputeQuery) -> Result<DisputeListResponse> {
     let (commit, main_only_verified) =
         verify_accepted_ancestry(&q.revision, q.accepted_tip.as_deref())?;
     let snap = Snapshot::load(&commit)?;
-    let now = q.as_of_valid.unwrap_or(i64::MAX / 2);
+    let now = q
+        .as_of_valid
+        .or(q.as_of_known)
+        .unwrap_or_else(current_unix_epoch);
     let (withdrawn_ids, _, _) = collect_lifecycle_sets(&snap);
     let lineage = build_graph_origin_lineage(&snap);
 
@@ -2233,7 +2251,7 @@ pub fn compute_correction_advisories(
 ) -> Result<CorrectionAdvisoryResponse> {
     let from_oid = revision(&req.from_rev)?;
     let to_oid = revision(&req.to_rev)?;
-    let now = req.now.unwrap_or(i64::MAX / 2);
+    let now = req.now.unwrap_or_else(current_unix_epoch);
 
     // 1. Revoked recipient check (fail closed with zero leakage of nodes, paths, or counts!).
     if req.host_authority_revoked {

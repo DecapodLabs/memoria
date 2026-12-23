@@ -172,6 +172,11 @@
       "id": "cp-sync-merge-bitemporal",
       "summary": "Preserve bitemporal metadata across both branches during deterministic 3-way sync reconciliation",
       "input_digest": "sha256:209a0e0affab9067706d82e84f8b8d4898fc6d596511554c5402353d7f4a4a39"
+    },
+    {
+      "id": "cp-epistemic-grant-now-stopwords",
+      "summary": "Use live Unix epoch fallback for grant checks and tighten domain stopwords in semantic contradiction discovery",
+      "input_digest": "sha256:c1a470293a48ad61b6f753cc2ebb129687daa25b10f4583374a8554e75b52b81"
     }
   ],
   "intents": {
