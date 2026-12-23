@@ -216,6 +216,11 @@
       "id": "final-reviews-v2",
       "summary": "Record canonical spec reviews and trajectory evidence on clean Decapod 0.199.0 branch (#138, #168)",
       "input_digest": "sha256:fca8ffde9caffff5845f4f46d0787a2206051e440b6a4fdb9781df96cb698f91"
+    },
+    {
+      "id": "bind-trajectory-task-v2",
+      "summary": "Bind trajectory epistemic_v2_0199 to claimed task cicd_01maj0p86a4cm571",
+      "input_digest": "sha256:6b883993fddb7fd5e602d68417c267f89783f862934a15dd124f3530bd88cb54"
     }
   ],
   "intents": {
@@ -301,7 +306,7 @@
       "active_boundaries": [
         "No parallel governance mechanism in Memoria; zero Decapod dependency in memoria-core; no unilateral truth establishment; Decapod 0.199.0 release parity with origin/main and crates.io CI."
       ],
-      "artifact_hash": "sha256:4ce5172bdb81e9fa1a6a8f1da1c5c91900661229f4c3d49ebd8fbdb4060ac314",
+      "artifact_hash": "sha256:bfb1215b98bcc50a8cdf0b4b6d69c13e782ab10df39ddde30175065618d9f71a",
       "checks": [
         {
           "name": "epistemic_reconciliation_138_168",
@@ -316,6 +321,7 @@
           "status": "passed"
         }
       ],
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
@@ -389,6 +395,7 @@
       "run_id": "epistemic_v2_0199",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
+      "task_id": "cicd_01maj0p86a4cm571",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
