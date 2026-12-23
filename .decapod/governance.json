@@ -187,6 +187,11 @@
       "id": "cp-epistemic-polarity-verbs",
       "summary": "Include 3rd-person singular policy verbs in epistemic polarity cues (requires/prohibits/mandates/forbids)",
       "input_digest": "sha256:97908c94a4d326c96e4e75698354ce3fe9526599f64a5c1595f6a3d1cbc4504d"
+    },
+    {
+      "id": "cp-cli-epistemic-admit-evref",
+      "summary": "Unwrap Result<String> from KernelResolutionReceipt::to_evidence_ref in epistemic-admit CLI output",
+      "input_digest": "sha256:76ae7acdf9ac95b71144dfb398aed107a45bfc0ab5affd85234889d1366a6060"
     }
   ],
   "intents": {

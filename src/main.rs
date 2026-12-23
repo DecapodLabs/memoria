@@ -635,9 +635,10 @@ fn run() -> Result<Value, String> {
         [op] if op == "epistemic-admit" => {
             let req: memoria::decapod_kernel::EpistemicAdmitRequest = input_strict()?;
             let receipt = memoria::decapod_kernel::epistemic_admit_resolution(&req)?;
+            let evidence_ref = receipt.to_evidence_ref()?;
             Ok(json!({
                 "receipt": receipt,
-                "evidence_ref": receipt.to_evidence_ref(),
+                "evidence_ref": evidence_ref,
             }))
         }
         [op] if op == "epistemic-reopen" => {
