@@ -110,6 +110,14 @@
       "proof_refs": [
         "tests/shared_second_brain_194.rs"
       ]
+    },
+    {
+      "id": "shared-brains-194-merge-d23f06e",
+      "summary": "Merge origin/main d23f06e (Homebrew v0.1.1 sync) into shared second brains (#194)",
+      "input_digest": "sha256:e9d3061be4e6aa4dc9a3938048479135f33f7c9e194c6fdc525b69d21fdbfe06",
+      "proof_refs": [
+        "tests/shared_second_brain_194.rs"
+      ]
     }
   ],
   "intents": {
