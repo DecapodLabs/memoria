@@ -176,13 +176,26 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
         max_sensitivity: 1,
         grant_expires_at: Some(9_999_999),
         now: Some(6000),
+        ..Default::default()
     };
 
     let day0_cases = vec![
-        ("ERR_TLS_ALPN_MISMATCH negotiate_tls_alpn", Some("th-alpn"), Some("payments")),
-        ("SQLITE_BUSY wal_checkpoint_recovery", Some("th-wal"), Some("storage")),
+        (
+            "ERR_TLS_ALPN_MISMATCH negotiate_tls_alpn",
+            Some("th-alpn"),
+            Some("payments"),
+        ),
+        (
+            "SQLITE_BUSY wal_checkpoint_recovery",
+            Some("th-wal"),
+            Some("storage"),
+        ),
         ("CANARY_160_SECRET private note", None, Some("payments")),
-        ("nonexistent quantum flux capacitor error", None, Some("payments")),
+        (
+            "nonexistent quantum flux capacitor error",
+            None,
+            Some("payments"),
+        ),
     ];
 
     let mut warm_latencies = Vec::new();
@@ -281,10 +294,30 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
     let engine = MemoriaEngine::open(&repo_dir).unwrap();
 
     let notes_data = [
-        (1u32, "payments gateway uses TLS 1.3 ALPN strict handshake", "1700001000", 1000i64),
-        (2u32, "payments gateway reversal: disable legacy TLS 1.1 fallback", "1700002000", 2000i64),
-        (3u32, "storage WAL recovery requires busy_timeout 5000ms for SQLITE_BUSY", "1700001500", 1500i64),
-        (4u32, "glacier archive rollover packs cold datagrams without delta compression", "1700001800", 1800i64),
+        (
+            1u32,
+            "payments gateway uses TLS 1.3 ALPN strict handshake",
+            "1700001000",
+            1000i64,
+        ),
+        (
+            2u32,
+            "payments gateway reversal: disable legacy TLS 1.1 fallback",
+            "1700002000",
+            2000i64,
+        ),
+        (
+            3u32,
+            "storage WAL recovery requires busy_timeout 5000ms for SQLITE_BUSY",
+            "1700001500",
+            1500i64,
+        ),
+        (
+            4u32,
+            "glacier archive rollover packs cold datagrams without delta compression",
+            "1700001800",
+            1800i64,
+        ),
     ];
     let mut note_ids = Vec::new();
     let mut note_payloads: Map<u32, String> = Map::new();
@@ -392,15 +425,13 @@ fn issue_160_frozen_benchmark_day_zero_and_bounded_rrf_vs_shipped_baseline() {
             .or_else(|| base_val["results"].as_array())
             .cloned()
             .unwrap_or_default();
-        assert!(!hits.is_empty(), "shipped LocalHybrid baseline must return hits for '{query}'");
+        assert!(
+            !hits.is_empty(),
+            "shipped LocalHybrid baseline must return hits for '{query}'"
+        );
         let hit_pairs: Vec<(u32, f64)> = hits
             .iter()
-            .filter_map(|h| {
-                Some((
-                    h["id"].as_u64()? as u32,
-                    h["score"].as_f64().unwrap_or(0.0),
-                ))
-            })
+            .filter_map(|h| Some((h["id"].as_u64()? as u32, h["score"].as_f64().unwrap_or(0.0))))
             .collect();
 
         if let Some(pos) = hit_pairs.iter().position(|(id, _)| id == expected_id) {

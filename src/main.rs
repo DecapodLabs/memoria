@@ -11,7 +11,9 @@ use memoria::{
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
-    librarian::{librarian_query, os_isolation_boundaries},
+    librarian::{
+        librarian_query, librarian_query_mediated, os_isolation_boundaries, FileBackedHostAuthority,
+    },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
     lineage::note_lineage,
     local_conversations::{
@@ -169,7 +171,9 @@ fn run() -> Result<Value, String> {
         [op, flag] if op == "init" && flag == "--local-only" => {
             return init_store(store_override.as_deref())
         }
-        [op, path, flag] if op == "init" && flag == "--local-only" => return init_store(Some(path)),
+        [op, path, flag] if op == "init" && flag == "--local-only" => {
+            return init_store(Some(path))
+        }
         _ => {}
     }
 
@@ -216,7 +220,8 @@ fn run() -> Result<Value, String> {
             Ok(v.summary_json())
         }
         [op, flag, path] if op == "verify-classification" && flag == "--file" => {
-            let raw = std::fs::read_to_string(path).map_err(|_| "failed reading classification file")?;
+            let raw =
+                std::fs::read_to_string(path).map_err(|_| "failed reading classification file")?;
             let v = memoria::schema::validate_classification_json(&raw)
                 .map_err(|e| format!("{}: {}", e.code(), e))?;
             Ok(v.summary_json())
@@ -490,6 +495,17 @@ fn run() -> Result<Value, String> {
         [op] if op == "derived-view" => handle_derived_view(&input()?),
         [op] if op == "librarian" => {
             let resp = librarian_query(&input()?)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "librarian-mediated" => {
+            let policy_path = std::env::var("MEMORIA_HOST_AUTHORITY_FILE").map_err(|_| {
+                "MEMORIA_HOST_AUTHORITY_FILE must be set by the trusted host boundary (fail-closed)"
+                    .to_string()
+            })?;
+            let provider = FileBackedHostAuthority {
+                policy_path: std::path::PathBuf::from(policy_path),
+            };
+            let resp = librarian_query_mediated(&provider, &input()?, None)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "librarian-boundaries" => Ok(os_isolation_boundaries()),

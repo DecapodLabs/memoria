@@ -292,6 +292,7 @@ fn issue_126_extended_cross_client_qualification_end_to_end() {
             LibrarianAction::Cite,
         ]),
         expires_at: 2_000_000_000,
+        ..Default::default()
     };
     let mut cache = LibrarianQueryCache::new();
 

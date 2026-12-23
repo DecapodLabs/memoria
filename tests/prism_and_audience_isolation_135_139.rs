@@ -74,6 +74,7 @@ fn make_grant(
         max_sensitivity,
         allowed_actions: full_actions(),
         expires_at,
+        ..Default::default()
     }
 }
 
@@ -99,7 +100,8 @@ fn issue_135_prism_relevance_origin_replay_two_libraries_glacier_bounds_and_no_p
         source_id: "note-primary".to_string(),
         origin_id: "orig-primary-report".to_string(),
         revision: 3,
-        text: "Zero-copy glacier packfiles cut cold recall memory by 80 percent on NVMe".to_string(),
+        text: "Zero-copy glacier packfiles cut cold recall memory by 80 percent on NVMe"
+            .to_string(),
         kind: PrismReasonKind::CorroboratingObservation,
         tier: PrismSourceTier::ActiveNote,
         span_start: 0,
@@ -107,7 +109,11 @@ fn issue_135_prism_relevance_origin_replay_two_libraries_glacier_bounds_and_no_p
         timestamp: 1000,
         valid_from: Some(900),
         valid_until: None,
-        relationship_path: vec!["glacier".to_string(), "supports".to_string(), "cold_recall".to_string()],
+        relationship_path: vec![
+            "glacier".to_string(),
+            "supports".to_string(),
+            "cold_recall".to_string(),
+        ],
         graph_hops: 1,
         is_prism_or_summary: false,
         exposure_only: false,
@@ -285,12 +291,19 @@ fn issue_135_prism_relevance_origin_replay_two_libraries_glacier_bounds_and_no_p
         "primary + 20 copies + summary must collapse to exactly 1 independent supporting origin"
     );
     assert_eq!(
-        resp1.origin_accounting.contradicting.independent_support_count, 1,
+        resp1
+            .origin_accounting
+            .contradicting
+            .independent_support_count,
+        1,
         "independent contradiction must count as 1 independent contradicting origin"
     );
     assert_eq!(resp1.archive_reads_used, 1);
     assert!(
-        !resp1.reasons.iter().any(|r| r.source_id == "just-saved-item" || r.source_id == "exposure-only-link"),
+        !resp1
+            .reasons
+            .iter()
+            .any(|r| r.source_id == "just-saved-item" || r.source_id == "exposure-only-link"),
         "just-saved item and exposure-only link must be excluded"
     );
 
@@ -303,11 +316,18 @@ fn issue_135_prism_relevance_origin_replay_two_libraries_glacier_bounds_and_no_p
         "withdrawing primary must transitively invalidate all 20 copies and their generated summary"
     );
     assert_eq!(
-        resp_after_withdraw.origin_accounting.contradicting.independent_support_count, 1,
+        resp_after_withdraw
+            .origin_accounting
+            .contradicting
+            .independent_support_count,
+        1,
         "independent contradiction must remain intact"
     );
     assert_eq!(resp_after_withdraw.reasons.len(), 1);
-    assert_eq!(resp_after_withdraw.reasons[0].kind, PrismReasonKind::Counterevidence);
+    assert_eq!(
+        resp_after_withdraw.reasons[0].kind,
+        PrismReasonKind::Counterevidence
+    );
 
     // 3. Ambiguous provenance only -> must abstain (`abstained_ambiguous_provenance`).
     let mut ambig_lineage = Map::new();
@@ -631,8 +651,16 @@ fn issue_139_canary_non_interference_cache_isolation_and_158_159_revocation_race
         root_id: Some("r-priv".to_string()),
     })
     .unwrap();
-    dv_store.withdrawn_sources.insert("root::r-priv".to_string());
-    record_corpus_change(&mut dv_store, "rev-2-revoked", None, "withdrawal_r_priv", true);
+    dv_store
+        .withdrawn_sources
+        .insert("root::r-priv".to_string());
+    record_corpus_change(
+        &mut dv_store,
+        "rev-2-revoked",
+        None,
+        "withdrawal_r_priv",
+        true,
+    );
 
     // Stale refresh attempt using pre-revocation epoch MUST be rejected (no stale refresh wins race!).
     let race_err = refresh_pinned_question_cas(
@@ -653,7 +681,8 @@ fn issue_139_canary_non_interference_cache_isolation_and_158_159_revocation_race
     control_store.source_access.remove("orig-priv");
     control_store.withdrawn_sources.clear();
 
-    let narrow_export = export_authorized_views(&dv_store, &Set::new(), 3250, &narrow_grant_b, 3250);
+    let narrow_export =
+        export_authorized_views(&dv_store, &Set::new(), 3250, &narrow_grant_b, 3250);
     let control_export =
         export_authorized_views(&control_store, &Set::new(), 3250, &narrow_grant_b, 3250);
     assert_eq!(narrow_export, control_export);
