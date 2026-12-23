@@ -1741,9 +1741,25 @@ impl TruthIndex {
             }
         }
 
-        // Pass 2: collect supersession, contradiction, verified resolutions, and reopens.
-        let mut latest_resolve: Map<u32, (i64, u32)> = Map::new();
-        let mut latest_reopen: Map<u32, (i64, u32)> = Map::new();
+        // Pass 2: collect supersession and explicit contradiction adjacency first.
+        for (&id, ctx) in &snap.graph.nodes {
+            if withdrawn.contains(&id) || Self::is_quarantined_text(snap, id) {
+                continue;
+            }
+            for edge in &ctx.edges {
+                let kind = crate::edges::EdgeKind::classify(&edge.kind);
+                if kind.is_supersession() {
+                    superseded_by.entry(edge.target).or_default().push(id);
+                } else if kind.is_contradiction() {
+                    contradicts.entry(id).or_default().insert(edge.target);
+                    contradicts.entry(edge.target).or_default().insert(id);
+                }
+            }
+        }
+
+        // Pass 3: collect Decapod-verified resolutions and explicit reopens.
+        let mut latest_resolve: Map<u32, (u64, u32)> = Map::new();
+        let mut latest_reopen: Map<u32, (u64, u32)> = Map::new();
 
         for (&id, ctx) in &snap.graph.nodes {
             if withdrawn.contains(&id) || Self::is_quarantined_text(snap, id) {
@@ -1757,18 +1773,24 @@ impl TruthIndex {
                 .unwrap_or(0);
             for edge in &ctx.edges {
                 let kind = crate::edges::EdgeKind::classify(&edge.kind);
-                if kind.is_supersession() {
-                    superseded_by.entry(edge.target).or_default().push(id);
-                } else if kind.is_contradiction() {
-                    contradicts.entry(id).or_default().insert(edge.target);
-                    contradicts.entry(edge.target).or_default().insert(id);
-                } else if kind == crate::edges::EdgeKind::Resolves {
+                if kind == crate::edges::EdgeKind::Resolves {
                     // Only a Decapod-verified KernelResolutionReceipt may settle a dispute (#168).
                     let verified_receipt = edge
                         .evidence_ref
                         .as_deref()
                         .and_then(crate::epistemic::KernelResolutionReceipt::from_evidence_ref)
-                        .and_then(|r| r.verify_structure().ok().map(|()| r));
+                        .and_then(|r| {
+                            let mut expected_nodes = Set::new();
+                            expected_nodes.insert(edge.target);
+                            expected_nodes.insert(r.adopted_node_id);
+                            if let Some(peers) = contradicts.get(&edge.target) {
+                                expected_nodes.extend(peers.iter().copied());
+                            }
+                            if let Some(peers) = contradicts.get(&r.adopted_node_id) {
+                                expected_nodes.extend(peers.iter().copied());
+                            }
+                            r.verify_structure(&expected_nodes).ok().map(|()| r)
+                        });
                     if let Some(receipt) = verified_receipt {
                         let key = (ts, id);
                         let mut settled = vec![edge.target, receipt.adopted_node_id];

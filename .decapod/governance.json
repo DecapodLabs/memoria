@@ -132,6 +132,11 @@
       "id": "cp-retrieval-truth-index",
       "summary": "Honor withdraws, Decapod-verified resolves, reopens, and 1-result dispute continuation in TruthIndex and evidence_query_v2",
       "input_digest": "sha256:db689a71dd81544447dd58f38f099c72e26764b6542276bd151a19bb38099b60"
+    },
+    {
+      "id": "cp-retrieval-truth-index-fix",
+      "summary": "Pass dispute node set to KernelResolutionReceipt::verify_structure and use u64 timestamps in TruthIndex",
+      "input_digest": "sha256:687a9aad0382b4359d6c83dbb00e605192a3e7c4d28e423e147e4cacaff2bff2"
     }
   ],
   "intents": {
