@@ -197,6 +197,11 @@
       "id": "cp-epistemic-evidence-meta",
       "summary": "Classify pure supporting/verification evidence nodes as dispute metadata rather than third competing sides",
       "input_digest": "sha256:1e31396b0b1e83a70a1a7f91c2cf26e54f49e1fecb0bbda362dbc2bab265707f"
+    },
+    {
+      "id": "cp-tests-epistemic-138-168",
+      "summary": "Add comprehensive deterministic and adversarial 7-stage governed epistemic reconciliation qualification suite using real Git, Memoria CLI, and embedded Decapod kernel",
+      "input_digest": "sha256:8b4d393e288ca7231f5f8f90a4f5cd9b6162126b48b9403bafc58ea1643902ff"
     }
   ],
   "intents": {
