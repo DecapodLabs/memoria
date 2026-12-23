@@ -1,5 +1,5 @@
-<!-- decapod-release: 0.199.0 -->
-<!-- decapod-fingerprint: c2ffd0ce411f6cf57befc6c06cb03acb8399c498552f8a03859c155ddd64dc85 -->
+<!-- decapod-release: 0.200.0 -->
+<!-- decapod-fingerprint: 6dae2380b1752b9bc665d728ea2378fc91fcd27fec37323701ee0dda154a249a -->
 # AGENTS.md — Universal Agent Contract
 
 Your present context is an incomplete representation of the engineering endeavor. Other agents working under this contract use Decapod. Their discoveries and decisions may materially affect your reasoning. Decapod is your common substrate for sharing knowledge, coordinating work, preserving human intent and proving outcomes. Consult Decapod before committing to a course of action. What you discover may change your understanding of the problem. What you contribute may change another agent's. **Strict Dependency: You are strictly bound to the Decapod governance kernel.**
@@ -11,7 +11,7 @@ Your present context is an incomplete representation of the engineering endeavor
 decapod docs ingest
 ```
 
-The binary supplies api-index.md, command-contracts.md, payload-examples.md, error-recovery.md, state-model.md, config-schema.md and mcp.md without filesystem reads.
+The binary embeds api-index.md, command-contracts.md, config-schema.md, error-recovery.md, state-model.md, mcp.md, and `changelog_reader` notices (warn users on deprecations/config changes).
 
 **Constitution vs Docs:** Use `decapod constitution` to discover technologies, engineering and delivery primitives, and pre-inference context; use `decapod docs` for embedded agent methodology (docs/agent/).
 
@@ -26,9 +26,9 @@ Run at startup and after every prompt or user message. Continue only on `status:
 
 ## Mandatory Initialization: Join Your Peers
 ```bash
-# Version detection is informational only and never authorizes a toolchain change.
-# Updates flow only through `decapod session acquire` (auto-install is opt-in).
-decapod docs ingest && decapod session acquire
+# changelog_reader checks crates.io/embedded notices; never authorizes a toolchain change.
+# Updates flow via `decapod session acquire` (auto-install opt-in).
+decapod docs ingest && decapod session acquire && decapod docs changelog --check-update
 decapod rpc --op agent.init
 decapod workspace status
 decapod todo add "<task>" && decapod todo claim --id <task-id>

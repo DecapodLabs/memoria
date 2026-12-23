@@ -272,6 +272,11 @@
       "id": "cp-dockerfile-0200",
       "summary": "Refresh managed Dockerfile.decapod release pin to Decapod 0.200.0",
       "input_digest": "sha256:a4cc73f50ff482eea7c22ac3fafbc80f5ce9230294a8bc98bddb963c37c04e44"
+    },
+    {
+      "id": "cp-entrypoint-0200-agents-md",
+      "summary": "Regenerate AGENTS.md entrypoint for installed Decapod 0.200.0",
+      "input_digest": "sha256:e4afa2657e9cec3e6603bf39c51a3c22c1c8b3d8b6ed663cbc1280afd57bb6bb"
     }
   ],
   "intents": {
