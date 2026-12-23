@@ -152,6 +152,11 @@
       "id": "cp-lib-export-epistemic",
       "summary": "Re-export epistemic module from memoria-ai crate root",
       "input_digest": "sha256:b345521ec54615c7ef4125a0ca323983b7afa2c775b53ea483ff40eabf84817a"
+    },
+    {
+      "id": "cp-decapod-kernel-epistemic",
+      "summary": "Wire real embedded Decapod kernel governance for epistemic dispute investigation, exchange, policy receipt consumption, health proof verification, reopening, and live receipt validation",
+      "input_digest": "sha256:1c08e023b1e63f83a60247b20999e3204f196d9881e56dbc9b106418e568f98c"
     }
   ],
   "intents": {
