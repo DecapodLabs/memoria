@@ -192,6 +192,11 @@
       "id": "cp-cli-epistemic-admit-evref",
       "summary": "Unwrap Result<String> from KernelResolutionReceipt::to_evidence_ref in epistemic-admit CLI output",
       "input_digest": "sha256:76ae7acdf9ac95b71144dfb398aed107a45bfc0ab5affd85234889d1366a6060"
+    },
+    {
+      "id": "cp-epistemic-evidence-meta",
+      "summary": "Classify pure supporting/verification evidence nodes as dispute metadata rather than third competing sides",
+      "input_digest": "sha256:1e31396b0b1e83a70a1a7f91c2cf26e54f49e1fecb0bbda362dbc2bab265707f"
     }
   ],
   "intents": {

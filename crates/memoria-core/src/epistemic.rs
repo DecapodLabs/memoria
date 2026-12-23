@@ -1136,14 +1136,17 @@ fn is_non_assertive_mode(snap: &Snapshot, id: u32) -> bool {
 }
 
 fn is_meta_lifecycle_node(snap: &Snapshot, id: u32) -> bool {
-    // Nodes whose sole role is recording a challenge, proposal, resolution, reopen, or withdrawal
-    // are dispute-lifecycle records rather than primary competing assertions.
+    // Nodes whose sole role is recording supporting evidence, verification, a challenge,
+    // proposal, resolution, reopen, or withdrawal are dispute-lifecycle/evidence records
+    // rather than primary competing assertions.
     snap.graph.nodes.get(&id).is_some_and(|ctx| {
         !ctx.edges.is_empty()
             && ctx.edges.iter().all(|e| {
                 matches!(
                     EdgeKind::classify(&e.kind),
-                    EdgeKind::Challenges
+                    EdgeKind::SupportedBy
+                        | EdgeKind::VerifiedBy
+                        | EdgeKind::Challenges
                         | EdgeKind::ProposesResolution
                         | EdgeKind::Resolves
                         | EdgeKind::Reopens
