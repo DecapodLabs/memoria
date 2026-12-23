@@ -146,6 +146,11 @@
       "id": "src-sync",
       "summary": "fix(sync): perform lossless 3-way merge of Graph::bitemporal records across concurrent branches (#124, #168)",
       "input_digest": "sha256:8d722e59493b6f7f939c2a5c86b14b233fd7c0d74a2c4ca2045f7937b882ce58"
+    },
+    {
+      "id": "src-kernel",
+      "summary": "feat(decapod-kernel): delegate epistemic investigation, Ed25519 approval, admission, and verification to embedded Decapod CLI (#168)",
+      "input_digest": "sha256:2dfa68b88200e557eb5fe3e99d7b0f607dbed5dbc7bbaefa20434c5832d0a24a"
     }
   ],
   "intents": {
