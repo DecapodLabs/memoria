@@ -1699,11 +1699,14 @@ fn estimate_serialized_tokens(utf8_bytes: usize) -> usize {
     utf8_bytes.div_ceil(4)
 }
 
-/// Explicit graph-level supersession and contradiction index at a pinned revision (#82).
-/// Never infers corrections from recency or lexical rank alone.
+/// Explicit graph-level supersession, withdrawal, resolution, and contradiction index
+/// at a pinned revision (#82, #168). Never infers corrections from recency or lexical rank alone,
+/// and never allows unverified unilateral `resolves` edges to suppress active contradictions.
 struct TruthIndex {
     superseded_by: Map<u32, Vec<u32>>,
     contradicts: Map<u32, Set<u32>>,
+    withdrawn: Set<u32>,
+    resolved_nodes: Set<u32>,
 }
 
 #[derive(Default, Debug)]
@@ -1720,7 +1723,38 @@ impl TruthIndex {
     fn from_snapshot(snap: &Snapshot) -> Self {
         let mut superseded_by: Map<u32, Vec<u32>> = Map::new();
         let mut contradicts: Map<u32, Set<u32>> = Map::new();
+        let mut withdrawn: Set<u32> = Set::new();
+
+        // Pass 1: collect withdrawals (both explicit `withdraws` edges and bitemporal withdrawals).
         for (&id, ctx) in &snap.graph.nodes {
+            if crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+                withdrawn.insert(id);
+            }
+            if Self::is_quarantined_text(snap, id) {
+                continue;
+            }
+            for edge in &ctx.edges {
+                if crate::edges::EdgeKind::classify(&edge.kind) == crate::edges::EdgeKind::Withdraws
+                {
+                    withdrawn.insert(edge.target);
+                }
+            }
+        }
+
+        // Pass 2: collect supersession, contradiction, verified resolutions, and reopens.
+        let mut latest_resolve: Map<u32, (i64, u32)> = Map::new();
+        let mut latest_reopen: Map<u32, (i64, u32)> = Map::new();
+
+        for (&id, ctx) in &snap.graph.nodes {
+            if withdrawn.contains(&id) || Self::is_quarantined_text(snap, id) {
+                continue;
+            }
+            let ts = snap
+                .records
+                .get(&id)
+                .and_then(|r| snap.graph.times.get(&r.time))
+                .and_then(|s| parse_timestamp_str(s))
+                .unwrap_or(0);
             for edge in &ctx.edges {
                 let kind = crate::edges::EdgeKind::classify(&edge.kind);
                 if kind.is_supersession() {
@@ -1728,9 +1762,65 @@ impl TruthIndex {
                 } else if kind.is_contradiction() {
                     contradicts.entry(id).or_default().insert(edge.target);
                     contradicts.entry(edge.target).or_default().insert(id);
+                } else if kind == crate::edges::EdgeKind::Resolves {
+                    // Only a Decapod-verified KernelResolutionReceipt may settle a dispute (#168).
+                    let verified_receipt = edge
+                        .evidence_ref
+                        .as_deref()
+                        .and_then(crate::epistemic::KernelResolutionReceipt::from_evidence_ref)
+                        .and_then(|r| r.verify_structure().ok().map(|()| r));
+                    if let Some(receipt) = verified_receipt {
+                        let key = (ts, id);
+                        let mut settled = vec![edge.target, receipt.adopted_node_id];
+                        settled.extend(receipt.superseded_node_ids.iter().copied());
+                        for node in settled {
+                            latest_resolve
+                                .entry(node)
+                                .and_modify(|cur| {
+                                    if key > *cur {
+                                        *cur = key;
+                                    }
+                                })
+                                .or_insert(key);
+                        }
+                    }
+                } else if kind == crate::edges::EdgeKind::Reopens {
+                    let key = (ts, id);
+                    latest_reopen
+                        .entry(edge.target)
+                        .and_modify(|cur| {
+                            if key > *cur {
+                                *cur = key;
+                            }
+                        })
+                        .or_insert(key);
                 }
             }
         }
+
+        // A node is resolved iff it has a verified resolution and no newer/subsequent reopen.
+        let mut resolved_nodes: Set<u32> = Set::new();
+        for (node, res_key) in &latest_resolve {
+            let reopened_after = latest_reopen
+                .get(node)
+                .is_some_and(|re_key| re_key >= res_key);
+            if !reopened_after {
+                resolved_nodes.insert(*node);
+            }
+        }
+        // If a reopen targets ANY peer in a contradiction pair, re-open the peer too.
+        for (&node, peers) in &contradicts {
+            if latest_reopen.contains_key(&node) {
+                if let Some(re_key) = latest_reopen.get(&node) {
+                    for &p in peers {
+                        if latest_resolve.get(&p).is_some_and(|rk| re_key >= rk) {
+                            resolved_nodes.remove(&p);
+                        }
+                    }
+                }
+            }
+        }
+
         for list in superseded_by.values_mut() {
             list.sort_unstable();
             list.dedup();
@@ -1738,7 +1828,20 @@ impl TruthIndex {
         Self {
             superseded_by,
             contradicts,
+            withdrawn,
+            resolved_nodes,
         }
+    }
+
+    fn is_quarantined_text(snap: &Snapshot, id: u32) -> bool {
+        let Some(node) = snap.records.get(&id) else {
+            return false;
+        };
+        let src = snap.graph.sources.get(&node.source).map(String::as_str);
+        let prov = snap.graph.nodes.get(&id).map(|c| c.provenance.as_str());
+        inspect_untrusted_text(&node.payload, None, src, prov)["quarantined"]
+            .as_bool()
+            .unwrap_or(false)
     }
 
     fn is_suppressed_record(snap: &Snapshot, id: u32) -> bool {
@@ -1746,6 +1849,9 @@ impl TruthIndex {
             return true;
         };
         if node.payload == "[REDACTED]" {
+            return true;
+        }
+        if crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
             return true;
         }
         if matches!(
@@ -1761,13 +1867,21 @@ impl TruthIndex {
     }
 
     fn has_live_supersessor(&self, snap: &Snapshot, id: u32) -> bool {
-        self.superseded_by
-            .get(&id)
-            .is_some_and(|nexts| nexts.iter().any(|nid| snap.records.contains_key(nid)))
+        self.superseded_by.get(&id).is_some_and(|nexts| {
+            nexts
+                .iter()
+                .any(|nid| snap.records.contains_key(nid) && !self.withdrawn.contains(nid))
+        })
     }
 
     fn is_active_claim(&self, snap: &Snapshot, id: u32) -> bool {
-        !Self::is_suppressed_record(snap, id) && !self.has_live_supersessor(snap, id)
+        !self.withdrawn.contains(&id)
+            && !Self::is_suppressed_record(snap, id)
+            && !self.has_live_supersessor(snap, id)
+    }
+
+    fn is_unresolved_contradiction(&self, a: u32, b: u32) -> bool {
+        !(self.resolved_nodes.contains(&a) && self.resolved_nodes.contains(&b))
     }
 
     fn walk_supersession(
@@ -1810,7 +1924,7 @@ impl TruthIndex {
             return;
         }
 
-        if Self::is_suppressed_record(snap, curr) {
+        if Self::is_suppressed_record(snap, curr) || self.withdrawn.contains(&curr) {
             res.broken_chain = true;
             return;
         }
@@ -1828,7 +1942,10 @@ impl TruthIndex {
         for &t in &terminals_vec {
             if let Some(peers) = self.contradicts.get(&t) {
                 for &peer in peers {
-                    if peer != t && self.is_active_claim(snap, peer) {
+                    if peer != t
+                        && self.is_active_claim(snap, peer)
+                        && self.is_unresolved_contradiction(t, peer)
+                    {
                         res.disputed_peers.entry(t).or_default().insert(peer);
                     }
                 }
@@ -2722,7 +2839,7 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
                 continue;
             }
 
-            if TruthIndex::is_suppressed_record(&snap, curr) {
+            if TruthIndex::is_suppressed_record(&snap, curr) || truth.withdrawn.contains(&curr) {
                 missing_context.push("suppressed_without_replacement".into());
                 continue;
             }
@@ -2740,7 +2857,7 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
         for &t in &local_terminals {
             if let Some(peers) = truth.contradicts.get(&t) {
                 for &peer in peers {
-                    if peer == t {
+                    if peer == t || !truth.is_unresolved_contradiction(t, peer) {
                         continue;
                     }
                     let Some(peer_rec) = snap.records.get(&peer) else {
@@ -2756,6 +2873,7 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
                             contrary_evidence.push(json!({
                                 "claim_a": pair.0,
                                 "claim_b": pair.1,
+                                "dispute_id": format!("dispute:{}", pair.0.min(pair.1)),
                                 "claim_b_payload": snap.records[&pair.1].payload,
                                 "reason": "active_unresolved_contradiction"
                             }));
@@ -2844,7 +2962,8 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
             "max_bytes": req.max_bytes,
             "bytes_estimated": running_bytes,
             "tokens_estimated": tokens_used,
-            "truncated": truncated_by_budget
+            "truncated": truncated_by_budget,
+            "continuation_available": terminal_ids.len() > facts.len() || (!contrary_evidence.is_empty() && facts.len() <= 1)
         }
     }))
 }

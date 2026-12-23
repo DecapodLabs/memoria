@@ -127,6 +127,11 @@
       "id": "cp-core-lib-epistemic",
       "summary": "Export epistemic module from memoria-core",
       "input_digest": "sha256:688ae396c16c9c1d2ee18ca5f917bd983eac31c6fa07bfb3227715a5d06c7bf8"
+    },
+    {
+      "id": "cp-retrieval-truth-index",
+      "summary": "Honor withdraws, Decapod-verified resolves, reopens, and 1-result dispute continuation in TruthIndex and evidence_query_v2",
+      "input_digest": "sha256:db689a71dd81544447dd58f38f099c72e26764b6542276bd151a19bb38099b60"
     }
   ],
   "intents": {
