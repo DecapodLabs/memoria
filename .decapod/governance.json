@@ -141,6 +141,11 @@
       "id": "src-lib",
       "summary": "feat(memoria): re-export epistemic module from library crate (#168)",
       "input_digest": "sha256:6489c65176f88659a41da25c6701c346f9b6afc9faf90ed6ad967c259543748e"
+    },
+    {
+      "id": "src-sync",
+      "summary": "fix(sync): perform lossless 3-way merge of Graph::bitemporal records across concurrent branches (#124, #168)",
+      "input_digest": "sha256:8d722e59493b6f7f939c2a5c86b14b233fd7c0d74a2c4ca2045f7937b882ce58"
     }
   ],
   "intents": {
