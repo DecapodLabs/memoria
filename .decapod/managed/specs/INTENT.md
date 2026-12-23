@@ -62,6 +62,7 @@ flowchart LR
 | Independent cross-owner following & safe revision reconciliation (#195) | Enable a subscriber to register (`follow-add`, `follow-list`, `follow-remove`), refresh on demand (`follow-refresh`), recall read-only (`follow-recall`), and deliberately retain (`follow-import`) records from independently owned public or group Memoria repositories via isolated bare mirrors under `.git/memoria-follows/` with zero reciprocal access, untrusted-data quarantine, SSH signature & spoof detection, divergent/force-push/replay/truncated/renamed/revoked handling, and `#168`/`#169` dependent review surfacing | `tests/selective_publish_and_follow_196_195.rs`, `docs/selective-publication-and-following.md` |
 | Mandatory 14-dimension classification & pre-commit admission (#186, #127, #162, #166) | Enforce complete 14-dimension datagram classification as a runtime admission contract across CLI (`remember`, `revise`, `capture`), embedded library, internal writers, Glacier storage, staged `pre-commit` hook (`verify-staged`), and connector admission (`verify-admission`), distinguishing explicit `unknown` from known zero (`priority=0`/`P0`) and omitted input, while verifying private note writes before commit/ref mutation and pinning published `main` readback | `tests/mandatory_classification_186_127.rs`, `tests/sync.rs`, `tests/protected_pr.rs` |
 | Standalone embedded engine (#109) | Expose pure offline storage, atomic CAS writes, long-body/aux round-trip, lineage, dependency review, and bitemporal recall via `memoria-core` with zero Decapod dependency | `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs` |
+| Glacier v2 schema parity, tiered LSM & embeddable `memoria-core` v0.2.0 (#179, #180, #181) | Preserve all 14 `Metadata` dimensions, strict `DatagramPlane` (`AdvisoryMemory` vs `ControlPlane`) isolation, bitemporal envelopes, redaction anti-resurrection, and SHA-256 overflow blobs in `memoria.scale.v2` with lossless v2 migration; eliminate multi-writer contention and write amplification via 128-bit `RecordId`, per-writer sharded segments, tiered LSM `.rdlt`/`.adlt` deltas + compaction, Bloom filters, bounded LRU caches, and fsynced atomic durability; and ship `memoria-core` v0.2.0 as a standalone publishable pure-Git library crate supporting bare repos, `--filter=blob:none` partial clone, scoped `GitBatchReader`, multi-ref CAS, and disjoint per-agent writer refs with multi-parent rollups | `tests/phase0_memoria_core_v02_179_180_181.rs`, `crates/memoria-core/tests/core_engine.rs`, `packaging/test_release.py` |
 | Bitemporal & scoped recall (#110) | Resolve valid-time vs known-time, scoped exceptions, negative/expired rules, contradictions under tight budgets, independent evidence dimensions, and withdrawn suppression | `tests/bitemporal_known_answer.rs` |
 | Conversation & turn provenance (#112) | Link derived notes to source conversation ID, client ref, turn/span range, edit revision, branch, and available time via auxiliary metadata (preserving 256-byte core datagrams), with replay dedup, optional transcripts, credential-free URLs, and untrusted-data quarantine | `tests/provenance_and_recall.rs` |
 | Symptom-to-conversation recall (#113) | Recall originating diagnostic conversations from natural-language symptoms without title/client/date/repo clues, grouping by thread, preferring diagnosis over discarded theories, distinguishing discussion vs current fix, abstaining on insufficient evidence, and filtering revoked sources before ranking | `tests/provenance_and_recall.rs` |
@@ -167,16 +168,16 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 103 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (30), `docs/` (1), `packaging/` (4), `platforms/` (3), `src/` (12), `tests/` (46)
-- Core modules: 12 | Workflows: 4 | Integration targets: 44
+- Tracked significant codebase files: 106 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (32), `docs/` (1), `packaging/` (4), `platforms/` (3), `src/` (12), `tests/` (47)
+- Core modules: 12 | Workflows: 4 | Integration targets: 45
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (30 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (46 files)
+- Repository signal fingerprint: `8e4867ac814cb70566c47a82f925dabcd4e24aa353e46cb86a366c41d30fcf7f`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (32 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (47 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

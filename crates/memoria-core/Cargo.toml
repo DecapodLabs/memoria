@@ -2,10 +2,23 @@
 name = "memoria-core"
 version.workspace = true
 edition = "2021"
+rust-version = "1.89"
 license = "MIT"
+publish = true
+description = "Standalone pure-Rust Git-native knowledge and Glacier operational-state engine for embedded and CLI Memoria consumers"
 repository = "https://github.com/DecapodLabs/memoria.git"
-include = ["/src/**/*.rs", "/Cargo.toml"]
-description = "Standalone offline Git-native knowledge engine for embedded and CLI Memoria consumers"
+readme = "README.md"
+keywords = ["knowledge-graph", "git", "ai-agents", "memory", "glacier"]
+categories = ["database", "data-structures"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md"]
+
+[features]
+default = ["glacier", "sync", "local-conversations", "prism", "librarian"]
+glacier = []
+sync = []
+local-conversations = []
+prism = []
+librarian = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

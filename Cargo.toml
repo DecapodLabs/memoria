@@ -3,7 +3,7 @@ members = [".", "crates/memoria-core"]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 
 [package]
 name = "memoria-ai"
@@ -32,6 +32,6 @@ name = "memoria"
 path = "src/main.rs"
 
 [dependencies]
-memoria-core = { path = "crates/memoria-core", version = "=0.1.1" }
+memoria-core = { path = "crates/memoria-core", version = "=0.2.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

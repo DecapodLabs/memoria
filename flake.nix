@@ -28,6 +28,7 @@
             root = ./.;
             fileset = with pkgs.lib.fileset; unions [
               ./Cargo.toml ./Cargo.lock ./crates/memoria-core/Cargo.toml
+              ./crates/memoria-core/README.md
               (fileFilter (file: file.hasExt "rs") ./src)
               (fileFilter (file: file.hasExt "rs") ./crates/memoria-core/src)
             ];

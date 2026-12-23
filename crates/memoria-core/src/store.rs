@@ -1219,8 +1219,9 @@ pub fn capture_local_conditional(
     request: Capture,
     condition: crate::engine::WriteCondition,
 ) -> Result<Value> {
-    if !repo_path(".git").exists() {
-        return Err("capture requires repository root".into());
+    let root = current_repo_root()?;
+    if !crate::git_transport::is_git_repository(&root) {
+        return Err("capture requires repository root (worktree or bare git repo)".into());
     }
     if request.branch.is_empty()
         || request.branch.len() > 64
@@ -1520,7 +1521,6 @@ pub fn discover() -> Value {
             "channels": ["main", "latest"],
             "ref_namespace": "refs/heads/memoria-upgrade/",
             "submodules": false,
-            "kernel_contract": "decapod.upgrade.preservation.v1",
             "preserves": ["note-data/", "memoria.json", "config.toml"],
             "auto_update_command": "cargo run --locked -- auto-update",
             "check_command": "cargo run --locked -- update-check",
