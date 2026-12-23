@@ -131,6 +131,11 @@
       "id": "core-review",
       "summary": "feat(memoria-core): honor ISO-8601 scope filtering and partial_exceptions in continuity review (#168)",
       "input_digest": "sha256:c2723df24858866e6bfb51cbd7fdb77f950f69d48160b5a4cf59cabe25fa66b2"
+    },
+    {
+      "id": "core-prism",
+      "summary": "feat(memoria-core): add provenance-backed Graph PRISM and preserve dissent without manufacturing consensus (#138)",
+      "input_digest": "sha256:256f3cb24e5ab8f92a42d9741df8343b14b3cf3ecdeae828de3dc8a4c87b54bc"
     }
   ],
   "intents": {
