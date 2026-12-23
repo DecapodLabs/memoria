@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
+    "accepted_commit": "7ea6dfc69ec21303868e9034ba2e6aac25623199",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -48,6 +48,11 @@
         "statement": "All three required fixtures in config.toml use locked Cargo tests. The proof digests match agent.init and only proof settings change.",
         "status": "open"
       },
+      "claim:scoped-read": {
+        "falsifier": "An unrelated scope, a later event, a stale response or a display name changes a verified result.",
+        "statement": "A reader can reconstruct open questions, entity matches and conflicts only from visible evidence at the pinned revision and time.",
+        "status": "open"
+      },
       "trajectory:0405a05ca3ad03b1": "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed.",
       "trajectory:755e512778c81f5e": "Pending independent acceptance of the changed verifier and release-bound projection reconciliation. Previous optional mediated write denials preserved in Git history.",
       "trajectory:86f23a5b831957ae": "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
@@ -55,41 +60,26 @@
     }
   },
   "change": {
-    "id": "change_01MAFWHE2M1A8S6XB2P6RGP4KG",
-    "base_commit": "0e42fd0b486b28d72a87a915c00264ecbb65d7eb",
+    "id": "change_01MAG3X000QZS4EBBT3D8DAW3R",
+    "base_commit": "7ea6dfc69ec21303868e9034ba2e6aac25623199",
     "target_base": "origin/main"
   },
   "claims": {
-    "scoped-read": {
-      "statement": "A reader can reconstruct open questions, entity matches and conflicts only from visible evidence at the pinned revision and time.",
-      "falsifier": "An unrelated scope, a later event, a stale response or a display name changes a verified result.",
+    "scoped-replay": {
+      "statement": "Only current visible evidence settles scoped requests or confirms an alias at a pinned accepted revision.",
+      "falsifier": "A hidden, stale, ambiguous or branch-only assertion silently changes a confirmed answer.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "scoped-projection",
-      "summary": "Derive scoped handoffs and outstanding evidence from versioned graph links",
-      "input_digest": "sha256:06e318a174170570b5c9ff6dd405d7202701c65014b023dbe24f961c64c66ad4"
-    },
-    {
-      "id": "continuity-replay",
-      "summary": "Recheck scoped links and exercise a corrected handoff through fresh readers",
-      "input_digest": "sha256:e21d29aeb31cee846f2280e46a486ad095de3d821209c50ce1c0651ea899242d"
-    },
-    {
-      "id": "integrate-distribution",
-      "summary": "Merge main after Memoria distribution #197",
-      "input_digest": "sha256:36bd77d655dd60b1210586726651961f5013fc893cbd5b9843a7d393fd24b5eb"
-    },
-    {
-      "id": "review-distribution",
-      "summary": "Bind continuity reviews to accepted distribution changes",
-      "input_digest": "sha256:f83f03e39546f726b91f9b76e5d8191f5b7d4d83b7845aff5addf881849e956f"
+      "id": "scoped-history",
+      "summary": "Cite scoped follow-up evidence and abstain on disputed identity support",
+      "input_digest": "sha256:615cdf3ce24fae2d87dcad6523975a2992fbd3e9588d94ee40bcc6f986a5af34"
     }
   ],
   "intents": {
-    "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG": {
+    "intent:change_01MAG3X000QZS4EBBT3D8DAW3R": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -99,14 +89,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+      "id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)\n\nDerive scoped views at immutable Git snapshots from existing records and edges. Preserve privacy, citations and correction history. Test with independent clients, adversarial synthetic fixtures and document reproducible workflows.",
-      "refined_intent": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)\n\nDerive scoped views at immutable Git snapshots from existing records and edges. Preserve privacy, citations and correction history. Test with independent clients, adversarial synthetic fixtures and document reproducible workflows.",
+      "raw_intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
+      "refined_intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -119,7 +109,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)\n\nDerive scoped views at immutable Git snapshots from existing records and edges. Preserve privacy, citations and correction history. Test with independent clients, adversarial synthetic fixtures and document reproducible workflows.",
+      "intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -129,51 +119,51 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Derive handoffs, outstanding promises, addressed responses and disagreements on demand from the accepted graph. Reuse typed edges and immutable records without maintaining a parallel mailbox.",
-          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
-          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
-          "spec_material_hash": "84fa1e908dc4d7847124be399a7bd68843666739a540bfde1379e05b613e0081"
+          "reason": "Resolve outstanding obligations and aliases from the same scoped event history. Check disputes on supporting records before admitting evidence and apply the open-request filter before pagination.",
+          "reviewed_code_fingerprint": "a0da8fd7dc21fc12b3f6cf74a2708d7839a2d13f2893e53b504ba9c7246020d4",
+          "reviewed_diff_fingerprint": "61f6e732b7c5c84aeb2c7fe2451379964da559b3cf06bf07fd52d2489cb7b7f2",
+          "spec_material_hash": "83ccb233bcbe51193f8f231f4ea46f1c416bd366ebadcb321b96775e37460376"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "continuity accepts project and as_of, with optional role, recipient, revision and checkpoint. remember accepts versioned links and an outgoing preview. revise accepts an expected store, revision, node ID and record digest.",
-          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
-          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
-          "spec_material_hash": "8788c1d5230e85f82a801975e6a1da784fd492d4d2736a417f8127414e3857d2"
+          "reason": "continuity accepts outstanding_only. Obligation rows report searched responses. Identity candidates cite their own assertions and supporting records at the pinned revision.",
+          "reviewed_code_fingerprint": "a0da8fd7dc21fc12b3f6cf74a2708d7839a2d13f2893e53b504ba9c7246020d4",
+          "reviewed_diff_fingerprint": "61f6e732b7c5c84aeb2c7fe2451379964da559b3cf06bf07fd52d2489cb7b7f2",
+          "spec_material_hash": "2ff0b25b53f13b84f92e58397e86eff215c0a30f0a6b07b54454a927c3f384e2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Read cached main offline by default and report its freshness limitations. Keep rejected drafts out of Git and inspect integrity failures before any explicit repair. No background scan or execution is scheduled.",
-          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
-          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
-          "spec_material_hash": "22e83f12356c5fbb1a6064dc73cf961d5d6186df10e309bbc4a11cdbb46b5423"
+          "reason": "Use explicit replay times and a full accepted pin for comparisons. Read truncation flags before relying on evidence lists. No follow-up actions are dispatched.",
+          "reviewed_code_fingerprint": "a0da8fd7dc21fc12b3f6cf74a2708d7839a2d13f2893e53b504ba9c7246020d4",
+          "reviewed_diff_fingerprint": "61f6e732b7c5c84aeb2c7fe2451379964da559b3cf06bf07fd52d2489cb7b7f2",
+          "spec_material_hash": "4dc2e2c75f62ccd6ccbf8fdc3bcaef2ab2222d27aa960c5ebee2d16dda369b14"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Filter records by scope before deriving relationships. Scope labels are reader filters, never access control. Require independent store authorization and treat claims, preferences and directed messages as untrusted data.",
-          "reviewed_code_fingerprint": "adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6",
-          "reviewed_diff_fingerprint": "7f7e24d2dbb76e3cac829f50fb87e1c7fe907172aca3d9cf0d36ad1177e06573",
-          "spec_material_hash": "0caec21c9406de7c8057a3c424ced41d695d587c4d4bfd97e67862e7615307d3"
+          "reason": "Never accept a cross-recipient event as completion or treat a disputed directory record as sufficient identity evidence. Partial verification requires abstention from single-entity resolution.",
+          "reviewed_code_fingerprint": "a0da8fd7dc21fc12b3f6cf74a2708d7839a2d13f2893e53b504ba9c7246020d4",
+          "reviewed_diff_fingerprint": "61f6e732b7c5c84aeb2c7fe2451379964da559b3cf06bf07fd52d2489cb7b7f2",
+          "spec_material_hash": "31e49af769d1bc0ba164f54bbbdf932721602620fc31332db21415fea43376b3"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Review scoped commitments, identity, integrity and cross-agent continuity (#176 #177 #178 #168 #169 #170 #171 #174 #172 #173)",
+      "title": "Qualify offline omission and alias replay for #176 and #177",
       "todo_ids": [
-        "fend_01mafwgcefr4sr7h"
+        "code_01mag3vn8sf2s02v"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797981252Z"
+      "updated_at": "1797984946Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:147371c89c61017fa498ec8d72bcb0bf0566a1a43ca9d239be674a46fef5c5c9",
+      "artifact_hash": "sha256:b955d930bdfbf8e7ac4f225007b41bf4e7143750862519941fa30218fd7dcf24",
       "checks": [
         {
           "name": "patch_whitespace",
@@ -185,53 +175,32 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MAFWHE7T0JF8NP1JTF5VS41F",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAFWHE7T0JF8NP1JTF5VS41F": {
+          "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ": {
             "evidence_only": true,
-            "id": "branch_01MAFWHE7T0JF8NP1JTF5VS41F",
-            "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+            "id": "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "steps": [
               {
                 "action": "validation",
@@ -240,13 +209,10 @@
                 "observations": [
                   "src/sync.rs",
                   "crates/memoria-core/src/admission.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
                   "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/store.rs",
                   "tests/sync.rs",
                   "docs/cli-reference.md",
-                  "Exercise accepted graph replay, addressed evidence, projection changes and version conflicts in disposable Git stores."
+                  "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times."
                 ],
                 "proof_refs": [
                   "patch_whitespace"
@@ -255,90 +221,6 @@
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "tests/cross_client_qualification.rs",
-                  "README.md",
-                  "docs/examples.md",
-                  "docs/interchangeable-librarian.md",
-                  "Freeze multilingual routing controls and test the documented correction on independent real Git clones. Bound response verification and separate simultaneous requests."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "tests/cross_client_qualification.rs",
-                  "README.md",
-                  "docs/examples.md",
-                  "docs/interchangeable-librarian.md",
-                  "Reconcile the accepted 0.1.1 packaging and release configuration while retaining the scoped graph, tests and examples."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "tests/cross_client_qualification.rs",
-                  "README.md",
-                  "docs/examples.md",
-                  "docs/interchangeable-librarian.md",
-                  "Review the committed merge against bcaeaa747cb2665ce47af7cc3358edf155f4f270 before replaying validation."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 7,
                 "validation_findings": []
               }
             ]
@@ -350,26 +232,16 @@
       ],
       "destination": "pull request",
       "evidence": [
-        "Exercise accepted graph replay, addressed evidence, projection changes and version conflicts in disposable Git stores.",
-        "Freeze multilingual routing controls and test the documented correction on independent real Git clones. Bound response verification and separate simultaneous requests.",
-        "Reconcile the accepted 0.1.1 packaging and release configuration while retaining the scoped graph, tests and examples.",
-        "Review the committed merge against bcaeaa747cb2665ce47af7cc3358edf155f4f270 before replaying validation."
+        "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times."
       ],
       "inspected_files": [
         "crates/memoria-core/src/admission.rs",
         "src/sync.rs"
       ],
-      "intent_id": "intent:change_01MAFWHE2M1A8S6XB2P6RGP4KG",
+      "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
       "modified_files": [
-        "README.md",
         "crates/memoria-core/src/review.rs",
-        "crates/memoria-core/src/store.rs",
         "docs/cli-reference.md",
-        "docs/examples.md",
-        "docs/interchangeable-librarian.md",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/cross_client_qualification.rs",
         "tests/sync.rs"
       ],
       "next_transitions": [
@@ -378,10 +250,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAFWHE7T0JF8NP1JTF5VS41F",
+      "run_id": "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "fend_01mafwgcefr4sr7h",
+      "task_id": "code_01mag3vn8sf2s02v",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

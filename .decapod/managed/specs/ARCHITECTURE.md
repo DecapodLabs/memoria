@@ -1,3 +1,7 @@
+## Omission and identity replay
+
+Resolve outstanding obligations and aliases from the same scoped event history. Check disputes on supporting records before admitting evidence and apply the open-request filter before pagination.
+
 ## Scoped continuity and linked evidence
 
 Derive handoffs, outstanding promises, addressed responses and disagreements on demand from the accepted graph. Reuse typed edges and immutable records without maintaining a parallel mailbox.
@@ -180,7 +184,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6`
+- Repository signal fingerprint: `a0da8fd7dc21fc12b3f6cf74a2708d7839a2d13f2893e53b504ba9c7246020d4`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

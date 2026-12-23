@@ -1,3 +1,7 @@
+## Omission and identity replay
+
+Use explicit replay times and a full accepted pin for comparisons. Read truncation flags before relying on evidence lists. No follow-up actions are dispatched.
+
 ## Scoped continuity and linked evidence
 
 Read cached main offline by default and report its freshness limitations. Keep rejected drafts out of Git and inspect integrity failures before any explicit repair. No background scan or execution is scheduled.
@@ -185,7 +189,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6`
+- Repository signal fingerprint: `a0da8fd7dc21fc12b3f6cf74a2708d7839a2d13f2893e53b504ba9c7246020d4`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1137,9 +1137,13 @@ fn scoped_associations_disputes_and_edits_are_replayable() {
     );
     save("Green", 3, "contradicts", json!(["project:river"]));
     let view = cli(p, &["continuity"], &q, true);
-    assert_eq!(view["identity"]["status"], "confirmed");
+    assert_eq!(view["identity"]["status"], "abstain");
     assert_eq!(view["items"][0]["dispute"]["state"], "open");
     save("Keep both sources", 4, "resolves", json!(["project:river"]));
+    assert_eq!(
+        cli(p, &["continuity"], &q, true)["identity"]["entity"],
+        "person-1"
+    );
     let view = cli(
         p,
         &["continuity"],
@@ -1311,4 +1315,147 @@ fn dock_walkthrough() {
         let oid = |pin: &str| git(&writer, &["rev-parse", &format!("{pin}:note-data/{id}")]);
         assert_eq!(oid(&old), oid(&latest));
     }
+}
+
+#[test]
+fn frozen_omission_ledger_matches_open_requests_and_citations() {
+    let root = temp_dir("omissions");
+    let p = &root.0;
+    init_private_repo(p);
+    let write = |text: &str, time: u64, tags: &[&str], link: Option<(&str, u32)>| {
+        let mut labels = vec!["project:harbor", "to:sam"];
+        labels.extend_from_slice(tags);
+        let links = link
+            .map(|(kind, target)| {
+                vec![json!({"kind":kind,"target":target,
+            "source_revision":git(p,&["rev-parse","main"])})]
+            })
+            .unwrap_or_default();
+        let saved = cli(
+            p,
+            &["remember"],
+            &json!({"text":text,"labels":labels,"time":time,"links":links}),
+            true,
+        );
+        saved["node_ids"][0].as_u64().unwrap() as u32
+    };
+    let old = write("Check gate", 1, &["ack-requested", "owner:alex"], None);
+    let reply = write(
+        "Which boat?",
+        2,
+        &["reply-requested", "owner:alex", "due:8"],
+        None,
+    );
+    let promise = write(
+        "I will send the log",
+        3,
+        &["commitment", "owner:alex", "due:7"],
+        None,
+    );
+    let cancelled = write("Reserve a berth", 4, &["commitment"], None);
+    let original = git(p, &["rev-parse", "main"]);
+    write("Received", 5, &[], Some(("acknowledges", old)));
+    let correct = write(
+        "Check gate 2",
+        6,
+        &["ack-requested", "owner:alex"],
+        Some(("corrects", old)),
+    );
+    write("Berth unnecessary", 7, &[], Some(("cancels", cancelled)));
+    let moved = write(
+        "Move to tomorrow",
+        8,
+        &["due:15"],
+        Some(("reschedules", promise)),
+    );
+    write("Read the question", 9, &[], Some(("replies", reply)));
+    write("Ferry", 11, &[], Some(("answers", reply)));
+    write("Sent", 16, &[], Some(("fulfills", promise)));
+    let review = |time: u64, revision: Option<&str>| {
+        cli(
+            p,
+            &["continuity"],
+            &json!({"project":"harbor",
+        "recipient":"sam","as_of":time,"revision":revision,"outstanding_only":true}),
+            true,
+        )
+    };
+    let before = review(10, Some(&original));
+    assert_eq!(
+        before["outstanding"],
+        json!([old, reply, promise, cancelled])
+    );
+    let mid = review(10, None);
+    assert_eq!(mid["outstanding"], json!([reply, promise, correct]));
+    assert_eq!(mid["items"][0]["obligation"]["state"], "overdue");
+    assert_eq!(mid["items"][1]["obligation"]["state"], "waiting");
+    assert_eq!(
+        mid["items"][1]["obligation"]["searched"][0]["node_id"],
+        moved
+    );
+    assert_eq!(mid["items"][1]["obligation"]["due"], 15);
+    assert_eq!(mid["items"][2]["obligation"]["state"], "waiting");
+    assert_eq!(review(15, None)["outstanding"], json!([promise, correct]));
+    assert_eq!(review(16, None)["outstanding"], json!([correct]));
+    assert_eq!(review(10, Some(&original)), before);
+    for row in mid["items"].as_array().unwrap() {
+        assert_eq!(row["record_sha256"].as_str().unwrap().len(), 64);
+        assert_eq!(
+            row["obligation"]["finding"],
+            "no completion found in this scope"
+        );
+    }
+}
+
+#[test]
+fn reused_handle_and_renamed_project_survive_a_fresh_clone() {
+    let root = temp_dir("aliases");
+    let p = &root.0;
+    init_private_repo(p);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"Roster","time":1,"source":"registry","labels":["project:team"]}),
+        true,
+    );
+    let pin = git(p, &["rev-parse", "main"]);
+    for (name, entity, from, until) in [
+        ("sam", "person-1", 2, 10),
+        ("sam", "person-2", 10, 20),
+        ("harbor", "project-7", 2, 10),
+        ("port", "project-7", 10, 20),
+    ] {
+        cli(
+            p,
+            &["remember"],
+            &json!({"text":format!("{name} {entity}"),"time":from,
+            "labels":["project:team","confirmed",format!("alias:{name}"),format!("entity:{entity}"),format!("from:{from}"),format!("until:{until}")],
+            "links":[{"kind":"supported_by","target":1,"source_revision":pin}]}),
+            true,
+        );
+    }
+    let copy = temp_dir("fresh-alias-reader");
+    git(p, &["clone", "--no-local", ".", copy.0.to_str().unwrap()]);
+    let resolve = |p: &Path, name: &str, time: u64| {
+        cli(
+            p,
+            &["continuity"],
+            &json!({"project":"team","alias":name,"as_of":time}),
+            true,
+        )["identity"]
+            .clone()
+    };
+    for (alias, time, expected) in [
+        ("sam", 9, "person-1"),
+        ("sam", 10, "person-2"),
+        ("harbor", 9, "project-7"),
+        ("port", 10, "project-7"),
+    ] {
+        let answer = resolve(&copy.0, alias, time);
+        assert_eq!(answer, resolve(p, alias, time));
+        assert_eq!(answer["entity"], expected);
+        assert_eq!(answer["candidates"][0]["evidence"][0]["source"], "registry");
+    }
+    assert_eq!(resolve(p, "harbor", 10)["status"], "abstain");
+    assert_eq!(resolve(p, "sam", 20)["status"], "abstain");
 }
