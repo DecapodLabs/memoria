@@ -25,6 +25,18 @@ pub enum EdgeKind {
     InformedBy,
     /// `source` asserts verification by `target` (unverifiable witness claim remains a claim).
     VerifiedBy,
+    /// `source` challenges an assertion, assumption, or proposed resolution (#168).
+    Challenges,
+    /// `source` proposes a non-authoritative resolution for a dispute (#168).
+    ProposesResolution,
+    /// `source` records a resolution for a dispute (authoritative only when backed by Decapod kernel verification, #168).
+    Resolves,
+    /// `source` reopens a previously resolved dispute with new or late evidence (#168).
+    Reopens,
+    /// `source` establishes a narrower-scope or conditional exception without invalidating `target` (#168).
+    PartialException,
+    /// `source` explicitly withdraws `target` (assertion, objection, or proposal).
+    Withdraws,
     /// Legacy or custom edge kind preserved verbatim (never propagates).
     Unknown(String),
 }
@@ -39,9 +51,15 @@ impl EdgeKind {
             "contradicts" | "disputes" => Self::Contradicts,
             "depends_on" | "requires" => Self::DependsOn,
             "derived_from" => Self::DerivedFrom,
-            "supported_by" => Self::SupportedBy,
+            "supported_by" | "submits_evidence" => Self::SupportedBy,
             "informed_by" | "cites" => Self::InformedBy,
             "verified_by" => Self::VerifiedBy,
+            "challenges" => Self::Challenges,
+            "proposes_resolution" => Self::ProposesResolution,
+            "resolves" => Self::Resolves,
+            "reopens" => Self::Reopens,
+            "partial_exception" | "excepts" => Self::PartialException,
+            "withdraws" => Self::Withdraws,
             other => Self::Unknown(other.to_owned()),
         }
     }
@@ -55,6 +73,12 @@ impl EdgeKind {
             Self::SupportedBy => "supported_by",
             Self::InformedBy => "informed_by",
             Self::VerifiedBy => "verified_by",
+            Self::Challenges => "challenges",
+            Self::ProposesResolution => "proposes_resolution",
+            Self::Resolves => "resolves",
+            Self::Reopens => "reopens",
+            Self::PartialException => "partial_exception",
+            Self::Withdraws => "withdraws",
             Self::Unknown(s) => s.as_str(),
         }
     }
@@ -92,6 +116,12 @@ impl EdgeKind {
             Self::SupportedBy => "claim -> supporting_evidence",
             Self::InformedBy => "reader_or_decision -> cited_source (non-propagating)",
             Self::VerifiedBy => "claim -> verification_witness_claim (unverified until checked)",
+            Self::Challenges => "challenge -> challenged_claim_or_proposal",
+            Self::ProposesResolution => "proposal -> disputed_claim (non-authoritative)",
+            Self::Resolves => "resolution -> disputed_claim (requires Decapod kernel receipt)",
+            Self::Reopens => "reopening_evidence -> resolved_dispute_or_claim",
+            Self::PartialException => "scoped_exception -> general_claim",
+            Self::Withdraws => "withdrawal -> withdrawn_claim_or_objection",
             Self::Unknown(_) => "source_node -> target_node (custom/legacy, non-propagating)",
         }
     }
@@ -166,6 +196,60 @@ pub fn edge_inventory() -> Value {
                 "propagates_dependency": false,
                 "surfaces": ["src/store.rs", "src/edges.rs", "src/lineage.rs"],
                 "semantics": "Claimed verification reference; remains an unverified claim unless independently verified."
+            },
+            {
+                "canonical": "challenges",
+                "aliases": [],
+                "direction": "challenge -> challenged_claim_or_proposal",
+                "authoritative": false,
+                "propagates_dependency": false,
+                "surfaces": ["crates/memoria-core/src/epistemic.rs", "crates/memoria-core/src/edges.rs"],
+                "semantics": "Challenges an assertion, assumption, or proposed resolution during epistemic investigation."
+            },
+            {
+                "canonical": "proposes_resolution",
+                "aliases": [],
+                "direction": "proposal -> disputed_claim",
+                "authoritative": false,
+                "propagates_dependency": false,
+                "surfaces": ["crates/memoria-core/src/epistemic.rs", "crates/memoria-core/src/edges.rs"],
+                "semantics": "Non-authoritative proposed resolution; never unilaterally settles a dispute."
+            },
+            {
+                "canonical": "resolves",
+                "aliases": [],
+                "direction": "resolution -> disputed_claim",
+                "authoritative": false,
+                "propagates_dependency": false,
+                "surfaces": ["crates/memoria-core/src/epistemic.rs", "crates/memoria-core/src/review.rs", "src/decapod_kernel.rs"],
+                "semantics": "Resolution event; authoritative only when bound to a verified Decapod kernel admission receipt."
+            },
+            {
+                "canonical": "reopens",
+                "aliases": [],
+                "direction": "reopening_evidence -> resolved_dispute_or_claim",
+                "authoritative": false,
+                "propagates_dependency": false,
+                "surfaces": ["crates/memoria-core/src/epistemic.rs", "crates/memoria-core/src/review.rs", "src/decapod_kernel.rs"],
+                "semantics": "Reopens a resolved dispute upon late or newly discovered contradicting evidence."
+            },
+            {
+                "canonical": "partial_exception",
+                "aliases": ["excepts"],
+                "direction": "scoped_exception -> general_claim",
+                "authoritative": false,
+                "propagates_dependency": false,
+                "surfaces": ["crates/memoria-core/src/epistemic.rs", "crates/memoria-core/src/edges.rs"],
+                "semantics": "Scoped or conditional exception to a broader claim that preserves both within their respective applicability scopes."
+            },
+            {
+                "canonical": "withdraws",
+                "aliases": [],
+                "direction": "withdrawal -> withdrawn_claim_or_objection",
+                "authoritative": false,
+                "propagates_dependency": false,
+                "surfaces": ["crates/memoria-core/src/epistemic.rs", "crates/memoria-core/src/review.rs", "crates/memoria-core/src/retrieval.rs"],
+                "semantics": "Explicitly withdraws a claim, objection, or proposal without deleting historical bytes."
             }
         ],
         "unknown_kind_policy": "Preserved verbatim on round-trip; never rejected and never triggers dependency propagation."

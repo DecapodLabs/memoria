@@ -106,6 +106,11 @@
       "id": "init-governance-v2",
       "summary": "Initialize clean Decapod 0.199.0 PR plan, falsifiable claim, and trajectory on 22a4c78",
       "input_digest": "sha256:1436e5283d8dfea66ae7a83cfc220d06cf110c0f304c01f7320c7e9a207d4763"
+    },
+    {
+      "id": "core-edges",
+      "summary": "feat(memoria-core): add canonical epistemic lifecycle EdgeKind variants (#168)",
+      "input_digest": "sha256:1f473ee8afa7cbdd1d9d7d7122b7d0d1528f560f6af8e207dad4520b297e4bf8"
     }
   ],
   "intents": {
