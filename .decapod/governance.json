@@ -121,6 +121,11 @@
       "id": "core-lib",
       "summary": "feat(memoria-core): export epistemic module (#168)",
       "input_digest": "sha256:f9d0688191eaad990f975f9bf547c06994488609362bd81cae5fc30e773e65e0"
+    },
+    {
+      "id": "core-retrieval",
+      "summary": "feat(memoria-core): honor Decapod-verified resolutions, withdrawals, reopenings, and dispute_id in TruthIndex (#168)",
+      "input_digest": "sha256:64e34733e495e92881d17de33bbd2f0bb6d0d594ca990f1bb161c852ece280cd"
     }
   ],
   "intents": {
