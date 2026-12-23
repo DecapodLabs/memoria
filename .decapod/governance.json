@@ -111,6 +111,11 @@
       "id": "core-edges",
       "summary": "feat(memoria-core): add canonical epistemic lifecycle EdgeKind variants (#168)",
       "input_digest": "sha256:1f473ee8afa7cbdd1d9d7d7122b7d0d1528f560f6af8e207dad4520b297e4bf8"
+    },
+    {
+      "id": "core-epistemic",
+      "summary": "feat(memoria-core): add unlinked semantic contradiction discovery, durable disputes, and correction advisories (#138, #168)",
+      "input_digest": "sha256:e25c6fb89aace06e441bd5a1b4aebda56d150cec8f48bc4ccbe1f5666b3ddb76"
     }
   ],
   "intents": {
