@@ -222,6 +222,11 @@
       "id": "cp-spec-semantics-138-168",
       "summary": "Document governed dispute state machine, semantic contradiction taxonomy, bitemporal 3-way merge, and dependency advisory semantics in SEMANTICS.md",
       "input_digest": "sha256:39798c114279414f238e911fe185d17ebddaeeb637d6aadefd6ae894edfadaf4"
+    },
+    {
+      "id": "cp-specs-refresh-1-manifest-json",
+      "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/.manifest.json",
+      "input_digest": "sha256:11f731fe6713fd3d49bcc5233398d7411ace12d848b2ea614f0c59105f0e0d41"
     }
   ],
   "intents": {
