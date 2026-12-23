@@ -820,6 +820,7 @@ fn glacier_v2_adversarial_sensitivity_plane_separation_and_subsystems() {
                 max_sensitivity: 1,
                 grant_expires_at: None,
                 now: Some(now),
+                deny_all: false,
             },
             note_revision: Some("HEAD".into()),
             speaker: None,

@@ -632,6 +632,7 @@ pub fn load_prism_history_from_glacier(
                 is_personal: false,
                 sensitivity: sens,
                 allowed_audiences: Vec::new(),
+                ..Default::default()
             },
         });
     }
