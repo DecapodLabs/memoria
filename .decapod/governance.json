@@ -141,6 +141,11 @@
       "id": "cp-06-prism",
       "summary": "feat(prism): wire selective Glacier graph reads with io_stats and canonical root dedup across kinds (#138, #168)",
       "input_digest": "sha256:709601a74d91b24a5acca91417f1125d43dfc8463afec0d1e4593081b54fc3d2"
+    },
+    {
+      "id": "cp-07-measure138",
+      "summary": "test(qual138): integrate graph-derived PRISM arm and 10 required scenarios into measure.py (#138)",
+      "input_digest": "sha256:5980592aaa01f4f74ae0332ab3cc1e101f6ac2f9dca902c5b44923c1c0f269f4"
     }
   ],
   "intents": {
