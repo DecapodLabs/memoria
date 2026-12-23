@@ -327,6 +327,11 @@
       "id": "align-0199-file-3",
       "summary": "Align CODEX.md with published crates.io/CI Decapod 0.199.0 release",
       "input_digest": "sha256:ac8daf589b6821137e24caaba280564f337f3068a35d4c79d2d98cbea0dc95d2"
+    },
+    {
+      "id": "align-0199-file-4",
+      "summary": "Align GEMINI.md with published crates.io/CI Decapod 0.199.0 release",
+      "input_digest": "sha256:47bd579e36b93fdf49702c398bcf74b253f3b60db8a922ccfcc0c219658583b8"
     }
   ],
   "intents": {
