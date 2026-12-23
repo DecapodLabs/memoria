@@ -202,6 +202,13 @@ fn run() -> Result<Value, String> {
             setup_store(true, Some(name), Some(owner))
         }
         [op] if op == "schema" => Ok(memoria::schema::schema_contract_json()),
+        [op] if op == "store-boundaries" => Ok(memoria::shared_domain::store_boundaries_json()),
+        [op, flag] if op == "store-boundaries" && flag == "--check" => {
+            memoria::shared_domain::validate_enforcement_request(&input_strict()?)
+        }
+        [op] if op == "verify-forwarded-reference" => {
+            memoria::ops::verify_forwarded_reference_cli(input_strict()?)
+        }
         [op] if op == "verify-classification" => {
             let raw = read_stdin_utf8()?;
             let v = memoria::schema::validate_classification_json(&raw)
@@ -397,6 +404,15 @@ fn run() -> Result<Value, String> {
             Some(out),
             Some(max_sens.parse().map_err(|_| "invalid max_sensitivity")?),
         ),
+        [op, rev, fmt, out, max_sens, flag] if op == "export" && flag == "--redact-counts" => {
+            memoria::lifecycle::export_rev_with_options(
+                rev,
+                fmt,
+                Some(out),
+                Some(max_sens.parse().map_err(|_| "invalid max_sensitivity")?),
+                true,
+            )
+        }
         [op, rev] if op == "privacy-audit" => privacy_audit(rev),
         [op, base, node_id, branch] if op == "redact" => redact_node(
             base,

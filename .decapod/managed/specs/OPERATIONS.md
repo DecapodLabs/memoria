@@ -39,6 +39,11 @@ Generate an independent private repository from the template or initialize a pri
 
 ### Pre-Commit Note Admission & Workflow Event Filtering (`#127`, `#186`)
 - **Pre-commit local gate (`packaging/hooks/pre-commit` -> `memoria verify-staged`):** Private note checkouts install `packaging/hooks/pre-commit` so malformed or unadmitted `note-data/` changes (missing or mismatched `.git/memoria-admission.json` receipt) fail locally before commit with zero ref mutation.
+
+### Shared Second-Brain Operations & Host Enforcement (`#194`)
+- **Repository-per-audience deployment:** Operators keep personal stores (`A`, `B`) strictly separate from shared collaborative repositories (`S`) and bind each checkout with local Git config (`memoria.storeId`, `memoria.storeKind`, `memoria.audience`, `memoria.participantRole`, `commit.gpgsign = true`, and out-of-tree `memoria.writerAllowedSigners`). `docs/shared-second-brains.md` documents the reproducible offline two-human, two-client walkthrough and negative controls using strictly synthetic data.
+- **Host-side write enforcement & revocation:** Read-only participants (`R`) and revoked writers are enforced at the Git repository host boundary (host ACLs, branch protection, or `pre-receive` signature verification hooks), complemented by local `READ_ONLY_ROLE_DENIED` guards. Revoking access stops future fetches and pushes immediately while honestly preserving `prior_copies_non_recallable: true`.
+- **Concurrent collaboration & offline continuation:** Concurrent additions and concurrent linked revisions (`revise`) against an unchanged target ID safely re-allocate distinct node IDs on top of remote `main` without rewriting history. When disconnected from the remote, operators continue against explicitly pinned commits or cached tracking refs with explicit `currency: "unknown"`, `permission_currency: "unknown"`, and `revocation_status_unverifiable_offline: true`.
 - **Hosted CI deduplication (`.github/workflows/memoria.yml`, `.github/workflows/decapod-validate.yml`):** Both workflows declare `paths-ignore: ['note-data/**']` on `push` and `pull_request` events (verified by `tests/sync.rs::private_note_events_are_filtered_before_job_dispatch`) so routine private note-data pushes do not trigger duplicate hosted CI runs while code/config/workflow changes still run full CI and Decapod validation.
 
 ### Note-Data-Only CI Integrity Fast Path (#90, #92)
@@ -185,8 +190,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `adccd86ef42604c8d11740e66998acfd012ba488d6ddd6490adb8bdf42366aa6`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
+- Repository signal fingerprint: `c9ffb1f98e6a242a8729774bdc5587c8a25441fc719da13872f828736a54d817`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (44 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

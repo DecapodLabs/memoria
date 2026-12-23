@@ -9,7 +9,9 @@ use crate::{
     codec::sha256_hex,
     config::{is_public_memoria_url, ConfigOverrides},
     ingest::validate_safe_url,
-    retrieval::{evidence_query, rank_search, RankRequest, SemanticMode, DEFAULT_STALE_AFTER_SECS},
+    retrieval::{
+        evidence_query_filtered, rank_search, RankRequest, SemanticMode, DEFAULT_STALE_AFTER_SECS,
+    },
     store::{capture, git, recover, revision, status, Capture, Context, Edge, Input, Snapshot},
     sync::sync_with_policy,
     VERSION,
@@ -334,13 +336,55 @@ pub fn setup_store(
         .and_then(|h| status(h).ok())
         .and_then(|v| v.get("nodes").and_then(Value::as_u64))
         .unwrap_or(0);
+    let binding_ctx = crate::shared_domain::read_local_store_binding_context(
+        store_binding().ok().flatten(),
+    );
+    let authorized_scope = if privacy == "public_blocked" {
+        "denied_public"
+    } else {
+        match (
+            binding_ctx.configured_store_kind,
+            binding_ctx.configured_role,
+        ) {
+            (_, Some(crate::shared_domain::ParticipantRole::ReadOnly)) => "read_only_participant",
+            (
+                Some(crate::shared_domain::StoreKind::Shared),
+                Some(crate::shared_domain::ParticipantRole::Owner),
+            ) => "shared_store_owner",
+            (Some(crate::shared_domain::StoreKind::Shared), _) => "shared_writer",
+            (_, Some(crate::shared_domain::ParticipantRole::Writer)) => "writer",
+            _ => "store_owner",
+        }
+    };
+    let principal_roles = crate::shared_domain::principal_roles_observation(
+        if matches!(authorized_scope, "store_owner" | "shared_store_owner") {
+            "local_configured_store_owner"
+        } else {
+            "external_store_owner"
+        },
+        if remote_url.is_some() {
+            "git_remote_transport_principal"
+        } else {
+            "local_only_no_remote_principal"
+        },
+        None,
+        "local_checkout_reader",
+        None,
+        remote_url.is_none(),
+    );
 
     Ok(json!({
         "status": if privacy == "public_blocked" { "blocked" } else { "ok" },
         "store": root,
         "store_kind": store_kind,
+        "bound_store_kind": binding_ctx.configured_store_kind.map(|k| k.as_str()),
+        "audience": binding_ctx.configured_audience,
+        "participant_role": binding_ctx.configured_role.map(|r| r.as_str()),
         "privacy": privacy,
-        "authorized_scope": if privacy == "public_blocked" { "denied_public" } else { "store_owner" },
+        "authorized_scope": authorized_scope,
+        "principal_roles": principal_roles,
+        "store_boundaries": crate::shared_domain::store_boundaries_json(),
+        "non_transferable_authority": true,
         "head": head,
         "nodes": note_count,
         "capabilities": capabilities,
@@ -390,6 +434,20 @@ pub struct RememberRequest {
     pub expected: Option<ExpectedRecord>,
     #[serde(default)]
     pub no_pr: bool,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub supersedes_reason: Option<String>,
+    #[serde(default)]
+    pub asserted_by: Option<String>,
+    #[serde(default)]
+    pub source_revision: Option<String>,
 }
 
 /// Split UTF-8 text into bounded chunks <= `max_bytes` on whitespace/char boundaries.
@@ -595,6 +653,17 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         }
     }
 
+    // Fail closed on destination, expected_store_id, audience, store_kind, or read_only role
+    // BEFORE any Git mutation (#194).
+    let binding_ctx = crate::shared_domain::read_local_store_binding_context(store_binding()?);
+    let destination_binding = crate::shared_domain::validate_destination_binding(
+        &binding_ctx,
+        req.destination.as_ref(),
+        req.store_kind,
+        req.expected_store_id.as_deref(),
+        req.audience.as_deref(),
+    )?;
+
     let base = revision("HEAD")?;
     let combined = match req
         .title
@@ -789,10 +858,15 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         links.push(Edge {
             kind: "supersedes".into(),
             target,
-            reason: None,
-            asserted_by: None,
+            reason: req.supersedes_reason.clone(),
+            asserted_by: req.asserted_by.clone().or_else(|| Some(source_label.clone())),
             evidence_ref: None,
-            source_revision: req.expected.as_ref().map(|v| v.revision.clone()),
+            source_revision: req
+                .expected
+                .as_ref()
+                .map(|v| v.revision.clone())
+                .or_else(|| req.source_revision.clone())
+                .or_else(|| Some(base.clone())),
         });
     }
     if req.preview || req.approval.is_some() {
@@ -986,14 +1060,17 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         }
 
         // Two independent writers can allocate identical IDs. Replay only this
-        // exact append, never a correction or unrelated local history.
+        // exact append (or a `supersedes` addition whose target still exists and
+        // is unchanged at the remote tip), never rewriting history or detaching
+        // unrelated local edits (#194).
         let tip = revision(&format!("refs/remotes/{}/main", cfg.remote)).ok();
         if let Some(tip) = tip {
             if retries > 0
                 && shared
                 && !remote_verified
-                && links.is_empty()
+                && req.links.is_empty()
                 && req.approval.is_none()
+                && req.expected.is_none()
                 && sync_out["pr"].is_null()
                 && (sync_out["conflicts"]
                     .as_array()
@@ -1008,8 +1085,17 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
                 let parent = revision(&format!("{pending_commit}^1"))?;
                 let before = Snapshot::load(&parent)?;
                 let after = Snapshot::load(&pending_commit)?;
-                // Never detach another local edit when replaying an interrupted append.
-                if git(&["merge-base", "--is-ancestor", &parent, &tip], &[]).is_err()
+                let supersedes_safe = match req.supersedes {
+                    None => true,
+                    Some(sup_id) => Snapshot::load(&tip).ok().is_some_and(|tip_snap| {
+                        before.records.contains_key(&sup_id)
+                            && tip_snap.records.get(&sup_id) == before.records.get(&sup_id)
+                            && tip_snap.graph.nodes.get(&sup_id) == before.graph.nodes.get(&sup_id)
+                    }),
+                };
+                // Never detach another local edit or auto-retry against a changed supersession target.
+                if !supersedes_safe
+                    || git(&["merge-base", "--is-ancestor", &parent, &tip], &[]).is_err()
                     || crate::sync::verify_data_only(&parent, &pending_commit).is_err()
                     || before.records.len() + node_ids.len() != after.records.len()
                     || node_ids.iter().any(|id| before.records.contains_key(id))
@@ -1051,6 +1137,8 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         "provenance": provenance_str,
         "time": ts,
         "classification": validated_classification.summary_json(),
+        "destination_binding": destination_binding,
+        "non_transferable_authority": true,
         "capture": cap_out,
         "sync": sync_out,
         "retry_safe": true,
@@ -1144,6 +1232,23 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         );
     }
     let (commit, snapshot) = lookup_snapshot(req.revision.as_deref())?;
+    let offline = snapshot != "remote_main";
+    let currency = if offline {
+        "unknown"
+    } else {
+        "current_at_lookup"
+    };
+    let permission_currency = if offline {
+        "unknown"
+    } else {
+        "current_at_lookup"
+    };
+    let predicate = req
+        .filter
+        .as_ref()
+        .map(crate::schema::parse_predicate_json)
+        .transpose()
+        .map_err(|e| e.to_string())?;
     let limit = req.limit.unwrap_or(5).clamp(1, 25);
 
     let rank_out = rank_search(&RankRequest {
@@ -1195,8 +1300,21 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
                     }
                 }
             }
-            for nid in matched_ids.into_iter().take(limit) {
+            for nid in matched_ids {
+                if hits.len() >= limit {
+                    break;
+                }
                 if let Some(d) = s.records.get(&nid) {
+                    if d.payload == "[REDACTED]"
+                        || crate::bitemporal::is_withdrawn_current(&s.graph, nid)
+                    {
+                        continue;
+                    }
+                    if let Some(ref pred) = predicate {
+                        if !pred.matches(d.metadata) {
+                            continue;
+                        }
+                    }
                     hits.push(json!({
                         "id": nid,
                         "payload": d.payload,
@@ -1215,8 +1333,12 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "revision": commit,
             "query": query,
             "matches": [],
-            "offline": snapshot != "remote_main",
+            "offline": offline,
             "snapshot": snapshot,
+            "currency": currency,
+            "permission_currency": permission_currency,
+            "revocation_status_unverifiable_offline": offline,
+            "non_transferable_authority": true,
             "retry_safe": true,
             "missing_capability": Value::Null,
             "human_decision_required": false,
@@ -1288,8 +1410,12 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "revision": commit,
             "query": query,
             "matches": [],
-            "offline": snapshot != "remote_main",
+            "offline": offline,
             "snapshot": snapshot,
+            "currency": currency,
+            "permission_currency": permission_currency,
+            "revocation_status_unverifiable_offline": offline,
+            "non_transferable_authority": true,
             "retry_safe": true,
             "missing_capability": Value::Null,
             "human_decision_required": false,
@@ -1297,7 +1423,15 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         }));
     }
 
-    let evidence = evidence_query(&commit, query, now_unix(), limit, DEFAULT_STALE_AFTER_SECS).ok();
+    let evidence = evidence_query_filtered(
+        &commit,
+        query,
+        now_unix(),
+        limit,
+        DEFAULT_STALE_AFTER_SECS,
+        predicate.as_ref(),
+    )
+    .ok();
 
     Ok(json!({
         "status": "ok",
@@ -1305,8 +1439,12 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         "query": query,
         "matches": matches,
         "evidence": evidence,
-        "offline": snapshot != "remote_main",
+        "offline": offline,
         "snapshot": snapshot,
+        "currency": currency,
+        "permission_currency": permission_currency,
+        "revocation_status_unverifiable_offline": offline,
+        "non_transferable_authority": true,
         "retry_safe": true,
         "missing_capability": Value::Null,
         "human_decision_required": false,
@@ -1335,21 +1473,59 @@ pub struct ReviseRequest {
     pub sync: Option<bool>,
     #[serde(default)]
     pub no_pr: bool,
+    #[serde(default)]
+    pub revision: Option<String>,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
 }
 
 /// Handle "Actually that changed": resolve target note, record a superseding revision
 /// preserving full lineage and history.
 pub fn revise(req: ReviseRequest) -> Result<Value> {
-    let target_id = if let Some(id) = req.target_id {
-        id
+    // Fail closed on destination binding BEFORE resolving targets or mutating Git (#194).
+    let binding_ctx = crate::shared_domain::read_local_store_binding_context(store_binding()?);
+    crate::shared_domain::validate_destination_binding(
+        &binding_ctx,
+        req.destination.as_ref(),
+        req.store_kind,
+        req.expected_store_id.as_deref(),
+        req.audience.as_deref(),
+    )?;
+
+    let resolve_rev = if let Some(ref rev) = req.revision {
+        Some(rev.clone())
+    } else if req.sync == Some(false) {
+        Some("HEAD".into())
+    } else {
+        None
+    };
+
+    let (target_id, source_rev) = if let Some(id) = req.target_id {
+        let rev = match resolve_rev.as_deref() {
+            Some(r) => revision(r)?,
+            None => lookup_snapshot(None)
+                .map(|(c, _)| c)
+                .or_else(|_| revision("HEAD"))?,
+        };
+        (id, rev)
     } else if let Some(q) = req.query.as_deref() {
         let r = recall(RecallRequest {
             query: q.to_string(),
-            // Resolve edits against the local write base, including sync=false.
-            revision: Some("HEAD".into()),
-            limit: Some(3),
+            revision: resolve_rev.clone(),
+            limit: Some(5),
             filter: None,
         })?;
+        let resolved_rev = r
+            .get("revision")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .unwrap_or_else(|| revision("HEAD").unwrap_or_default());
         let matches = r
             .get("matches")
             .and_then(Value::as_array)
@@ -1364,17 +1540,50 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
                 "next_action": "Provide an explicit target_id or narrower query for the note to revise."
             }));
         }
-        if matches.len() != 1 || req.expected.is_none() {
+        if matches.len() > 1 {
+            let candidate_ids: Vec<u64> = matches
+                .iter()
+                .filter_map(|m| m.get("node_id").and_then(Value::as_u64))
+                .collect();
+            return Err(format!(
+                "AMBIGUOUS_TARGET: query matched {} candidate notes (node_ids: {:?}); supply an explicit target_id before revising",
+                matches.len(),
+                candidate_ids
+            ));
+        }
+        if req.expected.is_none() {
             return Ok(json!({"status":"abstained","abstention_reason":"confirm_target_version"}));
         }
-        matches[0]
+        let id = matches[0]
             .get("node_id")
             .and_then(Value::as_u64)
             .map(|n| n as u32)
-            .ok_or_else(|| "matched note missing node_id".to_string())?
+            .ok_or_else(|| "matched note missing node_id".to_string())?;
+        (id, resolved_rev)
     } else {
         return Err("revise requires either target_id or query".into());
     };
+
+    // If connected and `source_rev` (e.g. remote_main) is a clean fast-forward ahead of HEAD
+    // containing `target_id` that HEAD does not yet have, advance local `main` before capture.
+    if req.sync != Some(false) {
+        if let Ok(head) = revision("HEAD") {
+            if head != source_rev
+                && crate::sync::current_branch_name().as_deref() == Ok("main")
+                && git(&["merge-base", "--is-ancestor", &head, &source_rev], &[]).is_ok()
+            {
+                let head_has_target = Snapshot::load(&head)
+                    .ok()
+                    .is_some_and(|s| s.records.contains_key(&target_id));
+                let target_at_source = Snapshot::load(&source_rev)
+                    .ok()
+                    .is_some_and(|s| s.records.contains_key(&target_id));
+                if !head_has_target && target_at_source {
+                    crate::sync::advance_branch("main", &head, &source_rev)?;
+                }
+            }
+        }
+    }
 
     let combined = match req
         .reason
@@ -1385,10 +1594,14 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         Some(reason) => format!("{} (revised: {reason})", req.new_text.trim()),
         None => req.new_text.trim().to_string(),
     };
+    let asserted_by = req
+        .source
+        .clone()
+        .or_else(|| Some("user-revision".to_string()));
     let saved = remember(RememberRequest {
         text: combined,
         title: None,
-        source: req.source.or_else(|| Some("user-revision".to_string())),
+        source: asserted_by.clone(),
         url: None,
         labels: req.labels,
         time: None,
@@ -1405,6 +1618,13 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         approval: None,
         expected: req.expected,
         no_pr: req.no_pr,
+        destination: req.destination,
+        expected_store_id: req.expected_store_id,
+        audience: req.audience,
+        store_kind: req.store_kind,
+        supersedes_reason: req.reason,
+        asserted_by,
+        source_revision: Some(source_rev),
     })?;
 
     if saved["status"] == "conflict" {
@@ -1714,12 +1934,45 @@ pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
     } else {
         "unverified"
     };
+    let offline = membership != "remote_main";
+    let permission_currency = if offline {
+        "unknown"
+    } else {
+        "current_at_lookup"
+    };
+    let principal_roles = crate::shared_domain::principal_roles_observation(
+        "external_repository_administrator",
+        if offline {
+            "unverified_offline"
+        } else {
+            "transport_and_host_acl_bound_at_lookup"
+        },
+        None,
+        "local_reader_unauthenticated_by_evidence",
+        principal.as_deref(),
+        offline,
+    );
     Ok(json!({
         "status":"verified_inclusion","revision":commit,"node_id":id,"membership":membership,
-        "currency":currency, "introduction":intro, "unchanged_since_introduction":unchanged,
+        "currency":currency, "permission_currency":permission_currency,
+        "revocation_status_unverifiable_offline":offline,
+        "prior_copies_non_recallable":true, "non_transferable_authority":true,
+        "introduction":intro, "unchanged_since_introduction":unchanged,
         "asserted_source":snap.graph.sources.get(&snap.records[&id].source),
         "verified_signing_principal":principal,"writer_verified":false,"agent_identity":null,
+        "principal_roles":principal_roles,
+        "store_boundaries":crate::shared_domain::store_boundaries_json(),
         "admission":admission,"complete_input_independently_witnessed":false,
         "encoded_shape_valid":true,"signature_establishes_truth":false
     }))
+}
+
+/// CLI entrypoint for verifying forwarded-reference non-authority & isolation against the active store.
+pub fn verify_forwarded_reference_cli(
+    mut req: crate::shared_domain::ForwardedReferenceRequest,
+) -> Result<Value> {
+    if req.target_store_binding.is_none() {
+        req.target_store_binding = store_binding()?;
+    }
+    crate::shared_domain::verify_forwarded_reference_isolation(&req)
 }

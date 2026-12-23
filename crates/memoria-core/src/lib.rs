@@ -24,6 +24,7 @@ pub mod review;
 pub mod scale_store;
 pub mod schema;
 pub mod share_intake;
+pub mod shared_domain;
 pub mod admission;
 pub mod store;
 pub mod unified_recall;

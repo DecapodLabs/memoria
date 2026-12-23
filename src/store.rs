@@ -99,6 +99,9 @@ pub fn discover() -> Value {
             "bitemporal-recall",
             "core-info",
             "prism-relevance",
+            "store-boundaries",
+            "store-boundaries --check",
+            "verify-forwarded-reference",
         ] {
             if !cmds.iter().any(|v| v.as_str() == Some(extra)) {
                 cmds.push(serde_json::json!(extra));
