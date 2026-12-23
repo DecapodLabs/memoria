@@ -176,6 +176,11 @@
       "id": "cp-13-spec-sec",
       "summary": "docs(specs): update SECURITY.md for Glacier redaction tombstones and cross-kind PRISM deduplication",
       "input_digest": "sha256:8784ba3e60ae4b0b897dc07e527deeca2e720f754603d8b2cef72764c29a9c87"
+    },
+    {
+      "id": "cp-14-spec-sem",
+      "summary": "docs(specs): update SEMANTICS.md for exact Gregorian timestamps, CJK bigrams, and Glacier dispute continuity",
+      "input_digest": "sha256:8e9c3b41ec2bf4fdaed7321a4530e01ec06d84f9ed27831ef9d12915f30cbc44"
     }
   ],
   "intents": {
