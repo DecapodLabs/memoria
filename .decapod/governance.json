@@ -162,6 +162,11 @@
       "id": "cp-cli-epistemic-prism-graph",
       "summary": "Expose semantic-contradictions, disputes, dispute-get, correction-advisories, prism-graph, prism-graph-mediated, and epistemic Decapod kernel subcommands on memoria CLI",
       "input_digest": "sha256:5b9440e5e41b1331995faa8baf084062a2675409675d682c108b6611188f1537"
+    },
+    {
+      "id": "cp-store-discover-epistemic",
+      "summary": "Advertise epistemic reconciliation, disputes, correction advisories, and graph-backed PRISM subcommands in memoria discover",
+      "input_digest": "sha256:8f19729af90de505688a13cee20f4351b372c56fe44f654c591490e4d17e6839"
     }
   ],
   "intents": {
