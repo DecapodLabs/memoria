@@ -95,6 +95,14 @@
       "proof_refs": [
         "tests/glacier_v2_parity_179.rs"
       ]
+    },
+    {
+      "id": "chk-179-reviews-206",
+      "summary": "Bind spec reviews to origin/main e81e237 (#179)",
+      "input_digest": "sha256:c86262d8fd63fd22a00502288ccbdf9e52d5b182f0a89dbf653ad57fbb563993",
+      "proof_refs": [
+        "tests/glacier_v2_parity_179.rs"
+      ]
     }
   ],
   "intents": {
@@ -138,34 +146,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented memoria.scale.v2 wire format, DatagramPlane wall, aux overflow preservation, and native Glacier subsystem wiring merged cleanly with #194 shared second brains",
-          "reviewed_code_fingerprint": "19d74fe51d792feaa59cdffe9459079fb604989a1ddd08ab3e2173fb35468cae",
-          "reviewed_diff_fingerprint": "69bbfd38df52c8b8a09e78ea667b70e3299e7fea5fbf91b4fc35777e5a90a3c1",
-          "spec_material_hash": "f6586605edc4bb426921c74d8b620b7c942c6c9363c629b6ca8222a15536e6f0"
+          "reason": "Documented memoria.scale.v2 wire format, DatagramPlane wall, aux overflow preservation, and native Glacier subsystem wiring merged cleanly with #194/#199/#200",
+          "reviewed_code_fingerprint": "6b87f3a8de05d5af816f561b2e4ab15afc04fdfe59790b8fad02c37a98f5729b",
+          "reviewed_diff_fingerprint": "b943e562197afdf5381a47a1b821a88b06d8245aea48fa9516c5c9edebb5ce78",
+          "spec_material_hash": "643d1a760946c84139eba80e2818177d985b30f744fc83b8d5d26874e280c8fb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria.scale.v2 CLI/engine interfaces and fail-closed sensitivity/plane separation merged cleanly with #194",
-          "reviewed_code_fingerprint": "19d74fe51d792feaa59cdffe9459079fb604989a1ddd08ab3e2173fb35468cae",
-          "reviewed_diff_fingerprint": "69bbfd38df52c8b8a09e78ea667b70e3299e7fea5fbf91b4fc35777e5a90a3c1",
+          "reason": "Documented memoria.scale.v2 CLI/engine interfaces and fail-closed sensitivity/plane separation merged cleanly with #194/#199/#200",
+          "reviewed_code_fingerprint": "6b87f3a8de05d5af816f561b2e4ab15afc04fdfe59790b8fad02c37a98f5729b",
+          "reviewed_diff_fingerprint": "b943e562197afdf5381a47a1b821a88b06d8245aea48fa9516c5c9edebb5ce78",
           "spec_material_hash": "c0bc7967481649150e3d58fe44d3b379379605037dc581142f9b87cefdb27466"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Operational runbooks unchanged by Glacier v2 storage format upgrade",
-          "reviewed_code_fingerprint": "19d74fe51d792feaa59cdffe9459079fb604989a1ddd08ab3e2173fb35468cae",
-          "reviewed_diff_fingerprint": "69bbfd38df52c8b8a09e78ea667b70e3299e7fea5fbf91b4fc35777e5a90a3c1",
+          "reviewed_code_fingerprint": "6b87f3a8de05d5af816f561b2e4ab15afc04fdfe59790b8fad02c37a98f5729b",
+          "reviewed_diff_fingerprint": "b943e562197afdf5381a47a1b821a88b06d8245aea48fa9516c5c9edebb5ce78",
           "spec_material_hash": "0af08878848874144504df8bc234f3e89285f8bad86fd9d538e4fb367f932288"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Security baseline unchanged; plane/sensitivity fail-closed enforcement documented in ARCHITECTURE.md and INTERFACES.md",
-          "reviewed_code_fingerprint": "19d74fe51d792feaa59cdffe9459079fb604989a1ddd08ab3e2173fb35468cae",
-          "reviewed_diff_fingerprint": "69bbfd38df52c8b8a09e78ea667b70e3299e7fea5fbf91b4fc35777e5a90a3c1",
-          "spec_material_hash": "3d8a641fa562f159dd5db946c3f5c28c89a2cfa85fcf24a0b69e7fd5eeef517a"
+          "reviewed_code_fingerprint": "6b87f3a8de05d5af816f561b2e4ab15afc04fdfe59790b8fad02c37a98f5729b",
+          "reviewed_diff_fingerprint": "b943e562197afdf5381a47a1b821a88b06d8245aea48fa9516c5c9edebb5ce78",
+          "spec_material_hash": "fbf52133e8dcb5167a5b939c5d36b0616f2e720cff5aa9a9fe19f140bc0b933e"
         }
       ],
       "state": "APPROVED",
@@ -176,7 +184,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797990983Z"
+      "updated_at": "1797991106Z"
     },
     "trajectory": {
       "active_boundaries": [
