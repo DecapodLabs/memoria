@@ -181,6 +181,11 @@
       "id": "cp-14-spec-sem",
       "summary": "docs(specs): update SEMANTICS.md for exact Gregorian timestamps, CJK bigrams, and Glacier dispute continuity",
       "input_digest": "sha256:8e9c3b41ec2bf4fdaed7321a4530e01ec06d84f9ed27831ef9d12915f30cbc44"
+    },
+    {
+      "id": "cp-15-refresh",
+      "summary": "chore(specs): refresh generated projection .decapod/managed/.manifest.json",
+      "input_digest": "sha256:319166fa0aa577ad9c7d42cf9c05ad7d36c94d614db9db840302566c5bc10b03"
     }
   ],
   "intents": {
