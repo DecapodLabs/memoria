@@ -194,3 +194,9 @@ If `shared-s.git` becomes unreachable:
 4. **Wrong-store and ambiguous-destination refusal:** Omitting destination binding on a shared store (`AMBIGUOUS_DESTINATION`), passing a mismatched `expected_store_id` (`WRONG_STORE_ID`), or passing the wrong `audience` (`AUDIENCE_MISMATCH`) fails closed before any Git mutation with zero PII echoed in diagnostics.
 5. **Forwarded references grant zero authority:** Presenting `memoria.inclusion.v1` evidence, receipts, store IDs, handles, invitations, or signatures against a wrong store, revoked signer, or unauthorized reader fails closed uniformly via `verify-forwarded-reference` (`FORWARDED_REFERENCE_DENIED`) with zero existence or count oracle.
 6. **Zero cross-store inference & zero leakage:** Multi-repository `recover-research` skips denied stores (`permitted: false`) before any Git or DF/IDF read; `recall` enforces `filter` across ranking, label fallback, and `evidence`; Glacier `rank` excludes `denied_sources` before scoring; shared-store `lineage` and `export` redact omitted sensitivity counts to `null`; pending branches and stale pre-redaction indexes never answer accepted `main` recall.
+
+---
+
+## Selective Publication & Independent Following
+
+When you want to publish a curated subset of notes from a private store into an independent public or restricted-group repository—or follow published Memoria stores across multiple independent owners without granting reciprocal access—see [Selective Publication & Following](selective-publication-and-following/) (`publish-preview`, `publish-apply`, `publish-withdraw`, `follow-add`, `follow-list`, `follow-remove`, `follow-refresh`, `follow-recall`, `follow-import`).

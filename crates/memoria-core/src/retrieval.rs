@@ -1176,6 +1176,7 @@ fn score_corpus_filtered(
                 if let Some(neighbors) = adj.get(&src_id) {
                     for &nbr in neighbors {
                         if path.contains(&nbr)
+                            || crate::bitemporal::is_withdrawn_current(&snap.graph, nbr)
                             || !node_matches_filters(
                                 snap,
                                 nbr,

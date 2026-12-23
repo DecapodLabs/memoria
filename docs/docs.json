@@ -94,6 +94,12 @@
           "description": "Collaborate across independently owned personal and shared Git stores with SSH provenance, strict boundaries, and offline safety."
         },
         {
+          "slug": "selective-publication-and-following",
+          "title": "Selective Publication & Following",
+          "file": "selective-publication-and-following.md",
+          "description": "Selectively publish private knowledge to independent public or group stores and follow other owners safely without private ancestry leaks."
+        },
+        {
           "slug": "decapod-integration",
           "title": "Independent Operation & Decapod",
           "file": "decapod-integration.md",

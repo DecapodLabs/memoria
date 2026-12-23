@@ -8,6 +8,9 @@ use memoria::{
     derived_views::handle_derived_view,
     edges::edge_inventory,
     engine::core_info,
+    follow::{
+        follow_add, follow_import, follow_list, follow_recall, follow_refresh, follow_remove,
+    },
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
     },
@@ -35,6 +38,7 @@ use memoria::{
         resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
     },
     review::review_dependencies,
+    selective_publish::{publish_apply, publish_preview, publish_withdraw},
     share_intake::{drain_share_queue, enqueue_share, list_share_queue},
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{check_ci_diff, sync_repo, verify_data_only, verify_single_append},
@@ -509,6 +513,15 @@ fn run() -> Result<Value, String> {
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "librarian-boundaries" => Ok(os_isolation_boundaries()),
+        [op] if op == "publish-preview" => publish_preview(&input_strict()?),
+        [op] if op == "publish-apply" => publish_apply(&input_strict()?),
+        [op] if op == "publish-withdraw" => publish_withdraw(&input_strict()?),
+        [op] if op == "follow-add" => follow_add(&input_strict()?),
+        [op] if op == "follow-list" => follow_list(),
+        [op] if op == "follow-remove" => follow_remove(&input_strict()?),
+        [op] if op == "follow-refresh" => follow_refresh(&input_strict()?),
+        [op] if op == "follow-recall" => follow_recall(&input_strict()?),
+        [op] if op == "follow-import" => follow_import(&input_strict()?),
         [op] if op == "core-info" => Ok(core_info()),
         [op, rev] if op == "scan-injection" => scan_injection(rev, None),
         [op, rev, node_id] if op == "scan-injection" => {
