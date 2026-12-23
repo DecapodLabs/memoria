@@ -116,6 +116,11 @@
       "id": "cp-01-scale-store",
       "summary": "feat(scale_store): add Unicode case-folding, CJK bigram normalization, and IoStats Eq (#138, #172)",
       "input_digest": "sha256:80cc5b1b217bc1cfb93f935bb2d53c0712a804f72903d3339df296de10e4f8fb"
+    },
+    {
+      "id": "cp-02-retrieval",
+      "summary": "fix(retrieval): use exact Gregorian UTC date parsing and CJK bigram tokenization (#138, #172)",
+      "input_digest": "sha256:60dceeae4332f1e5f6637e491d9d38539467b588a2234e88f6001433afa6c30f"
     }
   ],
   "intents": {
