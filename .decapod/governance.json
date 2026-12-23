@@ -342,6 +342,11 @@
       "id": "align-0199-file-6",
       "summary": "Align .decapod/managed/.manifest.json with published crates.io/CI Decapod 0.199.0 release",
       "input_digest": "sha256:e3006880e62073edf72d31a188f1c3fb6083432ec48281814a27ad8881a400d6"
+    },
+    {
+      "id": "align-0199-canonical-spec-reviews",
+      "summary": "Bind canonical spec reviews under Decapod 0.199.0 after alignment",
+      "input_digest": "sha256:c5f0c31aa6dc254b0c77d0229617646430c22c261da7ee1da79105fa2aecaf24"
     }
   ],
   "intents": {
@@ -383,33 +388,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated and re-verified ARCHITECTURE.md after reconciling origin/main PR #213 (native MCP) with governed epistemic reconciliation (#138, #168).",
+          "reason": "Reviewed ARCHITECTURE.md under Decapod 0.199.0 matching origin/main and crates.io CI after #213 merge (#138, #168).",
           "reviewed_code_fingerprint": "e4f8357c6de2b7b4be76bb2305ee5d807778516358d1924a7c939791f84621cb",
-          "reviewed_diff_fingerprint": "6a2fe8a7d7f94741b5190eb5bfe0a212a5d0e00dbd4700bad0dfb7afd98a6813",
+          "reviewed_diff_fingerprint": "df64c5dccf69746be623367ff7572064e89334105e7fd2ae4767cc58af443040",
           "spec_material_hash": "7ae8f212b53d5180e1ca87c8eb3260d1118f117a028a9c62cdbe92535d6c3873"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated and re-verified INTERFACES.md after reconciling origin/main PR #213 (native MCP) with governed epistemic reconciliation (#138, #168).",
+          "reason": "Reviewed INTERFACES.md under Decapod 0.199.0 matching origin/main and crates.io CI after #213 merge (#138, #168).",
           "reviewed_code_fingerprint": "e4f8357c6de2b7b4be76bb2305ee5d807778516358d1924a7c939791f84621cb",
-          "reviewed_diff_fingerprint": "6a2fe8a7d7f94741b5190eb5bfe0a212a5d0e00dbd4700bad0dfb7afd98a6813",
+          "reviewed_diff_fingerprint": "df64c5dccf69746be623367ff7572064e89334105e7fd2ae4767cc58af443040",
           "spec_material_hash": "827719a6a455340dc00de1bcfe618db3d98a315dff9ebcc33b1c7e70613e6a11"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No authored prose change needed in OPERATIONS.md; generated contract/attestation projections refreshed via specs.refresh after reconciling origin/main PR #213.",
+          "reason": "Daemonless CLI operations model unchanged; projections aligned with Decapod 0.199.0 matching origin/main and crates.io CI.",
           "reviewed_code_fingerprint": "e4f8357c6de2b7b4be76bb2305ee5d807778516358d1924a7c939791f84621cb",
-          "reviewed_diff_fingerprint": "6a2fe8a7d7f94741b5190eb5bfe0a212a5d0e00dbd4700bad0dfb7afd98a6813",
+          "reviewed_diff_fingerprint": "df64c5dccf69746be623367ff7572064e89334105e7fd2ae4767cc58af443040",
           "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated and re-verified SECURITY.md after reconciling origin/main PR #213 (native MCP) with governed epistemic reconciliation (#138, #168).",
+          "reason": "Reviewed SECURITY.md under Decapod 0.199.0 matching origin/main and crates.io CI after #213 merge (#138, #168).",
           "reviewed_code_fingerprint": "e4f8357c6de2b7b4be76bb2305ee5d807778516358d1924a7c939791f84621cb",
-          "reviewed_diff_fingerprint": "6a2fe8a7d7f94741b5190eb5bfe0a212a5d0e00dbd4700bad0dfb7afd98a6813",
+          "reviewed_diff_fingerprint": "df64c5dccf69746be623367ff7572064e89334105e7fd2ae4767cc58af443040",
           "spec_material_hash": "63dba38903ce84ed547ba3f5f3ed146129cba75803cc890221c880dedeabe153"
         }
       ],
@@ -421,7 +426,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798055729Z"
+      "updated_at": "1798056447Z"
     },
     "trajectory": {
       "active_boundaries": [
