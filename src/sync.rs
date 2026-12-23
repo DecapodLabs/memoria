@@ -524,6 +524,19 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
         }
     }
 
+    for (&id, r_bt) in &r_snap.graph.bitemporal {
+        let b_bt = b_snap.graph.bitemporal.get(&id);
+        let l_bt = merged.bitemporal.get(&id);
+        if l_bt == Some(r_bt) || b_bt == Some(r_bt) {
+            continue;
+        }
+        if l_bt.is_none() || l_bt == b_bt {
+            merged.bitemporal.insert(id, r_bt.clone());
+        } else {
+            return Err(format!("conflict merging bitemporal metadata on node {id}"));
+        }
+    }
+
     let mut all_ids: Set<u32> = Set::new();
     all_ids.extend(b_snap.records.keys().copied());
     all_ids.extend(l_snap.records.keys().copied());

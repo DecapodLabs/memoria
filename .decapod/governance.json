@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "63e21bd86d7d115a43dcc763e610bd6df786902d",
+    "accepted_commit": "22a4c789e7883c20ea6bcda7f06f269811e11020",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -90,61 +90,168 @@
     }
   },
   "change": {
-    "id": "change_01MAHZFBPNHZF2EXASE0Y17A6Y",
-    "base_commit": "63e21bd86d7d115a43dcc763e610bd6df786902d",
+    "id": "epistemic-reconciliation-138-168-v2",
+    "base_commit": "22a4c789e7883c20ea6bcda7f06f269811e11020",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-mcp-182": {
-      "statement": "Optional native Rust stdio MCP adapter (memoria mcp serve) enforces store scoping, read-only default, destructive-mutation refusal, and CLI-to-MCP multilingual parity",
-      "falsifier": "Tool arguments override configured store, unprivileged write succeeds without --allow-writes, or >256B multilingual UTF-8 note fails lossless CLI-to-MCP recall",
-      "status": "supported",
-      "proof_refs": [
-        "tests/mcp_qualification_182.rs"
-      ]
+    "epistemic-reconciliation-138-168": {
+      "statement": "Governed epistemic reconciliation discovers unlinked semantic contradictions, maintains durable dispute handles with partial exceptions/reopening/dependency advisories, delegates investigation/authority/admissibility/verification solely to the embedded Decapod kernel with zero Decapod dependency in memoria-core, fixes bitemporal 3-way sync loss, and grounds PRISM validity in accepted provenance-backed graph state without suppressing dissent or manufacturing consensus.",
+      "falsifier": "Any unilateral unverified resolution accepted, any bitemporal record dropped on 3-way sync, any dissent suppressed under PRISM max_reasons=1, any caller-supplied label overriding accepted graph state, any memoria-core dependency on decapod, or any failing test in cargo test --locked.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-mcp-182-final",
-      "summary": "Governed checkpoint with refreshed specs and supported claim for #182/#212",
-      "input_digest": "sha256:47c373792ec3828d04e0b508dca5008de88d633a3994db9d2697b8a1308ea1b6"
+      "id": "init-governance-v2",
+      "summary": "Initialize clean Decapod 0.199.0 PR plan, falsifiable claim, and trajectory on 22a4c78",
+      "input_digest": "sha256:1436e5283d8dfea66ae7a83cfc220d06cf110c0f304c01f7320c7e9a207d4763"
     },
     {
-      "id": "cp-mcp-182-clean",
-      "summary": "Native Rust stdio MCP adapter (#182), tests, refreshed specs, and sanitized #212 Omnigent qualification report",
-      "input_digest": "sha256:47c373792ec3828d04e0b508dca5008de88d633a3994db9d2697b8a1308ea1b6"
+      "id": "core-edges",
+      "summary": "feat(memoria-core): add canonical epistemic lifecycle EdgeKind variants (#168)",
+      "input_digest": "sha256:1f473ee8afa7cbdd1d9d7d7122b7d0d1528f560f6af8e207dad4520b297e4bf8"
     },
     {
-      "id": "cp-mcp-182-reviewed",
-      "summary": "Recorded current-content-bound spec reviews for #182/#212",
-      "input_digest": "sha256:6e9c943d8d3f6d2e733b251bb48b6b8e438d788a8476f6b3a9841bc3bebab9a1"
+      "id": "core-epistemic",
+      "summary": "feat(memoria-core): add unlinked semantic contradiction discovery, durable disputes, and correction advisories (#138, #168)",
+      "input_digest": "sha256:e25c6fb89aace06e441bd5a1b4aebda56d150cec8f48bc4ccbe1f5666b3ddb76"
     },
     {
-      "id": "cp-mcp-182-refreshed",
-      "summary": "Refreshed spec projections and bound final spec reviews for #182/#212",
-      "input_digest": "sha256:65417bede497e13670d1243f9ff27021fc3cb313f3f5a98d3d54b689af0a3a63"
+      "id": "core-lib",
+      "summary": "feat(memoria-core): export epistemic module (#168)",
+      "input_digest": "sha256:f9d0688191eaad990f975f9bf547c06994488609362bd81cae5fc30e773e65e0"
+    },
+    {
+      "id": "core-retrieval",
+      "summary": "feat(memoria-core): honor Decapod-verified resolutions, withdrawals, reopenings, and dispute_id in TruthIndex (#168)",
+      "input_digest": "sha256:64e34733e495e92881d17de33bbd2f0bb6d0d594ca990f1bb161c852ece280cd"
+    },
+    {
+      "id": "core-review",
+      "summary": "feat(memoria-core): honor ISO-8601 scope filtering and partial_exceptions in continuity review (#168)",
+      "input_digest": "sha256:c2723df24858866e6bfb51cbd7fdb77f950f69d48160b5a4cf59cabe25fa66b2"
+    },
+    {
+      "id": "core-prism",
+      "summary": "feat(memoria-core): add provenance-backed Graph PRISM and preserve dissent without manufacturing consensus (#138)",
+      "input_digest": "sha256:256f3cb24e5ab8f92a42d9741df8343b14b3cf3ecdeae828de3dc8a4c87b54bc"
+    },
+    {
+      "id": "src-lib",
+      "summary": "feat(memoria): re-export epistemic module from library crate (#168)",
+      "input_digest": "sha256:6489c65176f88659a41da25c6701c346f9b6afc9faf90ed6ad967c259543748e"
+    },
+    {
+      "id": "src-sync",
+      "summary": "fix(sync): perform lossless 3-way merge of Graph::bitemporal records across concurrent branches (#124, #168)",
+      "input_digest": "sha256:8d722e59493b6f7f939c2a5c86b14b233fd7c0d74a2c4ca2045f7937b882ce58"
+    },
+    {
+      "id": "src-kernel",
+      "summary": "feat(decapod-kernel): delegate epistemic investigation, Ed25519 approval, admission, and verification to embedded Decapod CLI (#168)",
+      "input_digest": "sha256:2dfa68b88200e557eb5fe3e99d7b0f607dbed5dbc7bbaefa20434c5832d0a24a"
+    },
+    {
+      "id": "src-store",
+      "summary": "feat(store): advertise epistemic reconciliation and Graph PRISM commands in discovery (#138, #168)",
+      "input_digest": "sha256:956b4b03c74a3ef2992785595633b1e9977d7950aa05e86de5e42f86836feca6"
+    },
+    {
+      "id": "src-main",
+      "summary": "feat(cli): wire semantic-contradictions, disputes, correction-advisories, prism-graph, and epistemic-* CLI subcommands (#138, #168)",
+      "input_digest": "sha256:01ac3f95518041a4d148c2d75fc02806b3c3ee246c4a722232d217f00f7326ed"
+    },
+    {
+      "id": "tests-epistemic",
+      "summary": "test(epistemic): add full-lifecycle and adversarial reconciliation qualification suite (#138, #168)",
+      "input_digest": "sha256:fbb677f5bd6dfe9e1d9f8d352503a925c472a6a6aae14b3606aded9c21e8581b"
+    },
+    {
+      "id": "spec-file-1",
+      "summary": "Update living spec / projection .decapod/managed/specs/ARCHITECTURE.md (#138, #168)",
+      "input_digest": "sha256:320de6adb7c5b921342b28b09518fc539ecb4053c8100f86b9c2353ffd024f27"
+    },
+    {
+      "id": "spec-file-2",
+      "summary": "Update living spec / projection .decapod/managed/specs/INTERFACES.md (#138, #168)",
+      "input_digest": "sha256:8ac5f1d49f9618eba083d1c7a08b0cc974026cda58e9e827feb5a2f0bccf1827"
+    },
+    {
+      "id": "spec-file-3",
+      "summary": "Update living spec / projection .decapod/managed/specs/SECURITY.md (#138, #168)",
+      "input_digest": "sha256:6061a46f16916d42fa4bc0485679d46e67edb955a509c80df37a24305c065493"
+    },
+    {
+      "id": "spec-file-4",
+      "summary": "Update living spec / projection .decapod/managed/specs/SEMANTICS.md (#138, #168)",
+      "input_digest": "sha256:33cbc76522cccaa36eec15c6ea9adb102e554c6c39a0383053352b866f3c3ce6"
+    },
+    {
+      "id": "spec-file-5",
+      "summary": "Update living spec / projection .decapod/managed/specs/INTENT.md (#138, #168)",
+      "input_digest": "sha256:eb0900a989f672dfc7ca53fa1ac12f8f6b551ca128fc8d8034ed83427da7ab5e"
+    },
+    {
+      "id": "spec-file-6",
+      "summary": "Update living spec / projection .decapod/managed/specs/OPERATIONS.md (#138, #168)",
+      "input_digest": "sha256:bfc62f544a09a3baff9f8ae141269c5bcc1e08e10bd0e856c914f86670a86557"
+    },
+    {
+      "id": "spec-file-7",
+      "summary": "Update living spec / projection .decapod/managed/specs/README.md (#138, #168)",
+      "input_digest": "sha256:0a5a253727db2a92297f675c777c3ab7b440c34a89025e8623dd88ad0f7a72dc"
+    },
+    {
+      "id": "spec-file-8",
+      "summary": "Update living spec / projection .decapod/managed/specs/VALIDATION.md (#138, #168)",
+      "input_digest": "sha256:822b3d3faccc4af33af57be3970aa24d82b649f53492d1ee9dea941487b5c95b"
+    },
+    {
+      "id": "spec-file-9",
+      "summary": "Update living spec / projection .decapod/managed/.manifest.json (#138, #168)",
+      "input_digest": "sha256:34a6b83ab7caf2bcd8dc54bd5833e8ced6935ed7d50c2ad0f2e0cc71cc36cd80"
+    },
+    {
+      "id": "final-reviews-v2",
+      "summary": "Record canonical spec reviews and trajectory evidence on clean Decapod 0.199.0 branch (#138, #168)",
+      "input_digest": "sha256:fca8ffde9caffff5845f4f46d0787a2206051e440b6a4fdb9781df96cb698f91"
+    },
+    {
+      "id": "bind-trajectory-task-v2",
+      "summary": "Bind trajectory epistemic_v2_0199 to claimed task cicd_01maj0p86a4cm571",
+      "input_digest": "sha256:6b883993fddb7fd5e602d68417c267f89783f862934a15dd124f3530bd88cb54"
+    },
+    {
+      "id": "merge-main-3af6527",
+      "summary": "Reconcile origin/main 3af6527 (README.md cleanup), refresh Decapod 0.199.0 spec projections, and rebind canonical spec reviews",
+      "input_digest": "sha256:e881737897c952129de82eb812c2ec24f2680a8baa0384e26839072f51184379"
+    },
+    {
+      "id": "rebind-spec-reviews-3af6527",
+      "summary": "Bind canonical spec reviews to committed post-merge diff against origin/main 3af6527",
+      "input_digest": "sha256:a830d5e8d62cbbef073239e4f9d0f021c2b4853240fbc4969ecdfadcfd013b5c"
     }
   ],
   "intents": {
-    "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y": {
+    "intent:epistemic_v2_0199": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "No parallel governance mechanism in Memoria; zero Decapod dependency in memoria-core; no unilateral truth establishment; Decapod 0.199.0 release parity with origin/main and crates.io CI."
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core/src,src,tests,.decapod/managed/specs"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+      "id": "intent:epistemic_v2_0199",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement optional native Rust stdio MCP adapter (#182/#212)",
-      "refined_intent": "Implement optional native Rust stdio MCP adapter (#182/#212)",
+      "raw_intent": "Complete governed epistemic reconciliation in Memoria (#138, #168) using embedded Decapod kernel and qualify deterministic + live multi-agent harnesses.",
+      "refined_intent": "Implement pure-Rust epistemic reconciliation, durable disputes, bitemporal 3-way sync fix, Decapod kernel delegation, provenance-backed Graph PRISM, deterministic adversarial tests, and live multi-agent qualification.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -157,99 +264,148 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement optional native Rust stdio MCP adapter (#182/#212)",
+      "intent": "Reconcile #138 and #168 against #24, #82, #100, #124, #166, #172 using the embedded Decapod kernel (zero parallel governance) for investigation, authority, admissibility, and verification; deliver unlinked semantic contradiction discovery, durable disputes with partial exceptions/reopening/dependency advisories, graph-backed PRISM preventing dissent suppression or manufactured consensus, deterministic adversarial tests, and separate live multi-agent harness qualification.",
       "phases": [],
-      "proof_hooks": [
-        "decapod validate"
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
-          "spec_material_hash": "86177b3fc5a2b65783e0bae3fbc45f43fcc009d9da01bfba312815d73f54ba81"
+          "reason": "Post-merge review of ARCHITECTURE.md bound to committed diff after origin/main 3af6527 (#138, #168).",
+          "reviewed_code_fingerprint": "b7d74c0459e8d5123806abe7c6745a6ff115a9cf9b5ac4223cddf0d221cb7d3e",
+          "reviewed_diff_fingerprint": "c3a36d59a21719ad107ee2fecf244adb5a30964f82fae06e3c48c36cca6418f8",
+          "spec_material_hash": "7ae8f212b53d5180e1ca87c8eb3260d1118f117a028a9c62cdbe92535d6c3873"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented native Rust stdio MCP interface (src/mcp.rs), security boundaries, and release-artifact qualification (#182, #212)",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
-          "spec_material_hash": "4da3ca31e7156c77932b506b5619c402d6ff4ca9cf7fbf89e48fbfc929dd6b79"
+          "reason": "Post-merge review of INTERFACES.md bound to committed diff after origin/main 3af6527 (#138, #168).",
+          "reviewed_code_fingerprint": "b7d74c0459e8d5123806abe7c6745a6ff115a9cf9b5ac4223cddf0d221cb7d3e",
+          "reviewed_diff_fingerprint": "c3a36d59a21719ad107ee2fecf244adb5a30964f82fae06e3c48c36cca6418f8",
+          "spec_material_hash": "827719a6a455340dc00de1bcfe618db3d98a315dff9ebcc33b1c7e70613e6a11"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
+          "reason": "Post-merge review of OPERATIONS.md bound to committed diff after origin/main 3af6527.",
+          "reviewed_code_fingerprint": "b7d74c0459e8d5123806abe7c6745a6ff115a9cf9b5ac4223cddf0d221cb7d3e",
+          "reviewed_diff_fingerprint": "c3a36d59a21719ad107ee2fecf244adb5a30964f82fae06e3c48c36cca6418f8",
           "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
-          "spec_material_hash": "f605abc0c5a0e40791df84b000bacce25290ad9a972922fa13c6a275f9711d5d"
+          "reason": "Post-merge review of SECURITY.md bound to committed diff after origin/main 3af6527 (#138, #168).",
+          "reviewed_code_fingerprint": "b7d74c0459e8d5123806abe7c6745a6ff115a9cf9b5ac4223cddf0d221cb7d3e",
+          "reviewed_diff_fingerprint": "c3a36d59a21719ad107ee2fecf244adb5a30964f82fae06e3c48c36cca6418f8",
+          "spec_material_hash": "63dba38903ce84ed547ba3f5f3ed146129cba75803cc890221c880dedeabe153"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement optional native Rust stdio MCP adapter (#182/#212)",
+      "title": "Governed epistemic reconciliation, semantic contradiction discovery, durable disputes, and provenance-backed PRISM (#138, #168)",
       "todo_ids": [
-        "feat_01mahyfr0a3g4y14"
+        "cicd_01maj0p86a4cm571"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798049808Z"
+      "updated_at": "1798059494Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "No parallel governance mechanism in Memoria; zero Decapod dependency in memoria-core; no unilateral truth establishment; Decapod 0.199.0 release parity with origin/main and crates.io CI."
       ],
-      "artifact_hash": "sha256:dfbd4fd393c758f2b4ffcdbc56a6c6f2ebed5d0023ea6fae4ed31603b150bbfb",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:bfb1215b98bcc50a8cdf0b4b6d69c13e782ab10df39ddde30175065618d9f71a",
+      "checks": [
+        {
+          "name": "epistemic_reconciliation_138_168",
+          "status": "passed"
+        },
+        {
+          "name": "live_multi_agent_harness_codex_agy_opencode",
+          "status": "passed"
+        },
+        {
+          "name": "measure138_paired_pilot",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+            "intent_id": "intent:epistemic_v2_0199",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+            "intent_id": "intent:epistemic_v2_0199",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:epistemic_v2_0199",
+            "event_id": "event:4",
+            "intent_id": "intent:epistemic_v2_0199",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "epistemic_v2_0199": {
+            "evidence_only": true,
+            "id": "epistemic_v2_0199",
+            "intent_id": "intent:epistemic_v2_0199",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "crates/memoria-core/src/epistemic.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "src/decapod_kernel.rs",
+                  "src/sync.rs",
+                  "tests/epistemic_reconciliation_138_168.rs"
+                ],
+                "proof_refs": [
+                  "epistemic_reconciliation_138_168",
+                  "measure138_paired_pilot",
+                  "live_multi_agent_harness_codex_agy_opencode"
+                ],
+                "scope": [
+                  "crates/memoria-core/src,src,tests,.decapod/managed/specs"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+      "inspected_files": [
+        "crates/memoria-core/src/epistemic.rs",
+        "crates/memoria-core/src/prism.rs",
+        "src/decapod_kernel.rs",
+        "src/sync.rs",
+        "tests/epistemic_reconciliation_138_168.rs"
+      ],
+      "intent_id": "intent:epistemic_v2_0199",
       "modified_files": [],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
-      ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core/src,src,tests,.decapod/managed/specs"
       ],
-      "run_id": "branch_01MAHZFBVWXQGGDGB3DDQ3N5V5",
+      "run_id": "epistemic_v2_0199",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mahyfr0a3g4y14",
+      "task_id": "cicd_01maj0p86a4cm571",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

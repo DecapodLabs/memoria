@@ -811,7 +811,11 @@ fn scoped_notes(snap: &Snapshot, q: &ContinuityRequest) -> Map<u32, ScopedNote> 
                     scope.negative
                         || scope.condition.is_some()
                         || scope.expires_at.is_some_and(|end| now >= end)
-                        || !scope.matches_context(None, None, None)
+                        || !scope.matches_context(
+                            Some(q.project.as_str()),
+                            Some(q.project.as_str()),
+                            None,
+                        )
                 })
             {
                 continue;
@@ -821,7 +825,7 @@ fn scoped_notes(snap: &Snapshot, q: &ContinuityRequest) -> Map<u32, ScopedNote> 
             .graph
             .times
             .get(&d.time)
-            .and_then(|s| s.parse::<u64>().ok())
+            .and_then(|s| crate::retrieval::parse_timestamp_str(s))
         else {
             continue;
         };
@@ -1026,9 +1030,17 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         let mut resolved = false;
         if let Some(sides) = disputes.get(&id) {
             let mut history = Vec::new();
+            let mut partial_exceptions = Vec::new();
             for &(child, e) in &events {
                 if EdgeKind::classify(&e.kind).is_contradiction() {
                     resolved = false;
+                }
+                if EdgeKind::classify(&e.kind) == EdgeKind::PartialException {
+                    partial_exceptions.push(json!({
+                        "node_id": child,
+                        "reason": e.reason,
+                        "asserted_by": e.asserted_by,
+                    }));
                 }
                 if matches!(e.kind.as_str(), "resolves" | "reopens") {
                     resolved = e.kind == "resolves";
@@ -1036,6 +1048,7 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                 }
             }
             item["dispute"] = json!({"id":format!("dispute:{id}"),"sides":sides,"history":history,
+                "partial_exceptions": partial_exceptions,
                 "citations":sides.iter().map(|side|json!({"node_id":side,"time":visible[side].time,"inactive":inactive.contains(side),"source":snap.graph.sources.get(&snap.records[side].source)})).collect::<Vec<_>>(),
                 "state":if resolved {"resolved"} else {"open"}});
             if !resolved {
