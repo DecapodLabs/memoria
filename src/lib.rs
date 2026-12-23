@@ -20,6 +20,7 @@ pub mod config;
 pub mod decapod_kernel;
 pub mod ingest;
 pub mod mascot;
+pub mod mcp;
 pub mod ops;
 pub mod pr_publish;
 pub mod relevance;

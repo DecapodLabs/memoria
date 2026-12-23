@@ -186,6 +186,47 @@ fn run() -> Result<Value, String> {
             .map_err(|e| format!("cannot access store directory '{store_path}': {e}"))?;
     }
 
+    if args.first().map(|s| s.as_str()) == Some("mcp") {
+        let mut allow_writes = false;
+        let mut framing = memoria::mcp::Framing::Jsonl;
+        let sub = args.get(1).map(|s| s.as_str()).unwrap_or("schema");
+        let mut i = 2usize;
+        while i < args.len() {
+            match args[i].as_str() {
+                "--allow-writes" => {
+                    allow_writes = true;
+                    i += 1;
+                }
+                "--framing" if i + 1 < args.len() => {
+                    framing = match args[i + 1].as_str() {
+                        "jsonl" => memoria::mcp::Framing::Jsonl,
+                        "content-length" => memoria::mcp::Framing::ContentLength,
+                        other => {
+                            return Err(format!(
+                                "unsupported --framing '{other}' (expected jsonl or content-length)"
+                            ))
+                        }
+                    };
+                    i += 2;
+                }
+                other => return Err(format!("unknown mcp flag '{other}'")),
+            }
+        }
+        return match sub {
+            "schema" => Ok(memoria::mcp::mcp_schema(allow_writes)),
+            "serve" => {
+                memoria::mcp::serve_stdio(memoria::mcp::McpConfig {
+                    framing,
+                    allow_writes,
+                })?;
+                std::process::exit(0);
+            }
+            other => Err(format!(
+                "unknown mcp subcommand '{other}' (expected schema or serve)"
+            )),
+        };
+    }
+
     match args.as_slice() {
         [] | [..] if args.is_empty() => Ok(help_info()),
         [op] if op == "--version" || op == "-V" || op == "version" => Ok(version_info()),
