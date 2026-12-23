@@ -7,7 +7,7 @@
 
 pub use memoria_core::{
     admission, archive, bitemporal, cited_retrieval, codec, conversation_recall, derived_views,
-    edges, engine, follow, git_transport, glacier_cli, librarian, lifecycle, lineage,
+    edges, engine, epistemic, follow, git_transport, glacier_cli, librarian, lifecycle, lineage,
     local_conversations, prism, provenance, reading_list, retrieval, review, scale_store, schema,
     selective_publish, share_intake, shared_domain, unified_recall, Confidence, Datagram,
     DatagramPlane, DerivationKind, Durability, Error, Field, Importance, KnowledgeKind,

@@ -147,6 +147,11 @@
       "id": "cp-prism-graph-dissent",
       "summary": "Prevent personalization consensus inflation and dissent suppression in PRISM, add normalized false-corroboration collapse and injection quarantine, and add graph-backed provenance PRISM",
       "input_digest": "sha256:7d53211c089826041ce5b4177f5a964d4f06375e74d07c79e4c01362b5029db1"
+    },
+    {
+      "id": "cp-lib-export-epistemic",
+      "summary": "Re-export epistemic module from memoria-ai crate root",
+      "input_digest": "sha256:b345521ec54615c7ef4125a0ca323983b7afa2c775b53ea483ff40eabf84817a"
     }
   ],
   "intents": {
