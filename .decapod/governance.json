@@ -194,6 +194,11 @@
       "id": "cp_postmerge_reviews_611bed2",
       "summary": "Bind spec reviews to post-merge commit 611bed2",
       "input_digest": "sha256:92904f54b3f5c4f1cd7d8e1ad79ff81d27837bd4221628b49284a455ab68cb7f"
+    },
+    {
+      "id": "cp_merge_origin_main_d23f06e",
+      "summary": "Merge origin/main d23f06e (Homebrew formula sync) with refreshed specs",
+      "input_digest": "sha256:be110ea0f4c89aaee568f1ca270f7e4e4392e44d4931831a4899d9163e37ecd9"
     }
   ],
   "intents": {
