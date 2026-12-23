@@ -227,3 +227,5 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
 - **Verification:** Covered by `tests/mcp_qualification_182.rs` and the sanitized Omnigent `0.27.0` qualification report in `docs/benchmarks/issue-212-omnigent-qualification.md`.
 
 - **Release-profile MCP verification:** `target/release/memoria` (`SHA-256: ad86b7c4d90ab2c44f1fd37129d8798fb9a99689f0b543ec9a58c56487fd02c3`) independently qualified separately from dev build across Content-Length & JSONL framing and `CLI <-> MCP` parity.
+
+- **Spec review:** current-content-bound reviews recorded for INTERFACES, ARCHITECTURE, SECURITY, and OPERATIONS.

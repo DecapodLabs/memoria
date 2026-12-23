@@ -114,6 +114,11 @@
       "id": "cp-mcp-182-clean",
       "summary": "Native Rust stdio MCP adapter (#182), tests, refreshed specs, and sanitized #212 Omnigent qualification report",
       "input_digest": "sha256:47c373792ec3828d04e0b508dca5008de88d633a3994db9d2697b8a1308ea1b6"
+    },
+    {
+      "id": "cp-mcp-182-reviewed",
+      "summary": "Recorded current-content-bound spec reviews for #182/#212",
+      "input_digest": "sha256:6e9c943d8d3f6d2e733b251bb48b6b8e438d788a8476f6b3a9841bc3bebab9a1"
     }
   ],
   "intents": {
@@ -153,6 +158,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
+          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
+          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
+          "spec_material_hash": "86177b3fc5a2b65783e0bae3fbc45f43fcc009d9da01bfba312815d73f54ba81"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented native Rust stdio MCP interface (src/mcp.rs), security boundaries, and release-artifact qualification (#182, #212)",
+          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
+          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
+          "spec_material_hash": "4da3ca31e7156c77932b506b5619c402d6ff4ca9cf7fbf89e48fbfc929dd6b79"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
+          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
+          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
+          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
+          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
+          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
+          "spec_material_hash": "f605abc0c5a0e40791df84b000bacce25290ad9a972922fa13c6a275f9711d5d"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Implement optional native Rust stdio MCP adapter (#182/#212)",
@@ -161,7 +200,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798047609Z"
+      "updated_at": "1798049732Z"
     },
     "trajectory": {
       "active_boundaries": [
