@@ -166,6 +166,11 @@
       "id": "tests-epistemic",
       "summary": "test(epistemic): add full-lifecycle and adversarial reconciliation qualification suite (#138, #168)",
       "input_digest": "sha256:fbb677f5bd6dfe9e1d9f8d352503a925c472a6a6aae14b3606aded9c21e8581b"
+    },
+    {
+      "id": "spec-file-1",
+      "summary": "Update living spec / projection .decapod/managed/specs/ARCHITECTURE.md (#138, #168)",
+      "input_digest": "sha256:320de6adb7c5b921342b28b09518fc539ecb4053c8100f86b9c2353ffd024f27"
     }
   ],
   "intents": {
