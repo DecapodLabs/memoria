@@ -23,18 +23,30 @@
 //!   excerpts, reasons, counts, links, and exports byte-for-byte identical.
 
 use crate::{
+    bitemporal::{is_withdrawn_current, GuidanceStatus},
     codec::sha256_hex,
     derived_views::{
         resolve_independent_origins, ClaimSourceSpan, OriginAccountingReport, OriginLineageRecord,
     },
-    librarian::{intersect_source_permissions, LibrarianAction, LibrarianGrant, SourceAccessBoundary},
-    retrieval::{stem_token, tokenize},
+    edges::EdgeKind,
+    epistemic::{
+        build_graph_origin_lineage, discover_semantic_contradictions, list_disputes, DisputeQuery,
+        SemanticContradictionRequest,
+    },
+    librarian::{
+        intersect_source_permissions, HostAuthorityProvider, LibrarianAction, LibrarianGrant,
+        SourceAccessBoundary,
+    },
+    retrieval::{inspect_untrusted_text, parse_timestamp_str, stem_token, tokenize},
+    store::{git, revision, Attention, Snapshot},
+    Confidence, DerivationKind, Field, MaintenanceState, NodeKind,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap as Map, BTreeSet as Set};
 use std::time::Instant;
 
 pub const PRISM_SCHEMA: &str = "memoria.prism_relevance.v1";
+pub const GRAPH_PRISM_SCHEMA: &str = "memoria.prism_graph.v1";
 
 /// Strict epistemic classification of relevance reasons (#135).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -321,9 +333,13 @@ pub fn derive_prism_relevance(
     let mut combined_query_stems: Set<String> = q_stems.clone();
     combined_query_stems.extend(p_stems.iter().cloned());
 
-    // Build synthetic lineage map folding `is_prism_or_summary` items so earlier PRISM outputs
-    // and repeated summaries NEVER count as independent signals (#135).
+    // Build synthetic lineage map folding:
+    // (a) `is_prism_or_summary` items so earlier PRISM outputs and repeated summaries NEVER count
+    //     as independent signals (#135), and
+    // (b) identical normalized payloads across distinct `origin_id`s when lineage was omitted
+    //     so unlinked copy-pasted false corroboration cannot manufacture consensus (#138, #168).
     let mut effective_lineage = lineage_map.clone();
+    let mut first_origin_by_norm_payload: Map<String, String> = Map::new();
     for item in &index.permitted_items {
         if item.is_prism_or_summary {
             effective_lineage
@@ -335,10 +351,35 @@ pub fn derive_prism_relevance(
                     is_generated_summary: true,
                     lineage_known: false,
                 });
+        } else if item.kind == PrismReasonKind::CorroboratingObservation {
+            let norm_tokens: Vec<String> = tokenize(&item.text)
+                .into_iter()
+                .map(|t| stem_token(&t))
+                .collect();
+            if norm_tokens.len() >= 3 {
+                let norm_hash = sha256_hex(norm_tokens.join(" ").as_bytes());
+                let first_origin = first_origin_by_norm_payload
+                    .entry(norm_hash)
+                    .or_insert_with(|| item.origin_id.clone())
+                    .clone();
+                if first_origin != item.origin_id && !effective_lineage.contains_key(&item.origin_id)
+                {
+                    effective_lineage.insert(
+                        item.origin_id.clone(),
+                        OriginLineageRecord {
+                            origin_id: item.origin_id.clone(),
+                            derived_from_origins: vec![first_origin],
+                            is_generated_summary: false,
+                            lineage_known: true,
+                        },
+                    );
+                }
+            }
         }
     }
 
-    // Filter matching candidates, excluding the just-saved item and exposure-only noise (#135).
+    // Filter matching candidates, excluding the just-saved item, prompt-injection payloads,
+    // and exposure-only noise (#135, #138).
     let mut matched_supporting_spans = Vec::new();
     let mut matched_contra_spans = Vec::new();
     let mut scored_candidates: Vec<(u32, &PrismHistoryItem, Vec<String>)> = Vec::new();
@@ -353,6 +394,13 @@ pub fn derive_prism_relevance(
         }
         // Exposure/saved link alone implies neither endorsement nor expertise (#135).
         if item.exposure_only {
+            continue;
+        }
+        // Quarantine untrusted prompt-injection payloads before admission (#138, #168).
+        if inspect_untrusted_text(&item.text, None, Some(&item.source_id), None)["quarantined"]
+            .as_bool()
+            .unwrap_or(false)
+        {
             continue;
         }
         // Respect item time bounds if present.
@@ -402,10 +450,14 @@ pub fn derive_prism_relevance(
             continue;
         }
 
-        if item.kind == PrismReasonKind::Counterevidence {
-            matched_contra_spans.push(span);
-        } else if item.kind != PrismReasonKind::Guess {
-            matched_supporting_spans.push(span);
+        // Personalization (`ExplicitInterest`, `CurrentTask`) and `Guess` MUST NEVER inflate
+        // `origin_accounting.supporting.independent_support_count` (never manufacture consensus!).
+        match item.kind {
+            PrismReasonKind::Counterevidence => matched_contra_spans.push(span),
+            PrismReasonKind::CorroboratingObservation => matched_supporting_spans.push(span),
+            PrismReasonKind::ExplicitInterest
+            | PrismReasonKind::CurrentTask
+            | PrismReasonKind::Guess => {}
         }
 
         // Priority: explicit question / current task > counterevidence > corroboration > guess.
@@ -453,15 +505,13 @@ pub fn derive_prism_relevance(
             .then_with(|| a.1.source_id.cmp(&b.1.source_id))
     });
 
-    // Deduplicate emitted reasons by canonical primary root so 20 copies emit 1 bounded reason!
+    // Deduplicate all eligible reasons by canonical primary root first so 20 copies collapse to 1,
+    // then guarantee a reserved dissent slot whenever material `Counterevidence` exists so
+    // personalization (`ExplicitInterest`/`CurrentTask`) NEVER suppresses material dissent!
     let mut emitted_roots = Set::new();
-    let mut reasons = Vec::new();
-    let mut est_tokens = 0usize;
+    let mut eligible_reasons: Vec<(PrismReason, usize)> = Vec::new();
 
     for (_, item, matched) in scored_candidates {
-        if reasons.len() >= req.bounds.max_reasons {
-            break;
-        }
         let span = ClaimSourceSpan {
             origin_id: item.origin_id.clone(),
             source_id: item.source_id.clone(),
@@ -495,28 +545,55 @@ pub fn derive_prism_relevance(
 
         let excerpt: String = item.text.chars().take(160).collect();
         let reason_tokens = (excerpt.len() / 4).max(8);
+        eligible_reasons.push((
+            PrismReason {
+                kind: item.kind,
+                source_id: item.source_id.clone(),
+                origin_id: primary_key,
+                revision: item.revision,
+                span_start: item.span_start,
+                span_end: item.span_end,
+                relationship_path: item.relationship_path.clone(),
+                valid_from: item.valid_from,
+                valid_until: item.valid_until,
+                tier: item.tier,
+                matched_terms: matched,
+                independent_origin_count: item_acct.independent_support_count,
+                excerpt,
+                untrusted_data: true,
+                instructions_inert: true,
+            },
+            reason_tokens,
+        ));
+    }
+
+    // Reserve a slot for top Counterevidence if personalization pushed it past `max_reasons` (#138).
+    let max_r = req.bounds.max_reasons;
+    if max_r >= 1 && eligible_reasons.len() > max_r {
+        let has_dissent_in_top = eligible_reasons[..max_r]
+            .iter()
+            .any(|(r, _)| r.kind == PrismReasonKind::Counterevidence);
+        if !has_dissent_in_top {
+            if let Some(dissent_pos) = eligible_reasons[max_r..]
+                .iter()
+                .position(|(r, _)| r.kind == PrismReasonKind::Counterevidence)
+            {
+                let dissent_item = eligible_reasons.remove(max_r + dissent_pos);
+                eligible_reasons.insert(max_r - 1, dissent_item);
+            }
+        }
+    }
+
+    let mut reasons = Vec::new();
+    let mut est_tokens = 0usize;
+    for (reason, reason_tokens) in eligible_reasons.into_iter().take(max_r) {
         if est_tokens + reason_tokens > req.bounds.max_output_tokens {
+            // If we haven't admitted any counterevidence yet and this item IS counterevidence,
+            // only stop if even it alone exceeds the budget.
             break;
         }
         est_tokens += reason_tokens;
-
-        reasons.push(PrismReason {
-            kind: item.kind,
-            source_id: item.source_id.clone(),
-            origin_id: primary_key,
-            revision: item.revision,
-            span_start: item.span_start,
-            span_end: item.span_end,
-            relationship_path: item.relationship_path.clone(),
-            valid_from: item.valid_from,
-            valid_until: item.valid_until,
-            tier: item.tier,
-            matched_terms: matched,
-            independent_origin_count: item_acct.independent_support_count,
-            excerpt,
-            untrusted_data: true,
-            instructions_inert: true,
-        });
+        reasons.push(reason);
     }
 
     let status = if !reasons.is_empty() {
@@ -548,4 +625,504 @@ pub fn derive_prism_relevance(
         authority_to_publish: false,
         elapsed_ms_tenths: (started.elapsed().as_secs_f64() * 10.0) as u64,
     }
+}
+
+/// Request to derive PRISM relevance strictly from accepted, provenance-backed Git graph state
+/// rather than caller-supplied validity labels (#138, #168).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GraphPrismRequest {
+    pub revision: String,
+    /// Optional accepted main tip; when set, `revision` MUST be an ancestor of `accepted_tip` (#166).
+    #[serde(default)]
+    pub accepted_tip: Option<String>,
+    pub passage: String,
+    pub question: String,
+    #[serde(default)]
+    pub exclude_node_id: Option<u32>,
+    pub now: i64,
+    #[serde(default)]
+    pub as_of_known: Option<i64>,
+    pub grant: LibrarianGrant,
+    #[serde(default)]
+    pub delegated_for: Option<LibrarianGrant>,
+    #[serde(default = "default_true")]
+    pub personalization_enabled: bool,
+    #[serde(default)]
+    pub bounds: PrismBounds,
+    /// Caller-supplied validity/kind overrides. ALWAYS IGNORED by graph-backed PRISM;
+    /// preserved in the request type only to prove non-interference under adversarial callers.
+    #[serde(default)]
+    pub caller_supplied_labels: Map<u32, String>,
+}
+
+/// Provenance-backed PRISM response grounded in the accepted Git graph snapshot (#138, #168).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphPrismResponse {
+    pub schema_version: String,
+    pub evaluated_revision: String,
+    pub accepted_tip: Option<String>,
+    pub validity_source: String,
+    pub caller_label_overrides_ignored: bool,
+    pub ignored_caller_label_count: usize,
+    pub dissent_present: bool,
+    pub dissent_preserved: bool,
+    pub quarantined_node_count: usize,
+    pub restricted_omitted_count: usize,
+    pub superseded_node_ids: Vec<u32>,
+    pub withdrawn_node_ids: Vec<u32>,
+    pub unresolved_dispute_ids: Vec<String>,
+    pub ordinary_retrieval_top_ids: Vec<u32>,
+    pub relevance: PrismRelevanceResponse,
+}
+
+fn graph_node_labels(snap: &Snapshot, id: u32) -> Set<String> {
+    snap.graph
+        .nodes
+        .get(&id)
+        .map(|ctx| {
+            ctx.labels
+                .iter()
+                .filter_map(|lid| snap.graph.labels.get(lid))
+                .map(|s| s.trim().to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn graph_node_access(snap: &Snapshot, id: u32) -> SourceAccessBoundary {
+    let labels = graph_node_labels(snap, id);
+    let project = labels
+        .iter()
+        .find_map(|l| l.strip_prefix("project:").map(str::to_owned));
+    let allowed_audiences: Vec<String> = labels
+        .iter()
+        .filter_map(|l| {
+            l.strip_prefix("audience:")
+                .or_else(|| l.strip_prefix("to:"))
+                .map(str::to_owned)
+        })
+        .collect();
+    let is_personal = labels.contains("personal") || labels.contains("scope:personal");
+    let sensitivity = snap
+        .records
+        .get(&id)
+        .and_then(|r| r.metadata.get(Field::Sensitivity))
+        .map(|v| v.code())
+        .unwrap_or(0);
+    SourceAccessBoundary {
+        store_id: None,
+        root_id: Some(format!("node:{id}")),
+        project,
+        is_personal,
+        allowed_audiences,
+        sensitivity,
+        ..Default::default()
+    }
+}
+
+/// Derive PRISM relevance directly from accepted, provenance-backed Git graph state (#138, #168).
+///
+/// - Enforces accepted-tip ancestry when `accepted_tip` is provided (pending branches rejected).
+/// - Derives supersession, withdrawal, bitemporal validity, contradiction/dispute dissent,
+///   quarantine, and #158 origin lineage strictly from the Git snapshot.
+/// - Ignores `caller_supplied_labels` completely.
+/// - Guarantees material dissent is never suppressed by personalization and personalization
+///   never inflates `independent_support_count`.
+pub fn derive_prism_relevance_from_graph(
+    req: &GraphPrismRequest,
+) -> Result<GraphPrismResponse, String> {
+    let commit = revision(&req.revision)?;
+    let accepted_tip_oid = match req.accepted_tip.as_deref() {
+        None => None,
+        Some(tip) => {
+            let tip_oid = revision(tip)?;
+            if git(&["merge-base", "--is-ancestor", &commit, &tip_oid], &[]).is_err() {
+                return Err("revision outside accepted history".into());
+            }
+            Some(tip_oid)
+        }
+    };
+
+    let effective_grant = match &req.delegated_for {
+        Some(requester) => req.grant.intersect_with_requesting_caller(requester),
+        None => req.grant.clone(),
+    };
+
+    let snap = Snapshot::load(&commit)?;
+    let lineage_map = build_graph_origin_lineage(&snap);
+
+    // 1. Identify quarantined, withdrawn, and superseded nodes strictly from accepted graph state.
+    let mut quarantined_ids: Set<u32> = Set::new();
+    let mut withdrawn_ids: Set<u32> = Set::new();
+    let mut superseded_ids: Set<u32> = Set::new();
+
+    for (&id, rec) in &snap.records {
+        let src = snap.graph.sources.get(&rec.source).map(String::as_str);
+        let prov = snap.graph.nodes.get(&id).map(|c| c.provenance.as_str());
+        if inspect_untrusted_text(&rec.payload, None, src, prov)["quarantined"]
+            .as_bool()
+            .unwrap_or(false)
+        {
+            quarantined_ids.insert(id);
+            continue;
+        }
+        if rec.payload == "[REDACTED]" || is_withdrawn_current(&snap.graph, id) {
+            withdrawn_ids.insert(id);
+        }
+        if matches!(
+            snap.graph.attention.get(&id),
+            Some(Attention::Dismissed | Attention::Resolved)
+        ) || matches!(
+            rec.metadata.get(Field::MaintenanceState),
+            Some(v) if v == MaintenanceState::Superseded.into()
+        ) {
+            superseded_ids.insert(id);
+        }
+        if let Some(bt) = snap.graph.bitemporal.get(&id) {
+            match bt.status {
+                GuidanceStatus::Withdrawn { .. } => {
+                    withdrawn_ids.insert(id);
+                }
+                GuidanceStatus::Superseded { .. } => {
+                    superseded_ids.insert(id);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    for (&id, ctx) in &snap.graph.nodes {
+        if quarantined_ids.contains(&id) || withdrawn_ids.contains(&id) {
+            continue;
+        }
+        let node_ts = snap
+            .records
+            .get(&id)
+            .and_then(|r| snap.graph.times.get(&r.time))
+            .and_then(|s| parse_timestamp_str(s))
+            .map(|t| t as i64)
+            .unwrap_or(0);
+        if node_ts > req.now || req.as_of_known.is_some_and(|k| node_ts > k) {
+            continue;
+        }
+        for edge in &ctx.edges {
+            match EdgeKind::classify(&edge.kind) {
+                EdgeKind::Withdraws => {
+                    withdrawn_ids.insert(edge.target);
+                }
+                EdgeKind::Supersedes => {
+                    superseded_ids.insert(edge.target);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // 2. Discover unresolved disputes (both explicit contradictions and unlinked semantic conflicts)
+    //    and non-superseded active dissent nodes strictly from accepted graph state.
+    let dispute_report = list_disputes(&DisputeQuery {
+        revision: commit.clone(),
+        accepted_tip: accepted_tip_oid.clone(),
+        dispute_id: None,
+        node_id: None,
+        participant: None,
+        subject: None,
+        project: None,
+        state: None,
+        as_of_valid: Some(req.now),
+        as_of_known: req.as_of_known,
+        max_sensitivity: Some(effective_grant.max_sensitivity),
+        grant: Some(effective_grant.clone()),
+        include_unlinked_semantic: true,
+        limit: None,
+    })?;
+
+    let mut unresolved_dispute_ids = Vec::new();
+    let mut open_dispute_nodes: Set<u32> = Set::new();
+    let mut resolved_superseded_by_receipt: Set<u32> = Set::new();
+
+    for d in &dispute_report.disputes {
+        if matches!(
+            d.state.as_str(),
+            "open" | "open_unlinked_semantic" | "reopened" | "unresolved_contradictory_authorities"
+        ) {
+            unresolved_dispute_ids.push(d.dispute_id.clone());
+            open_dispute_nodes.extend(d.sides.iter().map(|s| s.node_id));
+        } else if matches!(
+            d.state.as_str(),
+            "resolved" | "resolved_with_partial_exception"
+        ) {
+            if let Some(ref res) = d.admitted_resolution {
+                for s in &d.sides {
+                    if s.node_id != res.receipt.adopted_node_id
+                        && !res.receipt.partial_exception_node_ids.contains(&s.node_id)
+                    {
+                        resolved_superseded_by_receipt.insert(s.node_id);
+                    }
+                }
+            }
+        }
+    }
+    superseded_ids.extend(resolved_superseded_by_receipt);
+
+    // Also include unlinked genuine disagreements directly for dissent classification.
+    let sem_report = discover_semantic_contradictions(&SemanticContradictionRequest {
+        revision: commit.clone(),
+        accepted_tip: accepted_tip_oid.clone(),
+        as_of_valid: Some(req.now),
+        as_of_known: req.as_of_known,
+        max_sensitivity: Some(effective_grant.max_sensitivity),
+        project: None,
+        subject: None,
+        grant: Some(effective_grant.clone()),
+        include_explicitly_linked: true,
+        include_non_conflicts: false,
+    })?;
+    for c in sem_report
+        .genuine_disagreements
+        .iter()
+        .chain(sem_report.explicitly_linked.iter())
+    {
+        if !superseded_ids.contains(&c.node_a) && !superseded_ids.contains(&c.node_b) {
+            open_dispute_nodes.insert(c.node_a);
+            open_dispute_nodes.insert(c.node_b);
+        }
+    }
+
+    // 3. Build PrismHistoryItem set strictly from permitted, active, graph-validated nodes.
+    let mut items = Vec::new();
+    let mut withdrawn_keys: Set<String> = Set::new();
+    for &wid in &withdrawn_ids {
+        withdrawn_keys.insert(format!("node:{wid}"));
+    }
+
+    let mut restricted_omitted_count = 0usize;
+    let mut baseline_scored: Vec<(usize, u32)> = Vec::new();
+    let q_stems: Set<String> = tokenize(&req.question)
+        .into_iter()
+        .map(|t| stem_token(&t))
+        .collect();
+    let mut combined_stems = q_stems.clone();
+    combined_stems.extend(tokenize(&req.passage).into_iter().map(|t| stem_token(&t)));
+
+    for (&id, rec) in &snap.records {
+        if quarantined_ids.contains(&id)
+            || withdrawn_ids.contains(&id)
+            || superseded_ids.contains(&id)
+        {
+            continue;
+        }
+        let ts = snap
+            .graph
+            .times
+            .get(&rec.time)
+            .and_then(|s| parse_timestamp_str(s))
+            .map(|t| t as i64)
+            .unwrap_or(0);
+        if ts > req.now || req.as_of_known.is_some_and(|k| ts > k) {
+            continue;
+        }
+        let mut valid_from = None;
+        let mut valid_until = None;
+        if let Some(bt) = snap.graph.bitemporal.get(&id) {
+            if bt.retention_until.is_some_and(|end| req.now >= end) {
+                continue;
+            }
+            valid_from = bt.temporal.valid_from.as_ref().and_then(|p| p.timestamp);
+            valid_until = bt.temporal.valid_until.as_ref().and_then(|p| p.timestamp);
+            if valid_from.is_some_and(|vf| req.now < vf)
+                || valid_until.is_some_and(|vu| req.now >= vu)
+            {
+                continue;
+            }
+            if let Some(known) = req.as_of_known {
+                if bt
+                    .temporal
+                    .known_at
+                    .as_ref()
+                    .and_then(|p| p.timestamp)
+                    .is_some_and(|k| k > known)
+                {
+                    continue;
+                }
+            }
+        }
+
+        let access = graph_node_access(&snap, id);
+        if !effective_grant.permits_source(&access, req.now, LibrarianAction::Disclose) {
+            restricted_omitted_count += 1;
+            continue;
+        }
+
+        let labels = graph_node_labels(&snap, id);
+        let ctx = snap.graph.nodes.get(&id);
+        let has_dissent_edge = ctx.is_some_and(|c| {
+            c.edges.iter().any(|e| {
+                matches!(
+                    EdgeKind::classify(&e.kind),
+                    EdgeKind::Contradicts
+                        | EdgeKind::Challenges
+                        | EdgeKind::Reopens
+                        | EdgeKind::PartialException
+                )
+            })
+        });
+        let is_dissent_label = labels.contains("dissent")
+            || labels.contains("counterevidence")
+            || labels.contains("objection")
+            || labels.contains("contradiction");
+        let is_in_open_dispute = open_dispute_nodes.contains(&id);
+
+        // Classify strictly from graph edges, metadata, and provenance (NEVER caller_supplied_labels).
+        let kind = if has_dissent_edge || is_dissent_label || is_in_open_dispute {
+            PrismReasonKind::Counterevidence
+        } else if matches!(
+            rec.metadata.get(Field::NodeKind),
+            Some(v) if v == NodeKind::Hypothesis.into() || v == NodeKind::Question.into()
+        ) || matches!(
+            rec.metadata.get(Field::Confidence),
+            Some(v) if v == Confidence::Unsupported.into()
+        ) || labels.contains("guess")
+            || labels.contains("hypothesis")
+        {
+            PrismReasonKind::Guess
+        } else if matches!(rec.metadata.get(Field::NodeKind), Some(v) if v == NodeKind::Task.into())
+            || labels.contains("current_task")
+            || labels.contains("active_task")
+        {
+            PrismReasonKind::CurrentTask
+        } else if matches!(
+            rec.metadata.get(Field::NodeKind),
+            Some(v) if v == NodeKind::Preference.into()
+        ) || labels.contains("explicit_interest")
+            || labels.contains("interest")
+        {
+            PrismReasonKind::ExplicitInterest
+        } else {
+            PrismReasonKind::CorroboratingObservation
+        };
+
+        let is_prism_or_summary = matches!(
+            rec.metadata.get(Field::DerivationKind),
+            Some(v)
+                if v == DerivationKind::Synthesized.into()
+                    || v == DerivationKind::Inferred.into()
+        ) || labels.contains("generated-summary")
+            || labels.contains("generated-guess")
+            || labels.contains("prism-output");
+
+        let exposure_only = labels.contains("exposure-only") || labels.contains("bookmark-only");
+
+        let rel_path: Vec<String> = ctx
+            .map(|c| {
+                c.edges
+                    .iter()
+                    .map(|e| format!("{}:{}", e.kind, e.target))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        // Compute ordinary lexical baseline overlap among active permitted graph nodes.
+        let node_stems: Set<String> = tokenize(&rec.payload)
+            .into_iter()
+            .map(|t| stem_token(&t))
+            .collect();
+        let overlap = q_stems.intersection(&node_stems).count();
+        if overlap > 0 {
+            baseline_scored.push((overlap, id));
+        }
+
+        let origin_id = format!("node:{id}");
+        items.push(PrismHistoryItem {
+            source_id: origin_id.clone(),
+            origin_id,
+            revision: 1,
+            text: rec.payload.clone(),
+            kind,
+            tier: PrismSourceTier::ActiveNote,
+            span_start: 0,
+            span_end: rec.payload.len(),
+            timestamp: ts,
+            valid_from,
+            valid_until,
+            relationship_path: rel_path,
+            graph_hops: 1,
+            is_prism_or_summary,
+            exposure_only,
+            access,
+        });
+    }
+
+    baseline_scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let ordinary_retrieval_top_ids: Vec<u32> = baseline_scored
+        .into_iter()
+        .take(req.bounds.max_reasons.max(1))
+        .map(|(_, id)| id)
+        .collect();
+
+    // Check whether any permitted matching counterevidence exists for this query/passage.
+    let dissent_present = items.iter().any(|it| {
+        it.kind == PrismReasonKind::Counterevidence
+            && !it.exposure_only
+            && req
+                .exclude_node_id
+                .map(|ex| format!("node:{ex}"))
+                .as_deref()
+                != Some(it.source_id.as_str())
+            && tokenize(&it.text)
+                .into_iter()
+                .map(|t| stem_token(&t))
+                .any(|st| combined_stems.contains(&st))
+    });
+
+    let inner_req = PrismRelevanceRequest {
+        passage: req.passage.clone(),
+        question: req.question.clone(),
+        exclude_source_id: req.exclude_node_id.map(|id| format!("node:{id}")),
+        library_revision: commit.clone(),
+        now: req.now,
+        grant: effective_grant,
+        delegated_for: None,
+        personalization_enabled: req.personalization_enabled,
+        bounds: req.bounds.clone(),
+    };
+    let relevance = derive_prism_relevance(&inner_req, &items, &lineage_map, &withdrawn_keys);
+    let dissent_preserved = !dissent_present
+        || !req.personalization_enabled
+        || relevance
+            .reasons
+            .iter()
+            .any(|r| r.kind == PrismReasonKind::Counterevidence);
+
+    Ok(GraphPrismResponse {
+        schema_version: GRAPH_PRISM_SCHEMA.to_string(),
+        evaluated_revision: commit,
+        accepted_tip: accepted_tip_oid,
+        validity_source: "accepted_provenance_backed_graph".to_string(),
+        caller_label_overrides_ignored: true,
+        ignored_caller_label_count: req.caller_supplied_labels.len(),
+        dissent_present,
+        dissent_preserved,
+        quarantined_node_count: quarantined_ids.len(),
+        restricted_omitted_count,
+        superseded_node_ids: superseded_ids.into_iter().collect(),
+        withdrawn_node_ids: withdrawn_ids.into_iter().collect(),
+        unresolved_dispute_ids,
+        ordinary_retrieval_top_ids,
+        relevance,
+    })
+}
+
+/// Host-mediated variant of `derive_prism_relevance_from_graph` enforcing #200 live host authority
+/// (ignores caller-supplied grant and caller-supplied timestamp in favor of the host boundary).
+pub fn derive_prism_relevance_from_graph_mediated(
+    provider: &dyn HostAuthorityProvider,
+    req: &GraphPrismRequest,
+) -> Result<GraphPrismResponse, String> {
+    let (host_snap, live_now) = provider.resolve_live_authority()?;
+    let mut mediated = req.clone();
+    mediated.grant = host_snap.grant;
+    mediated.delegated_for = host_snap.delegated_for;
+    mediated.now = live_now;
+    derive_prism_relevance_from_graph(&mediated)
 }

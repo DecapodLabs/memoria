@@ -142,6 +142,11 @@
       "id": "cp-review-iso-scope-exceptions",
       "summary": "Parse ISO-8601 timestamps, honor project-matching scopes, and surface partial exceptions in review::continuity",
       "input_digest": "sha256:6557f0ecfad84b3f217a4f18adc947c239598d6964df3593dbfcbe4c85d995e2"
+    },
+    {
+      "id": "cp-prism-graph-dissent",
+      "summary": "Prevent personalization consensus inflation and dissent suppression in PRISM, add normalized false-corroboration collapse and injection quarantine, and add graph-backed provenance PRISM",
+      "input_digest": "sha256:7d53211c089826041ce5b4177f5a964d4f06375e74d07c79e4c01362b5029db1"
     }
   ],
   "intents": {
