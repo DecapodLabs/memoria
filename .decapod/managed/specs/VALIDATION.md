@@ -1,3 +1,7 @@
+## Read-only index checks
+
+Exercise a missing manifest, corrupt and oversized rank files, explicit rebuild, archived source, persistent disagreement, unchanged refs and withdrawn guidance in disposable stores.
+
 ## Omission and identity replay
 
 Check exact outstanding IDs across four frozen views, including a corrected request and future responses. Replay reassigned handles and renamed projects in a fresh clone.
@@ -173,7 +177,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8`
+- Repository signal fingerprint: `c31b90f32344a80c8d2050dc28eddf532b51abe2ea11256e25463fab9708d01a`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

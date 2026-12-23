@@ -1,3 +1,7 @@
+## Read-only index checks
+
+The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
+
 ## Omission and identity replay
 
 continuity accepts outstanding_only. Obligation rows report searched responses. Identity candidates cite their own assertions and supporting records at the pinned revision.
@@ -192,7 +196,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8`
+- Repository signal fingerprint: `c31b90f32344a80c8d2050dc28eddf532b51abe2ea11256e25463fab9708d01a`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

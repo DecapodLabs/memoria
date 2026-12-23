@@ -1,3 +1,7 @@
+## Read-only index checks
+
+Read canonical Git data even with a broken cache. Offer a revision-pinned index rebuild as an explicit action. Preserve independent disagreement findings.
+
 ## Omission and identity replay
 
 Use explicit replay times and a full accepted pin for comparisons. Read truncation flags before relying on evidence lists. No follow-up actions are dispatched.
@@ -189,7 +193,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8`
+- Repository signal fingerprint: `c31b90f32344a80c8d2050dc28eddf532b51abe2ea11256e25463fab9708d01a`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (43 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

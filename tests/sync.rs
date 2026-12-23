@@ -1459,3 +1459,99 @@ fn reused_handle_and_renamed_project_survive_a_fresh_clone() {
     assert_eq!(resolve(p, "harbor", 10)["status"], "abstain");
     assert_eq!(resolve(p, "sam", 20)["status"], "abstain");
 }
+
+#[test]
+fn bounded_index_review_is_read_only_and_rebuild_preserves_disagreements() {
+    let root = temp_dir("index-review");
+    let p = &root.0;
+    init_private_repo(p);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"Gate two","labels":["project:harbor","decision"],"time":1}),
+        true,
+    );
+    let first = git(p, &["rev-parse", "main"]);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"Gate three","labels":["project:harbor","decision"],"time":2,
+        "links":[{"kind":"contradicts","target":1,"source_revision":first}]}),
+        true,
+    );
+    let pin = git(p, &["rev-parse", "main"]);
+    let tree = git(p, &["rev-parse", "main:note-data"]);
+    let dir = p.join(".git/memoria/index").join(tree);
+    let read = || {
+        cli(
+            p,
+            &["continuity"],
+            &json!({"project":"harbor","as_of":5,"check_index":true,"revision":pin}),
+            true,
+        )
+    };
+    let absent = read();
+    assert_eq!(absent["index"]["status"], "absent");
+    assert!(!dir.exists());
+    let refs = git(p, &["show-ref"]);
+    let rebuild = || cli(p, &["index", &pin], &Value::Null, true);
+    rebuild();
+    assert_eq!(read()["index"]["status"], "verified");
+    let rank = dir.join("rank.bin");
+    fs::write(&rank, b"broken").unwrap();
+    let broken = read();
+    assert_eq!(broken["integrity_errors"], json!(["index_inconsistent"]));
+    assert_eq!(broken["review_suggestions"], json!([1]));
+    assert_eq!(read(), broken);
+    assert_eq!(fs::read(&rank).unwrap(), b"broken");
+    rebuild();
+    let clean = read();
+    assert_eq!(clean["integrity_errors"], json!([]));
+    assert_eq!(clean["review_suggestions"], broken["review_suggestions"]);
+    let manifest = dir.join("manifest.json");
+    fs::remove_file(&manifest).unwrap();
+    assert_eq!(read()["index"]["status"], "inconsistent");
+    assert!(!manifest.exists());
+    rebuild();
+    fs::File::create(&rank).unwrap().set_len(16777217).unwrap();
+    assert_eq!(read()["index"]["status"], "limit");
+    rebuild();
+    assert_eq!(git(p, &["show-ref"]), refs);
+    let archived = cli(p, &["archive", &pin, "4102444800", "1"], &Value::Null, true);
+    assert_eq!(archived["status"], "archived");
+    assert_eq!(read(), clean);
+}
+
+#[test]
+fn withdrawn_guidance_never_reappears_as_a_current_obligation() {
+    let root = temp_dir("withdrawal");
+    let p = &root.0;
+    init_private_repo(p);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"private canary","time":1,"labels":["project:dock","commitment"]}),
+        true,
+    );
+    let pin = git(p, &["rev-parse", "main"]);
+    let change = cli(
+        p,
+        &["capture"],
+        &json!({"version":2,"base":pin,"branch":"withdraw",
+        "auto_fetch":false,"auto_merge":false,"auto_push":false,
+        "bitemporal":{"1":{"status":{"state":"withdrawn","withdrawn_at":2}}}}),
+        true,
+    );
+    git(
+        p,
+        &["merge", "--ff-only", change["commit"].as_str().unwrap()],
+    );
+    let view = cli(
+        p,
+        &["continuity"],
+        &json!({"project":"dock","as_of":3,"include_text":true}),
+        true,
+    );
+    assert_eq!(view["items"], json!([]));
+    assert!(!view.to_string().contains("canary"));
+}

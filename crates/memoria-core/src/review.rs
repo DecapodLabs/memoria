@@ -747,6 +747,8 @@ pub struct ContinuityRequest {
     pub dispute: Option<String>,
     #[serde(default)]
     pub outstanding_only: bool,
+    #[serde(default)]
+    pub check_index: bool,
     pub project: String,
     pub as_of: u64,
     pub role: Option<String>,
@@ -786,6 +788,34 @@ fn scoped_notes(snap: &Snapshot, q: &ContinuityRequest) -> Map<u32, ScopedNote> 
     for (&id, d) in &snap.records {
         if !is_permitted(d, q.max_sensitivity) || d.payload == "[REDACTED]" {
             continue;
+        }
+        if let Some(record) = snap.graph.bitemporal.get(&id) {
+            let now = i64::try_from(q.as_of).unwrap_or(i64::MAX);
+            let temporal = &record.temporal;
+            if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+                || matches!(
+                    record.status,
+                    crate::bitemporal::GuidanceStatus::Superseded { .. }
+                )
+                || record.retention_until.is_some_and(|end| now >= end)
+                || temporal
+                    .valid_until
+                    .as_ref()
+                    .and_then(|p| p.timestamp)
+                    .is_some_and(|end| now >= end)
+                || [&temporal.valid_from, &temporal.known_at]
+                    .into_iter()
+                    .flatten()
+                    .any(|p| p.timestamp.is_some_and(|t| t > now))
+                || record.scopes.iter().any(|scope| {
+                    scope.negative
+                        || scope.condition.is_some()
+                        || scope.expires_at.is_some_and(|end| now >= end)
+                        || !scope.matches_context(None, None, None)
+                })
+            {
+                continue;
+            }
         }
         let Some(time) = snap
             .graph
@@ -861,6 +891,16 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         }
     };
     let visible = scoped_notes(&snap, q);
+    let index_status = if q.check_index {
+        match crate::archive::inspect_index(&commit, &visible.keys().copied().collect()) {
+            Ok(status) => status,
+            Err(e) if e == "limit" => "limit",
+            Err(e) if e == "unavailable" => "unavailable",
+            Err(_) => "inconsistent",
+        }
+    } else {
+        "unchecked"
+    };
     let cite = |id: u32| -> Result<Value> {
         Ok(json!({"node_id":id,"time":visible[&id].time,
             "record_sha256":crate::retrieval::record_digest(&snap,id)?,
@@ -1216,7 +1256,11 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         "link_verification_incomplete":incomplete,"link_check_limit":128,
         "identity":{"status":resolution,"entity":if resolution=="confirmed"{confirmed.first()}else{None},"candidates":candidates.iter().take(limit).collect::<Vec<_>>(),"truncated":candidates.len()>limit},
         "checkpoint":checkpoint,"superseded_or_withdrawn":removed.iter().take(limit).collect::<Vec<_>>(),
-        "review_suggestions":suggestions.iter().take(limit).collect::<Vec<_>>(),"integrity_errors":[],
+        "review_suggestions":suggestions.iter().take(limit).collect::<Vec<_>>(),
+        "index":{"status":index_status,"byte_limit":16777216,"partition_limit":256,
+            "scope":"partition checksums and visible rank document bindings",
+            "suggested_action":if matches!(index_status,"absent"|"inconsistent"){Some(format!("memoria index {commit}"))}else{None}},
+        "integrity_errors":if index_status=="inconsistent"{vec!["index_inconsistent"]}else{vec![]},
         "coverage":"dated, scoped v2 graph only; no external or archive scan","external_links":"unchecked",
         "truncated":more || suggestions.len()>limit || removed.len()>limit || candidates.len()>limit,
         "next_after":if more {items.last().map(|v|&v["node_id"])}else{None}}),

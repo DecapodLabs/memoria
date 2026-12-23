@@ -86,6 +86,11 @@
       "id": "review-formula",
       "summary": "Refresh scoped replay reviews for current main",
       "input_digest": "sha256:328e62ceda1f212036d08a07409a9081c3d41bc6f6cadb1138084c7f2e76f64a"
+    },
+    {
+      "id": "cache-replay",
+      "summary": "Inspect derived search bindings and exclude withdrawn evidence during scoped review",
+      "input_digest": "sha256:54fd34c24a1ba2fa1b3946ad2cece34a1c39f743b3cb6865f2a4ade523172a77"
     }
   ],
   "intents": {
@@ -119,7 +124,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
+      "intent": "Qualify #176 and #177 on frozen Git histories. Verify scope, withdrawn evidence and incomplete derived index coverage under #178 without mutating the repository or derived state. Preserve offline operation, provenance, and immutable citations.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -129,34 +134,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Resolve outstanding obligations and aliases from the same scoped event history. Check disputes on supporting records before admitting evidence and apply the open-request filter before pagination.",
-          "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
-          "spec_material_hash": "83ccb233bcbe51193f8f231f4ea46f1c416bd366ebadcb321b96775e37460376"
+          "reason": "Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.",
+          "reviewed_code_fingerprint": "c31b90f32344a80c8d2050dc28eddf532b51abe2ea11256e25463fab9708d01a",
+          "reviewed_diff_fingerprint": "43660d1a65386f1765b2f0cc47716dea1478d5e15f42ea51f5b84169afa72889",
+          "spec_material_hash": "e0f283f6af3c81d22e666d9e88c27781906c737b391ef43373636acc1c5103bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "continuity accepts outstanding_only. Obligation rows report searched responses. Identity candidates cite their own assertions and supporting records at the pinned revision.",
-          "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
-          "spec_material_hash": "2ff0b25b53f13b84f92e58397e86eff215c0a30f0a6b07b54454a927c3f384e2"
+          "reason": "The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.",
+          "reviewed_code_fingerprint": "c31b90f32344a80c8d2050dc28eddf532b51abe2ea11256e25463fab9708d01a",
+          "reviewed_diff_fingerprint": "43660d1a65386f1765b2f0cc47716dea1478d5e15f42ea51f5b84169afa72889",
+          "spec_material_hash": "27f13077d6a4549097ab7b1cd6a24023e76088240630718fa374ba8d9e609be2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Use explicit replay times and a full accepted pin for comparisons. Read truncation flags before relying on evidence lists. No follow-up actions are dispatched.",
-          "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
-          "spec_material_hash": "4dc2e2c75f62ccd6ccbf8fdc3bcaef2ab2222d27aa960c5ebee2d16dda369b14"
+          "reason": "Read canonical Git data even with a broken cache. Offer a revision-pinned index rebuild as an explicit action. Preserve independent disagreement findings.",
+          "reviewed_code_fingerprint": "c31b90f32344a80c8d2050dc28eddf532b51abe2ea11256e25463fab9708d01a",
+          "reviewed_diff_fingerprint": "43660d1a65386f1765b2f0cc47716dea1478d5e15f42ea51f5b84169afa72889",
+          "spec_material_hash": "d59af9bb5f04f4fd08812894ecd63b7f2b1c447602f156c99d1b9212327ff597"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Never accept a cross-recipient event as completion or treat a disputed directory record as sufficient identity evidence. Partial verification requires abstention from single-entity resolution.",
-          "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
-          "spec_material_hash": "31e49af769d1bc0ba164f54bbbdf932721602620fc31332db21415fea43376b3"
+          "reason": "Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.",
+          "reviewed_code_fingerprint": "c31b90f32344a80c8d2050dc28eddf532b51abe2ea11256e25463fab9708d01a",
+          "reviewed_diff_fingerprint": "43660d1a65386f1765b2f0cc47716dea1478d5e15f42ea51f5b84169afa72889",
+          "spec_material_hash": "321aaac58933aa35c0ff4e0538b0be5b103bc5b943d762a0f4c97c7bc0762cca"
         }
       ],
       "state": "APPROVED",
@@ -167,13 +172,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797986235Z"
+      "updated_at": "1797986913Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:fdea058f2be422601300d2af9b1ca98bfef5f3b5f972a1719e2ba0020108c891",
+      "artifact_hash": "sha256:b0f2d656d81203ed2821f66befab4a8a19653d63df5b08ac09bf3f33f648c9da",
       "checks": [
         {
           "name": "patch_whitespace",
@@ -215,10 +220,17 @@
             "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ": {
@@ -288,6 +300,28 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Verify cache coverage using bounded reads of manifest, partition hashes and visible rank bindings. Exercise refusal to surface withdrawn guidance and explicit repair."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -300,7 +334,8 @@
       "evidence": [
         "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times.",
         "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes.",
-        "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target."
+        "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target.",
+        "Verify cache coverage using bounded reads of manifest, partition hashes and visible rank bindings. Exercise refusal to surface withdrawn guidance and explicit repair."
       ],
       "inspected_files": [
         "crates/memoria-core/src/admission.rs",
@@ -308,6 +343,7 @@
       ],
       "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
       "modified_files": [
+        "crates/memoria-core/src/archive.rs",
         "crates/memoria-core/src/review.rs",
         "docs/cli-reference.md",
         "tests/sync.rs"
