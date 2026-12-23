@@ -1,3 +1,7 @@
+## Scoped continuity and linked evidence
+
+Replay local Git journeys for rejected drafts, changed projections, cross-recipient responses, time boundaries, alias expiry, dispute resolution and stale revisions. Exercise a bare remote with fresh readers and a matched multilingual Markdown control.
+
 ## Independent publication evidence (#167)
 
 Check an independent reader, pending content, a signed squash followed by another commit, revoked trust, substituted graph and record hashes, a foreign store and tampered classification form. Preserve immutable notes and refs.
@@ -165,7 +169,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134`
+- Repository signal fingerprint: `24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (44 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

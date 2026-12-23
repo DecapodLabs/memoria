@@ -1051,3 +1051,264 @@ fn signer_is_rechecked_after_squash_and_never_authenticates_a_display_name() {
     assert!(revoked["verified_signing_principal"].is_null());
     assert_eq!(revoked["membership"], "remote_main");
 }
+
+#[test]
+fn offline_handoff_tracks_exact_responses_without_turning_reads_into_acknowledgements() {
+    let root = temp_dir("handoff");
+    let p = &root.0;
+    init_private_repo(p);
+    git(p, &["config", "memoria.storeId", "orchard"]);
+    let before = git(p, &["show-ref"]);
+    let mut write = json!({"text":"送付します","labels":["project:orchard","to:sam","commitment","owner:lee","due:20"],"time":10,"preview":true});
+    let preview = cli(p, &["remember"], &write, true);
+    assert_eq!(preview["status"], "preview");
+    assert_eq!(git(p, &["show-ref"]), before);
+    write["preview"] = false.into();
+    write["approval"] = preview["approval"].clone();
+    let mut changed = write.clone();
+    changed["text"] = "rejected draft".into();
+    cli(p, &["remember"], &changed, false);
+    assert_eq!(git(p, &["show-ref"]), before);
+    cli(p, &["remember"], &write, true);
+    let pin = git(p, &["rev-parse", "main"]);
+    let read = |q: &Value| cli(p, &["continuity"], q, true);
+    let mut q = json!({"project":"orchard","recipient":"sam","as_of":25});
+    let old = read(&q);
+    assert_eq!(old["outstanding"], json!([1]));
+    assert_eq!(old["items"][0]["obligation"]["state"], "overdue");
+    assert!(old["items"][0].get("text").is_none());
+    assert_eq!(read(&q), old);
+    assert_eq!(
+        read(&json!({"project":"orchard","as_of":25}))["items"],
+        json!([])
+    );
+    let mut event = json!({"text":"Delivered","labels":["project:orchard","to:sam"],"time":30,
+        "links":[{"kind":"fulfills","source_revision":pin,"target":1}]});
+    event["labels"][1] = "to:other".into();
+    cli(p, &["remember"], &event, false);
+    event["labels"][1] = "to:sam".into();
+    cli(p, &["remember"], &event, true);
+    assert_eq!(read(&q)["outstanding"], json!([1]));
+    q["as_of"] = 31.into();
+    q["since"] = json!(pin);
+    let now = read(&q);
+    assert_eq!(now["outstanding"], json!([]));
+    assert_eq!(now["items"][0]["change"], "updated");
+    assert_eq!(now["items"][0]["obligation"]["evidence"], json!([2]));
+    q["revision"] = json!(pin);
+    assert_eq!(read(&q)["outstanding"], json!([1]));
+}
+
+#[test]
+fn scoped_associations_disputes_and_edits_are_replayable() {
+    let root = temp_dir("disagreement");
+    let p = &root.0;
+    init_private_repo(p);
+    git(p, &["config", "memoria.storeId", "river"]);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"Blue","time":1,"labels":["project:river","decision"]}),
+        true,
+    );
+    let q = json!({"project":"river","as_of":100,"alias":"sam"});
+    let first = cli(p, &["continuity"], &q, true);
+    let pin = &first["revision"];
+    let save = |text: &str, time: u64, kind: &str, labels: Value| {
+        cli(
+            p,
+            &["remember"],
+            &json!({"text":text,"time":time,"labels":labels,
+        "links":[{"kind":kind,"target":1,"source_revision":pin}]}),
+            true,
+        )
+    };
+    save(
+        "Directory entry",
+        2,
+        "supported_by",
+        json!([
+            "project:river",
+            "alias:sam",
+            "entity:person-1",
+            "confirmed",
+            "until:101"
+        ]),
+    );
+    save("Green", 3, "contradicts", json!(["project:river"]));
+    let view = cli(p, &["continuity"], &q, true);
+    assert_eq!(view["identity"]["status"], "confirmed");
+    assert_eq!(view["items"][0]["dispute"]["state"], "open");
+    save("Keep both sources", 4, "resolves", json!(["project:river"]));
+    let view = cli(
+        p,
+        &["continuity"],
+        &json!({"project":"river","alias":"sam","as_of":101,"dispute":"dispute:1"}),
+        true,
+    );
+    assert_eq!(view["identity"]["status"], "abstain");
+    assert_eq!(view["items"][0]["dispute"]["state"], "resolved");
+    let edit = json!({"target_id":1,"new_text":"Navy","labels":["project:river","decision"],
+        "expected":{"node_id":1,"store":first["store"],"revision":pin,"record_sha256":first["items"][0]["record_sha256"]}});
+    assert_eq!(cli(p, &["revise"], &edit, true)["status"], "ok");
+    assert_eq!(cli(p, &["revise"], &edit, true)["status"], "conflict");
+}
+
+#[test]
+fn hidden_aliases_pending_acks_and_damaged_snapshots_never_settle_a_question() {
+    let root = temp_dir("uncertain");
+    let p = &root.0;
+    init_private_repo(p);
+    let save = |body: Value| cli(p, &["remember"], &body, true);
+    save(
+        json!({"text":"Check the dock","labels":["project:dock","to:lee","ack-requested"],"time":1}),
+    );
+    let pin = git(p, &["rev-parse", "main"]);
+    let link = |kind: &str| json!([{"kind":kind,"target":1,"source_revision":pin}]);
+    let read = || {
+        cli(
+            p,
+            &["continuity"],
+            &json!({"project":"dock","recipient":"lee","alias":"maría","as_of":8}),
+            true,
+        )
+    };
+    let pending = save(
+        json!({"text":"ack","labels":["project:dock","to:lee"],"time":2,"sync":false,"links":link("acknowledges")}),
+    );
+    assert_eq!(read()["outstanding"], json!([1]));
+    cli(
+        p,
+        &["continuity"],
+        &json!({"project":"dock","revision":pending["pending_commit"],"as_of":3}),
+        false,
+    );
+    git(
+        p,
+        &[
+            "branch",
+            "-m",
+            &format!("memoria/{}", pending["branch"].as_str().unwrap()),
+            "unaccepted",
+        ],
+    );
+    for entity in ["a", "b"] {
+        save(
+            json!({"text":entity,"time":4,"labels":["project:dock","to:lee","alias:maría",format!("entity:{entity}"),"confirmed"],"links":link("supported_by")}),
+        );
+    }
+    assert_eq!(read()["identity"]["status"], "ambiguous");
+    let before = read();
+    save(
+        json!({"text":"foreign","time":5,"labels":["project:foreign","alias:maría","entity:secret"]}),
+    );
+    assert_eq!(read()["identity"], before["identity"]);
+    let tip = git(p, &["rev-parse", "main"]);
+    save(
+        json!({"text":"misattributed","time":6,"labels":["project:dock","to:lee"],"links":[{"kind":"withdraws","target":3,"source_revision":tip}]}),
+    );
+    assert_eq!(read()["identity"]["status"], "confirmed");
+    git(p, &["rm", "-q", "note-data/1"]);
+    git(p, &["commit", "-qm", "simulate missing record"]);
+    let refs = git(p, &["show-ref"]);
+    let result = read();
+    assert_eq!(result["status"], "incomplete");
+    assert_eq!(result["items"], json!([]));
+    assert_eq!(read(), result);
+    assert_eq!(git(p, &["show-ref"]), refs);
+}
+
+#[test]
+fn dock_walkthrough() {
+    let root = temp_dir("dock");
+    let writer = root.0.join("ana");
+    fs::create_dir(&writer).unwrap();
+    init_private_repo(&writer);
+    git(&root.0, &["clone", "--bare", "ana", "private.git"]);
+    git(
+        &writer,
+        &[
+            "remote",
+            "add",
+            "origin",
+            root.0.join("private.git").to_str().unwrap(),
+        ],
+    );
+    let schema = cli(&writer, &["schema"], &Value::Null, true);
+    assert_eq!(schema["dimensions"].as_array().unwrap().len(), 14);
+    let example = include_str!("../docs/examples.md")
+        .split("## Inter-Bot Communications walkthrough")
+        .nth(1)
+        .unwrap();
+    let form: Value = serde_json::from_str(
+        example
+            .split("```json")
+            .nth(1)
+            .unwrap()
+            .split("```")
+            .next()
+            .unwrap(),
+    )
+    .unwrap();
+    let initial = git(&writer, &["show-ref"]);
+    let mut request = json!({"text":"Meet at Amber","classification":form,"source":"Ana","time":10,"labels":["project:dock","to:lee"],"preview":true});
+    request["classification"]["fields"]["priority"] = 255.into();
+    cli(&writer, &["remember"], &request, false);
+    assert_eq!(git(&writer, &["show-ref"]), initial);
+    request["classification"] = form;
+    let publish = |mut body: Value| {
+        let preview = cli(&writer, &["remember"], &body, true);
+        body["preview"] = false.into();
+        body["approval"] = preview["approval"].clone();
+        let result = cli(&writer, &["remember"], &body, true);
+        assert_eq!(result["remote_verified"], true);
+        git(&writer, &["rev-parse", "main"])
+    };
+    let message = publish(request.clone());
+    let mut decoy = request.clone();
+    decoy["classification"]["fields"]["priority"] = "unknown".into();
+    decoy["labels"][1] = "to:other".into();
+    publish(decoy);
+    let reply = json!({"kind":"replies","target":1,"source_revision":message});
+    request["text"] = "Amber means Gate 3".into();
+    request["time"] = 11.into();
+    request["links"] = json!([reply]);
+    let old = publish(request.clone());
+    git(&root.0, &["clone", "--no-local", "private.git", "lee"]);
+    let read = |name: &str, revision: Option<&str>| {
+        cli(
+            &root.0.join(name),
+            &["continuity"],
+            &json!({"project":"dock","recipient":"lee","include_text":true,"as_of":15,"revision":revision}),
+            true,
+        )
+    };
+    let prior = read("lee", None);
+    assert_eq!(prior["items"][1]["text"], "Amber means Gate 3");
+    let ranked = cli(
+        &root.0.join("lee"),
+        &["rank"],
+        &json!({"revision":old,"query":"Meet","limit":8,"filter":{"all":[{"equal":["priority",0]},{"equal":["node_kind",8]}]}}),
+        true,
+    );
+    assert_eq!(ranked["hits"][0]["id"], 1);
+    assert!(ranked["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|hit| hit["id"] != 2));
+    request["text"] = "Amber means Gate 7".into();
+    request["time"] = 12.into();
+    request["links"] = json!([reply,{"kind":"corrects","target":3,"source_revision":old}]);
+    let latest = publish(request);
+    git(&root.0, &["clone", "--no-local", "private.git", "third"]);
+    let now = read("third", None);
+    assert_eq!(now["revision"], latest);
+    assert_eq!(now["items"][0]["message"]["responses"][0]["node_id"], 4);
+    assert_eq!(now["items"][1]["text"], "Amber means Gate 7");
+    assert_eq!(read("third", Some(&old))["items"], prior["items"]);
+    for id in [1, 3] {
+        let oid = |pin: &str| git(&writer, &["rev-parse", &format!("{pin}:note-data/{id}")]);
+        assert_eq!(oid(&old), oid(&latest));
+    }
+}

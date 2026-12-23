@@ -1,5 +1,7 @@
 # The Interchangeable Librarian
 
+Try the [Inter-Bot Communications walkthrough](examples.md#inter-bot-communications-walkthrough) with separate writer and reader clones, a correction and a historical answer.
+
 The single most important idea in Memoria is a clean separation of ownership:
 
 > **You own the library. Agents are the librarians.**

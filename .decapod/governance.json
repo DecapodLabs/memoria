@@ -184,6 +184,11 @@
       "id": "cp-mem-199-200-bind-reviews",
       "summary": "Bind living-spec reviews for #199/#200",
       "input_digest": "sha256:b1760b76ddf5842206fe277423df2a2083c026a08015253b85468c5f5268ce3c"
+    },
+    {
+      "id": "cp_merge_origin_main_198",
+      "summary": "Merge origin/main (PR #198) with refreshed specs and re-bound reviews",
+      "input_digest": "sha256:bd8396d2a5bb5dc1383dc93567ddd150c0a062cd18d9eb9f89595eb159649f3d"
     }
   ],
   "intents": {
@@ -225,34 +230,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #199/#200 monotonic ScopeConstraint algebra and host-mediated recall.",
-          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
-          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
-          "spec_material_hash": "0ce5ada42cad345ccadb824a320f1d0c7dffd4f790fb03ca62fe802e697e1f07"
+          "reason": "Updated ARCHITECTURE.md with ScopeConstraint, HostAuthorityProvider, and librarian-mediated boundary after merging origin/main.",
+          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
+          "reviewed_diff_fingerprint": "6e5df619b336e890f31dcca8359a1b2516080ed330aae409d5f2ada8ea40c06f",
+          "spec_material_hash": "2562119132e0fde8aa359b211679bcf26415569f9ae6ac430a9b4fee0300f7d0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Additive CLI subcommand memoria librarian-mediated preserves existing CLI/library interfaces.",
-          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
-          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
-          "spec_material_hash": "f7f1544dab510348c4c690ad890949d6f52c3e577edaa763d27a403c4507666d"
+          "reason": "Reviewed INTERFACES.md after merging origin/main: existing CLI/JSON contracts preserved alongside additive librarian-mediated subcommand.",
+          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
+          "reviewed_diff_fingerprint": "6e5df619b336e890f31dcca8359a1b2516080ed330aae409d5f2ada8ea40c06f",
+          "spec_material_hash": "8788c1d5230e85f82a801975e6a1da784fd492d4d2736a417f8127414e3857d2"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Preserves daemonless local-first operational model.",
-          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
-          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
-          "spec_material_hash": "f55d3eccde5ea8e2fea24fe609ff1861b24ca2d1fd5f74a88905f85e594d21e8"
+          "reason": "Reviewed OPERATIONS.md after merging origin/main: standalone local-first daemonless operation preserved.",
+          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
+          "reviewed_diff_fingerprint": "6e5df619b336e890f31dcca8359a1b2516080ed330aae409d5f2ada8ea40c06f",
+          "spec_material_hash": "22e83f12356c5fbb1a6064dc73cf961d5d6186df10e309bbc4a11cdbb46b5423"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #199/#200 fail-closed scope composition, mixed-dependency withholding, and host-mediated authority.",
-          "reviewed_code_fingerprint": "5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134",
-          "reviewed_diff_fingerprint": "4ebdf82b251334d05f57bf9b9f7bf959635d7b55d12ffc7c5d5a54f5af3eed6f",
-          "spec_material_hash": "fe8f5e1cc4cbff35a54100b6130549411143190e26a5ff2763d9abe2939c2cf9"
+          "reason": "Updated SECURITY.md with #199/#200 monotonic scope algebra and host-mediated authority invariants after merging origin/main.",
+          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
+          "reviewed_diff_fingerprint": "6e5df619b336e890f31dcca8359a1b2516080ed330aae409d5f2ada8ea40c06f",
+          "spec_material_hash": "ccbd6e3d3366e29145c743baeb72b29a98c5fb4ab25379239869e0ed27a60947"
         }
       ],
       "state": "APPROVED",
@@ -263,7 +268,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797983322Z"
+      "updated_at": "1797984964Z"
     },
     "trajectory": {
       "active_boundaries": [

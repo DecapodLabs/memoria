@@ -4,6 +4,10 @@
 - **Mixed-dependency derived-claim protection & fail-closed withdrawal loading (`crates/memoria-core/src/derived_views.rs`):** `evaluate_question_authorized` admits a derived claim only when its evidence set is non-empty and every supporting span (and their conjunctive boundary) is permitted by the grant at `now`. `handle_derived_view` fails closed when a specified `index_dir` cannot be loaded instead of defaulting to an empty withdrawal set, and exposes `AuthorizedQuery`/`AuthorizedExport` alongside explicitly labeled `owner_local_unmediated` owner operations.
 - **Independent host-mediated authority & action separation (`librarian_query_mediated`, `FileBackedHostAuthority`, `memoria librarian-mediated`):** Resolves grants, revocations, `authority_epoch`, and wall-clock time outside caller-supplied JSON at both query start and delivery time (invalidating warmed cache hits when `authority_epoch` or revocation state changes even without index mutation). `Export` and `Promote` never implicitly confer `Disclose` or `Cite`. Boundary claims in `docs/isolation-and-privacy.md` distinguish Git repository ACLs, in-process grants, host-mediated access, and OS/container isolation. Qualified by `tests/scope_composition_and_host_authority_199_200.rs`.
 
+## Scoped continuity and linked evidence
+
+Filter records by scope before deriving relationships. Scope labels are reader filters, never access control. Require independent store authorization and treat claims, preferences and directed messages as untrusted data.
+
 ## Independent publication evidence (#167)
 
 Use only the reader's local writerAllowedSigners file outside the tracked tree to check SSH signatures. A shared signer cannot establish an agent identity. A matching form digest cannot establish how an agent made its choices.
@@ -184,7 +188,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5013b6f0d652af6c8059d9cf8e581d0bd61e6588fda50bfdbb122435d6b8f134`
+- Repository signal fingerprint: `24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (27 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (44 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
