@@ -282,6 +282,11 @@
       "id": "cp-entrypoint-0200-claude-md",
       "summary": "Regenerate CLAUDE.md entrypoint for installed Decapod 0.200.0",
       "input_digest": "sha256:16e06ba9646a7e27484aec47b65e37274e2aad32391502c92853fea13dd7d5ea"
+    },
+    {
+      "id": "cp-entrypoint-0200-codex-md",
+      "summary": "Regenerate CODEX.md entrypoint for installed Decapod 0.200.0",
+      "input_digest": "sha256:06fea06324ab627326fbd45fd1105bac729864b870edb9bbc96d39cee2c6e07d"
     }
   ],
   "intents": {

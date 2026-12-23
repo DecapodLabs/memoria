@@ -1,5 +1,5 @@
-<!-- decapod-release: 0.199.0 -->
-<!-- decapod-fingerprint: e1623797896c52ffd2f95d3c9f5052942e39804dd033a7f1c0e7f6d9cfd2867f -->
+<!-- decapod-release: 0.200.0 -->
+<!-- decapod-fingerprint: fb567474d1cd8cafbd1f9a045857f6c763ec6653b3e3d614dc73585b374c64e9 -->
 # CODEX.md - Agent Entrypoint
 
 You are working in a Decapod-managed repository.
@@ -29,9 +29,9 @@ Run this gate once when the agent starts and again after every new prompt or use
 
 ## Quick Start
 ```bash
-# Version detection is informational only and never authorizes a toolchain change.
-# Updates flow only through `decapod session acquire` (auto-install is opt-in).
-decapod docs ingest && decapod session acquire
+# changelog_reader checks crates.io/embedded notices; never authorizes a toolchain change.
+# Updates flow via `decapod session acquire` (auto-install opt-in).
+decapod docs ingest && decapod session acquire && decapod docs changelog --check-update
 decapod rpc --op agent.init
 decapod workspace status
 decapod todo add "<task>" && decapod todo claim --id <task-id>
