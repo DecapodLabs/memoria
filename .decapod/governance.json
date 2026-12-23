@@ -199,6 +199,11 @@
       "id": "cp_merge_origin_main_d23f06e",
       "summary": "Merge origin/main d23f06e (Homebrew formula sync) with refreshed specs",
       "input_digest": "sha256:be110ea0f4c89aaee568f1ca270f7e4e4392e44d4931831a4899d9163e37ecd9"
+    },
+    {
+      "id": "cp_reviews_d23f06e",
+      "summary": "Bind spec reviews after merging origin/main d23f06e",
+      "input_digest": "sha256:ee8556e3eaafe68081c23a3e9e2341db52d8f6fa9f4b7ce419ab250bd61c9764"
     }
   ],
   "intents": {
@@ -240,33 +245,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md with ScopeConstraint, HostAuthorityProvider, and librarian-mediated boundary bound to post-merge commit 611bed2.",
-          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
-          "reviewed_diff_fingerprint": "db5e220c323fdc83522411eea53a0cfdacde57a40e0d763ac9e30eb2e9e9f9f6",
+          "reason": "Updated ARCHITECTURE.md with ScopeConstraint, HostAuthorityProvider, and librarian-mediated boundary against origin/main d23f06e.",
+          "reviewed_code_fingerprint": "042ca8c961fdb6667931af6bea9eb119ed1c53b1714d840b5e8d159d94c44120",
+          "reviewed_diff_fingerprint": "1bea411a92b0b70ace0f8cd122a31571896828001068be31c0089584b46ef670",
           "spec_material_hash": "2562119132e0fde8aa359b211679bcf26415569f9ae6ac430a9b4fee0300f7d0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES.md against post-merge commit 611bed2: existing CLI/JSON contracts preserved alongside additive librarian-mediated subcommand.",
-          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
-          "reviewed_diff_fingerprint": "db5e220c323fdc83522411eea53a0cfdacde57a40e0d763ac9e30eb2e9e9f9f6",
+          "reason": "Reviewed INTERFACES.md against origin/main d23f06e: existing CLI/JSON contracts preserved alongside additive librarian-mediated subcommand.",
+          "reviewed_code_fingerprint": "042ca8c961fdb6667931af6bea9eb119ed1c53b1714d840b5e8d159d94c44120",
+          "reviewed_diff_fingerprint": "1bea411a92b0b70ace0f8cd122a31571896828001068be31c0089584b46ef670",
           "spec_material_hash": "8788c1d5230e85f82a801975e6a1da784fd492d4d2736a417f8127414e3857d2"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against post-merge commit 611bed2: standalone local-first daemonless operation preserved.",
-          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
-          "reviewed_diff_fingerprint": "db5e220c323fdc83522411eea53a0cfdacde57a40e0d763ac9e30eb2e9e9f9f6",
+          "reason": "Reviewed OPERATIONS.md against origin/main d23f06e: standalone local-first daemonless operation preserved.",
+          "reviewed_code_fingerprint": "042ca8c961fdb6667931af6bea9eb119ed1c53b1714d840b5e8d159d94c44120",
+          "reviewed_diff_fingerprint": "1bea411a92b0b70ace0f8cd122a31571896828001068be31c0089584b46ef670",
           "spec_material_hash": "22e83f12356c5fbb1a6064dc73cf961d5d6186df10e309bbc4a11cdbb46b5423"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated SECURITY.md with #199/#200 monotonic scope algebra and host-mediated authority invariants bound to post-merge commit 611bed2.",
-          "reviewed_code_fingerprint": "24a9d4341f251f1ce2b12a7295190d4b7c3245573b2c1428e8288328eccde238",
-          "reviewed_diff_fingerprint": "db5e220c323fdc83522411eea53a0cfdacde57a40e0d763ac9e30eb2e9e9f9f6",
+          "reason": "Updated SECURITY.md with #199/#200 monotonic scope algebra and host-mediated authority invariants against origin/main d23f06e.",
+          "reviewed_code_fingerprint": "042ca8c961fdb6667931af6bea9eb119ed1c53b1714d840b5e8d159d94c44120",
+          "reviewed_diff_fingerprint": "1bea411a92b0b70ace0f8cd122a31571896828001068be31c0089584b46ef670",
           "spec_material_hash": "ccbd6e3d3366e29145c743baeb72b29a98c5fb4ab25379239869e0ed27a60947"
         }
       ],
@@ -278,7 +283,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797985141Z"
+      "updated_at": "1797986866Z"
     },
     "trajectory": {
       "active_boundaries": [
