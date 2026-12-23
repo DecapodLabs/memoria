@@ -166,6 +166,11 @@
       "id": "cp-11-spec-arch",
       "summary": "docs(specs): update ARCHITECTURE.md for Glacier continuity, selective Graph PRISM, and CJK tokenization",
       "input_digest": "sha256:bed573e10ca9074925cb9be8b2df55f8713e04db16ebc48c4df2002ac29593fc"
+    },
+    {
+      "id": "cp-12-spec-iface",
+      "summary": "docs(specs): update INTERFACES.md for Glacier Graph PRISM io_stats and qualification surfaces",
+      "input_digest": "sha256:edcfbb536ef3e6b2130c5159fd3d723e76f43e759f917b986f5d68a264b08ed9"
     }
   ],
   "intents": {
