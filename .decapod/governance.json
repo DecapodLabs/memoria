@@ -302,6 +302,11 @@
       "id": "cp-governance-plan-specs-approved",
       "summary": "Bind plan todo_id, 4 canonical spec reviews, trajectory evidence, and plan approval for #138/#168",
       "input_digest": "sha256:bf7bc823b0c92dd54129e2ed9658be70176579d1e1332e450bae17f3d8a83970"
+    },
+    {
+      "id": "merge-main-22a4c78-epistemic-138-168",
+      "summary": "Merge origin/main (22a4c78, PR #213 MCP) into governed epistemic reconciliation branch, refresh Decapod 0.200.0 spec projections, and rebind spec reviews",
+      "input_digest": "sha256:b9ec87b58c371e0694a1f9ae3d91a592c3b1552d442f30874937e8717a8fdc6b"
     }
   ],
   "intents": {

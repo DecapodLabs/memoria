@@ -201,7 +201,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (3): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`
+- CLI/RPC/protocol surfaces (5): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -209,8 +209,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `df240206cb0c3fe7844e56623633cd0cf918724259855177056f68b5049c68e5`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (33 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (48 files)
+- Repository signal fingerprint: `e4f8357c6de2b7b4be76bb2305ee5d807778516358d1924a7c939791f84621cb`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (33 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (49 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -228,3 +228,13 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## PRISM qualification
 The local `prism-relevance` command accepts a JSON request, history, lineage map and withdrawn keys via stdin as defined by `PrismInput` in src/main.rs. It returns relevance reasons only for the supplied data. The caller must supply authorized data and authentic grants. This pure transformation never fetches private history. Ordinary `rank` remains the default retrieval path.
+
+## Native Rust Stdio MCP Interface (`src/mcp.rs`, `#182`, `#212`)
+
+- **Entrypoints:** `memoria [--store <PATH>] mcp schema [--allow-writes]` and `memoria [--store <PATH>] mcp serve [--framing jsonl|content-length] [--allow-writes]`.
+- **Store scoping & fail-closed boundaries:** Tool arguments cannot override the configured `--store` / `MEMORIA_STORE` (`store_override_denied`). Default mode is read-only (`memoria_recall`, `memoria_provenance`, `memoria_status`, `memoria_scan_injection`); write tools (`memoria_remember`, `memoria_revise`) require explicit `--allow-writes` (`read_only_session_denied` otherwise) and preserve mandatory 14-field classification and append-only revision lineage. Destructive host memory verbs (`memory_write`, `memory_delete`) are refused by design (`destructive_mutation_unsupported`).
+- **Verification:** Covered by `tests/mcp_qualification_182.rs` and the sanitized Omnigent `0.27.0` qualification report in `docs/benchmarks/issue-212-omnigent-qualification.md`.
+
+- **Release-profile MCP verification:** `target/release/memoria` (`SHA-256: ad86b7c4d90ab2c44f1fd37129d8798fb9a99689f0b543ec9a58c56487fd02c3`) independently qualified separately from dev build across Content-Length & JSONL framing and `CLI <-> MCP` parity.
+
+- **Spec review:** current-content-bound reviews recorded for INTERFACES, ARCHITECTURE, SECURITY, and OPERATIONS.
