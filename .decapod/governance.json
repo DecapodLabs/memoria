@@ -94,6 +94,23 @@
     "base_commit": "63e21bd86d7d115a43dcc763e610bd6df786902d",
     "target_base": "origin/main"
   },
+  "claims": {
+    "claim-mcp-182": {
+      "statement": "Optional native Rust stdio MCP adapter (memoria mcp serve) enforces store scoping, read-only default, destructive-mutation refusal, and CLI-to-MCP multilingual parity",
+      "falsifier": "Tool arguments override configured store, unprivileged write succeeds without --allow-writes, or >256B multilingual UTF-8 note fails lossless CLI-to-MCP recall",
+      "status": "supported",
+      "proof_refs": [
+        "tests/mcp_qualification_182.rs"
+      ]
+    }
+  },
+  "checkpoints": [
+    {
+      "id": "cp-mcp-182-final",
+      "summary": "Governed checkpoint with refreshed specs and supported claim for #182/#212",
+      "input_digest": "sha256:47c373792ec3828d04e0b508dca5008de88d633a3994db9d2697b8a1308ea1b6"
+    }
+  ],
   "intents": {
     "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y": {
       "acceptance_criteria": [],
