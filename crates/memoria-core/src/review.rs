@@ -745,6 +745,10 @@ pub struct ContinuityRequest {
     #[serde(default)]
     pub online: bool,
     pub dispute: Option<String>,
+    #[serde(default)]
+    pub outstanding_only: bool,
+    #[serde(default)]
+    pub check_index: bool,
     pub project: String,
     pub as_of: u64,
     pub role: Option<String>,
@@ -784,6 +788,34 @@ fn scoped_notes(snap: &Snapshot, q: &ContinuityRequest) -> Map<u32, ScopedNote> 
     for (&id, d) in &snap.records {
         if !is_permitted(d, q.max_sensitivity) || d.payload == "[REDACTED]" {
             continue;
+        }
+        if let Some(record) = snap.graph.bitemporal.get(&id) {
+            let now = i64::try_from(q.as_of).unwrap_or(i64::MAX);
+            let temporal = &record.temporal;
+            if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+                || matches!(
+                    record.status,
+                    crate::bitemporal::GuidanceStatus::Superseded { .. }
+                )
+                || record.retention_until.is_some_and(|end| now >= end)
+                || temporal
+                    .valid_until
+                    .as_ref()
+                    .and_then(|p| p.timestamp)
+                    .is_some_and(|end| now >= end)
+                || [&temporal.valid_from, &temporal.known_at]
+                    .into_iter()
+                    .flatten()
+                    .any(|p| p.timestamp.is_some_and(|t| t > now))
+                || record.scopes.iter().any(|scope| {
+                    scope.negative
+                        || scope.condition.is_some()
+                        || scope.expires_at.is_some_and(|end| now >= end)
+                        || !scope.matches_context(None, None, None)
+                })
+            {
+                continue;
+            }
         }
         let Some(time) = snap
             .graph
@@ -859,6 +891,21 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         }
     };
     let visible = scoped_notes(&snap, q);
+    let index_status = if q.check_index {
+        match crate::archive::inspect_index(&commit, &visible.keys().copied().collect()) {
+            Ok(status) => status,
+            Err(e) if e == "limit" => "limit",
+            Err(e) if e == "unavailable" => "unavailable",
+            Err(_) => "inconsistent",
+        }
+    } else {
+        "unchecked"
+    };
+    let cite = |id: u32| -> Result<Value> {
+        Ok(json!({"node_id":id,"time":visible[&id].time,
+            "record_sha256":crate::retrieval::record_digest(&snap,id)?,
+            "source":snap.graph.sources.get(&snap.records[&id].source)}))
+    };
     let mut incoming: Map<u32, Vec<(u32, &Edge)>> = Map::new();
     let mut inactive = Set::new();
     let mut suggestions = Set::new();
@@ -870,25 +917,31 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
             let Some(target) = visible.get(&link.target) else {
                 continue;
             };
-            if note.time < target.time {
+            if note.time < target.time
+                || id == link.target
+                || note.field("role:") != target.field("role:")
+                || note.field("to:") != target.field("to:")
+            {
                 continue;
             }
             let kind = EdgeKind::classify(&link.kind);
             // Captures can also enter through the low-level API. Recheck response
             // targets on the accepted lineage before allowing them to settle a request.
-            if matches!(
-                link.kind.as_str(),
-                "withdraws"
-                    | "fulfills"
-                    | "answers"
-                    | "acknowledges"
-                    | "cancels"
-                    | "reschedules"
-                    | "replies"
-                    | "resolves"
-                    | "reopens"
-                    | "supported_by"
-            ) {
+            if (kind.is_supersession() && link.source_revision.is_some())
+                || matches!(
+                    link.kind.as_str(),
+                    "withdraws"
+                        | "fulfills"
+                        | "answers"
+                        | "acknowledges"
+                        | "cancels"
+                        | "reschedules"
+                        | "replies"
+                        | "resolves"
+                        | "reopens"
+                        | "supported_by"
+                )
+            {
                 let Some(pin) = link.source_revision.as_ref() else {
                     incomplete = true;
                     continue;
@@ -926,6 +979,23 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
             incoming.entry(link.target).or_default().push((id, link));
         }
     }
+    // A withdrawn objection no longer makes the other side disputed.
+    disputes.retain(|id, sides| {
+        sides.retain(|side| side == id || !inactive.contains(side));
+        sides.len() > 1
+    });
+    let disputed = |id: &u32| {
+        disputes.contains_key(id)
+            && incoming[id]
+                .iter()
+                .filter(|(child, link)| {
+                    !inactive.contains(child)
+                        && (EdgeKind::classify(&link.kind).is_contradiction()
+                            || matches!(link.kind.as_str(), "resolves" | "reopens"))
+                })
+                .max_by_key(|(child, _)| (visible[child].time, *child))
+                .is_some_and(|(_, link)| link.kind != "resolves")
+    };
     // Only a live response to a specific version is evidence of completion.
     // Cancellations and withdrawals are themselves correctable records.
     let mut rows = Map::new();
@@ -947,9 +1017,8 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         if edges.iter().any(|e| e.kind == "derived_from") {
             continue;
         }
-        let digest = crate::retrieval::record_digest(&snap, id)?;
-        let mut item = json!({"node_id":id,"record_sha256":digest,"time":note.time,
-            "source":snap.graph.sources.get(&snap.records[&id].source),"untrusted_data":true});
+        let mut item = cite(id)?;
+        item["untrusted_data"] = true.into();
         if q.include_text == Some(true) {
             item["text"] = json!(snap.records[&id].payload);
         }
@@ -994,6 +1063,9 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                 .filter(|label| note.has(label))
                 .collect();
             for &(child, e) in &events {
+                if disputed(&child) {
+                    continue;
+                }
                 match e.kind.as_str() {
                     "fulfills" if pending.remove("commitment") => state = "fulfilled",
                     "answers" if pending.remove("reply-requested") => state = "answered",
@@ -1021,7 +1093,18 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
             if disputes.contains_key(&id) && !resolved {
                 state = "disputed";
             }
+            let searched = events
+                .iter()
+                .take(32)
+                .map(|(child, link)| {
+                    let mut citation = cite(*child)?;
+                    citation["kind"] = json!(link.kind);
+                    citation["target_revision"] = json!(link.source_revision);
+                    Ok(citation)
+                })
+                .collect::<Result<Vec<_>>>()?;
             item["obligation"] = json!({"owner":note.field("owner:"),"due":due,"state":state,
+                "searched":searched,"searched_truncated":events.len()>32,
                 "outstanding":open || state=="disputed","pending":pending,"evidence":evidence,
                 "finding":if open {Some("no completion found in this scope")} else {None}});
             relevant = true;
@@ -1050,9 +1133,7 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                     .filter(|e| {
                         e.kind == "supported_by"
                             && incoming.get(&e.target).is_some_and(|events| {
-                                events
-                                    .iter()
-                                    .any(|(child, edge)| *child == id && edge == e)
+                                events.iter().any(|(child, edge)| *child == id && edge == e)
                             })
                             && visible.contains_key(&e.target)
                             && !inactive.contains(&e.target)
@@ -1060,11 +1141,21 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                     })
                     .map(|e| e.target)
                     .collect();
-                let accepted = note.has("confirmed") && !support.is_empty();
+                let supported = support.iter().any(|id| !disputed(id));
+                let accepted =
+                    note.has("confirmed") && supported && (!disputes.contains_key(&id) || resolved);
                 if accepted {
                     confirmed.insert(entity);
                 }
-                candidates.push(json!({"node_id":id,"entity":entity,"from":from,"until":until,"support":support,"confirmed":accepted}));
+                let evidence = support
+                    .iter()
+                    .take(16)
+                    .copied()
+                    .map(cite)
+                    .collect::<Result<Vec<_>>>()?;
+                candidates.push(json!({"node_id":id,"entity":entity,"from":from,"until":until,
+                    "assertion":cite(id)?,"support":support,"evidence":evidence,"evidence_truncated":support.len()>16,
+                    "confirmed":accepted}));
             }
         }
         for kind in [
@@ -1145,6 +1236,7 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
     let limit = q.limit.unwrap_or(20).clamp(1, 100);
     let mut page = rows
         .into_iter()
+        .filter(|(_, item)| !q.outstanding_only || item["obligation"]["outstanding"] == true)
         .filter(|(id, _)| *id > q.after.unwrap_or_default());
     let items: Vec<_> = page.by_ref().take(limit).map(|(_, v)| v).collect();
     let more = page.next().is_some();
@@ -1154,6 +1246,7 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         .map(|v| &v["node_id"])
         .collect();
     let resolution = match confirmed.len() {
+        _ if incomplete => "abstain",
         0 => "abstain",
         1 => "confirmed",
         _ => "ambiguous",
@@ -1161,9 +1254,13 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
     Ok(
         json!({"revision":commit,"as_of":q.as_of,"status":if incomplete {"partial"}else{"ok"},"items":items,"outstanding":outstanding,
         "link_verification_incomplete":incomplete,"link_check_limit":128,
-        "identity":{"status":resolution,"candidates":candidates.iter().take(limit).collect::<Vec<_>>(),"truncated":candidates.len()>limit},
+        "identity":{"status":resolution,"entity":if resolution=="confirmed"{confirmed.first()}else{None},"candidates":candidates.iter().take(limit).collect::<Vec<_>>(),"truncated":candidates.len()>limit},
         "checkpoint":checkpoint,"superseded_or_withdrawn":removed.iter().take(limit).collect::<Vec<_>>(),
-        "review_suggestions":suggestions.iter().take(limit).collect::<Vec<_>>(),"integrity_errors":[],
+        "review_suggestions":suggestions.iter().take(limit).collect::<Vec<_>>(),
+        "index":{"status":index_status,"byte_limit":16777216,"partition_limit":256,
+            "scope":"partition checksums and visible rank document bindings",
+            "suggested_action":if matches!(index_status,"absent"|"inconsistent"){Some(format!("memoria index {commit}"))}else{None}},
+        "integrity_errors":if index_status=="inconsistent"{vec!["index_inconsistent"]}else{vec![]},
         "coverage":"dated, scoped v2 graph only; no external or archive scan","external_links":"unchecked",
         "truncated":more || suggestions.len()>limit || removed.len()>limit || candidates.len()>limit,
         "next_after":if more {items.last().map(|v|&v["node_id"])}else{None}}),

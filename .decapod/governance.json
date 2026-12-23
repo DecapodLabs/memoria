@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
+    "accepted_commit": "7ea6dfc69ec21303868e9034ba2e6aac25623199",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -48,6 +48,11 @@
         "statement": "All three required fixtures in config.toml use locked Cargo tests. The proof digests match agent.init and only proof settings change.",
         "status": "open"
       },
+      "claim:scoped-read": {
+        "falsifier": "An unrelated scope, a later event, a stale response or a display name changes a verified result.",
+        "statement": "A reader can reconstruct open questions, entity matches and conflicts only from visible evidence at the pinned revision and time.",
+        "status": "open"
+      },
       "trajectory:0405a05ca3ad03b1": "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed.",
       "trajectory:755e512778c81f5e": "Pending independent acceptance of the changed verifier and release-bound projection reconciliation. Previous optional mediated write denials preserved in Git history.",
       "trajectory:86f23a5b831957ae": "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
@@ -55,169 +60,61 @@
     }
   },
   "change": {
-    "id": "change_01MAG141JFY3QP3JG40GMY5TJ6",
-    "base_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
+    "id": "change_01MAG3X000QZS4EBBT3D8DAW3R",
+    "base_commit": "7ea6dfc69ec21303868e9034ba2e6aac25623199",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim:memoria-monotonic-scope-and-host-authority-199-200": {
-      "statement": "Intersecting disjoint scopes or multi-source audiences fails closed, mixed-dependency derived claims are withheld completely, action implications remain separated, and host-mediated recall rechecks live authority and revocations outside agent input.",
-      "falsifier": "Any disjoint intersection widens to unconstrained, any mixed-dependency derived claim leaks denied evidence, any Export/Promote implies Disclose/Cite, or any host-mediated cache hit survives grant revocation.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/scope_composition_and_host_authority_199_200.rs"
-      ]
+    "scoped-replay": {
+      "statement": "Only current visible evidence settles scoped requests or confirms an alias at a pinned accepted revision.",
+      "falsifier": "A hidden, stale, ambiguous or branch-only assertion silently changes a confirmed answer.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-mem-199-200-authored-1",
-      "summary": "fix(scope): add fail-closed deny_all and blank-entry checks to RecallScope (#199)",
-      "input_digest": "sha256:c712deb53f421f846e551bf34fb2b82f8122581778a4493cb84cd64de240fba2"
+      "id": "scoped-history",
+      "summary": "Cite scoped follow-up evidence and abstain on disputed identity support",
+      "input_digest": "sha256:615cdf3ce24fae2d87dcad6523975a2992fbd3e9588d94ee40bcc6f986a5af34"
     },
     {
-      "id": "cp-mem-199-200-authored-2",
-      "summary": "fix(security): enforce monotonic ScopeConstraint algebra and host-mediated authority (#199, #200)",
-      "input_digest": "sha256:c92441cf6ad776236e161b78130a874bde3a4f184d389b5b57c45742e1b509c1"
+      "id": "merge-formula",
+      "summary": "Merge the accepted Homebrew formula before replay validation",
+      "input_digest": "sha256:0ae6d029bfc4de2ccc1b1bc67a0691e0a3c2d064137bfb78550c038ead6da443"
     },
     {
-      "id": "cp-mem-199-200-authored-3",
-      "summary": "fix(derived): require complete evidence closure and fail-closed index loading (#199, #200)",
-      "input_digest": "sha256:c8743482dfb2788b613142bbd024f3bb45527e0b5f68ac2e16774f6765a01234"
+      "id": "review-formula",
+      "summary": "Refresh scoped replay reviews for current main",
+      "input_digest": "sha256:328e62ceda1f212036d08a07409a9081c3d41bc6f6cadb1138084c7f2e76f64a"
     },
     {
-      "id": "cp-mem-199-200-authored-4",
-      "summary": "feat(cli): add host-mediated librarian-mediated subcommand (#200)",
-      "input_digest": "sha256:4d719b76bb1fbb869510a82e61989271f77339a62788a3082f34f4216aec8ee4"
+      "id": "cache-replay",
+      "summary": "Inspect derived search bindings and exclude withdrawn evidence during scoped review",
+      "input_digest": "sha256:54fd34c24a1ba2fa1b3946ad2cece34a1c39f743b3cb6865f2a4ade523172a77"
     },
     {
-      "id": "cp-mem-199-200-authored-5",
-      "summary": "docs(security): distinguish Git ACL, grant, mediated, and OS isolation boundaries (#200)",
-      "input_digest": "sha256:15e216d4b53ea101aa669b7ece62d7d44dd1d7f29b4789760ad69002a9e8442f"
+      "id": "reconcile-shared",
+      "summary": "Merge shared store boundaries before scoped review verification",
+      "input_digest": "sha256:9df39885964771f2bc9feb617e8ebebfc665f573303293790c54f088840ee99a"
     },
     {
-      "id": "cp-mem-199-200-authored-6",
-      "summary": "test(scope): update struct literals for fail-closed scope defaults (#199)",
-      "input_digest": "sha256:73288fe2b1e2417d9f186228b5105c2a68faf4ee170740a8386964b6845a890b"
+      "id": "bind-shared",
+      "summary": "Refresh scoped check reviews against shared store integration",
+      "input_digest": "sha256:3c99d87c27317d0f6ed7b44b7f5fd964038125bab161eb2b97e09d0f6fc3cace"
     },
     {
-      "id": "cp-mem-199-200-authored-7",
-      "summary": "test(prism): update struct literals for fail-closed scope defaults (#199)",
-      "input_digest": "sha256:74572b89758414ceadbdb836781d255ee5623e5f3b536fd2e15c93b89faf9775"
+      "id": "reconcile-scope",
+      "summary": "Merge host authority restrictions before scoped review verification",
+      "input_digest": "sha256:feb977e9222cced0526c0d0388f97ed3dc9009e8aacf09708e243ff797304b3e"
     },
     {
-      "id": "cp-mem-199-200-authored-8",
-      "summary": "test(rrf): update RecallScope literal for deny_all default (#199)",
-      "input_digest": "sha256:181bdd5a239dffc3d5fa65e11fff57d8299879eff494cbf4b6e64ca5c7795d7a"
-    },
-    {
-      "id": "cp-mem-199-200-authored-9",
-      "summary": "test(qual): update scope literals for fail-closed defaults (#199)",
-      "input_digest": "sha256:202c2b7c394c20ffb632de5980b65486cd1e05cefb1433a78660f84414f63191"
-    },
-    {
-      "id": "cp-mem-199-200-authored-10",
-      "summary": "test(librarian): update scope literals for fail-closed defaults (#199)",
-      "input_digest": "sha256:b3cface334866de1d8567e250dca24dd2c6a88bce32f0bbd186c030398d34ba7"
-    },
-    {
-      "id": "cp-mem-199-200-authored-11",
-      "summary": "test(security): add #199 and #200 monotonic scope and host-mediated authority suite",
-      "input_digest": "sha256:11f0d0ceb79d677889eaa7cc3591cddf7fe04f9addcb2b4a4e123885076bd2cc"
-    },
-    {
-      "id": "cp-mem-199-200-authored-12",
-      "summary": "docs(specs): document #199/#200 scope composition and host-mediated authority in SECURITY.md",
-      "input_digest": "sha256:d0364dd256c5fe026d6a6d1c80a9e4b148e1a61486515e5eee62cbdd2c30f4fd"
-    },
-    {
-      "id": "cp-mem-199-200-authored-13",
-      "summary": "docs(specs): document #199/#200 scope algebra and mediated recall in ARCHITECTURE.md",
-      "input_digest": "sha256:e0b2a502704d1bae878d2d89ae154c5957eb0f1c8dcfb9edb9f987907595bde3"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-1",
-      "summary": "Refresh generated projection .decapod/managed/.manifest.json",
-      "input_digest": "sha256:f0f22aedb292cd87cb50fd7d3803bd157e07ded6c297030fc773b07da035533f"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-2",
-      "summary": "Refresh generated projection .decapod/managed/specs/ARCHITECTURE.md",
-      "input_digest": "sha256:6c56e113194822c9307d4a422fa117e355ea7ba33e35ea2819075f4dcca08955"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-3",
-      "summary": "Refresh generated projection .decapod/managed/specs/INTENT.md",
-      "input_digest": "sha256:4481eae713188f106d07b8f186fa9625f7d3cc56c5f3420ec8579142c2d15a57"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-4",
-      "summary": "Refresh generated projection .decapod/managed/specs/INTERFACES.md",
-      "input_digest": "sha256:e16b8dbc10b38d7be12e3f7c0d65c142349f65bc0062f5eaae01367405b00915"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-5",
-      "summary": "Refresh generated projection .decapod/managed/specs/OPERATIONS.md",
-      "input_digest": "sha256:ed78270db6779a5d73a9b099d1fee9a360367d4a80d8de252639aad056e1e33b"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-6",
-      "summary": "Refresh generated projection .decapod/managed/specs/README.md",
-      "input_digest": "sha256:df2e46e3c6e9a75297aa9007c75832dd263f058207d27e84f47509f7962c763d"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-7",
-      "summary": "Refresh generated projection .decapod/managed/specs/SECURITY.md",
-      "input_digest": "sha256:79408fd0e0519989f61c1ccb1cb0ad2ddbbbb5ae9e249ae7d51ab8982c35dac1"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-8",
-      "summary": "Refresh generated projection .decapod/managed/specs/SEMANTICS.md",
-      "input_digest": "sha256:4cc9623e3da98f7f4b8ef86c812b49ce149734cc45cfde6583138804e339b075"
-    },
-    {
-      "id": "cp-mem-199-200-refresh-9",
-      "summary": "Refresh generated projection .decapod/managed/specs/VALIDATION.md",
-      "input_digest": "sha256:6a5708b5aa2cffc6af6a4b5b1840fed83774831146bf8a8d34ef4a66e0b88b26"
-    },
-    {
-      "id": "cp-mem-199-200-bind-reviews",
-      "summary": "Bind living-spec reviews for #199/#200",
-      "input_digest": "sha256:b1760b76ddf5842206fe277423df2a2083c026a08015253b85468c5f5268ce3c"
-    },
-    {
-      "id": "cp_merge_origin_main_198",
-      "summary": "Merge origin/main (PR #198) with refreshed specs and re-bound reviews",
-      "input_digest": "sha256:bd8396d2a5bb5dc1383dc93567ddd150c0a062cd18d9eb9f89595eb159649f3d"
-    },
-    {
-      "id": "cp_postmerge_reviews_611bed2",
-      "summary": "Bind spec reviews to post-merge commit 611bed2",
-      "input_digest": "sha256:92904f54b3f5c4f1cd7d8e1ad79ff81d27837bd4221628b49284a455ab68cb7f"
-    },
-    {
-      "id": "cp_merge_origin_main_d23f06e",
-      "summary": "Merge origin/main d23f06e (Homebrew formula sync) with refreshed specs",
-      "input_digest": "sha256:be110ea0f4c89aaee568f1ca270f7e4e4392e44d4931831a4899d9163e37ecd9"
-    },
-    {
-      "id": "cp_reviews_d23f06e",
-      "summary": "Bind spec reviews after merging origin/main d23f06e",
-      "input_digest": "sha256:ee8556e3eaafe68081c23a3e9e2341db52d8f6fa9f4b7ce419ab250bd61c9764"
-    },
-    {
-      "id": "cp_merge_origin_main_8e01b87",
-      "summary": "Merge origin/main 8e01b87 (PR #205) with refreshed specs",
-      "input_digest": "sha256:6a46bdf6dbe055be2928761ffbbdaf9fbf0046d5452fd7914d3a7358056fa02f"
-    },
-    {
-      "id": "cp_reviews_8e01b87",
-      "summary": "Bind spec reviews after merging origin/main 8e01b87",
-      "input_digest": "sha256:35e0f195c29d4a61f9b42f9b44d099204ca037c5722897b86c3eef3283d27e71"
+      "id": "bind-scope",
+      "summary": "Refresh scoped review evidence against host authority changes",
+      "input_digest": "sha256:b1fcfe07caa0ace22601e242b71b126b52fd9e83a3b1af0a5a48282752e281e6"
     }
   ],
   "intents": {
-    "intent:change_01MAG141JFY3QP3JG40GMY5TJ6": {
+    "intent:change_01MAG3X000QZS4EBBT3D8DAW3R": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -227,14 +124,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
+      "id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Remediate P0 scope composition (#199) and independent host-mediated authority (#200)",
-      "refined_intent": "Remediate P0 scope composition (#199) and independent host-mediated authority (#200)",
+      "raw_intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
+      "refined_intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -247,97 +144,360 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Enforce monotonic ScopeConstraint intersections across LibrarianGrant, RecallScope, SourceAccessBoundary, and derived_views; separate action implications; fail closed on withdrawal index load errors; add FileBackedHostAuthority and memoria librarian-mediated CLI; align docs/isolation-and-privacy.md.",
+      "intent": "Qualify #176 and #177 on frozen Git histories. Verify scope, withdrawn evidence and incomplete derived index coverage under #178 without mutating the repository or derived state. Preserve offline operation, provenance, and immutable citations.",
       "phases": [],
-      "proof_hooks": [],
+      "proof_hooks": [
+        "decapod validate"
+      ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md with ScopeConstraint, HostAuthorityProvider, and librarian-mediated boundary against origin/main 8e01b87.",
-          "reviewed_code_fingerprint": "2f765e6a089b359534c0f777cc9e913a3e8e1787f9ed02ec47998e59cbc22e6b",
-          "reviewed_diff_fingerprint": "1d82094d8a11b5ed3cffd877511c4cefc1e0dc592480d715a577a9fdd63ea4f3",
-          "spec_material_hash": "c61424848f83b2b9a615e5fd0e8b539d24951f26e6dcd71a9c13cb415897c25e"
+          "reason": "Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.",
+          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
+          "spec_material_hash": "19c7189bb7501eeaa1062efef5c5df01149ce18642802d4168a9907201927e45"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES.md against origin/main 8e01b87: existing CLI/JSON contracts preserved alongside additive librarian-mediated subcommand.",
-          "reviewed_code_fingerprint": "2f765e6a089b359534c0f777cc9e913a3e8e1787f9ed02ec47998e59cbc22e6b",
-          "reviewed_diff_fingerprint": "1d82094d8a11b5ed3cffd877511c4cefc1e0dc592480d715a577a9fdd63ea4f3",
-          "spec_material_hash": "59808fab75c0b590d1972e70a56196e8185836c5e20307ecca8432fdba385305"
+          "reason": "The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.",
+          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
+          "spec_material_hash": "9974bdc51212c96c59261b6f04306c5ffd8e041922c25e25341ea1f8b1618d2b"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against origin/main 8e01b87: standalone local-first daemonless operation preserved.",
-          "reviewed_code_fingerprint": "2f765e6a089b359534c0f777cc9e913a3e8e1787f9ed02ec47998e59cbc22e6b",
-          "reviewed_diff_fingerprint": "1d82094d8a11b5ed3cffd877511c4cefc1e0dc592480d715a577a9fdd63ea4f3",
-          "spec_material_hash": "0af08878848874144504df8bc234f3e89285f8bad86fd9d538e4fb367f932288"
+          "reason": "Read canonical Git data even with a broken cache. Offer a revision-pinned index rebuild as an explicit action. Preserve independent disagreement findings.",
+          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
+          "spec_material_hash": "d281643d3c6f0b6c2e87d9c687c8c78521dd5a0b2b252443187c2e726817e61e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated SECURITY.md with #199/#200 monotonic scope algebra and host-mediated authority invariants against origin/main 8e01b87.",
-          "reviewed_code_fingerprint": "2f765e6a089b359534c0f777cc9e913a3e8e1787f9ed02ec47998e59cbc22e6b",
-          "reviewed_diff_fingerprint": "1d82094d8a11b5ed3cffd877511c4cefc1e0dc592480d715a577a9fdd63ea4f3",
-          "spec_material_hash": "fbf52133e8dcb5167a5b939c5d36b0616f2e720cff5aa9a9fe19f140bc0b933e"
+          "reason": "Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.",
+          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
+          "spec_material_hash": "97a4e03af4af30b8a25e04847123101026f174f298ca9c77b37d4f73e234ef41"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fail-closed monotonic scope composition (#199) and independent host-mediated authority (#200)",
+      "title": "Qualify offline omission and alias replay for #176 and #177",
       "todo_ids": [
-        "secu_01mag12fs5hvvzc2"
+        "code_01mag3vn8sf2s02v"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797989855Z"
+      "updated_at": "1797991226Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:dfdf0a4cf43770d1a0530e3af60401584a9aa670960dc1e6f403288f454c9b7a",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:5a23fc714915f7848e072b89298dfc8516ada224e85c9afc463896e2ec4a9066",
+      "checks": [
+        {
+          "name": "patch_whitespace",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:9",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 9
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:10",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 10
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:11",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 11
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 11,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ": {
+            "evidence_only": true,
+            "id": "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "steps": [
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Verify cache coverage using bounded reads of manifest, partition hashes and visible rank bindings. Exercise refusal to surface withdrawn guidance and explicit repair."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Reconcile #205 shared store changes with the reviewed index and scope checks."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:9",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Bind scoped review checks to accepted 8e01b87 after merge."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 9,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:10",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Integrate #206 host authority and monotonic scope restrictions in the scoped review candidate."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:11",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Bind scoped review checks to accepted e81e237 after merge."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 11,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "git diff --check"
+      ],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAG141JFY3QP3JG40GMY5TJ6",
-      "modified_files": [],
+      "evidence": [
+        "Bind scoped review checks to accepted 8e01b87 after merge.",
+        "Bind scoped review checks to accepted e81e237 after merge.",
+        "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times.",
+        "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes.",
+        "Integrate #206 host authority and monotonic scope restrictions in the scoped review candidate.",
+        "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target.",
+        "Reconcile #205 shared store changes with the reviewed index and scope checks.",
+        "Verify cache coverage using bounded reads of manifest, partition hashes and visible rank bindings. Exercise refusal to surface withdrawn guidance and explicit repair."
+      ],
+      "inspected_files": [
+        "crates/memoria-core/src/admission.rs",
+        "src/sync.rs"
+      ],
+      "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+      "modified_files": [
+        "crates/memoria-core/src/archive.rs",
+        "crates/memoria-core/src/review.rs",
+        "docs/cli-reference.md",
+        "tests/sync.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAG141WW871S9K45C0F52BTJ",
+      "run_id": "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "secu_01mag12fs5hvvzc2",
+      "task_id": "code_01mag3vn8sf2s02v",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

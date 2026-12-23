@@ -1,3 +1,11 @@
+## Read-only index checks
+
+Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.
+
+## Omission and identity replay
+
+Never accept a cross-recipient event as completion or treat a disputed directory record as sufficient identity evidence. Partial verification requires abstention from single-entity resolution.
+
 ## Fail-Closed Monotonic Scope Composition & Independent Host-Mediated Authority (`#199`, `#200`)
 
 - **Monotonic scope algebra (`crates/memoria-core/src/librarian.rs`, `crates/memoria-core/src/unified_recall.rs`):** `ScopeConstraint` (`Any | Set | None`) enforces monotonic intersection over stores, roots, projects, audiences, sensitivity, permitted actions, and expiry. Disjoint intersections set `LibrarianGrant.denied_by_empty_intersection` / `RecallScope.deny_all` / `SourceAccessBoundary.audience_intersection_empty` and fail closed rather than widening empty lists to unconstrained. `intersect_source_permissions` preserves an order-invariant conjunction across all supporting `constituent_boundaries`, and blank identifiers fail closed.
@@ -195,7 +203,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2f765e6a089b359534c0f777cc9e913a3e8e1787f9ed02ec47998e59cbc22e6b`
+- Repository signal fingerprint: `8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (45 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

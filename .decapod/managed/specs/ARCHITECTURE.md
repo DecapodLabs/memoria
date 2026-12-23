@@ -1,3 +1,11 @@
+## Read-only index checks
+
+Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.
+
+## Omission and identity replay
+
+Resolve outstanding obligations and aliases from the same scoped event history. Check disputes on supporting records before admitting evidence and apply the open-request filter before pagination.
+
 ## Monotonic Scope Algebra & Host-Mediated Recall (`#199`, `#200`)
 
 `crates/memoria-core/src/librarian.rs` models explicit `ScopeConstraint` (`Any | Set | None`) intersections, conjunctive order-invariant `SourceAccessBoundary.constituent_boundaries`, and `HostAuthorityProvider` (`FileBackedHostAuthority`) for `librarian_query_mediated` (exposed in `src/main.rs` as `memoria librarian-mediated` bound via `MEMORIA_HOST_AUTHORITY_FILE`). `crates/memoria-core/src/derived_views.rs` gates derived claims on complete evidence closure and fail-closed `index_dir` loading.
@@ -190,7 +198,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2f765e6a089b359534c0f777cc9e913a3e8e1787f9ed02ec47998e59cbc22e6b`
+- Repository signal fingerprint: `8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (45 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

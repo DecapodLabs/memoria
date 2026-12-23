@@ -1827,3 +1827,105 @@ pub(crate) fn try_indexed_rank(
         items,
     }))
 }
+/// Inspect disposable search artifacts without rebuilding them or following a
+/// manifest-supplied path. Expose neither storage paths nor excluded node IDs.
+pub(crate) fn inspect_index(commit: &str, visible: &Set<u32>) -> Result<&'static str> {
+    use std::io::Read;
+    let Some(tree) = note_tree_oid(commit)? else {
+        return Ok("empty");
+    };
+    let root = memoria_derived_dir()?;
+    let index = root.join("index");
+    let dir = index.join(&tree);
+    for path in [&root, &index, &dir] {
+        match fs::symlink_metadata(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok("absent"),
+            Ok(meta) if meta.is_dir() => (),
+            _ => return Ok("unavailable"),
+        }
+    }
+    // Bound aggregate cache I/O, independent of the number of partitions.
+    let mut remaining = 16 * 1024 * 1024u64;
+    let mut read = |name: &str| -> Result<Vec<u8>> {
+        let path = dir.join(name);
+        let meta = fs::symlink_metadata(&path).map_err(|_| "missing_index_file")?;
+        if !meta.is_file() {
+            return Err("invalid_index_file".into());
+        }
+        if meta.len() > remaining {
+            return Err("limit".into());
+        }
+        let mut bytes = Vec::new();
+        File::open(path)
+            .map_err(|_| "unavailable")?
+            .take(remaining + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| "unavailable")?;
+        remaining = remaining.checked_sub(bytes.len() as u64).ok_or("limit")?;
+        Ok(bytes)
+    };
+    let manifest: IndexManifest =
+        serde_json::from_slice(&read("manifest.json")?).map_err(|_| "invalid_index_manifest")?;
+    if manifest.version != INDEX_SCHEMA_VERSION
+        || manifest.note_data_tree != tree
+        || manifest.partition_window_secs == 0
+        || manifest.graph_sha256
+            != sha256_hex(&git(
+                &["cat-file", "blob", &format!("{commit}:note-data/graph")],
+                &[],
+            )?)
+    {
+        return Ok("inconsistent");
+    }
+    if manifest.partitions.len() > 256 {
+        return Ok("limit");
+    }
+    let mut buckets = Set::new();
+    for part in manifest.partitions {
+        if part.file != format!("part-{}.json.gz", part.bucket)
+            || !buckets.insert(part.bucket)
+            || sha256_hex(&read(&part.file)?) != part.sha256
+        {
+            return Ok("inconsistent");
+        }
+    }
+    let rank = read("rank.bin")?;
+    if rank.len() < 28
+        || &rank[..8] != RANK_BIN_MAGIC
+        || sha256_hex(&rank).as_bytes() != read("rank.sha256")?.trim_ascii()
+    {
+        return Ok("inconsistent");
+    }
+    let count = u32::from_le_bytes(rank[8..12].try_into().unwrap()) as usize;
+    if count > (rank.len() - 28) / RANK_DOC_ROW_BYTES {
+        return Ok("inconsistent");
+    }
+    let end = 28 + count * RANK_DOC_ROW_BYTES;
+    if parse_inverted_section(&rank, end)
+        .and_then(|(_, _, _, off)| parse_inverted_section(&rank, off))
+        .is_none_or(|(_, _, _, off)| off != rank.len())
+    {
+        return Ok("inconsistent");
+    }
+    let (_, blobs) = parse_note_tree(commit)?;
+    let mut seen = Set::new();
+    for entry in rank[28..end].chunks_exact(RANK_DOC_ROW_BYTES) {
+        let id = u32::from_le_bytes(entry[..4].try_into().unwrap());
+        if visible.contains(&id)
+            && (!seen.insert(id)
+                || blobs
+                    .get(&id)
+                    .and_then(|oid| decode_hex_oid20(oid))
+                    .as_ref()
+                    .map(|oid| oid.as_slice())
+                    != Some(&entry[17..]))
+        {
+            return Ok("inconsistent");
+        }
+    }
+    Ok(if &seen == visible {
+        "verified"
+    } else {
+        "inconsistent"
+    })
+}

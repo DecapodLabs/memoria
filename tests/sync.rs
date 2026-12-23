@@ -1137,9 +1137,13 @@ fn scoped_associations_disputes_and_edits_are_replayable() {
     );
     save("Green", 3, "contradicts", json!(["project:river"]));
     let view = cli(p, &["continuity"], &q, true);
-    assert_eq!(view["identity"]["status"], "confirmed");
+    assert_eq!(view["identity"]["status"], "abstain");
     assert_eq!(view["items"][0]["dispute"]["state"], "open");
     save("Keep both sources", 4, "resolves", json!(["project:river"]));
+    assert_eq!(
+        cli(p, &["continuity"], &q, true)["identity"]["entity"],
+        "person-1"
+    );
     let view = cli(
         p,
         &["continuity"],
@@ -1311,4 +1315,243 @@ fn dock_walkthrough() {
         let oid = |pin: &str| git(&writer, &["rev-parse", &format!("{pin}:note-data/{id}")]);
         assert_eq!(oid(&old), oid(&latest));
     }
+}
+
+#[test]
+fn frozen_omission_ledger_matches_open_requests_and_citations() {
+    let root = temp_dir("omissions");
+    let p = &root.0;
+    init_private_repo(p);
+    let write = |text: &str, time: u64, tags: &[&str], link: Option<(&str, u32)>| {
+        let mut labels = vec!["project:harbor", "to:sam"];
+        labels.extend_from_slice(tags);
+        let links = link
+            .map(|(kind, target)| {
+                vec![json!({"kind":kind,"target":target,
+            "source_revision":git(p,&["rev-parse","main"])})]
+            })
+            .unwrap_or_default();
+        let saved = cli(
+            p,
+            &["remember"],
+            &json!({"text":text,"labels":labels,"time":time,"links":links}),
+            true,
+        );
+        saved["node_ids"][0].as_u64().unwrap() as u32
+    };
+    let old = write("Check gate", 1, &["ack-requested", "owner:alex"], None);
+    let reply = write(
+        "Which boat?",
+        2,
+        &["reply-requested", "owner:alex", "due:8"],
+        None,
+    );
+    let promise = write(
+        "I will send the log",
+        3,
+        &["commitment", "owner:alex", "due:7"],
+        None,
+    );
+    let cancelled = write("Reserve a berth", 4, &["commitment"], None);
+    let original = git(p, &["rev-parse", "main"]);
+    write("Received", 5, &[], Some(("acknowledges", old)));
+    let correct = write(
+        "Check gate 2",
+        6,
+        &["ack-requested", "owner:alex"],
+        Some(("corrects", old)),
+    );
+    write("Berth unnecessary", 7, &[], Some(("cancels", cancelled)));
+    let moved = write(
+        "Move to tomorrow",
+        8,
+        &["due:15"],
+        Some(("reschedules", promise)),
+    );
+    write("Read the question", 9, &[], Some(("replies", reply)));
+    write("Ferry", 11, &[], Some(("answers", reply)));
+    write("Sent", 16, &[], Some(("fulfills", promise)));
+    let review = |time: u64, revision: Option<&str>| {
+        cli(
+            p,
+            &["continuity"],
+            &json!({"project":"harbor",
+        "recipient":"sam","as_of":time,"revision":revision,"outstanding_only":true}),
+            true,
+        )
+    };
+    let before = review(10, Some(&original));
+    assert_eq!(
+        before["outstanding"],
+        json!([old, reply, promise, cancelled])
+    );
+    let mid = review(10, None);
+    assert_eq!(mid["outstanding"], json!([reply, promise, correct]));
+    assert_eq!(mid["items"][0]["obligation"]["state"], "overdue");
+    assert_eq!(mid["items"][1]["obligation"]["state"], "waiting");
+    assert_eq!(
+        mid["items"][1]["obligation"]["searched"][0]["node_id"],
+        moved
+    );
+    assert_eq!(mid["items"][1]["obligation"]["due"], 15);
+    assert_eq!(mid["items"][2]["obligation"]["state"], "waiting");
+    assert_eq!(review(15, None)["outstanding"], json!([promise, correct]));
+    assert_eq!(review(16, None)["outstanding"], json!([correct]));
+    assert_eq!(review(10, Some(&original)), before);
+    for row in mid["items"].as_array().unwrap() {
+        assert_eq!(row["record_sha256"].as_str().unwrap().len(), 64);
+        assert_eq!(
+            row["obligation"]["finding"],
+            "no completion found in this scope"
+        );
+    }
+}
+
+#[test]
+fn reused_handle_and_renamed_project_survive_a_fresh_clone() {
+    let root = temp_dir("aliases");
+    let p = &root.0;
+    init_private_repo(p);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"Roster","time":1,"source":"registry","labels":["project:team"]}),
+        true,
+    );
+    let pin = git(p, &["rev-parse", "main"]);
+    for (name, entity, from, until) in [
+        ("sam", "person-1", 2, 10),
+        ("sam", "person-2", 10, 20),
+        ("harbor", "project-7", 2, 10),
+        ("port", "project-7", 10, 20),
+    ] {
+        cli(
+            p,
+            &["remember"],
+            &json!({"text":format!("{name} {entity}"),"time":from,
+            "labels":["project:team","confirmed",format!("alias:{name}"),format!("entity:{entity}"),format!("from:{from}"),format!("until:{until}")],
+            "links":[{"kind":"supported_by","target":1,"source_revision":pin}]}),
+            true,
+        );
+    }
+    let copy = temp_dir("fresh-alias-reader");
+    git(p, &["clone", "--no-local", ".", copy.0.to_str().unwrap()]);
+    let resolve = |p: &Path, name: &str, time: u64| {
+        cli(
+            p,
+            &["continuity"],
+            &json!({"project":"team","alias":name,"as_of":time}),
+            true,
+        )["identity"]
+            .clone()
+    };
+    for (alias, time, expected) in [
+        ("sam", 9, "person-1"),
+        ("sam", 10, "person-2"),
+        ("harbor", 9, "project-7"),
+        ("port", 10, "project-7"),
+    ] {
+        let answer = resolve(&copy.0, alias, time);
+        assert_eq!(answer, resolve(p, alias, time));
+        assert_eq!(answer["entity"], expected);
+        assert_eq!(answer["candidates"][0]["evidence"][0]["source"], "registry");
+    }
+    assert_eq!(resolve(p, "harbor", 10)["status"], "abstain");
+    assert_eq!(resolve(p, "sam", 20)["status"], "abstain");
+}
+
+#[test]
+fn bounded_index_review_is_read_only_and_rebuild_preserves_disagreements() {
+    let root = temp_dir("index-review");
+    let p = &root.0;
+    init_private_repo(p);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"Gate two","labels":["project:harbor","decision"],"time":1}),
+        true,
+    );
+    let first = git(p, &["rev-parse", "main"]);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"Gate three","labels":["project:harbor","decision"],"time":2,
+        "links":[{"kind":"contradicts","target":1,"source_revision":first}]}),
+        true,
+    );
+    let pin = git(p, &["rev-parse", "main"]);
+    let tree = git(p, &["rev-parse", "main:note-data"]);
+    let dir = p.join(".git/memoria/index").join(tree);
+    let read = || {
+        cli(
+            p,
+            &["continuity"],
+            &json!({"project":"harbor","as_of":5,"check_index":true,"revision":pin}),
+            true,
+        )
+    };
+    let absent = read();
+    assert_eq!(absent["index"]["status"], "absent");
+    assert!(!dir.exists());
+    let refs = git(p, &["show-ref"]);
+    let rebuild = || cli(p, &["index", &pin], &Value::Null, true);
+    rebuild();
+    assert_eq!(read()["index"]["status"], "verified");
+    let rank = dir.join("rank.bin");
+    fs::write(&rank, b"broken").unwrap();
+    let broken = read();
+    assert_eq!(broken["integrity_errors"], json!(["index_inconsistent"]));
+    assert_eq!(broken["review_suggestions"], json!([1]));
+    assert_eq!(read(), broken);
+    assert_eq!(fs::read(&rank).unwrap(), b"broken");
+    rebuild();
+    let clean = read();
+    assert_eq!(clean["integrity_errors"], json!([]));
+    assert_eq!(clean["review_suggestions"], broken["review_suggestions"]);
+    let manifest = dir.join("manifest.json");
+    fs::remove_file(&manifest).unwrap();
+    assert_eq!(read()["index"]["status"], "inconsistent");
+    assert!(!manifest.exists());
+    rebuild();
+    fs::File::create(&rank).unwrap().set_len(16777217).unwrap();
+    assert_eq!(read()["index"]["status"], "limit");
+    rebuild();
+    assert_eq!(git(p, &["show-ref"]), refs);
+    let archived = cli(p, &["archive", &pin, "4102444800", "1"], &Value::Null, true);
+    assert_eq!(archived["status"], "archived");
+    assert_eq!(read(), clean);
+}
+
+#[test]
+fn withdrawn_guidance_never_reappears_as_a_current_obligation() {
+    let root = temp_dir("withdrawal");
+    let p = &root.0;
+    init_private_repo(p);
+    cli(
+        p,
+        &["remember"],
+        &json!({"text":"private canary","time":1,"labels":["project:dock","commitment"]}),
+        true,
+    );
+    let pin = git(p, &["rev-parse", "main"]);
+    let change = cli(
+        p,
+        &["capture"],
+        &json!({"version":2,"base":pin,"branch":"withdraw",
+        "auto_fetch":false,"auto_merge":false,"auto_push":false,
+        "bitemporal":{"1":{"status":{"state":"withdrawn","withdrawn_at":2}}}}),
+        true,
+    );
+    git(
+        p,
+        &["merge", "--ff-only", change["commit"].as_str().unwrap()],
+    );
+    let view = cli(
+        p,
+        &["continuity"],
+        &json!({"project":"dock","as_of":3,"include_text":true}),
+        true,
+    );
+    assert_eq!(view["items"], json!([]));
+    assert!(!view.to_string().contains("canary"));
 }
