@@ -112,6 +112,11 @@
       "id": "cp_init_epistemic_138_168",
       "summary": "Initialize governed plan and falsifiable claim for epistemic reconciliation (#138, #168)",
       "input_digest": "sha256:1ead3f8e7012cdc0fbeaaa0832f23452d30915ea50f418d4d43e702d8d0afd4e"
+    },
+    {
+      "id": "cp-edges-epistemic",
+      "summary": "Add canonical epistemic lifecycle edge kinds (challenges, proposes_resolution, resolves, reopens, partial_exception, withdraws)",
+      "input_digest": "sha256:fa9b2f15e7dca24736edd941e9894232ed0fb67494b2d55d40ee37f8c5ee5295"
     }
   ],
   "intents": {
