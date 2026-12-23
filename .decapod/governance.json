@@ -171,6 +171,11 @@
       "id": "cp-12-spec-iface",
       "summary": "docs(specs): update INTERFACES.md for Glacier Graph PRISM io_stats and qualification surfaces",
       "input_digest": "sha256:edcfbb536ef3e6b2130c5159fd3d723e76f43e759f917b986f5d68a264b08ed9"
+    },
+    {
+      "id": "cp-13-spec-sec",
+      "summary": "docs(specs): update SECURITY.md for Glacier redaction tombstones and cross-kind PRISM deduplication",
+      "input_digest": "sha256:8784ba3e60ae4b0b897dc07e527deeca2e720f754603d8b2cef72764c29a9c87"
     }
   ],
   "intents": {
