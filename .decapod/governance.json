@@ -252,6 +252,11 @@
       "id": "cp-specs-refresh-6-readme-md",
       "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/README.md",
       "input_digest": "sha256:6e47578e4a8e34c8549d26095afc6db305a0299dd825ae4e86efd1a5b2734a1b"
+    },
+    {
+      "id": "cp-specs-refresh-7-security-md",
+      "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/SECURITY.md",
+      "input_digest": "sha256:93ecb94d98de5031b2254679a8ea3b846eda875013ecc30b788b62a158228e81"
     }
   ],
   "intents": {
