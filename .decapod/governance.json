@@ -237,6 +237,11 @@
       "id": "cp-specs-refresh-3-intent-md",
       "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/INTENT.md",
       "input_digest": "sha256:c07a9d6e3269007e52136c9b6e1195b47cf7a8deb0edfc483e297e9c431e7cdb"
+    },
+    {
+      "id": "cp-specs-refresh-4-interfaces-md",
+      "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/INTERFACES.md",
+      "input_digest": "sha256:d414e5db89c4f5c43547bb9b376a3c069b1aa2b826f4cd7a37133549bb3de0a0"
     }
   ],
   "intents": {
