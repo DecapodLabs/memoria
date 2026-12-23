@@ -337,6 +337,11 @@
       "id": "align-0199-file-5",
       "summary": "Align .decapod/managed/Dockerfile.decapod with published crates.io/CI Decapod 0.199.0 release",
       "input_digest": "sha256:d67bb6ec89cc8621fd99e4789c0d820d4594b1385a1144663fbf6a789f52c188"
+    },
+    {
+      "id": "align-0199-file-6",
+      "summary": "Align .decapod/managed/.manifest.json with published crates.io/CI Decapod 0.199.0 release",
+      "input_digest": "sha256:e3006880e62073edf72d31a188f1c3fb6083432ec48281814a27ad8881a400d6"
     }
   ],
   "intents": {
