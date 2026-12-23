@@ -206,6 +206,11 @@
       "id": "spec-file-8",
       "summary": "Update living spec / projection .decapod/managed/specs/VALIDATION.md (#138, #168)",
       "input_digest": "sha256:822b3d3faccc4af33af57be3970aa24d82b649f53492d1ee9dea941487b5c95b"
+    },
+    {
+      "id": "spec-file-9",
+      "summary": "Update living spec / projection .decapod/managed/.manifest.json (#138, #168)",
+      "input_digest": "sha256:34a6b83ab7caf2bcd8dc54bd5833e8ced6935ed7d50c2ad0f2e0cc71cc36cd80"
     }
   ],
   "intents": {
