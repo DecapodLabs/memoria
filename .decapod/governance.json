@@ -1,8 +1,18 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "aa9ab202464a5c18810a3ba93aaec49e5e4a18de",
+    "accepted_commit": "c2a8919de8f0ef8be8b227ff943b894e48370faa",
     "unresolved": {
+      "claim:claim:independent-follow-195": {
+        "falsifier": "Any followed content modifies policies/grants/preferences, triggers recursive full-graph import, accepts spoofed/divergent history silently, conflates distinct owners, or fetches inaccessible private source ancestry.",
+        "statement": "Independent following maintains a Git-native local registry and isolated read-only mirrors supporting pinned read-only recall, on-demand refresh with divergent/fork/replay/truncated/renamed/spoofed/revoked/interrupted handling, untrusted-data quarantine, and deliberate non-recursive local import without mutating personal preferences or granting authority.",
+        "status": "open"
+      },
+      "claim:claim:selective-publish-196": {
+        "falsifier": "Any destination Git object contains excluded private canaries or shares commit ancestry with the private source, or any unauthorized/stale/wrong-remote/changed-visibility/missing-public-intent/bad-digest/failed-admission attempt mutates source or destination.",
+        "statement": "Selective publication constructs an independent destination Git transaction with deterministic ID remapping, exact preview/approval digest, #199 monotonic scope and #200 host-mediated authority, idempotency, 3-way reconciliation, and withdrawal without leaking excluded canaries or private commit ancestry.",
+        "status": "open"
+      },
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
         "statement": "Offline discovery, status and bounded query pages preserve commit identity and reject invalid versions.",
@@ -65,31 +75,19 @@
     }
   },
   "change": {
-    "id": "change_01MAGMRED4HTM598SDV28KN36J",
-    "base_commit": "aa9ab202464a5c18810a3ba93aaec49e5e4a18de",
+    "id": "change_01MAGT9P8F399CV7T9MA30QTZ8",
+    "base_commit": "c2a8919de8f0ef8be8b227ff943b894e48370faa",
     "target_base": "origin/main"
-  },
-  "claims": {
-    "claim:independent-follow-195": {
-      "statement": "Independent following maintains a Git-native local registry and isolated read-only mirrors supporting pinned read-only recall, on-demand refresh with divergent/fork/replay/truncated/renamed/spoofed/revoked/interrupted handling, untrusted-data quarantine, and deliberate non-recursive local import without mutating personal preferences or granting authority.",
-      "falsifier": "Any followed content modifies policies/grants/preferences, triggers recursive full-graph import, accepts spoofed/divergent history silently, conflates distinct owners, or fetches inaccessible private source ancestry.",
-      "status": "open"
-    },
-    "claim:selective-publish-196": {
-      "statement": "Selective publication constructs an independent destination Git transaction with deterministic ID remapping, exact preview/approval digest, #199 monotonic scope and #200 host-mediated authority, idempotency, 3-way reconciliation, and withdrawal without leaking excluded canaries or private commit ancestry.",
-      "falsifier": "Any destination Git object contains excluded private canaries or shares commit ancestry with the private source, or any unauthorized/stale/wrong-remote/changed-visibility/missing-public-intent/bad-digest/failed-admission attempt mutates source or destination.",
-      "status": "open"
-    }
   },
   "checkpoints": [
     {
-      "id": "cp-196-195-1",
-      "summary": "Implement selective publication (#196), independent cross-owner following (#195), withdrawn graph-hop fix, CLI/docs/specs, and full E2E qualification suite completing #194.",
-      "input_digest": "sha256:e49e73c567d33146a0d22440e85a63ac17682ffdab39a4927ebcf07ffabf6ee3"
+      "id": "films",
+      "summary": "Link the Memoria engineering film alongside the inter-bot exercise",
+      "input_digest": "sha256:d81ae9024972cbdf22308c9ce91b8d4dc981dfaefb18866dc13671deabe1458d"
     }
   ],
   "intents": {
-    "intent:change_01MAGMRED4HTM598SDV28KN36J": {
+    "intent:change_01MAGT9P8F399CV7T9MA30QTZ8": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -99,14 +97,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+      "id": "intent:change_01MAGT9P8F399CV7T9MA30QTZ8",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement selective publication (#196) and independent following (#195)",
-      "refined_intent": "Implement selective publication (#196) and independent following (#195)",
+      "raw_intent": "Publish Memoria film collection and technical walkthrough links",
+      "refined_intent": "Publish Memoria film collection and technical walkthrough links",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -119,90 +117,47 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement P0 selective publication (#196) and independent cross-owner following (#195) under Decapod governance, completing the Selective publication and independent following subsection of #194.",
+      "intent": "Publish four approved Memoria films on decapodlabs.ai and link the captioned technical walkthrough from the Memoria README. Keep private sources, logs and transcripts out of publication.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented crates/memoria-core/src/selective_publish.rs and crates/memoria-core/src/follow.rs module boundaries, zero-ancestry destination transactions, and isolated follow mirrors.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "ddae8d5c766d93dc169d6db371e53826c6fa5b71b8b025e72757f0ff938e463c"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Added publish-preview, publish-apply, publish-withdraw, follow-add, follow-list, follow-remove, follow-refresh, follow-recall, and follow-import CLI contracts.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "b94f0b4c460e413f6c093b166f12e0baaa9f8cc45e7350053fe43a4178867d15"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented selective publication preview/apply/withdraw workflows, forge visibility unobservability, prior-copy non-recallability, and isolated mirror follow operations.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "230530430117f89e309bef24585e5bd9b18dd0e1cd6749bf343001715ae09c4e"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented independent destination ancestry, #199/#200 Promote authority preconditions, graph-hop withdrawn-node suppression in retrieval.rs, and untrusted external follow quarantine.",
-          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
-          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
-          "spec_material_hash": "2a22cc8ee171c38b78a098c9f173fd17c8c1c0ed755a1c0754a001052046c9c9"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement selective publication (#196) and independent following (#195)",
+      "title": "Memoria film publication",
       "todo_ids": [
-        "feat_01magmr2ana4bzak"
+        "code_01magt3ntss5rhvy"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798002461Z"
+      "updated_at": "1798008277Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:41e44f391e1e2ffc34af3992a6bb48b011e32e1cc3f37375ba0fe03318bcfc7f",
-      "checks": [
-        {
-          "name": "ops_and_docs_142_144",
-          "status": "passed"
-        },
-        {
-          "name": "selective_publish_and_follow_196_195",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:50c56e7b0975400e6b326ad3a56a88920f6fcab7a05b356ac80903094e5eba87",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "intent_id": "intent:change_01MAGT9P8F399CV7T9MA30QTZ8",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "intent_id": "intent:change_01MAGT9P8F399CV7T9MA30QTZ8",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAGMREDRKTYQGAS43GZ4KP6N",
+            "detail": "trajectory:branch_01MAGT9PDQ2P9QM8PMFPHTBPN9",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "intent_id": "intent:change_01MAGT9P8F399CV7T9MA30QTZ8",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -211,44 +166,19 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAGMREDRKTYQGAS43GZ4KP6N": {
+          "branch_01MAGT9PDQ2P9QM8PMFPHTBPN9": {
             "evidence_only": true,
-            "id": "branch_01MAGMREDRKTYQGAS43GZ4KP6N",
-            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+            "id": "branch_01MAGT9PDQ2P9QM8PMFPHTBPN9",
+            "intent_id": "intent:change_01MAGT9P8F399CV7T9MA30QTZ8",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/librarian.rs",
-                  "crates/memoria-core/src/shared_domain.rs",
-                  "crates/memoria-core/src/lifecycle.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/bitemporal.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "src/ops.rs",
-                  "src/sync.rs",
-                  "src/main.rs",
-                  "crates/memoria-core/src/selective_publish.rs",
-                  "crates/memoria-core/src/follow.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "src/lib.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "tests/selective_publish_and_follow_196_195.rs",
-                  "docs/selective-publication-and-following.md",
-                  "docs/docs.json",
-                  "docs/cli-reference.md",
-                  "docs/shared-second-brains.md",
-                  "docs/isolation-and-privacy.md"
+                  "README.md",
+                  "Link the Memoria engineering film alongside the inter-bot exercise"
                 ],
-                "proof_refs": [
-                  "selective_publish_and_follow_196_195",
-                  "ops_and_docs_142_144"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
@@ -261,35 +191,13 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [
-        "crates/memoria-core/src/admission.rs",
-        "crates/memoria-core/src/bitemporal.rs",
-        "crates/memoria-core/src/librarian.rs",
-        "crates/memoria-core/src/lifecycle.rs",
-        "crates/memoria-core/src/review.rs",
-        "crates/memoria-core/src/shared_domain.rs",
-        "crates/memoria-core/src/store.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/sync.rs"
+      "evidence": [
+        "Link the Memoria engineering film alongside the inter-bot exercise"
       ],
-      "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
+      "inspected_files": [],
+      "intent_id": "intent:change_01MAGT9P8F399CV7T9MA30QTZ8",
       "modified_files": [
-        "crates/memoria-core/src/follow.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/selective_publish.rs",
-        "crates/memoria-core/src/store.rs",
-        "docs/cli-reference.md",
-        "docs/docs.json",
-        "docs/isolation-and-privacy.md",
-        "docs/selective-publication-and-following.md",
-        "docs/shared-second-brains.md",
-        "src/lib.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/selective_publish_and_follow_196_195.rs"
+        "README.md"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -297,10 +205,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAGMREDRKTYQGAS43GZ4KP6N",
+      "run_id": "branch_01MAGT9PDQ2P9QM8PMFPHTBPN9",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01magmr2ana4bzak",
+      "task_id": "code_01magt3ntss5rhvy",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

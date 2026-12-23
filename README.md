@@ -4,8 +4,6 @@
 <p align="center"><b>Never forget.</b></p>
 <p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a></p>
 
-Try the [Inter-Bot Communications walkthrough](docs/examples.md#inter-bot-communications-walkthrough) with separate writer and reader clones, a correction and a historical answer.
-
 <p align="center"><strong>Your second brain. Operated by your agents.</strong></p>
 
 <p align="center">
@@ -30,5 +28,11 @@ Try the [Inter-Bot Communications walkthrough](docs/examples.md#inter-bot-commun
 <p align="center">
   <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
 </p>
+
+## See Memoria in action
+
+[Watch The anatomy of durable intelligence (5:12)](https://decapodlabs.ai/films/#walkthrough) to follow one retry rule through Antigravity, Codex, Pi and OpenCode. See how each contribution enters Git history and how to check what an earlier session could retrieve.
+
+Try the [Inter-Bot Communications walkthrough](docs/examples.md#inter-bot-communications-walkthrough) with separate writer and reader clones, a correction and a historical answer.
 
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
