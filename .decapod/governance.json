@@ -227,6 +227,11 @@
       "id": "cp-specs-refresh-1-manifest-json",
       "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/.manifest.json",
       "input_digest": "sha256:11f731fe6713fd3d49bcc5233398d7411ace12d848b2ea614f0c59105f0e0d41"
+    },
+    {
+      "id": "cp-specs-refresh-2-architecture-md",
+      "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/ARCHITECTURE.md",
+      "input_digest": "sha256:ea6ef34872b8c227f00e692d14703d88504f1284d0257f1e4dcf0ab25ab780ca"
     }
   ],
   "intents": {
