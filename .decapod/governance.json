@@ -137,6 +137,11 @@
       "id": "cp-retrieval-truth-index-fix",
       "summary": "Pass dispute node set to KernelResolutionReceipt::verify_structure and use u64 timestamps in TruthIndex",
       "input_digest": "sha256:687a9aad0382b4359d6c83dbb00e605192a3e7c4d28e423e147e4cacaff2bff2"
+    },
+    {
+      "id": "cp-review-iso-scope-exceptions",
+      "summary": "Parse ISO-8601 timestamps, honor project-matching scopes, and surface partial exceptions in review::continuity",
+      "input_digest": "sha256:6557f0ecfad84b3f217a4f18adc947c239598d6964df3593dbfcbe4c85d995e2"
     }
   ],
   "intents": {
