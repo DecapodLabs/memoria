@@ -202,6 +202,11 @@
       "id": "cp-tests-epistemic-138-168",
       "summary": "Add comprehensive deterministic and adversarial 7-stage governed epistemic reconciliation qualification suite using real Git, Memoria CLI, and embedded Decapod kernel",
       "input_digest": "sha256:8b4d393e288ca7231f5f8f90a4f5cd9b6162126b48b9403bafc58ea1643902ff"
+    },
+    {
+      "id": "cp-spec-architecture-138-168",
+      "summary": "Document governed epistemic reconciliation, Decapod kernel delegation, bitemporal 3-way sync, and graph-backed PRISM in ARCHITECTURE.md",
+      "input_digest": "sha256:396ce17ef6cfcacf5ef57c718dafb240c9f209189f9b5054972f4f8e214915f2"
     }
   ],
   "intents": {
