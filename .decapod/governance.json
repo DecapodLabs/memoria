@@ -161,6 +161,11 @@
       "id": "cp-10-qual-report",
       "summary": "docs(benchmarks): publish reproducible #138, #168, #172, and #212 qualification report",
       "input_digest": "sha256:7a9d1d0ffd660d785a841a83ef537ded5b72dd5713f7bf48f566fc3b153f915c"
+    },
+    {
+      "id": "cp-11-spec-arch",
+      "summary": "docs(specs): update ARCHITECTURE.md for Glacier continuity, selective Graph PRISM, and CJK tokenization",
+      "input_digest": "sha256:bed573e10ca9074925cb9be8b2df55f8713e04db16ebc48c4df2002ac29593fc"
     }
   ],
   "intents": {
