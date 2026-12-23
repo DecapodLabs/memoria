@@ -232,6 +232,11 @@
       "id": "cp-specs-refresh-2-architecture-md",
       "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/ARCHITECTURE.md",
       "input_digest": "sha256:ea6ef34872b8c227f00e692d14703d88504f1284d0257f1e4dcf0ab25ab780ca"
+    },
+    {
+      "id": "cp-specs-refresh-3-intent-md",
+      "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/INTENT.md",
+      "input_digest": "sha256:c07a9d6e3269007e52136c9b6e1195b47cf7a8deb0edfc483e297e9c431e7cdb"
     }
   ],
   "intents": {
