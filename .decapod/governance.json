@@ -121,6 +121,11 @@
       "id": "cp-02-retrieval",
       "summary": "fix(retrieval): use exact Gregorian UTC date parsing and CJK bigram tokenization (#138, #172)",
       "input_digest": "sha256:60dceeae4332f1e5f6637e491d9d38539467b588a2234e88f6001433afa6c30f"
+    },
+    {
+      "id": "cp-03-glacier-cli",
+      "summary": "feat(glacier): preserve epistemic metadata, Decapod receipts, redaction tombstones, and selective snapshots (#138, #168)",
+      "input_digest": "sha256:906c724b88e320c1a3c6537f02a7be4f2dd97ce26386ca0659844f524b4d7ac5"
     }
   ],
   "intents": {
