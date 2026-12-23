@@ -151,6 +151,11 @@
       "id": "src-kernel",
       "summary": "feat(decapod-kernel): delegate epistemic investigation, Ed25519 approval, admission, and verification to embedded Decapod CLI (#168)",
       "input_digest": "sha256:2dfa68b88200e557eb5fe3e99d7b0f607dbed5dbc7bbaefa20434c5832d0a24a"
+    },
+    {
+      "id": "src-store",
+      "summary": "feat(store): advertise epistemic reconciliation and Graph PRISM commands in discovery (#138, #168)",
+      "input_digest": "sha256:956b4b03c74a3ef2992785595633b1e9977d7950aa05e86de5e42f86836feca6"
     }
   ],
   "intents": {
