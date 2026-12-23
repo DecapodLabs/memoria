@@ -1120,6 +1120,9 @@ pub fn derive_prism_relevance_from_graph_mediated(
     req: &GraphPrismRequest,
 ) -> Result<GraphPrismResponse, String> {
     let (host_snap, live_now) = provider.resolve_live_authority()?;
+    if host_snap.revoked {
+        return Err("host authority revoked (fail-closed)".into());
+    }
     let mut mediated = req.clone();
     mediated.grant = host_snap.grant;
     mediated.delegated_for = host_snap.delegated_for;

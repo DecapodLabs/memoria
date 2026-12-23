@@ -177,6 +177,11 @@
       "id": "cp-epistemic-grant-now-stopwords",
       "summary": "Use live Unix epoch fallback for grant checks and tighten domain stopwords in semantic contradiction discovery",
       "input_digest": "sha256:c1a470293a48ad61b6f753cc2ebb129687daa25b10f4583374a8554e75b52b81"
+    },
+    {
+      "id": "cp-prism-mediated-revocation",
+      "summary": "Fail closed in derive_prism_relevance_from_graph_mediated when host authority is revoked",
+      "input_digest": "sha256:358a52db55373a2af0f761b92466478424ed72b26a8428360fa914e16e15d215"
     }
   ],
   "intents": {
