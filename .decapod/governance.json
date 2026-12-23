@@ -106,6 +106,11 @@
       "id": "reconcile-scope",
       "summary": "Merge host authority restrictions before scoped review verification",
       "input_digest": "sha256:feb977e9222cced0526c0d0388f97ed3dc9009e8aacf09708e243ff797304b3e"
+    },
+    {
+      "id": "bind-scope",
+      "summary": "Refresh scoped review evidence against host authority changes",
+      "input_digest": "sha256:b1fcfe07caa0ace22601e242b71b126b52fd9e83a3b1af0a5a48282752e281e6"
     }
   ],
   "intents": {
@@ -151,7 +156,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.",
           "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "148f6a31982b3f930d6b01316867166797fa4d6223ca135388c9d8d9088d1767",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
           "spec_material_hash": "19c7189bb7501eeaa1062efef5c5df01149ce18642802d4168a9907201927e45"
         },
         {
@@ -159,7 +164,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.",
           "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "148f6a31982b3f930d6b01316867166797fa4d6223ca135388c9d8d9088d1767",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
           "spec_material_hash": "9974bdc51212c96c59261b6f04306c5ffd8e041922c25e25341ea1f8b1618d2b"
         },
         {
@@ -167,7 +172,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Read canonical Git data even with a broken cache. Offer a revision-pinned index rebuild as an explicit action. Preserve independent disagreement findings.",
           "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "148f6a31982b3f930d6b01316867166797fa4d6223ca135388c9d8d9088d1767",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
           "spec_material_hash": "d281643d3c6f0b6c2e87d9c687c8c78521dd5a0b2b252443187c2e726817e61e"
         },
         {
@@ -175,7 +180,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.",
           "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "148f6a31982b3f930d6b01316867166797fa4d6223ca135388c9d8d9088d1767",
+          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
           "spec_material_hash": "97a4e03af4af30b8a25e04847123101026f174f298ca9c77b37d4f73e234ef41"
         }
       ],
@@ -187,13 +192,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797991203Z"
+      "updated_at": "1797991226Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b787949233bdd2be4a1a6965b79c95a05a598ed16ab7d830a824f68fbeb3afb2",
+      "artifact_hash": "sha256:5a23fc714915f7848e072b89298dfc8516ada224e85c9afc463896e2ec4a9066",
       "checks": [
         {
           "name": "patch_whitespace",
@@ -263,10 +268,17 @@
             "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "trajectory_step_recorded",
             "sequence": 10
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:11",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 11
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 10,
+        "next_sequence": 11,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ": {
@@ -424,6 +436,28 @@
                 ],
                 "sequence": 10,
                 "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:11",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Bind scoped review checks to accepted e81e237 after merge."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 11,
+                "validation_findings": []
               }
             ]
           }
@@ -435,6 +469,7 @@
       "destination": "pull request",
       "evidence": [
         "Bind scoped review checks to accepted 8e01b87 after merge.",
+        "Bind scoped review checks to accepted e81e237 after merge.",
         "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times.",
         "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes.",
         "Integrate #206 host authority and monotonic scope restrictions in the scoped review candidate.",
