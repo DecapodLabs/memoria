@@ -136,6 +136,11 @@
       "id": "core-prism",
       "summary": "feat(memoria-core): add provenance-backed Graph PRISM and preserve dissent without manufacturing consensus (#138)",
       "input_digest": "sha256:256f3cb24e5ab8f92a42d9741df8343b14b3cf3ecdeae828de3dc8a4c87b54bc"
+    },
+    {
+      "id": "src-lib",
+      "summary": "feat(memoria): re-export epistemic module from library crate (#168)",
+      "input_digest": "sha256:6489c65176f88659a41da25c6701c346f9b6afc9faf90ed6ad967c259543748e"
     }
   ],
   "intents": {
