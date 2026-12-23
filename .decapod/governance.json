@@ -122,6 +122,11 @@
       "id": "cp-epistemic-module",
       "summary": "Implement offline epistemic reconciliation, semantic contradiction discovery, durable dispute projection, and dependency-aware correction advisories",
       "input_digest": "sha256:888dd3ee59d02730b249f023eda013e3d763f19702c996b9206c19f08947c4fa"
+    },
+    {
+      "id": "cp-core-lib-epistemic",
+      "summary": "Export epistemic module from memoria-core",
+      "input_digest": "sha256:688ae396c16c9c1d2ee18ca5f917bd983eac31c6fa07bfb3227715a5d06c7bf8"
     }
   ],
   "intents": {
