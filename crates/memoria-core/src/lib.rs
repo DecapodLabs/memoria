@@ -11,6 +11,7 @@ pub mod conversation_recall;
 pub mod derived_views;
 pub mod edges;
 pub mod engine;
+pub mod epistemic;
 pub mod follow;
 pub mod git_transport;
 pub mod glacier_cli;

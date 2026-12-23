@@ -116,6 +116,11 @@
       "id": "core-epistemic",
       "summary": "feat(memoria-core): add unlinked semantic contradiction discovery, durable disputes, and correction advisories (#138, #168)",
       "input_digest": "sha256:e25c6fb89aace06e441bd5a1b4aebda56d150cec8f48bc4ccbe1f5666b3ddb76"
+    },
+    {
+      "id": "core-lib",
+      "summary": "feat(memoria-core): export epistemic module (#168)",
+      "input_digest": "sha256:f9d0688191eaad990f975f9bf547c06994488609362bd81cae5fc30e773e65e0"
     }
   ],
   "intents": {
