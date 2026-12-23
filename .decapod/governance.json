@@ -292,6 +292,11 @@
       "id": "cp-entrypoint-0200-gemini-md",
       "summary": "Regenerate GEMINI.md entrypoint for installed Decapod 0.200.0",
       "input_digest": "sha256:a92889aedd97646af628781cde4ee7241fe498362b408106a120c4fa10243ee2"
+    },
+    {
+      "id": "cp-manifest-0200",
+      "summary": "Refresh .decapod/managed/.manifest.json hashes for Decapod 0.200.0 entrypoints",
+      "input_digest": "sha256:28d5303a18b104a5572266a0b39025214643a74736b5bbbe4cc04a11423a9b5b"
     }
   ],
   "intents": {
