@@ -442,6 +442,55 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
         .map_err(|e| e.to_string())?;
     let use_semantic = req.mode != crate::retrieval::SemanticMode::Lexical;
     let dicts = load_dictionaries(commit, &mut stats);
+
+    // Resolve denied source IDs and required label IDs BEFORE routing/scoring so denied sources
+    // never leak into hits, candidate counts, or DF/IDF statistics (#194).
+    let denied_source_ids: HashSet<u32> = dicts
+        .sources
+        .iter()
+        .filter(|(_, name)| crate::retrieval::source_is_denied(Some(name.as_str()), &req.denied_sources))
+        .map(|(&id, _)| id)
+        .collect();
+    let required_label_ids: HashSet<u32> = req
+        .labels
+        .iter()
+        .filter_map(|raw| {
+            let low = raw.trim().to_ascii_lowercase();
+            if low.is_empty() {
+                return None;
+            }
+            dicts
+                .labels
+                .iter()
+                .find(|(_, name)| name.trim().to_ascii_lowercase() == low)
+                .map(|(&id, _)| id)
+                .or_else(|| {
+                    dicts
+                        .aliases
+                        .iter()
+                        .find(|(alias, _)| alias.trim().to_ascii_lowercase() == low)
+                        .map(|(_, &id)| id)
+                })
+        })
+        .collect();
+    let has_label_filter = !req.labels.is_empty();
+    if has_label_filter && required_label_ids.is_empty() {
+        return Ok(json!({
+            "version": VERSION,
+            "storage_format": "memoria.scale.v1",
+            "revision": commit,
+            "query": req.query,
+            "mode": req.mode,
+            "time_from": req.time_from,
+            "time_to": req.time_to,
+            "labels": req.labels,
+            "total_candidates": 0,
+            "no_credible_match": true,
+            "hits": [],
+            "io_stats": stats
+        }));
+    }
+
     let dir = load_id_dir_git(commit, &mut stats)?;
     let total_sealed: u64 = dir.iter().map(|e| e.count as u64).sum();
     let active = load_active_git(commit, &mut stats)?;
@@ -493,6 +542,27 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
         }
     }
 
+    if has_label_filter && search_words.is_empty() {
+        for &lid in &required_label_ids {
+            let key = lid.to_le_bytes();
+            let b = routing_bucket(NS_LABEL, &key);
+            if !routing_cache.contains_key(&b) {
+                let rel = format!("routing/terms/{b:02x}.rtg");
+                if let Some(raw) = read_git_blob_opt(commit, &rel, &mut stats) {
+                    stats.routing_shards_opened += 1;
+                    routing_cache.insert(b, raw);
+                }
+            }
+            if let Some(raw) = routing_cache.get(&b) {
+                if let Ok(postings) = routing_shard_binary_search(raw, NS_LABEL, &key) {
+                    for (aid, cnt) in postings {
+                        *archive_scores.entry(aid).or_insert(0.0) += 1.0 + (cnt as f64).ln();
+                    }
+                }
+            }
+        }
+    }
+
     let mut top_archives: Vec<(u32, f64)> = archive_scores.into_iter().collect();
     top_archives.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let max_archives = 16usize;
@@ -520,9 +590,25 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
                 }
             }
         }
+        if has_label_filter {
+            let mut label_slots: HashSet<u16> = HashSet::new();
+            for &lid in &required_label_ids {
+                if let Ok(slots) = ledger_lookup_label_slots(&led_raw, lid) {
+                    label_slots.extend(slots);
+                }
+            }
+            if search_words.is_empty() {
+                for s in label_slots {
+                    slot_hits.insert(s, 1.0);
+                }
+            } else {
+                slot_hits.retain(|s, _| label_slots.contains(s));
+            }
+        }
         let mut best_slots: Vec<(u16, f64)> = slot_hits.into_iter().collect();
         best_slots.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        best_slots.truncate(32);
+        let slot_cap = if denied_source_ids.is_empty() { 32 } else { 256 };
+        best_slots.truncate(slot_cap);
         let mut by_block: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for (s, _) in best_slots {
             let su = s as usize;
@@ -544,17 +630,17 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
         }
     }
 
-    // Score candidates with BM25 + zero-alloc packed-u32 trigram cosine
-    let (q_tri, q_tri_norm) = if use_semantic {
-        packed_trigrams(&content_query_str)
-    } else {
-        (HashMap::new(), 0.0)
-    };
-    let mut tri_scratch: HashMap<u32, u32> = HashMap::with_capacity(256);
-    let mut scored: Vec<(ScaleRecord, crate::Metadata, f64, f64, f64, Vec<String>)> = Vec::new();
-    let mut max_lex = 0.0_f64;
-
+    // Filter out redacted, denied-source, label-mismatched, time-mismatched, and predicate-mismatched
+    // records BEFORE computing document frequencies, IDF, or lexical/semantic scores (#194).
+    let mut permitted_recs: Vec<(ScaleRecord, crate::Metadata, HashSet<String>)> = Vec::new();
+    let mut term_df: HashMap<String, usize> = HashMap::new();
     for r in cand_recs {
+        if r.payload == "[REDACTED]" || denied_source_ids.contains(&r.source_id) {
+            continue;
+        }
+        if has_label_filter && !r.labels.iter().any(|lid| required_label_ids.contains(lid)) {
+            continue;
+        }
         if let Some(f) = req.time_from {
             if r.time_unix < f {
                 continue;
@@ -572,11 +658,38 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
             }
         }
         let rwords: HashSet<String> = normalize_words(&r.payload).into_iter().collect();
+        for (w, _) in &search_words {
+            if rwords.contains(w) {
+                *term_df.entry(w.clone()).or_insert(0) += 1;
+            }
+        }
+        permitted_recs.push((r, meta, rwords));
+    }
+
+    // Score strictly over the permitted set so denied sources cannot affect DF/IDF or scores.
+    let permitted_n = permitted_recs.len().max(1) as f64;
+    let use_permitted_idf = !req.denied_sources.is_empty();
+    let (q_tri, q_tri_norm) = if use_semantic {
+        packed_trigrams(&content_query_str)
+    } else {
+        (HashMap::new(), 0.0)
+    };
+    let mut tri_scratch: HashMap<u32, u32> = HashMap::with_capacity(256);
+    let mut scored: Vec<(ScaleRecord, crate::Metadata, f64, f64, f64, Vec<String>)> = Vec::new();
+    let mut max_lex = 0.0_f64;
+
+    for (r, meta, rwords) in permitted_recs {
         let mut lex = 0.0_f64;
         let mut matched = Vec::new();
         for (w, weight) in &search_words {
             if rwords.contains(w) {
-                lex += weight;
+                let idf = if use_permitted_idf {
+                    let df = *term_df.get(w).unwrap_or(&0) as f64;
+                    ((permitted_n - df + 0.5) / (df + 0.5) + 1.0).ln().max(0.01)
+                } else {
+                    1.0
+                };
+                lex += weight * idf;
                 matched.push(w.clone());
             }
         }
@@ -587,7 +700,7 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
         };
         if lex > 0.0
             || (use_semantic && sem >= 0.14)
-            || (req.query.trim().is_empty() && predicate.is_some())
+            || (req.query.trim().is_empty() && (predicate.is_some() || has_label_filter))
         {
             if lex > max_lex {
                 max_lex = lex;
@@ -599,7 +712,7 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
     for item in &mut scored {
         let ln = if max_lex > 0.0 {
             item.3 / max_lex
-        } else if req.query.trim().is_empty() && predicate.is_some() {
+        } else if req.query.trim().is_empty() && (predicate.is_some() || has_label_filter) {
             1.0
         } else {
             0.0

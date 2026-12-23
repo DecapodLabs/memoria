@@ -43,6 +43,7 @@ struct PermittedExportView {
     note_data_tree: Option<String>,
     max_sensitivity: Option<u8>,
     excluded_by_sensitivity: usize,
+    redact_omitted_counts: bool,
     sources: Map<u32, String>,
     times: Map<u32, String>,
     labels: Map<u32, String>,
@@ -56,6 +57,7 @@ impl PermittedExportView {
         note_data_tree: Option<String>,
         snap: &Snapshot,
         max_sensitivity: Option<u8>,
+        redact_omitted_counts: bool,
     ) -> Result<Self> {
         if let Some(max_s) = max_sensitivity {
             if max_s > MAX_SENSITIVITY_CODE {
@@ -184,6 +186,7 @@ impl PermittedExportView {
             note_data_tree,
             max_sensitivity,
             excluded_by_sensitivity,
+            redact_omitted_counts,
             sources,
             times,
             labels,
@@ -212,6 +215,11 @@ impl PermittedExportView {
                 })
             })
             .collect();
+        let excluded_json = if self.redact_omitted_counts && self.max_sensitivity.is_some() {
+            Value::Null
+        } else {
+            json!(self.excluded_by_sensitivity)
+        };
         json!({
             "schema_version": 1,
             "datagram_version": VERSION,
@@ -220,7 +228,8 @@ impl PermittedExportView {
             "filtered": self.max_sensitivity.is_some(),
             "max_sensitivity": self.max_sensitivity,
             "exported_nodes": self.nodes.len(),
-            "excluded_by_sensitivity": self.excluded_by_sensitivity,
+            "excluded_by_sensitivity": excluded_json,
+            "excluded_by_sensitivity_redacted": self.redact_omitted_counts && self.max_sensitivity.is_some(),
             "sources": self.sources,
             "times": self.times,
             "labels": self.labels,
@@ -265,6 +274,25 @@ pub fn export_rev(
     out_path: Option<&str>,
     max_sensitivity: Option<u8>,
 ) -> Result<Value> {
+    export_rev_with_options(
+        rev,
+        format,
+        out_path,
+        max_sensitivity,
+        crate::shared_domain::is_shared_or_restricted_store(),
+    )
+}
+
+/// Portable export with explicit zero-leakage count redaction toggle (`redact_omitted_counts`).
+/// When `redact_omitted_counts` is true and `max_sensitivity` is active, `excluded_by_sensitivity`
+/// is emitted as `null` across CLI responses, export JSON, and `.tar.gz` manifests (#194).
+pub fn export_rev_with_options(
+    rev: &str,
+    format: &str,
+    out_path: Option<&str>,
+    max_sensitivity: Option<u8>,
+    redact_omitted_counts: bool,
+) -> Result<Value> {
     let commit = revision(rev)?;
     let snap = Snapshot::load(&commit)?;
     let note_tree = oid(
@@ -273,11 +301,21 @@ pub fn export_rev(
     )
     .ok();
 
-    let view =
-        PermittedExportView::build(commit.clone(), note_tree.clone(), &snap, max_sensitivity)?;
+    let view = PermittedExportView::build(
+        commit.clone(),
+        note_tree.clone(),
+        &snap,
+        max_sensitivity,
+        redact_omitted_counts,
+    )?;
     let export_doc = view.to_json();
     let exported_nodes = view.nodes.len();
-    let excluded_by_sensitivity = view.excluded_by_sensitivity;
+    let counts_redacted = redact_omitted_counts && max_sensitivity.is_some();
+    let excluded_by_sensitivity = if counts_redacted {
+        Value::Null
+    } else {
+        json!(view.excluded_by_sensitivity)
+    };
 
     match format {
         "json" => {

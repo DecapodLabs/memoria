@@ -204,6 +204,11 @@
       "id": "cp_reviews_d23f06e",
       "summary": "Bind spec reviews after merging origin/main d23f06e",
       "input_digest": "sha256:ee8556e3eaafe68081c23a3e9e2341db52d8f6fa9f4b7ce419ab250bd61c9764"
+    },
+    {
+      "id": "cp_merge_origin_main_8e01b87",
+      "summary": "Merge origin/main 8e01b87 (PR #205) with refreshed specs",
+      "input_digest": "sha256:6a46bdf6dbe055be2928761ffbbdaf9fbf0046d5452fd7914d3a7358056fa02f"
     }
   ],
   "intents": {

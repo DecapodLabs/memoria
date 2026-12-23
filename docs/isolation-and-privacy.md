@@ -44,7 +44,18 @@ Be explicit about what each isolation layer enforces—and what it does **not** 
 | **Team / Organization Knowledge** | Private org GitHub repo (`github.com/<org>/team-memoria`) | Org GitHub teams & branch protection |
 | **Project-Specific Knowledge** | Dedicated private repo per client or project (`github.com/<org>/project-x-memoria`) | Project collaborators only |
 
-*(Note: Multi-store read-only research recovery is available via `memoria recover-research` with explicit per-store `permitted` flags. Automatic cross-vault personal librarian discovery across arbitrary repositories is planned. Today, pass `--store <path>` or open your agent in the repository you want to query.)*
+*(Note: Multi-store read-only research recovery is available via `memoria recover-research` with per-store `repo_path`, `filter`, and `permitted` flags so denied stores are never opened or scored. See [Shared Second Brains](shared-second-brains/) for the reproducible two-human, two-client walkthrough.)*
+
+---
+
+## Git Clone Reachable-History & Non-Recallability Boundaries
+
+Run `memoria store-boundaries` to inspect Memoria's machine-readable enforcement boundary contract:
+
+- **Full-clone visibility:** Any reader with Git object access to a clone can inspect every reachable commit and `note-data/` blob in that repository. Per-record access control inside a fully accessible clone is explicitly **`unsupported`** (`per_record_acl_in_full_clone: "unsupported"`).
+- **Host-enforced write limits:** Write-limited rules on a shared branch are **`unsupported_without_host_or_branch_protection`**; enforce write ACLs via repository hosting permissions, branch protection, `pre-receive` hooks, or separate repositories.
+- **Revocation never recalls prior copies:** `prior_copies_non_recallable: true`. Revoking access prevents future fetches and pushes only; it cannot erase bytes already cloned, cached, or exported.
+- **Five distinct principal roles & non-transferable authority:** Memoria separates `store_owner`, `repository_principal`, `delegated_agent`, `recipient_identity`, and `verified_signing_principal`. Handles, messages, invitations, signatures, and forwarded evidence bundles alone grant zero access, and reading or writing a shared store grants zero authority in any other repository (`non_transferable_authority: true`).
 
 ---
 

@@ -42,6 +42,10 @@ pub struct LineageRequest {
     /// Optional extra branch/commit tips to inspect alongside `revision` for unresolved forks.
     #[serde(default)]
     pub additional_heads: Vec<String>,
+    /// When true (or automatically on shared/read-only stores), redact omitted sensitivity counts
+    /// to `null` to prevent existence/count oracles (#194).
+    #[serde(default)]
+    pub redact_omitted_counts: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -973,6 +977,14 @@ pub fn note_lineage(req: &LineageRequest) -> Result<Value> {
 
     let archive_rollover = check_archive_rollover_state(req.node_id, &permitted_blobs);
 
+    let redact_counts =
+        req.redact_omitted_counts || crate::shared_domain::is_shared_or_restricted_store();
+    let restricted_omitted_json = if redact_counts && req.max_sensitivity.is_some() {
+        Value::Null
+    } else {
+        json!(restricted_omitted)
+    };
+
     Ok(json!({
         "version": VERSION,
         "repo": repo_id,
@@ -981,7 +993,8 @@ pub fn note_lineage(req: &LineageRequest) -> Result<Value> {
         "logical_id": req.node_id,
         "authorized_at_revision": head_permitted || (req.max_sensitivity.is_none() && decoded.get(&rev_oid).is_some_and(|v| v.blob_oid.is_some())),
         "max_sensitivity": req.max_sensitivity,
-        "restricted_versions_omitted": restricted_omitted,
+        "restricted_versions_omitted": restricted_omitted_json,
+        "restricted_versions_omitted_redacted": redact_counts && req.max_sensitivity.is_some(),
         "fork_state": fork_state,
         "active_tips": tips,
         "timestamp_winner_used": false,
