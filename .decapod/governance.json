@@ -156,6 +156,11 @@
       "id": "cp-09-qual138-readme",
       "summary": "docs(qual138): record release 3-arm paired benchmark, 10 scenarios, and live cold-answer results (#138)",
       "input_digest": "sha256:dadbe46808b602b247e0ef542b5ca605283cd7de55033349115aeac57322a09c"
+    },
+    {
+      "id": "cp-10-qual-report",
+      "summary": "docs(benchmarks): publish reproducible #138, #168, #172, and #212 qualification report",
+      "input_digest": "sha256:7a9d1d0ffd660d785a841a83ef537ded5b72dd5713f7bf48f566fc3b153f915c"
     }
   ],
   "intents": {
