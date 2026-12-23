@@ -146,6 +146,11 @@
       "id": "cp-07-measure138",
       "summary": "test(qual138): integrate graph-derived PRISM arm and 10 required scenarios into measure.py (#138)",
       "input_digest": "sha256:5980592aaa01f4f74ae0332ab3cc1e101f6ac2f9dca902c5b44923c1c0f269f4"
+    },
+    {
+      "id": "cp-08-qual-suite",
+      "summary": "test(qual): add deterministic Glacier rollover, redaction, IBC advisory, and multilingual control suite (#138, #168, #172)",
+      "input_digest": "sha256:b7fc659ab2f6b12972f913393c6b1955fe87b8e58d13224642ae0f8e9c067ba6"
     }
   ],
   "intents": {
