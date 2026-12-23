@@ -267,6 +267,11 @@
       "id": "cp-specs-refresh-9-validation-md",
       "summary": "Refresh generated Decapod spec attestation/projection for .decapod/managed/specs/VALIDATION.md",
       "input_digest": "sha256:2f78ca2c0534ad30945f552c54d591d2833cc2107f6ce139a2f4c3bb86afc343"
+    },
+    {
+      "id": "cp-dockerfile-0200",
+      "summary": "Refresh managed Dockerfile.decapod release pin to Decapod 0.200.0",
+      "input_digest": "sha256:a4cc73f50ff482eea7c22ac3fafbc80f5ce9230294a8bc98bddb963c37c04e44"
     }
   ],
   "intents": {
