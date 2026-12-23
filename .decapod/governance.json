@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "63e21bd86d7d115a43dcc763e610bd6df786902d",
+    "accepted_commit": "22a4c789e7883c20ea6bcda7f06f269811e11020",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -90,61 +90,43 @@
     }
   },
   "change": {
-    "id": "change_01MAHZFBPNHZF2EXASE0Y17A6Y",
-    "base_commit": "63e21bd86d7d115a43dcc763e610bd6df786902d",
+    "id": "epistemic-reconciliation-138-168-v2",
+    "base_commit": "22a4c789e7883c20ea6bcda7f06f269811e11020",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-mcp-182": {
-      "statement": "Optional native Rust stdio MCP adapter (memoria mcp serve) enforces store scoping, read-only default, destructive-mutation refusal, and CLI-to-MCP multilingual parity",
-      "falsifier": "Tool arguments override configured store, unprivileged write succeeds without --allow-writes, or >256B multilingual UTF-8 note fails lossless CLI-to-MCP recall",
-      "status": "supported",
-      "proof_refs": [
-        "tests/mcp_qualification_182.rs"
-      ]
+    "epistemic-reconciliation-138-168": {
+      "statement": "Governed epistemic reconciliation discovers unlinked semantic contradictions, maintains durable dispute handles with partial exceptions/reopening/dependency advisories, delegates investigation/authority/admissibility/verification solely to the embedded Decapod kernel with zero Decapod dependency in memoria-core, fixes bitemporal 3-way sync loss, and grounds PRISM validity in accepted provenance-backed graph state without suppressing dissent or manufacturing consensus.",
+      "falsifier": "Any unilateral unverified resolution accepted, any bitemporal record dropped on 3-way sync, any dissent suppressed under PRISM max_reasons=1, any caller-supplied label overriding accepted graph state, any memoria-core dependency on decapod, or any failing test in cargo test --locked.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-mcp-182-final",
-      "summary": "Governed checkpoint with refreshed specs and supported claim for #182/#212",
-      "input_digest": "sha256:47c373792ec3828d04e0b508dca5008de88d633a3994db9d2697b8a1308ea1b6"
-    },
-    {
-      "id": "cp-mcp-182-clean",
-      "summary": "Native Rust stdio MCP adapter (#182), tests, refreshed specs, and sanitized #212 Omnigent qualification report",
-      "input_digest": "sha256:47c373792ec3828d04e0b508dca5008de88d633a3994db9d2697b8a1308ea1b6"
-    },
-    {
-      "id": "cp-mcp-182-reviewed",
-      "summary": "Recorded current-content-bound spec reviews for #182/#212",
-      "input_digest": "sha256:6e9c943d8d3f6d2e733b251bb48b6b8e438d788a8476f6b3a9841bc3bebab9a1"
-    },
-    {
-      "id": "cp-mcp-182-refreshed",
-      "summary": "Refreshed spec projections and bound final spec reviews for #182/#212",
-      "input_digest": "sha256:65417bede497e13670d1243f9ff27021fc3cb313f3f5a98d3d54b689af0a3a63"
+      "id": "init-governance-v2",
+      "summary": "Initialize clean Decapod 0.199.0 PR plan, falsifiable claim, and trajectory on 22a4c78",
+      "input_digest": "sha256:1436e5283d8dfea66ae7a83cfc220d06cf110c0f304c01f7320c7e9a207d4763"
     }
   ],
   "intents": {
-    "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y": {
+    "intent:epistemic_v2_0199": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "No parallel governance mechanism in Memoria; zero Decapod dependency in memoria-core; no unilateral truth establishment; Decapod 0.199.0 release parity with origin/main and crates.io CI."
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core/src,src,tests,.decapod/managed/specs"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+      "id": "intent:epistemic_v2_0199",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement optional native Rust stdio MCP adapter (#182/#212)",
-      "refined_intent": "Implement optional native Rust stdio MCP adapter (#182/#212)",
+      "raw_intent": "Complete governed epistemic reconciliation in Memoria (#138, #168) using embedded Decapod kernel and qualify deterministic + live multi-agent harnesses.",
+      "refined_intent": "Implement pure-Rust epistemic reconciliation, durable disputes, bitemporal 3-way sync fix, Decapod kernel delegation, provenance-backed Graph PRISM, deterministic adversarial tests, and live multi-agent qualification.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -157,74 +139,37 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement optional native Rust stdio MCP adapter (#182/#212)",
+      "intent": "Reconcile #138 and #168 against #24, #82, #100, #124, #166, #172 using the embedded Decapod kernel (zero parallel governance) for investigation, authority, admissibility, and verification; deliver unlinked semantic contradiction discovery, durable disputes with partial exceptions/reopening/dependency advisories, graph-backed PRISM preventing dissent suppression or manufactured consensus, deterministic adversarial tests, and separate live multi-agent harness qualification.",
       "phases": [],
-      "proof_hooks": [
-        "decapod validate"
-      ],
+      "proof_hooks": [],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
-          "spec_material_hash": "86177b3fc5a2b65783e0bae3fbc45f43fcc009d9da01bfba312815d73f54ba81"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented native Rust stdio MCP interface (src/mcp.rs), security boundaries, and release-artifact qualification (#182, #212)",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
-          "spec_material_hash": "4da3ca31e7156c77932b506b5619c402d6ff4ca9cf7fbf89e48fbfc929dd6b79"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
-          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Narrow additive MCP stdio adapter (#182) and #212 qualification report; core architecture, security, and operations unchanged",
-          "reviewed_code_fingerprint": "088ffbc2f5fee09921f2b16346ded416a81e6730cfb3540fee56f63dde5fb1dd",
-          "reviewed_diff_fingerprint": "ef71408ec47cd90d58c37dbb05341d8bc58a985667cf7454c5f4a6126b6eaa27",
-          "spec_material_hash": "f605abc0c5a0e40791df84b000bacce25290ad9a972922fa13c6a275f9711d5d"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement optional native Rust stdio MCP adapter (#182/#212)",
+      "title": "Governed epistemic reconciliation, semantic contradiction discovery, durable disputes, and provenance-backed PRISM (#138, #168)",
       "todo_ids": [
-        "feat_01mahyfr0a3g4y14"
+        "cicd_01maj0p86a4cm571"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798049808Z"
+      "updated_at": "1798057638Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "No parallel governance mechanism in Memoria; zero Decapod dependency in memoria-core; no unilateral truth establishment; Decapod 0.199.0 release parity with origin/main and crates.io CI."
       ],
-      "artifact_hash": "sha256:dfbd4fd393c758f2b4ffcdbc56a6c6f2ebed5d0023ea6fae4ed31603b150bbfb",
+      "artifact_hash": "sha256:c65bf539d78384d86c962e7f6d42eeab9e3562c07586b18b1fa7fe6e2fbb116f",
       "checks": [],
-      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+            "intent_id": "intent:epistemic_v2_0199",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+            "intent_id": "intent:epistemic_v2_0199",
             "kind": "refined",
             "sequence": 3
           }
@@ -235,21 +180,16 @@
         "trajectories": {}
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MAHZFBPNHZF2EXASE0Y17A6Y",
+      "intent_id": "intent:epistemic_v2_0199",
       "modified_files": [],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
-      ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core/src,src,tests,.decapod/managed/specs"
       ],
-      "run_id": "branch_01MAHZFBVWXQGGDGB3DDQ3N5V5",
+      "run_id": "epistemic_v2_0199",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mahyfr0a3g4y14",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
