@@ -8,6 +8,10 @@ use memoria::{
     derived_views::handle_derived_view,
     edges::edge_inventory,
     engine::core_info,
+    epistemic::{
+        compute_correction_advisories, discover_semantic_contradictions, get_dispute,
+        list_disputes, DisputeQuery, KernelResolutionReceipt,
+    },
     follow::{
         follow_add, follow_import, follow_list, follow_recall, follow_refresh, follow_remove,
     },
@@ -143,6 +147,66 @@ struct PrismInput {
     history: Vec<memoria_core::prism::PrismHistoryItem>,
     lineage: std::collections::BTreeMap<String, memoria_core::derived_views::OriginLineageRecord>,
     withdrawn: std::collections::BTreeSet<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EpistemicOpenInput {
+    repo_dir: std::path::PathBuf,
+    agent_id: String,
+    dispute_id: String,
+    subject: String,
+    provenance: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EpistemicExchangeInput {
+    worktree_dir: std::path::PathBuf,
+    agent_id: String,
+    todo_id: String,
+    claim_id: String,
+    kind: String,
+    summary: String,
+    #[serde(default)]
+    evidence_digests: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EpistemicConsumeApprovalInput {
+    worktree_dir: std::path::PathBuf,
+    agent_id: String,
+    transition_id: String,
+    #[serde(default = "default_global_scope")]
+    scope: String,
+    receipt: String,
+}
+
+fn default_global_scope() -> String {
+    "global".to_string()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EpistemicReopenInput {
+    worktree_dir: std::path::PathBuf,
+    agent_id: String,
+    dispute_id: String,
+    todo_id: String,
+    claim_id: String,
+    reason: String,
+    late_evidence_digests: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EpistemicVerifyInput {
+    worktree_dir: std::path::PathBuf,
+    agent_id: String,
+    receipt: KernelResolutionReceipt,
+    #[serde(default)]
+    expected_dispute_nodes: std::collections::BTreeSet<u32>,
 }
 
 fn run() -> Result<Value, String> {
@@ -445,6 +509,157 @@ fn run() -> Result<Value, String> {
                 &args.withdrawn,
             ))
             .map_err(|e| e.to_string())
+        }
+        [op] if op == "prism-graph" => {
+            let req: memoria_core::prism::GraphPrismRequest = input_strict()?;
+            let resp = memoria_core::prism::derive_prism_relevance_from_graph(&req)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "prism-graph-mediated" => {
+            let policy_path = std::env::var("MEMORIA_HOST_AUTHORITY_FILE").map_err(|_| {
+                "MEMORIA_HOST_AUTHORITY_FILE must be set by the trusted host boundary (fail-closed)"
+                    .to_string()
+            })?;
+            let provider = FileBackedHostAuthority {
+                policy_path: std::path::PathBuf::from(policy_path),
+            };
+            let req: memoria_core::prism::GraphPrismRequest = input_strict()?;
+            let resp =
+                memoria_core::prism::derive_prism_relevance_from_graph_mediated(&provider, &req)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "semantic-contradictions" => {
+            let resp = discover_semantic_contradictions(&input_strict()?)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op, rev] if op == "semantic-contradictions" => {
+            let resp = discover_semantic_contradictions(
+                &memoria::epistemic::SemanticContradictionRequest {
+                    revision: rev.clone(),
+                    accepted_tip: None,
+                    as_of_valid: None,
+                    as_of_known: None,
+                    max_sensitivity: None,
+                    project: None,
+                    subject: None,
+                    grant: None,
+                    include_explicitly_linked: true,
+                    include_non_conflicts: true,
+                },
+            )?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "disputes" => {
+            let resp = list_disputes(&input_strict()?)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op, rev] if op == "disputes" => {
+            let resp = list_disputes(&DisputeQuery {
+                revision: rev.clone(),
+                accepted_tip: None,
+                dispute_id: None,
+                node_id: None,
+                participant: None,
+                subject: None,
+                project: None,
+                state: None,
+                as_of_valid: None,
+                as_of_known: None,
+                max_sensitivity: None,
+                grant: None,
+                include_unlinked_semantic: true,
+                limit: None,
+            })?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "dispute-get" => {
+            let q: DisputeQuery = input_strict()?;
+            get_dispute(&q)
+        }
+        [op, rev, dispute_id] if op == "dispute-get" => {
+            let q = DisputeQuery {
+                revision: rev.clone(),
+                accepted_tip: None,
+                dispute_id: Some(dispute_id.clone()),
+                node_id: None,
+                participant: None,
+                subject: None,
+                project: None,
+                state: None,
+                as_of_valid: None,
+                as_of_known: None,
+                max_sensitivity: None,
+                grant: None,
+                include_unlinked_semantic: true,
+                limit: None,
+            };
+            get_dispute(&q)
+        }
+        [op] if op == "correction-advisories" => {
+            let resp = compute_correction_advisories(&input_strict()?)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "epistemic-open" => {
+            let req: EpistemicOpenInput = input_strict()?;
+            let handle = memoria::decapod_kernel::epistemic_open_investigation(
+                &req.repo_dir,
+                &req.agent_id,
+                &req.dispute_id,
+                &req.subject,
+                &req.provenance,
+            )?;
+            serde_json::to_value(handle).map_err(|e| e.to_string())
+        }
+        [op] if op == "epistemic-exchange" => {
+            let req: EpistemicExchangeInput = input_strict()?;
+            memoria::decapod_kernel::epistemic_record_exchange(
+                &req.worktree_dir,
+                &req.agent_id,
+                &req.todo_id,
+                &req.claim_id,
+                &req.kind,
+                &req.summary,
+                &req.evidence_digests,
+            )
+        }
+        [op] if op == "epistemic-consume-approval" => {
+            let req: EpistemicConsumeApprovalInput = input_strict()?;
+            memoria::decapod_kernel::epistemic_consume_approval_receipt(
+                &req.worktree_dir,
+                &req.agent_id,
+                &req.transition_id,
+                &req.scope,
+                &req.receipt,
+            )
+        }
+        [op] if op == "epistemic-admit" => {
+            let req: memoria::decapod_kernel::EpistemicAdmitRequest = input_strict()?;
+            let receipt = memoria::decapod_kernel::epistemic_admit_resolution(&req)?;
+            Ok(json!({
+                "receipt": receipt,
+                "evidence_ref": receipt.to_evidence_ref(),
+            }))
+        }
+        [op] if op == "epistemic-reopen" => {
+            let req: EpistemicReopenInput = input_strict()?;
+            memoria::decapod_kernel::epistemic_reopen_dispute(
+                &req.worktree_dir,
+                &req.agent_id,
+                &req.dispute_id,
+                &req.todo_id,
+                &req.claim_id,
+                &req.reason,
+                &req.late_evidence_digests,
+            )
+        }
+        [op] if op == "epistemic-verify" => {
+            let req: EpistemicVerifyInput = input_strict()?;
+            memoria::decapod_kernel::epistemic_verify_resolution_receipt(
+                &req.worktree_dir,
+                &req.agent_id,
+                &req.receipt,
+                &req.expected_dispute_nodes,
+            )
         }
         [op] if op == "rank" => rank_search(&input()?),
         [op] if op == "recover-research" => recover_related_research(&input()?),

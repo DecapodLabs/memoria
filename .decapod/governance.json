@@ -157,6 +157,11 @@
       "id": "cp-decapod-kernel-epistemic",
       "summary": "Wire real embedded Decapod kernel governance for epistemic dispute investigation, exchange, policy receipt consumption, health proof verification, reopening, and live receipt validation",
       "input_digest": "sha256:1c08e023b1e63f83a60247b20999e3204f196d9881e56dbc9b106418e568f98c"
+    },
+    {
+      "id": "cp-cli-epistemic-prism-graph",
+      "summary": "Expose semantic-contradictions, disputes, dispute-get, correction-advisories, prism-graph, prism-graph-mediated, and epistemic Decapod kernel subcommands on memoria CLI",
+      "input_digest": "sha256:5b9440e5e41b1331995faa8baf084062a2675409675d682c108b6611188f1537"
     }
   ],
   "intents": {
