@@ -136,6 +136,11 @@
       "id": "cp-05-epistemic",
       "summary": "perf(epistemic): add in-snapshot dispute/contradiction entrypoints and inverted-index candidate pruning (#138, #168)",
       "input_digest": "sha256:b86f1e7205840b0145fa755a3132bb317da6a78bcff9b9f04c660b6f15c352fc"
+    },
+    {
+      "id": "cp-06-prism",
+      "summary": "feat(prism): wire selective Glacier graph reads with io_stats and canonical root dedup across kinds (#138, #168)",
+      "input_digest": "sha256:709601a74d91b24a5acca91417f1125d43dfc8463afec0d1e4593081b54fc3d2"
     }
   ],
   "intents": {

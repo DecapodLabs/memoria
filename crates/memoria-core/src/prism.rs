@@ -30,8 +30,8 @@ use crate::{
     },
     edges::EdgeKind,
     epistemic::{
-        build_graph_origin_lineage, discover_semantic_contradictions, list_disputes, DisputeQuery,
-        SemanticContradictionRequest,
+        build_graph_origin_lineage, discover_semantic_contradictions_in_snapshot,
+        list_disputes_in_snapshot, DisputeQuery, SemanticContradictionRequest,
     },
     librarian::{
         intersect_source_permissions, HostAuthorityProvider, LibrarianAction, LibrarianGrant,
@@ -538,8 +538,9 @@ pub fn derive_prism_relevance(
             .next()
             .cloned()
             .unwrap_or_else(|| item.origin_id.clone());
-        let dedup_key = format!("{:?}::{primary_key}", item.kind);
-        if !emitted_roots.insert(dedup_key) {
+        // Deduplicate by canonical primary root across kinds so unlinked repeated imports
+        // of a disputed claim never reappear alongside the canonical claim (#138).
+        if !emitted_roots.insert(primary_key.clone()) {
             continue;
         }
 
@@ -672,6 +673,8 @@ pub struct GraphPrismResponse {
     pub withdrawn_node_ids: Vec<u32>,
     pub unresolved_dispute_ids: Vec<String>,
     pub ordinary_retrieval_top_ids: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub io_stats: Option<crate::scale_store::IoStats>,
     pub relevance: PrismRelevanceResponse,
 }
 
@@ -748,7 +751,22 @@ pub fn derive_prism_relevance_from_graph(
         None => req.grant.clone(),
     };
 
-    let snap = Snapshot::load(&commit)?;
+    let (snap, io_stats, archived_ids) = if crate::glacier_cli::is_glacier_commit(&commit) {
+        let mut search_words = crate::scale_store::normalize_words(&req.question);
+        search_words.extend(crate::scale_store::normalize_words(&req.passage));
+        let (q_terms, q_syns, _) =
+            crate::retrieval::query_terms_and_synonyms(&req.question, true);
+        search_words.extend(q_terms);
+        search_words.extend(q_syns);
+        let (s, st, arch) = crate::glacier_cli::load_glacier_selective_snapshot(
+            &commit,
+            &search_words,
+            req.bounds.max_archive_reads.max(16),
+        )?;
+        (s, Some(st), arch)
+    } else {
+        (Snapshot::load(&commit)?, None, Set::new())
+    };
     let lineage_map = build_graph_origin_lineage(&snap);
 
     // 1. Identify quarantined, withdrawn, and superseded nodes strictly from accepted graph state.
@@ -820,22 +838,27 @@ pub fn derive_prism_relevance_from_graph(
 
     // 2. Discover unresolved disputes (both explicit contradictions and unlinked semantic conflicts)
     //    and non-superseded active dissent nodes strictly from accepted graph state.
-    let dispute_report = list_disputes(&DisputeQuery {
-        revision: commit.clone(),
-        accepted_tip: accepted_tip_oid.clone(),
-        dispute_id: None,
-        node_id: None,
-        participant: None,
-        subject: None,
-        project: None,
-        state: None,
-        as_of_valid: Some(req.now),
-        as_of_known: req.as_of_known,
-        max_sensitivity: Some(effective_grant.max_sensitivity),
-        grant: Some(effective_grant.clone()),
-        include_unlinked_semantic: true,
-        limit: None,
-    })?;
+    let dispute_report = list_disputes_in_snapshot(
+        &snap,
+        &DisputeQuery {
+            revision: commit.clone(),
+            accepted_tip: accepted_tip_oid.clone(),
+            dispute_id: None,
+            node_id: None,
+            participant: None,
+            subject: None,
+            project: None,
+            state: None,
+            as_of_valid: Some(req.now),
+            as_of_known: req.as_of_known,
+            max_sensitivity: Some(effective_grant.max_sensitivity),
+            grant: Some(effective_grant.clone()),
+            include_unlinked_semantic: true,
+            limit: None,
+        },
+        &commit,
+        accepted_tip_oid.is_some(),
+    )?;
 
     let mut unresolved_dispute_ids = Vec::new();
     let mut open_dispute_nodes: Set<u32> = Set::new();
@@ -866,18 +889,23 @@ pub fn derive_prism_relevance_from_graph(
     superseded_ids.extend(resolved_superseded_by_receipt);
 
     // Also include unlinked genuine disagreements directly for dissent classification.
-    let sem_report = discover_semantic_contradictions(&SemanticContradictionRequest {
-        revision: commit.clone(),
-        accepted_tip: accepted_tip_oid.clone(),
-        as_of_valid: Some(req.now),
-        as_of_known: req.as_of_known,
-        max_sensitivity: Some(effective_grant.max_sensitivity),
-        project: None,
-        subject: None,
-        grant: Some(effective_grant.clone()),
-        include_explicitly_linked: true,
-        include_non_conflicts: false,
-    })?;
+    let sem_report = discover_semantic_contradictions_in_snapshot(
+        &snap,
+        &SemanticContradictionRequest {
+            revision: commit.clone(),
+            accepted_tip: accepted_tip_oid.clone(),
+            as_of_valid: Some(req.now),
+            as_of_known: req.as_of_known,
+            max_sensitivity: Some(effective_grant.max_sensitivity),
+            project: None,
+            subject: None,
+            grant: Some(effective_grant.clone()),
+            include_explicitly_linked: true,
+            include_non_conflicts: false,
+        },
+        &commit,
+        accepted_tip_oid.is_some(),
+    )?;
     for c in sem_report
         .genuine_disagreements
         .iter()
@@ -1039,7 +1067,11 @@ pub fn derive_prism_relevance_from_graph(
             revision: 1,
             text: rec.payload.clone(),
             kind,
-            tier: PrismSourceTier::ActiveNote,
+            tier: if archived_ids.contains(&id) {
+                PrismSourceTier::GlacierArchive
+            } else {
+                PrismSourceTier::ActiveNote
+            },
             span_start: 0,
             span_end: rec.payload.len(),
             timestamp: ts,
@@ -1109,6 +1141,7 @@ pub fn derive_prism_relevance_from_graph(
         withdrawn_node_ids: withdrawn_ids.into_iter().collect(),
         unresolved_dispute_ids,
         ordinary_retrieval_top_ids,
+        io_stats,
         relevance,
     })
 }
