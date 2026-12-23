@@ -287,6 +287,11 @@
       "id": "cp-entrypoint-0200-codex-md",
       "summary": "Regenerate CODEX.md entrypoint for installed Decapod 0.200.0",
       "input_digest": "sha256:06fea06324ab627326fbd45fd1105bac729864b870edb9bbc96d39cee2c6e07d"
+    },
+    {
+      "id": "cp-entrypoint-0200-gemini-md",
+      "summary": "Regenerate GEMINI.md entrypoint for installed Decapod 0.200.0",
+      "input_digest": "sha256:a92889aedd97646af628781cde4ee7241fe498362b408106a120c4fa10243ee2"
     }
   ],
   "intents": {
