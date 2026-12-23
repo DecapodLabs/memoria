@@ -212,6 +212,11 @@
       "id": "cp-spec-interfaces-138-168",
       "summary": "Document epistemic reconciliation, dispute, correction-advisory, prism-graph, and Decapod delegation CLI contracts in INTERFACES.md",
       "input_digest": "sha256:9d16124f62c6c4e59d9d6b467886b8bcbae2bf4252c14120b51376110151935a"
+    },
+    {
+      "id": "cp-spec-security-138-168",
+      "summary": "Document epistemic anti-self-adjudication, Decapod receipt verification, prompt-injection quarantine, and anti-distortion PRISM security boundaries in SECURITY.md",
+      "input_digest": "sha256:714bc7919171259f77992b7180853e1dbdfecb2232271d3e9d029eaa85e464f8"
     }
   ],
   "intents": {
