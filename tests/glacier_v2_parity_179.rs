@@ -64,6 +64,8 @@ fn temp_repo(tag: &str) -> TempDir {
     ));
     fs::create_dir_all(&p).unwrap();
     git(&p, &["init", "-b", "main"]);
+    git(&p, &["config", "user.name", "Test179"]);
+    git(&p, &["config", "user.email", "test179@example.invalid"]);
     fs::write(p.join("README.md"), "# glacier v2 parity test\n").unwrap();
     git(&p, &["add", "README.md"]);
     git(&p, &["commit", "-m", "init"]);
