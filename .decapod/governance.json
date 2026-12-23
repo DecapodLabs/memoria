@@ -317,6 +317,11 @@
       "id": "align-0199-file-1",
       "summary": "Align AGENTS.md with published crates.io/CI Decapod 0.199.0 release",
       "input_digest": "sha256:6c0d096bdbd183e4ac249f73a18c7747626f6305fcc68e133bc51c634d822833"
+    },
+    {
+      "id": "align-0199-file-2",
+      "summary": "Align CLAUDE.md with published crates.io/CI Decapod 0.199.0 release",
+      "input_digest": "sha256:18a2c72babb46db733de8e6ad109d131a09deb937c8e70c1e6a1d6ee5776fd02"
     }
   ],
   "intents": {
