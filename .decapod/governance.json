@@ -182,6 +182,11 @@
       "id": "cp-prism-mediated-revocation",
       "summary": "Fail closed in derive_prism_relevance_from_graph_mediated when host authority is revoked",
       "input_digest": "sha256:358a52db55373a2af0f761b92466478424ed72b26a8428360fa914e16e15d215"
+    },
+    {
+      "id": "cp-epistemic-polarity-verbs",
+      "summary": "Include 3rd-person singular policy verbs in epistemic polarity cues (requires/prohibits/mandates/forbids)",
+      "input_digest": "sha256:97908c94a4d326c96e4e75698354ce3fe9526599f64a5c1595f6a3d1cbc4504d"
     }
   ],
   "intents": {

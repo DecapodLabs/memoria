@@ -904,18 +904,21 @@ fn current_unix_epoch() -> i64 {
 }
 
 const NEGATIVE_CUES: &[&str] = &[
-    "not", "never", "no", "none", "disabled", "disable", "forbidden", "forbid", "prohibited",
-    "prohibit", "blocked", "block", "deny", "denied", "disallowed", "disallow", "cannot", "cant",
-    "mustnt", "dont", "doesnt", "off", "false", "cancel", "cancelled", "canceled", "halt",
-    "halted", "stop", "stopped", "freeze", "frozen", "removed", "remove", "omit", "omitted",
-    "reject", "rejected", "avoid", "without", "never", "fail-closed", "opt-out", "manual",
+    "not", "never", "no", "none", "disabled", "disable", "disables", "forbidden", "forbid",
+    "forbids", "prohibited", "prohibit", "prohibits", "blocked", "block", "blocks", "deny",
+    "denied", "denies", "disallowed", "disallow", "disallows", "cannot", "cant", "mustnt",
+    "dont", "doesnt", "off", "false", "cancel", "cancels", "cancelled", "canceled", "halt",
+    "halts", "halted", "stop", "stops", "stopped", "freeze", "freezes", "frozen", "removed",
+    "remove", "removes", "omit", "omits", "omitted", "reject", "rejects", "rejected", "avoid",
+    "avoids", "without", "fail-closed", "opt-out", "manual",
 ];
 
 const POSITIVE_CUES: &[&str] = &[
-    "enabled", "enable", "allowed", "allow", "permitted", "permit", "required", "require",
-    "mandatory", "always", "active", "on", "true", "proceed", "unfrozen", "open", "approved",
-    "approve", "enforced", "enforce", "included", "include", "automatic", "auto", "fail-open",
-    "opt-in",
+    "enabled", "enable", "enables", "allowed", "allow", "allows", "permitted", "permit",
+    "permits", "required", "require", "requires", "mandatory", "mandate", "mandates", "always",
+    "active", "on", "true", "proceed", "unfrozen", "open", "approved", "approve", "approves",
+    "enforced", "enforce", "enforces", "included", "include", "includes", "automatic", "auto",
+    "fail-open", "opt-in",
 ];
 
 const WEEKDAYS: &[&str] = &[
