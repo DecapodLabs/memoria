@@ -117,6 +117,11 @@
       "id": "cp-edges-epistemic",
       "summary": "Add canonical epistemic lifecycle edge kinds (challenges, proposes_resolution, resolves, reopens, partial_exception, withdraws)",
       "input_digest": "sha256:fa9b2f15e7dca24736edd941e9894232ed0fb67494b2d55d40ee37f8c5ee5295"
+    },
+    {
+      "id": "cp-epistemic-module",
+      "summary": "Implement offline epistemic reconciliation, semantic contradiction discovery, durable dispute projection, and dependency-aware correction advisories",
+      "input_digest": "sha256:888dd3ee59d02730b249f023eda013e3d763f19702c996b9206c19f08947c4fa"
     }
   ],
   "intents": {
