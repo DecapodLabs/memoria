@@ -200,7 +200,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86`
+- Repository signal fingerprint: `2b73314c87069fea1b08460bd51b7df9ed0dadadd7f5c6861e5bc7b36f6179cb`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (32 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (47 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -219,3 +219,9 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## PRISM qualification
 The local `prism-relevance` command accepts a JSON request, history, lineage map and withdrawn keys via stdin as defined by `PrismInput` in src/main.rs. It returns relevance reasons only for the supplied data. The caller must supply authorized data and authentic grants. This pure transformation never fetches private history. Ordinary `rank` remains the default retrieval path.
+
+## Native Rust Stdio MCP Interface (`src/mcp.rs`, `#182`, `#212`)
+
+- **Entrypoints:** `memoria [--store <PATH>] mcp schema [--allow-writes]` and `memoria [--store <PATH>] mcp serve [--framing jsonl|content-length] [--allow-writes]`.
+- **Store scoping & fail-closed boundaries:** Tool arguments cannot override the configured `--store` / `MEMORIA_STORE` (`store_override_denied`). Default mode is read-only (`memoria_recall`, `memoria_provenance`, `memoria_status`, `memoria_scan_injection`); write tools (`memoria_remember`, `memoria_revise`) require explicit `--allow-writes` (`read_only_session_denied` otherwise) and preserve mandatory 14-field classification and append-only revision lineage. Destructive host memory verbs (`memory_write`, `memory_delete`) are refused by design (`destructive_mutation_unsupported`).
+- **Verification:** Covered by `tests/mcp_qualification_182.rs` and the sanitized Omnigent `0.27.0` qualification report in `docs/benchmarks/issue-212-omnigent-qualification.md`.
