@@ -186,6 +186,11 @@
       "id": "spec-file-4",
       "summary": "Update living spec / projection .decapod/managed/specs/SEMANTICS.md (#138, #168)",
       "input_digest": "sha256:33cbc76522cccaa36eec15c6ea9adb102e554c6c39a0383053352b866f3c3ce6"
+    },
+    {
+      "id": "spec-file-5",
+      "summary": "Update living spec / projection .decapod/managed/specs/INTENT.md (#138, #168)",
+      "input_digest": "sha256:eb0900a989f672dfc7ca53fa1ac12f8f6b551ca128fc8d8034ed83427da7ab5e"
     }
   ],
   "intents": {
