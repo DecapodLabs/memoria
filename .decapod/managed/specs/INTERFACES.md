@@ -10,6 +10,15 @@ continuity accepts outstanding_only. Obligation rows report searched responses. 
 
 continuity accepts project and as_of, with optional role, recipient, revision and checkpoint. remember accepts versioned links and an outgoing preview. revise accepts an expected store, revision, node ID and record digest.
 
+## Governed Epistemic Reconciliation & Graph-Backed PRISM CLI Interfaces (`#138`, `#168`)
+
+Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/store.rs`):
+- `memoria semantic-contradictions [REV]` (or stdin JSON `SemanticContradictionRequest`): Read-only discovery of previously unlinked semantic contradictions (`memoria.semantic_contradictions.v1`), classifying `genuine_disagreement`, `explicitly_linked`, `temporal_difference`, `scope_difference`, `partial_exception`, and `contextual_difference`, enforcing `accepted_tip` ancestry when supplied, and quarantining prompt-injection assertions.
+- `memoria disputes [REV]` / `memoria dispute-get [REV DISPUTE_ID]` (or stdin JSON `DisputeQuery`): Durable connected-component dispute projection (`memoria.disputes.v1`) addressable by stable `dispute:<min_node_id>`, participating node, participant, or subject across revisions, preserving competing assertions, `#158` independent-origin accounting, restricted-evidence omission counts, partial exceptions, non-authoritative proposals, rejected unauthorized attempts, Decapod-verified resolutions, late evidence, reopen events, and 1-result budget continuation.
+- `memoria correction-advisories` (stdin JSON `CorrectionAdvisoryRequest`): Dependency-aware correction advisories (`memoria.correction_advisories.v1`) over `DependsOn | DerivedFrom` only, separating non-propagating citations (`InformedBy`, `SupportedBy`, `VerifiedBy`), collapsing diamond paths and duplicate/out-of-order deliveries, distinguishing `nomenclature_only_no_invalidation` from `substantive_correction`, flagging stale checkpoints, and failing closed on revoked recipients without mutating Decapod authority.
+- `memoria prism-graph` / `memoria prism-graph-mediated` (stdin JSON `GraphPrismRequest`; mediated variant requires `MEMORIA_HOST_AUTHORITY_FILE`): Provenance-backed PRISM (`memoria.prism_graph.v1`) reading accepted Git graph state directly, ignoring `caller_supplied_labels`, preserving material dissent even at `max_reasons = 1`, and returning `ordinary_retrieval_top_ids` for direct `#138` comparison.
+- `memoria epistemic-open`, `epistemic-exchange`, `epistemic-consume-approval`, `epistemic-admit`, `epistemic-reopen`, `epistemic-verify`: Thin CLI delegations to `src/decapod_kernel.rs` operating exclusively on the embedded `decapod` binary (`todo`, `workspace ensure`, `govern policy grant|consume`, `govern health claim|proof|inspect`, `obligation add|complete`).
+
 ## Independent publication evidence (#167)
 
 provenance returns an evidence object for verify-provenance. The reader may supply a trusted_revision and the original admission receipt. An offline answer reports unknown currency. An untrusted revision does not qualify as verified main.

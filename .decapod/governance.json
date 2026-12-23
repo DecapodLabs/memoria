@@ -207,6 +207,11 @@
       "id": "cp-spec-architecture-138-168",
       "summary": "Document governed epistemic reconciliation, Decapod kernel delegation, bitemporal 3-way sync, and graph-backed PRISM in ARCHITECTURE.md",
       "input_digest": "sha256:396ce17ef6cfcacf5ef57c718dafb240c9f209189f9b5054972f4f8e214915f2"
+    },
+    {
+      "id": "cp-spec-interfaces-138-168",
+      "summary": "Document epistemic reconciliation, dispute, correction-advisory, prism-graph, and Decapod delegation CLI contracts in INTERFACES.md",
+      "input_digest": "sha256:9d16124f62c6c4e59d9d6b467886b8bcbae2bf4252c14120b51376110151935a"
     }
   ],
   "intents": {
