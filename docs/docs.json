@@ -88,6 +88,12 @@
           "description": "Multi-device sync, sharing, snapshots, recovery, Glacier migration, and template upgrades."
         },
         {
+          "slug": "shared-second-brains",
+          "title": "Shared Second Brains",
+          "file": "shared-second-brains.md",
+          "description": "Collaborate across independently owned personal and shared Git stores with SSH provenance, strict boundaries, and offline safety."
+        },
+        {
           "slug": "decapod-integration",
           "title": "Independent Operation & Decapod",
           "file": "decapod-integration.md",

@@ -44,6 +44,7 @@ Memoria's quickstart handoff ([First Task: Save & Recall xkcd](xkcd-quickstart/)
 
 - **256-byte datagram ceiling:** Each node holds up to 240 UTF-8 payload bytes. Split longer notes into linked atomic datagrams and store large binary files (up to 64 MiB) via `memoria blob-put`.
 - **Append-only Git history after `redact`:** `memoria redact` removes a note from active search, resurfacing, and exports and blocks resurrection, but prior Git commits still contain earlier bytes. For hard removal of an accidentally committed secret, run a filtered `memoria export`, initialize a new private repo, and delete the old repository and clones.
+- **Full-clone visibility & non-recallable prior copies in shared stores:** Any Git clone exposes all reachable history to its reader (`per_record_acl_in_full_clone: "unsupported"`, `write_limited_in_shared_branch: "unsupported_without_host_or_branch_protection"`, `prior_copies_non_recallable: true`). Isolate distinct audiences into separate repositories or an independently mediated scope. Offline reads from pinned or cached snapshots always report `currency: "unknown"`, `permission_currency: "unknown"`, and `revocation_status_unverifiable_offline: true`. Run `memoria store-boundaries` for the complete machine-readable contract.
 - **`git gc` on very large Glacier repos (5M+ records):** Pre-compressed `.mba` archive blobs can add delta-compression overhead during `git gc` until `.gitattributes` `*.mba -delta` optimization is shipped.
 
 ---

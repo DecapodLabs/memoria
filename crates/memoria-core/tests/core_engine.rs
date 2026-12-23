@@ -371,6 +371,7 @@ fn older_v1_minimal_repo_compatibility() {
             max_commits: None,
             max_blobs: None,
             additional_heads: Vec::new(),
+            redact_omitted_counts: false,
         })
         .unwrap();
     assert_eq!(lin["logical_id"], 1);

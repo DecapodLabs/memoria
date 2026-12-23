@@ -1423,12 +1423,16 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
     }))
 }
 
-/// Store scope descriptor for multi-store denied-store-isolated research recovery (#133).
+/// Store scope descriptor for multi-store denied-store-isolated research recovery (#133, #194).
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ResearchStoreScope {
     pub store_id: String,
     pub revision: String,
     pub permitted: bool,
+    /// Optional path to an isolated Git repository root for this store scope.
+    /// Denied stores (`permitted == false`) are never opened or read.
+    #[serde(default)]
+    pub repo_path: Option<String>,
     #[serde(default)]
     pub denied_sources: Vec<String>,
     /// Optional multidimensional classification filter (`Predicate` JSON).
@@ -1496,9 +1500,14 @@ pub fn recover_related_research(req: &ResearchRecoveryRequest) -> Result<Value> 
             fuzzy_vocab_budget: req.fuzzy_vocab_budget,
             fuzzy_candidate_budget: req.fuzzy_candidate_budget,
             denied_sources: store.denied_sources.clone(),
-            filter: None,
+            filter: store.filter.clone(),
         };
-        let res = rank_search(&rank_req)?;
+        let res = match store.repo_path.as_deref() {
+            Some(path) => crate::store::with_repo_root(std::path::Path::new(path), || {
+                rank_search(&rank_req)
+            })?,
+            None => rank_search(&rank_req)?,
+        };
         let rev = res["revision"].as_str().unwrap_or(&store.revision).to_string();
         store_coverages.push(json!({
             "store_id": store.store_id,
@@ -2161,15 +2170,43 @@ pub fn evidence_query(
     limit: usize,
     stale_after_secs: u64,
 ) -> Result<Value> {
+    evidence_query_filtered(rev, query, now, limit, stale_after_secs, None)
+}
+
+/// Typed evidence resolution with optional multidimensional classification filter.
+/// When `predicate` is present, excluded and redacted records are filtered out BEFORE
+/// scoring, DF/IDF computation, truth-chain resolution, and dispute expansion so no
+/// unfiltered record can leak through `remembered_facts`, `matched_original_ids`, or `disputes`.
+pub fn evidence_query_filtered(
+    rev: &str,
+    query: &str,
+    now: u64,
+    limit: usize,
+    stale_after_secs: u64,
+    predicate: Option<&crate::Predicate>,
+) -> Result<Value> {
     let commit = revision(rev)?;
     let snap = Snapshot::load(&commit)?;
     let truth = TruthIndex::from_snapshot(&snap);
-    let hits = score_corpus(&snap, query, true);
+    let node_permitted = |id: u32| -> bool {
+        let Some(rec) = snap.records.get(&id) else {
+            return false;
+        };
+        if rec.payload == "[REDACTED]" || crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+            return false;
+        }
+        predicate.is_none_or(|pred| pred.matches(rec.metadata))
+    };
+    let hits = if let Some(pred) = predicate {
+        score_corpus_filtered(&snap, query, true, None, None, &[], 0, &[], Some(pred)).0
+    } else {
+        score_corpus(&snap, query, true)
+    };
     let min_threshold = 0.15_f64;
 
     let raw_qualifying: Vec<ScoredHit> = hits
         .into_iter()
-        .filter(|h| h.score >= min_threshold)
+        .filter(|h| h.score >= min_threshold && node_permitted(h.id))
         .collect();
 
     if raw_qualifying.is_empty() {
@@ -2221,6 +2258,9 @@ pub fn evidence_query(
             any_broken_chain = true;
         }
         for &term_id in &res.terminals {
+            if !node_permitted(term_id) {
+                continue;
+            }
             let entry = resolved_map
                 .entry(term_id)
                 .or_insert_with(|| ResolvedEvidence {
@@ -2236,12 +2276,17 @@ pub fn evidence_query(
             }
             entry.matched_terms.extend(h.matched_terms.iter().cloned());
             if term_id != h.id {
-                entry
-                    .superseded_from
-                    .extend(res.superseded_from.iter().copied());
+                entry.superseded_from.extend(
+                    res.superseded_from
+                        .iter()
+                        .copied()
+                        .filter(|&sid| node_permitted(sid)),
+                );
             }
             if let Some(peers) = res.disputed_peers.get(&term_id) {
-                entry.disputed_with.extend(peers.iter().copied());
+                entry.disputed_with.extend(
+                    peers.iter().copied().filter(|&pid| node_permitted(pid)),
+                );
             }
             if res.cycle_detected || res.budget_exceeded {
                 entry.chain_uncertain = true;
@@ -2321,7 +2366,7 @@ pub fn evidence_query(
             selected_meta.insert(id, ev);
 
             for peer_id in peers {
-                if selected_set.contains(&peer_id) || !snap.records.contains_key(&peer_id) {
+                if selected_set.contains(&peer_id) || !node_permitted(peer_id) {
                     continue;
                 }
                 let peer_ev = all_by_id
