@@ -126,6 +126,11 @@
       "id": "cp-03-glacier-cli",
       "summary": "feat(glacier): preserve epistemic metadata, Decapod receipts, redaction tombstones, and selective snapshots (#138, #168)",
       "input_digest": "sha256:906c724b88e320c1a3c6537f02a7be4f2dd97ce26386ca0659844f524b4d7ac5"
+    },
+    {
+      "id": "cp-04-store",
+      "summary": "fix(store): delegate Glacier commits transparently in Snapshot::load and capture_local_conditional (#168)",
+      "input_digest": "sha256:df0aebc5c2e2f5dab0df35035d4010ef66eb09ee244c95af07e17c218850170a"
     }
   ],
   "intents": {

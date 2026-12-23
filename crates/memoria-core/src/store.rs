@@ -473,6 +473,14 @@ impl Snapshot {
     }
 
     pub fn load_with_counts(commit: &str) -> Result<(Self, usize, usize)> {
+        if crate::glacier_cli::is_glacier_commit(commit) {
+            let (snap, stats) = crate::glacier_cli::load_glacier_snapshot(commit)?;
+            return Ok((
+                snap,
+                stats.blocks_inflated + stats.ledgers_opened + stats.adjacency_shards_opened + 1,
+                stats.bytes_read as usize,
+            ));
+        }
         let listing = git(
             &["ls-tree", "--full-tree", "-rz", commit, "--", "note-data"],
             &[],
@@ -1283,6 +1291,14 @@ pub fn capture_local_conditional(
         _ => None,
     };
     let existing_branch = next_item(&mut pos)?.map(|(oid, _, _)| oid);
+
+    if raw_graph.is_none() && crate::glacier_cli::is_glacier_commit(&base) {
+        let target_branch = match &condition {
+            crate::engine::WriteCondition::ExpectedRef { ref_name, .. } => ref_name.clone(),
+            crate::engine::WriteCondition::ExpectedBase(_) => branch.clone(),
+        };
+        return crate::glacier_cli::glacier_capture(&base, &target_branch, request);
+    }
 
     if let (Some(now), Some(cutoff)) = (request.archive_now, request.archive_age_secs) {
         crate::archive::maybe_archive_before_capture(&base, now, cutoff)?;
