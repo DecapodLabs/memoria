@@ -92,6 +92,8 @@ pub fn help_info() -> Value {
             "memoria sync",
             "memoria recover-store [REV]",
             "memoria verify-append <BASE> <CANDIDATE>",
+            "memoria publish-preview / publish-apply / publish-withdraw",
+            "memoria follow-add / follow-list / follow-remove / follow-refresh / follow-recall / follow-import",
             "memoria discover"
         ],
         "note": "Run `memoria discover` for the complete machine-readable capability manifest."

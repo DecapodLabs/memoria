@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "7ea6dfc69ec21303868e9034ba2e6aac25623199",
+    "accepted_commit": "aa9ab202464a5c18810a3ba93aaec49e5e4a18de",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -53,6 +53,11 @@
         "statement": "A reader can reconstruct open questions, entity matches and conflicts only from visible evidence at the pinned revision and time.",
         "status": "open"
       },
+      "claim:scoped-replay": {
+        "falsifier": "A hidden, stale, ambiguous or branch-only assertion silently changes a confirmed answer.",
+        "statement": "Only current visible evidence settles scoped requests or confirms an alias at a pinned accepted revision.",
+        "status": "open"
+      },
       "trajectory:0405a05ca3ad03b1": "policy.control denied basic trust. Prior reflection journal retained after lease renewal reported custody changed.",
       "trajectory:755e512778c81f5e": "Pending independent acceptance of the changed verifier and release-bound projection reconciliation. Previous optional mediated write denials preserved in Git history.",
       "trajectory:86f23a5b831957ae": "Private branch rules unavailable on tested plan. Public template still inherits development merge authority.",
@@ -60,61 +65,31 @@
     }
   },
   "change": {
-    "id": "change_01MAG3X000QZS4EBBT3D8DAW3R",
-    "base_commit": "7ea6dfc69ec21303868e9034ba2e6aac25623199",
+    "id": "change_01MAGMRED4HTM598SDV28KN36J",
+    "base_commit": "aa9ab202464a5c18810a3ba93aaec49e5e4a18de",
     "target_base": "origin/main"
   },
   "claims": {
-    "scoped-replay": {
-      "statement": "Only current visible evidence settles scoped requests or confirms an alias at a pinned accepted revision.",
-      "falsifier": "A hidden, stale, ambiguous or branch-only assertion silently changes a confirmed answer.",
+    "claim:independent-follow-195": {
+      "statement": "Independent following maintains a Git-native local registry and isolated read-only mirrors supporting pinned read-only recall, on-demand refresh with divergent/fork/replay/truncated/renamed/spoofed/revoked/interrupted handling, untrusted-data quarantine, and deliberate non-recursive local import without mutating personal preferences or granting authority.",
+      "falsifier": "Any followed content modifies policies/grants/preferences, triggers recursive full-graph import, accepts spoofed/divergent history silently, conflates distinct owners, or fetches inaccessible private source ancestry.",
+      "status": "open"
+    },
+    "claim:selective-publish-196": {
+      "statement": "Selective publication constructs an independent destination Git transaction with deterministic ID remapping, exact preview/approval digest, #199 monotonic scope and #200 host-mediated authority, idempotency, 3-way reconciliation, and withdrawal without leaking excluded canaries or private commit ancestry.",
+      "falsifier": "Any destination Git object contains excluded private canaries or shares commit ancestry with the private source, or any unauthorized/stale/wrong-remote/changed-visibility/missing-public-intent/bad-digest/failed-admission attempt mutates source or destination.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "scoped-history",
-      "summary": "Cite scoped follow-up evidence and abstain on disputed identity support",
-      "input_digest": "sha256:615cdf3ce24fae2d87dcad6523975a2992fbd3e9588d94ee40bcc6f986a5af34"
-    },
-    {
-      "id": "merge-formula",
-      "summary": "Merge the accepted Homebrew formula before replay validation",
-      "input_digest": "sha256:0ae6d029bfc4de2ccc1b1bc67a0691e0a3c2d064137bfb78550c038ead6da443"
-    },
-    {
-      "id": "review-formula",
-      "summary": "Refresh scoped replay reviews for current main",
-      "input_digest": "sha256:328e62ceda1f212036d08a07409a9081c3d41bc6f6cadb1138084c7f2e76f64a"
-    },
-    {
-      "id": "cache-replay",
-      "summary": "Inspect derived search bindings and exclude withdrawn evidence during scoped review",
-      "input_digest": "sha256:54fd34c24a1ba2fa1b3946ad2cece34a1c39f743b3cb6865f2a4ade523172a77"
-    },
-    {
-      "id": "reconcile-shared",
-      "summary": "Merge shared store boundaries before scoped review verification",
-      "input_digest": "sha256:9df39885964771f2bc9feb617e8ebebfc665f573303293790c54f088840ee99a"
-    },
-    {
-      "id": "bind-shared",
-      "summary": "Refresh scoped check reviews against shared store integration",
-      "input_digest": "sha256:3c99d87c27317d0f6ed7b44b7f5fd964038125bab161eb2b97e09d0f6fc3cace"
-    },
-    {
-      "id": "reconcile-scope",
-      "summary": "Merge host authority restrictions before scoped review verification",
-      "input_digest": "sha256:feb977e9222cced0526c0d0388f97ed3dc9009e8aacf09708e243ff797304b3e"
-    },
-    {
-      "id": "bind-scope",
-      "summary": "Refresh scoped review evidence against host authority changes",
-      "input_digest": "sha256:b1fcfe07caa0ace22601e242b71b126b52fd9e83a3b1af0a5a48282752e281e6"
+      "id": "cp-196-195-1",
+      "summary": "Implement selective publication (#196), independent cross-owner following (#195), withdrawn graph-hop fix, CLI/docs/specs, and full E2E qualification suite completing #194.",
+      "input_digest": "sha256:e49e73c567d33146a0d22440e85a63ac17682ffdab39a4927ebcf07ffabf6ee3"
     }
   ],
   "intents": {
-    "intent:change_01MAG3X000QZS4EBBT3D8DAW3R": {
+    "intent:change_01MAGMRED4HTM598SDV28KN36J": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -124,14 +99,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+      "id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
-      "refined_intent": "Qualify offline omission and alias replay for #176 and #177\n\nCorrect stale evidence and conflicting identity handling across accepted revisions. Measure missing requests and false positives on frozen-clock synthetic Git histories. Preserve independent offline operation, scope and immutable citations.",
+      "raw_intent": "Implement selective publication (#196) and independent following (#195)",
+      "refined_intent": "Implement selective publication (#196) and independent following (#195)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -144,7 +119,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Qualify #176 and #177 on frozen Git histories. Verify scope, withdrawn evidence and incomplete derived index coverage under #178 without mutating the repository or derived state. Preserve offline operation, provenance, and immutable citations.",
+      "intent": "Implement P0 selective publication (#196) and independent cross-owner following (#195) under Decapod governance, completing the Selective publication and independent following subsection of #194.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -154,339 +129,167 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.",
-          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
-          "spec_material_hash": "19c7189bb7501eeaa1062efef5c5df01149ce18642802d4168a9907201927e45"
+          "reason": "Documented crates/memoria-core/src/selective_publish.rs and crates/memoria-core/src/follow.rs module boundaries, zero-ancestry destination transactions, and isolated follow mirrors.",
+          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
+          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
+          "spec_material_hash": "ddae8d5c766d93dc169d6db371e53826c6fa5b71b8b025e72757f0ff938e463c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.",
-          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
-          "spec_material_hash": "9974bdc51212c96c59261b6f04306c5ffd8e041922c25e25341ea1f8b1618d2b"
+          "reason": "Added publish-preview, publish-apply, publish-withdraw, follow-add, follow-list, follow-remove, follow-refresh, follow-recall, and follow-import CLI contracts.",
+          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
+          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
+          "spec_material_hash": "b94f0b4c460e413f6c093b166f12e0baaa9f8cc45e7350053fe43a4178867d15"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Read canonical Git data even with a broken cache. Offer a revision-pinned index rebuild as an explicit action. Preserve independent disagreement findings.",
-          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
-          "spec_material_hash": "d281643d3c6f0b6c2e87d9c687c8c78521dd5a0b2b252443187c2e726817e61e"
+          "reason": "Documented selective publication preview/apply/withdraw workflows, forge visibility unobservability, prior-copy non-recallability, and isolated mirror follow operations.",
+          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
+          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
+          "spec_material_hash": "230530430117f89e309bef24585e5bd9b18dd0e1cd6749bf343001715ae09c4e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.",
-          "reviewed_code_fingerprint": "8ccbfbaaa6dee811348ecfaeb2d96ad0bcbccc96a53c6e3e9cc92ef43a2543d1",
-          "reviewed_diff_fingerprint": "00aabc2bb8e670ec6612b7d22c4aa702a218a3e77f316c3e27a4463ef214708c",
-          "spec_material_hash": "97a4e03af4af30b8a25e04847123101026f174f298ca9c77b37d4f73e234ef41"
+          "reason": "Documented independent destination ancestry, #199/#200 Promote authority preconditions, graph-hop withdrawn-node suppression in retrieval.rs, and untrusted external follow quarantine.",
+          "reviewed_code_fingerprint": "24839bd5631c315005fbbaef3cc2d2575c5d268054144a594a3a84e1a45b7347",
+          "reviewed_diff_fingerprint": "9901e1e59c613faa6a845e916c1d6b02d75a5246baf6d0e8bad55925fdf3a75e",
+          "spec_material_hash": "2a22cc8ee171c38b78a098c9f173fd17c8c1c0ed755a1c0754a001052046c9c9"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify offline omission and alias replay for #176 and #177",
+      "title": "Implement selective publication (#196) and independent following (#195)",
       "todo_ids": [
-        "code_01mag3vn8sf2s02v"
+        "feat_01magmr2ana4bzak"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797991226Z"
+      "updated_at": "1798002461Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:5a23fc714915f7848e072b89298dfc8516ada224e85c9afc463896e2ec4a9066",
+      "artifact_hash": "sha256:41e44f391e1e2ffc34af3992a6bb48b011e32e1cc3f37375ba0fe03318bcfc7f",
       "checks": [
         {
-          "name": "patch_whitespace",
+          "name": "ops_and_docs_142_144",
+          "status": "passed"
+        },
+        {
+          "name": "selective_publish_and_follow_196_195",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "detail": "trajectory:branch_01MAGMREDRKTYQGAS43GZ4KP6N",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
-          },
-          {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "event_id": "event:8",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 8
-          },
-          {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "event_id": "event:9",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 9
-          },
-          {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "event_id": "event:10",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 10
-          },
-          {
-            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "event_id": "event:11",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 11
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 11,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ": {
+          "branch_01MAGMREDRKTYQGAS43GZ4KP6N": {
             "evidence_only": true,
-            "id": "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
-            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "id": "branch_01MAGMREDRKTYQGAS43GZ4KP6N",
+            "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
             "steps": [
               {
-                "action": "validation",
-                "command": "git diff --check",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/sync.rs",
+                  "crates/memoria-core/src/librarian.rs",
+                  "crates/memoria-core/src/shared_domain.rs",
+                  "crates/memoria-core/src/lifecycle.rs",
+                  "crates/memoria-core/src/store.rs",
                   "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
                   "crates/memoria-core/src/review.rs",
-                  "tests/sync.rs",
+                  "src/ops.rs",
+                  "src/sync.rs",
+                  "src/main.rs",
+                  "crates/memoria-core/src/selective_publish.rs",
+                  "crates/memoria-core/src/follow.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "src/lib.rs",
+                  "src/main.rs",
+                  "src/ops.rs",
+                  "tests/selective_publish_and_follow_196_195.rs",
+                  "docs/selective-publication-and-following.md",
+                  "docs/docs.json",
                   "docs/cli-reference.md",
-                  "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times."
+                  "docs/shared-second-brains.md",
+                  "docs/isolation-and-privacy.md"
                 ],
                 "proof_refs": [
-                  "patch_whitespace"
+                  "selective_publish_and_follow_196_195",
+                  "ops_and_docs_142_144"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Verify cache coverage using bounded reads of manifest, partition hashes and visible rank bindings. Exercise refusal to surface withdrawn guidance and explicit repair."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 7,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:8",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Reconcile #205 shared store changes with the reviewed index and scope checks."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 8,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:9",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Bind scoped review checks to accepted 8e01b87 after merge."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 9,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:10",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Integrate #206 host authority and monotonic scope restrictions in the scoped review candidate."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 10,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "command": "git diff --check",
-                "custody_event_id": "event:11",
-                "observations": [
-                  "src/sync.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "tests/sync.rs",
-                  "docs/cli-reference.md",
-                  "Bind scoped review checks to accepted e81e237 after merge."
-                ],
-                "proof_refs": [
-                  "patch_whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 11,
-                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "git diff --check"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Bind scoped review checks to accepted 8e01b87 after merge.",
-        "Bind scoped review checks to accepted e81e237 after merge.",
-        "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times.",
-        "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes.",
-        "Integrate #206 host authority and monotonic scope restrictions in the scoped review candidate.",
-        "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target.",
-        "Reconcile #205 shared store changes with the reviewed index and scope checks.",
-        "Verify cache coverage using bounded reads of manifest, partition hashes and visible rank bindings. Exercise refusal to surface withdrawn guidance and explicit repair."
-      ],
+      "evidence": [],
       "inspected_files": [
         "crates/memoria-core/src/admission.rs",
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/librarian.rs",
+        "crates/memoria-core/src/lifecycle.rs",
+        "crates/memoria-core/src/review.rs",
+        "crates/memoria-core/src/shared_domain.rs",
+        "crates/memoria-core/src/store.rs",
+        "src/main.rs",
+        "src/ops.rs",
         "src/sync.rs"
       ],
-      "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+      "intent_id": "intent:change_01MAGMRED4HTM598SDV28KN36J",
       "modified_files": [
-        "crates/memoria-core/src/archive.rs",
-        "crates/memoria-core/src/review.rs",
+        "crates/memoria-core/src/follow.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/selective_publish.rs",
+        "crates/memoria-core/src/store.rs",
         "docs/cli-reference.md",
-        "tests/sync.rs"
+        "docs/docs.json",
+        "docs/isolation-and-privacy.md",
+        "docs/selective-publication-and-following.md",
+        "docs/shared-second-brains.md",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/ops.rs",
+        "tests/selective_publish_and_follow_196_195.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -494,10 +297,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+      "run_id": "branch_01MAGMREDRKTYQGAS43GZ4KP6N",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mag3vn8sf2s02v",
+      "task_id": "feat_01magmr2ana4bzak",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
