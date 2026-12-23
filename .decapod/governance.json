@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
+    "accepted_commit": "8e01b871c25c049442e87197c60af20a4fc86aad",
     "unresolved": {
       "claim:discovery": {
         "falsifier": "Rust journey returns different revisions, duplicate nodes or accepts invalid limits.",
@@ -55,81 +55,34 @@
     }
   },
   "change": {
-    "id": "change_01MAG0K5NT26ES57SFW70X93GA",
-    "base_commit": "bcaeaa747cb2665ce47af7cc3358edf155f4f270",
+    "id": "change_01MAG9CFFV2P0AVMCE1FM7VSS4",
+    "base_commit": "8e01b871c25c049442e87197c60af20a4fc86aad",
     "target_base": "origin/main"
   },
   "claims": {
-    "shared-domain-boundaries": {
-      "statement": "Shared second brains explicitly distinguish the 5 principal roles, reject unsupported per-record ACLs and unenforceable write-limited claims in full Git clones with UNSUPPORTED_ENFORCEMENT and prior_copies_non_recallable=true, fail closed on wrong/ambiguous destinations or read-only writes, and prove non-transferable authority.",
-      "falsifier": "Any handle/signature/forwarded bundle grants access, a full-clone per-record ACL request succeeds, a wrong-store or read-only write mutates Git, or shared-store access transfers authority to personal stores.",
+    "claim-179-glacier-v2": {
+      "statement": "memoria.scale.v2 preserves all 14 Metadata dimensions, DatagramPlane, provenance, attention, attachments, bitemporal state, and SHA-256 overflow blobs across capture, migration, archive seal, 3-way reconciliation, and native MemoriaEngine/unified_recall/librarian/derived_views/prism reads with zero Decapod deps in memoria-core and bit-for-bit wire-byte parity",
+      "falsifier": "Any field drop, plane/sensitivity leak, wire-byte drift, or failed cargo test --workspace --locked / decapod validate",
       "status": "supported",
       "proof_refs": [
-        "crates/memoria-core/src/shared_domain.rs",
-        "tests/shared_second_brain_194.rs"
-      ]
-    },
-    "shared-signing-concurrency-isolation": {
-      "statement": "SSH-signed captures honor commit.gpgsign=true, concurrent additions and linked revisions preserve append-only history without rewriting, ambiguous revise queries fail closed with AMBIGUOUS_TARGET, recall/recover-research/glacier_rank enforce filters and denied sources before scoring/evidence without canary or count leakage, and offline snapshots explicitly declare unknown currency and permission currency.",
-      "falsifier": "Signed captures omit SSH signatures, filtered or denied records leak into matches/evidence/DF-IDF/counts, ambiguous revise silently picks matches[0], concurrent revise loses history, or offline reads omit unknown currency/permission limitations.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/shared_second_brain_194.rs",
-        "tests/sync.rs"
+        "tests/glacier_cli_qualification.rs",
+        "tests/glacier_v2_parity_179.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "shared-brains-194-v1",
-      "summary": "feat(shared-domain): qualify shared second brains across independent stores and human principals (#194)",
-      "input_digest": "sha256:5b087a8108739477bc97f99742b144ec0a7eb84970ff26349e44d55f02681924"
-    },
-    {
-      "id": "shared-brains-194-v2",
-      "summary": "fix(shared-domain): qualify Predicate path, destination precedence, and deterministic Glacier timestamps (#194)",
-      "input_digest": "sha256:3aea792b0853d443323c15a3f97768c20b615609c0c1819f7f1ad8f68c1ff50e",
+      "id": "chk-179-glacier-v2",
+      "summary": "Implement memoria.scale.v2 schema parity, DatagramPlane wall, native Glacier subsystem wiring, and 2026-12-22 wire-byte regression suite (#179)",
+      "input_digest": "sha256:8e3398136d87d8be99d0d0d230e7b198f4c3169fe0d13858f7a5afba1abd46aa",
       "proof_refs": [
-        "crates/memoria-core/src/shared_domain.rs",
-        "tests/shared_second_brain_194.rs"
-      ]
-    },
-    {
-      "id": "shared-brains-194-merge-198",
-      "summary": "Merge origin/main (#198) and preserve shared second-brain qualification (#194)",
-      "input_digest": "sha256:6da600f959a38d052fe6b541f5d4fdbe9d6a3008ead1a3a1dba5007953e6133c",
-      "proof_refs": [
-        "tests/shared_second_brain_194.rs",
-        "tests/sync.rs"
-      ]
-    },
-    {
-      "id": "shared-brains-194-post-merge-review",
-      "summary": "chore(governance): bind spec reviews to post-merge diff against origin/main (#194)",
-      "input_digest": "sha256:167cfda3112c4ca44bd502166070a424b65baa93aa5ab5a068b079e73d1be840",
-      "proof_refs": [
-        "tests/shared_second_brain_194.rs"
-      ]
-    },
-    {
-      "id": "shared-brains-194-merge-d23f06e",
-      "summary": "Merge origin/main d23f06e (Homebrew v0.1.1 sync) into shared second brains (#194)",
-      "input_digest": "sha256:e9d3061be4e6aa4dc9a3938048479135f33f7c9e194c6fdc525b69d21fdbfe06",
-      "proof_refs": [
-        "tests/shared_second_brain_194.rs"
-      ]
-    },
-    {
-      "id": "shared-brains-194-review-d23f06e",
-      "summary": "chore(governance): bind spec reviews to origin/main d23f06e (#194)",
-      "input_digest": "sha256:c3d2002468d8deab0ee8e1a59b579898bf0c211ba10cede9f67ddc3acb4bc15f",
-      "proof_refs": [
+        "tests/glacier_v2_parity_179.rs",
         "tests/shared_second_brain_194.rs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAG0K5NT26ES57SFW70X93GA": {
+    "intent:change_01MAG9CFFV2P0AVMCE1FM7VSS4": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -139,14 +92,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+      "id": "intent:change_01MAG9CFFV2P0AVMCE1FM7VSS4",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify shared second brains across independently owned stores and human principals (#194)\n\nImplement shared-domain 5-role principal & Git clone boundary contracts, fix signing/filter/evidence/revise/multi-repo/glacier/count-redaction gaps, add two-human two-client walkthrough & comprehensive qualification tests, and validate in Decapod Linux container.",
-      "refined_intent": "Qualify shared second brains across independently owned stores and human principals (#194)\n\nImplement shared-domain 5-role principal & Git clone boundary contracts, fix signing/filter/evidence/revise/multi-repo/glacier/count-redaction gaps, add two-human two-client walkthrough & comprehensive qualification tests, and validate in Decapod Linux container.",
+      "raw_intent": "Glacier v2 schema parity and 2026-12-22 wire-byte regression suite (#179)",
+      "refined_intent": "Glacier v2 schema parity and 2026-12-22 wire-byte regression suite (#179)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -159,7 +112,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Qualify shared second brains across independently owned stores and human principals (#194)\n\nImplement shared-domain 5-role principal & Git clone boundary contracts, fix signing/filter/evidence/revise/multi-repo/glacier/count-redaction gaps, add two-human two-client walkthrough & comprehensive qualification tests, and validate in Decapod Linux container.",
+      "intent": "Glacier v2 schema parity and 2026-12-22 wire-byte regression suite (#179)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -169,198 +122,125 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Post-merge spec review bound to committed HEAD vs origin/main d23f06e for #194 shared_domain, SSH signing, ops hardening, multi-repo research recovery, glacier_rank, and zero-leakage counts.",
-          "reviewed_code_fingerprint": "c9ffb1f98e6a242a8729774bdc5587c8a25441fc719da13872f828736a54d817",
-          "reviewed_diff_fingerprint": "3fd80b7840a4614e6964a46fd246ac766bbe8a5e5afd8241af41d964b3a1b0b4",
-          "spec_material_hash": "37977f23a3b49ae0923d93717cc8991779175acfc465d201ca3e6032a6c17252"
+          "reason": "Documented memoria.scale.v2 wire format, DatagramPlane wall, aux overflow preservation, and native Glacier subsystem wiring merged cleanly with #194 shared second brains",
+          "reviewed_code_fingerprint": "8de906e9ee64e9c70f5a05166270d0e85cc215fe45350431d46435197459d7f0",
+          "reviewed_diff_fingerprint": "13add23a94d55add0838e5c5a294102f1ec5a5bc5986e4b28952e1689c5bd2f1",
+          "spec_material_hash": "f6586605edc4bb426921c74d8b620b7c942c6c9363c629b6ca8222a15536e6f0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Post-merge spec review bound to committed HEAD vs origin/main d23f06e for #194 store-boundaries, verify-forwarded-reference, --redact-counts, destination/audience binding, and typed errors.",
-          "reviewed_code_fingerprint": "c9ffb1f98e6a242a8729774bdc5587c8a25441fc719da13872f828736a54d817",
-          "reviewed_diff_fingerprint": "3fd80b7840a4614e6964a46fd246ac766bbe8a5e5afd8241af41d964b3a1b0b4",
-          "spec_material_hash": "59808fab75c0b590d1972e70a56196e8185836c5e20307ecca8432fdba385305"
+          "reason": "Documented memoria.scale.v2 CLI/engine interfaces and fail-closed sensitivity/plane separation merged cleanly with #194",
+          "reviewed_code_fingerprint": "8de906e9ee64e9c70f5a05166270d0e85cc215fe45350431d46435197459d7f0",
+          "reviewed_diff_fingerprint": "13add23a94d55add0838e5c5a294102f1ec5a5bc5986e4b28952e1689c5bd2f1",
+          "spec_material_hash": "c0bc7967481649150e3d58fe44d3b379379605037dc581142f9b87cefdb27466"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Post-merge spec review bound to committed HEAD vs origin/main d23f06e for #194 shared store operations, host ACL hooks, revocation non-recallability, and offline snapshots.",
-          "reviewed_code_fingerprint": "c9ffb1f98e6a242a8729774bdc5587c8a25441fc719da13872f828736a54d817",
-          "reviewed_diff_fingerprint": "3fd80b7840a4614e6964a46fd246ac766bbe8a5e5afd8241af41d964b3a1b0b4",
+          "reason": "Operational runbooks unchanged by Glacier v2 storage format upgrade",
+          "reviewed_code_fingerprint": "8de906e9ee64e9c70f5a05166270d0e85cc215fe45350431d46435197459d7f0",
+          "reviewed_diff_fingerprint": "13add23a94d55add0838e5c5a294102f1ec5a5bc5986e4b28952e1689c5bd2f1",
           "spec_material_hash": "0af08878848874144504df8bc234f3e89285f8bad86fd9d538e4fb367f932288"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Post-merge spec review bound to committed HEAD vs origin/main d23f06e for #194 5-role principal separation, full-clone boundaries, forwarded-reference non-authority, and count redaction.",
-          "reviewed_code_fingerprint": "c9ffb1f98e6a242a8729774bdc5587c8a25441fc719da13872f828736a54d817",
-          "reviewed_diff_fingerprint": "3fd80b7840a4614e6964a46fd246ac766bbe8a5e5afd8241af41d964b3a1b0b4",
+          "reason": "Security baseline unchanged; plane/sensitivity fail-closed enforcement documented in ARCHITECTURE.md and INTERFACES.md",
+          "reviewed_code_fingerprint": "8de906e9ee64e9c70f5a05166270d0e85cc215fe45350431d46435197459d7f0",
+          "reviewed_diff_fingerprint": "13add23a94d55add0838e5c5a294102f1ec5a5bc5986e4b28952e1689c5bd2f1",
           "spec_material_hash": "3d8a641fa562f159dd5db946c3f5c28c89a2cfa85fcf24a0b69e7fd5eeef517a"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify shared second brains across independently owned stores and human principals (#194)",
+      "title": "Glacier v2 schema parity and 2026-12-22 wire-byte regression suite (#179)",
       "todo_ids": [
-        "cicd_01mag0gqz0a8zc0v"
+        "cicd_01mafw0hq9epdayb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797986290Z"
+      "updated_at": "1797990561Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:d084cf0107543e793fa8e207659653b8c92c5e7ab4d7590f74545c6327f49e68",
+      "artifact_hash": "sha256:cee9ef0f220315778c560289373d7e846115e3b611e948dd429c9ae1ac53b6a2",
       "checks": [
         {
-          "name": "merge_198_shared_second_brain_194",
-          "status": "passed"
-        },
-        {
-          "name": "merge_198_sync_and_continuity",
-          "status": "passed"
-        },
-        {
-          "name": "shared_domain_unit_tests",
+          "name": "glacier_v2_parity_179",
           "status": "passed"
         },
         {
           "name": "shared_second_brain_194",
           "status": "passed"
-        },
-        {
-          "name": "sync_and_regression_suites",
-          "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+            "intent_id": "intent:change_01MAG9CFFV2P0AVMCE1FM7VSS4",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+            "intent_id": "intent:change_01MAG9CFFV2P0AVMCE1FM7VSS4",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAG0K5XMTC5V90JWGN48EFMG",
+            "detail": "trajectory:branch_01MAG9CFM9F1CWWC83PN17H68G",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+            "intent_id": "intent:change_01MAG9CFFV2P0AVMCE1FM7VSS4",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAG0K5XMTC5V90JWGN48EFMG",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAG0K5XMTC5V90JWGN48EFMG",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAG0K5XMTC5V90JWGN48EFMG": {
+          "branch_01MAG9CFM9F1CWWC83PN17H68G": {
             "evidence_only": true,
-            "id": "branch_01MAG0K5XMTC5V90JWGN48EFMG",
-            "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+            "id": "branch_01MAG9CFM9F1CWWC83PN17H68G",
+            "intent_id": "intent:change_01MAG9CFFV2P0AVMCE1FM7VSS4",
             "steps": [
               {
-                "action": "implementation",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/scale_store.rs",
                   "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
                   "crates/memoria-core/src/lineage.rs",
                   "crates/memoria-core/src/lifecycle.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "src/store.rs",
-                  "src/sync.rs",
-                  "crates/memoria-core/src/shared_domain.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "crates/memoria-core/src/lineage.rs",
-                  "crates/memoria-core/src/lifecycle.rs",
-                  "crates/memoria-core/tests/core_engine.rs",
-                  "src/lib.rs",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "src/store.rs",
-                  "tests/shared_second_brain_194.rs",
-                  "tests/bitemporal_known_answer.rs",
-                  "tests/embedded_cli_parity.rs",
-                  "docs/shared-second-brains.md",
-                  "docs/docs.json",
-                  "docs/cli-reference.md",
-                  "docs/isolation-and-privacy.md",
-                  "docs/limitations-and-troubleshooting.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/VALIDATION.md"
+                  "crates/memoria-core/src/provenance.rs",
+                  "crates/memoria-core/src/unified_recall.rs",
+                  "crates/memoria-core/src/librarian.rs",
+                  "crates/memoria-core/src/derived_views.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "tests/glacier_v2_parity_179.rs"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "glacier_v2_parity_179",
+                  "shared_second_brain_194"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "verification",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "Linux arm64 container targeted suites passed: shared_second_brain_194 (2/2), sync (10/10), memoria-core lib (4/4), core_engine (5/5), ops_and_docs_142_144 (5/5), lifecycle (3/3), lineage_and_edges (4/4), fuzzy_retrieval_133 (3/3), bitemporal_known_answer (1/1), embedded_cli_parity (1/1)"
-                ],
-                "proof_refs": [
-                  "shared_second_brain_194",
-                  "shared_domain_unit_tests",
-                  "sync_and_regression_suites"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "verification",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "Merged origin/main 7ea6dfc (PR #198) cleanly; Linux arm64 container verified tests/shared_second_brain_194.rs (2/2), tests/sync.rs (14/14), and tests/cross_client_qualification.rs::multilingual_addressed_replay_against_markdown (1/1)"
-                ],
-                "proof_refs": [
-                  "merge_198_shared_second_brain_194",
-                  "merge_198_sync_and_continuity"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
@@ -369,64 +249,41 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Linux arm64 container targeted suites passed: shared_second_brain_194 (2/2), sync (10/10), memoria-core lib (4/4), core_engine (5/5), ops_and_docs_142_144 (5/5), lifecycle (3/3), lineage_and_edges (4/4), fuzzy_retrieval_133 (3/3), bitemporal_known_answer (1/1), embedded_cli_parity (1/1)",
-        "Merged origin/main 7ea6dfc (PR #198) cleanly; Linux arm64 container verified tests/shared_second_brain_194.rs (2/2), tests/sync.rs (14/14), and tests/cross_client_qualification.rs::multilingual_addressed_replay_against_markdown (1/1)"
-      ],
+      "evidence": [],
       "inspected_files": [
+        "crates/memoria-core/src/admission.rs",
+        "crates/memoria-core/src/engine.rs",
         "crates/memoria-core/src/glacier_cli.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/lifecycle.rs",
-        "crates/memoria-core/src/lineage.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/store.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/store.rs",
-        "src/sync.rs"
+        "crates/memoria-core/src/scale_store.rs"
       ],
-      "intent_id": "intent:change_01MAG0K5NT26ES57SFW70X93GA",
+      "intent_id": "intent:change_01MAG9CFFV2P0AVMCE1FM7VSS4",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".decapod/managed/specs/VALIDATION.md",
+        "crates/memoria-core/src/admission.rs",
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/engine.rs",
         "crates/memoria-core/src/glacier_cli.rs",
         "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/librarian.rs",
         "crates/memoria-core/src/lifecycle.rs",
         "crates/memoria-core/src/lineage.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/shared_domain.rs",
+        "crates/memoria-core/src/prism.rs",
+        "crates/memoria-core/src/provenance.rs",
+        "crates/memoria-core/src/scale_store.rs",
         "crates/memoria-core/src/store.rs",
-        "crates/memoria-core/tests/core_engine.rs",
-        "docs/cli-reference.md",
-        "docs/docs.json",
-        "docs/isolation-and-privacy.md",
-        "docs/limitations-and-troubleshooting.md",
-        "docs/shared-second-brains.md",
-        "src/lib.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/store.rs",
-        "tests/bitemporal_known_answer.rs",
-        "tests/embedded_cli_parity.rs",
-        "tests/shared_second_brain_194.rs"
+        "crates/memoria-core/src/unified_recall.rs",
+        "tests/glacier_v2_parity_179.rs"
       ],
       "next_transitions": [
-        "Refine plan and declare falsifiable checks",
-        "Run full Decapod Linux container validation",
-        "Run full authorized Decapod Linux container validation",
-        "Run full authorized Decapod Linux container validation on merged candidate"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAG0K5XMTC5V90JWGN48EFMG",
+      "run_id": "branch_01MAG9CFM9F1CWWC83PN17H68G",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mag0gqz0a8zc0v",
+      "task_id": "cicd_01mafw0hq9epdayb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

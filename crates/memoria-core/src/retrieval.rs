@@ -93,6 +93,12 @@ pub struct RankRequest {
     /// Optional multidimensional classification filter (`Predicate` JSON).
     #[serde(default)]
     pub filter: Option<Value>,
+    /// Optional fail-closed maximum sensitivity filter (0..=3; unknown treated conservatively).
+    #[serde(default)]
+    pub max_sensitivity: Option<u8>,
+    /// Optional explicit authority-plane filter (defaults to `AdvisoryMemory` only).
+    #[serde(default)]
+    pub allowed_plane: Option<crate::DatagramPlane>,
 }
 
 fn default_limit() -> usize {
@@ -1501,6 +1507,8 @@ pub fn recover_related_research(req: &ResearchRecoveryRequest) -> Result<Value> 
             fuzzy_candidate_budget: req.fuzzy_candidate_budget,
             denied_sources: store.denied_sources.clone(),
             filter: store.filter.clone(),
+            max_sensitivity: None,
+            allowed_plane: None,
         };
         let res = match store.repo_path.as_deref() {
             Some(path) => crate::store::with_repo_root(std::path::Path::new(path), || {

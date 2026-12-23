@@ -351,6 +351,89 @@ fn fetch_commit_node_state(
 ) -> Result<DecodedVersion> {
     let graph_spec = format!("{commit}:note-data/graph");
     let node_spec = format!("{commit}:note-data/{node_id}");
+    if crate::glacier_cli::is_glacier_commit(commit) {
+        let mut stats = crate::scale_store::IoStats::default();
+        let dicts = crate::glacier_cli::glacier_load_dictionaries(commit, &mut stats);
+        let Some((rec, _tier, gstats)) = crate::glacier_cli::glacier_get_record(commit, node_id)?
+        else {
+            return Ok(DecodedVersion {
+                blob_oid: None,
+                blob_sha256: None,
+                datagram: None,
+                context: None,
+                source_text: None,
+                time_text: None,
+                label_names: Vec::new(),
+                attachments: Vec::new(),
+                permitted: true,
+            });
+        };
+        *blobs_read += 1 + gstats.blocks_inflated + gstats.ledgers_opened;
+        *bytes_read += (stats.bytes_read + gstats.bytes_read) as usize;
+        let meta = rec.metadata()?;
+        let datagram = Datagram {
+            metadata: meta,
+            source: rec.source_id,
+            time: rec.time_id,
+            payload: rec.payload.clone(),
+        };
+        let permitted = rec.plane == crate::DatagramPlane::AdvisoryMemory
+            && node_is_permitted(&datagram, max_sensitivity);
+        if !permitted {
+            return Ok(DecodedVersion {
+                blob_oid: None,
+                blob_sha256: None,
+                datagram: None,
+                context: None,
+                source_text: None,
+                time_text: None,
+                label_names: Vec::new(),
+                attachments: Vec::new(),
+                permitted: false,
+            });
+        }
+        let edges: Vec<crate::store::Edge> =
+            crate::glacier_cli::glacier_load_edges_for_node(commit, node_id, &mut stats)?
+                .into_iter()
+                .filter(|e| e.active && e.src == node_id)
+                .map(|e| crate::store::Edge {
+                    kind: e.kind,
+                    target: e.dst,
+                    reason: None,
+                    asserted_by: (!e.asserted_by.is_empty()).then_some(e.asserted_by),
+                    evidence_ref: (!e.evidence_ref.is_empty()).then_some(e.evidence_ref),
+                    source_revision: (!e.source_revision.is_empty()).then_some(e.source_revision),
+                })
+                .collect();
+        let label_set: Set<u32> = rec.labels.iter().copied().collect();
+        let label_names: Vec<String> = rec
+            .labels
+            .iter()
+            .filter_map(|lid| dicts.labels.get(lid).cloned())
+            .collect();
+        let source_text = dicts.sources.get(&rec.source_id).cloned();
+        let time_text = dicts.times.get(&rec.time_id).cloned();
+        let mut raw_rec = Vec::new();
+        crate::scale_store::encode_record(&mut raw_rec, &rec);
+        let blob_sha256 = sha256_hex(&raw_rec);
+        let context = Context {
+            provenance: rec.provenance,
+            labels: label_set,
+            edges,
+        };
+        return Ok(DecodedVersion {
+            blob_oid: Some(format!("glacier:{}:{}", commit, node_id)),
+            blob_sha256: Some(blob_sha256),
+            datagram: Some(datagram),
+            context: Some(context),
+            source_text,
+            time_text,
+            label_names,
+            attachments: rec.attachments,
+            permitted: true,
+        });
+    }
+
     let req = format!("{graph_spec}\n{node_spec}\n");
     let out = git(&["cat-file", "--batch"], req.as_bytes())?;
     let mut pos = 0usize;
@@ -630,7 +713,8 @@ pub fn note_lineage(req: &LineageRequest) -> Result<Value> {
         let is_head = head_oids.contains(&c.oid);
         let touches_node = c.node_blob_oid.is_some() || c.node_deleted;
         let touches_graph = c.graph_blob_oid.is_some();
-        if is_head || touches_node || touches_graph {
+        let touches_glacier = c.touched_note_data && crate::glacier_cli::is_glacier_commit(&c.oid);
+        if is_head || touches_node || touches_graph || touches_glacier {
             candidate_oids.push(c.oid.clone());
         }
     }
@@ -674,12 +758,18 @@ pub fn note_lineage(req: &LineageRequest) -> Result<Value> {
         let c = &commits_map[oid];
         if c.node_blob_oid.is_some() || c.node_deleted {
             relevant_set.insert(oid.clone());
-        } else if ver.blob_oid.is_some() && c.graph_blob_oid.is_some() {
-            // Check if this commit actually changed the node's own context or was merely unrelated graph churn / rollover.
+        } else if ver.blob_oid.is_some()
+            && (c.graph_blob_oid.is_some()
+                || (c.touched_note_data && crate::glacier_cli::is_glacier_commit(oid)))
+        {
+            // Check if this commit actually changed the node's own payload/metadata/context or was merely unrelated churn / rollover.
             let mut context_changed = c.parents.is_empty();
             for p in &c.parents {
                 if let Some(pver) = decoded.get(p) {
-                    if pver.context != ver.context || pver.attachments != ver.attachments {
+                    if pver.datagram != ver.datagram
+                        || pver.context != ver.context
+                        || pver.attachments != ver.attachments
+                    {
                         context_changed = true;
                     }
                 } else {

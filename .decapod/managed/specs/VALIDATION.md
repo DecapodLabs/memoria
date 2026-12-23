@@ -162,14 +162,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (4): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
-- Integration test targets (42): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/glacier_cli_qualification.rs`, (+26 more)
+- Integration test targets (43): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/glacier_cli_qualification.rs`, (+27 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c9ffb1f98e6a242a8729774bdc5587c8a25441fc719da13872f828736a54d817`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (44 files)
+- Repository signal fingerprint: `8de906e9ee64e9c70f5a05166270d0e85cc215fe45350431d46435197459d7f0`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (45 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

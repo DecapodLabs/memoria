@@ -241,7 +241,7 @@ fn glacier_cli_transparent_migration_capture_rollover_rank_lookup_sync_clone_gc(
 
     // 2. Migrate v2 -> Glacier transparently via CLI.
     let mig = run_cli(&dev_a, &["migrate-glacier", "HEAD", "to-glacier"], None);
-    assert_eq!(mig["storage_format"], "memoria.scale.v1");
+    assert_eq!(mig["storage_format"], "memoria.scale.v2");
     assert_eq!(mig["records_migrated"], 2);
     let mig_branch = mig["branch"].as_str().unwrap().to_string();
     run_git(&dev_a, &["merge", "--ff-only", &mig_branch]);
@@ -250,12 +250,12 @@ fn glacier_cli_transparent_migration_capture_rollover_rank_lookup_sync_clone_gc(
 
     // 3. Verify transparent CLI commands on Glacier repo: status, get, lookup, rank, scale-deps.
     let st_g = run_cli(&dev_a, &["status", "HEAD"], None);
-    assert_eq!(st_g["storage_format"], "memoria.scale.v1");
+    assert_eq!(st_g["storage_format"], "memoria.scale.v2");
     assert_eq!(st_g["nodes"], 2);
     assert_eq!(st_g["sealed_archives"], 0);
 
     let got10 = run_cli(&dev_a, &["get", "HEAD", "10"], None);
-    assert_eq!(got10["storage_format"], "memoria.scale.v1");
+    assert_eq!(got10["storage_format"], "memoria.scale.v2");
     assert_eq!(got10["found"], true);
     assert!(got10["node"]["payload"]
         .as_str()
@@ -263,7 +263,7 @@ fn glacier_cli_transparent_migration_capture_rollover_rank_lookup_sync_clone_gc(
         .contains("Assumption A1: TLS 1.3"));
 
     let lk = run_cli(&dev_a, &["lookup", "HEAD", "security", "1"], None);
-    assert_eq!(lk["storage_format"], "memoria.scale.v1");
+    assert_eq!(lk["storage_format"], "memoria.scale.v2");
     assert!(lk["nodes"].as_array().unwrap().len() >= 2);
 
     let rk = run_cli(
@@ -271,7 +271,7 @@ fn glacier_cli_transparent_migration_capture_rollover_rank_lookup_sync_clone_gc(
         &["rank"],
         Some(&json!({"revision": "HEAD", "query": "mutual TLS gateway", "limit": 5}).to_string()),
     );
-    assert_eq!(rk["storage_format"], "memoria.scale.v1");
+    assert_eq!(rk["storage_format"], "memoria.scale.v2");
     assert_eq!(rk["hits"][0]["id"], 11);
 
     let deps = run_cli(&dev_a, &["scale-deps", "HEAD", "10", "2", "50"], None);
@@ -339,12 +339,12 @@ fn glacier_cli_transparent_migration_capture_rollover_rank_lookup_sync_clone_gc(
             .to_string(),
         ),
     );
-    assert_eq!(cap_bulk["storage_format"], "memoria.scale.v1");
+    assert_eq!(cap_bulk["storage_format"], "memoria.scale.v2");
     assert_eq!(cap_bulk["rolled_over"], true);
 
     // 6. Test `memoria sync` (auto-merge Glacier branch + push to private origin)!
     let sync_out = run_cli(&dev_a, &["sync"], None);
-    assert_eq!(sync_out["storage_format"], "memoria.scale.v1");
+    assert_eq!(sync_out["storage_format"], "memoria.scale.v2");
     assert_eq!(sync_out["config"]["auto_merge"], true);
     assert_eq!(sync_out["remote_verified"], true);
     assert_eq!(sync_out["drained"].as_array().unwrap().len(), 1);
@@ -357,7 +357,7 @@ fn glacier_cli_transparent_migration_capture_rollover_rank_lookup_sync_clone_gc(
         None,
     );
     assert_eq!(ci_diff["classification"], "note_data_only");
-    assert_eq!(ci_diff["storage_format"], "memoria.scale.v1");
+    assert_eq!(ci_diff["storage_format"], "memoria.scale.v2");
     assert_eq!(ci_diff["integrity"], "ok");
     assert!(!ci_diff.to_string().contains("cobalt_obsidian"));
     assert!(!ci_diff.to_string().contains("zebra_quartz"));
@@ -435,7 +435,7 @@ fn glacier_cli_transparent_migration_capture_rollover_rank_lookup_sync_clone_gc(
         &["clone", origin.to_str().unwrap(), dev_b.to_str().unwrap()],
     );
     let st_b = run_cli(&dev_b, &["status", "HEAD"], None);
-    assert_eq!(st_b["storage_format"], "memoria.scale.v1");
+    assert_eq!(st_b["storage_format"], "memoria.scale.v2");
     assert_eq!(st_b["sealed_archives"], 1);
     assert_eq!(st_b["nodes"], 4103); // 4,096 immutable archived + 7 active (includes shadowed rev2 of ID 10)
 
@@ -482,6 +482,7 @@ fn glacier_concurrent_writers_and_interrupted_write_recovery() {
                         payload: format!("concurrent writer {tid} note {seq}"),
                         metadata_bits: 0,
                         metadata_present: 0,
+            ..Default::default()
                     })
                     .unwrap();
                 }
@@ -542,6 +543,7 @@ fn glacier_concurrent_writers_and_interrupted_write_recovery() {
             payload: "post-crash recovered capture".to_string(),
             metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     })
         .unwrap();
     assert_eq!(store_total_records(&recovered), 201);
@@ -578,6 +580,7 @@ fn full_known_answer_dependency_qualification_all_100_assumptions() {
             payload,
             metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     });
     }
 
@@ -988,6 +991,7 @@ fn glacier_gitattributes_prevents_gc_delta_bloat_on_mba_archives() {
                 payload: format!("Archive payload {id} shard {} token_{}", i % 97, i % 1009),
                 metadata_bits: 0,
                 metadata_present: 0,
+            ..Default::default()
             });
         }
         bulk_ingest_store(&store, records, &[]);
@@ -1186,7 +1190,7 @@ fn glacier_diverged_three_way_reconciliation_two_clones_and_conflicts() {
     );
     let sync_a1 = run_cli(&dev_a, &["sync"], None);
     assert_eq!(sync_a1["remote_verified"], true);
-    assert_eq!(sync_a1["storage_format"], "memoria.scale.v1");
+    assert_eq!(sync_a1["storage_format"], "memoria.scale.v2");
 
     // Device B (still on old shared_base!) independently captures a disjoint note, label, and edge.
     let _ = run_cli(
@@ -1970,14 +1974,14 @@ fn glacier_issue_125_twenty_process_concurrent_capture_recall_stress() {
             let t0 = Instant::now();
             let res = run_cli(&dir, &["capture"], Some(&payload_str));
             lats.push(t0.elapsed().as_secs_f64() * 1000.0);
-            assert_eq!(res["storage_format"], "memoria.scale.v1");
+            assert_eq!(res["storage_format"], "memoria.scale.v2");
             // Concurrent read check (must never see torn/corrupt JSON)
             let st = run_cli(&dir, &["status", "HEAD"], None);
             assert!(st["nodes"].as_u64().unwrap() >= 1);
             // Idempotent retry on proc 0: re-submitting identical capture must return original commit
             if p == 0 {
                 let retry_res = run_cli(&dir, &["capture"], Some(&payload_str));
-                assert_eq!(retry_res["storage_format"], "memoria.scale.v1");
+                assert_eq!(retry_res["storage_format"], "memoria.scale.v2");
                 assert_eq!(retry_res["commit"], res["commit"]);
             }
             lats
@@ -2054,7 +2058,7 @@ fn glacier_issue_125_twenty_process_concurrent_capture_recall_stress() {
             let t_cap = Instant::now();
             let cap = run_cli(&cdir, &["capture"], Some(&payload_str));
             let cap_ms = t_cap.elapsed().as_secs_f64() * 1000.0;
-            assert_eq!(cap["storage_format"], "memoria.scale.v1");
+            assert_eq!(cap["storage_format"], "memoria.scale.v2");
 
             // Sync into shared origin with bounded retry on push contention (exercises #124 3-way merge!)
             let mut retries = 0usize;
@@ -2343,6 +2347,7 @@ fn benchmark_glacier_cli_git_and_local_model() {
                 payload,
                 metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     });
         }
         let mut edges = Vec::new();

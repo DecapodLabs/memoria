@@ -3,6 +3,39 @@
 
 pub const VERSION: u8 = 2;
 pub const PRESENCE_MASK: u16 = 0x3fff;
+
+/// Explicit authority-plane discriminator for Memoria datagrams (#179).
+///
+/// Embedded consumers (such as governance or orchestration engines) enforce a hard
+/// authority wall using this plane: `AdvisoryMemory` records can NEVER confer
+/// authority or mutate `ControlPlane` state, and advisory queries fail closed on
+/// `ControlPlane` records unless explicitly authorized.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum DatagramPlane {
+    #[default]
+    AdvisoryMemory = 0,
+    ControlPlane = 1,
+}
+
+impl DatagramPlane {
+    pub const fn as_u8(self) -> u8 {
+        self as u8
+    }
+
+    pub fn from_u8(raw: u8) -> Result<Self, String> {
+        match raw {
+            0 => Ok(Self::AdvisoryMemory),
+            1 => Ok(Self::ControlPlane),
+            other => Err(format!("invalid datagram plane code: {other}")),
+        }
+    }
+}
+
 pub mod archive;
 pub mod bitemporal;
 pub mod cited_retrieval;

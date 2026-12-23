@@ -294,6 +294,21 @@ impl MemoriaEngine {
         self.run(|| lookup(rev, label, hops))
     }
 
+    pub fn get_by_id(&self, rev: &str, id: u32) -> Result<Value, CoreError> {
+        self.run(|| crate::glacier_cli::glacier_get_by_id(rev, id))
+    }
+
+    pub fn migrate_to_glacier(&self, base_rev: &str, branch_slug: &str) -> Result<Value, CoreError> {
+        self.run(|| crate::glacier_cli::migrate_v2_to_glacier(base_rev, branch_slug))
+    }
+
+    pub fn derive_prism_relevance_glacier(
+        &self,
+        req: &crate::prism::PrismRelevanceRequest,
+    ) -> Result<crate::prism::PrismRelevanceResponse, CoreError> {
+        self.run(|| crate::prism::derive_prism_relevance_from_glacier(req))
+    }
+
     pub fn search(
         &self,
         rev: &str,

@@ -357,7 +357,7 @@ pub fn check_ci_diff(base_rev: &str, candidate_rev: &str) -> Result<Value> {
                 "classification": "note_data_only",
                 "data_only": true,
                 "integrity": "ok",
-                "storage_format": "memoria.scale.v1",
+                "storage_format": crate::scale_store::SCALE_FORMAT_V2,
                 "base": base,
                 "commit": commit,
                 "changed_paths": changed_paths,
@@ -500,7 +500,24 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
         attention: l_snap.graph.attention.clone(),
         attachments: l_snap.graph.attachments.clone(),
         bitemporal: l_snap.graph.bitemporal.clone(),
+        planes: l_snap.graph.planes.clone(),
     };
+    for (&id, &r_plane) in &r_snap.graph.planes {
+        let b_plane = b_snap.graph.planes.get(&id).copied();
+        match merged.planes.get(&id).copied() {
+            None => {
+                merged.planes.insert(id, r_plane);
+            }
+            Some(l_plane) if l_plane == r_plane => {}
+            Some(l_plane) if b_plane == Some(l_plane) => {
+                merged.planes.insert(id, r_plane);
+            }
+            Some(_) if b_plane == Some(r_plane) => {}
+            Some(_) => {
+                return Err(format!("conflict: merging datagram plane for node {id}"));
+            }
+        }
+    }
 
     for (&id, r_atts) in &r_snap.graph.attachments {
         let entry = merged.attachments.entry(id).or_default();
@@ -1182,7 +1199,7 @@ pub(crate) fn sync_with_policy(overrides: &ConfigOverrides, allow_pr: bool) -> R
         (
             st["nodes"].as_u64().unwrap_or(0) as usize,
             st["labels"].as_u64().unwrap_or(0) as usize,
-            "memoria.scale.v1",
+            crate::scale_store::SCALE_FORMAT_V2,
         )
     } else {
         let snap = Snapshot::load(&final_head)?;

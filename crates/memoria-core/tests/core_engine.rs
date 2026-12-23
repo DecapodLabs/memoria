@@ -98,6 +98,7 @@ fn sample_capture(base: &str, branch: &str, id: u32, payload: &str) -> Capture {
                     .expect("valid test classification"),
             ),
             metadata: Map::new(),
+            plane: memoria_core::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: "embedded:test".to_string(),
                 labels: node_labels,

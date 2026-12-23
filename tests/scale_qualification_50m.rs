@@ -168,6 +168,7 @@ fn populate_store(store: &ScaleStore, total_records: u32) -> (u32, u32, u32, u32
                 payload,
                 metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     });
         }
         let (_, deltas) = store
@@ -209,6 +210,7 @@ fn populate_store(store: &ScaleStore, total_records: u32) -> (u32, u32, u32, u32
                 payload,
                 metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     })
             .unwrap();
     }
@@ -374,6 +376,7 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         payload: "x".repeat(241),
         metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     });
     assert!(oversize.is_err());
 
@@ -501,6 +504,7 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         payload: "Original assumption v1.".into(),
         metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     })
     .unwrap();
     // Revision 2: sealed in archive 0 with updated payload
@@ -512,6 +516,7 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         payload: "Revised assumption v2.".into(),
         metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     }];
     s2.seal_archive(0, &mut batch2, &mut IoStats::default())
         .unwrap();
@@ -524,6 +529,7 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
         payload: "Original assumption v1.".into(),
         metadata_bits: 0,
         metadata_present: 0,
+            ..Default::default()
     })
     .unwrap();
 
@@ -701,6 +707,7 @@ fn benchmark_progressive_scaling_50k_to_50m() {
                     payload: format!("Incremental capture {k} at scale {n}."),
                     metadata_bits: 0,
                     metadata_present: 0,
+            ..Default::default()
                 })
                 .unwrap();
             cap_us.push(t0.elapsed().as_secs_f64() * 1_000_000.0);

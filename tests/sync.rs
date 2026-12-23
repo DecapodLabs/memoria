@@ -638,6 +638,7 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
             payload: "GLACIER_PRIVATE_CANARY_90 never print in CI output.".into(),
             metadata_bits: 0,
             metadata_present: 0,
+            ..Default::default()
         })
         .unwrap();
     git(p, &["add", "note-data/active/segment.bin"]);
@@ -646,7 +647,7 @@ fn issue_90_note_data_ci_integrity_routing_and_boundaries() {
     let g_chk = cli(p, &["check-ci-diff", &g_base, &g_rev1], &Value::Null, true);
     let g_chk_str = serde_json::to_string(&g_chk).unwrap();
     assert_eq!(g_chk["classification"], "note_data_only");
-    assert_eq!(g_chk["storage_format"], "memoria.scale.v1");
+    assert_eq!(g_chk["storage_format"], "memoria.scale.v2");
     assert_eq!(g_chk["integrity"], "ok");
     assert_eq!(g_chk["glacier"]["verified_records"], 1);
     assert!(!g_chk_str.contains("GLACIER_PRIVATE_CANARY_90"));

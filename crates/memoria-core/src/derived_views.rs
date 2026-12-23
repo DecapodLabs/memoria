@@ -1354,3 +1354,70 @@ pub fn export_authorized_views(
         "authority_to_publish": false
     })
 }
+
+/// Directly ingest authorized claims from a Glacier v2 commit into a `DerivedViewStore` (#179).
+/// Enforces `LibrarianGrant` (`Sensitivity` fail-closed + `DatagramPlane::AdvisoryMemory` separation),
+/// excludes `[REDACTED]` and `Withdrawn` records, and preserves `provenance` and `bitemporal` scope
+/// without any v2 flat-tree fallback.
+pub fn ingest_glacier_claims(
+    store: &mut DerivedViewStore,
+    rev: &str,
+    question_key: &str,
+    grant: &LibrarianGrant,
+    now: i64,
+) -> Result<usize> {
+    let commit = crate::store::revision(rev)?;
+    if !crate::glacier_cli::is_glacier_commit(&commit) {
+        return Err("commit is not a Glacier store".into());
+    }
+    let (_dicts, records, _edges, _stats) = crate::glacier_cli::glacier_load_all_records(&commit)?;
+    let mut added = 0usize;
+    for (id, rec) in records {
+        if !grant.permits_glacier_record(&rec, now, LibrarianAction::Disclose) {
+            continue;
+        }
+        let meta = rec.metadata()?;
+        let sens = meta
+            .get(crate::Field::Sensitivity)
+            .map(|v| v.code())
+            .unwrap_or(3);
+        let origin_id = if rec.provenance.is_empty() {
+            format!("glacier::note::{id}")
+        } else {
+            rec.provenance.clone()
+        };
+        let scope = rec
+            .bitemporal
+            .as_ref()
+            .and_then(|bt| bt.scopes.first().cloned())
+            .unwrap_or_default();
+        let claim = DerivedClaim {
+            claim_id: format!("glacier:{question_key}:{id}"),
+            question_key: question_key.to_owned(),
+            statement: rec.payload.clone(),
+            attribution: ClaimAttribution::UserStatement,
+            disposition: ClaimDisposition::Active,
+            scope,
+            evidence: vec![ClaimSourceSpan {
+                origin_id,
+                source_id: format!("note:{id}"),
+                revision: 1,
+                turn_id: format!("glacier:{id}"),
+                char_start: 0,
+                char_end: rec.payload.len(),
+                timestamp: rec.time_unix as i64,
+                root_id: None,
+            }],
+            reverses_claim_id: None,
+            sensitivity: sens,
+        };
+        store.claims.insert(claim.claim_id.clone(), claim);
+        added += 1;
+    }
+    if added > 0 {
+        store.evidence_epoch = store.evidence_epoch.saturating_add(1);
+        store.corpus_revision = commit;
+        store.cached_answers.clear();
+    }
+    Ok(added)
+}

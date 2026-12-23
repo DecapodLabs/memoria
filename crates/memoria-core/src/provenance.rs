@@ -577,7 +577,11 @@ pub fn capture_conversation_notes(req: &ConversationCaptureRequest) -> Result<Va
     }
 
     let base_commit = revision(&req.base)?;
-    let snap = Snapshot::load(&base_commit)?;
+    let snap = if crate::glacier_cli::is_glacier_commit(&base_commit) {
+        crate::glacier_cli::glacier_load_snapshot_view(&base_commit)?.0
+    } else {
+        Snapshot::load(&base_commit)?
+    };
     let existing_prov = load_all_provenance(&base_commit)?;
 
     // Build occurrence_key -> existing node_id map for replay deduplication.
@@ -928,6 +932,7 @@ pub fn capture_conversation_notes(req: &ConversationCaptureRequest) -> Result<Va
             classification: Some(
                 crate::schema::explicit_form_from_logical_map(&meta).map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: provenance_summary,
                 labels: node_labels,

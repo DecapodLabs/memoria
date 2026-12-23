@@ -413,7 +413,11 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
         .map(crate::schema::parse_predicate_json)
         .transpose()
         .map_err(|e| e.to_string())?;
-    let snap = Snapshot::load(&commit)?;
+    let snap = if crate::glacier_cli::is_glacier_commit(&commit) {
+        crate::glacier_cli::glacier_load_snapshot_view(&commit)?.0
+    } else {
+        Snapshot::load(&commit)?
+    };
 
     let mut blobs_read = 1usize + snap.records.len(); // note-data/graph + node blobs
     let mut bytes_read = snap
@@ -499,6 +503,11 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
         // 1. Unconditional redaction & sensitivity & retention gates (apply even to historical queries!).
         if datagram.payload == "[REDACTED]" || (att == Some(Attention::Dismissed) && datagram.payload.contains("[REDACTED]")) {
             suppressed_redacted.push(id);
+            continue;
+        }
+        if snap.graph.planes.get(&id).copied().unwrap_or_default()
+            != crate::DatagramPlane::AdvisoryMemory
+        {
             continue;
         }
         if let Some(max_s) = req.max_sensitivity {

@@ -253,6 +253,36 @@ impl LibrarianGrant {
         }
         true
     }
+
+    /// Fail-closed gate for reading a Glacier `ScaleRecord` under this `LibrarianGrant` (#179).
+    /// Enforces grant expiry, action permission, `DatagramPlane::AdvisoryMemory` separation
+    /// (control-plane records are NEVER admitted to advisory librarian queries), redaction /
+    /// withdrawn suppression, and conservative `Sensitivity` filtering (unknown treated as 3).
+    pub fn permits_glacier_record(
+        &self,
+        rec: &crate::scale_store::ScaleRecord,
+        now: i64,
+        required_action: LibrarianAction,
+    ) -> bool {
+        if now >= self.expires_at || !self.allowed_actions.contains(&required_action) {
+            return false;
+        }
+        if rec.plane != crate::DatagramPlane::AdvisoryMemory {
+            return false;
+        }
+        if rec.payload == "[REDACTED]"
+            || matches!(
+                rec.bitemporal,
+                Some(ref bt) if matches!(bt.status, crate::bitemporal::GuidanceStatus::Withdrawn { .. })
+            )
+        {
+            return false;
+        }
+        let Ok(meta) = rec.metadata() else {
+            return false;
+        };
+        crate::glacier_cli::sensitivity_permitted(meta, self.max_sensitivity)
+    }
 }
 
 /// Access boundary descriptor attached to any supporting source in derived views or PRISM (#139).

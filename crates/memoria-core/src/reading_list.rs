@@ -662,6 +662,7 @@ pub fn save_reading_item(req: &ReadingSaveRequest) -> Result<Value> {
                 crate::schema::explicit_form_from_logical_map(&metadata)
                     .map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: Context {
                 provenance: format!("reading_list:{}:{}", req.entry_point, req.client_id),
                 labels: Set::new(),
@@ -772,6 +773,7 @@ pub fn update_reading_state(req: &ReadingStateUpdate) -> Result<Value> {
                 crate::schema::explicit_form_from_logical_map(&metadata)
                     .map_err(|e| e.to_string())?,
             ),
+            plane: crate::DatagramPlane::AdvisoryMemory,
             context: ctx.clone(),
             replaces: true,
         }],

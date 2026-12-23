@@ -129,6 +129,8 @@ pub struct Graph {
     pub attachments: Map<u32, Vec<Attachment>>,
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub bitemporal: Map<u32, crate::bitemporal::BitemporalRecord>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub planes: Map<u32, crate::DatagramPlane>,
 }
 impl References for Graph {
     fn source(&self, id: u32) -> bool {
@@ -151,6 +153,8 @@ pub struct Input {
     pub metadata: Map<String, u8>,
     #[serde(default)]
     pub classification: Option<serde_json::Value>,
+    #[serde(default)]
+    pub plane: crate::DatagramPlane,
     pub context: Context,
     #[serde(default)]
     pub replaces: bool,
@@ -410,6 +414,9 @@ impl Graph {
         {
             return Err("unknown bitemporal target".into());
         }
+        if self.planes.keys().any(|id| !self.nodes.contains_key(id)) {
+            return Err("unknown plane target".into());
+        }
         if self.attention.keys().any(|id| !self.nodes.contains_key(id)) {
             return Err("unknown attention target".into());
         }
@@ -658,6 +665,11 @@ impl Snapshot {
             }
             if n.replaces && record.payload == "[REDACTED]" {
                 graph.attachments.remove(&n.id);
+            }
+            if n.plane != crate::DatagramPlane::AdvisoryMemory {
+                graph.planes.insert(n.id, n.plane);
+            } else {
+                graph.planes.remove(&n.id);
             }
             graph.nodes.insert(n.id, n.context);
             touched_ids.push(n.id);
@@ -980,7 +992,12 @@ fn try_fast_append_graph(
     }
     let mut prev_req_id = 0u32;
     for n in &request.nodes {
-        if n.replaces || n.id == 0 || n.id <= prev_req_id || !n.context.edges.is_empty() {
+        if n.replaces
+            || n.id == 0
+            || n.id <= prev_req_id
+            || !n.context.edges.is_empty()
+            || n.plane != crate::DatagramPlane::AdvisoryMemory
+        {
             return None;
         }
         prev_req_id = n.id;
@@ -1277,6 +1294,9 @@ pub fn capture_local_conditional(
             }
         }
     }
+    if crate::glacier_cli::is_glacier_commit(&base) {
+        return crate::glacier_cli::glacier_capture_conditional(&base, &branch, request, condition);
+    }
     let raw_graph = match next_item(&mut pos)? {
         Some((_, kind, raw)) if kind == "blob" => Some(raw),
         _ => None,
@@ -1370,6 +1390,18 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     let parents = git(&["rev-list", "--parents", "-n", "1", &commit], &[])?;
     if parents != format!("{commit} {base}\n").as_bytes() {
         return Err("expected a single capture based on the specified revision".into());
+    }
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        if !crate::glacier_cli::is_glacier_commit(&base) {
+            crate::glacier_cli::verify_migration(&base, &commit)?;
+            return Ok(json!({
+                "base": base,
+                "commit": commit,
+                "storage_format": crate::scale_store::SCALE_FORMAT_V2,
+                "migration": true
+            }));
+        }
+        return crate::admission::verify_tree(&base, &commit);
     }
     verify_v2_tree(&base, &commit)
 }
@@ -1537,6 +1569,9 @@ pub fn discover() -> Value {
 
 pub fn status(rev: &str) -> Result<Value> {
     let commit = revision(rev)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_status(&commit);
+    }
     let snapshot = Snapshot::load(&commit)?;
     Ok(
         json!({"version":VERSION, "commit":commit,"nodes":snapshot.records.len(),
@@ -1545,6 +1580,10 @@ pub fn status(rev: &str) -> Result<Value> {
 }
 
 pub fn lookup(rev: &str, label: &str, hops: u8) -> Result<Value> {
+    let commit = revision(rev)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_lookup(&commit, label, hops);
+    }
     query(rev, label, hops, &Predicate::All(vec![]), None)
 }
 
@@ -1638,6 +1677,11 @@ fn retrieve(
         return Err("hop limit".into());
     }
     let commit = revision(rev)?;
+    if crate::glacier_cli::is_glacier_commit(&commit) {
+        return crate::glacier_cli::glacier_retrieve(
+            rev, &commit, selector, hops, filter, time, request, backlinks, None, None,
+        );
+    }
     if let Some((val, _)) = crate::archive::try_indexed_retrieve(
         rev, &commit, &selector, hops, filter, time, &request, backlinks,
     )? {
@@ -1774,15 +1818,20 @@ pub(crate) fn retrieve_canonical_with_counts(
 
 fn checked_snapshot(rev: &str) -> Result<(String, String, usize)> {
     let commit = revision(rev)?;
-    let data = Snapshot::load(&commit)?;
-    if data.records.is_empty() {
+    let count = if crate::glacier_cli::is_glacier_commit(&commit) {
+        let st = crate::glacier_cli::glacier_status(&commit)?;
+        st["nodes"].as_u64().unwrap_or(0) as usize
+    } else {
+        Snapshot::load(&commit)?.records.len()
+    };
+    if count == 0 {
         return Err("empty graph".into());
     }
     let tree = oid(
         &["rev-parse", "--verify", &format!("{commit}:note-data")],
         &[],
     )?;
-    Ok((commit, tree, data.records.len()))
+    Ok((commit, tree, count))
 }
 
 /// Create-only local checkpoint. Never overwrite a tag or contact a remote.
