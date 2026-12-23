@@ -36,7 +36,7 @@ pub const UNIFIED_RECALL_SCHEMA: &str = "memoria.unified_recall.v1";
 pub const PORTABLE_HANDOFF_SCHEMA: &str = "memoria.portable_handoff.v1";
 pub const ABLATION_BENCH_SCHEMA: &str = "memoria.retrieval_ablation.v1";
 
-/// Authorization scope checked before ranking and again before every disclosure (#117).
+/// Authorization scope checked before ranking and again before every disclosure (#117, #199).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecallScope {
@@ -52,6 +52,10 @@ pub struct RecallScope {
     pub grant_expires_at: Option<i64>,
     #[serde(default)]
     pub now: Option<i64>,
+    /// Explicitly denies all records (e.g. after a disjoint scope intersection) so an empty
+    /// `permitted_roots` / `permitted_projects` Vec can NEVER widen access (#199).
+    #[serde(default)]
+    pub deny_all: bool,
 }
 
 fn default_max_sens() -> u8 {
@@ -64,6 +68,9 @@ impl RecallScope {
     }
 
     pub fn permits_turn(&self, turn: &IndexedTurn) -> bool {
+        if self.deny_all {
+            return false;
+        }
         if self.is_expired() {
             return false;
         }
@@ -73,24 +80,35 @@ impl RecallScope {
         if turn.sensitivity > self.max_sensitivity {
             return false;
         }
-        if !self.permitted_roots.is_empty() && !self.permitted_roots.contains(&turn.root_id) {
-            return false;
+        if !self.permitted_roots.is_empty() {
+            // Fail closed on blank/invalid root entries (#199).
+            if self.permitted_roots.iter().any(|r| r.trim().is_empty()) {
+                return false;
+            }
+            let turn_root = turn.root_id.trim();
+            if turn_root.is_empty() || !self.permitted_roots.iter().any(|r| r.trim() == turn_root) {
+                return false;
+            }
         }
         if turn.scope_kind == ConversationScopeKind::Personal && !self.allow_personal {
             return false;
         }
         if !self.permitted_projects.is_empty() {
-            match turn.project.as_deref() {
-                Some(p) => {
+            // Fail closed on blank/invalid project entries (#199).
+            if self.permitted_projects.iter().any(|p| p.trim().is_empty()) {
+                return false;
+            }
+            match turn.project.as_deref().map(str::trim) {
+                Some(p) if !p.is_empty() => {
                     if !self
                         .permitted_projects
                         .iter()
-                        .any(|ok| ok.eq_ignore_ascii_case(p))
+                        .any(|ok| ok.trim().eq_ignore_ascii_case(p))
                     {
                         return false;
                     }
                 }
-                None => {
+                _ => {
                     if turn.scope_kind == ConversationScopeKind::Repository {
                         return false;
                     }
@@ -318,7 +336,8 @@ fn parse_query(query: &str) -> ParsedQuery {
 
     let mut exact_error_codes = Vec::new();
     for tok in query.split_whitespace() {
-        let cleaned = tok.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-' && c != ':');
+        let cleaned = tok
+            .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-' && c != ':');
         let is_err_code = cleaned.len() >= 4
             && ((cleaned.contains('_') && cleaned.chars().any(|c| c.is_ascii_uppercase()))
                 || cleaned.starts_with("ERR")
@@ -353,11 +372,7 @@ fn parse_query(query: &str) -> ParsedQuery {
 /// Score a single turn against a parsed query (lexical + exact error + quoted phrase + trigram + epistemic).
 fn score_turn(pq: &ParsedQuery, turn: &IndexedTurn) -> f64 {
     let text_low = turn.text.to_ascii_lowercase();
-    let title_low = turn
-        .title
-        .as_deref()
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    let title_low = turn.title.as_deref().unwrap_or("").to_ascii_lowercase();
     let combined = format!("{title_low} {text_low}");
 
     // 1. Quoted phrase requirement: if quoted phrases are specified, any match gets strong boost;
@@ -684,10 +699,12 @@ pub fn search_turns_and_notes(req: &UnifiedSearchRequest) -> Result<UnifiedSearc
                             .count() as f64
                             / pq.stemmed_tokens.len() as f64
                     };
-                    let tri = packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&pl], &mut scratch);
+                    let tri =
+                        packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&pl], &mut scratch);
                     let base = 0.6 * lex + 0.4 * tri;
-                    let s = (base * (1.0 + crate::schema::contextual_ordinal_rank_boost(dg.metadata)))
-                        .clamp(0.0, 1.0);
+                    let s = (base
+                        * (1.0 + crate::schema::contextual_ordinal_rank_boost(dg.metadata)))
+                    .clamp(0.0, 1.0);
                     if s >= min_score {
                         note_hits.push(MatchedNoteHit {
                             node_id: id,
@@ -1251,7 +1268,8 @@ pub fn run_retrieval_ablation(budgets: Option<AblationBudgets>) -> AblationBench
             for &d in &filtered {
                 let low = d.text.to_ascii_lowercase();
                 if cfg.lexical_trigram {
-                    let stems: Set<String> = tokenize(&low).into_iter().map(|t| stem_token(&t)).collect();
+                    let stems: Set<String> =
+                        tokenize(&low).into_iter().map(|t| stem_token(&t)).collect();
                     let lex = if pq.stemmed_tokens.is_empty() {
                         0.0
                     } else {
@@ -1262,7 +1280,8 @@ pub fn run_retrieval_ablation(budgets: Option<AblationBudgets>) -> AblationBench
                             / pq.stemmed_tokens.len() as f64
                     };
                     let mut scratch = HashMap::new();
-                    let tri = packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&low], &mut scratch);
+                    let tri =
+                        packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&low], &mut scratch);
                     let s = 0.65 * lex + 0.35 * tri;
                     if s > 0.15 {
                         lex_scores.push((d, s));
@@ -1628,7 +1647,9 @@ fn compare_evidence_to_checkout(
                         current_head: Some(cur.to_string()),
                         recalled_files: recalled_files.to_vec(),
                         changed_or_missing_files: recalled_files.to_vec(),
-                        note: "Recalled revision is not reachable in the current authorized checkout.".to_string(),
+                        note:
+                            "Recalled revision is not reachable in the current authorized checkout."
+                                .to_string(),
                     };
                 }
             }
@@ -1828,10 +1849,11 @@ pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedF
             }
             // Multiplicatively boost turns with correlated successful tool executions so
             // low-relevance/unanswerable noise NEVER gets inflated above `min_score`.
-            let has_correlated_success = t
-                .tool_executions
-                .iter()
-                .any(|te| !te.is_result_only && te.correlated_result_turn_id.is_some() && te.outcome == ExecutionOutcome::Success);
+            let has_correlated_success = t.tool_executions.iter().any(|te| {
+                !te.is_result_only
+                    && te.correlated_result_turn_id.is_some()
+                    && te.outcome == ExecutionOutcome::Success
+            });
             if has_correlated_success {
                 s *= 1.45;
             } else if t.execution_outcome == ExecutionOutcome::Success {
@@ -1842,7 +1864,10 @@ pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedF
                 s *= 0.60;
             }
             if let Some(ref proj) = req.project {
-                if t.project.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(proj)) {
+                if t.project
+                    .as_deref()
+                    .is_some_and(|p| p.eq_ignore_ascii_case(proj))
+                {
                     s *= 1.15;
                 }
             }
@@ -1908,13 +1933,16 @@ pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedF
         let explicit_uncertainty = match best_turn.execution_outcome {
             ExecutionOutcome::Success => None,
             ExecutionOutcome::Unknown => Some(
-                "No correlated tool execution result confirms whether this command succeeded.".to_string(),
+                "No correlated tool execution result confirms whether this command succeeded."
+                    .to_string(),
             ),
             ExecutionOutcome::Suggestion => Some(
-                "Command appeared only as a prose suggestion; no verified execution result exists.".to_string(),
+                "Command appeared only as a prose suggestion; no verified execution result exists."
+                    .to_string(),
             ),
             ExecutionOutcome::Failure => Some(
-                "Correlated tool execution failed or was rejected; do not treat as a verified fix.".to_string(),
+                "Correlated tool execution failed or was rejected; do not treat as a verified fix."
+                    .to_string(),
             ),
             ExecutionOutcome::Execution => Some(
                 "Tool output observed without an explicit exit_code=0 verification.".to_string(),
@@ -1951,8 +1979,12 @@ pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedF
     hits.truncate(req.max_threads);
 
     if hits.is_empty() {
-        uncertainty_notes.push("No authorized local history turn matched the query/facets.".to_string());
-    } else if hits.iter().all(|h| h.execution_outcome != ExecutionOutcome::Success) {
+        uncertainty_notes
+            .push("No authorized local history turn matched the query/facets.".to_string());
+    } else if hits
+        .iter()
+        .all(|h| h.execution_outcome != ExecutionOutcome::Success)
+    {
         uncertainty_notes.push(
             "No correlated exit_code=0 verified fix found; top candidates have explicit uncertainty."
                 .to_string(),

@@ -127,7 +127,10 @@ fn issue_117_search_turns_filters_handoff_and_inert_instructions() {
     let hit = &resp.threads[0];
     assert_eq!(hit.thread_id, "thr-bug-42");
     assert!(hit.untrusted_data && hit.instructions_inert);
-    assert_eq!(hit.source_jump.native_resume.as_deref(), Some("codex resume thr-bug-42"));
+    assert_eq!(
+        hit.source_jump.native_resume.as_deref(),
+        Some("codex resume thr-bug-42")
+    );
     assert!(hit.surrounding_turns.len() >= 2);
     assert!(!hit.surrounding_turns[0].injection_findings.is_empty());
 
@@ -394,7 +397,9 @@ fn issue_119_derived_views_epistemic_attribution_reversals_and_revocation() {
     })
     .unwrap();
     assert_eq!(after_rev["current_decision"]["claim_id"], "c-tue");
-    assert!(!after_rev.to_string().contains("Every Friday") && !after_rev.to_string().contains("c-fri"));
+    assert!(
+        !after_rev.to_string().contains("Every Friday") && !after_rev.to_string().contains("c-fri")
+    );
 }
 
 #[test]
@@ -508,6 +513,7 @@ fn issue_123_personal_librarian_isolation_anti_proxy_expiry_and_zero_leakage() {
         max_sensitivity: 2,
         allowed_actions: owner_actions,
         expires_at: 2_000_000_000,
+        ..Default::default()
     };
 
     let mut cache = LibrarianQueryCache::new();
@@ -660,9 +666,11 @@ fn issue_123_personal_librarian_isolation_anti_proxy_expiry_and_zero_leakage() {
 
     // 7. OS-isolation boundaries are explicitly documented.
     let bounds = os_isolation_boundaries();
-    assert!(bounds["requires_os_isolation_when_sharing_user_account"]
-        .as_array()
-        .unwrap()
-        .len()
-        >= 3);
+    assert!(
+        bounds["requires_os_isolation_when_sharing_user_account"]
+            .as_array()
+            .unwrap()
+            .len()
+            >= 3
+    );
 }

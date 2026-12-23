@@ -87,6 +87,14 @@
       "proof_refs": [
         "tests/glacier_v2_parity_179.rs"
       ]
+    },
+    {
+      "id": "chk-179-merge-206",
+      "summary": "Merge origin/main e81e237 (PR #206) cleanly with #179 specs and refreshed manifest",
+      "input_digest": "sha256:5cfdbd3fe5cd7a64761f742e1a8ce16ff369fb78df20ecedea69475dc772096a",
+      "proof_refs": [
+        "tests/glacier_v2_parity_179.rs"
+      ]
     }
   ],
   "intents": {

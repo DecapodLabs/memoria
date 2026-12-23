@@ -1,3 +1,7 @@
+## Monotonic Scope Algebra & Host-Mediated Recall (`#199`, `#200`)
+
+`crates/memoria-core/src/librarian.rs` models explicit `ScopeConstraint` (`Any | Set | None`) intersections, conjunctive order-invariant `SourceAccessBoundary.constituent_boundaries`, and `HostAuthorityProvider` (`FileBackedHostAuthority`) for `librarian_query_mediated` (exposed in `src/main.rs` as `memoria librarian-mediated` bound via `MEMORIA_HOST_AUTHORITY_FILE`). `crates/memoria-core/src/derived_views.rs` gates derived claims on complete evidence closure and fail-closed `index_dir` loading.
+
 ## Scoped continuity and linked evidence
 
 Derive handoffs, outstanding promises, addressed responses and disagreements on demand from the accepted graph. Reuse typed edges and immutable records without maintaining a parallel mailbox.
@@ -187,8 +191,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `19d74fe51d792feaa59cdffe9459079fb604989a1ddd08ab3e2173fb35468cae`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (45 files)
+- Repository signal fingerprint: `6b87f3a8de05d5af816f561b2e4ab15afc04fdfe59790b8fad02c37a98f5729b`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (46 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

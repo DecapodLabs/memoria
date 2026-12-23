@@ -1,3 +1,9 @@
+## Fail-Closed Monotonic Scope Composition & Independent Host-Mediated Authority (`#199`, `#200`)
+
+- **Monotonic scope algebra (`crates/memoria-core/src/librarian.rs`, `crates/memoria-core/src/unified_recall.rs`):** `ScopeConstraint` (`Any | Set | None`) enforces monotonic intersection over stores, roots, projects, audiences, sensitivity, permitted actions, and expiry. Disjoint intersections set `LibrarianGrant.denied_by_empty_intersection` / `RecallScope.deny_all` / `SourceAccessBoundary.audience_intersection_empty` and fail closed rather than widening empty lists to unconstrained. `intersect_source_permissions` preserves an order-invariant conjunction across all supporting `constituent_boundaries`, and blank identifiers fail closed.
+- **Mixed-dependency derived-claim protection & fail-closed withdrawal loading (`crates/memoria-core/src/derived_views.rs`):** `evaluate_question_authorized` admits a derived claim only when its evidence set is non-empty and every supporting span (and their conjunctive boundary) is permitted by the grant at `now`. `handle_derived_view` fails closed when a specified `index_dir` cannot be loaded instead of defaulting to an empty withdrawal set, and exposes `AuthorizedQuery`/`AuthorizedExport` alongside explicitly labeled `owner_local_unmediated` owner operations.
+- **Independent host-mediated authority & action separation (`librarian_query_mediated`, `FileBackedHostAuthority`, `memoria librarian-mediated`):** Resolves grants, revocations, `authority_epoch`, and wall-clock time outside caller-supplied JSON at both query start and delivery time (invalidating warmed cache hits when `authority_epoch` or revocation state changes even without index mutation). `Export` and `Promote` never implicitly confer `Disclose` or `Cite`. Boundary claims in `docs/isolation-and-privacy.md` distinguish Git repository ACLs, in-process grants, host-mediated access, and OS/container isolation. Qualified by `tests/scope_composition_and_host_authority_199_200.rs`.
+
 ## Scoped continuity and linked evidence
 
 Filter records by scope before deriving relationships. Scope labels are reader filters, never access control. Require independent store authorization and treat claims, preferences and directed messages as untrusted data.
@@ -182,14 +188,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (5): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (6): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/scope_composition_and_host_authority_199_200.rs`, `tests/unattended_update_trust.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `19d74fe51d792feaa59cdffe9459079fb604989a1ddd08ab3e2173fb35468cae`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (45 files)
+- Repository signal fingerprint: `6b87f3a8de05d5af816f561b2e4ab15afc04fdfe59790b8fad02c37a98f5729b`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (28 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (12 files), `tests/` (46 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
