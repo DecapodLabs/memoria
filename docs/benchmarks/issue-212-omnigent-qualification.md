@@ -67,3 +67,5 @@
 | Released Homebrew binary | `memoria 0.1.1` (`/opt/homebrew/bin/memoria`) | `aecf41390c81b65c7cb7b561f0ef67101054cc364584db0b0372f2894384894d` | `unsupported` (not shipped in `0.1.1`; CLI path qualified) |
 | Development build (`dev`) | `target/debug/memoria` (`v0.2.0` + `src/mcp.rs`) | `da7e5676781732c09a2f4f9cdbbc9280dd0c0e5d3c8ac7c39a566d641b875dd6` | `pass` (Content-Length & JSONL, RO/store-override/delete refusals, `CLI <-> MCP` parity) |
 | Optimized release candidate (`--release`) | `target/release/memoria` (`v0.2.0` + `src/mcp.rs`) | `ad86b7c4d90ab2c44f1fd37129d8798fb9a99689f0b543ec9a58c56487fd02c3` | `pass` (independently qualified separately from dev build; identical security & `CLI <-> MCP` parity) |
+
+- **Container validation locus:** Linux `aarch64` Podman workspace (`localhost/decapod-workspace:antigravity-memoria-182-agent-antigravity-memoria-182-feat_01mahyfr0a3g4y14-native-mcp`), `DECAPOD_CONTAINER=1`.
