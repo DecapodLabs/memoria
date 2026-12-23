@@ -81,6 +81,11 @@
       "id": "merge-formula",
       "summary": "Merge the accepted Homebrew formula before replay validation",
       "input_digest": "sha256:0ae6d029bfc4de2ccc1b1bc67a0691e0a3c2d064137bfb78550c038ead6da443"
+    },
+    {
+      "id": "review-formula",
+      "summary": "Refresh scoped replay reviews for current main",
+      "input_digest": "sha256:328e62ceda1f212036d08a07409a9081c3d41bc6f6cadb1138084c7f2e76f64a"
     }
   ],
   "intents": {
@@ -126,7 +131,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Resolve outstanding obligations and aliases from the same scoped event history. Check disputes on supporting records before admitting evidence and apply the open-request filter before pagination.",
           "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "c3019b3daef56ad9f8a2644adf4fab345c722af1ac4d715bdae5bd3e3972c423",
+          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
           "spec_material_hash": "83ccb233bcbe51193f8f231f4ea46f1c416bd366ebadcb321b96775e37460376"
         },
         {
@@ -134,7 +139,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "continuity accepts outstanding_only. Obligation rows report searched responses. Identity candidates cite their own assertions and supporting records at the pinned revision.",
           "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "c3019b3daef56ad9f8a2644adf4fab345c722af1ac4d715bdae5bd3e3972c423",
+          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
           "spec_material_hash": "2ff0b25b53f13b84f92e58397e86eff215c0a30f0a6b07b54454a927c3f384e2"
         },
         {
@@ -142,7 +147,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Use explicit replay times and a full accepted pin for comparisons. Read truncation flags before relying on evidence lists. No follow-up actions are dispatched.",
           "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "c3019b3daef56ad9f8a2644adf4fab345c722af1ac4d715bdae5bd3e3972c423",
+          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
           "spec_material_hash": "4dc2e2c75f62ccd6ccbf8fdc3bcaef2ab2222d27aa960c5ebee2d16dda369b14"
         },
         {
@@ -150,7 +155,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Never accept a cross-recipient event as completion or treat a disputed directory record as sufficient identity evidence. Partial verification requires abstention from single-entity resolution.",
           "reviewed_code_fingerprint": "df6726caf7f3ade90323aa052485f80baa714a25194fbc2ee9ee44d26a5d4ed8",
-          "reviewed_diff_fingerprint": "c3019b3daef56ad9f8a2644adf4fab345c722af1ac4d715bdae5bd3e3972c423",
+          "reviewed_diff_fingerprint": "f444f2bba38c6d4180b7b455151c2bacc9539466ad75756c2446d0394b70820d",
           "spec_material_hash": "31e49af769d1bc0ba164f54bbbdf932721602620fc31332db21415fea43376b3"
         }
       ],
@@ -162,13 +167,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1797986206Z"
+      "updated_at": "1797986235Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:8f6f40acfa4085e8f39d7a5189d4e1d930f10fd80fb9d38718035e42ad86e70b",
+      "artifact_hash": "sha256:fdea058f2be422601300d2af9b1ca98bfef5f3b5f972a1719e2ba0020108c891",
       "checks": [
         {
           "name": "patch_whitespace",
@@ -203,10 +208,17 @@
             "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAG3X050ZVMCZXHVZZCBJ0CQ",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAG3X000QZS4EBBT3D8DAW3R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAG3X050ZVMCZXHVZZCBJ0CQ": {
@@ -255,6 +267,27 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "command": "git diff --check",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "src/sync.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "tests/sync.rs",
+                  "docs/cli-reference.md",
+                  "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target."
+                ],
+                "proof_refs": [
+                  "patch_whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -266,7 +299,8 @@
       "destination": "pull request",
       "evidence": [
         "Check exact open sets, source-backed alias validity, hidden candidates, reassignment and dispute replay at fixed times.",
-        "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes."
+        "Incorporate the upstream formula-only v0.1.1 change at d23f06e without modifying its package links or hashes.",
+        "Rebind reviews to the committed v0.1.1 Homebrew merge. Replay against its unchanged accepted target."
       ],
       "inspected_files": [
         "crates/memoria-core/src/admission.rs",
