@@ -217,6 +217,11 @@
       "id": "cp-spec-security-138-168",
       "summary": "Document epistemic anti-self-adjudication, Decapod receipt verification, prompt-injection quarantine, and anti-distortion PRISM security boundaries in SECURITY.md",
       "input_digest": "sha256:714bc7919171259f77992b7180853e1dbdfecb2232271d3e9d029eaa85e464f8"
+    },
+    {
+      "id": "cp-spec-semantics-138-168",
+      "summary": "Document governed dispute state machine, semantic contradiction taxonomy, bitemporal 3-way merge, and dependency advisory semantics in SEMANTICS.md",
+      "input_digest": "sha256:39798c114279414f238e911fe185d17ebddaeeb637d6aadefd6ae894edfadaf4"
     }
   ],
   "intents": {
