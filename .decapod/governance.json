@@ -312,6 +312,11 @@
       "id": "spec-reviews-post-merge-22a4c78",
       "summary": "Reconciled governance journal and recorded current-content-bound spec reviews after merging origin/main (22a4c78)",
       "input_digest": "sha256:201ae5fd7926be8946d00ced66656c82979635fdead2467a955c6059c57b623b"
+    },
+    {
+      "id": "align-0199-file-1",
+      "summary": "Align AGENTS.md with published crates.io/CI Decapod 0.199.0 release",
+      "input_digest": "sha256:6c0d096bdbd183e4ac249f73a18c7747626f6305fcc68e133bc51c634d822833"
     }
   ],
   "intents": {
