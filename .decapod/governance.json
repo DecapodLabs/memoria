@@ -101,6 +101,11 @@
       "id": "cp-phase0-v020-1",
       "summary": "Reconcile Phase 0 (#179 Glacier v2 schema parity, #180 128-bit IDs/sharded segments/tiered LSM, #181 embeddable publishable memoria-core v0.2.0 with git_transport) cleanly onto origin/main preserving #127/#186/#189/#190/#193/#194/#195/#196/#197/#198/#199/#200/#204, update living specs and v0.2.0 workspace manifests.",
       "input_digest": "sha256:309de2b6441e9e191ccc4e7ae0b04930a65598ea235dbad3b102f436e7293620"
+    },
+    {
+      "id": "cp-phase0-v020-2",
+      "summary": "Fallback committer identity on unconfigured bare repos in git_transport::rollup_writer_refs_two_parent and glacier_cli::glacier_capture_v2_cas so clean containers and CI runners pass without global gitconfig.",
+      "input_digest": "sha256:462b02a910c3d286649d02f7a868dcde52a1425bda0722678b585b2c58936c0a"
     }
   ],
   "intents": {
@@ -144,33 +149,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented Glacier v2, 128-bit RecordId, tiered LSM .rdlt/.adlt, git_transport, MemoriaEngine bare-repo/CAS methods, bounded LibrarianQueryCache, and atomic derived-view durability while preserving #194/#195/#196/#199/#200.",
-          "reviewed_code_fingerprint": "8e4867ac814cb70566c47a82f925dabcd4e24aa353e46cb86a366c41d30fcf7f",
-          "reviewed_diff_fingerprint": "08d6148d24c2c8c8d227428b8ee40a9ecc7a90eef3c7eeaa7b20e2f0a37f994b",
+          "reason": "Re-bound after hardening bare-repo fallback committer identity in git_transport::rollup_writer_refs_two_parent and glacier_cli::glacier_capture_v2_cas.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
           "spec_material_hash": "86177b3fc5a2b65783e0bae3fbc45f43fcc009d9da01bfba312815d73f54ba81"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria-core v0.2.0 public symbols, Glacier v2 and git_transport APIs, MemoriaEngine methods, and workspace 0.2.0 packaging contract.",
-          "reviewed_code_fingerprint": "8e4867ac814cb70566c47a82f925dabcd4e24aa353e46cb86a366c41d30fcf7f",
-          "reviewed_diff_fingerprint": "08d6148d24c2c8c8d227428b8ee40a9ecc7a90eef3c7eeaa7b20e2f0a37f994b",
+          "reason": "Re-bound after bare-repo identity fallback fix in git_transport and glacier_cli.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
           "spec_material_hash": "b63dabb469cf60f81c6fc67df993e19d3f5633078e39e6dcd120c7646d6e741b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented Glacier v2 migration, bare/partial-clone operation, disjoint writer-ref rollups, fsync durability, and v0.2.0 release pipeline.",
-          "reviewed_code_fingerprint": "8e4867ac814cb70566c47a82f925dabcd4e24aa353e46cb86a366c41d30fcf7f",
-          "reviewed_diff_fingerprint": "08d6148d24c2c8c8d227428b8ee40a9ecc7a90eef3c7eeaa7b20e2f0a37f994b",
+          "reason": "Re-bound after bare-repo identity fallback fix for clean Linux container and CI environments without global gitconfig.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
           "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented DatagramPlane authority wall, fail-closed Sensitivity and #199 monotonic scope enforcement in librarian_query_glacier_v2, SHA-256 overflow verification, anti-resurrection, writer_id validation, and zero Decapod coupling in memoria-core.",
-          "reviewed_code_fingerprint": "8e4867ac814cb70566c47a82f925dabcd4e24aa353e46cb86a366c41d30fcf7f",
-          "reviewed_diff_fingerprint": "08d6148d24c2c8c8d227428b8ee40a9ecc7a90eef3c7eeaa7b20e2f0a37f994b",
+          "reason": "Re-bound after bare-repo identity fallback fix; security boundaries unchanged.",
+          "reviewed_code_fingerprint": "d8c13b3d8967e8191f2e6f584493622fffe7d5aea3da4cc35cf690c405165f86",
+          "reviewed_diff_fingerprint": "8b94adab4e3e7223da96369b3c907b68fb165b7fcfce2632b6603689848728b0",
           "spec_material_hash": "f605abc0c5a0e40791df84b000bacce25290ad9a972922fa13c6a275f9711d5d"
         }
       ],
@@ -182,16 +187,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798007068Z"
+      "updated_at": "1798007955Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:6411e6e161b3ffcf14792fc3c4da15c07d946071b854215717218139b2de8af2",
+      "artifact_hash": "sha256:fa7df36658b196e28df6a44c64bf66b694a93f44d56cd0600c956bdb944e48b2",
       "checks": [
         {
           "name": "cargo_package_memoria_core",
+          "status": "passed"
+        },
+        {
+          "name": "linux_arm64_existing_44_suites",
           "status": "passed"
         },
         {
@@ -228,10 +237,17 @@
             "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAGRMTS4TEMA4GPRV53EFA5P",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAGRMTMZQK5G6MGF7J4GRS6H",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAGRMTS4TEMA4GPRV53EFA5P": {
@@ -285,6 +301,22 @@
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "implementation",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/glacier_cli.rs"
+                ],
+                "proof_refs": [
+                  "linux_arm64_existing_44_suites"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]

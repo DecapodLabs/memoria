@@ -2029,8 +2029,7 @@ pub fn reconcile_glacier_commits(
 // ============================================================================
 
 fn committer_ident_line_in_root(root: &std::path::Path) -> Result<String> {
-    let raw = crate::git_transport::git_in_dir(root, &["var", "GIT_COMMITTER_IDENT"], &[])?;
-    Ok(String::from_utf8_lossy(&raw).trim().to_owned())
+    crate::git_transport::committer_ident_in(root)
 }
 
 fn commit_glacier_v2_replace_note_data(

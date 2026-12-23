@@ -473,7 +473,7 @@ pub fn writer_ref_name(prefix: &str, writer_id: &str) -> Result<String> {
     Ok(full)
 }
 
-fn committer_ident_in(repo_root: &Path) -> Result<String> {
+pub(crate) fn committer_ident_in(repo_root: &Path) -> Result<String> {
     if let Ok(raw) = git_in_dir(repo_root, &["var", "GIT_COMMITTER_IDENT"], &[]) {
         let s = String::from_utf8_lossy(&raw).trim().to_owned();
         if !s.is_empty() {
@@ -634,7 +634,21 @@ pub fn rollup_writer_refs_two_parent(
     args.push("-m".into());
     args.push(message.to_owned());
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let out = git_in_dir(repo_root, &arg_refs, &[])?;
+    let out = if git_in_dir(repo_root, &["var", "GIT_COMMITTER_IDENT"], &[]).is_ok() {
+        git_in_dir(repo_root, &arg_refs, &[])?
+    } else {
+        git_in_dir_with_env(
+            repo_root,
+            &arg_refs,
+            &[],
+            &[
+                ("GIT_AUTHOR_NAME", "Memoria Writer"),
+                ("GIT_AUTHOR_EMAIL", "memoria@local"),
+                ("GIT_COMMITTER_NAME", "Memoria Writer"),
+                ("GIT_COMMITTER_EMAIL", "memoria@local"),
+            ],
+        )?
+    };
     let merge_oid = String::from_utf8_lossy(&out).trim().to_owned();
     validate_oid(&merge_oid)?;
 
