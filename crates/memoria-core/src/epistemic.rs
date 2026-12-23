@@ -1194,11 +1194,21 @@ pub fn discover_semantic_contradictions(
     let (commit, main_only_verified) =
         verify_accepted_ancestry(&req.revision, req.accepted_tip.as_deref())?;
     let snap = Snapshot::load(&commit)?;
+    discover_semantic_contradictions_in_snapshot(&snap, req, &commit, main_only_verified)
+}
+
+pub(crate) fn discover_semantic_contradictions_in_snapshot(
+    snap: &Snapshot,
+    req: &SemanticContradictionRequest,
+    commit: &str,
+    main_only_verified: bool,
+) -> Result<SemanticContradictionReport> {
+    let commit = commit.to_owned();
     let now = req
         .as_of_valid
         .or(req.as_of_known)
         .unwrap_or_else(current_unix_epoch);
-    let (withdrawn_ids, superseded_ids, explicit_contradicts) = collect_lifecycle_sets(&snap);
+    let (withdrawn_ids, superseded_ids, explicit_contradicts) = collect_lifecycle_sets(snap);
 
     let subject_stems: Set<String> = req
         .subject
@@ -1269,17 +1279,67 @@ pub fn discover_semantic_contradictions(
             .get(&id)
             .and_then(|bt| bt.topic_key.clone())
             .or_else(|| {
-                node_labels_lower(&snap, id)
+                node_labels_lower(snap, id)
                     .into_iter()
                     .find_map(|l| l.strip_prefix("topic:").or_else(|| l.strip_prefix("subject:")).map(str::to_owned))
             });
         topic_by_id.insert(id, topic);
     }
 
-    for i in 0..candidate_ids.len() {
-        for j in (i + 1)..candidate_ids.len() {
-            let a = candidate_ids[i];
-            let b = candidate_ids[j];
+    // Inverted-index candidate pair pruning so 4,100+ record archives stay O(N + K) instead of O(N^2),
+    // while ALWAYS retaining all explicitly linked contradicts pairs and same-topic pairs.
+    let candidate_set: Set<u32> = candidate_ids.iter().copied().collect();
+    let mut candidate_pairs: Set<(u32, u32)> = Set::new();
+    for (&a, peers) in &explicit_contradicts {
+        if !candidate_set.contains(&a) {
+            continue;
+        }
+        for &b in peers {
+            if a < b && candidate_set.contains(&b) {
+                candidate_pairs.insert((a, b));
+            }
+        }
+    }
+    let mut by_topic: Map<String, Vec<u32>> = Map::new();
+    let mut by_stem: Map<String, Vec<u32>> = Map::new();
+    for &id in &candidate_ids {
+        if let Some(t) = topic_by_id.get(&id).and_then(|o| o.as_ref()) {
+            by_topic.entry(t.to_ascii_lowercase()).or_default().push(id);
+        }
+        if let Some(stems) = stems_by_id.get(&id) {
+            for s in stems {
+                by_stem.entry(s.clone()).or_default().push(id);
+            }
+        }
+    }
+    for ids in by_topic.values() {
+        for i in 0..ids.len() {
+            for j in (i + 1)..ids.len() {
+                let (a, b) = (ids[i].min(ids[j]), ids[i].max(ids[j]));
+                candidate_pairs.insert((a, b));
+            }
+        }
+    }
+    let boilerplate_cutoff = (candidate_ids.len() / 4).max(256);
+    let mut pair_shared_counts: Map<(u32, u32), usize> = Map::new();
+    for ids in by_stem.values() {
+        if ids.len() < 2 || ids.len() > boilerplate_cutoff {
+            continue;
+        }
+        for i in 0..ids.len() {
+            for j in (i + 1)..ids.len() {
+                let pair = (ids[i].min(ids[j]), ids[i].max(ids[j]));
+                let cnt = pair_shared_counts.entry(pair).or_insert(0);
+                *cnt += 1;
+                if *cnt == 2 {
+                    candidate_pairs.insert(pair);
+                }
+            }
+        }
+    }
+
+    for (a, b) in candidate_pairs {
+        {
             let rec_a = &snap.records[&a];
             let rec_b = &snap.records[&b];
 
@@ -1533,12 +1593,22 @@ pub fn list_disputes(q: &DisputeQuery) -> Result<DisputeListResponse> {
     let (commit, main_only_verified) =
         verify_accepted_ancestry(&q.revision, q.accepted_tip.as_deref())?;
     let snap = Snapshot::load(&commit)?;
+    list_disputes_in_snapshot(&snap, q, &commit, main_only_verified)
+}
+
+pub(crate) fn list_disputes_in_snapshot(
+    snap: &Snapshot,
+    q: &DisputeQuery,
+    commit: &str,
+    main_only_verified: bool,
+) -> Result<DisputeListResponse> {
+    let commit = commit.to_owned();
     let now = q
         .as_of_valid
         .or(q.as_of_known)
         .unwrap_or_else(current_unix_epoch);
-    let (withdrawn_ids, _, _) = collect_lifecycle_sets(&snap);
-    let lineage = build_graph_origin_lineage(&snap);
+    let (withdrawn_ids, _, _) = collect_lifecycle_sets(snap);
+    let lineage = build_graph_origin_lineage(snap);
 
     // Filter out quarantined malicious records before constructing disputes.
     let mut quarantined_assertions = Vec::new();
@@ -1626,18 +1696,23 @@ pub fn list_disputes(q: &DisputeQuery) -> Result<DisputeListResponse> {
 
     // Add unlinked semantic genuine disagreements when enabled.
     if q.include_unlinked_semantic {
-        let sem = discover_semantic_contradictions(&SemanticContradictionRequest {
-            revision: commit.clone(),
-            accepted_tip: q.accepted_tip.clone(),
-            as_of_valid: q.as_of_valid,
-            as_of_known: q.as_of_known,
-            max_sensitivity: q.max_sensitivity,
-            project: q.project.clone(),
-            subject: None,
-            grant: q.grant.clone(),
-            include_explicitly_linked: false,
-            include_non_conflicts: false,
-        })?;
+        let sem = discover_semantic_contradictions_in_snapshot(
+            snap,
+            &SemanticContradictionRequest {
+                revision: commit.clone(),
+                accepted_tip: q.accepted_tip.clone(),
+                as_of_valid: q.as_of_valid,
+                as_of_known: q.as_of_known,
+                max_sensitivity: q.max_sensitivity,
+                project: q.project.clone(),
+                subject: None,
+                grant: q.grant.clone(),
+                include_explicitly_linked: false,
+                include_non_conflicts: false,
+            },
+            &commit,
+            main_only_verified,
+        )?;
         for cand in sem.genuine_disagreements {
             adj.entry(cand.node_a).or_default().insert(cand.node_b);
             adj.entry(cand.node_b).or_default().insert(cand.node_a);
