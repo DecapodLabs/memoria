@@ -22,7 +22,9 @@
 use crate::{
     bitemporal::{ApplicabilityScope, ScopeKind},
     codec::sha256_hex,
-    librarian::{intersect_source_permissions, LibrarianAction, LibrarianGrant, SourceAccessBoundary},
+    librarian::{
+        intersect_source_permissions, LibrarianAction, LibrarianGrant, SourceAccessBoundary,
+    },
     local_conversations::load_local_index,
 };
 use serde::{Deserialize, Serialize};
@@ -337,6 +339,34 @@ pub enum DerivedViewRequest {
         #[serde(default = "default_sens")]
         max_sensitivity: u8,
     },
+    AuthorizedQuery {
+        view_path: String,
+        #[serde(default)]
+        index_dir: Option<String>,
+        question_key: String,
+        as_of: i64,
+        #[serde(default)]
+        project: Option<String>,
+        #[serde(default)]
+        domain: Option<String>,
+        grant: LibrarianGrant,
+        #[serde(default)]
+        delegated_for: Option<LibrarianGrant>,
+        required_action: LibrarianAction,
+        now: i64,
+        #[serde(default)]
+        stale_after_secs: Option<i64>,
+    },
+    AuthorizedExport {
+        view_path: String,
+        #[serde(default)]
+        index_dir: Option<String>,
+        as_of: i64,
+        grant: LibrarianGrant,
+        #[serde(default)]
+        delegated_for: Option<LibrarianGrant>,
+        now: i64,
+    },
 }
 
 pub fn load_derived_view_store(view_path: &Path) -> Result<DerivedViewStore> {
@@ -534,9 +564,10 @@ pub fn evaluate_question(
 
     change_timeline.sort_by_key(|e| (e.timestamp, e.claim_id.clone()));
     active_user_decisions.sort_by(|a, b| {
-        b.latest_timestamp
-            .cmp(&a.latest_timestamp)
-            .then_with(|| b.independent_support_count.cmp(&a.independent_support_count))
+        b.latest_timestamp.cmp(&a.latest_timestamp).then_with(|| {
+            b.independent_support_count
+                .cmp(&a.independent_support_count)
+        })
     });
     scoped_exceptions.sort_by(|a, b| {
         b.scope_kind
@@ -571,7 +602,8 @@ pub fn evaluate_question(
                 "Prior proposals were explicitly rejected; no active decision exists.".to_string(),
             );
         } else {
-            uncertainty.push("No authorized supporting evidence found as of requested time.".to_string());
+            uncertainty
+                .push("No authorized supporting evidence found as of requested time.".to_string());
         }
     }
     if !conflicts.is_empty() {
@@ -661,11 +693,11 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
         } => {
             let path = Path::new(view_path);
             let mut store = load_derived_view_store(path)?;
-            let index_withdrawn = index_dir
-                .as_deref()
-                .and_then(|d| load_local_index(Path::new(d)).ok())
-                .map(|(i, _)| i.withdrawn_keys)
-                .unwrap_or_default();
+            // Fail closed when `index_dir` is specified so withdrawal checks are never silently skipped (#200).
+            let index_withdrawn = match index_dir.as_deref() {
+                Some(d) => load_local_index(Path::new(d))?.0.withdrawn_keys,
+                None => Set::new(),
+            };
 
             let answer = evaluate_question(
                 &store,
@@ -694,11 +726,11 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
         } => {
             let path = Path::new(view_path);
             let store = load_derived_view_store(path)?;
-            let index_withdrawn = index_dir
-                .as_deref()
-                .and_then(|d| load_local_index(Path::new(d)).ok())
-                .map(|(i, _)| i.withdrawn_keys)
-                .unwrap_or_default();
+            // Fail closed when `index_dir` is specified so withdrawal checks are never silently skipped (#200).
+            let index_withdrawn = match index_dir.as_deref() {
+                Some(d) => load_local_index(Path::new(d))?.0.withdrawn_keys,
+                None => Set::new(),
+            };
 
             let question_keys: Set<&str> = store
                 .claims
@@ -726,11 +758,75 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
             }
             Ok(serde_json::json!({
                 "schema_version": DERIVED_VIEW_SCHEMA,
+                "mediation_mode": "owner_local_unmediated",
                 "as_of": as_of,
                 "exported_questions": exported,
                 "authority_to_act": false,
                 "authority_to_publish": false
             }))
+        }
+        DerivedViewRequest::AuthorizedQuery {
+            view_path,
+            index_dir,
+            question_key,
+            as_of,
+            project,
+            domain,
+            grant,
+            delegated_for,
+            required_action,
+            now,
+            stale_after_secs,
+        } => {
+            let path = Path::new(view_path);
+            let store = load_derived_view_store(path)?;
+            let index_withdrawn = match index_dir.as_deref() {
+                Some(d) => load_local_index(Path::new(d))?.0.withdrawn_keys,
+                None => Set::new(),
+            };
+            let effective = match delegated_for {
+                Some(req_grant) => grant.intersect_with_requesting_caller(req_grant),
+                None => grant.clone(),
+            };
+            let answer = evaluate_question_authorized(
+                &store,
+                &index_withdrawn,
+                question_key,
+                *as_of,
+                project.as_deref(),
+                domain.as_deref(),
+                &effective,
+                *required_action,
+                *now,
+                *stale_after_secs,
+            );
+            serde_json::to_value(&answer).map_err(|e| e.to_string())
+        }
+        DerivedViewRequest::AuthorizedExport {
+            view_path,
+            index_dir,
+            as_of,
+            grant,
+            delegated_for,
+            now,
+        } => {
+            let path = Path::new(view_path);
+            let store = load_derived_view_store(path)?;
+            let index_withdrawn = match index_dir.as_deref() {
+                Some(d) => load_local_index(Path::new(d))?.0.withdrawn_keys,
+                None => Set::new(),
+            };
+            let effective = match delegated_for {
+                Some(req_grant) => grant.intersect_with_requesting_caller(req_grant),
+                None => grant.clone(),
+            };
+            Ok(export_authorized_views(
+                &store,
+                &index_withdrawn,
+                *as_of,
+                &effective,
+                *now,
+            ))
         }
     }
 }
@@ -889,12 +985,20 @@ fn span_access_boundary(
         is_personal: false,
         sensitivity: claim.sensitivity,
         allowed_audiences: Vec::new(),
+        audience_intersection_empty: false,
+        constituent_boundaries: Vec::new(),
     }
 }
 
 /// Evaluate a recurring question strictly under a `#139` `LibrarianGrant` BEFORE ranking,
-/// explanation generation, or delivery. Enforces the intersection of permissions across all
-/// supporting sources and emits zero hidden-source counts or hints (canary non-interference).
+/// explanation generation, or delivery. Enforces the intersection of permissions across ALL
+/// supporting sources of each derived claim and emits zero hidden-source counts or hints
+/// (canary non-interference, #199).
+///
+/// Fail-closed declassification rule (#199): a derived claim is admitted ONLY if its
+/// evidence set is non-empty AND **every** supporting span is permitted by `grant` at `now`
+/// (and their full conjunctive `intersect_source_permissions` boundary is permitted).
+/// Stripping citations from a mixed-dependency claim statement is NOT safe declassification.
 pub fn evaluate_question_authorized(
     store: &DerivedViewStore,
     index_withdrawn: &Set<String>,
@@ -907,7 +1011,8 @@ pub fn evaluate_question_authorized(
     now: i64,
     stale_after_secs: Option<i64>,
 ) -> DerivedQuestionAnswer {
-    // Filter a shallow clone of store to ONLY claims/spans permitted by `grant` at `now`.
+    // Filter a shallow clone of store to ONLY claims whose COMPLETE evidence closure is
+    // permitted by `grant` at `now`.
     // Zero-leakage: denied claims are completely absent before evaluation so rankings,
     // counts, explanations, conflicts, and digests are identical to a store without them!
     let mut filtered = DerivedViewStore {
@@ -922,35 +1027,32 @@ pub fn evaluate_question_authorized(
         pinned_questions: Map::new(),
     };
 
-    if now < grant.expires_at && grant.allowed_actions.contains(&required_action) {
+    if now < grant.expires_at
+        && !grant.denied_by_empty_intersection
+        && grant.allowed_actions.contains(&required_action)
+    {
         for (cid, claim) in &store.claims {
-            if claim.question_key != question_key {
+            if claim.question_key != question_key || claim.evidence.is_empty() {
                 continue;
             }
-            let permitted_spans: Vec<ClaimSourceSpan> = claim
+            let boundaries: Vec<SourceAccessBoundary> = claim
                 .evidence
-                .iter()
-                .filter(|s| {
-                    let boundary = span_access_boundary(s, claim, store);
-                    grant.permits_source(&boundary, now, required_action)
-                })
-                .cloned()
-                .collect();
-            if permitted_spans.is_empty() {
-                continue;
-            }
-            // Enforce intersection of permissions across all supporting spans of this claim (#139).
-            let boundaries: Vec<SourceAccessBoundary> = permitted_spans
                 .iter()
                 .map(|s| span_access_boundary(s, claim, store))
                 .collect();
+            // Fail closed: EVERY supporting span must be permitted; never clone a
+            // mixed-dependency statement after dropping denied citations (#199).
+            if !boundaries
+                .iter()
+                .all(|b| grant.permits_source(b, now, required_action))
+            {
+                continue;
+            }
             let intersected = intersect_source_permissions(&boundaries);
             if !grant.permits_source(&intersected, now, required_action) {
                 continue;
             }
-            let mut c = claim.clone();
-            c.evidence = permitted_spans;
-            filtered.claims.insert(cid.clone(), c);
+            filtered.claims.insert(cid.clone(), claim.clone());
         }
     }
 
@@ -1039,7 +1141,9 @@ pub fn pin_recurring_question(
         generation: store.evidence_epoch,
         agent_interpretation_gaps: Vec::new(),
     };
-    store.pinned_questions.insert(pin_id.to_string(), pin.clone());
+    store
+        .pinned_questions
+        .insert(pin_id.to_string(), pin.clone());
     pin
 }
 
@@ -1157,7 +1261,10 @@ pub fn refresh_pinned_question_cas(
         .as_ref()
         .and_then(|a| a.current_decision.as_ref())
         .map(|d| d.claim_id.clone());
-    let new_dec_id = new_answer.current_decision.as_ref().map(|d| d.claim_id.clone());
+    let new_dec_id = new_answer
+        .current_decision
+        .as_ref()
+        .map(|d| d.claim_id.clone());
 
     let prev_span_ids: Set<String> = prev_pin
         .pinned_source_spans
@@ -1184,19 +1291,26 @@ pub fn refresh_pinned_question_cas(
                     nd.claim_id, nd.statement
                 ));
                 delta.coverage_changed_outside_citations = true;
-                delta.summary_reasons.push("uncited_reversal_detected".to_string());
+                delta
+                    .summary_reasons
+                    .push("uncited_reversal_detected".to_string());
             } else {
                 delta.added_corroboration.push(format!(
                     "New active decision '{}' ({})",
                     nd.claim_id, nd.statement
                 ));
-                delta.summary_reasons.push("new_decision_captured".to_string());
+                delta
+                    .summary_reasons
+                    .push("new_decision_captured".to_string());
             }
         } else if prev_dec_id.is_some() {
+            delta.withdrawn_evidence.push(
+                "Previously active decision is no longer supported by permitted evidence."
+                    .to_string(),
+            );
             delta
-                .withdrawn_evidence
-                .push("Previously active decision is no longer supported by permitted evidence.".to_string());
-            delta.summary_reasons.push("prior_decision_removed_or_inapplicable".to_string());
+                .summary_reasons
+                .push("prior_decision_removed_or_inapplicable".to_string());
         }
     } else if let (Some(prev_d), Some(new_d)) = (
         prev_pin
@@ -1210,7 +1324,9 @@ pub fn refresh_pinned_question_cas(
                 "Independent support for '{}' increased from {} to {}",
                 new_d.claim_id, prev_d.independent_support_count, new_d.independent_support_count
             ));
-            delta.summary_reasons.push("new_independent_corroboration".to_string());
+            delta
+                .summary_reasons
+                .push("new_independent_corroboration".to_string());
         }
     }
 
@@ -1219,7 +1335,9 @@ pub fn refresh_pinned_question_cas(
     }
     for c in &new_answer.conflicts {
         delta.new_conflicts.push(c.clone());
-        delta.summary_reasons.push("conflicting_evidence".to_string());
+        delta
+            .summary_reasons
+            .push("conflicting_evidence".to_string());
     }
 
     // Check uncertain independence on active permitted claims for this question.
@@ -1246,9 +1364,10 @@ pub fn refresh_pinned_question_cas(
             index_withdrawn,
         );
         for u in acct.uncertain_independence_origins {
-            delta
-                .uncertain_independence
-                .push(format!("claim '{}' has uncertain lineage origin '{}'", claim.claim_id, u));
+            delta.uncertain_independence.push(format!(
+                "claim '{}' has uncertain lineage origin '{}'",
+                claim.claim_id, u
+            ));
         }
     }
 
@@ -1260,7 +1379,8 @@ pub fn refresh_pinned_question_cas(
     }
     if new_answer.current_decision.is_none() && !new_answer.proposals.is_empty() {
         agent_gaps.push(
-            "Only unconfirmed assistant proposals exist; agent/user confirmation required.".to_string(),
+            "Only unconfirmed assistant proposals exist; agent/user confirmation required."
+                .to_string(),
         );
     }
     if !delta.uncertain_independence.is_empty() {
