@@ -119,6 +119,11 @@
       "id": "cp-mcp-182-reviewed",
       "summary": "Recorded current-content-bound spec reviews for #182/#212",
       "input_digest": "sha256:6e9c943d8d3f6d2e733b251bb48b6b8e438d788a8476f6b3a9841bc3bebab9a1"
+    },
+    {
+      "id": "cp-mcp-182-refreshed",
+      "summary": "Refreshed spec projections and bound final spec reviews for #182/#212",
+      "input_digest": "sha256:65417bede497e13670d1243f9ff27021fc3cb313f3f5a98d3d54b689af0a3a63"
     }
   ],
   "intents": {
@@ -200,7 +205,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798049732Z"
+      "updated_at": "1798049808Z"
     },
     "trajectory": {
       "active_boundaries": [
