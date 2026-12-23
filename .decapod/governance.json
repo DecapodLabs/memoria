@@ -100,6 +100,16 @@
     "target_base": "origin/main"
   },
   "claims": {
+    "claim-qual-138-168-172": {
+      "statement": "Graph-derived PRISM across Glacier 4100 (#138), archival/redaction/IBC advisory dispute continuity (#168/#169/#194), and matched Markdown-vs-graph, multilingual, principal, and bidirectional Omnigent 0.27.0 qualification (#172/#212) are verified deterministically and empirically under sole Decapod governance",
+      "falsifier": "Any Glacier rollover loses Decapod receipts or resurrects redacted nodes, prism-graph drops dissent or honors caller overrides, or live cross-harness recall leaks restricted/pending/decoy payloads",
+      "status": "supported",
+      "proof_refs": [
+        "docs/benchmarks/issue-138-168-172-qualification.md",
+        "tests/qualification138/measure.py",
+        "tests/qualification_138_168_172.rs"
+      ]
+    },
     "qual-138-168-172-complete": {
       "statement": "Glacier snapshots, redaction tombstones, and edge provenance/receipts survive archive rollover without leakage or resurrection; graph-derived PRISM is integrated into tests/qualification138/measure.py across 10/11/2000/2001/4100 Glacier boundaries with selective archive I/O stats and full #138 scenario coverage; #168 dispute continuity, redaction/export, and #169/#194 IBC advisory delivery pass deterministic tests; #172 matched Markdown-vs-graph, multilingual/cross-language, independent principal, transcript-derived, and fresh bidirectional Omnigent qualifications are documented with separate deterministic and live empirical denominators.",
       "falsifier": "Any Glacier rollover snapshot/dispute/prism-graph failure, any redacted/deleted payload leaking into disputes/export/archived recall, any caller-supplied label overriding prism-graph, any parallel governance mechanism or memoria-core decapod dependency, or any failing test in cargo test --locked or decapod validate.",
@@ -206,6 +216,11 @@
       "id": "cp-19-refresh",
       "summary": "chore(specs): refresh generated projection .decapod/managed/specs/VALIDATION.md",
       "input_digest": "sha256:063922fe58aaf1e7d6e9192e3d263683b021dcc537723d7b6cc1e3c7f9c6d6c9"
+    },
+    {
+      "id": "cp-final-governance",
+      "summary": "Record final trajectory evidence, supported claim, and canonical spec reviews for #138, #168, and #172 qualification",
+      "input_digest": "sha256:6f5b389f3d4f50a262169896ddd0d59eddd720a8c62a102df2cd0118281f7204"
     }
   ],
   "intents": {
@@ -245,6 +260,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented Glacier lossless snapshot/redaction continuity, selective Graph PRISM, inverted-index contradiction pruning, and CJK bigram tokenization",
+          "reviewed_code_fingerprint": "45c207c660deaac98d08f84c06e18695a131fff14eea4ab063a6b4c8ef1ee651",
+          "reviewed_diff_fingerprint": "32543b75746a598f8fdb0c00aac24cecfa283f61e9c43ae844881c431cbc77ea",
+          "spec_material_hash": "2cd7d2a2fd223557a18aac680675d1b1d528559af6da5511ba0146da63d2b8b3"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented Glacier Graph PRISM io_stats, 3-arm measure.py --scenarios harness, and qualification report",
+          "reviewed_code_fingerprint": "45c207c660deaac98d08f84c06e18695a131fff14eea4ab063a6b4c8ef1ee651",
+          "reviewed_diff_fingerprint": "32543b75746a598f8fdb0c00aac24cecfa283f61e9c43ae844881c431cbc77ea",
+          "spec_material_hash": "f4d0b54c22c953ac5f3bca19ca3e2b112cbdadf182ed18b2057b48384a9a35e2"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No change to release delivery, sync topology, or operational deployment runbooks",
+          "reviewed_code_fingerprint": "45c207c660deaac98d08f84c06e18695a131fff14eea4ab063a6b4c8ef1ee651",
+          "reviewed_diff_fingerprint": "32543b75746a598f8fdb0c00aac24cecfa283f61e9c43ae844881c431cbc77ea",
+          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented Glacier redaction tombstones/anti-resurrection and cross-kind PRISM canonical root deduplication",
+          "reviewed_code_fingerprint": "45c207c660deaac98d08f84c06e18695a131fff14eea4ab063a6b4c8ef1ee651",
+          "reviewed_diff_fingerprint": "32543b75746a598f8fdb0c00aac24cecfa283f61e9c43ae844881c431cbc77ea",
+          "spec_material_hash": "e0e7ad10eca1a674da3578fb219db89c967485974bf7b0040d4118335124d3af"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Complete remaining #138, #168, and #172 qualification, Glacier archive/redaction source fixes, and live multi-agent/Omnigent evidence",
@@ -253,14 +302,39 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798062339Z"
+      "updated_at": "1798067548Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c63777e5b83e78f7912e693ac9734470502ba2c4f88a18eb8cca29522b23dbe8",
-      "checks": [],
+      "artifact_hash": "sha256:2ccbd9876bcb6db4388fb681916d3e9f9cc227c83f9f88c33e5727d0ba9220f2",
+      "checks": [
+        {
+          "name": "cargo_test_epistemic_prism_glacier_regressions",
+          "status": "passed"
+        },
+        {
+          "name": "cargo_test_qualification_138_168_172",
+          "status": "passed"
+        },
+        {
+          "name": "live_138_cold_answer_eval",
+          "status": "passed"
+        },
+        {
+          "name": "live_172_matched_multilingual_swapped_ibc",
+          "status": "passed"
+        },
+        {
+          "name": "live_212_bidirectional_omnigent_0270",
+          "status": "passed"
+        },
+        {
+          "name": "measure138_75_paired_and_10_scenarios",
+          "status": "passed"
+        }
+      ],
       "current_phase": "implementation",
       "custody": {
         "events": [
@@ -282,10 +356,17 @@
             "intent_id": "intent:change_01MAJDT5N6QVMD4MWBN55FCVHT",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAJDT5QKB2PPYZM7ZXY7GMET",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAJDT5N6QVMD4MWBN55FCVHT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAJDT5QKB2PPYZM7ZXY7GMET": {
@@ -312,6 +393,39 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "crates/memoria-core/src/epistemic.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/epistemic.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "tests/qualification138/measure.py",
+                  "tests/qualification_138_168_172.rs",
+                  "tests/qualification138/README.md",
+                  "docs/benchmarks/issue-138-168-172-qualification.md"
+                ],
+                "proof_refs": [
+                  "cargo_test_qualification_138_168_172",
+                  "cargo_test_epistemic_prism_glacier_regressions",
+                  "measure138_75_paired_and_10_scenarios",
+                  "live_138_cold_answer_eval",
+                  "live_172_matched_multilingual_swapped_ibc",
+                  "live_212_bidirectional_omnigent_0270"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -325,13 +439,25 @@
         "crates/memoria-core/src/glacier_cli.rs",
         "crates/memoria-core/src/lifecycle.rs",
         "crates/memoria-core/src/prism.rs",
+        "crates/memoria-core/src/retrieval.rs",
         "crates/memoria-core/src/review.rs",
         "crates/memoria-core/src/store.rs",
         "tests/cross_client_qualification.rs",
         "tests/qualification138/measure.py"
       ],
       "intent_id": "intent:change_01MAJDT5N6QVMD4MWBN55FCVHT",
-      "modified_files": [],
+      "modified_files": [
+        "crates/memoria-core/src/epistemic.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/prism.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/scale_store.rs",
+        "crates/memoria-core/src/store.rs",
+        "docs/benchmarks/issue-138-168-172-qualification.md",
+        "tests/qualification138/README.md",
+        "tests/qualification138/measure.py",
+        "tests/qualification_138_168_172.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
