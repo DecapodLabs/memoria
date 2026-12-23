@@ -156,6 +156,11 @@
       "id": "src-store",
       "summary": "feat(store): advertise epistemic reconciliation and Graph PRISM commands in discovery (#138, #168)",
       "input_digest": "sha256:956b4b03c74a3ef2992785595633b1e9977d7950aa05e86de5e42f86836feca6"
+    },
+    {
+      "id": "src-main",
+      "summary": "feat(cli): wire semantic-contradictions, disputes, correction-advisories, prism-graph, and epistemic-* CLI subcommands (#138, #168)",
+      "input_digest": "sha256:01ac3f95518041a4d148c2d75fc02806b3c3ee246c4a722232d217f00f7326ed"
     }
   ],
   "intents": {
