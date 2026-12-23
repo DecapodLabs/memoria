@@ -277,6 +277,11 @@
       "id": "cp-entrypoint-0200-agents-md",
       "summary": "Regenerate AGENTS.md entrypoint for installed Decapod 0.200.0",
       "input_digest": "sha256:e4afa2657e9cec3e6603bf39c51a3c22c1c8b3d8b6ed663cbc1280afd57bb6bb"
+    },
+    {
+      "id": "cp-entrypoint-0200-claude-md",
+      "summary": "Regenerate CLAUDE.md entrypoint for installed Decapod 0.200.0",
+      "input_digest": "sha256:16e06ba9646a7e27484aec47b65e37274e2aad32391502c92853fea13dd7d5ea"
     }
   ],
   "intents": {
