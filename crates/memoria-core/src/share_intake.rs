@@ -87,6 +87,163 @@ pub enum ShareInput {
     },
 }
 
+/// Explicit distinction between link-only, selection-only, full authorized source, and explicit attachment (#120).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShareCaptureVariant {
+    LinkOnly,
+    SelectionOnly,
+    FullAuthorizedSource,
+    ExplicitAttachment,
+}
+
+impl ShareCaptureVariant {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::LinkOnly => "link_only",
+            Self::SelectionOnly => "selection_only",
+            Self::FullAuthorizedSource => "full_authorized_source",
+            Self::ExplicitAttachment => "explicit_attachment",
+        }
+    }
+}
+
+/// Durable anchor metadata for selected-text captures (#120, #136).
+/// Records exact UTF-8 character offsets, surrounding context, section, and source digest
+/// without forcing a background full-page fetch (`no_full_page_fetch = true`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionAnchor {
+    pub char_start: usize,
+    pub char_end: usize,
+    pub selected_text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix_context: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix_context: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_sha256: Option<String>,
+}
+
+/// Deterministic re-resolution outcome when checking a selection anchor against a revised source (#120, #136).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum AnchorResolution {
+    /// Exact text remains at the original character span.
+    Resolved { char_start: usize, char_end: usize },
+    /// Exact text moved to a unique relocated character span (disambiguated by context when present).
+    Moved { char_start: usize, char_end: usize },
+    /// Multiple plausible candidate spans match; never silently guesses or drifts.
+    Ambiguous { candidate_offsets: Vec<usize> },
+    /// Source is unavailable or no longer contains the anchored text.
+    SourceUnavailable { reason: String },
+}
+
+/// Deterministically re-resolve a saved `SelectionAnchor` against an optional revised source text.
+/// Never silently drifts when multiple spans match (`Ambiguous`) or when the text disappears (`SourceUnavailable`).
+pub fn reresolve_selection_anchor(
+    anchor: &SelectionAnchor,
+    revised_source: Option<&str>,
+) -> AnchorResolution {
+    let Some(src) = revised_source else {
+        return AnchorResolution::SourceUnavailable {
+            reason: "revised source content unavailable".into(),
+        };
+    };
+    let needle = anchor.selected_text.as_str();
+    if needle.is_empty() {
+        return AnchorResolution::SourceUnavailable {
+            reason: "empty selection text".into(),
+        };
+    }
+
+    // Build char-index to byte-index table for exact UTF-8 char offset arithmetic.
+    let char_to_byte: Vec<usize> = src
+        .char_indices()
+        .map(|(b, _)| b)
+        .chain(std::iter::once(src.len()))
+        .collect();
+    let total_chars = char_to_byte.len().saturating_sub(1);
+    let needle_chars = needle.chars().count();
+
+    // 1. Check exact original offset first.
+    if anchor.char_start <= anchor.char_end && anchor.char_end <= total_chars {
+        let bs = char_to_byte[anchor.char_start];
+        let be = char_to_byte[anchor.char_end];
+        if &src[bs..be] == needle {
+            return AnchorResolution::Resolved {
+                char_start: anchor.char_start,
+                char_end: anchor.char_end,
+            };
+        }
+    }
+
+    // 2. Scan all exact occurrences in the revised source.
+    let mut all_matches: Vec<usize> = Vec::new();
+    let mut search_from = 0usize;
+    while let Some(rel) = src[search_from..].find(needle) {
+        let byte_pos = search_from + rel;
+        let char_pos = src[..byte_pos].chars().count();
+        all_matches.push(char_pos);
+        let step = src[byte_pos..]
+            .chars()
+            .next()
+            .map(char::len_utf8)
+            .unwrap_or(1);
+        search_from = byte_pos + step;
+    }
+
+    if all_matches.is_empty() {
+        return AnchorResolution::SourceUnavailable {
+            reason: "anchored passage not found in revised source".into(),
+        };
+    }
+    if all_matches.len() == 1 {
+        let cs = all_matches[0];
+        return AnchorResolution::Moved {
+            char_start: cs,
+            char_end: cs + needle_chars,
+        };
+    }
+
+    // 3. Multiple matches: attempt strict prefix/suffix context disambiguation.
+    let prefix = anchor.prefix_context.as_deref().unwrap_or("");
+    let suffix = anchor.suffix_context.as_deref().unwrap_or("");
+    if !prefix.is_empty() || !suffix.is_empty() {
+        let ctx_matches: Vec<usize> = all_matches
+            .iter()
+            .copied()
+            .filter(|&cs| {
+                let bs = char_to_byte[cs];
+                let be = char_to_byte[(cs + needle_chars).min(total_chars)];
+                let pre_ok = prefix.is_empty() || src[..bs].ends_with(prefix);
+                let suf_ok = suffix.is_empty() || src[be..].starts_with(suffix);
+                pre_ok && suf_ok
+            })
+            .collect();
+        if ctx_matches.len() == 1 {
+            let cs = ctx_matches[0];
+            return AnchorResolution::Moved {
+                char_start: cs,
+                char_end: cs + needle_chars,
+            };
+        }
+        if ctx_matches.len() > 1 {
+            return AnchorResolution::Ambiguous {
+                candidate_offsets: ctx_matches,
+            };
+        }
+    }
+
+    AnchorResolution::Ambiguous {
+        candidate_offsets: all_matches,
+    }
+}
+
 impl ShareInput {
     pub fn kind_str(&self) -> &'static str {
         match self {
@@ -94,6 +251,21 @@ impl ShareInput {
             Self::SelectedText { .. } => "selected_text",
             Self::Document { .. } => "document",
             Self::Unsupported { .. } => "unsupported",
+        }
+    }
+
+    pub fn capture_variant(&self) -> ShareCaptureVariant {
+        match self {
+            Self::Url { .. } => ShareCaptureVariant::LinkOnly,
+            Self::SelectedText { .. } => ShareCaptureVariant::SelectionOnly,
+            Self::Document { content_text, .. } => {
+                if content_text.as_deref().is_some_and(|s| !s.trim().is_empty()) {
+                    ShareCaptureVariant::FullAuthorizedSource
+                } else {
+                    ShareCaptureVariant::ExplicitAttachment
+                }
+            }
+            Self::Unsupported { .. } => ShareCaptureVariant::ExplicitAttachment,
         }
     }
 }
@@ -179,6 +351,16 @@ pub struct ShareEnvelope {
     pub redaction_applied: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redacted_fields: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture_variant: Option<ShareCaptureVariant>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection_anchor: Option<SelectionAnchor>,
+    #[serde(default = "default_true")]
+    pub no_full_page_fetch: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_version: Option<String>,
 }
 
 /// Distinct durable queue states (#120).
@@ -322,6 +504,22 @@ pub struct ShareEnqueueRequest {
     /// Optional client-supplied tap/dedup nonce; if omitted, derived deterministically from input+destination+note.
     #[serde(default)]
     pub client_nonce: Option<String>,
+}
+
+/// Extended share enqueue request supporting explicit selection anchors, no-full-page-fetch,
+/// and optional intake profile provenance (#120, #225).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnchoredShareRequest {
+    pub base: ShareEnqueueRequest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection_anchor: Option<SelectionAnchor>,
+    #[serde(default = "default_true")]
+    pub no_full_page_fetch: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_version: Option<String>,
 }
 
 /// Request to drain locally queued shares into the Git-native 256-byte datagram store.
@@ -857,6 +1055,7 @@ pub fn enqueue_share(req: &ShareEnqueueRequest) -> Result<Value> {
         }));
     }
 
+    let capture_variant = Some(clean_input.capture_variant());
     let envelope = ShareEnvelope {
         schema_version: SHARE_ENVELOPE_SCHEMA_VERSION.to_owned(),
         envelope_id: envelope_id.clone(),
@@ -871,6 +1070,11 @@ pub fn enqueue_share(req: &ShareEnqueueRequest) -> Result<Value> {
         injection_findings: findings,
         redaction_applied: redacted,
         redacted_fields,
+        capture_variant,
+        selection_anchor: None,
+        no_full_page_fetch: true,
+        profile_id: None,
+        profile_version: None,
     };
 
     let entry = ShareQueueEntry {
@@ -891,6 +1095,52 @@ pub fn enqueue_share(req: &ShareEnqueueRequest) -> Result<Value> {
         "duplicate_tap": false,
         "diagnostic": diag,
     }))
+}
+
+/// Durably enqueue an anchored/profile-bound share capture without forcing full-page fetch (#120, #225).
+pub fn enqueue_anchored_share(req: &AnchoredShareRequest) -> Result<Value> {
+    let mut base_res = enqueue_share(&req.base)?;
+    let envelope_id = base_res["diagnostic"]["envelope_id"]
+        .as_str()
+        .ok_or("enqueue_share missing envelope_id")?
+        .to_owned();
+    let mut entry = load_share_queue_entry(&envelope_id)?
+        .ok_or_else(|| format!("missing queued share entry '{envelope_id}'"))?;
+    let anchor = match &req.selection_anchor {
+        Some(a) => {
+            let (clean_sel, _) = redact_sensitive_text(&a.selected_text);
+            let clean_pre = a.prefix_context.as_deref().map(|s| redact_sensitive_text(s).0);
+            let clean_suf = a.suffix_context.as_deref().map(|s| redact_sensitive_text(s).0);
+            let clean_url = match a.source_url.as_deref() {
+                Some(u) => Some(sanitize_source_url(u, UrlCredentialPolicy::Strip)?.0),
+                None => None,
+            };
+            Some(SelectionAnchor {
+                char_start: a.char_start,
+                char_end: a.char_end,
+                selected_text: clean_sel,
+                prefix_context: clean_pre,
+                suffix_context: clean_suf,
+                section: a.section.clone(),
+                source_url: clean_url,
+                source_sha256: a.source_sha256.clone(),
+            })
+        }
+        None => None,
+    };
+    entry.envelope.selection_anchor = anchor;
+    entry.envelope.no_full_page_fetch = req.no_full_page_fetch;
+    entry.envelope.profile_id = req.profile_id.clone();
+    entry.envelope.profile_version = req.profile_version.clone();
+    let encoded =
+        serde_json::to_vec_pretty(&entry).map_err(|e| format!("encode anchored queue entry: {e}"))?;
+    atomic_write_durable(&queue_entry_path(&envelope_id)?, &encoded)?;
+    base_res["capture_variant"] = json!(entry.envelope.input.capture_variant().as_str());
+    base_res["no_full_page_fetch"] = json!(entry.envelope.no_full_page_fetch);
+    base_res["has_selection_anchor"] = json!(entry.envelope.selection_anchor.is_some());
+    base_res["profile_id"] = json!(entry.envelope.profile_id);
+    base_res["profile_version"] = json!(entry.envelope.profile_version);
+    Ok(base_res)
 }
 
 /// List all local share queue entries using strictly sanitized diagnostics.
