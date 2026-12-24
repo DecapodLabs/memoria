@@ -126,6 +126,11 @@
       "id": "ckpt-229-2",
       "summary": "Record falsifiable claim for #229",
       "input_digest": "sha256:8b587f82ad8bbb34d7584889faeecc3996c1b8b76fc23557ca0e6b9889a0429b"
+    },
+    {
+      "id": "ckpt-229-3",
+      "summary": "Approve governed plan and refresh container-aligned entrypoints and spec manifest",
+      "input_digest": "sha256:7319d51f77e3c100fde3f5178d3b992fd3aa33bd76dd2dc883ac14a77d1b0db3"
     }
   ],
   "intents": {
@@ -153,18 +158,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
       "todo_ids": [
         "bugs_01mamprwyhvn7kmm"
       ],
-      "updated_at": "1798138864Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1798140471Z"
     },
     "trajectory": {
       "active_boundaries": [
