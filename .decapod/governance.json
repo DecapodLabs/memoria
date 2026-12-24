@@ -114,6 +114,11 @@
       "id": "cp-00-init",
       "summary": "Initialize #219 and #220 plan and governance baseline",
       "input_digest": "sha256:f6008170e32963103f7e482627ad135b9ad16636cd9d3cd07b60b1500c9bb261"
+    },
+    {
+      "id": "cp-01-get-format",
+      "summary": "fix(glacier_cli): add format-aware get_node_by_id supporting v2_flat and Glacier (#219, #92)",
+      "input_digest": "sha256:225a718934568efe8f0d7187da480d10565b9fc28d02641329a216a316b52819"
     }
   ],
   "intents": {
