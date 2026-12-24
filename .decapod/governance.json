@@ -216,6 +216,11 @@
       "id": "cp-18-src-main-rs",
       "summary": "Dedicated checkpointed commit for src/main.rs",
       "input_digest": "sha256:d6eb3527b25c13f0054a883b2b15ae3db172a02ac4c9ab4e61f3a0e06ca3df97"
+    },
+    {
+      "id": "cp-19-tests-qualification-223-227-rs",
+      "summary": "Dedicated checkpointed commit for tests/qualification_223_227.rs",
+      "input_digest": "sha256:4d441e502bcf2e097cd589ff14ba4d43a5d315e16acf03eaeebfa2d17dadd545"
     }
   ],
   "intents": {
