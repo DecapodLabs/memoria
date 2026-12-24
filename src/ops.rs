@@ -452,39 +452,8 @@ pub struct RememberRequest {
     pub source_revision: Option<String>,
 }
 
-/// Split UTF-8 text into bounded chunks <= `max_bytes` on whitespace/char boundaries.
-pub fn chunk_utf8(text: &str, max_bytes: usize) -> Vec<String> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return Vec::new();
-    }
-    if trimmed.len() <= max_bytes {
-        return vec![trimmed.to_string()];
-    }
-    let mut chunks = Vec::new();
-    let mut rest = trimmed;
-    while !rest.is_empty() {
-        if rest.len() <= max_bytes {
-            chunks.push(rest.trim().to_string());
-            break;
-        }
-        let mut cut = max_bytes;
-        while cut > 0 && !rest.is_char_boundary(cut) {
-            cut -= 1;
-        }
-        if let Some(ws) = rest[..cut].rfind(char::is_whitespace) {
-            if ws > max_bytes / 3 {
-                cut = ws;
-            }
-        }
-        if cut == 0 {
-            cut = rest.chars().next().map(|c| c.len_utf8()).unwrap_or(1);
-        }
-        chunks.push(rest[..cut].trim().to_string());
-        rest = rest[cut..].trim_start();
-    }
-    chunks.into_iter().filter(|c| !c.is_empty()).collect()
-}
+/// Shared UTF-8 chunker re-exported from `memoria-core::store`.
+pub use crate::store::chunk_utf8;
 
 fn load_existing_ids_and_dicts(
     snap: &Snapshot,

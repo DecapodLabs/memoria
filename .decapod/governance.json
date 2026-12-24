@@ -201,6 +201,11 @@
       "id": "cp-15-src-lib-rs",
       "summary": "Dedicated checkpointed commit for src/lib.rs",
       "input_digest": "sha256:4f9c002de008789f248f68ff5484944b2826adf5614e8d9c21ebb18af48d07fa"
+    },
+    {
+      "id": "cp-16-src-ops-rs",
+      "summary": "Dedicated checkpointed commit for src/ops.rs",
+      "input_digest": "sha256:7f48ae06c23d95ab485f1db5005ac95f8c67c4b1e904225a0c599845adca346c"
     }
   ],
   "intents": {
