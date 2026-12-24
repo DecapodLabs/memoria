@@ -1676,3 +1676,888 @@ pub fn recall_cited_passages(req: &CitedRecallRequest) -> Result<Value> {
         "items": items,
     }))
 }
+
+// ---------------------------------------------------------------------------
+// Decoupled local/authorized structured document extractor (#122, #225)
+// ---------------------------------------------------------------------------
+
+pub const AUTHORIZED_EXTRACT_SCHEMA_VERSION: &str = "memoria.authorized_extract.v1";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtractedDocumentMetadata {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub canonical_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub published_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceSpan {
+    pub byte_start: usize,
+    pub byte_end: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    pub element_kind: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtractedSegment {
+    pub segment_index: usize,
+    pub element_kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    pub text: String,
+    pub source_span: SourceSpan,
+    pub segment_sha256: String,
+    pub untrusted_data: bool,
+    pub quarantined: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub injection_findings: Vec<String>,
+    #[serde(default)]
+    pub redaction_applied: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DroppedElementRecord {
+    pub element_kind: String,
+    pub reason: String,
+    pub count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceInventoryEntry {
+    pub segment_index: usize,
+    pub element_kind: String,
+    pub byte_start: usize,
+    pub byte_end: usize,
+    pub segment_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuthorizedExtractRequest {
+    /// Content type: `text/html`, `text/markdown`, `text/plain`, or `selection`.
+    pub content_type: String,
+    pub body: String,
+    #[serde(default)]
+    pub source_url: Option<String>,
+    #[serde(default)]
+    pub truncated: bool,
+    /// Optional explicit byte cap (defaults to 512 KiB).
+    #[serde(default)]
+    pub max_bytes: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthorizedExtractReport {
+    pub schema_version: String,
+    pub content_type: String,
+    pub content_sha256: String,
+    pub byte_len: usize,
+    pub extraction_status: ExtractionStatus,
+    pub metadata: ExtractedDocumentMetadata,
+    pub segments: Vec<ExtractedSegment>,
+    pub preserved_links: Vec<Value>,
+    pub preserved_alt_texts: Vec<String>,
+    pub dropped_elements: Vec<DroppedElementRecord>,
+    pub source_to_record_inventory: Vec<SourceInventoryEntry>,
+    pub untrusted_data: bool,
+    pub quarantined_segments: usize,
+    pub redaction_applied: bool,
+}
+
+fn extract_html_attr(tag: &str, attr_name: &str) -> Option<String> {
+    let low = tag.to_ascii_lowercase();
+    let needle_eq = format!("{}=", attr_name.to_ascii_lowercase());
+    let mut pos = 0usize;
+    while let Some(rel) = low[pos..].find(&needle_eq) {
+        let start = pos + rel;
+        let prev_ok = start == 0 || low.as_bytes()[start - 1].is_ascii_whitespace();
+        let val_start = start + needle_eq.len();
+        if prev_ok && val_start < tag.len() {
+            let rest = &tag[val_start..];
+            if let Some(quoted) = rest.strip_prefix('"') {
+                if let Some(end) = quoted.find('"') {
+                    return Some(decode_html_entities(&quoted[..end]).trim().to_owned());
+                }
+            } else if let Some(quoted) = rest.strip_prefix('\'') {
+                if let Some(end) = quoted.find('\'') {
+                    return Some(decode_html_entities(&quoted[..end]).trim().to_owned());
+                }
+            } else {
+                let end = rest
+                    .find(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/')
+                    .unwrap_or(rest.len());
+                return Some(decode_html_entities(&rest[..end]).trim().to_owned());
+            }
+        }
+        pos = val_start;
+    }
+    None
+}
+
+fn build_extracted_segment(
+    index: usize,
+    element_kind: &str,
+    section: Option<String>,
+    raw_text: &str,
+    byte_start: usize,
+    byte_end: usize,
+    source_url: Option<&str>,
+) -> ExtractedSegment {
+    let (clean, redacted) = redact_sensitive_text(raw_text);
+    let scan = inspect_untrusted_text(&clean, None, source_url, None);
+    let mut findings = Vec::new();
+    if let Some(arr) = scan["findings"].as_array() {
+        for f in arr {
+            if let (Some(cat), Some(pat)) = (f["category"].as_str(), f["pattern"].as_str()) {
+                findings.push(format!("{cat}:{pat}"));
+            }
+        }
+    }
+    let quarantined = scan["quarantined"].as_bool().unwrap_or(!findings.is_empty());
+    let segment_sha256 = sha256_hex(clean.as_bytes());
+    ExtractedSegment {
+        segment_index: index,
+        element_kind: element_kind.to_owned(),
+        section: section.clone(),
+        text: clean,
+        source_span: SourceSpan {
+            byte_start,
+            byte_end,
+            section,
+            element_kind: element_kind.to_owned(),
+        },
+        segment_sha256,
+        untrusted_data: true,
+        quarantined,
+        injection_findings: findings,
+        redaction_applied: redacted,
+    }
+}
+
+/// Decoupled, bounded structured extraction for locally supplied / authorized HTML, Markdown,
+/// plain text, or selection inputs (#122, #225) with metadata extraction, chrome stripping,
+/// code/table/link/quote/math/alt preservation, exact source spans, and dropped-element reporting.
+pub fn extract_authorized_document(req: &AuthorizedExtractRequest) -> Result<AuthorizedExtractReport> {
+    let max_bytes = req.max_bytes.unwrap_or(default_max_bytes());
+    let ct = req
+        .content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    let full_len = req.body.len();
+    let (raw, capped) = if full_len > max_bytes {
+        let mut end = max_bytes;
+        while end > 0 && !req.body.is_char_boundary(end) {
+            end -= 1;
+        }
+        (&req.body[..end], true)
+    } else {
+        (req.body.as_str(), false)
+    };
+    let effective_truncated = req.truncated || capped;
+    let content_sha256 = sha256_hex(raw.as_bytes());
+    let mut metadata = ExtractedDocumentMetadata::default();
+    let mut segments: Vec<ExtractedSegment> = Vec::new();
+    let mut preserved_links: Vec<Value> = Vec::new();
+    let mut preserved_alt_texts: Vec<String> = Vec::new();
+    let mut dropped_counts: Map<(String, String), usize> = Map::new();
+
+    let mut bump_dropped = |kind: &str, reason: &str| {
+        *dropped_counts
+            .entry((kind.to_owned(), reason.to_owned()))
+            .or_insert(0) += 1;
+    };
+
+    let status = match ct.as_str() {
+        "text/html" | "application/xhtml+xml" => {
+            let low = raw.to_ascii_lowercase();
+            if !low.contains('<') {
+                ExtractionStatus::Malformed
+            } else {
+                let mut current_section: Option<String> = None;
+                let mut skip_stack: Vec<String> = Vec::new();
+                let mut active_block_kind = "paragraph".to_owned();
+                let mut active_block_start = 0usize;
+                let mut buf = String::new();
+                let mut in_title = false;
+                let mut title_buf = String::new();
+                let mut in_heading = false;
+                let mut heading_buf = String::new();
+                let mut active_link_href: Option<String> = None;
+                let mut active_link_text = String::new();
+                let mut table_row_cells: Vec<String> = Vec::new();
+                let mut in_table_cell = false;
+                let mut cell_buf = String::new();
+                let mut table_start = 0usize;
+                let mut table_lines: Vec<String> = Vec::new();
+
+                let flush_seg = |buf: &mut String,
+                                 kind: &str,
+                                 start: usize,
+                                 end: usize,
+                                 section: &Option<String>,
+                                 segments: &mut Vec<ExtractedSegment>| {
+                    let norm = if kind == "code_block" {
+                        decode_html_entities(buf).trim().to_owned()
+                    } else {
+                        decode_html_entities(buf)
+                            .split_whitespace()
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    };
+                    buf.clear();
+                    if !norm.is_empty() {
+                        let idx = segments.len();
+                        segments.push(build_extracted_segment(
+                            idx,
+                            kind,
+                            section.clone(),
+                            &norm,
+                            start,
+                            end,
+                            req.source_url.as_deref(),
+                        ));
+                    }
+                };
+
+                let mut i = 0usize;
+                let bytes = raw.as_bytes();
+                while i < bytes.len() {
+                    if bytes[i] == b'<' {
+                        let tag_start = i;
+                        let Some(close_rel) = raw[i..].find('>') else {
+                            break;
+                        };
+                        let tag_end = i + close_rel + 1;
+                        let tag_inner = &raw[i + 1..i + close_rel];
+                        let tag_trim = tag_inner.trim();
+                        let tag_low = tag_trim.to_ascii_lowercase();
+                        let tag_name = tag_low
+                            .split(|c: char| c.is_ascii_whitespace() || c == '/')
+                            .next()
+                            .unwrap_or("");
+                        let is_closing = tag_trim.starts_with('/');
+                        let close_name = if is_closing {
+                            tag_low[1..]
+                                .split(|c: char| c.is_ascii_whitespace() || c == '/')
+                                .next()
+                                .unwrap_or("")
+                        } else {
+                            ""
+                        };
+
+                        if !skip_stack.is_empty() {
+                            if is_closing && skip_stack.last().map(String::as_str) == Some(close_name) {
+                                skip_stack.pop();
+                            } else if !is_closing
+                                && !tag_trim.ends_with('/')
+                                && skip_stack.last().map(String::as_str) == Some(tag_name)
+                            {
+                                skip_stack.push(tag_name.to_owned());
+                            }
+                            i = tag_end;
+                            continue;
+                        }
+
+                        if !is_closing {
+                            let is_hidden = tag_low.contains(" hidden")
+                                || extract_html_attr(tag_trim, "aria-hidden")
+                                    .as_deref()
+                                    .is_some_and(|v| v.eq_ignore_ascii_case("true"));
+                            if matches!(
+                                tag_name,
+                                "script" | "style" | "nav" | "header" | "footer" | "aside" | "noscript"
+                            ) || is_hidden
+                            {
+                                let reason = if matches!(tag_name, "script" | "style" | "noscript") {
+                                    "non_content_executable_or_style"
+                                } else if is_hidden {
+                                    "hidden_element"
+                                } else {
+                                    "page_chrome"
+                                };
+                                bump_dropped(tag_name, reason);
+                                if !tag_trim.ends_with('/') {
+                                    skip_stack.push(tag_name.to_owned());
+                                }
+                                i = tag_end;
+                                continue;
+                            }
+
+                            match tag_name {
+                                "html" => {
+                                    if let Some(lang) = extract_html_attr(tag_trim, "lang") {
+                                        metadata.language = Some(lang);
+                                    }
+                                }
+                                "meta" => {
+                                    let name = extract_html_attr(tag_trim, "name")
+                                        .or_else(|| extract_html_attr(tag_trim, "property"))
+                                        .unwrap_or_default()
+                                        .to_ascii_lowercase();
+                                    if let Some(content) = extract_html_attr(tag_trim, "content") {
+                                        let (clean_c, _) = redact_sensitive_text(&content);
+                                        match name.as_str() {
+                                            "author" | "article:author" => {
+                                                metadata.author = Some(clean_c);
+                                            }
+                                            "description" | "og:description" => {
+                                                if metadata.description.is_none() {
+                                                    metadata.description = Some(clean_c);
+                                                }
+                                            }
+                                            "published_time"
+                                            | "article:published_time"
+                                            | "date"
+                                            | "dc.date" => {
+                                                metadata.published_at = Some(clean_c);
+                                            }
+                                            "og:title" => {
+                                                if metadata.title.is_none() {
+                                                    metadata.title = Some(clean_c);
+                                                }
+                                            }
+                                            _ => {}
+                                        }
+                                    }
+                                }
+                                "link" => {
+                                    if extract_html_attr(tag_trim, "rel")
+                                        .as_deref()
+                                        .is_some_and(|r| r.eq_ignore_ascii_case("canonical"))
+                                    {
+                                        if let Some(href) = extract_html_attr(tag_trim, "href") {
+                                            if let Ok((clean_u, _)) =
+                                                crate::provenance::sanitize_source_url(
+                                                    &href,
+                                                    crate::provenance::UrlCredentialPolicy::Strip,
+                                                )
+                                            {
+                                                metadata.canonical_url = Some(clean_u);
+                                            }
+                                        }
+                                    }
+                                }
+                                "title" => {
+                                    in_title = true;
+                                    title_buf.clear();
+                                }
+                                "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                                    flush_seg(
+                                        &mut buf,
+                                        &active_block_kind,
+                                        active_block_start,
+                                        tag_start,
+                                        &current_section,
+                                        &mut segments,
+                                    );
+                                    in_heading = true;
+                                    heading_buf.clear();
+                                }
+                                "pre" => {
+                                    flush_seg(
+                                        &mut buf,
+                                        &active_block_kind,
+                                        active_block_start,
+                                        tag_start,
+                                        &current_section,
+                                        &mut segments,
+                                    );
+                                    active_block_kind = "code_block".into();
+                                    active_block_start = tag_end;
+                                }
+                                "blockquote" => {
+                                    flush_seg(
+                                        &mut buf,
+                                        &active_block_kind,
+                                        active_block_start,
+                                        tag_start,
+                                        &current_section,
+                                        &mut segments,
+                                    );
+                                    active_block_kind = "blockquote".into();
+                                    active_block_start = tag_end;
+                                }
+                                "math" => {
+                                    flush_seg(
+                                        &mut buf,
+                                        &active_block_kind,
+                                        active_block_start,
+                                        tag_start,
+                                        &current_section,
+                                        &mut segments,
+                                    );
+                                    active_block_kind = "math".into();
+                                    active_block_start = tag_end;
+                                }
+                                "table" => {
+                                    flush_seg(
+                                        &mut buf,
+                                        &active_block_kind,
+                                        active_block_start,
+                                        tag_start,
+                                        &current_section,
+                                        &mut segments,
+                                    );
+                                    table_lines.clear();
+                                    table_start = tag_start;
+                                }
+                                "tr" => {
+                                    table_row_cells.clear();
+                                }
+                                "th" | "td" => {
+                                    in_table_cell = true;
+                                    cell_buf.clear();
+                                }
+                                "a" => {
+                                    active_link_href = extract_html_attr(tag_trim, "href");
+                                    active_link_text.clear();
+                                }
+                                "img" => {
+                                    if let Some(alt) = extract_html_attr(tag_trim, "alt") {
+                                        let trimmed = alt.trim();
+                                        if !trimmed.is_empty() {
+                                            let (clean_alt, _) = redact_sensitive_text(trimmed);
+                                            preserved_alt_texts.push(clean_alt.clone());
+                                            let idx = segments.len();
+                                            segments.push(build_extracted_segment(
+                                                idx,
+                                                "image_alt",
+                                                current_section.clone(),
+                                                &clean_alt,
+                                                tag_start,
+                                                tag_end,
+                                                req.source_url.as_deref(),
+                                            ));
+                                        }
+                                    }
+                                }
+                                "p" | "li" => {
+                                    if buf.is_empty() {
+                                        active_block_kind = if tag_name == "li" {
+                                            "list_item".into()
+                                        } else {
+                                            "paragraph".into()
+                                        };
+                                        active_block_start = tag_end;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        } else {
+                            match close_name {
+                                "title" => {
+                                    in_title = false;
+                                    let t = decode_html_entities(&title_buf)
+                                        .split_whitespace()
+                                        .collect::<Vec<_>>()
+                                        .join(" ");
+                                    if !t.is_empty() {
+                                        let (clean_t, _) = redact_sensitive_text(&t);
+                                        metadata.title = Some(clean_t);
+                                    }
+                                }
+                                "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                                    in_heading = false;
+                                    let h = decode_html_entities(&heading_buf)
+                                        .split_whitespace()
+                                        .collect::<Vec<_>>()
+                                        .join(" ");
+                                    if !h.is_empty() {
+                                        current_section = Some(h.clone());
+                                        let idx = segments.len();
+                                        segments.push(build_extracted_segment(
+                                            idx,
+                                            "heading",
+                                            current_section.clone(),
+                                            &h,
+                                            tag_start.saturating_sub(heading_buf.len()),
+                                            tag_end,
+                                            req.source_url.as_deref(),
+                                        ));
+                                    }
+                                }
+                                "pre" | "blockquote" | "math" | "p" | "li" => {
+                                    flush_seg(
+                                        &mut buf,
+                                        &active_block_kind,
+                                        active_block_start,
+                                        tag_start,
+                                        &current_section,
+                                        &mut segments,
+                                    );
+                                    active_block_kind = "paragraph".into();
+                                    active_block_start = tag_end;
+                                }
+                                "th" | "td" => {
+                                    in_table_cell = false;
+                                    let c = decode_html_entities(&cell_buf)
+                                        .split_whitespace()
+                                        .collect::<Vec<_>>()
+                                        .join(" ");
+                                    table_row_cells.push(c);
+                                }
+                                "tr" => {
+                                    if !table_row_cells.is_empty() {
+                                        table_lines.push(format!("| {} |", table_row_cells.join(" | ")));
+                                        table_row_cells.clear();
+                                    }
+                                }
+                                "table" => {
+                                    if !table_lines.is_empty() {
+                                        let tbl = table_lines.join("\n");
+                                        let idx = segments.len();
+                                        segments.push(build_extracted_segment(
+                                            idx,
+                                            "table",
+                                            current_section.clone(),
+                                            &tbl,
+                                            table_start,
+                                            tag_end,
+                                            req.source_url.as_deref(),
+                                        ));
+                                        table_lines.clear();
+                                    }
+                                }
+                                "a" => {
+                                    if let Some(href) = active_link_href.take() {
+                                        let label = decode_html_entities(&active_link_text)
+                                            .split_whitespace()
+                                            .collect::<Vec<_>>()
+                                            .join(" ");
+                                        let safe_href = crate::provenance::sanitize_source_url(
+                                            &href,
+                                            crate::provenance::UrlCredentialPolicy::Strip,
+                                        )
+                                        .map(|(u, _)| u)
+                                        .unwrap_or(href);
+                                        preserved_links.push(json!({
+                                            "href": safe_href,
+                                            "text": label,
+                                            "section": current_section,
+                                        }));
+                                    }
+                                    active_link_text.clear();
+                                }
+                                _ => {}
+                            }
+                        }
+                        i = tag_end;
+                        continue;
+                    }
+
+                    let ch = raw[i..].chars().next().unwrap();
+                    if skip_stack.is_empty() {
+                        if in_title {
+                            title_buf.push(ch);
+                        } else if in_heading {
+                            heading_buf.push(ch);
+                        } else if in_table_cell {
+                            cell_buf.push(ch);
+                        } else {
+                            if buf.is_empty() && !ch.is_whitespace() {
+                                active_block_start = i;
+                            }
+                            buf.push(ch);
+                        }
+                        if active_link_href.is_some() {
+                            active_link_text.push(ch);
+                        }
+                    }
+                    i += ch.len_utf8();
+                }
+
+                flush_seg(
+                    &mut buf,
+                    &active_block_kind,
+                    active_block_start,
+                    raw.len(),
+                    &current_section,
+                    &mut segments,
+                );
+                let interrupted = effective_truncated
+                    || !skip_stack.is_empty()
+                    || (low.contains("<html") && !low.contains("</html>"))
+                    || (low.contains("<body") && !low.contains("</body>"));
+                if segments.is_empty() {
+                    ExtractionStatus::Malformed
+                } else if interrupted {
+                    ExtractionStatus::Partial
+                } else {
+                    ExtractionStatus::Complete
+                }
+            }
+        }
+        "text/markdown" | "text/x-markdown" | "text/plain" | "selection" => {
+            let mut current_section: Option<String> = None;
+            let mut in_code = false;
+            let mut code_start = 0usize;
+            let mut code_lines: Vec<&str> = Vec::new();
+            let mut table_start = 0usize;
+            let mut table_lines: Vec<&str> = Vec::new();
+            let mut para_start = 0usize;
+            let mut para_lines: Vec<&str> = Vec::new();
+            let mut byte_cursor = 0usize;
+
+            let flush_para = |lines: &mut Vec<&str>,
+                              start: usize,
+                              end: usize,
+                              section: &Option<String>,
+                              segments: &mut Vec<ExtractedSegment>| {
+                if lines.is_empty() {
+                    return;
+                }
+                let joined = lines.drain(..).collect::<Vec<_>>().join(" ");
+                let trimmed = joined.trim();
+                if !trimmed.is_empty() {
+                    let kind = if trimmed.starts_with('>') {
+                        "blockquote"
+                    } else if trimmed.contains("$$") || (trimmed.starts_with('$') && trimmed.ends_with('$')) {
+                        "math"
+                    } else if ct == "selection" {
+                        "selection"
+                    } else {
+                        "paragraph"
+                    };
+                    let idx = segments.len();
+                    segments.push(build_extracted_segment(
+                        idx,
+                        kind,
+                        section.clone(),
+                        trimmed,
+                        start,
+                        end,
+                        req.source_url.as_deref(),
+                    ));
+                }
+            };
+
+            let flush_table = |lines: &mut Vec<&str>,
+                               start: usize,
+                               end: usize,
+                               section: &Option<String>,
+                               segments: &mut Vec<ExtractedSegment>| {
+                if lines.is_empty() {
+                    return;
+                }
+                let joined = lines.drain(..).collect::<Vec<_>>().join("\n");
+                let idx = segments.len();
+                segments.push(build_extracted_segment(
+                    idx,
+                    "table",
+                    section.clone(),
+                    &joined,
+                    start,
+                    end,
+                    req.source_url.as_deref(),
+                ));
+            };
+
+            for line in raw.split_inclusive('\n') {
+                let line_start = byte_cursor;
+                let line_end = byte_cursor + line.len();
+                byte_cursor = line_end;
+                let trimmed = line.trim();
+
+                // Extract inline markdown images `![alt](url)` and links `[text](url)`.
+                if !in_code {
+                    let mut scan_pos = 0usize;
+                    while let Some(img_rel) = trimmed[scan_pos..].find("![") {
+                        let start_idx = scan_pos + img_rel;
+                        if let Some(close_br) = trimmed[start_idx + 2..].find("](") {
+                            let alt = &trimmed[start_idx + 2..start_idx + 2 + close_br];
+                            if !alt.trim().is_empty() {
+                                let (clean_alt, _) = redact_sensitive_text(alt.trim());
+                                preserved_alt_texts.push(clean_alt);
+                            }
+                            scan_pos = start_idx + 2 + close_br + 2;
+                        } else {
+                            break;
+                        }
+                    }
+                    let mut link_pos = 0usize;
+                    while let Some(br_rel) = trimmed[link_pos..].find('[') {
+                        let start_idx = link_pos + br_rel;
+                        let is_img = start_idx > 0 && trimmed.as_bytes()[start_idx - 1] == b'!';
+                        if let Some(mid_rel) = trimmed[start_idx + 1..].find("](") {
+                            let label = &trimmed[start_idx + 1..start_idx + 1 + mid_rel];
+                            let url_start = start_idx + 1 + mid_rel + 2;
+                            if let Some(end_paren) = trimmed[url_start..].find(')') {
+                                let href = &trimmed[url_start..url_start + end_paren];
+                                if !is_img && !href.trim().is_empty() {
+                                    let safe_href = crate::provenance::sanitize_source_url(
+                                        href.trim(),
+                                        crate::provenance::UrlCredentialPolicy::Strip,
+                                    )
+                                    .map(|(u, _)| u)
+                                    .unwrap_or_else(|_| href.trim().to_owned());
+                                    preserved_links.push(json!({
+                                        "href": safe_href,
+                                        "text": label.trim(),
+                                        "section": current_section,
+                                    }));
+                                }
+                                link_pos = url_start + end_paren + 1;
+                                continue;
+                            }
+                        }
+                        link_pos = start_idx + 1;
+                    }
+                }
+
+                if trimmed.starts_with("```") {
+                    flush_para(&mut para_lines, para_start, line_start, &current_section, &mut segments);
+                    flush_table(&mut table_lines, table_start, line_start, &current_section, &mut segments);
+                    if !in_code {
+                        in_code = true;
+                        code_start = line_start;
+                        code_lines.clear();
+                    } else {
+                        in_code = false;
+                        let joined = code_lines.drain(..).collect::<Vec<_>>().join("\n");
+                        if !joined.trim().is_empty() {
+                            let idx = segments.len();
+                            segments.push(build_extracted_segment(
+                                idx,
+                                "code_block",
+                                current_section.clone(),
+                                &joined,
+                                code_start,
+                                line_end,
+                                req.source_url.as_deref(),
+                            ));
+                        }
+                    }
+                    continue;
+                }
+                if in_code {
+                    code_lines.push(line.trim_end_matches(['\r', '\n']));
+                    continue;
+                }
+                if trimmed.starts_with('#') {
+                    flush_para(&mut para_lines, para_start, line_start, &current_section, &mut segments);
+                    flush_table(&mut table_lines, table_start, line_start, &current_section, &mut segments);
+                    let heading = trimmed.trim_start_matches('#').trim();
+                    if !heading.is_empty() {
+                        if metadata.title.is_none() && trimmed.starts_with("# ") {
+                            metadata.title = Some(heading.to_owned());
+                        }
+                        current_section = Some(heading.to_owned());
+                        let idx = segments.len();
+                        segments.push(build_extracted_segment(
+                            idx,
+                            "heading",
+                            current_section.clone(),
+                            heading,
+                            line_start,
+                            line_end,
+                            req.source_url.as_deref(),
+                        ));
+                    }
+                    continue;
+                }
+                if trimmed.starts_with('|') && trimmed.ends_with('|') {
+                    flush_para(&mut para_lines, para_start, line_start, &current_section, &mut segments);
+                    if table_lines.is_empty() {
+                        table_start = line_start;
+                    }
+                    table_lines.push(trimmed);
+                    continue;
+                } else {
+                    flush_table(&mut table_lines, table_start, line_start, &current_section, &mut segments);
+                }
+                if trimmed.is_empty() {
+                    flush_para(&mut para_lines, para_start, line_start, &current_section, &mut segments);
+                } else {
+                    if para_lines.is_empty() {
+                        para_start = line_start;
+                    }
+                    para_lines.push(trimmed);
+                }
+            }
+            flush_para(&mut para_lines, para_start, raw.len(), &current_section, &mut segments);
+            flush_table(&mut table_lines, table_start, raw.len(), &current_section, &mut segments);
+            if in_code && !code_lines.is_empty() {
+                let joined = code_lines.drain(..).collect::<Vec<_>>().join("\n");
+                let idx = segments.len();
+                segments.push(build_extracted_segment(
+                    idx,
+                    "code_block",
+                    current_section.clone(),
+                    &joined,
+                    code_start,
+                    raw.len(),
+                    req.source_url.as_deref(),
+                ));
+            }
+            if segments.is_empty() {
+                ExtractionStatus::Malformed
+            } else if effective_truncated || in_code {
+                ExtractionStatus::Partial
+            } else {
+                ExtractionStatus::Complete
+            }
+        }
+        _ => {
+            bump_dropped(&ct, "unsupported_content_type");
+            ExtractionStatus::Malformed
+        }
+    };
+
+    if capped {
+        bump_dropped("trailing_bytes", "max_bytes_limit_exceeded");
+    }
+
+    let dropped_elements: Vec<DroppedElementRecord> = dropped_counts
+        .into_iter()
+        .map(|((element_kind, reason), count)| DroppedElementRecord {
+            element_kind,
+            reason,
+            count,
+        })
+        .collect();
+    let source_to_record_inventory: Vec<SourceInventoryEntry> = segments
+        .iter()
+        .map(|s| SourceInventoryEntry {
+            segment_index: s.segment_index,
+            element_kind: s.element_kind.clone(),
+            byte_start: s.source_span.byte_start,
+            byte_end: s.source_span.byte_end,
+            segment_sha256: s.segment_sha256.clone(),
+            section: s.section.clone(),
+        })
+        .collect();
+    let quarantined_segments = segments.iter().filter(|s| s.quarantined).count();
+    let redaction_applied = segments.iter().any(|s| s.redaction_applied);
+
+    Ok(AuthorizedExtractReport {
+        schema_version: AUTHORIZED_EXTRACT_SCHEMA_VERSION.to_owned(),
+        content_type: ct,
+        content_sha256,
+        byte_len: raw.len(),
+        extraction_status: status,
+        metadata,
+        segments,
+        preserved_links,
+        preserved_alt_texts,
+        dropped_elements,
+        source_to_record_inventory,
+        untrusted_data: true,
+        quarantined_segments,
+        redaction_applied,
+    })
+}

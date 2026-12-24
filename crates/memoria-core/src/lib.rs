@@ -3,7 +3,9 @@
 
 pub const VERSION: u8 = 2;
 pub const PRESENCE_MASK: u16 = 0x3fff;
+pub mod admission;
 pub mod archive;
+pub mod assertions;
 pub mod bitemporal;
 pub mod cited_retrieval;
 pub mod codec;
@@ -12,9 +14,12 @@ pub mod derived_views;
 pub mod edges;
 pub mod engine;
 pub mod epistemic;
+pub mod exchange;
 pub mod follow;
 pub mod git_transport;
 pub mod glacier_cli;
+pub mod graph_analysis;
+pub mod intake_profiles;
 pub mod librarian;
 pub mod lifecycle;
 pub mod lineage;
@@ -29,9 +34,9 @@ pub mod schema;
 pub mod selective_publish;
 pub mod share_intake;
 pub mod shared_domain;
-pub mod admission;
 pub mod store;
 pub mod unified_recall;
+pub mod views;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {

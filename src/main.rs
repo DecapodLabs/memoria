@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 use memoria::{
     archive::{archive_at, archive_status, build_index, DEFAULT_PARTITION_WINDOW_SECS},
+    assertions::{check_draft_grounding, project_assertions},
     bitemporal::bitemporal_recall,
-    cited_retrieval::recall_cited_passages,
+    cited_retrieval::{extract_authorized_document, recall_cited_passages},
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
     conversation_recall::conversation_recall,
     derived_views::handle_derived_view,
@@ -12,11 +13,19 @@ use memoria::{
         compute_correction_advisories, discover_semantic_contradictions, get_dispute,
         list_disputes, DisputeQuery, KernelResolutionReceipt,
     },
+    exchange::{export_exchange, export_lossy_projection, import_exchange},
     follow::{
         follow_add, follow_import, follow_list, follow_recall, follow_refresh, follow_remove,
     },
+    graph_analysis::{
+        analyze_graph, audit_graph_integrity, diff_graph_snapshots, generate_maintenance_review,
+    },
     ingest::{
         blob_put, blob_verify, import_bookmarks, import_messages, inbox_list, validate_safe_url,
+    },
+    intake_profiles::{
+        apply_profile_intake, export_intake_profile, import_intake_profile_json,
+        list_intake_profiles, preview_profile_intake, select_intake_profile,
     },
     librarian::{
         librarian_query, librarian_query_mediated, os_isolation_boundaries, FileBackedHostAuthority,
@@ -48,6 +57,7 @@ use memoria::{
     sync::{check_ci_diff, sync_repo, verify_data_only, verify_single_append},
     unified_recall::{build_portable_handoff, run_retrieval_ablation, search_turns_and_notes},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
+    views::{build_context_pack, evaluate_view, list_view_definitions, save_view_definition_json},
     Field, Predicate, VERSION,
 };
 use serde::Deserialize;
@@ -271,6 +281,31 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
         "mcp" => ("memoria [--store PATH] mcp <schema|serve> [--framing jsonl|content-length] [--allow-writes]", false, json!({"command": "memoria mcp schema"})),
         "init" => ("memoria init [PATH] [--local-only]", false, json!({"command": "memoria init ./my-memoria"})),
         "setup" => ("memoria [--store PATH] setup [--provision-private [--name REPO] [--owner OWNER]]", false, json!({"command": "memoria setup"})),
+        "profile-list" | "view-list" | "share-queue" => (
+            "memoria [--store PATH] <command>",
+            false,
+            json!({"command": format!("memoria {cmd}")}),
+        ),
+        "profile-preview" | "profile-apply" | "profile-select" | "profile-import" => (
+            "memoria [--store PATH] <profile-cmd> [--input JSON | --file PATH]",
+            true,
+            json!({"profile_id": "observation", "user_statement": "Observed p95 latency 12ms", "captured_at": "2026-12-23T00:00:00Z"}),
+        ),
+        "exchange-export" | "exchange-import" => (
+            "memoria [--store PATH] <exchange-cmd> [--input JSON | --file PATH]",
+            true,
+            json!({"revision": "main"}),
+        ),
+        "view-eval" | "view-save" | "context-pack" => (
+            "memoria [--store PATH] <view-cmd> [--input JSON | --file PATH]",
+            true,
+            json!({"revision": "main", "max_bytes": 16384}),
+        ),
+        "graph-analyze" | "graph-maintenance-review" | "assertions" | "ground-draft" | "extract-document" => (
+            "memoria [--store PATH] <cmd> [--input JSON | --file PATH]",
+            true,
+            json!({"revision": "main"}),
+        ),
         "schema" | "discover" | "version" | "help" | "store-boundaries" | "core-info" | "edges" => (
             "memoria <command>",
             false,
@@ -1009,6 +1044,73 @@ fn run() -> Result<Value, String> {
         [op] if op == "link-comment" => add_user_commentary(&input_from(&input_source, cmd_name)?),
         [op] if op == "revise-interpretation" => revise_interpretation(&input_from(&input_source, cmd_name)?),
         [op, link_id] if op == "inspect-link" => inspect_link(link_id),
+        [op] if op == "extract-document" => {
+            let rep = extract_authorized_document(&input_strict_from(&input_source, cmd_name)?)?;
+            serde_json::to_value(rep).map_err(|e| e.to_string())
+        }
+        [op] if op == "profile-list" => list_intake_profiles(),
+        [op] if op == "profile-select" => {
+            let sel = select_intake_profile(&input_strict_from(&input_source, cmd_name)?)?;
+            serde_json::to_value(sel).map_err(|e| e.to_string())
+        }
+        [op] if op == "profile-preview" => {
+            preview_profile_intake(&input_strict_from(&input_source, cmd_name)?)
+        }
+        [op] if op == "profile-apply" => {
+            apply_profile_intake(&input_strict_from(&input_source, cmd_name)?)
+        }
+        [op, profile_id] if op == "profile-export" => export_intake_profile(profile_id),
+        [op] if op == "profile-import" => {
+            let raw = read_request_utf8(
+                &input_source,
+                std::io::stdin().is_terminal(),
+                std::io::stdin(),
+                cmd_name,
+            )?;
+            import_intake_profile_json(&raw)
+        }
+        [op] if op == "exchange-export" => {
+            let env = export_exchange(&input_strict_from(&input_source, cmd_name)?)?;
+            serde_json::to_value(env).map_err(|e| e.to_string())
+        }
+        [op, format] if op == "exchange-lossy" => {
+            let req = input_strict_from(&input_source, cmd_name)?;
+            export_lossy_projection(&req, format)
+        }
+        [op] if op == "exchange-import" => {
+            let rep = import_exchange(&input_strict_from(&input_source, cmd_name)?)?;
+            serde_json::to_value(rep).map_err(|e| e.to_string())
+        }
+        [op] if op == "view-list" => list_view_definitions(),
+        [op] if op == "view-save" => {
+            let raw = read_request_utf8(
+                &input_source,
+                std::io::stdin().is_terminal(),
+                std::io::stdin(),
+                cmd_name,
+            )?;
+            save_view_definition_json(&raw)
+        }
+        [op] if op == "view-eval" => evaluate_view(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "context-pack" => {
+            build_context_pack(&input_strict_from(&input_source, cmd_name)?)
+        }
+        [op] if op == "graph-analyze" => {
+            analyze_graph(&input_strict_from(&input_source, cmd_name)?)
+        }
+        [op, from_rev, to_rev] if op == "graph-diff" => {
+            diff_graph_snapshots(from_rev, to_rev, None)
+        }
+        [op, rev] if op == "graph-integrity" => audit_graph_integrity(rev, true),
+        [op] if op == "graph-maintenance-review" => {
+            generate_maintenance_review(&input_strict_from(&input_source, cmd_name)?)
+        }
+        [op] if op == "assertions" => {
+            project_assertions(&input_strict_from(&input_source, cmd_name)?)
+        }
+        [op] if op == "ground-draft" => {
+            check_draft_grounding(&input_strict_from(&input_source, cmd_name)?)
+        }
         [op, mode] if op == "mascot" => run_mascot_cmd(mode, None),
         [op, mode, out] if op == "mascot" => run_mascot_cmd(mode, Some(out)),
         _ => Err("unknown command or arguments, use memoria discover".into()),

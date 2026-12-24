@@ -13,15 +13,34 @@
 
 use crate::{
     archive::{archive_at, build_index},
+    assertions::{
+        check_draft_grounding, project_assertions, AssertionProjectionRequest,
+        DraftGroundingRequest,
+    },
     bitemporal::{bitemporal_recall, BitemporalRecallRequest},
     cited_retrieval::{
-        recall_cited_passages, retain_cited_content, CitedRecallRequest, CitedTransport,
+        extract_authorized_document, recall_cited_passages, retain_cited_content,
+        AuthorizedExtractReport, AuthorizedExtractRequest, CitedRecallRequest, CitedTransport,
         RetainCitedRequest,
     },
     codec::sha256_hex,
     conversation_recall::{conversation_recall, ConversationRecallRequest},
     derived_views::{handle_derived_view, DerivedViewRequest},
     edges::edge_inventory,
+    exchange::{
+        export_exchange, export_lossy_projection, import_exchange, verify_exchange_roundtrip,
+        ExchangeEnvelope, ExchangeExportRequest, ExchangeFidelityReport, ExchangeImportRequest,
+    },
+    graph_analysis::{
+        analyze_graph, audit_graph_integrity, diff_graph_snapshots,
+        evaluate_maintenance_convergence, generate_maintenance_review, GraphAnalysisRequest,
+        MaintenanceRecommendation, MaintenanceReviewRequest,
+    },
+    intake_profiles::{
+        apply_profile_intake, export_intake_profile, import_intake_profile_json,
+        list_intake_profiles, preview_profile_intake, select_intake_profile,
+        ProfileCaptureRequest, ProfileSelectionRequest, ProfileSelectionResult,
+    },
     librarian::{librarian_query, os_isolation_boundaries, LibrarianQueryRequest},
     lifecycle::{export_rev, redact_node},
     lineage::{note_lineage, LineageRequest},
@@ -40,9 +59,9 @@ use crate::{
     retrieval::{rank_search, RankRequest},
     review::{review_dependencies, ReviewRequest},
     share_intake::{
-        drain_share_queue, enqueue_share, get_destination_preference, list_share_queue,
-        set_destination_preference, DestinationPreference, ShareDestination, ShareDrainRequest,
-        ShareEnqueueRequest,
+        drain_share_queue, enqueue_anchored_share, enqueue_share, get_destination_preference,
+        list_share_queue, set_destination_preference, AnchoredShareRequest, DestinationPreference,
+        ShareDestination, ShareDrainRequest, ShareEnqueueRequest,
     },
     store::{
         capture_local, capture_local_conditional, git, lookup, recover, revision, search, snapshot,
@@ -51,6 +70,10 @@ use crate::{
     unified_recall::{
         build_portable_handoff, run_retrieval_ablation, search_turns_and_notes, AblationBudgets,
         PortableHandoffRequest, UnifiedSearchRequest,
+    },
+    views::{
+        build_context_pack, evaluate_view, list_view_definitions, save_view_definition_json,
+        ContextPackRequest, ViewEvalRequest,
     },
     Predicate, VERSION,
 };
@@ -655,5 +678,136 @@ impl MemoriaEngine {
         branch_slug: &str,
     ) -> Result<Value, CoreError> {
         self.run(|| crate::glacier_cli::migrate_v2_to_glacier_v2(base_rev, branch_slug))
+    }
+
+    // --- Backlog #120/#122/#223-#227 embedded surfaces ---
+
+    pub fn enqueue_anchored_share(&self, req: &AnchoredShareRequest) -> Result<Value, CoreError> {
+        self.run(|| enqueue_anchored_share(req))
+    }
+
+    pub fn extract_authorized_document(
+        &self,
+        req: &AuthorizedExtractRequest,
+    ) -> Result<AuthorizedExtractReport, CoreError> {
+        extract_authorized_document(req).map_err(CoreError::from_engine_msg)
+    }
+
+    pub fn list_intake_profiles(&self) -> Result<Value, CoreError> {
+        self.run(list_intake_profiles)
+    }
+
+    pub fn select_intake_profile(
+        &self,
+        req: &ProfileSelectionRequest,
+    ) -> Result<ProfileSelectionResult, CoreError> {
+        self.run(|| select_intake_profile(req))
+    }
+
+    pub fn preview_profile_intake(&self, req: &ProfileCaptureRequest) -> Result<Value, CoreError> {
+        self.run(|| preview_profile_intake(req))
+    }
+
+    pub fn apply_profile_intake(&self, req: &ProfileCaptureRequest) -> Result<Value, CoreError> {
+        self.run(|| apply_profile_intake(req))
+    }
+
+    pub fn export_intake_profile(&self, profile_id: &str) -> Result<Value, CoreError> {
+        self.run(|| export_intake_profile(profile_id))
+    }
+
+    pub fn import_intake_profile_json(&self, raw_json: &str) -> Result<Value, CoreError> {
+        self.run(|| import_intake_profile_json(raw_json))
+    }
+
+    pub fn export_exchange(
+        &self,
+        req: &ExchangeExportRequest,
+    ) -> Result<ExchangeEnvelope, CoreError> {
+        self.run(|| export_exchange(req))
+    }
+
+    pub fn export_lossy_projection(
+        &self,
+        req: &ExchangeExportRequest,
+        format: &str,
+    ) -> Result<Value, CoreError> {
+        self.run(|| export_lossy_projection(req, format))
+    }
+
+    pub fn import_exchange(
+        &self,
+        req: &ExchangeImportRequest,
+    ) -> Result<ExchangeFidelityReport, CoreError> {
+        self.run(|| import_exchange(req))
+    }
+
+    pub fn verify_exchange_roundtrip(
+        &self,
+        envelope: &ExchangeEnvelope,
+        target_rev: &str,
+        remapped_ids: &Map<u32, u32>,
+    ) -> Result<Value, CoreError> {
+        self.run(|| verify_exchange_roundtrip(envelope, target_rev, remapped_ids))
+    }
+
+    pub fn list_view_definitions(&self) -> Result<Value, CoreError> {
+        self.run(list_view_definitions)
+    }
+
+    pub fn save_view_definition_json(&self, raw_json: &str) -> Result<Value, CoreError> {
+        self.run(|| save_view_definition_json(raw_json))
+    }
+
+    pub fn evaluate_view(&self, req: &ViewEvalRequest) -> Result<Value, CoreError> {
+        self.run(|| evaluate_view(req))
+    }
+
+    pub fn build_context_pack(&self, req: &ContextPackRequest) -> Result<Value, CoreError> {
+        self.run(|| build_context_pack(req))
+    }
+
+    pub fn analyze_graph(&self, req: &GraphAnalysisRequest) -> Result<Value, CoreError> {
+        self.run(|| analyze_graph(req))
+    }
+
+    pub fn diff_graph_snapshots(
+        &self,
+        from_rev: &str,
+        to_rev: &str,
+        max_sensitivity: Option<u8>,
+    ) -> Result<Value, CoreError> {
+        self.run(|| diff_graph_snapshots(from_rev, to_rev, max_sensitivity))
+    }
+
+    pub fn audit_graph_integrity(
+        &self,
+        rev: &str,
+        check_derived_index: bool,
+    ) -> Result<Value, CoreError> {
+        self.run(|| audit_graph_integrity(rev, check_derived_index))
+    }
+
+    pub fn generate_maintenance_review(
+        &self,
+        req: &MaintenanceReviewRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| generate_maintenance_review(req))
+    }
+
+    pub fn evaluate_maintenance_convergence(
+        &self,
+        passes: &[Vec<MaintenanceRecommendation>],
+        max_iterations: usize,
+    ) -> Value {
+        evaluate_maintenance_convergence(passes, max_iterations)
+    }
+
+    pub fn project_assertions(&self, req: &AssertionProjectionRequest) -> Result<Value, CoreError> {
+        self.run(|| project_assertions(req))
+    }
+
+    pub fn check_draft_grounding(&self, req: &DraftGroundingRequest) -> Result<Value, CoreError> {
+        self.run(|| check_draft_grounding(req))
     }
 }
