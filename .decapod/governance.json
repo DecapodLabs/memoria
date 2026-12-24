@@ -256,6 +256,11 @@
       "id": "cp-26--decapod-managed-specs-INTENT-md",
       "summary": "Dedicated checkpointed commit for .decapod/managed/specs/INTENT.md",
       "input_digest": "sha256:6175b8a2dd4d0e973cfa21b5c69e26ce852e80e8f2f20bf4bb95dbcbfea03ac6"
+    },
+    {
+      "id": "cp-27--decapod-managed-specs-OPERATIONS-md",
+      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/OPERATIONS.md",
+      "input_digest": "sha256:806dedf89cf275f9e2c05d2666a83e1793bebcc80cda9588b0351bbe383432f2"
     }
   ],
   "intents": {
