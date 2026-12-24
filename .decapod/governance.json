@@ -236,6 +236,11 @@
       "id": "cp-22-docs-benchmarks-backlog-222-227-qual",
       "summary": "Dedicated checkpointed commit for docs/benchmarks/backlog-222-227-qualification.md",
       "input_digest": "sha256:c4ecb3fc391b45205c096d38cbfb5d695bd9832c0435286a0bfc7bc9d2011193"
+    },
+    {
+      "id": "cp-23--decapod-managed-specs-ARCHITECTURE-",
+      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/ARCHITECTURE.md",
+      "input_digest": "sha256:80243ed13128bb0960753f517cfdceae9e3f27b28c3dad95f1b1cd151c0de1b0"
     }
   ],
   "intents": {
