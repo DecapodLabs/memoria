@@ -110,58 +110,50 @@
     }
   },
   "change": {
-    "id": "change_01MAMSZ58NB1D274Z45DKZCPNW",
+    "id": "change_01MAMSR9RF7YYCNF1SBCXXAEQR",
     "base_commit": "a4372456662a3851a667434450fc2551ebcb8b36",
     "target_base": "origin/main"
   },
   "claims": {
-    "crates-403-fast-fail-208": {
-      "statement": "packaging/release.py promptly reports definitive crates.io HTTP 403 authorization rejections after a single read-only index verification for concurrent publication, names package/version/operation/CARGO_REGISTRY_TOKEN without leaking the token or speculating on which restriction caused 403, preserves bounded index polling for successful/ambiguous uploads and core-before-CLI ordering, and packaging/README.md distinguishes first registration from routine updates and job-only retries.",
-      "falsifier": "Any 403 fixture sleeps/polls 36 times, leaks token bytes, claims a specific token restriction from 403 alone, skips the final read-only index check, breaks delayed/lost-response/mismatched-archive/partial-publish fixtures, or leaves packaging/README.md stale.",
+    "claim-230-retain-shipped-ranking": {
+      "statement": "Controlled 24-query 7-stratum held-out experiment proves retaining shipped MemoriaEngine::rank outperforms adopting outcome-aware reranking (0.00 gain on rarely_used_decisive under safe boost, cold-start regression -0.50 MRR under aggressive boost, 1.52x p50 latency overhead, zero cross-owner leakage)",
+      "falsifier": "A deterministic offline replay on the identical frozen corpus where bounded outcome-aware reranking improves rarely_used_decisive without cold-start regression, cross-owner leakage, or prohibitive latency/IO overhead",
       "status": "supported",
       "proof_refs": [
-        "python3.14 -m unittest discover -s packaging -v (30/30 ok: 403 fast-fail, concurrent 403 recovery, lost response, delayed indexing, mismatched archive, partial workspace)"
-      ]
-    },
-    "linux-glibc-236-compat-202": {
-      "statement": "Linux release archive builds target Debian 12 (bookworm, glibc 2.36) natively on both x86_64 and aarch64, packaging/release.py check-glibc verifies extracted binaries require <= GLIBC_2.36 via readelf -V, workflows execute extracted binaries offline in debian:12-slim on both architectures, and docs/installation.md publishes the measured glibc floor (2.39 for immutable v0.1.1/v0.2.0, 2.36 for future releases) separately from Homebrew and the signed Nix Cachix fallback.",
-      "falsifier": "Extracted Linux release binary imports GLIBC > 2.36 or GLIBC_PRIVATE, fails to run in Debian 12 userspace, check-glibc accepts GLIBC_2.39, or docs/installation.md conflates direct archives, Homebrew, and Nix or modifies immutable v0.1.1/v0.2.0.",
-      "status": "supported",
-      "proof_refs": [
-        "packaging/build_linux_archive.sh on Debian 12 aarch64-unknown-linux-gnu via podman (max_required_glibc=2.34 <= 2.36, offline memoria schema + --version ok) + packaging/test_release.py glibc unit fixtures + PR CI linux-compat on x86_64 and aarch64"
-      ]
-    },
-    "macos-runner-recovery-207": {
-      "statement": "packaging/runner_recovery.py and .github/workflows/distribution-recovery.yml detect confirmed hosted runner acquisition failures using assignment (runner_id==0/null), zero steps, and provider check-run annotation evidence, execute bounded backoff retries via rerun-failed-jobs on the exact run/revision without repeating unrelated publication or granting PR code write/token access, reject user cancellations, superseded runs, post-start timeouts, build/test failures, checksum mismatches, and auth denials, require all four native outcomes, and surface exact job URL, target, runner label, and exhausted attempts.",
-      "falsifier": "Any negative case (user cancellation, superseded run, execution timeout, build failure, checksum mismatch, auth denial, or mixed run) triggers auto-retry, or PR code gains write/publishing secrets, or recorded 51217436544/51462175188 fixtures fail classification or disposable recovery simulation.",
-      "status": "supported",
-      "proof_refs": [
-        "packaging/test_runner_recovery.py (7/7 ok with recorded 51217436544 & 51462175188 metadata + disposable multi-attempt simulation + all negative controls) + live read-only dry-run on 51217436544 + actionlint ok"
-      ]
-    },
-    "signed-tag-authority-gate-209": {
-      "statement": "Release planning and same-tag recovery verify the annotated stable tag's SSH signature against trusted release authority policy (origin/main:packaging/release-allowed-signers or explicit operator policy) before any publishing job, bind tag object OID, expected version, and exact target commit OID, record release evidence, preserve PR/main/recovery behavior, and fail closed on invalid signature, unapproved signer, different target, lightweight tag, or unavailable verification.",
-      "falsifier": "Any unapproved signer, invalid signature, lightweight tag, target mismatch, or unavailable ssh-keygen/verify-tag passes gate(), or v0.1.1/v0.2.0 fails verification, or PR/main cache flows regress.",
-      "status": "supported",
-      "proof_refs": [
-        "python3.14 -m unittest discover -s packaging -v + live read-only gate verification of immutable v0.1.1 (6c168e8f4338d635d3fadf3915003adc44093821 -> bcaeaa747cb2665ce47af7cc3358edf155f4f270) and v0.2.0"
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "tests/qualification_230_outcome_recall.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-dist-hardening-208-209-202-207",
-      "summary": "Implement and verify #208 crates.io 403 prompt reporting & token scope docs, #209 signed stable tag authority gate & evidence, #202 Debian 12 glibc 2.36 native Linux builds/qualification & floor docs, and #207 bounded unassigned hosted macOS runner recovery with living specs and reconciled proof contract",
-      "input_digest": "sha256:40a748245733c8e09aa17be79621f79c2d31ca9002f8b346490c084e77b62df6"
+      "id": "ckpt-230-1",
+      "summary": "Add #230 controlled outcome-aware retrieval experiment, benchmark report, narrow living spec updates, and canonical spec reviews",
+      "input_digest": "sha256:6f9e3abbe4dab2c097d2ffba8bbb5eb6198b8093b0c725e128c478b84c3fe1ca"
     },
     {
-      "id": "cp-spec-reviews-final",
-      "summary": "Bind all four canonical living spec reviews to the exact final candidate diff fingerprint for #208, #209, #202, and #207",
-      "input_digest": "sha256:8d797bb7e6213814eb77beeec53e4432e0b0a6fa553972fdf0448bdcfcc5296b"
+      "id": "ckpt-230-2",
+      "summary": "Align container release entrypoints and re-bind canonical living spec reviews for #230",
+      "input_digest": "sha256:c7100919128d62110184225d123283ccdba4939da29632edd107dde0a51b3cdc"
+    },
+    {
+      "id": "ckpt-230-3",
+      "summary": "Configure repo-local git identity in #230 fixture for Linux container validation and re-bind spec reviews",
+      "input_digest": "sha256:9417b1f4cd407adbda90cbb28963d0afccb7b5e53e3e8c3cdbf84f9aac23a446"
+    },
+    {
+      "id": "ckpt-230-merge",
+      "summary": "Merge origin/main (bc8d9b2), reconcile governance, and bind canonical spec reviews for #230",
+      "input_digest": "sha256:701c2fd5df5224df5b564f4c225d6cc6f0f02154ee9055cc9638d51738c95791"
+    },
+    {
+      "id": "ckpt-230-6",
+      "summary": "Commit container-aligned entrypoints and bind canonical spec reviews after origin/main merge",
+      "input_digest": "sha256:9601b1aa73950e65fb854a4300064b3e00646a458c3762a82328e47abd7f9e12"
     }
   ],
   "intents": {
-    "intent:change_01MAMSZ58NB1D274Z45DKZCPNW": {
+    "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -171,14 +163,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAMSZ58NB1D274Z45DKZCPNW",
+      "id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Harden Memoria release/distribution pipeline (#208 crates.io 403 reporting & token scope docs, #209 stable tag signing authority gate, #202 Linux glibc 2.36 compatibility qualification & floor docs, #207 unassigned hosted macOS runner recovery)",
-      "refined_intent": "Harden Memoria release/distribution pipeline (#208 crates.io 403 reporting & token scope docs, #209 stable tag signing authority gate, #202 Linux glibc 2.36 compatibility qualification & floor docs, #207 unassigned hosted macOS runner recovery)",
+      "raw_intent": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
+      "refined_intent": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -191,83 +183,72 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Harden Memoria release/distribution pipeline (#208 crates.io 403 reporting & token scope docs, #209 stable tag signing authority gate, #202 Linux glibc 2.36 compatibility qualification & floor docs, #207 unassigned hosted macOS runner recovery)",
+      "intent": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
       "phases": [],
       "proof_hooks": [
-        "python3 -m unittest discover -s packaging",
-        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml",
-        "Debian 12 (glibc 2.36) native Linux binary build, readelf -V <= 2.36 check, and offline debian:12 execution",
         "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Core Rust/Git knowledge graph architecture is unchanged; release/distribution workflow and CI hardening updates are documented in OPERATIONS.md, SECURITY.md, and VALIDATION.md.",
-          "reviewed_code_fingerprint": "56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944",
-          "reviewed_diff_fingerprint": "3a3461215cf4b7e2a7cb3710ffdcc6ecd8e2c08f8a0161bbe67e3f6948b9e75c",
-          "spec_material_hash": "49c30018705744e31725279054bd8ec76d8acddbe9e9bf80468610fc6f6f6386"
+          "reason": "Referenced #230 controlled outcome-aware retrieval qualification suite and benchmark report confirming shipped MemoriaEngine::rank is retained without reranking bloat.",
+          "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
+          "spec_material_hash": "f530a39614b4637555ffbda2fbfbc17bceeef838c58e152408c1b41a1381d2e4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "CLI, MCP, and memoria-core API interfaces are unchanged by packaging/distribution pipeline hardening.",
-          "reviewed_code_fingerprint": "56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944",
-          "reviewed_diff_fingerprint": "3a3461215cf4b7e2a7cb3710ffdcc6ecd8e2c08f8a0161bbe67e3f6948b9e75c",
+          "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
+          "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
           "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented #208 crates.io 403 prompt reporting and routine token scope, #209 trusted SSH tag signing authority verification and evidence, #202 Debian 12 glibc 2.36 native builds and floor separation, and #207 bounded unassigned hosted runner recovery.",
-          "reviewed_code_fingerprint": "56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944",
-          "reviewed_diff_fingerprint": "3a3461215cf4b7e2a7cb3710ffdcc6ecd8e2c08f8a0161bbe67e3f6948b9e75c",
+          "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
+          "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
           "spec_material_hash": "a2dd96f39f569bd6cce2722b3ac649b6cd7e6b31e1aaebbedb809633ed528606"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #209 origin/main release-allowed-signers trust boundary, #208 CARGO_REGISTRY_TOKEN redaction and non-speculative 403 handling, and #207 trusted main-only workflow_run recovery without PR write access or publishing secrets.",
-          "reviewed_code_fingerprint": "56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944",
-          "reviewed_diff_fingerprint": "3a3461215cf4b7e2a7cb3710ffdcc6ecd8e2c08f8a0161bbe67e3f6948b9e75c",
+          "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
+          "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Harden Memoria release/distribution pipeline (#208 crates.io 403 reporting & token scope docs, #209 stable tag signing authority gate, #202 Linux glibc 2.36 compatibility qualification & floor docs, #207 unassigned hosted macOS runner recovery)",
+      "title": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
       "todo_ids": [
-        "docs_01mamsca66eam8sc"
+        "bugs_01mamsn6k8c9fje8"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798143711Z"
+      "updated_at": "1798146413Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f616b78e4ec88ed30cf666c508775a98c3d7843469bec6c3a6bdf0540efdf3a0",
+      "artifact_hash": "sha256:22e823c95dea85c6845fdc79455b9b0f0630f72c5f48a3be3cda62274b40c869",
       "checks": [
         {
-          "name": "actionlint-workflows",
+          "name": "cargo_test_locked",
           "status": "passed"
         },
         {
-          "name": "debian12-aarch64-glibc236-offline",
+          "name": "qualification_230_outcome_recall",
           "status": "passed"
         },
         {
-          "name": "packaging-unittests",
-          "status": "passed"
-        },
-        {
-          "name": "runner-recovery-dryrun-51217436544",
-          "status": "passed"
-        },
-        {
-          "name": "signed-tag-v011-v020-readonly",
+          "name": "rustfmt_check",
           "status": "passed"
         }
       ],
@@ -276,90 +257,56 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAMSZ58NB1D274Z45DKZCPNW",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAMSZ58NB1D274Z45DKZCPNW",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAMSZ5F1BYHAGD7AKPZ7ESSD",
+            "detail": "trajectory:branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAMSZ58NB1D274Z45DKZCPNW",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAMSZ5F1BYHAGD7AKPZ7ESSD",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAMSZ58NB1D274Z45DKZCPNW",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAMSZ5F1BYHAGD7AKPZ7ESSD": {
+          "branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX": {
             "evidence_only": true,
-            "id": "branch_01MAMSZ5F1BYHAGD7AKPZ7ESSD",
-            "intent_id": "intent:change_01MAMSZ58NB1D274Z45DKZCPNW",
+            "id": "branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "packaging/release.py",
-                  "packaging/test_release.py",
-                  "packaging/README.md",
-                  ".github/workflows/release.yml",
-                  "docs/installation.md",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md"
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "crates/memoria-core/src/edges.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "tests/qualification_230_outcome_recall.rs",
+                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "qualification_230_outcome_recall",
+                  "cargo_test_locked",
+                  "rustfmt_check"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "packaging/release.py",
-                  "packaging/release-allowed-signers",
-                  "packaging/runner_recovery.py",
-                  "packaging/build_linux_archive.sh",
-                  "packaging/test_release.py",
-                  "packaging/test_runner_recovery.py",
-                  "packaging/README.md",
-                  "docs/installation.md",
-                  ".github/workflows/release.yml",
-                  ".github/workflows/distribution-recovery.yml",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/VALIDATION.md"
-                ],
-                "proof_refs": [
-                  "packaging-unittests",
-                  "actionlint-workflows",
-                  "debian12-aarch64-glibc236-offline",
-                  "signed-tag-v011-v020-readonly",
-                  "runner-recovery-dryrun-51217436544"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -370,31 +317,18 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".github/workflows/release.yml",
-        "docs/installation.md",
-        "packaging/README.md",
-        "packaging/release.py",
-        "packaging/test_release.py"
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/edges.rs",
+        "crates/memoria-core/src/prism.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md"
       ],
-      "intent_id": "intent:change_01MAMSZ58NB1D274Z45DKZCPNW",
+      "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
       "modified_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/VALIDATION.md",
-        ".github/workflows/distribution-recovery.yml",
-        ".github/workflows/release.yml",
-        "docs/installation.md",
-        "packaging/README.md",
-        "packaging/build_linux_archive.sh",
-        "packaging/release-allowed-signers",
-        "packaging/release.py",
-        "packaging/runner_recovery.py",
-        "packaging/test_release.py",
-        "packaging/test_runner_recovery.py"
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "tests/qualification_230_outcome_recall.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -402,10 +336,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAMSZ5F1BYHAGD7AKPZ7ESSD",
+      "run_id": "branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01mamsca66eam8sc",
+      "task_id": "bugs_01mamsn6k8c9fje8",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

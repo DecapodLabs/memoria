@@ -22,6 +22,13 @@ Check an independent reader, pending content, a signed squash followed by anothe
 - Single-variable ablation controls at pinned revisions varying only required support edges (positive, withdrawn via `withdraws`, conflicting via `contradicts`), source independence (shared-lineage duplicate readings, unknown origin), or admissible visibility (`max_sensitivity`) while holding payload text and ranking inputs identical; proves retrieval score, content match, recency, and missing results never manufacture a `supported` verdict, and zero withheld IDs or metadata leak.
 - Divergent authorized writers, competing assertions, reconciliation, correction (`supersedes`), withdrawal (`withdraws` detected as `withdrawn_premise`), historical snapshot preservation, unrelated-result preservation, monotonic cursor pagination across omitted pages under partial budget (`review_dependencies`), fresh-clone parity, `llm_invoked: false`, and separated `lookup_us` / `traversal_us` / `decoding_us` stage cost telemetry.
 
+## Controlled outcome-aware retrieval experiment (#230)
+
+`tests/qualification_230_outcome_recall.rs` and `docs/benchmarks/issue-230-outcome-recall-experiment.md` execute the offline controlled retrieval experiment for `DecapodLabs/memoria#230` (`first-principles-qualification-20261224:memoria/230`) over a frozen 24-query, 7-stratum Git-backed synthetic held-out corpus (`corpus_sha256: 85fe8106f92c4e3fe83a7df0fdb29a639ab2349d9fc42d668da75b8ef616c676`, seed `0x0230_2026_1224`, equal context budget `max_items=3, max_tokens=256, min_score=0.20`):
+- Compares shipped `MemoriaEngine::rank` (`SemanticMode::LocalHybrid`) against an optional authorized outcome-aware reranker over identical `ArmInputManifest` inputs, using ONLY existing record/edge semantics (`supersedes`, `withdraws`, `verified_by`, `contradicts`, `challenges`, `derived_from`, `informed_by`), with `0.0` weight on read/use counts and model opinions, independent-origin collapse, and an independent deterministic expected-answer oracle.
+- Verifies hard invariants: `1.0000` deterministic rank stability, `0` unauthorized outputs, byte-identical cross-owner outcome non-interference (`vault://owner-b/`, `scope://revoked/`), explicit correction/withdrawal dominance, historic `rev_v1` replay invariance, unchanged direct `lookup`, and `1.0000` abstention accuracy (`3/3`).
+- Establishes the empirical **retain shipped ranking** verdict: safe bounded positive outcome boosting (`max_success_scale = 0.10`) yielded `0.00` gain on `rarely_used_decisive` while adding `1.52x` p50 latency overhead and `21` extra full-snapshot graph scans; aggressive boosting (`max_success_scale = 0.40`) caused known-answer deterioration on `cold_start_no_feedback` (`1` regression, worst MRR `-0.5000`); and all structural gains (`supersedes`, `contradicts`, origin collapse) already live on Memoria's dedicated epistemic/evidence surfaces (`evidence_query_filtered`, `epistemic`, `assertions`, `fuse_bounded_rrf`).
+
 # Validation
 
 ## Release delivery (#175, #185, #202, #207, #208, #209)
@@ -178,14 +185,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
-- Integration test targets (52): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, (+36 more)
+- Integration test targets (53): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, (+37 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (55 files)
+- Repository signal fingerprint: `d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (56 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
