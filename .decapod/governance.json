@@ -291,6 +291,11 @@
       "id": "cp-33-entrypoint-claude-md",
       "summary": "Refresh Decapod 0.201.0 entrypoint CLAUDE.md",
       "input_digest": "sha256:e31f371b95e902c4e299f0fd9056c20fb97c1cb6e831e7109866b0742f1950e8"
+    },
+    {
+      "id": "cp-34-entrypoint-codex-md",
+      "summary": "Refresh Decapod 0.201.0 entrypoint CODEX.md",
+      "input_digest": "sha256:2fa0e5d2a2976fd32f62a2ba992853cc3ecc3cbab473100b1c6e13c497d40760"
     }
   ],
   "intents": {
