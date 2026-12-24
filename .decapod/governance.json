@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "9236897a9cc2e48de774cea9149cb7024fa1878f",
+    "accepted_commit": "0472ff740889599991890b5ab0fbe90474f846a3",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -105,122 +105,48 @@
     }
   },
   "change": {
-    "id": "change_01MAJVKY5MQ7X5VGTV5XS65CC0",
-    "base_commit": "9236897a9cc2e48de774cea9149cb7024fa1878f",
+    "id": "change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+    "base_commit": "0472ff740889599991890b5ab0fbe90474f846a3",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-cli-219-220": {
-      "statement": "memoria get REV ID auto-detects v2_flat vs Glacier storage formats (#219), and stdin-reading CLI commands fail fast on interactive TTYs while supporting --input, --file, and <subcommand> --help (#220)",
-      "falsifier": "Any v2_flat get returns false storage_format or found:false for an existing note, or interactive TTY stdin blocks instead of failing fast with INTERACTIVE_STDIN_REQUIRED",
+    "claim-backlog-222-227": {
+      "statement": "All five Memoria #223-#227 capability pillars plus #120/#121/#122/#134/#136/#137/#170/#174 gaps and #222 independent external oracle / negative-control qualification pass against the compiled release interface without regressing capture latency or 50M scale.",
+      "falsifier": "Any failure in cargo test --locked, independent Python oracle/negative controls, cold discovery verification, capture_latency regression, scale_qualification_50m invariants, or official Decapod container validate.",
       "status": "supported",
       "proof_refs": [
-        "src/main.rs",
-        "tests/cli_get_and_stdin_219_220.rs"
+        "cargo test --locked --workspace (0 failures)",
+        "docs/benchmarks/backlog-222-227-qualification.md",
+        "python3 tests/qualification222/oracle_verify.py target/release/memoria (9 detected, 0 survivors)"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-00-init",
-      "summary": "Initialize #219 and #220 plan and governance baseline",
-      "input_digest": "sha256:f6008170e32963103f7e482627ad135b9ad16636cd9d3cd07b60b1500c9bb261"
-    },
-    {
-      "id": "cp-01-get-format",
-      "summary": "fix(glacier_cli): add format-aware get_node_by_id supporting v2_flat and Glacier (#219, #92)",
-      "input_digest": "sha256:225a718934568efe8f0d7187da480d10565b9fc28d02641329a216a316b52819"
-    },
-    {
-      "id": "cp-02-cli-stdin-help",
-      "summary": "fix(cli): dispatch get via format-aware lookup, fail fast on TTY stdin, and add --input/--file and subcommand --help (#219, #220)",
-      "input_digest": "sha256:027feba2038ca8bbb67da74aca648cfc8f2d2d648715624e6115816149991114"
-    },
-    {
-      "id": "cp-03-tests",
-      "summary": "test(cli): add deterministic regression tests for #219 format-aware get and #220 TTY/help/--input/--file",
-      "input_digest": "sha256:77af2bd13608ddec11f720c62680c0948e7a47abebbcad6aa1e36cba3a05330e"
-    },
-    {
-      "id": "cp-04-spec-iface",
-      "summary": "docs(specs): document #219 format-aware get and #220 TTY fail-fast/--input/--file/subcommand help in INTERFACES.md",
-      "input_digest": "sha256:b65c2375937a51fb5ac259cab603bf0cf2754d2cb822eecee6a027e8f801ff7e"
-    },
-    {
-      "id": "cp-05-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/.manifest.json",
-      "input_digest": "sha256:99471b11ab3cdbf8ff406e8d707eb18d3227427589c547a45b56c81527a88608"
-    },
-    {
-      "id": "cp-06-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/ARCHITECTURE.md",
-      "input_digest": "sha256:f7530ac3fc915fdc78cd5f8fe5fc23cf6cfd13cc1f44a88a124b9798bee2a26e"
-    },
-    {
-      "id": "cp-07-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/INTENT.md",
-      "input_digest": "sha256:6b3a9d8818788d13e9b12b0ce6da8538b29fae086febbf8c7ba9cfee19e03c65"
-    },
-    {
-      "id": "cp-08-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/INTERFACES.md",
-      "input_digest": "sha256:e4b678d38d9436a74448a2de7aa81b4d4159159e95ee73c8282eb12267ac9b2d"
-    },
-    {
-      "id": "cp-09-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/OPERATIONS.md",
-      "input_digest": "sha256:23104c68f3c28851d4ffce9aaaddd4237862673e4942c01ce3c718dcbb790b75"
-    },
-    {
-      "id": "cp-10-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/README.md",
-      "input_digest": "sha256:3ea5633845ec637134ce4e4c9f3212d61f967aadeb93c40945566f65c6c2e667"
-    },
-    {
-      "id": "cp-11-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/SECURITY.md",
-      "input_digest": "sha256:f9956cd8377def44821048b14b4b50d891230f7112a8d431e1e7e39ebca2348c"
-    },
-    {
-      "id": "cp-12-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/SEMANTICS.md",
-      "input_digest": "sha256:cdc0142182e2c1e751aef938fa31775f0ac0d57d7c3cf633a6765202b9523582"
-    },
-    {
-      "id": "cp-13-refresh",
-      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/VALIDATION.md",
-      "input_digest": "sha256:89857a396e1731e10028288c26581f8a7e054a970ffe8497476b660439bfcdb6"
-    },
-    {
-      "id": "cp-final-gov",
-      "summary": "Record final #219 and #220 claim, trajectory, and canonical spec reviews",
-      "input_digest": "sha256:2e3c813f157895ada31694aaaff5fab266063816cf32d254c40bb58d0c6fc563"
-    },
-    {
-      "id": "cp-bind-task",
-      "summary": "Bind trajectory run_cli_219_220 to claimed task bugs_01majvjn2c1hzbp4",
-      "input_digest": "sha256:cf261fc8c8965e6b3b8ef37ede16f0394227d650ad9ffab6de93585378d7fdff"
+      "id": "cp-00-dockerfile-pin",
+      "summary": "Refresh managed Dockerfile pin for Decapod 0.201.0",
+      "input_digest": "sha256:1a21a148a56aa45b864a4b9ff2c05fc6a49f8c16cf1bbd4c5e6ed6228485ecea"
     }
   ],
   "intents": {
-    "intent:run_cli_219_220": {
+    "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Zero new dependencies; preserve existing Glacier get and piped-stdin CLI contracts byte-compatibly"
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "crates/memoria-core/src/glacier_cli.rs, src/main.rs, tests/cli_get_and_stdin_219_220.rs, .decapod/managed/specs/INTERFACES.md"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run_cli_219_220",
+      "id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix #219 format-aware memoria get REV ID and #220 interactive TTY stdin fail-fast + --input/--file + subcommand --help",
-      "refined_intent": "Dispatch get REV ID across v2_flat and Glacier commits, fail fast on TTY stdin without blocking, add --input/--file and <subcommand> --help, and prove with tests",
+      "raw_intent": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
+      "refined_intent": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -233,125 +159,150 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fix #219 format-aware memoria get and #220 TTY stdin fail-fast + subcommand --help",
+      "intent": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No component ownership, storage schema, or dependency boundary changes",
-          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
-          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
-          "spec_material_hash": "2cd7d2a2fd223557a18aac680675d1b1d528559af6da5511ba0146da63d2b8b3"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #219 format-aware memoria get REV ID and #220 interactive TTY stdin fail-fast, --input/--file, and <subcommand> --help",
-          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
-          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
-          "spec_material_hash": "47c650db689f614ec7e27e09b0bf296eeb0fb42836364670f9fa2d55dfab5042"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No change to release delivery, sync topology, or deployment operations",
-          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
-          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
-          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserves redacted tombstones and fail-closed corrupt-store checks without altering security policy",
-          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
-          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
-          "spec_material_hash": "e0e7ad10eca1a674da3578fb219db89c967485974bf7b0040d4118335124d3af"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix #219 format-aware memoria get and #220 TTY stdin fail-fast + subcommand --help",
+      "title": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
       "todo_ids": [
-        "bugs_01majvjn2c1hzbp4"
+        "feat_01mak1d06d55q57a"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798077337Z"
+      "updated_at": "1798083293Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Zero new dependencies; preserve existing Glacier get and piped-stdin CLI contracts byte-compatibly"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f870ada2180b464d56a41449cff9469bebaa6b421c5978c6a642bef39c1a7860",
+      "artifact_hash": "sha256:30fff046044b2e6dbb74a2cf4e2036bc673fb69e0ac6e45332b7e0794f91fa18",
       "checks": [
         {
-          "name": "cargo_test_bin_memoria",
+          "name": "baseline_capture_latency",
           "status": "passed"
         },
         {
-          "name": "cargo_test_cli_get_and_stdin_219_220",
+          "name": "baseline_existing_capabilities",
           "status": "passed"
         },
         {
-          "name": "cargo_test_ops_and_mandatory_classification",
+          "name": "baseline_scale_50m_ci",
+          "status": "passed"
+        },
+        {
+          "name": "capture_latency_regression",
+          "status": "passed"
+        },
+        {
+          "name": "privacy_audit_zero_leak",
+          "status": "passed"
+        },
+        {
+          "name": "release_oracle_222",
+          "status": "passed"
+        },
+        {
+          "name": "scale_50m_ci",
+          "status": "passed"
+        },
+        {
+          "name": "workspace_tests",
           "status": "passed"
         }
       ],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run_cli_219_220",
+            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run_cli_219_220",
+            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:run_cli_219_220",
+            "detail": "trajectory:branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
             "event_id": "event:4",
-            "intent_id": "intent:run_cli_219_220",
+            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "run_cli_219_220": {
+          "branch_01MAK1JAHAA4MZJYCWY4VHYEFW": {
             "evidence_only": true,
-            "id": "run_cli_219_220",
-            "intent_id": "intent:run_cli_219_220",
+            "id": "branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
+            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "src/main.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "src/main.rs",
-                  "tests/cli_get_and_stdin_219_220.rs"
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/lifecycle.rs",
+                  "crates/memoria-core/src/share_intake.rs",
+                  "crates/memoria-core/src/reading_list.rs",
+                  "crates/memoria-core/src/cited_retrieval.rs",
+                  "crates/memoria-core/src/epistemic.rs",
+                  "Baseline pre-change tests passed: capture_latency (500 nodes, 25 samples, debug p50=460260us p95=627379us), scale_qualification_50m CI (2/2), lifecycle (3/3), share_reading_cited (6/6), bitemporal_known_answer (1/1), evolving_relevance_132 (8/8), recall_ablation_views_librarian_117_123 (4/4), p0_refresh_and_verified_fix_158_159 (2/2), selective_publish_and_follow_196_195 (2/2)."
                 ],
                 "proof_refs": [
-                  "cargo_test_bin_memoria",
-                  "cargo_test_cli_get_and_stdin_219_220",
-                  "cargo_test_ops_and_mandatory_classification"
+                  "baseline_capture_latency",
+                  "baseline_scale_50m_ci",
+                  "baseline_existing_capabilities"
                 ],
                 "scope": [
-                  "crates/memoria-core/src/glacier_cli.rs, src/main.rs, tests/cli_get_and_stdin_219_220.rs, .decapod/managed/specs/INTERFACES.md"
+                  "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/intake_profiles.rs",
+                  "crates/memoria-core/src/exchange.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/graph_analysis.rs",
+                  "crates/memoria-core/src/assertions.rs",
+                  "tests/qualification_223_227.rs",
+                  "tests/qualification222/oracle_verify.py",
+                  "tests/qualification_222_negative_controls.rs",
+                  "docs/benchmarks/backlog-222-227-qualification.md",
+                  "Full cargo test --locked --workspace passed (0 failures); release binary oracle_verify.py passed (9 detected, 0 survivors); post-change release capture_latency p50=432126us p95=455715us; memoria-core zero-decapod dependency tree verified."
+                ],
+                "proof_refs": [
+                  "workspace_tests",
+                  "release_oracle_222",
+                  "capture_latency_regression",
+                  "scale_50m_ci",
+                  "privacy_audit_zero_leak"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -359,24 +310,42 @@
         }
       },
       "declared_commands": [],
-      "evidence": [],
-      "inspected_files": [
-        "crates/memoria-core/src/glacier_cli.rs",
-        "src/main.rs"
+      "destination": "pull request",
+      "evidence": [
+        "Baseline pre-change tests passed: capture_latency (500 nodes, 25 samples, debug p50=460260us p95=627379us), scale_qualification_50m CI (2/2), lifecycle (3/3), share_reading_cited (6/6), bitemporal_known_answer (1/1), evolving_relevance_132 (8/8), recall_ablation_views_librarian_117_123 (4/4), p0_refresh_and_verified_fix_158_159 (2/2), selective_publish_and_follow_196_195 (2/2).",
+        "Full cargo test --locked --workspace passed (0 failures); release binary oracle_verify.py passed (9 detected, 0 survivors); post-change release capture_latency p50=432126us p95=455715us; memoria-core zero-decapod dependency tree verified."
       ],
-      "intent_id": "intent:run_cli_219_220",
+      "inspected_files": [
+        "crates/memoria-core/src/cited_retrieval.rs",
+        "crates/memoria-core/src/epistemic.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/lifecycle.rs",
+        "crates/memoria-core/src/reading_list.rs",
+        "crates/memoria-core/src/share_intake.rs",
+        "crates/memoria-core/src/store.rs"
+      ],
+      "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
       "modified_files": [
-        "crates/memoria-core/src/glacier_cli.rs",
-        "src/main.rs",
-        "tests/cli_get_and_stdin_219_220.rs"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/exchange.rs",
+        "crates/memoria-core/src/graph_analysis.rs",
+        "crates/memoria-core/src/intake_profiles.rs",
+        "crates/memoria-core/src/views.rs",
+        "docs/benchmarks/backlog-222-227-qualification.md",
+        "tests/qualification222/oracle_verify.py",
+        "tests/qualification_222_negative_controls.rs",
+        "tests/qualification_223_227.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "crates/memoria-core/src/glacier_cli.rs, src/main.rs, tests/cli_get_and_stdin_219_220.rs, .decapod/managed/specs/INTERFACES.md"
+        "root"
       ],
-      "run_id": "run_cli_219_220",
+      "run_id": "branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01majvjn2c1hzbp4",
+      "task_id": "feat_01mak1d06d55q57a",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
