@@ -24,35 +24,36 @@ fn node_sensitivity(n: &crate::Datagram) -> Option<u8> {
 
 const MAX_SENSITIVITY_CODE: u8 = 3;
 
-struct PermittedExportNode {
-    id: u32,
-    payload: String,
-    source_id: u32,
-    source: Option<String>,
-    time_id: u32,
-    time: Option<String>,
-    metadata: Map<&'static str, u8>,
-    labels: Map<u32, String>,
-    edges: Vec<crate::store::Edge>,
-    provenance: String,
-    attention: Attention,
+pub(crate) struct PermittedExportNode {
+    pub(crate) id: u32,
+    pub(crate) payload: String,
+    pub(crate) source_id: u32,
+    pub(crate) source: Option<String>,
+    pub(crate) time_id: u32,
+    pub(crate) time: Option<String>,
+    pub(crate) metadata: Map<&'static str, u8>,
+    pub(crate) labels: Map<u32, String>,
+    pub(crate) edges: Vec<crate::store::Edge>,
+    pub(crate) provenance: String,
+    pub(crate) attention: Attention,
 }
 
-struct PermittedExportView {
-    commit: String,
-    note_data_tree: Option<String>,
-    max_sensitivity: Option<u8>,
-    excluded_by_sensitivity: usize,
-    redact_omitted_counts: bool,
-    sources: Map<u32, String>,
-    times: Map<u32, String>,
-    labels: Map<u32, String>,
-    aliases: Map<String, u32>,
-    nodes: Vec<PermittedExportNode>,
+pub(crate) struct PermittedExportView {
+    pub(crate) commit: String,
+    pub(crate) note_data_tree: Option<String>,
+    pub(crate) max_sensitivity: Option<u8>,
+    pub(crate) excluded_by_sensitivity: usize,
+    pub(crate) redact_omitted_counts: bool,
+    pub(crate) permitted_ids: Set<u32>,
+    pub(crate) sources: Map<u32, String>,
+    pub(crate) times: Map<u32, String>,
+    pub(crate) labels: Map<u32, String>,
+    pub(crate) aliases: Map<String, u32>,
+    pub(crate) nodes: Vec<PermittedExportNode>,
 }
 
 impl PermittedExportView {
-    fn build(
+    pub(crate) fn build(
         commit: String,
         note_data_tree: Option<String>,
         snap: &Snapshot,
@@ -187,6 +188,7 @@ impl PermittedExportView {
             max_sensitivity,
             excluded_by_sensitivity,
             redact_omitted_counts,
+            permitted_ids,
             sources,
             times,
             labels,
