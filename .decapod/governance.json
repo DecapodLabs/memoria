@@ -196,6 +196,11 @@
       "id": "cp-14-crates-memoria-core-src-engine-rs",
       "summary": "Dedicated checkpointed commit for crates/memoria-core/src/engine.rs",
       "input_digest": "sha256:87d4548266df67d89fdff843ff8bb3cedd7cfc0eba25ed6ce300c871749441d2"
+    },
+    {
+      "id": "cp-15-src-lib-rs",
+      "summary": "Dedicated checkpointed commit for src/lib.rs",
+      "input_digest": "sha256:4f9c002de008789f248f68ff5484944b2826adf5614e8d9c21ebb18af48d07fa"
     }
   ],
   "intents": {
