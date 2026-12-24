@@ -145,6 +145,11 @@
       "id": "ckpt-230-merge",
       "summary": "Merge origin/main (bc8d9b2), reconcile governance, and bind canonical spec reviews for #230",
       "input_digest": "sha256:701c2fd5df5224df5b564f4c225d6cc6f0f02154ee9055cc9638d51738c95791"
+    },
+    {
+      "id": "ckpt-230-6",
+      "summary": "Commit container-aligned entrypoints and bind canonical spec reviews after origin/main merge",
+      "input_digest": "sha256:9601b1aa73950e65fb854a4300064b3e00646a458c3762a82328e47abd7f9e12"
     }
   ],
   "intents": {
@@ -190,7 +195,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Referenced #230 controlled outcome-aware retrieval qualification suite and benchmark report confirming shipped MemoriaEngine::rank is retained without reranking bloat.",
           "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
-          "reviewed_diff_fingerprint": "bc23599d5802cd5fa69d71c3083681e67e4d8ed7c123d0c60429f321c3c7520e",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
           "spec_material_hash": "f530a39614b4637555ffbda2fbfbc17bceeef838c58e152408c1b41a1381d2e4"
         },
         {
@@ -198,7 +203,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
           "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
-          "reviewed_diff_fingerprint": "bc23599d5802cd5fa69d71c3083681e67e4d8ed7c123d0c60429f321c3c7520e",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
           "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
         },
         {
@@ -206,7 +211,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
           "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
-          "reviewed_diff_fingerprint": "bc23599d5802cd5fa69d71c3083681e67e4d8ed7c123d0c60429f321c3c7520e",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
           "spec_material_hash": "a2dd96f39f569bd6cce2722b3ac649b6cd7e6b31e1aaebbedb809633ed528606"
         },
         {
@@ -214,7 +219,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
           "reviewed_code_fingerprint": "d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1",
-          "reviewed_diff_fingerprint": "bc23599d5802cd5fa69d71c3083681e67e4d8ed7c123d0c60429f321c3c7520e",
+          "reviewed_diff_fingerprint": "b3f5a4a1d90a1f0137226bd634c17ba51daf1e4ccee61a2248e7ef759fd64a48",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
@@ -226,7 +231,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798146337Z"
+      "updated_at": "1798146413Z"
     },
     "trajectory": {
       "active_boundaries": [
