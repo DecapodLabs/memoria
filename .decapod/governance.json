@@ -306,6 +306,11 @@
       "id": "cp-36-manifest-and-spec-reviews",
       "summary": "Update .decapod/managed/.manifest.json and bind explicit living-spec reviews",
       "input_digest": "sha256:9eaefa15090217027245e02a6b09eae4c0c84ccc8a08e3924ea6669eae3e721f"
+    },
+    {
+      "id": "cp-37-fix-q223-git-identity",
+      "summary": "Set hermetic repo-local git user.name and user.email in tests/qualification_223_227.rs temp_repo fixture",
+      "input_digest": "sha256:69fd669e7e48e70f7ab27177001e7c1885f310193cb05cad9eb5f94bbaf78f3a"
     }
   ],
   "intents": {

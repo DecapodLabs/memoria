@@ -77,6 +77,8 @@ fn temp_repo(label: &str) -> Fixture {
     ));
     fs::create_dir_all(&p).unwrap();
     git(&p, &["init", "-q", "-b", "main"]);
+    git(&p, &["config", "user.name", "Qual"]);
+    git(&p, &["config", "user.email", "qual@example.invalid"]);
     fs::write(p.join("README.md"), "qualification fixture").unwrap();
     git(&p, &["add", "."]);
     git(&p, &["commit", "-qm", "initial"]);
