@@ -233,6 +233,8 @@ pub struct SavedLinkRecord {
     pub source_material: SourceMaterial,
     pub user_commentary: Vec<UserCommentary>,
     pub agent_interpretations: Vec<AgentInterpretation>,
+    #[serde(default, skip_serializing_if = "Set::is_empty")]
+    pub dismissed_association_nodes: Set<u32>,
 }
 
 // ---------------------------------------------------------------------------
@@ -442,82 +444,9 @@ fn resolve_commit_in(repo_dir: &Path, rev: &str) -> Result<String> {
     Ok(s.to_owned())
 }
 
-fn cat_file_batch_in(repo_dir: &Path, oids: &[String]) -> Result<Vec<Vec<u8>>> {
-    if oids.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut input = Vec::with_capacity(oids.len() * 42);
-    for id in oids {
-        input.extend_from_slice(id.as_bytes());
-        input.push(b'\n');
-    }
-    let out = git_in(repo_dir, &["cat-file", "--batch"], &input)?;
-    let mut pos = 0usize;
-    let mut blobs = Vec::with_capacity(oids.len());
-    for _ in oids {
-        let nl = out[pos..]
-            .iter()
-            .position(|&b| b == b'\n')
-            .ok_or("truncated git cat-file --batch header")?;
-        let header = std::str::from_utf8(&out[pos..pos + nl])
-            .map_err(|_| "invalid git cat-file --batch header")?;
-        pos += nl + 1;
-        let parts: Vec<&str> = header.split_whitespace().collect();
-        if parts.len() != 3 || parts[1] != "blob" {
-            return Err("missing or non-blob git object".into());
-        }
-        let size: usize = parts[2]
-            .parse()
-            .map_err(|_| "invalid blob size in git cat-file --batch")?;
-        if pos + size + 1 > out.len() {
-            return Err("truncated git cat-file --batch body".into());
-        }
-        blobs.push(out[pos..pos + size].to_vec());
-        pos += size + 1;
-    }
-    Ok(blobs)
-}
-
 fn load_snapshot_in(repo_dir: &Path, commit: &str) -> Result<(Graph, Map<u32, Datagram>)> {
-    let listing = git_in(
-        repo_dir,
-        &["ls-tree", "--full-tree", "-rz", commit, "--", "note-data"],
-        &[],
-    )?;
-    if listing.is_empty() {
-        return Ok((Graph::default(), Map::new()));
-    }
-    let mut files = Map::new();
-    for entry in listing.split(|&b| b == 0).filter(|e| !e.is_empty()) {
-        let (header, path) = std::str::from_utf8(entry)
-            .map_err(|_| "invalid path")?
-            .split_once('\t')
-            .ok_or("invalid tree")?;
-        let hash = header
-            .strip_prefix("100644 blob ")
-            .ok_or("unexpected mode")?;
-        files.insert(path, hash);
-    }
-    let sidecar = files.remove("note-data/graph").ok_or("missing graph")?;
-    let graph_raw = git_in(repo_dir, &["cat-file", "blob", sidecar], &[])?;
-    let graph: Graph = serde_json::from_slice(&graph_raw).map_err(|_| "invalid graph")?;
-    if graph.index()? != graph.postings || files.len() != graph.nodes.len() {
-        return Err("inconsistent graph".into());
-    }
-    let ordered_ids: Vec<u32> = graph.nodes.keys().copied().collect();
-    let mut node_oids = Vec::with_capacity(ordered_ids.len());
-    for &id in &ordered_ids {
-        let path = format!("note-data/{id}");
-        let hash = files.get(path.as_str()).ok_or("missing node")?;
-        node_oids.push((*hash).to_owned());
-    }
-    let raw_nodes = cat_file_batch_in(repo_dir, &node_oids)?;
-    let mut records = Map::new();
-    for (id, raw) in ordered_ids.into_iter().zip(raw_nodes) {
-        let node = Datagram::decode(&raw, &graph).map_err(|e| format!("{e:?}"))?;
-        records.insert(id, node);
-    }
-    Ok((graph, records))
+    let snap = crate::store::with_repo_root(repo_dir, || crate::store::Snapshot::load(commit))?;
+    Ok((snap.graph, snap.records))
 }
 
 // ---------------------------------------------------------------------------
@@ -1391,6 +1320,7 @@ pub fn save_link_in(
         source_material,
         user_commentary: user_commentary.clone(),
         agent_interpretations: vec![capture_interpretation.clone()],
+        dismissed_association_nodes: Set::new(),
     };
     let path = save_record_in(repo_dir, &record)?;
 
@@ -1446,10 +1376,52 @@ pub fn why_then_in(repo_dir: &Path, link_id: &str) -> Result<Value> {
         "captured_revision": rec.source_material.captured_revision,
         "source_sha256": rec.source_material.source_sha256,
         "source_unmodified": true,
+        "hindsight_gated": true,
+        "capture_intent_supplied": !original_user_commentary.is_empty(),
+        "provenance_mode": if original_user_commentary.is_empty() {
+            "contemporary_capture_inference_no_user_intent_supplied"
+        } else {
+            "explicit_user_capture_intent"
+        },
         "original_user_commentary": original_user_commentary,
         "original_agent_interpretation": original_agent_interpretation,
         "later_revisions_count": later_revisions_count,
         "llm_invoked": false
+    }))
+}
+
+/// Dismiss a suggested association for a saved link without mutating or deleting underlying notes (#137).
+pub fn dismiss_association_in(
+    repo_dir: &Path,
+    link_id: &str,
+    node_id: u32,
+    reason: &str,
+    now: u64,
+    revision: &str,
+) -> Result<Value> {
+    let mut rec = load_record_in(repo_dir, link_id)?;
+    let commit = resolve_commit_in(repo_dir, revision)?;
+    rec.dismissed_association_nodes.insert(node_id);
+    let cid = format!("usr-{:04}", rec.user_commentary.len() + 1);
+    rec.user_commentary.push(UserCommentary {
+        commentary_id: cid.clone(),
+        author: UserAuthor::User,
+        kind: CommentaryKind::Correction,
+        recorded_at: now,
+        revision: commit.clone(),
+        is_capture_time: false,
+        text: format!("dismissed association with node:{node_id}: {reason}"),
+        target_interpretation_id: None,
+    });
+    save_record_in(repo_dir, &rec)?;
+    Ok(json!({
+        "schema_version": RELEVANCE_SCHEMA_VERSION,
+        "link_id": rec.link_id,
+        "dismissed_node_id": node_id,
+        "deleted_underlying_note": false,
+        "factual_correction": false,
+        "commentary_id": cid,
+        "revision": commit,
     }))
 }
 
@@ -1462,8 +1434,19 @@ pub fn why_now_in(
     let commit_oid = resolve_commit_in(repo_dir, &req.revision)?;
     let (index, cache_hit) =
         get_or_build_index(repo_dir, &commit_oid, req.max_sensitivity, cache)?;
+    let filtered_index;
+    let eval_index = if rec.dismissed_association_nodes.is_empty() {
+        &index
+    } else {
+        let mut clone_idx = index.clone();
+        clone_idx
+            .permitted_notes
+            .retain(|n| !rec.dismissed_association_nodes.contains(&n.node_id));
+        filtered_index = clone_idx;
+        &filtered_index
+    };
     let (reason_state, summary, highlighted_passages, supporting_evidence) =
-        evaluate_passages(&rec.source_material.passages, &index);
+        evaluate_passages(&rec.source_material.passages, eval_index);
 
     let new_id = format!("agt-{:04}", rec.agent_interpretations.len() + 1);
     let mut current = AgentInterpretation {

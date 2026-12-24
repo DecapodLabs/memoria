@@ -206,6 +206,11 @@
       "id": "cp-16-src-ops-rs",
       "summary": "Dedicated checkpointed commit for src/ops.rs",
       "input_digest": "sha256:7f48ae06c23d95ab485f1db5005ac95f8c67c4b1e904225a0c599845adca346c"
+    },
+    {
+      "id": "cp-17-src-relevance-rs",
+      "summary": "Dedicated checkpointed commit for src/relevance.rs",
+      "input_digest": "sha256:a7bac45b649747533842d49a7fff588104c0fd398f7a405ac9d496c8cda30739"
     }
   ],
   "intents": {
