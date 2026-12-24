@@ -261,6 +261,11 @@
       "id": "cp-27--decapod-managed-specs-OPERATIONS-md",
       "summary": "Dedicated checkpointed commit for .decapod/managed/specs/OPERATIONS.md",
       "input_digest": "sha256:806dedf89cf275f9e2c05d2666a83e1793bebcc80cda9588b0351bbe383432f2"
+    },
+    {
+      "id": "cp-28--decapod-managed-specs-README-md",
+      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/README.md",
+      "input_digest": "sha256:30559c6a77ee5b12ba4abe739e4116a5dcaeeb898c10843429cc2ffbcd70780c"
     }
   ],
   "intents": {
