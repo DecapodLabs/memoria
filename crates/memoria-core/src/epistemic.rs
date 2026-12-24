@@ -113,7 +113,10 @@ impl KernelResolutionReceipt {
     }
 
     /// Fail-closed structural and authority-invariant validation of a receipt.
-    pub fn verify_structure(&self, expected_dispute_nodes: &Set<u32>) -> std::result::Result<(), String> {
+    pub fn verify_structure(
+        &self,
+        expected_dispute_nodes: &Set<u32>,
+    ) -> std::result::Result<(), String> {
         if self.schema_version != EPISTEMIC_RECEIPT_SCHEMA {
             return Err("RECEIPT_INVALID_SCHEMA: unsupported epistemic receipt schema".into());
         }
@@ -123,7 +126,9 @@ impl KernelResolutionReceipt {
             || self.decapod_obligation_id.trim().is_empty()
             || self.adjudicator.trim().is_empty()
         {
-            return Err("RECEIPT_INCOMPLETE_KERNEL_BINDING: missing Decapod kernel artifact IDs".into());
+            return Err(
+                "RECEIPT_INCOMPLETE_KERNEL_BINDING: missing Decapod kernel artifact IDs".into(),
+            );
         }
         if self.decapod_health_state != "VERIFIED" {
             return Err(format!(
@@ -143,7 +148,10 @@ impl KernelResolutionReceipt {
         if self.evidence_digests.is_empty()
             || self.evidence_digests.iter().any(|d| d.trim().is_empty())
         {
-            return Err("RECEIPT_MISSING_EVIDENCE: resolution requires non-empty verified evidence digests".into());
+            return Err(
+                "RECEIPT_MISSING_EVIDENCE: resolution requires non-empty verified evidence digests"
+                    .into(),
+            );
         }
         // Anti-self-adjudication: a claimant cannot unilaterally resolve its own dispute
         // without an explicit Decapod operator approval ID.
@@ -755,7 +763,10 @@ pub(crate) fn effective_scopes(snap: &Snapshot, id: u32) -> Vec<ApplicabilitySco
         .unwrap_or_default();
     if scopes.is_empty() {
         for label in node_labels_lower(snap, id) {
-            if let Some(target) = label.strip_prefix("domain:").or_else(|| label.strip_prefix("env:")) {
+            if let Some(target) = label
+                .strip_prefix("domain:")
+                .or_else(|| label.strip_prefix("env:"))
+            {
                 scopes.push(ApplicabilityScope {
                     kind: ScopeKind::Domain,
                     target: Some(target.to_owned()),
@@ -818,20 +829,15 @@ fn classify_scope_relation(
     sb: &[ApplicabilityScope],
 ) -> ScopeRelation {
     // Explicit partial_exception edge between a and b.
-    let explicit_exception = snap
-        .graph
-        .nodes
-        .get(&a)
-        .is_some_and(|c| {
-            c.edges
-                .iter()
-                .any(|e| e.target == b && EdgeKind::classify(&e.kind) == EdgeKind::PartialException)
-        })
-        || snap.graph.nodes.get(&b).is_some_and(|c| {
-            c.edges
-                .iter()
-                .any(|e| e.target == a && EdgeKind::classify(&e.kind) == EdgeKind::PartialException)
-        });
+    let explicit_exception = snap.graph.nodes.get(&a).is_some_and(|c| {
+        c.edges
+            .iter()
+            .any(|e| e.target == b && EdgeKind::classify(&e.kind) == EdgeKind::PartialException)
+    }) || snap.graph.nodes.get(&b).is_some_and(|c| {
+        c.edges
+            .iter()
+            .any(|e| e.target == a && EdgeKind::classify(&e.kind) == EdgeKind::PartialException)
+    });
     if explicit_exception {
         return ScopeRelation::PartialException;
     }
@@ -867,8 +873,18 @@ fn classify_scope_relation(
                 continue;
             }
             if x.kind == y.kind {
-                let tx = x.target.as_deref().unwrap_or("").trim().to_ascii_lowercase();
-                let ty = y.target.as_deref().unwrap_or("").trim().to_ascii_lowercase();
+                let tx = x
+                    .target
+                    .as_deref()
+                    .unwrap_or("")
+                    .trim()
+                    .to_ascii_lowercase();
+                let ty = y
+                    .target
+                    .as_deref()
+                    .unwrap_or("")
+                    .trim()
+                    .to_ascii_lowercase();
                 if !tx.is_empty() && !ty.is_empty() && tx != ty {
                     if x.kind == ScopeKind::Path && (tx.starts_with(&ty) || ty.starts_with(&tx)) {
                         return ScopeRelation::PartialException;
@@ -885,18 +901,126 @@ fn classify_scope_relation(
 }
 
 const STOPWORDS: &[&str] = &[
-    "the", "and", "for", "with", "that", "this", "from", "into", "onto", "over", "under", "are",
-    "was", "were", "been", "being", "have", "has", "had", "will", "would", "should", "could",
-    "must", "can", "may", "might", "shall", "not", "never", "none", "only", "all", "any", "every",
-    "each", "when", "where", "while", "after", "before", "during", "until", "since", "about",
-    "between", "through", "across", "per", "via", "use", "uses", "used", "using", "set", "sets",
-    "value", "values", "default", "defaults", "is", "be", "to", "of", "in", "on", "at", "by",
-    "as", "or", "if", "it", "we", "our", "they", "their", "no", "yes", "true", "false",
-    "require", "requires", "required", "prohibit", "prohibits", "prohibited", "mandate",
-    "mandates", "mandated", "allow", "allows", "allowed", "forbid", "forbids", "forbidden",
-    "enable", "enables", "enabled", "disable", "disables", "disabled", "policy", "policies",
-    "rule", "rules", "second", "seconds", "minute", "minutes", "hour", "hours", "day", "days",
-    "week", "weeks", "month", "months", "year", "years", "percent",
+    "the",
+    "and",
+    "for",
+    "with",
+    "that",
+    "this",
+    "from",
+    "into",
+    "onto",
+    "over",
+    "under",
+    "are",
+    "was",
+    "were",
+    "been",
+    "being",
+    "have",
+    "has",
+    "had",
+    "will",
+    "would",
+    "should",
+    "could",
+    "must",
+    "can",
+    "may",
+    "might",
+    "shall",
+    "not",
+    "never",
+    "none",
+    "only",
+    "all",
+    "any",
+    "every",
+    "each",
+    "when",
+    "where",
+    "while",
+    "after",
+    "before",
+    "during",
+    "until",
+    "since",
+    "about",
+    "between",
+    "through",
+    "across",
+    "per",
+    "via",
+    "use",
+    "uses",
+    "used",
+    "using",
+    "set",
+    "sets",
+    "value",
+    "values",
+    "default",
+    "defaults",
+    "is",
+    "be",
+    "to",
+    "of",
+    "in",
+    "on",
+    "at",
+    "by",
+    "as",
+    "or",
+    "if",
+    "it",
+    "we",
+    "our",
+    "they",
+    "their",
+    "no",
+    "yes",
+    "true",
+    "false",
+    "require",
+    "requires",
+    "required",
+    "prohibit",
+    "prohibits",
+    "prohibited",
+    "mandate",
+    "mandates",
+    "mandated",
+    "allow",
+    "allows",
+    "allowed",
+    "forbid",
+    "forbids",
+    "forbidden",
+    "enable",
+    "enables",
+    "enabled",
+    "disable",
+    "disables",
+    "disabled",
+    "policy",
+    "policies",
+    "rule",
+    "rules",
+    "second",
+    "seconds",
+    "minute",
+    "minutes",
+    "hour",
+    "hours",
+    "day",
+    "days",
+    "week",
+    "weeks",
+    "month",
+    "months",
+    "year",
+    "years",
+    "percent",
 ];
 
 fn current_unix_epoch() -> i64 {
@@ -907,21 +1031,101 @@ fn current_unix_epoch() -> i64 {
 }
 
 const NEGATIVE_CUES: &[&str] = &[
-    "not", "never", "no", "none", "disabled", "disable", "disables", "forbidden", "forbid",
-    "forbids", "prohibited", "prohibit", "prohibits", "blocked", "block", "blocks", "deny",
-    "denied", "denies", "disallowed", "disallow", "disallows", "cannot", "cant", "mustnt",
-    "dont", "doesnt", "off", "false", "cancel", "cancels", "cancelled", "canceled", "halt",
-    "halts", "halted", "stop", "stops", "stopped", "freeze", "freezes", "frozen", "removed",
-    "remove", "removes", "omit", "omits", "omitted", "reject", "rejects", "rejected", "avoid",
-    "avoids", "without", "fail-closed", "opt-out", "manual",
+    "not",
+    "never",
+    "no",
+    "none",
+    "disabled",
+    "disable",
+    "disables",
+    "forbidden",
+    "forbid",
+    "forbids",
+    "prohibited",
+    "prohibit",
+    "prohibits",
+    "blocked",
+    "block",
+    "blocks",
+    "deny",
+    "denied",
+    "denies",
+    "disallowed",
+    "disallow",
+    "disallows",
+    "cannot",
+    "cant",
+    "mustnt",
+    "dont",
+    "doesnt",
+    "off",
+    "false",
+    "cancel",
+    "cancels",
+    "cancelled",
+    "canceled",
+    "halt",
+    "halts",
+    "halted",
+    "stop",
+    "stops",
+    "stopped",
+    "freeze",
+    "freezes",
+    "frozen",
+    "removed",
+    "remove",
+    "removes",
+    "omit",
+    "omits",
+    "omitted",
+    "reject",
+    "rejects",
+    "rejected",
+    "avoid",
+    "avoids",
+    "without",
+    "fail-closed",
+    "opt-out",
+    "manual",
 ];
 
 const POSITIVE_CUES: &[&str] = &[
-    "enabled", "enable", "enables", "allowed", "allow", "allows", "permitted", "permit",
-    "permits", "required", "require", "requires", "mandatory", "mandate", "mandates", "always",
-    "active", "on", "true", "proceed", "unfrozen", "open", "approved", "approve", "approves",
-    "enforced", "enforce", "enforces", "included", "include", "includes", "automatic", "auto",
-    "fail-open", "opt-in",
+    "enabled",
+    "enable",
+    "enables",
+    "allowed",
+    "allow",
+    "allows",
+    "permitted",
+    "permit",
+    "permits",
+    "required",
+    "require",
+    "requires",
+    "mandatory",
+    "mandate",
+    "mandates",
+    "always",
+    "active",
+    "on",
+    "true",
+    "proceed",
+    "unfrozen",
+    "open",
+    "approved",
+    "approve",
+    "approves",
+    "enforced",
+    "enforce",
+    "enforces",
+    "included",
+    "include",
+    "includes",
+    "automatic",
+    "auto",
+    "fail-open",
+    "opt-in",
 ];
 
 const WEEKDAYS: &[&str] = &[
@@ -935,13 +1139,31 @@ const WEEKDAYS: &[&str] = &[
 ];
 
 const EXCLUSIVE_VALUE_GROUPS: &[&[&str]] = &[
-    &["postgresql", "postgres", "sqlite", "mysql", "mariadb", "mongodb", "redis", "dynamodb"],
+    &[
+        "postgresql",
+        "postgres",
+        "sqlite",
+        "mysql",
+        "mariadb",
+        "mongodb",
+        "redis",
+        "dynamodb",
+    ],
     &["strict", "permissive", "lenient"],
     &["manual", "automatic", "automated", "auto"],
     &["synchronous", "sync", "asynchronous", "async"],
     &["fail-closed", "fail-open"],
     &["opt-in", "opt-out"],
-    &["allow", "allowed", "deny", "denied", "forbid", "forbidden", "block", "blocked"],
+    &[
+        "allow",
+        "allowed",
+        "deny",
+        "denied",
+        "forbid",
+        "forbidden",
+        "block",
+        "blocked",
+    ],
     &["enable", "enabled", "disable", "disabled"],
     &["required", "mandatory", "optional", "forbidden"],
     &["approve", "approved", "reject", "rejected"],
@@ -964,7 +1186,9 @@ fn extract_quantities(text: &str) -> Vec<(i64, String)> {
     let lower = text.to_ascii_lowercase();
     let mut out = Vec::new();
     let parts: Vec<&str> = lower
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '%' || c == '$'))
+        .split(|c: char| {
+            !(c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '%' || c == '$')
+        })
         .filter(|s| !s.is_empty())
         .collect();
     for i in 0..parts.len() {
@@ -975,9 +1199,7 @@ fn extract_quantities(text: &str) -> Vec<(i64, String)> {
         } else if let Some(rest) = tok.strip_suffix('%') {
             (rest, "percent")
         } else {
-            let split_at = tok
-                .find(|c: char| !c.is_ascii_digit())
-                .unwrap_or(tok.len());
+            let split_at = tok.find(|c: char| !c.is_ascii_digit()).unwrap_or(tok.len());
             (&tok[..split_at], &tok[split_at..])
         };
         if num_str.is_empty() || !num_str.chars().all(|c| c.is_ascii_digit()) {
@@ -1007,7 +1229,8 @@ fn extract_quantities(text: &str) -> Vec<(i64, String)> {
             "%" | "percent" | "pct" => "percent",
             "usd" | "dollars" | "dollar" => "usd",
             "retry" | "retries" | "attempt" | "attempts" => "retries",
-            "worker" | "workers" | "thread" | "threads" | "replica" | "replicas" | "node" | "nodes" => "count",
+            "worker" | "workers" | "thread" | "threads" | "replica" | "replicas" | "node"
+            | "nodes" => "count",
             _ => {
                 // Check preceding keyword (e.g. "port 8080", "limit 5", "ttl 60", "timeout 30")
                 if i > 0 {
@@ -1095,8 +1318,16 @@ pub(crate) fn detect_incompatibility_signals(text_a: &str, text_b: &str) -> Vec<
 
     // 3. Mutually exclusive concrete domain/policy values.
     for group in EXCLUSIVE_VALUE_GROUPS {
-        let in_a: Set<&str> = group.iter().copied().filter(|w| toks_a.contains(*w)).collect();
-        let in_b: Set<&str> = group.iter().copied().filter(|w| toks_b.contains(*w)).collect();
+        let in_a: Set<&str> = group
+            .iter()
+            .copied()
+            .filter(|w| toks_a.contains(*w))
+            .collect();
+        let in_b: Set<&str> = group
+            .iter()
+            .copied()
+            .filter(|w| toks_b.contains(*w))
+            .collect();
         if !in_a.is_empty() && !in_b.is_empty() && in_a.is_disjoint(&in_b) {
             signals.push(format!(
                 "exclusive_value_conflict:{}_vs_{}",
@@ -1175,8 +1406,14 @@ pub(crate) fn collect_lifecycle_sets(snap: &Snapshot) -> (Set<u32>, Set<u32>, Ma
                     superseded.insert(edge.target);
                 }
                 EdgeKind::Contradicts => {
-                    explicit_contradicts.entry(id).or_default().insert(edge.target);
-                    explicit_contradicts.entry(edge.target).or_default().insert(id);
+                    explicit_contradicts
+                        .entry(id)
+                        .or_default()
+                        .insert(edge.target);
+                    explicit_contradicts
+                        .entry(edge.target)
+                        .or_default()
+                        .insert(id);
                 }
                 _ => {}
             }
@@ -1232,7 +1469,11 @@ pub(crate) fn discover_semantic_contradictions_in_snapshot(
             now,
             req.project.as_deref(),
         ) {
-            if snap.records.get(&id).is_some_and(|r| r.payload != "[REDACTED]") {
+            if snap
+                .records
+                .get(&id)
+                .is_some_and(|r| r.payload != "[REDACTED]")
+            {
                 restricted_omitted_count += 1;
             }
             continue;
@@ -1271,7 +1512,10 @@ pub(crate) fn discover_semantic_contradictions_in_snapshot(
         for lbl in node_labels_lower(&snap, id) {
             if !lbl.contains(':') {
                 stems.extend(content_stems(&lbl));
-            } else if let Some(topic) = lbl.strip_prefix("topic:").or_else(|| lbl.strip_prefix("subject:")) {
+            } else if let Some(topic) = lbl
+                .strip_prefix("topic:")
+                .or_else(|| lbl.strip_prefix("subject:"))
+            {
                 stems.extend(content_stems(topic));
             }
         }
@@ -1282,9 +1526,11 @@ pub(crate) fn discover_semantic_contradictions_in_snapshot(
             .get(&id)
             .and_then(|bt| bt.topic_key.clone())
             .or_else(|| {
-                node_labels_lower(snap, id)
-                    .into_iter()
-                    .find_map(|l| l.strip_prefix("topic:").or_else(|| l.strip_prefix("subject:")).map(str::to_owned))
+                node_labels_lower(snap, id).into_iter().find_map(|l| {
+                    l.strip_prefix("topic:")
+                        .or_else(|| l.strip_prefix("subject:"))
+                        .map(str::to_owned)
+                })
             });
         topic_by_id.insert(id, topic);
     }
@@ -1347,7 +1593,11 @@ pub(crate) fn discover_semantic_contradictions_in_snapshot(
             let rec_b = &snap.records[&b];
 
             // Skip byte-identical duplicates (not contradictions).
-            if rec_a.payload.trim().eq_ignore_ascii_case(rec_b.payload.trim()) {
+            if rec_a
+                .payload
+                .trim()
+                .eq_ignore_ascii_case(rec_b.payload.trim())
+            {
                 continue;
             }
 
@@ -1366,9 +1616,9 @@ pub(crate) fn discover_semantic_contradictions_in_snapshot(
                 .collect();
 
             if !subject_stems.is_empty() {
-                let matches_subj = subject_stems.iter().any(|s| {
-                    stems_by_id[&a].contains(s) || stems_by_id[&b].contains(s)
-                });
+                let matches_subj = subject_stems
+                    .iter()
+                    .any(|s| stems_by_id[&a].contains(s) || stems_by_id[&b].contains(s));
                 if !matches_subj {
                     continue;
                 }
@@ -1447,7 +1697,8 @@ pub(crate) fn discover_semantic_contradictions_in_snapshot(
                     ContradictionClassification::GenuineDisagreement
                         | ContradictionClassification::ExplicitlyLinked
                 ),
-                unlinked_discovered: classification == ContradictionClassification::GenuineDisagreement,
+                unlinked_discovered: classification
+                    == ContradictionClassification::GenuineDisagreement,
                 node_a: a,
                 node_b: b,
                 record_a_sha256: record_digest(&snap, a)?,
@@ -1495,7 +1746,11 @@ pub(crate) fn discover_semantic_contradictions_in_snapshot(
 }
 
 fn confidence_label(snap: &Snapshot, id: u32) -> &'static str {
-    match snap.records.get(&id).and_then(|r| r.metadata.get(Field::Confidence)) {
+    match snap
+        .records
+        .get(&id)
+        .and_then(|r| r.metadata.get(Field::Confidence))
+    {
         Some(v) if v == Confidence::Verified.into() => "verified",
         Some(v) if v == Confidence::Strong.into() => "strong",
         Some(v) if v == Confidence::Plausible.into() => "plausible",
@@ -1505,7 +1760,11 @@ fn confidence_label(snap: &Snapshot, id: u32) -> &'static str {
 }
 
 fn source_value_label(snap: &Snapshot, id: u32) -> &'static str {
-    match snap.records.get(&id).and_then(|r| r.metadata.get(Field::SourceValue)) {
+    match snap
+        .records
+        .get(&id)
+        .and_then(|r| r.metadata.get(Field::SourceValue))
+    {
         Some(v) if v == SourceValue::Irreplaceable.into() => "irreplaceable",
         Some(v) if v == SourceValue::Significant.into() => "significant",
         Some(v) if v == SourceValue::Useful.into() => "useful",
@@ -1515,8 +1774,14 @@ fn source_value_label(snap: &Snapshot, id: u32) -> &'static str {
 }
 
 fn is_authoritative_source(snap: &Snapshot, id: u32) -> bool {
-    let conf = snap.records.get(&id).and_then(|r| r.metadata.get(Field::Confidence));
-    let sv = snap.records.get(&id).and_then(|r| r.metadata.get(Field::SourceValue));
+    let conf = snap
+        .records
+        .get(&id)
+        .and_then(|r| r.metadata.get(Field::Confidence));
+    let sv = snap
+        .records
+        .get(&id)
+        .and_then(|r| r.metadata.get(Field::SourceValue));
     let labels = node_labels_lower(snap, id);
     matches!(conf, Some(v) if v == Confidence::Verified.into())
         || matches!(sv, Some(v) if v == SourceValue::Irreplaceable.into() || v == SourceValue::Significant.into())
@@ -1562,6 +1827,11 @@ pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginL
             derived_from.push(first_origin);
         }
 
+        let src_str = node_source_str(snap, id);
+        let src_norm = src_str.trim().to_ascii_lowercase();
+        let source_known =
+            !src_norm.is_empty() && src_norm != "unknown" && !src_norm.starts_with("unknown:");
+
         let is_derived_or_synth = matches!(
             rec.metadata.get(Field::DerivationKind),
             Some(v)
@@ -1576,7 +1846,18 @@ pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginL
                 .iter()
                 .any(|e| EdgeKind::classify(&e.kind) == EdgeKind::DerivedFrom)
         });
-        let lineage_known = !(is_derived_or_synth && !has_explicit_derived_edge);
+
+        // Two repeated readings of one known source share that canonical source lineage
+        // and are NEVER independent corroboration; unknown origin is unknown independence (#229).
+        if derived_from.is_empty() && source_known && !is_derived_or_synth {
+            derived_from.push(format!("source:{src_norm}"));
+        }
+
+        let lineage_known = if is_derived_or_synth {
+            has_explicit_derived_edge
+        } else {
+            source_known || !derived_from.is_empty()
+        };
 
         lineage.insert(
             origin_key.clone(),
@@ -1670,7 +1951,10 @@ pub(crate) fn list_disputes_in_snapshot(
                     explicit_pairs.insert((id.min(edge.target), id.max(edge.target)));
                 }
                 EdgeKind::Supersedes => {
-                    supersessors_by_target.entry(edge.target).or_default().push(id);
+                    supersessors_by_target
+                        .entry(edge.target)
+                        .or_default()
+                        .push(id);
                 }
                 _ => {}
             }
@@ -1794,7 +2078,14 @@ pub(crate) fn list_disputes_in_snapshot(
             }
             for e in &ctx.edges {
                 if EdgeKind::classify(&e.kind) == EdgeKind::Challenges
-                    && node_visible_to_reader(&snap, cid, q.max_sensitivity, q.grant.as_ref(), now, None)
+                    && node_visible_to_reader(
+                        &snap,
+                        cid,
+                        q.max_sensitivity,
+                        q.grant.as_ref(),
+                        now,
+                        None,
+                    )
                 {
                     let ch = json!({
                         "node_id": cid,
@@ -1805,7 +2096,10 @@ pub(crate) fn list_disputes_in_snapshot(
                         "payload": snap.records[&cid].payload,
                         "timestamp": node_timestamp_i64(&snap, cid),
                     });
-                    challenges_by_target.entry(e.target).or_default().push((cid, ch));
+                    challenges_by_target
+                        .entry(e.target)
+                        .or_default()
+                        .push((cid, ch));
                 }
             }
         }
@@ -1872,7 +2166,14 @@ pub(crate) fn list_disputes_in_snapshot(
                         continue;
                     }
                 }
-                if !node_visible_to_reader(&snap, ev_id, q.max_sensitivity, q.grant.as_ref(), now, None) {
+                if !node_visible_to_reader(
+                    &snap,
+                    ev_id,
+                    q.max_sensitivity,
+                    q.grant.as_ref(),
+                    now,
+                    None,
+                ) {
                     restricted_ev_count += 1;
                     continue;
                 }
@@ -1929,9 +2230,11 @@ pub(crate) fn list_disputes_in_snapshot(
                 .map(|v| v.iter().map(|(_, val)| val.clone()).collect())
                 .unwrap_or_default();
 
-            let asserted_by = snap.graph.nodes.get(&sid).and_then(|c| {
-                c.edges.iter().find_map(|e| e.asserted_by.clone())
-            });
+            let asserted_by = snap
+                .graph
+                .nodes
+                .get(&sid)
+                .and_then(|c| c.edges.iter().find_map(|e| e.asserted_by.clone()));
 
             sides.push(DisputeSide {
                 side_id: format!("side:{sid}"),
@@ -1948,9 +2251,9 @@ pub(crate) fn list_disputes_in_snapshot(
                 source_value: source_value_label(&snap, sid).to_string(),
                 supporting_evidence,
                 independent_support_count: acct.independent_support_count,
-                collapsed_duplicate_support_count: acct
-                    .raw_span_count
-                    .saturating_sub(acct.independent_support_count + acct.withdrawn_transitive_count),
+                collapsed_duplicate_support_count: acct.raw_span_count.saturating_sub(
+                    acct.independent_support_count + acct.withdrawn_transitive_count,
+                ),
                 challenges: side_challenges,
                 restricted_evidence_omitted: restricted_ev_count > 0,
                 restricted_evidence_omitted_count: restricted_ev_count,
@@ -1991,10 +2294,7 @@ pub(crate) fn list_disputes_in_snapshot(
                         {
                             continue;
                         }
-                        let proposer = edge
-                            .asserted_by
-                            .clone()
-                            .unwrap_or_else(|| ev_src.clone());
+                        let proposer = edge.asserted_by.clone().unwrap_or_else(|| ev_src.clone());
                         participants.insert(proposer.clone());
                         let open_ch: Vec<u32> = challenges_by_target
                             .get(&eid)
@@ -2060,7 +2360,8 @@ pub(crate) fn list_disputes_in_snapshot(
                             });
                             continue;
                         };
-                        let Some(receipt) = KernelResolutionReceipt::from_evidence_ref(raw_ref) else {
+                        let Some(receipt) = KernelResolutionReceipt::from_evidence_ref(raw_ref)
+                        else {
                             unauthorized_attempts.push(UnauthorizedResolutionAttempt {
                                 node_id: eid,
                                 target_node_id: edge.target,
@@ -2100,7 +2401,13 @@ pub(crate) fn list_disputes_in_snapshot(
                             "decapod_decision_session_id": receipt.decapod_decision_session_id,
                             "disposition": receipt.disposition,
                         });
-                        resolution_events.push((ev_time, eid, "resolves".into(), Some(view), hist_entry));
+                        resolution_events.push((
+                            ev_time,
+                            eid,
+                            "resolves".into(),
+                            Some(view),
+                            hist_entry,
+                        ));
                     }
                     EdgeKind::Reopens => {
                         if quarantined_ids.contains(&eid)
@@ -2357,7 +2664,8 @@ pub fn compute_correction_advisories(
         });
     }
     if let Some(g) = req.grant.as_ref() {
-        if g.denied_by_empty_intersection || !g.allowed_actions.contains(&LibrarianAction::Disclose) {
+        if g.denied_by_empty_intersection || !g.allowed_actions.contains(&LibrarianAction::Disclose)
+        {
             return Ok(CorrectionAdvisoryResponse {
                 schema_version: CORRECTION_ADVISORIES_SCHEMA.into(),
                 status: "denied_unauthorized_grant".into(),
@@ -2413,7 +2721,11 @@ pub fn compute_correction_advisories(
         }
         if let Some((_, prev_new)) = &prev_rev_pair {
             if prev_new != &env.new_revision
-                && git(&["merge-base", "--is-ancestor", &env.new_revision, prev_new], &[]).is_ok()
+                && git(
+                    &["merge-base", "--is-ancestor", &env.new_revision, prev_new],
+                    &[],
+                )
+                .is_ok()
             {
                 out_of_order_reordered = true;
             }
@@ -2427,11 +2739,12 @@ pub fn compute_correction_advisories(
         for edge in &to_ctx.edges {
             match EdgeKind::classify(&edge.kind) {
                 EdgeKind::Supersedes => {
-                    let already_in_from = from_snap
-                        .graph
-                        .nodes
-                        .get(&id)
-                        .is_some_and(|fc| fc.edges.iter().any(|fe| fe.target == edge.target && EdgeKind::classify(&fe.kind).is_supersession()));
+                    let already_in_from = from_snap.graph.nodes.get(&id).is_some_and(|fc| {
+                        fc.edges.iter().any(|fe| {
+                            fe.target == edge.target
+                                && EdgeKind::classify(&fe.kind).is_supersession()
+                        })
+                    });
                     if !already_in_from && from_snap.records.contains_key(&edge.target) {
                         let disp = if is_nomenclature_correction(&to_snap, id, edge) {
                             "nomenclature_only_no_invalidation"
@@ -2442,11 +2755,12 @@ pub fn compute_correction_advisories(
                     }
                 }
                 EdgeKind::PartialException => {
-                    let already_in_from = from_snap
-                        .graph
-                        .nodes
-                        .get(&id)
-                        .is_some_and(|fc| fc.edges.iter().any(|fe| fe.target == edge.target && EdgeKind::classify(&fe.kind) == EdgeKind::PartialException));
+                    let already_in_from = from_snap.graph.nodes.get(&id).is_some_and(|fc| {
+                        fc.edges.iter().any(|fe| {
+                            fe.target == edge.target
+                                && EdgeKind::classify(&fe.kind) == EdgeKind::PartialException
+                        })
+                    });
                     if !already_in_from && from_snap.records.contains_key(&edge.target) {
                         changed_sources
                             .entry(edge.target)
@@ -2459,11 +2773,12 @@ pub fn compute_correction_advisories(
                     }
                 }
                 EdgeKind::Contradicts => {
-                    let already_in_from = from_snap
-                        .graph
-                        .nodes
-                        .get(&id)
-                        .is_some_and(|fc| fc.edges.iter().any(|fe| fe.target == edge.target && EdgeKind::classify(&fe.kind).is_contradiction()));
+                    let already_in_from = from_snap.graph.nodes.get(&id).is_some_and(|fc| {
+                        fc.edges.iter().any(|fe| {
+                            fe.target == edge.target
+                                && EdgeKind::classify(&fe.kind).is_contradiction()
+                        })
+                    });
                     if !already_in_from && from_snap.records.contains_key(&edge.target) {
                         changed_sources
                             .entry(edge.target)
@@ -2484,7 +2799,9 @@ pub fn compute_correction_advisories(
                 if to_rec.payload == "[REDACTED]" && from_rec.payload != "[REDACTED]" {
                     changed_sources.insert(id, "withdrawn_premise");
                 } else if to_rec.payload != from_rec.payload {
-                    changed_sources.entry(id).or_insert("substantive_correction");
+                    changed_sources
+                        .entry(id)
+                        .or_insert("substantive_correction");
                 } else if to_snap
                     .graph
                     .bitemporal
@@ -2536,9 +2853,21 @@ pub fn compute_correction_advisories(
         // Record direct non-propagating citations separately (NEVER emitted as dependency advisories!).
         if let Some(cites) = rev_non_prop.get(&root_target) {
             for (citer_id, ckind) in cites {
-                if node_visible_to_reader(&to_snap, *citer_id, req.max_sensitivity, req.grant.as_ref(), now, None)
-                    && node_visible_to_reader(&to_snap, root_target, req.max_sensitivity, req.grant.as_ref(), now, None)
-                {
+                if node_visible_to_reader(
+                    &to_snap,
+                    *citer_id,
+                    req.max_sensitivity,
+                    req.grant.as_ref(),
+                    now,
+                    None,
+                ) && node_visible_to_reader(
+                    &to_snap,
+                    root_target,
+                    req.max_sensitivity,
+                    req.grant.as_ref(),
+                    now,
+                    None,
+                ) {
                     non_propagating_citations.push(json!({
                         "citing_node_id": citer_id,
                         "cited_node_id": root_target,
@@ -2567,9 +2896,21 @@ pub fn compute_correction_advisories(
                 if is_quarantined_node(&to_snap, *dep_id).is_some() {
                     continue;
                 }
-                if !node_visible_to_reader(&to_snap, *dep_id, req.max_sensitivity, req.grant.as_ref(), now, None)
-                    || !node_visible_to_reader(&to_snap, root_target, req.max_sensitivity, req.grant.as_ref(), now, None)
-                {
+                if !node_visible_to_reader(
+                    &to_snap,
+                    *dep_id,
+                    req.max_sensitivity,
+                    req.grant.as_ref(),
+                    now,
+                    None,
+                ) || !node_visible_to_reader(
+                    &to_snap,
+                    root_target,
+                    req.max_sensitivity,
+                    req.grant.as_ref(),
+                    now,
+                    None,
+                ) {
                     restricted_omitted_count += 1;
                     continue;
                 }
@@ -2588,9 +2929,8 @@ pub fn compute_correction_advisories(
 
                 let adv_id = format!(
                     "adv:{}",
-                    &sha256_hex(
-                        format!("{root_target}:{from_oid}:{to_oid}:{dep_id}").as_bytes()
-                    )[..16]
+                    &sha256_hex(format!("{root_target}:{from_oid}:{to_oid}:{dep_id}").as_bytes())
+                        [..16]
                 );
                 let already_ack = req.acknowledged_advisory_ids.contains(&adv_id);
                 let adv = CorrectionAdvisory {

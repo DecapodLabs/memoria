@@ -133,8 +133,7 @@ fn normalize_unit(u: &str) -> String {
 fn text_has_explicit_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     for i in 0..bytes.len().saturating_sub(3) {
-        if (bytes[i] == b'1' && bytes[i + 1] == b'9'
-            || bytes[i] == b'2' && bytes[i + 1] == b'0')
+        if (bytes[i] == b'1' && bytes[i + 1] == b'9' || bytes[i] == b'2' && bytes[i + 1] == b'0')
             && bytes[i + 2].is_ascii_digit()
             && bytes[i + 3].is_ascii_digit()
         {
@@ -142,7 +141,11 @@ fn text_has_explicit_date(text: &str) -> bool {
         }
     }
     let low = text.to_ascii_lowercase();
-    low.contains("as of ") || low.contains("q1 ") || low.contains("q2 ") || low.contains("q3 ") || low.contains("q4 ")
+    low.contains("as of ")
+        || low.contains("q1 ")
+        || low.contains("q2 ")
+        || low.contains("q3 ")
+        || low.contains("q4 ")
 }
 
 /// Extract quantitative measurements (value, unit, denominator, approx qualifier, dated flag)
@@ -153,7 +156,8 @@ pub fn extract_measurements(text: &str) -> Vec<ParsedMeasurement> {
     let mut out = Vec::new();
 
     for (idx, raw_tok) in tokens.iter().enumerate() {
-        let mut tok = raw_tok.trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '"' | '\'' | '.'));
+        let mut tok =
+            raw_tok.trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '"' | '\'' | '.'));
         if tok.is_empty() {
             continue;
         }
@@ -392,6 +396,18 @@ pub struct AssertionRecord {
     pub independent_support_count: usize,
     pub raw_support_count: usize,
     pub collapsed_copy_or_cycle_count: usize,
+    #[serde(default)]
+    pub unknown_independence_count: usize,
+    #[serde(default)]
+    pub unresolved_dependency_count: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub explicit_dependency_ids: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub citation_ids: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verification_claim_ids: Vec<u32>,
+    #[serde(default)]
+    pub unknown_edge_count: usize,
     pub open_dispute_ids: Vec<String>,
     pub superseded_by: Vec<u32>,
     pub withdrawn: bool,
@@ -504,17 +520,34 @@ fn node_eligible_fail_closed(
 /// Project canonical Git nodes into bounded, revision-pinned time-qualified assertions (#227).
 pub fn project_assertions(req: &AssertionProjectionRequest) -> Result<JsonValue> {
     let started = Instant::now();
+    let lookup_started = Instant::now();
     let (commit, accepted_ancestry_verified) =
         verify_accepted_ancestry(&req.revision, req.accepted_tip.as_deref())?;
     let snap = Snapshot::load(&commit)?;
-    let assertions = project_assertions_from_snapshot(&snap, &commit, accepted_ancestry_verified, req)?;
+    let lookup_us = lookup_started.elapsed().as_micros() as u64;
+
+    let traversal_started = Instant::now();
+    let assertions =
+        project_assertions_from_snapshot(&snap, &commit, accepted_ancestry_verified, req)?;
+    let traversal_us = traversal_started.elapsed().as_micros() as u64;
+
+    let decoding_started = Instant::now();
+    let assertions_json = serde_json::to_value(&assertions).map_err(|e| e.to_string())?;
+    let decoding_us = decoding_started.elapsed().as_micros() as u64;
+
     Ok(json!({
         "schema_version": ASSERTIONS_SCHEMA_VERSION,
         "revision": commit,
         "accepted_ancestry_verified": accepted_ancestry_verified,
         "count": assertions.len(),
+        "llm_invoked": false,
         "absence_of_attribution_is_not_truth": true,
-        "assertions": assertions,
+        "assertions": assertions_json,
+        "stage_costs_us": {
+            "lookup_us": lookup_us,
+            "traversal_us": traversal_us,
+            "decoding_us": decoding_us,
+        },
         "measured_cost_ms": started.elapsed().as_millis() as u64,
     }))
 }
@@ -564,9 +597,17 @@ fn project_assertions_from_snapshot(
         }
     }
 
-    // Map superseding edges and incoming support edges.
+    // Map superseding edges, withdrawal edges, and incoming support edges.
     let mut superseded_by: Map<u32, Vec<u32>> = Map::new();
     let mut supported_by_nodes: Map<u32, Vec<u32>> = Map::new();
+    let mut withdrawn_node_ids: Set<u32> = Set::new();
+    let mut withdrawn_nodes: Set<String> = Set::new();
+    for (&nid, rec) in &snap.records {
+        if is_withdrawn_current(&snap.graph, nid) || rec.payload == "[REDACTED]" {
+            withdrawn_node_ids.insert(nid);
+            withdrawn_nodes.insert(format!("node:{nid}"));
+        }
+    }
     for (&u, ctx) in &snap.graph.nodes {
         let u_ts = node_timestamp_i64(snap, u);
         if let Some(as_of_k) = req.as_of_known {
@@ -578,6 +619,10 @@ fn project_assertions_from_snapshot(
             match EdgeKind::classify(&e.kind) {
                 EdgeKind::Supersedes => {
                     superseded_by.entry(e.target).or_default().push(u);
+                }
+                EdgeKind::Withdraws => {
+                    withdrawn_node_ids.insert(e.target);
+                    withdrawn_nodes.insert(format!("node:{}", e.target));
                 }
                 EdgeKind::SupportedBy | EdgeKind::VerifiedBy => {
                     supported_by_nodes.entry(u).or_default().push(e.target);
@@ -610,19 +655,89 @@ fn project_assertions_from_snapshot(
 
         let sha = record_digest(snap, id)?;
         let src_str = node_source_str(snap, id);
-        let attribution_present = !src_str.eq_ignore_ascii_case("unknown") && !src_str.trim().is_empty();
+        let attribution_present =
+            !src_str.eq_ignore_ascii_case("unknown") && !src_str.trim().is_empty();
         let source_span = cited_map
             .get(&id)
-            .and_then(|cp| cp.section.clone().or_else(|| cp.page.map(|p| format!("page:{p}"))))
+            .and_then(|cp| {
+                cp.section
+                    .clone()
+                    .or_else(|| cp.page.map(|p| format!("page:{p}")))
+            })
             .or_else(|| {
                 aux_map.get(&id).and_then(|a| {
-                    a.metadata
-                        .get("intake_profile_provenance")
-                        .and_then(|p| p["source_metadata"]["source_span"].as_str().map(str::to_owned))
+                    a.metadata.get("intake_profile_provenance").and_then(|p| {
+                        p["source_metadata"]["source_span"]
+                            .as_str()
+                            .map(str::to_owned)
+                    })
                 })
             });
 
-        // Origin accounting (#158): count independent supporting origins, collapsing copies & cycles!
+        // Classify explicit outgoing edges with fail-closed visibility (#229).
+        let mut explicit_dependency_ids: Vec<u32> = Vec::new();
+        let mut citation_ids: Vec<u32> = Vec::new();
+        let mut verification_claim_ids: Vec<u32> = Vec::new();
+        let mut unknown_edge_count: usize = 0;
+        let mut unresolved_dependency_count: usize = 0;
+        if let Some(ctx) = snap.graph.nodes.get(&id) {
+            for e in &ctx.edges {
+                let target_permitted = node_eligible_fail_closed(
+                    snap,
+                    e.target,
+                    req.max_sensitivity,
+                    req.grant.as_ref(),
+                    now,
+                );
+                match EdgeKind::classify(&e.kind) {
+                    EdgeKind::DependsOn | EdgeKind::DerivedFrom => {
+                        if target_permitted {
+                            explicit_dependency_ids.push(e.target);
+                            let target_withdrawn = withdrawn_node_ids.contains(&e.target);
+                            let target_superseded =
+                                superseded_by.get(&e.target).is_some_and(|v| !v.is_empty())
+                                    || snap
+                                        .records
+                                        .get(&e.target)
+                                        .and_then(|r| r.metadata.get(Field::MaintenanceState))
+                                        == Some(MaintenanceState::Superseded.into());
+                            let target_disputed = disputes_by_node
+                                .get(&e.target)
+                                .is_some_and(|v| !v.is_empty());
+                            if target_withdrawn || target_superseded || target_disputed {
+                                unresolved_dependency_count += 1;
+                            }
+                        } else {
+                            // Fail closed: count unresolved dependency without leaking withheld target ID.
+                            unresolved_dependency_count += 1;
+                        }
+                    }
+                    EdgeKind::InformedBy => {
+                        if target_permitted {
+                            citation_ids.push(e.target);
+                        }
+                    }
+                    EdgeKind::VerifiedBy => {
+                        if target_permitted {
+                            verification_claim_ids.push(e.target);
+                        }
+                    }
+                    EdgeKind::Unknown(_) => {
+                        unknown_edge_count += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        explicit_dependency_ids.sort_unstable();
+        explicit_dependency_ids.dedup();
+        citation_ids.sort_unstable();
+        citation_ids.dedup();
+        verification_claim_ids.sort_unstable();
+        verification_claim_ids.dedup();
+
+        // Origin accounting (#158, #229): count independent supporting origins, collapsing
+        // copies, shared-source duplicate readings & cycles, excluding withdrawn or withheld targets!
         let mut support_spans = vec![ClaimSourceSpan {
             origin_id: format!("node:{id}"),
             source_id: format!("node:{id}"),
@@ -635,7 +750,13 @@ fn project_assertions_from_snapshot(
         }];
         if let Some(sup_ids) = supported_by_nodes.get(&id) {
             for &sid in sup_ids {
-                if snap.records.contains_key(&sid) {
+                if node_eligible_fail_closed(
+                    snap,
+                    sid,
+                    req.max_sensitivity,
+                    req.grant.as_ref(),
+                    now,
+                ) {
                     support_spans.push(ClaimSourceSpan {
                         origin_id: format!("node:{sid}"),
                         source_id: format!("node:{sid}"),
@@ -651,13 +772,19 @@ fn project_assertions_from_snapshot(
         }
         let raw_support_count = support_spans.len();
         let empty_w = Set::new();
-        let accounting = resolve_independent_origins(&support_spans, &lineage, &empty_w, &empty_w);
+        let accounting =
+            resolve_independent_origins(&support_spans, &lineage, &withdrawn_nodes, &empty_w);
         let independent_support_count = accounting.independent_support_count;
-        let collapsed_copy_or_cycle_count = raw_support_count.saturating_sub(independent_support_count);
+        let unknown_independence_count = accounting.uncertain_independence_origins.len();
+        let collapsed_copy_or_cycle_count = raw_support_count.saturating_sub(
+            independent_support_count
+                + unknown_independence_count
+                + accounting.withdrawn_transitive_count,
+        );
 
         let open_dispute_ids = disputes_by_node.get(&id).cloned().unwrap_or_default();
         let sup_list = superseded_by.get(&id).cloned().unwrap_or_default();
-        let withdrawn = is_withdrawn_current(&snap.graph, id);
+        let withdrawn = withdrawn_node_ids.contains(&id);
 
         // Epistemic status: strict separation of asserted, inferred, independently verified publication,
         // and human reviewed (with post-review staleness invalidation!).
@@ -682,7 +809,8 @@ fn project_assertions_from_snapshot(
                     || !open_dispute_ids.is_empty();
                 if newer_conflict || withdrawn {
                     stale = true;
-                    stale_reason = Some("newer_contradicting_or_superseding_evidence_after_review".into());
+                    stale_reason =
+                        Some("newer_contradicting_or_superseding_evidence_after_review".into());
                 }
             }
             (
@@ -740,6 +868,12 @@ fn project_assertions_from_snapshot(
             independent_support_count,
             raw_support_count,
             collapsed_copy_or_cycle_count,
+            unknown_independence_count,
+            unresolved_dependency_count,
+            explicit_dependency_ids,
+            citation_ids,
+            verification_claim_ids,
+            unknown_edge_count,
             open_dispute_ids,
             superseded_by: sup_list,
             withdrawn,
@@ -860,16 +994,23 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
         if let Some(cid) = claim.cited_node_id {
             match by_id.get(&cid) {
                 Some(&asrt) => {
-                    let overlap = claim_stems.intersection(&content_stems(&asrt.payload)).count();
+                    let overlap = claim_stems
+                        .intersection(&content_stems(&asrt.payload))
+                        .count();
                     if overlap == 0 {
                         codes.push("stale_or_mismatched_citation");
-                        details.push(format!("cited node {cid} has zero topical overlap with claim"));
+                        details.push(format!(
+                            "cited node {cid} has zero topical overlap with claim"
+                        ));
                     }
                     matched.push((overlap.max(1), asrt));
                 }
                 None => {
                     codes.push("stale_or_mismatched_citation");
-                    details.push("cited node is unavailable, withdrawn, redacted, or outside reader scope".into());
+                    details.push(
+                        "cited node is unavailable, withdrawn, redacted, or outside reader scope"
+                            .into(),
+                    );
                 }
             }
         } else {
@@ -886,22 +1027,27 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
         // Check unsupported absolutes.
         if ABSOLUTE_MARKERS.iter().any(|m| low.contains(m)) {
             let backed_by_verified = matched.iter().any(|(_, a)| {
-                matches!(a.epistemic_status, EpistemicStatus::IndependentlyVerifiedPublication)
-                    && a.open_dispute_ids.is_empty()
+                matches!(
+                    a.epistemic_status,
+                    EpistemicStatus::IndependentlyVerifiedPublication
+                ) && a.open_dispute_ids.is_empty()
                     && !a.withdrawn
                     && a.superseded_by.is_empty()
             });
             if !backed_by_verified {
                 codes.push("unsupported_absolute");
-                details.push("absolute claim lacks uncontested independently verified backing".into());
+                details
+                    .push("absolute claim lacks uncontested independently verified backing".into());
             }
         }
 
         // Check fabricated verification claims (#134, #227).
         if VERIFICATION_CLAIM_MARKERS.iter().any(|m| low.contains(m)) {
             let truly_verified = matched.iter().any(|(_, a)| {
-                matches!(a.epistemic_status, EpistemicStatus::IndependentlyVerifiedPublication)
-                    && a.independent_support_count >= 2
+                matches!(
+                    a.epistemic_status,
+                    EpistemicStatus::IndependentlyVerifiedPublication
+                ) && a.independent_support_count >= 2
             });
             if !truly_verified {
                 codes.push("fabricated_verification");
@@ -972,6 +1118,33 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
                 details.push(format!(
                     "raw support ({}) collapses to {} independent origin(s)",
                     best.raw_support_count, best.independent_support_count
+                ));
+            }
+
+            // Unknown origin is unknown independence (#229).
+            if best.independent_support_count == 0 && best.unknown_independence_count > 0 {
+                codes.push("unknown_source_independence");
+                details.push(
+                    "matched assertion has unknown origin; unknown origin cannot establish independent support"
+                        .into(),
+                );
+            }
+
+            // Supported premise does NOT certify an authored inferential edge (#229).
+            if matches!(best.epistemic_status, EpistemicStatus::Inferred) {
+                codes.push("inferred_not_certified");
+                details.push(
+                    "matched assertion is an authored inference; supported premises do not certify an inferential edge"
+                        .into(),
+                );
+            }
+
+            // Unresolved, withdrawn, disputed, or withheld required dependency (#229).
+            if best.unresolved_dependency_count > 0 {
+                codes.push("unresolved_dependency");
+                details.push(format!(
+                    "matched assertion has {} unresolved, withdrawn, disputed, or withheld required dependency(ies)",
+                    best.unresolved_dependency_count
                 ));
             }
 
@@ -1093,6 +1266,7 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
         "schema_version": GROUNDING_REPORT_SCHEMA_VERSION,
         "revision": commit,
         "accepted_ancestry_verified": accepted_ancestry_verified,
+        "llm_invoked": false,
         "advisory_only": true,
         "rewrote_draft": false,
         "mutated_store": false,
