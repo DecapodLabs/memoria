@@ -124,6 +124,11 @@
       "id": "chk-memoria-1",
       "summary": "Add FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 reference-vector suite, sync README v0.201.0 badge, and refresh living specs",
       "input_digest": "sha256:d4ccb099f02b685c1024ed7c9f6ef819a22d7746c17697b6775f75328276638b"
+    },
+    {
+      "id": "chk-memoria-2",
+      "summary": "Record current-content-bound living spec reviews for ARCHITECTURE, INTERFACES, OPERATIONS, and SECURITY",
+      "input_digest": "sha256:38607b4cd89181a467a4bb6343dcd94bd872a1c098b286178e32d14fb82a32f8"
     }
   ],
   "intents": {
@@ -163,6 +168,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 cryptographic reference-vector conformance tests for crates/memoria-core/src/codec.rs.",
+          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
+          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "spec_material_hash": "49c30018705744e31725279054bd8ec76d8acddbe9e9bf80468610fc6f6f6386"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented memoria_core::codec::{sha256_hex, crc32} digest and checksum conformance vectors and negative controls.",
+          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
+          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Adding offline cryptographic reference-vector tests and syncing the README badge introduces no operational, deployment, or runtime procedure changes.",
+          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
+          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Pure additive cryptographic conformance tests for existing codec primitives and README badge sync introduce no new trust boundaries, privileges, or threat surfaces.",
+          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
+          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
@@ -171,7 +210,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798094506Z"
+      "updated_at": "1798094949Z"
     },
     "trajectory": {
       "active_boundaries": [
