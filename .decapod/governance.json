@@ -109,11 +109,23 @@
     "base_commit": "a06c653b619e94f75ff644777af88c432ec08b24",
     "target_base": "origin/main"
   },
+  "claims": {
+    "issue-229-derived-replay": {
+      "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
+      "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
+      "status": "open"
+    }
+  },
   "checkpoints": [
     {
       "id": "ckpt-229-1",
       "summary": "Qualify derived assertion replay (#229) and fix residual source-independence, inference, withdrawal, and pagination gaps",
       "input_digest": "sha256:365dd626a8321e6426eb02fb162259395b25381c3292528e7c77500795f6576f"
+    },
+    {
+      "id": "ckpt-229-2",
+      "summary": "Record falsifiable claim for #229",
+      "input_digest": "sha256:8b587f82ad8bbb34d7584889faeecc3996c1b8b76fc23557ca0e6b9889a0429b"
     }
   ],
   "intents": {
