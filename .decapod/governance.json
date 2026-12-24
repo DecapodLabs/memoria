@@ -154,6 +154,11 @@
       "id": "cp-08-refresh",
       "summary": "chore(specs): refresh generated projection .decapod/managed/specs/INTERFACES.md",
       "input_digest": "sha256:e4b678d38d9436a74448a2de7aa81b4d4159159e95ee73c8282eb12267ac9b2d"
+    },
+    {
+      "id": "cp-09-refresh",
+      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/OPERATIONS.md",
+      "input_digest": "sha256:23104c68f3c28851d4ffce9aaaddd4237862673e4942c01ce3c718dcbb790b75"
     }
   ],
   "intents": {
