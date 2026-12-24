@@ -16,7 +16,8 @@ Advertised in `memoria discover` (`crates/memoria-core/src/store.rs`), exposed v
 - **Intake Profiles (`#225`):** `profile-list`, `profile-select`, `profile-preview`, `profile-apply`, `profile-export <PROFILE_ID>`, `profile-import` (`memoria.intake_profile.v1`).
 - **Authorized Document Extraction & Anchored Share Intake (`#120`, `#122`):** `extract-document` (`memoria.authorized_extract.v1`), `share-enqueue`, `share-queue`, `share-drain`, `reading-save`, `reading-state`, `reading-search`, `cited-recall`, plus `MemoriaEngine::enqueue_anchored_share` and `share_intake::reresolve_selection_anchor`.
 - **Lossless Exchange & Lossy Projections (`#226`):** `exchange-export` (`memoria.exchange.v1`), `exchange-lossy <graph_json|csv|text>` (`memoria.lossy_projection.v1`, `is_backup: false`), `exchange-import` (dry-run & schema-admitted apply with `CollisionPolicy` and `ImportTrustMode`).
-- **Typed Views & Bounded Context Packs (`#224`, `#121`, `#170`):** `view-list`, `view-save`, `view-eval` (`memoria.view.v1`, JSON/CSV/text-table/graph-JSON with `STALE_OR_MISMATCHED_CURSOR` enforcement), `context-pack` (`memoria.context_pack.v1`).
+- **Typed Views & Bounded Context Packs (`#224`, `#121`, `#170`):** `view-list`, `view-save`, `view-eval` (`memoria.view.v1`, JSON/CSV/text-table/graph-JSON with `STALE_OR_MISMATCHED_CURSOR` enforcement), `context-pack` (`memoria.context_pack.v1`, backward-compatibly accepting optional `since`, `cursor`, `as_of`, and `excerpt_max_bytes` on `ContextPackRequest`, and emitting deterministic wall-clock-independent `selection_digest`, `query_digest`, `checkpoint`, `delta` (`added`, `updated`, `superseded_or_withdrawn`, `unknown_history`), `next_cursor`, `truncated`, per-item `selection_reasons`, `match_kind`, `record_role`, `superseded_by`, `citation.full_fetch`, `untrusted_data: true`, `authority_to_act: false`, and `llm_invoked: false`).
+- **Qualified Prior Remedy Recall Composition (`#230` residual):** Composes existing read-only contracts (`evidence-v2`, `bitemporal-recall`, `review-dependencies`, and `search_verified_fixes`) without changing the wire datagram, `MemoriaEngine::rank`, or CLI command schemas; preserves `instructions_inert: true`, `untrusted_data: true`, and `authority_to_act: false`.
 - **Structural Graph Analysis & Maintenance Convergence (`#223`):** `graph-analyze`, `graph-diff <FROM_REV> <TO_REV>`, `graph-integrity <REV>`, `graph-maintenance-review` (`memoria.graph_analysis.v1`), plus `MemoriaEngine::evaluate_maintenance_convergence`.
 - **Time-Qualified Assertions & Report-Only Draft Grounding (`#227`, `#134`):** `assertions` (`memoria.assertions.v1`), `ground-draft` (`memoria.grounding_report.v1`, `advisory_only: true`, `rewrote_draft: false`).
 
@@ -221,8 +222,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (56 files)
+- Repository signal fingerprint: `9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (58 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

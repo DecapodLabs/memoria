@@ -15,7 +15,7 @@
 
 use crate::{
     archive::memoria_derived_dir,
-    bitemporal::is_withdrawn_current,
+    bitemporal::{is_withdrawn_current, GuidanceStatus},
     codec::sha256_hex,
     edges::EdgeKind,
     epistemic::{
@@ -25,10 +25,13 @@ use crate::{
     librarian::{LibrarianAction, LibrarianGrant, SourceAccessBoundary},
     provenance::load_all_auxiliary,
     reading_list::load_all_reading_entries,
-    retrieval::{record_digest, tokenize},
+    retrieval::{
+        fuzzy_token_similarity, inspect_untrusted_text, parse_timestamp_str, record_digest,
+        stem_token, tokenize,
+    },
     schema::{field_from_name, metadata_logical_map, reject_duplicate_json_keys},
-    store::{Attention, Snapshot},
-    Confidence, Field, MaintenanceState,
+    store::{git, revision, Attention, Snapshot},
+    Confidence, DerivationKind, Field, MaintenanceState,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map as JsonMap, Value as JsonValue};
@@ -705,6 +708,22 @@ fn default_head() -> String {
     "HEAD".into()
 }
 
+fn parse_as_of_unix(raw: &str) -> Result<i64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("INVALID_AS_OF_TIMESTAMP: empty as_of timestamp".into());
+    }
+    if let Ok(ts) = trimmed.parse::<i64>() {
+        return Ok(ts);
+    }
+    if let Some(ts) = parse_timestamp_str(trimmed) {
+        return Ok(i64::try_from(ts).unwrap_or(i64::MAX));
+    }
+    Err(format!(
+        "INVALID_AS_OF_TIMESTAMP: cannot parse '{trimmed}' as Unix seconds or ISO-8601 timestamp"
+    ))
+}
+
 fn node_permitted_fail_closed(
     snap: &Snapshot,
     id: u32,
@@ -712,12 +731,71 @@ fn node_permitted_fail_closed(
     grant: Option<&LibrarianGrant>,
     now: i64,
     project: Option<&str>,
+    as_of_unix: Option<i64>,
 ) -> (bool, bool) {
     let Some(rec) = snap.records.get(&id) else {
         return (false, false);
     };
     if is_withdrawn_current(&snap.graph, id) || rec.payload == "[REDACTED]" {
         return (false, true);
+    }
+    // Fail-closed prompt-injection quarantine before counting, grouping, or ranking.
+    let src_opt = snap.graph.sources.get(&rec.source).map(String::as_str);
+    let prov_opt = snap.graph.nodes.get(&id).map(|c| c.provenance.as_str());
+    if inspect_untrusted_text(&rec.payload, None, src_opt, prov_opt)["quarantined"]
+        .as_bool()
+        .unwrap_or(false)
+    {
+        return (false, true);
+    }
+    let bt = snap.graph.bitemporal.get(&id);
+    if now > 0 && bt.and_then(|b| b.retention_until).is_some_and(|ret| now >= ret) {
+        return (false, true);
+    }
+    if let Some(as_of) = as_of_unix {
+        if let Some(b) = bt {
+            if b.retention_until.is_some_and(|ret| as_of >= ret) {
+                return (false, true);
+            }
+            if b.temporal
+                .known_at
+                .as_ref()
+                .and_then(|p| p.timestamp)
+                .is_some_and(|k| k > as_of)
+            {
+                return (false, false);
+            }
+            if b.temporal
+                .valid_from
+                .as_ref()
+                .and_then(|p| p.timestamp)
+                .is_some_and(|vf| vf > as_of)
+            {
+                return (false, false);
+            }
+            if b.temporal
+                .valid_until
+                .as_ref()
+                .and_then(|p| p.timestamp)
+                .is_some_and(|vu| vu <= as_of)
+            {
+                return (false, false);
+            }
+            if b.scopes.iter().any(|sc| {
+                sc.negative
+                    && sc.expires_at.is_none_or(|exp| as_of < exp)
+                    && sc.matches_context(project, project, None)
+            }) {
+                return (false, false);
+            }
+        }
+        if bt
+            .and_then(|b| b.temporal.known_at.as_ref().and_then(|p| p.timestamp))
+            .is_none()
+            && node_timestamp_i64(snap, id).is_some_and(|t| t > as_of)
+        {
+            return (false, false);
+        }
     }
     if let Some(max_s) = max_sensitivity {
         // Fail closed: unset sensitivity is NOT permitted under a sensitivity cap.
@@ -804,6 +882,7 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
             req.grant.as_ref(),
             now,
             req.project.as_deref(),
+            None,
         );
         if ok {
             permitted_ids.insert(id);
@@ -1601,6 +1680,14 @@ pub struct ContextPackRequest {
     pub max_items: usize,
     #[serde(default)]
     pub redact_omitted_counts: bool,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub cursor: Option<String>,
+    #[serde(default)]
+    pub as_of: Option<String>,
+    #[serde(default)]
+    pub excerpt_max_bytes: Option<usize>,
 }
 
 impl Default for ContextPackRequest {
@@ -1616,6 +1703,10 @@ impl Default for ContextPackRequest {
             max_bytes: default_pack_bytes(),
             max_items: default_pack_items(),
             redact_omitted_counts: false,
+            since: None,
+            cursor: None,
+            as_of: None,
+            excerpt_max_bytes: None,
         }
     }
 }
@@ -1627,23 +1718,298 @@ fn default_pack_items() -> usize {
     24
 }
 
+fn is_context_stopword(w: &str) -> bool {
+    matches!(
+        w,
+        "a" | "an"
+            | "and"
+            | "are"
+            | "as"
+            | "at"
+            | "be"
+            | "by"
+            | "for"
+            | "from"
+            | "in"
+            | "is"
+            | "it"
+            | "of"
+            | "on"
+            | "or"
+            | "that"
+            | "the"
+            | "this"
+            | "to"
+            | "was"
+            | "we"
+            | "what"
+            | "when"
+            | "where"
+            | "which"
+            | "with"
+    )
+}
+
+fn truncate_utf8_bytes(s: &str, max_bytes: usize) -> (&str, bool) {
+    if s.len() <= max_bytes {
+        return (s, false);
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    (&s[..end], true)
+}
+
+fn collect_permitted_scope(
+    snap: &Snapshot,
+    max_sensitivity: Option<u8>,
+    grant: Option<&LibrarianGrant>,
+    now: i64,
+    project: Option<&str>,
+    as_of_unix: Option<i64>,
+) -> (Set<u32>, usize, Map<u32, Vec<u32>>, Set<u32>) {
+    let mut permitted = Set::new();
+    let mut denied_or_redacted = 0usize;
+
+    for &id in snap.records.keys() {
+        let (ok, is_redacted) =
+            node_permitted_fail_closed(snap, id, max_sensitivity, grant, now, project, as_of_unix);
+        if ok {
+            permitted.insert(id);
+        } else if is_redacted {
+            denied_or_redacted += 1;
+        }
+    }
+
+    // Apply live `EdgeKind::Withdraws` edges (from non-quarantined, known-at-as_of records) fail-closed.
+    let mut withdrawn_by_edge = Set::new();
+    for (&src_id, ctx) in &snap.graph.nodes {
+        let Some(src_rec) = snap.records.get(&src_id) else {
+            continue;
+        };
+        if src_rec.payload == "[REDACTED]" || is_withdrawn_current(&snap.graph, src_id) {
+            continue;
+        }
+        let src_opt = snap.graph.sources.get(&src_rec.source).map(String::as_str);
+        if inspect_untrusted_text(&src_rec.payload, None, src_opt, Some(&ctx.provenance))
+            ["quarantined"]
+            .as_bool()
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        if let Some(as_of) = as_of_unix {
+            let known_ts = snap
+                .graph
+                .bitemporal
+                .get(&src_id)
+                .and_then(|b| b.temporal.known_at.as_ref().and_then(|p| p.timestamp))
+                .or_else(|| node_timestamp_i64(snap, src_id));
+            if known_ts.is_some_and(|k| k > as_of) {
+                continue;
+            }
+        }
+        for e in &ctx.edges {
+            if EdgeKind::classify(&e.kind) == EdgeKind::Withdraws && e.target != src_id {
+                withdrawn_by_edge.insert(e.target);
+            }
+        }
+    }
+    for wid in &withdrawn_by_edge {
+        if permitted.remove(wid) {
+            denied_or_redacted += 1;
+        }
+    }
+
+    // Detect live `EdgeKind::Supersedes` and bitemporal `GuidanceStatus::Superseded` strictly within
+    // the permitted set so hidden-scope notes never leak through `superseded_by` or scoring.
+    let mut superseded_by_map: Map<u32, Vec<u32>> = Map::new();
+    for &src_id in &permitted {
+        if let Some(ctx) = snap.graph.nodes.get(&src_id) {
+            for e in &ctx.edges {
+                if EdgeKind::classify(&e.kind).is_supersession()
+                    && e.target != src_id
+                    && permitted.contains(&e.target)
+                {
+                    superseded_by_map.entry(e.target).or_default().push(src_id);
+                }
+            }
+        }
+        if let Some(GuidanceStatus::Superseded { by, .. }) =
+            snap.graph.bitemporal.get(&src_id).map(|b| &b.status)
+        {
+            if *by != src_id && permitted.contains(by) {
+                superseded_by_map.entry(src_id).or_default().push(*by);
+            }
+        }
+    }
+    for v in superseded_by_map.values_mut() {
+        v.sort_unstable();
+        v.dedup();
+    }
+
+    let mut active_supersessors = Set::new();
+    for sups in superseded_by_map.values() {
+        for &sid in sups {
+            if !superseded_by_map.contains_key(&sid) {
+                active_supersessors.insert(sid);
+            }
+        }
+    }
+
+    (permitted, denied_or_redacted, superseded_by_map, active_supersessors)
+}
+
+fn is_node_superseded(
+    snap: &Snapshot,
+    id: u32,
+    superseded_by_map: &Map<u32, Vec<u32>>,
+) -> bool {
+    superseded_by_map
+        .get(&id)
+        .is_some_and(|v| !v.is_empty())
+        || snap
+            .records
+            .get(&id)
+            .is_some_and(|r| r.metadata.get(Field::MaintenanceState) == Some(MaintenanceState::Superseded.into()))
+        || matches!(
+            snap.graph.bitemporal.get(&id).map(|b| &b.status),
+            Some(GuidanceStatus::Superseded { .. })
+        )
+}
+
 /// Build a compact, revision-pinned, budget-bounded session-start Context Pack (#170).
 /// Prioritizes evidence-backed relevance (query match, verified decisions, active disputes,
 /// commitments, and dependencies) over recency alone, separates stable facts from session
 /// summaries, works across v2 flat & Glacier stores, and accounts exact delivered bytes/tokens.
 pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     let started = Instant::now();
+    let as_of_unix = req
+        .as_of
+        .as_deref()
+        .map(parse_as_of_unix)
+        .transpose()?;
     let (commit, accepted_ancestry_verified) =
         verify_accepted_ancestry(&req.revision, req.accepted_tip.as_deref())?;
+
+    let query_digest = sha256_hex(
+        &serde_json::to_vec(&json!({
+            "revision": commit,
+            "project": req.project,
+            "query": req.query,
+            "max_sensitivity": req.max_sensitivity,
+            "grant_scope_digest": req.grant.as_ref().map(|g| g.scope_digest()),
+            "as_of_unix": as_of_unix,
+            "since": req.since,
+            "max_bytes": req.max_bytes,
+            "max_items": req.max_items,
+            "excerpt_max_bytes": req.excerpt_max_bytes,
+            "redact_omitted_counts": req.redact_omitted_counts,
+        }))
+        .map_err(|e| format!("hash context pack query: {e}"))?,
+    );
+
+    let start_offset = match req.cursor.as_deref() {
+        Some(tok) => decode_and_verify_cursor(tok, &commit, &query_digest)?.offset,
+        None => 0,
+    };
+
     let snap = Snapshot::load(&commit)?;
+    let all_aux = load_all_auxiliary(&commit).unwrap_or_default();
     let now = req.now_unix.unwrap_or(0);
-    let query_tokens: Set<String> = req
+
+    let raw_query_tokens: Vec<String> = req
         .query
         .as_deref()
-        .map(|q| tokenize(q).into_iter().collect())
+        .map(tokenize)
         .unwrap_or_default();
+    let filtered_query_tokens: Set<String> = raw_query_tokens
+        .iter()
+        .filter(|t| !is_context_stopword(t))
+        .cloned()
+        .collect();
+    let query_tokens: Set<String> = if filtered_query_tokens.is_empty() {
+        raw_query_tokens.into_iter().collect()
+    } else {
+        filtered_query_tokens
+    };
+    let query_stems: Set<String> = query_tokens.iter().map(|t| stem_token(t)).collect();
 
-    // Active disputes (filtered to reader's scope).
+    let (permitted_ids, denied_or_redacted, superseded_by_map, active_supersessors) =
+        collect_permitted_scope(
+            &snap,
+            req.max_sensitivity,
+            req.grant.as_ref(),
+            now,
+            req.project.as_deref(),
+            as_of_unix,
+        );
+
+    // Optional `since` revision delta ("what changed since my last visit?"), rebuilding safely
+    // with explicit `unknown_history` if the checkpoint is outside accepted history.
+    let mut checkpoint: &'static str = "none";
+    let mut unknown_history = false;
+    let mut history_note: Option<&'static str> = None;
+    let mut delta_since_oid: Option<String> = None;
+    let mut delta_added: Vec<u32> = Vec::new();
+    let mut delta_updated: Vec<u32> = Vec::new();
+    let mut delta_superseded_or_withdrawn: Vec<u32> = Vec::new();
+    let mut item_change_map: Map<u32, &'static str> = Map::new();
+
+    if let Some(ref since_raw) = req.since {
+        let valid_prior = revision(since_raw)
+            .ok()
+            .filter(|oid| git(&["merge-base", "--is-ancestor", oid, &commit], &[]).is_ok())
+            .and_then(|oid| Snapshot::load(&oid).ok().map(|ps| (oid, ps)));
+
+        if let Some((since_oid, prior_snap)) = valid_prior {
+            checkpoint = "accepted";
+            delta_since_oid = Some(since_oid);
+            let (prior_permitted, _, prior_sup_map, _) = collect_permitted_scope(
+                &prior_snap,
+                req.max_sensitivity,
+                req.grant.as_ref(),
+                now,
+                req.project.as_deref(),
+                as_of_unix,
+            );
+            for &id in &permitted_ids {
+                let now_sup = is_node_superseded(&snap, id, &superseded_by_map);
+                if !prior_permitted.contains(&id) {
+                    delta_added.push(id);
+                    item_change_map.insert(id, "added");
+                } else {
+                    let was_sup = is_node_superseded(&prior_snap, id, &prior_sup_map);
+                    if !was_sup && now_sup {
+                        delta_superseded_or_withdrawn.push(id);
+                        item_change_map.insert(id, "superseded");
+                    } else if record_digest(&snap, id).ok() != record_digest(&prior_snap, id).ok() {
+                        delta_updated.push(id);
+                        item_change_map.insert(id, "updated");
+                    } else {
+                        item_change_map.insert(id, "unchanged");
+                    }
+                }
+            }
+            for &pid in &prior_permitted {
+                let was_sup = is_node_superseded(&prior_snap, pid, &prior_sup_map);
+                if !permitted_ids.contains(&pid) && !was_sup {
+                    delta_superseded_or_withdrawn.push(pid);
+                }
+            }
+            delta_added.sort_unstable();
+            delta_updated.sort_unstable();
+            delta_superseded_or_withdrawn.sort_unstable();
+            delta_superseded_or_withdrawn.dedup();
+        } else {
+            checkpoint = "rebuilt";
+            unknown_history = true;
+            history_note = Some("checkpoint_outside_accepted_history");
+        }
+    }
+
+    // Active disputes (filtered to reader's scope and `as_of`).
     let disputes = list_disputes_in_snapshot(
         &snap,
         &DisputeQuery {
@@ -1655,8 +2021,8 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             subject: None,
             project: req.project.clone(),
             state: None,
-            as_of_valid: None,
-            as_of_known: None,
+            as_of_valid: as_of_unix,
+            as_of_known: as_of_unix,
             max_sensitivity: req.max_sensitivity,
             grant: req.grant.clone(),
             include_unlinked_semantic: true,
@@ -1670,26 +2036,13 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     let disputed_node_ids: Set<u32> = disputes
         .iter()
         .flat_map(|d| d.sides.iter().map(|s| s.node_id))
+        .filter(|id| permitted_ids.contains(id))
         .collect();
 
     let mut scored: Vec<(i64, u32, &'static str, JsonValue)> = Vec::new();
-    let mut denied_or_redacted = 0usize;
 
-    for (&id, rec) in &snap.records {
-        let (ok, is_redacted) = node_permitted_fail_closed(
-            &snap,
-            id,
-            req.max_sensitivity,
-            req.grant.as_ref(),
-            now,
-            req.project.as_deref(),
-        );
-        if !ok {
-            if is_redacted {
-                denied_or_redacted += 1;
-            }
-            continue;
-        }
+    for &id in &permitted_ids {
+        let rec = &snap.records[&id];
         let labels = node_labels_lower(&snap, id);
         let ctx = &snap.graph.nodes[&id];
         let is_summary = labels.contains("session-summary") || labels.contains("summary");
@@ -1703,48 +2056,174 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             "stable_fact"
         };
 
-        // Evidence-backed relevance scoring (NOT recency alone!).
+        // Evidence-backed relevance scoring with exact + label + stem/approximate matching.
         let mut score: i64 = 10;
+        let mut selection_reasons: Vec<&'static str> = Vec::new();
+        let mut match_kind: &'static str = "none";
+
         if !query_tokens.is_empty() {
-            let p_toks: Set<String> = tokenize(&rec.payload).into_iter().collect();
-            let hits = query_tokens.intersection(&p_toks).count() as i64;
-            score += hits * 40;
+            let payload_toks: Set<String> = tokenize(&rec.payload).into_iter().collect();
+            let mut label_toks: Set<String> = Set::new();
+            for lbl in &labels {
+                label_toks.insert(lbl.clone());
+                for lt in tokenize(lbl) {
+                    label_toks.insert(lt);
+                }
+            }
+            let mut doc_toks: Set<String> = payload_toks.clone();
+            doc_toks.extend(label_toks.iter().cloned());
+            let doc_stems: Set<String> = doc_toks.iter().map(|t| stem_token(t)).collect();
+
+            let mut exact_hits = 0usize;
+            let mut approx_hits = 0usize;
+            let mut matched_label = false;
+
+            for qt in &query_tokens {
+                let in_payload = payload_toks.contains(qt);
+                let in_label = label_toks.contains(qt);
+                if in_label {
+                    matched_label = true;
+                }
+                if in_payload || in_label {
+                    exact_hits += 1;
+                } else {
+                    let q_stem = stem_token(qt);
+                    let stem_hit = !q_stem.is_empty()
+                        && query_stems.contains(&q_stem)
+                        && doc_stems.contains(&q_stem);
+                    let fuzzy_hit = !stem_hit
+                        && doc_toks
+                            .iter()
+                            .any(|dt| fuzzy_token_similarity(qt, dt) >= 0.60);
+                    if stem_hit || fuzzy_hit {
+                        approx_hits += 1;
+                    }
+                }
+            }
+
+            if exact_hits > 0 {
+                match_kind = "exact";
+                score += (exact_hits as i64) * 40;
+                selection_reasons.push("exact_query_match");
+                if matched_label {
+                    score += 10;
+                    selection_reasons.push("label_match");
+                }
+                if approx_hits > 0 {
+                    score += (approx_hits as i64) * 20;
+                    selection_reasons.push("approximate_query_match");
+                }
+            } else if approx_hits > 0 {
+                match_kind = "approximate";
+                score += (approx_hits as i64) * 28;
+                selection_reasons.push("approximate_query_match");
+            }
         }
+
         if disputed_node_ids.contains(&id) {
             score += 35;
+            selection_reasons.push("active_dispute");
         }
         if rec.metadata.get(Field::Confidence) == Some(Confidence::Verified.into()) {
             score += 25;
+            selection_reasons.push("verified_confidence");
         }
-        if labels.contains("decision") || labels.contains("correction") || labels.contains("commitment") {
+        if labels.contains("decision")
+            || labels.contains("correction")
+            || labels.contains("commitment")
+            || active_supersessors.contains(&id)
+        {
             score += 20;
+            selection_reasons.push("decision_or_correction");
         }
-        if rec.metadata.get(Field::MaintenanceState) == Some(MaintenanceState::Superseded.into()) {
+        if let Some(&chg) = item_change_map.get(&id) {
+            if chg == "added" {
+                score += 12;
+                selection_reasons.push("added_since_checkpoint");
+            } else if chg == "updated" {
+                score += 12;
+                selection_reasons.push("updated_since_checkpoint");
+            }
+        }
+        let superseded_by = superseded_by_map.get(&id).cloned().unwrap_or_default();
+        let superseded = is_node_superseded(&snap, id, &superseded_by_map);
+        if superseded {
             score -= 30;
+            selection_reasons.push("superseded");
         }
         if is_summary {
             score -= 10; // Stable facts outrank raw session summaries at equal relevance.
+            selection_reasons.push("session_summary");
         }
         if snap.graph.attention.get(&id) == Some(&Attention::Active) {
             score += 5;
+            selection_reasons.push("active_attention");
         }
+        if selection_reasons.is_empty() {
+            selection_reasons.push("scoped_baseline");
+        }
+
+        let record_role = match rec.metadata.get(Field::DerivationKind) {
+            Some(crate::Value::DerivationKind(
+                DerivationKind::Inferred | DerivationKind::Synthesized,
+            )) => "derived_inference",
+            _ => "source_backed",
+        };
+
+        let full_payload_bytes = rec.payload.len();
+        let (rendered_payload, excerpt_truncated) = match req.excerpt_max_bytes {
+            Some(max_eb) => truncate_utf8_bytes(&rec.payload, max_eb),
+            None => (rec.payload.as_str(), false),
+        };
+        let digest = record_digest(&snap, id)?;
+        let source_str = node_source_str(&snap, id);
+        let has_aux = all_aux.contains_key(&id);
+        let change_label = item_change_map.get(&id).copied();
 
         let item = json!({
             "node_id": id,
-            "record_sha256": record_digest(&snap, id)?,
+            "record_sha256": digest,
             "tier": tier,
             "score": score,
-            "payload": rec.payload,
-            "source": node_source_str(&snap, id),
+            "payload": rendered_payload,
+            "excerpt_truncated": excerpt_truncated,
+            "full_payload_bytes": full_payload_bytes,
+            "source": source_str,
             "time": snap.graph.times.get(&rec.time),
             "labels": ctx.labels.iter().filter_map(|l| snap.graph.labels.get(l)).collect::<Vec<_>>(),
             "metadata": metadata_logical_map(rec.metadata),
             "in_active_dispute": disputed_node_ids.contains(&id),
+            "selection_reasons": selection_reasons,
+            "match_kind": match_kind,
+            "record_role": record_role,
+            "superseded_by": superseded_by,
+            "is_superseded": superseded,
+            "change": change_label,
+            "citation": {
+                "revision": commit,
+                "node_id": id,
+                "record_sha256": digest,
+                "source": source_str,
+                "full_fetch": {
+                    "command": format!("memoria get {commit} {id}"),
+                    "auxiliary_path": has_aux.then(|| format!("note-data/aux/{id}.json")),
+                    "has_auxiliary": has_aux,
+                }
+            },
+            "untrusted_data": true,
+            "authority_to_act": false,
         });
         scored.push((score, id, tier, item));
     }
 
     scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+
+    let total_candidates = scored.len();
+    let page_slice = if start_offset < total_candidates {
+        &scored[start_offset..]
+    } else {
+        &[]
+    };
 
     let mut stable_facts = Vec::new();
     let mut open_dispute_items = Vec::new();
@@ -1752,25 +2231,38 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     let mut session_summaries = Vec::new();
     let mut delivered_bytes = 0usize;
     let mut delivered_items = 0usize;
-    let mut omitted_by_budget = 0usize;
+    let mut last_delivered_id = 0u32;
 
-    for (_, _, tier, item) in scored {
-        let item_bytes = serde_json::to_vec(&item).map(|v| v.len()).unwrap_or(256);
+    for (_, id, tier, item) in page_slice {
+        let item_bytes = serde_json::to_vec(item).map(|v| v.len()).unwrap_or(256);
         if delivered_items >= req.max_items
             || (delivered_items > 0 && delivered_bytes + item_bytes > req.max_bytes)
         {
-            omitted_by_budget += 1;
-            continue;
+            break;
         }
         delivered_bytes += item_bytes;
         delivered_items += 1;
-        match tier {
-            "open_dispute" => open_dispute_items.push(item),
-            "commitment" => commitments.push(item),
-            "session_summary" => session_summaries.push(item),
-            _ => stable_facts.push(item),
+        last_delivered_id = *id;
+        match *tier {
+            "open_dispute" => open_dispute_items.push(item.clone()),
+            "commitment" => commitments.push(item.clone()),
+            "session_summary" => session_summaries.push(item.clone()),
+            _ => stable_facts.push(item.clone()),
         }
     }
+
+    let next_offset = start_offset + delivered_items;
+    let omitted_by_budget = total_candidates.saturating_sub(next_offset);
+    let next_cursor = if next_offset < total_candidates {
+        Some(encode_cursor(&ViewCursor {
+            revision: commit.clone(),
+            query_digest: query_digest.clone(),
+            offset: next_offset,
+            last_node_id: last_delivered_id,
+        })?)
+    } else {
+        None
+    };
 
     let approx_tokens = delivered_bytes.div_ceil(4);
     let denied_json =
@@ -1780,24 +2272,73 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             json!(denied_or_redacted)
         };
 
+    let delta_json = json!({
+        "checkpoint": checkpoint,
+        "since": delta_since_oid,
+        "requested_since": req.since,
+        "unknown_history": unknown_history,
+        "history_note": history_note,
+        "added": delta_added,
+        "updated": delta_updated,
+        "superseded_or_withdrawn": delta_superseded_or_withdrawn,
+    });
+
+    let budget_json = json!({
+        "max_bytes": req.max_bytes,
+        "max_items": req.max_items,
+        "delivered_bytes": delivered_bytes,
+        "estimated_tokens": approx_tokens,
+        "delivered_items": delivered_items,
+        "omitted_by_budget": omitted_by_budget,
+        "total_candidates": total_candidates,
+        "page_offset": start_offset,
+        "truncated": next_cursor.is_some(),
+    });
+
+    // Deterministic content/disposition digest strictly independent of wall-clock `measured_cost_ms`.
+    let selection_digest = sha256_hex(
+        &serde_json::to_vec(&json!({
+            "schema_version": CONTEXT_PACK_SCHEMA_VERSION,
+            "revision": commit,
+            "query_digest": query_digest,
+            "as_of_unix": as_of_unix,
+            "checkpoint": checkpoint,
+            "delta": delta_json,
+            "budget": budget_json,
+            "next_cursor": next_cursor,
+            "denied_or_redacted_count": denied_json,
+            "stable_facts": stable_facts,
+            "open_disputes": open_dispute_items,
+            "commitments": commitments,
+            "session_summaries": session_summaries,
+            "untrusted_data": true,
+            "authority_to_act": false,
+            "llm_invoked": false,
+        }))
+        .map_err(|e| format!("hash selection digest: {e}"))?,
+    );
+
     Ok(json!({
         "schema_version": CONTEXT_PACK_SCHEMA_VERSION,
         "revision": commit,
         "accepted_ancestry_verified": accepted_ancestry_verified,
         "glacier_store": crate::glacier_cli::is_glacier_commit(&commit),
-        "budget": {
-            "max_bytes": req.max_bytes,
-            "max_items": req.max_items,
-            "delivered_bytes": delivered_bytes,
-            "estimated_tokens": approx_tokens,
-            "delivered_items": delivered_items,
-            "omitted_by_budget": omitted_by_budget,
-        },
+        "query_digest": query_digest,
+        "selection_digest": selection_digest,
+        "as_of_unix": as_of_unix,
+        "checkpoint": checkpoint,
+        "delta": delta_json,
+        "budget": budget_json,
+        "next_cursor": next_cursor,
+        "truncated": next_cursor.is_some(),
         "denied_or_redacted_count": denied_json,
         "stable_facts": stable_facts,
         "open_disputes": open_dispute_items,
         "commitments": commitments,
         "session_summaries": session_summaries,
+        "untrusted_data": true,
+        "authority_to_act": false,
+        "llm_invoked": false,
         "measured_cost_ms": started.elapsed().as_millis() as u64,
     }))
 }
