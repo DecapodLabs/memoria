@@ -52,7 +52,7 @@ use memoria::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::io::Read;
+use std::io::{IsTerminal, Read};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -480,16 +480,7 @@ fn run() -> Result<Value, String> {
             Some(now.parse().map_err(|_| "invalid unix timestamp")?),
         ),
         [op] if op == "sync" => {
-            let mut bytes = Vec::new();
-            std::io::stdin()
-                .take(65537)
-                .read_to_end(&mut bytes)
-                .map_err(|_| "input error")?;
-            let overrides = if bytes.iter().all(u8::is_ascii_whitespace) {
-                ConfigOverrides::default()
-            } else {
-                serde_json::from_slice(&bytes).map_err(|_| "invalid sync JSON")?
-            };
+            let overrides = parse_sync_overrides(std::io::stdin().is_terminal(), std::io::stdin())?;
             sync_repo(&overrides)
         }
         [op, rev, name] if op == "snapshot" => snapshot(rev, name),
@@ -802,6 +793,22 @@ fn run() -> Result<Value, String> {
         _ => Err("unknown command or arguments, use memoria discover".into()),
     }
 }
+fn parse_sync_overrides<R: Read>(is_tty: bool, reader: R) -> Result<ConfigOverrides, String> {
+    if is_tty {
+        return Ok(ConfigOverrides::default());
+    }
+    let mut bytes = Vec::new();
+    reader
+        .take(65537)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "input error")?;
+    if bytes.iter().all(u8::is_ascii_whitespace) {
+        Ok(ConfigOverrides::default())
+    } else {
+        serde_json::from_slice(&bytes).map_err(|_| "invalid sync JSON".into())
+    }
+}
+
 fn main() {
     match run() {
         Ok(v) => println!("{v}"),
@@ -809,5 +816,43 @@ fn main() {
             eprintln!("{}", json!({"error":e}));
             std::process::exit(1)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct BlockingReader;
+    impl Read for BlockingReader {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            panic!("parse_sync_overrides must not read from stdin when stdin is a TTY");
+        }
+    }
+
+    #[test]
+    fn sync_tty_skips_stdin_without_blocking() {
+        let overrides = parse_sync_overrides(true, BlockingReader).expect("tty returns defaults");
+        assert!(overrides.auto_fetch.is_none());
+        assert!(overrides.auto_merge.is_none());
+        assert!(overrides.auto_push.is_none());
+        assert!(overrides.remote.is_none());
+    }
+
+    #[test]
+    fn sync_piped_empty_and_json_overrides() {
+        let empty = parse_sync_overrides(false, std::io::Cursor::new(b"   \n"))
+            .expect("whitespace stdin returns defaults");
+        assert!(empty.auto_push.is_none());
+
+        let parsed = parse_sync_overrides(
+            false,
+            std::io::Cursor::new(br#"{"auto_push": false, "remote": "origin"}"#),
+        )
+        .expect("valid JSON overrides parse");
+        assert_eq!(parsed.auto_push, Some(false));
+        assert_eq!(parsed.remote.as_deref(), Some("origin"));
+
+        assert!(parse_sync_overrides(false, std::io::Cursor::new(b"{not-json")).is_err());
     }
 }

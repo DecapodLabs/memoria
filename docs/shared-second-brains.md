@@ -199,4 +199,4 @@ If `shared-s.git` becomes unreachable:
 
 ## Selective Publication & Independent Following
 
-When you want to publish a curated subset of notes from a private store into an independent public or restricted-group repository—or follow published Memoria stores across multiple independent owners without granting reciprocal access—see [Selective Publication & Following](selective-publication-and-following/) (`publish-preview`, `publish-apply`, `publish-withdraw`, `follow-add`, `follow-list`, `follow-remove`, `follow-refresh`, `follow-recall`, `follow-import`).
+When you want to publish a curated subset of notes from a private store into an independent public or restricted-group repository—or follow published Memoria stores across multiple independent owners without granting reciprocal access—see [Selective Publication & Following](selective-publication-and-following.md) (`publish-preview`, `publish-apply`, `publish-withdraw`, `follow-add`, `follow-list`, `follow-remove`, `follow-refresh`, `follow-recall`, `follow-import`).

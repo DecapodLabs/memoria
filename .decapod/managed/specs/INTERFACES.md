@@ -36,7 +36,9 @@ Git-native, agent-curated private second brain: capture, catalogue, retrieve, co
 
 - **Global options & discovery:** `--store <PATH>` / `--repo <PATH>` (and `MEMORIA_STORE` env var) select any store directory without `cd`. `--version` / `version` returns `{name: "memoria", crate_name: "memoria-ai", version, schema_version: 2, decapod_required_for_core: false}`; `--help` / `help` consistently returns `{name: "memoria", crate_name: "memoria-ai", ...}` with quickstart usage (regression-tested in `tests/ops_and_docs_142_144.rs`).
 - **Agent-run lifecycle commands:** `init [PATH] [--local-only]`, `setup [--provision-private [--name REPO] [--owner OWNER]]`, `remember`, `recall [QUERY]`, `revise`, `provenance <ID_OR_QUERY> [REV]`, `recover-store [REV]`, and `verify-append <BASE> <CANDIDATE>`. Every command emits deterministic JSON with explicit `durability_state` (`local`/`pending`/`durable`), `retry_safe`, `missing_capability`, `human_decision_required`, and `next_action`. In `remember` and `revise` (`#163`), per-request `sync` is authoritative across both capture and sync: nested capture automation is always suppressed (`auto_fetch/auto_merge/auto_push = Some(false)`), so `sync: false` performs zero fetch, integration, or push (leaving a readable pending capture and truthful `durability_state: "pending"` / unchanged `head`), while `sync: true` executes exactly one outer `sync_repo` pass.
-- **README support link:** `README.md` preserves the verified `Support Memoria` Stripe link (`https://buy.stripe.com/9B65kD9ws16ogDxb7483C00`) prominently alongside `Install Memoria`, regression-tested by `tests/ops_and_docs_142_144.rs`.
+- **README support & funding links (`#217`):** `README.md` preserves the verified `Support Memoria` Stripe link (`https://buy.stripe.com/9B65kD9ws16ogDxb7483C00`) prominently alongside `Install Memoria`, appends the centered GitHub Sponsors (`https://github.com/sponsors/DecapodLabs`) and Ko-fi (`https://ko-fi.com/decapodlabs`) callout after `Documentation · Roadmap`, and pairs with `.github/FUNDING.yml` (`github: [DecapodLabs]`, `ko_fi: decapodlabs`, `custom: ["https://buy.stripe.com/9B65kD9ws16ogDxb7483C00"]`), regression-tested by `tests/ops_and_docs_142_144.rs`.
+- **Interactive `memoria sync` TTY handling (`src/main.rs::parse_sync_overrides`):** When `std::io::stdin().is_terminal()` is true, `memoria sync` uses `ConfigOverrides::default()` without blocking on interactive stdin, while piped stdin continues to accept empty input or JSON `ConfigOverrides` payloads.
+- **External knowledge acquisition boundary (`docs/architecture-and-security.md`):** Documents `CitedTransport` + `RetrievalPolicy` (`crates/memoria-core/src/cited_retrieval.rs`) and `ShareEnvelope` (`crates/memoria-core/src/share_intake.rs`) as the provider-independent boundary for external retrieval adapters (e.g., Exa) without adding network dependencies to `memoria-core`.
 
 ## Public README navigation
 
@@ -209,7 +211,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `45c207c660deaac98d08f84c06e18695a131fff14eea4ab063a6b4c8ef1ee651`
+- Repository signal fingerprint: `2667d6bda0d04bf5beaf54bda9159fdcfc4e624d46cf5735df03e42e9931530f`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (33 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (50 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

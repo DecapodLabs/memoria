@@ -29,16 +29,39 @@ cat <<'EOF' | memoria capture
   "version": 2,
   "base": "<current-HEAD-sha>",
   "branch": "capture-postgres-vacuum",
-  "sources": ["Postgres Internals Paper (2026)"],
-  "times": ["2026-03-14"],
-  "labels": ["postgres", "database", "monday-reports"],
+  "sources": { "1": "Postgres Internals Paper (2026)" },
+  "times": { "1": "2026-03-14" },
+  "labels": { "1": "postgres", "2": "database", "3": "monday-reports" },
   "nodes": [
     {
-      "text": "Long-running analytics queries hold MVCC snapshots open, stalling Postgres autovacuum and slowing Monday morning writes.",
-      "labels": ["postgres", "database", "monday-reports"],
-      "importance": 3,
-      "confidence": 3,
-      "durability": 3
+      "id": 1,
+      "payload": "Long-running analytics queries hold MVCC snapshots open, stalling Postgres autovacuum and slowing Monday morning writes.",
+      "source": 1,
+      "time": 1,
+      "context": {
+        "provenance": "Postgres Internals Paper (2026)",
+        "labels": [1, 2, 3],
+        "edges": []
+      },
+      "classification": {
+        "schema_version": 2,
+        "fields": {
+          "importance": 3,
+          "priority": 1,
+          "relation_weight": 1,
+          "relation_depth": 1,
+          "source_value": 2,
+          "confidence": 3,
+          "durability": 3,
+          "sensitivity": 1,
+          "node_kind": 1,
+          "source_kind": 0,
+          "knowledge_kind": 0,
+          "temporal_kind": 2,
+          "derivation_kind": 0,
+          "maintenance_state": 0
+        }
+      }
     }
   ]
 }

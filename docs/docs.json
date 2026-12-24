@@ -4,7 +4,7 @@
   "title": "Memoria",
   "tagline": "Your second brain. Operated by your agents.",
   "description": "An open-source, Git-native knowledge graph that persists across agents, models, and devices. Built in Rust. Owned by you.",
-  "badge": "v0.1.0",
+  "badge": "v0.2.0",
   "repo": "https://github.com/DecapodLabs/memoria",
   "default_branch": "main",
   "docs_root": "docs",

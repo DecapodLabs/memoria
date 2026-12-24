@@ -19,6 +19,8 @@ This directory is the canonical source for the Memoria product documentation pub
 ### Everyday Workflows
 - [Practical Examples](examples.md) — Conversational workflows for researchers, engineers, and everyday users
 - [Sync, Backup, Recovery & Migration](sync-backup-and-migration.md) — Multi-device sync, protected-branch PRs, snapshots, recovery, Glacier migration, and upgrades
+- [Shared Second Brains](shared-second-brains.md) — Collaborate across independently owned personal and shared Git stores with SSH provenance and strict boundaries
+- [Selective Publication & Following](selective-publication-and-following.md) — Publish curated notes to independent stores and follow other owners without private ancestry leaks
 - [Independent Operation & Decapod](decapod-integration.md) — Standalone operation vs. optional Decapod integration
 
 ### Reference & Engineering
@@ -30,5 +32,8 @@ This directory is the canonical source for the Memoria product documentation pub
 
 Executable qualification reports live under [benchmarks/](benchmarks/):
 - [Offline recall and local LLM qualification](benchmarks/issue-99-report.md)
+- [First useful recall and RRF ranking qualification](benchmarks/issue-160-first-useful-recall-and-rrf.md)
+- [Epistemic reconciliation, Glacier Graph PRISM, and multilingual qualification (#138, #168, #172)](benchmarks/issue-138-168-172-qualification.md)
 - [50M-record Glacier architecture and scale curves](benchmarks/scale-50m-architecture-and-curves.md)
 - [Glacier CLI and 100-assumption dependency qualification](benchmarks/glacier-cli-and-50m-qualification.md)
+- [Omnigent cross-harness & native MCP qualification](benchmarks/issue-212-omnigent-qualification.md)

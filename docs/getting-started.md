@@ -38,6 +38,25 @@ cat <<'EOF' | memoria --store ~/memoria remember
   "text": "Long-running analytics queries hold MVCC snapshots open, stalling autovacuum and slowing Monday morning writes.",
   "source": "Database postmortem notes",
   "labels": ["postgres", "database", "monday-reports"],
+  "classification": {
+    "schema_version": 2,
+    "fields": {
+      "importance": 3,
+      "priority": 1,
+      "relation_weight": 1,
+      "relation_depth": 1,
+      "source_value": 2,
+      "confidence": 3,
+      "durability": 3,
+      "sensitivity": 1,
+      "node_kind": 1,
+      "source_kind": 0,
+      "knowledge_kind": 0,
+      "temporal_kind": 2,
+      "derivation_kind": 0,
+      "maintenance_state": 0
+    }
+  },
   "sync": true
 }
 EOF
@@ -62,10 +81,29 @@ Returns grounded matches with `node_id`, `revision`, `source`, `provenance`, `ti
 ```bash
 cat <<'EOF' | memoria --store ~/memoria revise
 {
-  "query": "Postgres Monday write stalls",
+  "target_id": 1,
   "new_text": "Moved Monday analytics to a dedicated read replica with hot_standby_feedback disabled.",
   "reason": "Eliminated primary autovacuum stalls",
   "labels": ["postgres", "database"],
+  "classification": {
+    "schema_version": 2,
+    "fields": {
+      "importance": 3,
+      "priority": 1,
+      "relation_weight": 2,
+      "relation_depth": 1,
+      "source_value": 2,
+      "confidence": 3,
+      "durability": 3,
+      "sensitivity": 1,
+      "node_kind": 1,
+      "source_kind": 0,
+      "knowledge_kind": 0,
+      "temporal_kind": 2,
+      "derivation_kind": 0,
+      "maintenance_state": 0
+    }
+  },
   "sync": true
 }
 EOF

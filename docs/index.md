@@ -69,10 +69,10 @@ Verified on a standalone `memoria` binary copied into an isolated directory with
 
 ## Explore the Guide
 
-- **Try the full walkthrough:** [First Task: Save & Recall xkcd](xkcd-quickstart/)
-- **Everyday agent workflows:** [5-Minute Getting Started](getting-started/)
-- **Install options & honest availability:** [Installation & Setup](installation/)
-- **Core philosophy:** [The Interchangeable Librarian](interchangeable-librarian/)
-- **Capture, recall, revisions & provenance:** [Capturing, Searching & Recalling](capturing-and-recalling/)
-- **Privacy, isolation & Git repos:** [Isolation, Privacy & Git Repos](isolation-and-privacy/)
-- **Engineering reference:** [CLI Reference](cli-reference/) · [Architecture & Security](architecture-and-security/) · [Limitations & Troubleshooting](limitations-and-troubleshooting/)
+- **Try the full walkthrough:** [First Task: Save & Recall xkcd](xkcd-quickstart.md)
+- **Everyday agent workflows:** [5-Minute Getting Started](getting-started.md)
+- **Install options & honest availability:** [Installation & Setup](installation.md)
+- **Core philosophy:** [The Interchangeable Librarian](interchangeable-librarian.md)
+- **Capture, recall, revisions & provenance:** [Capturing, Searching & Recalling](capturing-and-recalling.md)
+- **Privacy, isolation & Git repos:** [Isolation, Privacy & Git Repos](isolation-and-privacy.md)
+- **Engineering reference:** [CLI Reference](cli-reference.md) · [Architecture & Security](architecture-and-security.md) · [Limitations & Troubleshooting](limitations-and-troubleshooting.md)

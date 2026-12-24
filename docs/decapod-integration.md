@@ -40,4 +40,4 @@ If a command requires Decapod and the binary is missing or older than `0.196.4`,
 | **Primary storage** | Your private Memoria Git repository (`note-data/`) | Governed software repositories (`.decapod/`) |
 | **Typical question** | *"What did we learn six months ago about why Postgres vacuum stalled on Mondays?"* | *"Is this PR validated against every required proof gate before merge?"* |
 
-Using both together means your coding agents govern their software changes with [Decapod](/docs/decapod/) while preserving cross-project lessons, research, and personal memory in Memoria—without mixing personal notes into project repositories.
+Using both together means your coding agents govern their software changes with [Decapod](https://decapodlabs.ai/docs/decapod/) while preserving cross-project lessons, research, and personal memory in Memoria—without mixing personal notes into project repositories.

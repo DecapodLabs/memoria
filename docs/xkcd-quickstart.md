@@ -79,7 +79,7 @@ From a brand-new `git clone` in an isolated directory with `PATH=/usr/bin:/bin` 
 
 | Client Capability | What Works | What Happens If Missing |
 |---|---|---|
-| **Shell + standalone `memoria` binary** | Full offline `init`, `setup`, `remember`, `recall`, `revise`, `provenance`, `recover-store`, `sync` | If `memoria` is not installed yet, see [Installation & Setup](installation/). |
+| **Shell + standalone `memoria` binary** | Full offline `init`, `setup`, `remember`, `recall`, `revise`, `provenance`, `recover-store`, `sync` | If `memoria` is not installed yet, see [Installation & Setup](installation.md). |
 | **Authenticated `gh` CLI** | Automatic private repo provisioning (`memoria setup --provision-private`) and protected-branch PR fallback | Agent provides the one-click private GitHub template URL or initializes a local-only store. |
 | **Web access (writer only)** | Fetches the numbered comic URL and readable alt-text | Writer abstains and states it cannot read the URL instead of inventing a summary. |
 | **Read-only fresh client (reader)** | Clones or reads committed `main` and runs offline `memoria recall` | If access is revoked or the store has no matching note, Memoria returns `"status": "abstained"` and never guesses. |
