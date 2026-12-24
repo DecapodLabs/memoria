@@ -218,6 +218,97 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exact workspace core"):
                 release.check_core_pin(spec)
 
+    # --- Issue #183 check #1: single-version release preparation & idempotency ---
+
+    def _create_prepare_workspace(self, base_dir, version="0.2.0", core_pin="=0.2.0"):
+        root = Path(base_dir) / "ws"
+        (root / "src").mkdir(parents=True)
+        (root / "crates" / "memoria-core" / "src").mkdir(parents=True)
+        (root / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+        (root / "crates" / "memoria-core" / "src" / "lib.rs").write_text(
+            "pub const V: u8 = 2;\n", encoding="utf-8"
+        )
+        (root / "crates" / "memoria-core" / "Cargo.toml").write_text(
+            '[package]\nname = "memoria-core"\nversion.workspace = true\nedition = "2021"\n',
+            encoding="utf-8",
+        )
+        (root / "Cargo.toml").write_text(
+            '[workspace]\n'
+            'members = [".", "crates/memoria-core"]\n'
+            'resolver = "2"\n\n'
+            '[workspace.package]\n'
+            f'version = "{version}"\n\n'
+            '[package]\n'
+            'name = "memoria-ai"\n'
+            'version.workspace = true\n'
+            'edition = "2021"\n\n'
+            '[dependencies]\n'
+            f'memoria-core = {{ path = "crates/memoria-core", version = "{core_pin}" }}\n',
+            encoding="utf-8",
+        )
+        subprocess.run(
+            ["cargo", "metadata", "--format-version", "1", "--offline", "--manifest-path", str(root / "Cargo.toml")],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return root
+
+    def test_prepare_derives_exact_pin_and_lockfile_from_single_version_and_is_idempotent(self):
+        import tomllib
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = self._create_prepare_workspace(tmp, version="0.2.0", core_pin="=0.2.0")
+            first = release.prepare("0.3.0", repo_root=ws)
+            self.assertTrue(first["changed"])
+            self.assertEqual(first["version"], "0.3.0")
+            self.assertEqual(first["tag"], "v0.3.0")
+            self.assertEqual(first["core_pin"], "=0.3.0")
+            self.assertEqual(first["changed_files"], ["Cargo.toml", "Cargo.lock"])
+
+            manifest = tomllib.loads((ws / "Cargo.toml").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["workspace"]["package"]["version"], "0.3.0")
+            release.check_core_pin(manifest)
+
+            lock = tomllib.loads((ws / "Cargo.lock").read_text(encoding="utf-8"))
+            versions = {pkg["name"]: pkg["version"] for pkg in lock["package"]}
+            self.assertEqual(versions["memoria-core"], "0.3.0")
+            self.assertEqual(versions["memoria-ai"], "0.3.0")
+
+            toml_after_first = (ws / "Cargo.toml").read_bytes()
+            lock_after_first = (ws / "Cargo.lock").read_bytes()
+
+            # Second preparation for the same version MUST be a byte-identical no-op.
+            second = release.prepare("0.3.0", repo_root=ws)
+            self.assertFalse(second["changed"])
+            self.assertEqual(second["changed_files"], [])
+            self.assertEqual((ws / "Cargo.toml").read_bytes(), toml_after_first)
+            self.assertEqual((ws / "Cargo.lock").read_bytes(), lock_after_first)
+
+    def test_prepare_without_arg_derives_pin_and_rejects_invalid_version(self):
+        import tomllib
+        with tempfile.TemporaryDirectory() as tmp:
+            # Workspace version bumped manually, sibling pin stale: prepare() derives exact pin.
+            ws = self._create_prepare_workspace(tmp, version="0.2.0", core_pin="=0.2.0")
+            stale_toml = (ws / "Cargo.toml").read_text(encoding="utf-8").replace(
+                'version = "0.2.0"', 'version = "0.2.1"', 1
+            )
+            (ws / "Cargo.toml").write_text(stale_toml, encoding="utf-8")
+            repaired = release.prepare(repo_root=ws)
+            self.assertTrue(repaired["changed"])
+            self.assertEqual(repaired["version"], "0.2.1")
+            manifest = tomllib.loads((ws / "Cargo.toml").read_text(encoding="utf-8"))
+            release.check_core_pin(manifest)
+            self.assertFalse(release.prepare(repo_root=ws)["changed"])
+
+            before_toml = (ws / "Cargo.toml").read_bytes()
+            before_lock = (ws / "Cargo.lock").read_bytes()
+            for bad in ("v0.3.0", "0.3.0-rc.1", "0.3", ""):
+                with self.assertRaisesRegex(ValueError, "semantic version"):
+                    release.prepare(bad, repo_root=ws)
+            self.assertEqual((ws / "Cargo.toml").read_bytes(), before_toml)
+            self.assertEqual((ws / "Cargo.lock").read_bytes(), before_lock)
+
     # --- Issue #208 fixtures: 403 prompt reporting, lost response, delayed indexing,
     #     mismatched archive, partially published workspace ---
 
