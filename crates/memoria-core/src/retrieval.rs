@@ -226,16 +226,58 @@ pub fn packed_trigram_cosine(
     }
 }
 
+#[inline]
+fn is_cjk_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{3040}'..='\u{30FF}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{AC00}'..='\u{D7AF}'
+            | '\u{F900}'..='\u{FAFF}'
+    )
+}
+
+fn flush_cjk_run(cjk: &mut Vec<char>, out: &mut Vec<String>) {
+    if cjk.is_empty() {
+        return;
+    }
+    if cjk.len() == 1 {
+        out.push(cjk[0].to_string());
+    } else {
+        for win in cjk.windows(2) {
+            let mut bg = String::with_capacity(8);
+            bg.push(win[0]);
+            bg.push(win[1]);
+            out.push(bg);
+        }
+    }
+    cjk.clear();
+}
+
 pub(crate) fn tokenize(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
+    let mut cjk = Vec::new();
     for ch in text.chars() {
-        if ch.is_alphanumeric() {
-            cur.push(ch.to_ascii_lowercase());
-        } else if !cur.is_empty() {
-            out.push(std::mem::take(&mut cur));
+        if is_cjk_char(ch) {
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+            cjk.push(ch);
+        } else if ch.is_alphanumeric() {
+            flush_cjk_run(&mut cjk, &mut out);
+            for lc in ch.to_lowercase() {
+                cur.push(lc);
+            }
+        } else {
+            flush_cjk_run(&mut cjk, &mut out);
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
         }
     }
+    flush_cjk_run(&mut cjk, &mut out);
     if !cur.is_empty() {
         out.push(cur);
     }
@@ -1668,15 +1710,36 @@ pub(crate) fn parse_timestamp_str(raw: &str) -> Option<u64> {
     if let Ok(ts) = raw.parse::<u64>() {
         return Some(ts);
     }
-    // Parse YYYY-MM-DD prefix into approximate Unix seconds for freshness comparison.
+    // Parse exact Gregorian YYYY-MM-DD[THH:MM:SS...] into UTC Unix seconds.
     let bytes = raw.as_bytes();
     if bytes.len() >= 10 && bytes[4] == b'-' && bytes[7] == b'-' {
         let year: i64 = raw[0..4].parse().ok()?;
         let month: i64 = raw[5..7].parse().ok()?;
         let day: i64 = raw[8..10].parse().ok()?;
         if (1970..=2200).contains(&year) && (1..=12).contains(&month) && (1..=31).contains(&day) {
-            let days = (year - 1970) * 365 + (year - 1969) / 4 + (month - 1) * 30 + (day - 1);
-            return Some((days.max(0) as u64) * 86_400);
+            let y = year - i64::from(month <= 2);
+            let era = y.div_euclid(400);
+            let yoe = y - era * 400;
+            let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+            let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+            let days = era * 146_097 + doe - 719_468;
+            let mut secs = (days.max(0) as u64) * 86_400;
+            if bytes.len() >= 19
+                && (bytes[10] == b'T' || bytes[10] == b' ')
+                && bytes[13] == b':'
+                && bytes[16] == b':'
+            {
+                if let (Ok(h), Ok(m), Ok(s)) = (
+                    raw[11..13].parse::<u64>(),
+                    raw[14..16].parse::<u64>(),
+                    raw[17..19].parse::<u64>(),
+                ) {
+                    if h < 24 && m < 60 && s <= 60 {
+                        secs = secs.saturating_add(h * 3600 + m * 60 + s);
+                    }
+                }
+            }
+            return Some(secs);
         }
     }
     None
