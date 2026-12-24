@@ -351,6 +351,11 @@
       "id": "cp-45-refresh-spec-semantics",
       "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/SEMANTICS.md",
       "input_digest": "sha256:f975fab1dc39d146f0405767e0c8bed9340a8fb09f77da2d4bc975f6d8430a07"
+    },
+    {
+      "id": "cp-46-refresh-spec-validation",
+      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/VALIDATION.md",
+      "input_digest": "sha256:97f6407a1bd666d059a4a7e7f4247f7106b21c40a40e8b0a4e21243472e15d3c"
     }
   ],
   "intents": {
