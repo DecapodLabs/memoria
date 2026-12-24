@@ -326,6 +326,11 @@
       "id": "cp-40-refresh-spec-intent",
       "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/INTENT.md",
       "input_digest": "sha256:5a6a03c5a5a75435997f9ef6617969ba36c1c88b06b2bac700b6585f47b5aaeb"
+    },
+    {
+      "id": "cp-41-refresh-spec-interfaces",
+      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/INTERFACES.md",
+      "input_digest": "sha256:23228e9a15d75e2f03d6e2a4da275f7259fb0d3ebbd41c721ad3a920bd8f0e40"
     }
   ],
   "intents": {
