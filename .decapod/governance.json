@@ -139,6 +139,11 @@
       "id": "cp-05-refresh",
       "summary": "chore(specs): refresh generated projection .decapod/managed/.manifest.json",
       "input_digest": "sha256:99471b11ab3cdbf8ff406e8d707eb18d3227427589c547a45b56c81527a88608"
+    },
+    {
+      "id": "cp-06-refresh",
+      "summary": "chore(specs): refresh generated projection .decapod/managed/specs/ARCHITECTURE.md",
+      "input_digest": "sha256:f7530ac3fc915fdc78cd5f8fe5fc23cf6cfd13cc1f44a88a124b9798bee2a26e"
     }
   ],
   "intents": {
