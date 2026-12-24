@@ -1181,8 +1181,24 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
         ] {
             if note.has(kind) {
                 item["kind"] = json!(kind);
+                item["stability_tier"] = json!(if kind == "session-summary" {
+                    "session_summary"
+                } else {
+                    "stable_fact"
+                });
                 if kind == "preference" {
-                    item["owner_approval"] = "unverified".into();
+                    let verified_owner_edge = edges.iter().any(|e| {
+                        EdgeKind::classify(&e.kind) == EdgeKind::VerifiedBy
+                            && !inactive.contains(&e.target)
+                    });
+                    let owner_verified = (note.has("owner-approved") || verified_owner_edge)
+                        && snap
+                            .records
+                            .get(&id)
+                            .and_then(|r| r.metadata.get(Field::Confidence))
+                            == Some(crate::Confidence::Verified.into());
+                    item["owner_approval"] =
+                        if owner_verified { "verified" } else { "unverified" }.into();
                 }
                 relevant = true;
             }
