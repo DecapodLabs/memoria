@@ -124,6 +124,11 @@
       "id": "cp-02-cli-stdin-help",
       "summary": "fix(cli): dispatch get via format-aware lookup, fail fast on TTY stdin, and add --input/--file and subcommand --help (#219, #220)",
       "input_digest": "sha256:027feba2038ca8bbb67da74aca648cfc8f2d2d648715624e6115816149991114"
+    },
+    {
+      "id": "cp-03-tests",
+      "summary": "test(cli): add deterministic regression tests for #219 format-aware get and #220 TTY/help/--input/--file",
+      "input_digest": "sha256:77af2bd13608ddec11f720c62680c0948e7a47abebbcad6aa1e36cba3a05330e"
     }
   ],
   "intents": {
