@@ -276,6 +276,11 @@
       "id": "cp-30--decapod-managed-specs-VALIDATION-md",
       "summary": "Dedicated checkpointed commit for .decapod/managed/specs/VALIDATION.md",
       "input_digest": "sha256:293e1f322a4c634225f551b7c48a6f710fd854bb021d3fc38c26b7469b774a9e"
+    },
+    {
+      "id": "cp-31--decapod-managed--manifest-json",
+      "summary": "Dedicated checkpointed commit for .decapod/managed/.manifest.json",
+      "input_digest": "sha256:f7e33ae5a5d5740cd351e78179315636c5a22fce69b6385c5853d585c170c51b"
     }
   ],
   "intents": {
