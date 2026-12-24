@@ -134,6 +134,11 @@
       "id": "cp-04-spec-iface",
       "summary": "docs(specs): document #219 format-aware get and #220 TTY fail-fast/--input/--file/subcommand help in INTERFACES.md",
       "input_digest": "sha256:b65c2375937a51fb5ac259cab603bf0cf2754d2cb822eecee6a027e8f801ff7e"
+    },
+    {
+      "id": "cp-05-refresh",
+      "summary": "chore(specs): refresh generated projection .decapod/managed/.manifest.json",
+      "input_digest": "sha256:99471b11ab3cdbf8ff406e8d707eb18d3227427589c547a45b56c81527a88608"
     }
   ],
   "intents": {
