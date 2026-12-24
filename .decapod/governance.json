@@ -129,6 +129,11 @@
       "id": "chk-memoria-2",
       "summary": "Record current-content-bound living spec reviews for ARCHITECTURE, INTERFACES, OPERATIONS, and SECURITY",
       "input_digest": "sha256:38607b4cd89181a467a4bb6343dcd94bd872a1c098b286178e32d14fb82a32f8"
+    },
+    {
+      "id": "chk-memoria-3",
+      "summary": "Refreshed spec review fingerprints against final candidate diff before containerized qa verify recover and decapod validate",
+      "input_digest": "sha256:25c8734303c5341cf03e31e3fd000aa21e86490ea5c3ee15a54ea4fbfc798336"
     }
   ],
   "intents": {
@@ -172,7 +177,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 cryptographic reference-vector conformance tests for crates/memoria-core/src/codec.rs.",
+          "reason": "Updated ARCHITECTURE.md to document authoritative NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 reference-vector conformance tests in crates/memoria-core/tests/crypto_reference_vectors.rs for pure-Rust memoria_core::codec primitives.",
           "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
           "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
           "spec_material_hash": "49c30018705744e31725279054bd8ec76d8acddbe9e9bf80468610fc6f6f6386"
@@ -180,7 +185,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria_core::codec::{sha256_hex, crc32} digest and checksum conformance vectors and negative controls.",
+          "reason": "Updated INTERFACES.md to document the codec SHA-256 and CRC-32 reference-vector test surface in crates/memoria-core/tests/crypto_reference_vectors.rs and the synced Decapod v0.201.0 README badge without changing runtime CLI/wire interfaces.",
           "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
           "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
           "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
@@ -188,7 +193,7 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Adding offline cryptographic reference-vector tests and syncing the README badge introduces no operational, deployment, or runtime procedure changes.",
+          "reason": "Reviewed OPERATIONS.md against final candidate diff: only crates/memoria-core/tests/crypto_reference_vectors.rs, README.md badge, and v0.201.0 release projections changed; operational deployment, storage backup, and runtime execution procedures in OPERATIONS.md remain accurate and unchanged.",
           "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
           "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
           "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
@@ -196,7 +201,7 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Pure additive cryptographic conformance tests for existing codec primitives and README badge sync introduce no new trust boundaries, privileges, or threat surfaces.",
+          "reason": "Reviewed SECURITY.md against final candidate diff: adding deterministic NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 conformance test vectors strengthens verification of existing memoria_core::codec primitives without altering threat model, trust boundaries, or security controls documented in SECURITY.md.",
           "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
           "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
           "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
@@ -210,15 +215,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798094949Z"
+      "updated_at": "1798096676Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Public repository hygiene; pure zero-dependency Rust codec conformance without altering wire format"
       ],
-      "artifact_hash": "sha256:3bb823a4971d7d0449d309bc8391c1e8fcf9df1305de699be3a02335a10a4b62",
-      "checks": [],
+      "artifact_hash": "sha256:50ee4e73548806983d82850ebd1772ce0d13a7432256b60f172cacef8cb39cd1",
+      "checks": [
+        {
+          "name": "spec_reviews_refreshed",
+          "status": "passed"
+        }
+      ],
       "current_phase": "verify",
       "custody": {
         "events": [
@@ -240,10 +250,17 @@
             "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAKCB547GS8YMR62ZMMXVBCH",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAKCB547GS8YMR62ZMMXVBCH": {
@@ -271,6 +288,24 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".decapod/governance.json"
+                ],
+                "proof_refs": [
+                  "spec_reviews_refreshed"
+                ],
+                "scope": [
+                  ".decapod/managed/specs/",
+                  "README.md",
+                  "crates/memoria-core/tests/crypto_reference_vectors.rs",
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -290,6 +325,7 @@
       ],
       "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
       "modified_files": [
+        ".decapod/governance.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
