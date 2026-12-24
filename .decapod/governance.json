@@ -131,6 +131,11 @@
       "id": "ckpt-229-3",
       "summary": "Approve governed plan and refresh container-aligned entrypoints and spec manifest",
       "input_digest": "sha256:7319d51f77e3c100fde3f5178d3b992fd3aa33bd76dd2dc883ac14a77d1b0db3"
+    },
+    {
+      "id": "ckpt-229-4",
+      "summary": "Record canonical living spec reviews for #229",
+      "input_digest": "sha256:21f3699c925b8c28838ccb934da745853c89584b02c4c0b4803697e5ad2e237e"
     }
   ],
   "intents": {
@@ -170,6 +175,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
+          "spec_material_hash": "49c30018705744e31725279054bd8ec76d8acddbe9e9bf80468610fc6f6f6386"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
+          "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
+          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
+          "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
@@ -178,7 +217,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798140471Z"
+      "updated_at": "1798140565Z"
     },
     "trajectory": {
       "active_boundaries": [
