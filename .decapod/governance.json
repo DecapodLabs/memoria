@@ -146,6 +146,11 @@
       "id": "cp-04-crates-memoria-core-src-share-intake",
       "summary": "Dedicated checkpointed commit for crates/memoria-core/src/share_intake.rs",
       "input_digest": "sha256:f9c59acacb6e9d7090d8dbea28264c4922b398eb04642ab30aa630b4a8b9700d"
+    },
+    {
+      "id": "cp-05-crates-memoria-core-src-reading-list",
+      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/reading_list.rs",
+      "input_digest": "sha256:a6ed921c1036e47c66f9e7a7ca076e97fdda451276b91a5e2ca683b377e854d4"
     }
   ],
   "intents": {

@@ -333,6 +333,12 @@ pub struct ReadingListEntry {
     pub untrusted_data: bool,
     #[serde(default)]
     pub quarantined: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_checked_at_unix: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_changed_at_unix: Option<i64>,
+    #[serde(default)]
+    pub has_open_followup: bool,
 }
 
 /// Build a serialized `ReadingListEntry` JSON value (shared by #120 share sheet and #121 save).
@@ -404,6 +410,9 @@ pub fn build_reading_entry_value(
         occurrence_key: sha256_hex(occurrence_seed.as_bytes()),
         untrusted_data: true,
         quarantined,
+        last_checked_at_unix: None,
+        last_changed_at_unix: None,
+        has_open_followup: false,
     };
     serde_json::to_value(entry).map_err(|e| format!("serialize reading entry: {e}"))
 }
