@@ -29,6 +29,7 @@ Use the seeded context below as a starting point to verify against repository so
 ## Product Outcome
 - Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod.
 - First-principles agent-run UX (#142–#144, #127–#128): eliminate avoidable manual technical steps between "Set up Memoria and remember this" and fresh-agent "What was that thing I saved?", verify single-note appends with zero PII, ship standalone packaging (`flake.nix`, Homebrew formula, standalone CLI `--version`/`--store`/`init`), and gate user-facing documentation against observed behavior.
+- External-review readiness (#217): preserve open-source project sponsorship discoverability (Stripe, GitHub Sponsors, Ko-fi, `.github/FUNDING.yml`), root legal/contributor entrypoints (`LICENSE`, `CONTRIBUTING.md`), sanitized reproducible benchmark reports free of host paths, valid v0.2.0 14-field quickstart examples and relative Markdown links, non-blocking interactive `memoria sync`, and explicit documentation of the offline `CitedTransport` external knowledge boundary.
 
 ## What This Project Is
 Memoria is a Git-native knowledge graph. Agents interpret user requests and use the Rust CLI to store and retrieve notes.
@@ -176,7 +177,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `45c207c660deaac98d08f84c06e18695a131fff14eea4ab063a6b4c8ef1ee651`
+- Repository signal fingerprint: `2667d6bda0d04bf5beaf54bda9159fdcfc4e624d46cf5735df03e42e9931530f`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (33 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (50 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

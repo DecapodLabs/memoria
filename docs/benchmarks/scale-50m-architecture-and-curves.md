@@ -1,7 +1,7 @@
 # 50,000,000-Record Architecture, Asymptotic Limits & Progressive Scaling Curves (#92, #93, #99)
 
 ## 1. Unified Format (`memoria.scale.v1`) — One Implementation, Zero Scale-Specific Shortcuts
-Implemented in [`src/scale_store.rs`](../../src/scale_store.rs) and qualified in [`tests/scale_qualification_50m.rs`](../../tests/scale_qualification_50m.rs):
+Implemented in [`crates/memoria-core/src/scale_store.rs`](../../crates/memoria-core/src/scale_store.rs) and qualified in [`tests/scale_qualification_50m.rs`](../../tests/scale_qualification_50m.rs):
 - **Bounded active window** (`active/segment.bin`, capacity 4,096 records): O(1) ordinary capture; seals an immutable archive on rollover without rewriting any sealed archive.
 - **Sharded immutable block archives** (`archives/<00..ff>/<id:08>.mba`): 4,096 records = 16 independently compressed 256-record gzip-1 blocks (`BLOCK_SIZE = 256`) with a 28-byte block offset directory. At 50M: 12,207 archives (~48 files/shard directory).
 - **Per-archive local ledgers** (`archives/<00..ff>/<id:08>.led`): Outside compressed payload blocks; stores exact sorted ID list (sparse misses inflate 0 blocks), separate normalized word and label slot postings (same-record AND rejects split matches with 0 block reads), and SHA-256 binding to `.mba`. Rebuilding shared routing from ledgers reads 0 compressed payloads.

@@ -2,7 +2,7 @@
   <a href="https://decapodlabs.ai/#memoria"><picture><source type="image/webp" srcset="https://raw.githubusercontent.com/DecapodLabs/memoria/6461b3b85aec351335fa0bd380cb1ca80f1aeedb/assets/memoria-orbit-hd.webp"><img src="https://raw.githubusercontent.com/DecapodLabs/memoria/cea18d83417c5311958348007e7c5970439f34a0/assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></picture></a>
 </p>
 <p align="center"><b>Never forget.</b></p>
-<p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.196.1-dc2626" alt="🦀 Decapod"></a></p>
+<p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.199.0-dc2626" alt="🦀 Decapod"></a></p>
 <p align="center"><strong>Your second brain. Operated by your agents.</strong></p>
 
 Try the [Inter-Bot Communications walkthrough](docs/examples.md#inter-bot-communications-walkthrough) with separate writer and reader clones, a correction and a historical answer.
@@ -30,3 +30,10 @@ Try the [Inter-Bot Communications walkthrough](docs/examples.md#inter-bot-commun
 </p>
 
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
+<p align="center"><strong>Keep open-source memory independent.</strong></p>
+<p align="center">Support the work that keeps your agents' knowledge yours.</p>
+<p align="center">
+  <a href="https://github.com/sponsors/DecapodLabs"><img src="https://img.shields.io/badge/GitHub_Sponsors-EA4AAA?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=white" alt="Sponsor Decapod Labs on GitHub"></a>
+  &nbsp;
+  <a href="https://ko-fi.com/decapodlabs"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&amp;logo=kofi&amp;logoColor=white" alt="Support Decapod Labs on Ko-fi"></a>
+</p>

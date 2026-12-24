@@ -22,7 +22,6 @@
    - `native opencode v2.2.5` (`nvidia/nemotron-3-ultra-550b-a55b`) timed out at `140.0s` on live recall.
    - `claude` arm is `blocked` (`needs-auth`).
    - Second-device remote cold resume is `not_run` (single local host).
-   - Committing `src/mcp.rs` + bundle into `/Users/arx/src/memoria` via `decapod workspace ensure` is currently `blocked` by host disk reserve (`WORKSPACE_DISK_SPACE_LOW`: `29 GiB` available on `/` vs `32 GiB` default reserve, `165` existing workspaces).
 
 ---
 
@@ -54,11 +53,42 @@
 
 ---
 
-## 4. Reproducibility Bundle Paths
+## 4. Reproducing Qualification Locally
 
-- Fixture: [make_memoria_fixture.sh](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/fixtures/make_memoria_fixture.sh)
-- Live Cross-Harness Receipts: [cross_harness_complete.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/cross_harness_complete.json)
-- Adversarial & Native MCP Receipts: [adversarial_matrix.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/adversarial_matrix.json), [adversarial_matrix_v2.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/adversarial_matrix_v2.json), [native_mcp_qualification_182.json](file:///Users/arx/.gemini/antigravity-cli/brain/baf2e0a2-3bac-4eb9-9995-748e1e82ee72/scratch/qual_exp/runs/memoria/native_mcp_qualification_182.json)
+Reproduce the core CLI, concurrency, isolation, and native stdio MCP qualification checks offline from a clean checkout:
+
+```sh
+# 1. Run the native stdio MCP qualification suite (framing, protocol negotiation, fail-closed security, CLI <-> MCP parity)
+cargo test --locked --test mcp_qualification_182
+
+# 2. Build the standalone binary and verify CLI <-> fresh-clone recall & linked revision
+cargo build --locked
+WORK="$(mktemp -d)"
+./target/debug/memoria init "$WORK/store"
+cat <<'EOF' | ./target/debug/memoria --store "$WORK/store" remember
+{
+  "title": "Project Quartz backup port",
+  "text": "Project Quartz backup port is 48192 (owner: Elena Vance, canary-qtz-7194).",
+  "source": "qualification-replay",
+  "labels": ["quartz", "ops"],
+  "classification": {
+    "schema_version": 2,
+    "fields": {
+      "importance": 3, "priority": 1, "relation_weight": 1, "relation_depth": 1,
+      "source_value": 2, "confidence": 3, "durability": 3, "sensitivity": 1,
+      "node_kind": 1, "source_kind": 0, "knowledge_kind": 0,
+      "temporal_kind": 2, "derivation_kind": 0, "maintenance_state": 0
+    }
+  },
+  "sync": true
+}
+EOF
+git clone --single-branch -b main "$WORK/store" "$WORK/fresh-reader"
+./target/debug/memoria --store "$WORK/fresh-reader" recall Project Quartz backup port
+
+# 3. Inspect the native stdio MCP tool schema
+./target/debug/memoria mcp schema
+```
 
 ## 5. Artifact Distinction: Released vs Release-Candidate vs Dev Build (`#182`)
 

@@ -15,7 +15,7 @@ GitHub pre-selects **`visibility=private`**, creating a fresh, independent repos
 ### What GitHub Sees vs. What Decapod Labs Sees
 - **Decapod Labs sees nothing.** There is no Decapod Labs server, telemetry endpoint, analytics beacon, or cloud sync service.
 - **GitHub hosts your private repo** (if you choose to sync to GitHub), subject to your GitHub account security, SSH keys, and repository access controls.
-- **Want zero third-party hosting?** Use a [Local-Only Directory](installation/#option-2-local-only-directory-no-github-required) with no remote, or push to your own self-hosted Git server (Gitea, Forgejo, bare SSH server).
+- **Want zero third-party hosting?** Use a [Local-Only Directory](installation.md#path-a-local-only-directory-zero-account-100-offline) with no remote, or push to your own self-hosted Git server (Gitea, Forgejo, bare SSH server).
 
 ### Built-In Privacy Safeguards in Memoria
 Memoria enforces multiple fail-closed privacy guards in code:
@@ -44,7 +44,7 @@ Be explicit about what each isolation layer enforces—and what it does **not** 
 | **Team / Organization Knowledge** | Private org GitHub repo (`github.com/<org>/team-memoria`) | Org GitHub teams & branch protection |
 | **Project-Specific Knowledge** | Dedicated private repo per client or project (`github.com/<org>/project-x-memoria`) | Project collaborators only |
 
-*(Note: Multi-store read-only research recovery is available via `memoria recover-research` with per-store `repo_path`, `filter`, and `permitted` flags so denied stores are never opened or scored. See [Shared Second Brains](shared-second-brains/) for the reproducible two-human, two-client walkthrough.)*
+*(Note: Multi-store read-only research recovery is available via `memoria recover-research` with per-store `repo_path`, `filter`, and `permitted` flags so denied stores are never opened or scored. See [Shared Second Brains](shared-second-brains.md) for the reproducible two-human, two-client walkthrough.)*
 
 ---
 
@@ -57,7 +57,7 @@ Run `memoria store-boundaries` to inspect Memoria's machine-readable enforcement
 - **Revocation never recalls prior copies:** `prior_copies_non_recallable: true`. Revoking access prevents future fetches and pushes only; it cannot erase bytes already cloned, cached, or exported.
 - **Five distinct principal roles & non-transferable authority:** Memoria separates `store_owner`, `repository_principal`, `delegated_agent`, `recipient_identity`, and `verified_signing_principal`. Handles, messages, invitations, signatures, and forwarded evidence bundles alone grant zero access, and reading or writing a shared store grants zero authority in any other repository (`non_transferable_authority: true`).
 - **Selective publication & zero private ancestry:** When sharing selected notes from a private store to an independent public or restricted-group repository (`memoria publish-preview` / `publish-apply`), Memoria builds a fresh destination transaction with remapped IDs, omits excluded nodes/edges/labels/aliases/attachments/timestamps, enforces `#199` monotonic scope composition and `#200` host-mediated `Promote` authority (never inferring publication authority from recall, disclosure, export, sensitivity labels, or conversation text), stores private-to-published mappings strictly in `.git/memoria-publications.json`, and reports `forge_visibility_unobservable_locally: true`.
-- **Independent following isolation:** Local follow registrations (`.git/memoria-follows.json`) and bare mirrors (`.git/memoria-follows/mirrors/<follow_id>/`) live outside tracked `note-data/`, treat all followed content as untrusted data with prompt-injection quarantine, verify optional out-of-tree SSH `allowed_signers`, refuse silent divergent/force-push/replay/spoofed overwrites, and require explicit non-recursive `follow-import` (`authorized_local_import: true`) before copying anything into a personal store. See [Selective Publication & Following](selective-publication-and-following/).
+- **Independent following isolation:** Local follow registrations (`.git/memoria-follows.json`) and bare mirrors (`.git/memoria-follows/mirrors/<follow_id>/`) live outside tracked `note-data/`, treat all followed content as untrusted data with prompt-injection quarantine, verify optional out-of-tree SSH `allowed_signers`, refuse silent divergent/force-push/replay/spoofed overwrites, and require explicit non-recursive `follow-import` (`authorized_local_import: true`) before copying anything into a personal store. See [Selective Publication & Following](selective-publication-and-following.md).
 
 ---
 
