@@ -91,6 +91,8 @@ fn init_repo(label: &str) -> Fixture {
     fs::create_dir_all(&dir).unwrap();
     let fx = Fixture(dir.clone());
     run_git(&dir, &["init", "-q", "-b", "main"]);
+    run_git(&dir, &["config", "user.name", "Memoria230"]);
+    run_git(&dir, &["config", "user.email", "memoria230@example.invalid"]);
     fs::write(dir.join("README.md"), "# Issue 230 Recall Experiment\n").unwrap();
     run_git(&dir, &["add", "."]);
     run_git(&dir, &["commit", "-qm", "init"]);

@@ -135,6 +135,11 @@
       "id": "ckpt-230-2",
       "summary": "Align container release entrypoints and re-bind canonical living spec reviews for #230",
       "input_digest": "sha256:c7100919128d62110184225d123283ccdba4939da29632edd107dde0a51b3cdc"
+    },
+    {
+      "id": "ckpt-230-3",
+      "summary": "Configure repo-local git identity in #230 fixture for Linux container validation and re-bind spec reviews",
+      "input_digest": "sha256:9417b1f4cd407adbda90cbb28963d0afccb7b5e53e3e8c3cdbf84f9aac23a446"
     }
   ],
   "intents": {
@@ -179,32 +184,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Referenced #230 controlled outcome-aware retrieval qualification suite and benchmark report confirming shipped MemoriaEngine::rank is retained without reranking bloat.",
-          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
-          "reviewed_diff_fingerprint": "b45e5267a709dba06e92eeb5c7b983d1316d50b1b538a9046b20f8cbdf75987e",
+          "reviewed_code_fingerprint": "b96085f859cba8bef0dfb140b8312c67c7d169921897c0155bdf77ed939b7da8",
+          "reviewed_diff_fingerprint": "35bfc152fe0192417ac95839ce977c3a432a914232d6603a8ddd1b3635708fb9",
           "spec_material_hash": "f530a39614b4637555ffbda2fbfbc17bceeef838c58e152408c1b41a1381d2e4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
-          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
-          "reviewed_diff_fingerprint": "b45e5267a709dba06e92eeb5c7b983d1316d50b1b538a9046b20f8cbdf75987e",
+          "reviewed_code_fingerprint": "b96085f859cba8bef0dfb140b8312c67c7d169921897c0155bdf77ed939b7da8",
+          "reviewed_diff_fingerprint": "35bfc152fe0192417ac95839ce977c3a432a914232d6603a8ddd1b3635708fb9",
           "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
-          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
-          "reviewed_diff_fingerprint": "b45e5267a709dba06e92eeb5c7b983d1316d50b1b538a9046b20f8cbdf75987e",
+          "reviewed_code_fingerprint": "b96085f859cba8bef0dfb140b8312c67c7d169921897c0155bdf77ed939b7da8",
+          "reviewed_diff_fingerprint": "35bfc152fe0192417ac95839ce977c3a432a914232d6603a8ddd1b3635708fb9",
           "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
-          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
-          "reviewed_diff_fingerprint": "b45e5267a709dba06e92eeb5c7b983d1316d50b1b538a9046b20f8cbdf75987e",
+          "reviewed_code_fingerprint": "b96085f859cba8bef0dfb140b8312c67c7d169921897c0155bdf77ed939b7da8",
+          "reviewed_diff_fingerprint": "35bfc152fe0192417ac95839ce977c3a432a914232d6603a8ddd1b3635708fb9",
           "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
         }
       ],
@@ -216,7 +221,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798144613Z"
+      "updated_at": "1798145388Z"
     },
     "trajectory": {
       "active_boundaries": [
