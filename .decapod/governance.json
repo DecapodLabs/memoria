@@ -153,6 +153,11 @@
       "id": "cp-dist-hardening-208-209-202-207",
       "summary": "Implement and verify #208 crates.io 403 prompt reporting & token scope docs, #209 signed stable tag authority gate & evidence, #202 Debian 12 glibc 2.36 native Linux builds/qualification & floor docs, and #207 bounded unassigned hosted macOS runner recovery with living specs and reconciled proof contract",
       "input_digest": "sha256:40a748245733c8e09aa17be79621f79c2d31ca9002f8b346490c084e77b62df6"
+    },
+    {
+      "id": "cp-spec-reviews-final",
+      "summary": "Bind all four canonical living spec reviews to the exact final candidate diff fingerprint for #208, #209, #202, and #207",
+      "input_digest": "sha256:8d797bb7e6213814eb77beeec53e4432e0b0a6fa553972fdf0448bdcfcc5296b"
     }
   ],
   "intents": {
@@ -217,7 +222,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Documented #208 crates.io 403 prompt reporting and routine token scope, #209 trusted SSH tag signing authority verification and evidence, #202 Debian 12 glibc 2.36 native builds and floor separation, and #207 bounded unassigned hosted runner recovery.",
           "reviewed_code_fingerprint": "56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944",
-          "reviewed_diff_fingerprint": "5bfae8f4c4417c492b03217837430a1fdace189759c84b0a7d4687ae8c33725e",
+          "reviewed_diff_fingerprint": "3a3461215cf4b7e2a7cb3710ffdcc6ecd8e2c08f8a0161bbe67e3f6948b9e75c",
           "spec_material_hash": "a2dd96f39f569bd6cce2722b3ac649b6cd7e6b31e1aaebbedb809633ed528606"
         },
         {
@@ -225,7 +230,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Documented #209 origin/main release-allowed-signers trust boundary, #208 CARGO_REGISTRY_TOKEN redaction and non-speculative 403 handling, and #207 trusted main-only workflow_run recovery without PR write access or publishing secrets.",
           "reviewed_code_fingerprint": "56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944",
-          "reviewed_diff_fingerprint": "5bfae8f4c4417c492b03217837430a1fdace189759c84b0a7d4687ae8c33725e",
+          "reviewed_diff_fingerprint": "3a3461215cf4b7e2a7cb3710ffdcc6ecd8e2c08f8a0161bbe67e3f6948b9e75c",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
@@ -237,7 +242,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798143293Z"
+      "updated_at": "1798143711Z"
     },
     "trajectory": {
       "active_boundaries": [
