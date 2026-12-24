@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a06c653b619e94f75ff644777af88c432ec08b24",
+    "accepted_commit": "a4372456662a3851a667434450fc2551ebcb8b36",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -41,6 +41,11 @@
       "claim:external-review-readiness-217": {
         "falsifier": "Any broken relative doc link, any local path or disk-reserve leak in docs/benchmarks/issue-212-omnigent-qualification.md, any failing quickstart command, interactive memoria sync blocking on TTY, missing Stripe/Sponsors/Ko-fi links, or any cargo test --locked failure.",
         "statement": "Reconciles #217 sponsorship (README GitHub Sponsors + Ko-fi callout, preserved Stripe URL, .github/FUNDING.yml), adds CONTRIBUTING.md while preserving origin/main LICENSE, sanitizes issue-212-omnigent-qualification.md, fixes all 18 broken docs/ links and stale v0.2.0/path references, updates getting-started/capturing-and-recalling 14-field payloads verified verbatim, documents CitedTransport/ShareEnvelope external knowledge boundary, and fixes interactive memoria sync TTY hang.",
+        "status": "open"
+      },
+      "claim:issue-229-derived-replay": {
+        "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
+        "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
         "status": "open"
       },
       "claim:parity191": {
@@ -105,41 +110,30 @@
     }
   },
   "change": {
-    "id": "change_01MAMPV8CW4S22A5YTSG03VGPP",
-    "base_commit": "a06c653b619e94f75ff644777af88c432ec08b24",
+    "id": "change_01MAMSR9RF7YYCNF1SBCXXAEQR",
+    "base_commit": "a4372456662a3851a667434450fc2551ebcb8b36",
     "target_base": "origin/main"
   },
   "claims": {
-    "issue-229-derived-replay": {
-      "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
-      "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
-      "status": "open"
+    "claim-230-retain-shipped-ranking": {
+      "statement": "Controlled 24-query 7-stratum held-out experiment proves retaining shipped MemoriaEngine::rank outperforms adopting outcome-aware reranking (0.00 gain on rarely_used_decisive under safe boost, cold-start regression -0.50 MRR under aggressive boost, 1.52x p50 latency overhead, zero cross-owner leakage)",
+      "falsifier": "A deterministic offline replay on the identical frozen corpus where bounded outcome-aware reranking improves rarely_used_decisive without cold-start regression, cross-owner leakage, or prohibitive latency/IO overhead",
+      "status": "supported",
+      "proof_refs": [
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "tests/qualification_230_outcome_recall.rs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-229-1",
-      "summary": "Qualify derived assertion replay (#229) and fix residual source-independence, inference, withdrawal, and pagination gaps",
-      "input_digest": "sha256:365dd626a8321e6426eb02fb162259395b25381c3292528e7c77500795f6576f"
-    },
-    {
-      "id": "ckpt-229-2",
-      "summary": "Record falsifiable claim for #229",
-      "input_digest": "sha256:8b587f82ad8bbb34d7584889faeecc3996c1b8b76fc23557ca0e6b9889a0429b"
-    },
-    {
-      "id": "ckpt-229-3",
-      "summary": "Approve governed plan and refresh container-aligned entrypoints and spec manifest",
-      "input_digest": "sha256:7319d51f77e3c100fde3f5178d3b992fd3aa33bd76dd2dc883ac14a77d1b0db3"
-    },
-    {
-      "id": "ckpt-229-4",
-      "summary": "Record canonical living spec reviews for #229",
-      "input_digest": "sha256:21f3699c925b8c28838ccb934da745853c89584b02c4c0b4803697e5ad2e237e"
+      "id": "ckpt-230-1",
+      "summary": "Add #230 controlled outcome-aware retrieval experiment, benchmark report, narrow living spec updates, and canonical spec reviews",
+      "input_digest": "sha256:6f9e3abbe4dab2c097d2ffba8bbb5eb6198b8093b0c725e128c478b84c3fe1ca"
     }
   ],
   "intents": {
-    "intent:change_01MAMPV8CW4S22A5YTSG03VGPP": {
+    "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -149,14 +143,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
+      "id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
-      "refined_intent": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
+      "raw_intent": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
+      "refined_intent": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -169,7 +163,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
+      "intent": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -177,60 +171,64 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
-          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
-          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
-          "spec_material_hash": "49c30018705744e31725279054bd8ec76d8acddbe9e9bf80468610fc6f6f6386"
+          "reason": "Referenced #230 controlled outcome-aware retrieval qualification suite and benchmark report confirming shipped MemoriaEngine::rank is retained without reranking bloat.",
+          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
+          "reviewed_diff_fingerprint": "227f5aed201eaded8a547b18984126d8924b51473b83bc2fab51cf0e29c46abf",
+          "spec_material_hash": "f530a39614b4637555ffbda2fbfbc17bceeef838c58e152408c1b41a1381d2e4"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
-          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
-          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
+          "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
+          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
+          "reviewed_diff_fingerprint": "227f5aed201eaded8a547b18984126d8924b51473b83bc2fab51cf0e29c46abf",
           "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
-          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
-          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
+          "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
+          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
+          "reviewed_diff_fingerprint": "227f5aed201eaded8a547b18984126d8924b51473b83bc2fab51cf0e29c46abf",
           "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
-          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
-          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
+          "reason": "Narrow #230 offline controlled retrieval experiment retained shipped ranking with zero schema, CLI, interface, operational, or security changes.",
+          "reviewed_code_fingerprint": "28b9828c6eb3ff7d4c898a5afc49d64d07c9714ec269b7bbe92143bd58bc1fc5",
+          "reviewed_diff_fingerprint": "227f5aed201eaded8a547b18984126d8924b51473b83bc2fab51cf0e29c46abf",
           "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
+      "title": "Execute Memoria #230: controlled recall experiment measuring whether independently observed outcomes improve bounded knowledge retrieval",
       "todo_ids": [
-        "bugs_01mamprwyhvn7kmm"
+        "bugs_01mamsn6k8c9fje8"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798140565Z"
+      "updated_at": "1798144417Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:37f8dec857b9840885548ba92c79e12800dbee7cae4c5aeb75b0fee8d06121cd",
+      "artifact_hash": "sha256:22e823c95dea85c6845fdc79455b9b0f0630f72c5f48a3be3cda62274b40c869",
       "checks": [
         {
           "name": "cargo_test_locked",
           "status": "passed"
         },
         {
-          "name": "qualification_229_derived_replay",
+          "name": "qualification_230_outcome_recall",
+          "status": "passed"
+        },
+        {
+          "name": "rustfmt_check",
           "status": "passed"
         }
       ],
@@ -239,20 +237,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAMPV8J2Y1BDKB99XX1BW1PZ",
+            "detail": "trajectory:branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -261,28 +259,29 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAMPV8J2Y1BDKB99XX1BW1PZ": {
+          "branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX": {
             "evidence_only": true,
-            "id": "branch_01MAMPV8J2Y1BDKB99XX1BW1PZ",
-            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
+            "id": "branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX",
+            "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/assertions.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "src/mcp.rs",
-                  "crates/memoria-core/src/assertions.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "tests/qualification_229_derived_replay.rs",
-                  ".decapod/managed/specs/VALIDATION.md"
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/prism.rs",
+                  "crates/memoria-core/src/edges.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "tests/qualification_230_outcome_recall.rs",
+                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md"
                 ],
                 "proof_refs": [
+                  "qualification_230_outcome_recall",
                   "cargo_test_locked",
-                  "qualification_229_derived_replay"
+                  "rustfmt_check"
                 ],
                 "scope": [
                   "root"
@@ -298,18 +297,18 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "crates/memoria-core/src/assertions.rs",
-        "crates/memoria-core/src/epistemic.rs",
-        "crates/memoria-core/src/review.rs",
-        "src/mcp.rs"
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/edges.rs",
+        "crates/memoria-core/src/prism.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md"
       ],
-      "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
+      "intent_id": "intent:change_01MAMSR9RF7YYCNF1SBCXXAEQR",
       "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "crates/memoria-core/src/assertions.rs",
-        "crates/memoria-core/src/epistemic.rs",
-        "crates/memoria-core/src/review.rs",
-        "tests/qualification_229_derived_replay.rs"
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "tests/qualification_230_outcome_recall.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -317,10 +316,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAMPV8J2Y1BDKB99XX1BW1PZ",
+      "run_id": "branch_01MAMSR9ZWD53EM5J5ZR6ZJTFX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mamprwyhvn7kmm",
+      "task_id": "bugs_01mamsn6k8c9fje8",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
