@@ -241,6 +241,11 @@
       "id": "cp-23--decapod-managed-specs-ARCHITECTURE-",
       "summary": "Dedicated checkpointed commit for .decapod/managed/specs/ARCHITECTURE.md",
       "input_digest": "sha256:80243ed13128bb0960753f517cfdceae9e3f27b28c3dad95f1b1cd151c0de1b0"
+    },
+    {
+      "id": "cp-24--decapod-managed-specs-INTERFACES-md",
+      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/INTERFACES.md",
+      "input_digest": "sha256:85db1c19459cfb63bdd9ab6a4de823842e93b165104ebb16126f62bc79c91f4d"
     }
   ],
   "intents": {

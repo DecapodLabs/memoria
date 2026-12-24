@@ -10,6 +10,16 @@ continuity accepts outstanding_only. Obligation rows report searched responses. 
 
 continuity accepts project and as_of, with optional role, recipient, revision and checkpoint. remember accepts versioned links and an outgoing preview. revise accepts an expected store, revision, node ID and record digest.
 
+## Backlog `#222`–`#227` & Linked Capture/Read-Model CLI & Embedded Surfaces
+
+Advertised in `memoria discover` (`crates/memoria-core/src/store.rs`), exposed via `src/main.rs` (supporting piped stdin JSON, `--input <JSON>`, `--file <PATH>`, fail-fast interactive TTY rejection, and `<subcommand> --help`), and exposed on `MemoriaEngine` (`crates/memoria-core/src/engine.rs`):
+- **Intake Profiles (`#225`):** `profile-list`, `profile-select`, `profile-preview`, `profile-apply`, `profile-export <PROFILE_ID>`, `profile-import` (`memoria.intake_profile.v1`).
+- **Authorized Document Extraction & Anchored Share Intake (`#120`, `#122`):** `extract-document` (`memoria.authorized_extract.v1`), `share-enqueue`, `share-queue`, `share-drain`, `reading-save`, `reading-state`, `reading-search`, `cited-recall`, plus `MemoriaEngine::enqueue_anchored_share` and `share_intake::reresolve_selection_anchor`.
+- **Lossless Exchange & Lossy Projections (`#226`):** `exchange-export` (`memoria.exchange.v1`), `exchange-lossy <graph_json|csv|text>` (`memoria.lossy_projection.v1`, `is_backup: false`), `exchange-import` (dry-run & schema-admitted apply with `CollisionPolicy` and `ImportTrustMode`).
+- **Typed Views & Bounded Context Packs (`#224`, `#121`, `#170`):** `view-list`, `view-save`, `view-eval` (`memoria.view.v1`, JSON/CSV/text-table/graph-JSON with `STALE_OR_MISMATCHED_CURSOR` enforcement), `context-pack` (`memoria.context_pack.v1`).
+- **Structural Graph Analysis & Maintenance Convergence (`#223`):** `graph-analyze`, `graph-diff <FROM_REV> <TO_REV>`, `graph-integrity <REV>`, `graph-maintenance-review` (`memoria.graph_analysis.v1`), plus `MemoriaEngine::evaluate_maintenance_convergence`.
+- **Time-Qualified Assertions & Report-Only Draft Grounding (`#227`, `#134`):** `assertions` (`memoria.assertions.v1`), `ground-draft` (`memoria.grounding_report.v1`, `advisory_only: true`, `rewrote_draft: false`).
+
 ## Governed Epistemic Reconciliation & Graph-Backed PRISM CLI Interfaces (`#138`, `#168`)
 
 Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/store.rs`):
@@ -211,8 +221,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (33 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (51 files)
+- Repository signal fingerprint: `afaae5c54cb4117682a1c89f534ebe509758f520f0be3219f5f16fc69e685c11`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (38 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
