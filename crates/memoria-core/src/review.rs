@@ -5,6 +5,7 @@
 //! decision reversal, zero authority changes, zero automatic remediation.
 
 use crate::{
+    bitemporal::is_withdrawn_current,
     edges::EdgeKind,
     retrieval::{
         evaluate_evidence_freshness, inspect_untrusted_text, EvidenceFreshnessInput,
@@ -168,6 +169,23 @@ fn collect_supersessors(snap: &Snapshot, max_sensitivity: Option<u8>) -> Map<u32
     map
 }
 
+fn collect_withdrawn(snap: &Snapshot) -> Set<u32> {
+    let mut set = Set::new();
+    for &id in snap.records.keys() {
+        if is_withdrawn_current(&snap.graph, id) {
+            set.insert(id);
+        }
+    }
+    for ctx in snap.graph.nodes.values() {
+        for e in &ctx.edges {
+            if EdgeKind::classify(&e.kind) == EdgeKind::Withdraws {
+                set.insert(e.target);
+            }
+        }
+    }
+    set
+}
+
 fn collect_contradictions(snap: &Snapshot, max_sensitivity: Option<u8>) -> Map<u32, Set<u32>> {
     let mut map: Map<u32, Set<u32>> = Map::new();
     for (&id, ctx) in &snap.graph.nodes {
@@ -259,6 +277,8 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
     let to_sup = collect_supersessors(&to_snap, req.max_sensitivity);
     let from_con = collect_contradictions(&from_snap, req.max_sensitivity);
     let to_con = collect_contradictions(&to_snap, req.max_sensitivity);
+    let from_withdrawn = collect_withdrawn(&from_snap);
+    let to_withdrawn = collect_withdrawn(&to_snap);
 
     // Map owner-supplied #85 evidence observations by node_id.
     let mut obs_map: Map<u32, &EvidenceObservationInput> = Map::new();
@@ -357,6 +377,13 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
         if current_successors.len() >= 2 {
             change_kinds.insert("unresolved_dispute");
             disputed_with.extend(current_successors.iter().copied());
+        }
+
+        // 3b. Explicit withdrawal via `withdraws` edge or `GuidanceStatus::Withdrawn` (#229).
+        let was_withdrawn = from_withdrawn.contains(&id);
+        let now_withdrawn = to_withdrawn.contains(&id);
+        if !was_withdrawn && now_withdrawn {
+            change_kinds.insert("withdrawn_premise");
         }
 
         // 4. Owner-supplied #85 evidence freshness observation.
@@ -557,12 +584,13 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
         }
     }
 
-    // Stable deterministic ordering: (hop_depth, candidate_id, assumption_id).
+    // Stable deterministic ordering monotonic in candidate_id so `after` cursor pagination
+    // never drops deeper dependents with lower node IDs (#229).
     let mut ordered: Vec<CandidateHit> = best_hits.into_values().collect();
     ordered.sort_by(|a, b| {
-        a.hop_depth
-            .cmp(&b.hop_depth)
-            .then_with(|| a.candidate_id.cmp(&b.candidate_id))
+        a.candidate_id
+            .cmp(&b.candidate_id)
+            .then_with(|| a.hop_depth.cmp(&b.hop_depth))
             .then_with(|| a.assumption_id.cmp(&b.assumption_id))
     });
 
@@ -701,6 +729,7 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
     Ok(json!({
         "version": VERSION,
         "read_only": true,
+        "llm_invoked": false,
         "decision_reversed": false,
         "authority_changed": false,
         "from_revision": from_oid,
@@ -1197,8 +1226,12 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
                             .get(&id)
                             .and_then(|r| r.metadata.get(Field::Confidence))
                             == Some(crate::Confidence::Verified.into());
-                    item["owner_approval"] =
-                        if owner_verified { "verified" } else { "unverified" }.into();
+                    item["owner_approval"] = if owner_verified {
+                        "verified"
+                    } else {
+                        "unverified"
+                    }
+                    .into();
                 }
                 relevant = true;
             }

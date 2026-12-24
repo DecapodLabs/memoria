@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "d6e4db7a71bd55e8c7a2bd2fac1900c3c7f8bacd",
+    "accepted_commit": "a06c653b619e94f75ff644777af88c432ec08b24",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -105,39 +105,41 @@
     }
   },
   "change": {
-    "id": "change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
-    "base_commit": "d6e4db7a71bd55e8c7a2bd2fac1900c3c7f8bacd",
+    "id": "change_01MAMPV8CW4S22A5YTSG03VGPP",
+    "base_commit": "a06c653b619e94f75ff644777af88c432ec08b24",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-memoria-crypto-vectors": {
-      "statement": "crates/memoria-core/tests/crypto_reference_vectors.rs verifies memoria_core::codec::{sha256_hex, crc32} against NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 reference vectors and single-bit flip avalanche controls, and README.md reflects Decapod v0.201.0.",
-      "falsifier": "Any FIPS 180-4 SHA-256 or IEEE 802.3 CRC-32 vector fails, or decapod validate fails.",
-      "status": "supported",
-      "proof_refs": [
-        "decapod validate"
-      ]
+    "issue-229-derived-replay": {
+      "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
+      "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "chk-memoria-1",
-      "summary": "Add FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 reference-vector suite, sync README v0.201.0 badge, and refresh living specs",
-      "input_digest": "sha256:d4ccb099f02b685c1024ed7c9f6ef819a22d7746c17697b6775f75328276638b"
+      "id": "ckpt-229-1",
+      "summary": "Qualify derived assertion replay (#229) and fix residual source-independence, inference, withdrawal, and pagination gaps",
+      "input_digest": "sha256:365dd626a8321e6426eb02fb162259395b25381c3292528e7c77500795f6576f"
     },
     {
-      "id": "chk-memoria-2",
-      "summary": "Record current-content-bound living spec reviews for ARCHITECTURE, INTERFACES, OPERATIONS, and SECURITY",
-      "input_digest": "sha256:38607b4cd89181a467a4bb6343dcd94bd872a1c098b286178e32d14fb82a32f8"
+      "id": "ckpt-229-2",
+      "summary": "Record falsifiable claim for #229",
+      "input_digest": "sha256:8b587f82ad8bbb34d7584889faeecc3996c1b8b76fc23557ca0e6b9889a0429b"
     },
     {
-      "id": "chk-memoria-3",
-      "summary": "Refreshed spec review fingerprints against final candidate diff before containerized qa verify recover and decapod validate",
-      "input_digest": "sha256:25c8734303c5341cf03e31e3fd000aa21e86490ea5c3ee15a54ea4fbfc798336"
+      "id": "ckpt-229-3",
+      "summary": "Approve governed plan and refresh container-aligned entrypoints and spec manifest",
+      "input_digest": "sha256:7319d51f77e3c100fde3f5178d3b992fd3aa33bd76dd2dc883ac14a77d1b0db3"
+    },
+    {
+      "id": "ckpt-229-4",
+      "summary": "Record canonical living spec reviews for #229",
+      "input_digest": "sha256:21f3699c925b8c28838ccb934da745853c89584b02c4c0b4803697e5ad2e237e"
     }
   ],
   "intents": {
-    "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3": {
+    "intent:change_01MAMPV8CW4S22A5YTSG03VGPP": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -147,14 +149,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+      "id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
-      "refined_intent": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
+      "raw_intent": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
+      "refined_intent": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -167,7 +169,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
+      "intent": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -175,176 +177,150 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md to document authoritative NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 reference-vector conformance tests in crates/memoria-core/tests/crypto_reference_vectors.rs for pure-Rust memoria_core::codec primitives.",
-          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
-          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
           "spec_material_hash": "49c30018705744e31725279054bd8ec76d8acddbe9e9bf80468610fc6f6f6386"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md to document the codec SHA-256 and CRC-32 reference-vector test surface in crates/memoria-core/tests/crypto_reference_vectors.rs and the synced Decapod v0.201.0 README badge without changing runtime CLI/wire interfaces.",
-          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
-          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
           "spec_material_hash": "87537e6b47b59aaf57575227e53f9be31d15a9ef00b63d6fb77c44a178773ab3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against final candidate diff: only crates/memoria-core/tests/crypto_reference_vectors.rs, README.md badge, and v0.201.0 release projections changed; operational deployment, storage backup, and runtime execution procedures in OPERATIONS.md remain accurate and unchanged.",
-          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
-          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
           "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md against final candidate diff: adding deterministic NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 conformance test vectors strengthens verification of existing memoria_core::codec primitives without altering threat model, trust boundaries, or security controls documented in SECURITY.md.",
-          "reviewed_code_fingerprint": "d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c",
-          "reviewed_diff_fingerprint": "2d5a4e99369b2ee8dda2c8093b6187810f5442b6c977780fa9251ca6378e47b2",
+          "reason": "Narrow #229 evidence qualification and residual source-independence/inference/withdrawal/pagination fixes do not alter product intent, external CLI/MCP contract, or operational/security model documented here.",
+          "reviewed_code_fingerprint": "85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e",
+          "reviewed_diff_fingerprint": "beb9eb4d4b7b7448439d57d859ec0760b1a72ed020a02614cbd5ac6db81a07ba",
           "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
+      "title": "Issue #229: Evidence qualification for derived assertion replay with explicit dependency and source-independence boundaries",
       "todo_ids": [
-        "feat_01makby7r9j5cp3q"
+        "bugs_01mamprwyhvn7kmm"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798096676Z"
+      "updated_at": "1798140565Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Public repository hygiene; pure zero-dependency Rust codec conformance without altering wire format"
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:50ee4e73548806983d82850ebd1772ce0d13a7432256b60f172cacef8cb39cd1",
+      "artifact_hash": "sha256:37f8dec857b9840885548ba92c79e12800dbee7cae4c5aeb75b0fee8d06121cd",
       "checks": [
         {
-          "name": "spec_reviews_refreshed",
+          "name": "cargo_test_locked",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_229_derived_replay",
           "status": "passed"
         }
       ],
-      "current_phase": "verify",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAKCB547GS8YMR62ZMMXVBCH",
+            "detail": "trajectory:branch_01MAMPV8J2Y1BDKB99XX1BW1PZ",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAKCB547GS8YMR62ZMMXVBCH",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAKCB547GS8YMR62ZMMXVBCH": {
+          "branch_01MAMPV8J2Y1BDKB99XX1BW1PZ": {
             "evidence_only": true,
-            "id": "branch_01MAKCB547GS8YMR62ZMMXVBCH",
-            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+            "id": "branch_01MAMPV8J2Y1BDKB99XX1BW1PZ",
+            "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
             "steps": [
               {
-                "action": "verify",
-                "command": "decapod rpc --op specs.refresh",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/codec.rs",
-                  "README.md",
-                  "crates/memoria-core/tests/crypto_reference_vectors.rs",
-                  "README.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "Added 6 crypto reference-vector test functions covering NIST FIPS 180-4 SHA-256 (empty, abc, 448-bit, 896-bit, 55/56/63/64/128-byte boundaries, 1M 'a's, single-bit avalanche) and IEEE 802.3 CRC-32 (empty, 123456789, 0x00..=0xFF, single-bit flips)"
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/epistemic.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "src/mcp.rs",
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/epistemic.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "tests/qualification_229_derived_replay.rs",
+                  ".decapod/managed/specs/VALIDATION.md"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "cargo_test_locked",
+                  "qualification_229_derived_replay"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  ".decapod/governance.json"
-                ],
-                "proof_refs": [
-                  "spec_reviews_refreshed"
-                ],
-                "scope": [
-                  ".decapod/managed/specs/",
-                  "README.md",
-                  "crates/memoria-core/tests/crypto_reference_vectors.rs",
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "decapod rpc --op specs.refresh",
-        "decapod validate --format json"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Added 6 crypto reference-vector test functions covering NIST FIPS 180-4 SHA-256 (empty, abc, 448-bit, 896-bit, 55/56/63/64/128-byte boundaries, 1M 'a's, single-bit avalanche) and IEEE 802.3 CRC-32 (empty, 123456789, 0x00..=0xFF, single-bit flips)"
-      ],
+      "evidence": [],
       "inspected_files": [
-        "README.md",
-        "crates/memoria-core/src/codec.rs"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/epistemic.rs",
+        "crates/memoria-core/src/review.rs",
+        "src/mcp.rs"
       ],
-      "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+      "intent_id": "intent:change_01MAMPV8CW4S22A5YTSG03VGPP",
       "modified_files": [
-        ".decapod/governance.json",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "README.md",
-        "crates/memoria-core/tests/crypto_reference_vectors.rs"
+        ".decapod/managed/specs/VALIDATION.md",
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/epistemic.rs",
+        "crates/memoria-core/src/review.rs",
+        "tests/qualification_229_derived_replay.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        ".decapod/managed/specs/",
-        "README.md",
-        "crates/memoria-core/tests/crypto_reference_vectors.rs",
         "root"
       ],
-      "run_id": "branch_01MAKCB547GS8YMR62ZMMXVBCH",
+      "run_id": "branch_01MAMPV8J2Y1BDKB99XX1BW1PZ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01makby7r9j5cp3q",
+      "task_id": "bugs_01mamprwyhvn7kmm",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

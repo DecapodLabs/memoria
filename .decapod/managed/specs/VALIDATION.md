@@ -14,6 +14,14 @@ Replay local Git journeys for rejected drafts, changed projections, cross-recipi
 
 Check an independent reader, pending content, a signed squash followed by another commit, revoked trust, substituted graph and record hashes, a foreign store and tampered classification form. Preserve immutable notes and refs.
 
+## Derived assertion replay and source-independence boundaries (#229)
+
+`tests/qualification_229_derived_replay.rs` qualifies deterministic derived-assertion replay and `first-principles-qualification-20261224` independent knowledge reconstruction controls across the compiled `memoria` CLI, stdio MCP adapter (`memoria mcp serve`), and embedded `MemoriaEngine` typed read model (`crates/memoria-core/src/assertions.rs`, `crates/memoria-core/src/epistemic.rs`, `crates/memoria-core/src/review.rs`):
+- Synthetic dependency diamond distinguishing `citation` (`informed_by`), `dependency` (`depends_on`/`derived_from`), `inference` (`DerivationKind::Inferred` — supported premises never certify an authored inferential edge, returning `inferred_not_certified`), `verification` (`verified_by`), and `unknown` custom edge classes.
+- Canonical source-origin lineage (`build_graph_origin_lineage`) collapsing repeated readings and copies of one source to a single independent origin while marking unknown origins as unknown independence (`unknown_independence_count`, `unknown_source_independence`).
+- Single-variable ablation controls at pinned revisions varying only required support edges (positive, withdrawn via `withdraws`, conflicting via `contradicts`), source independence (shared-lineage duplicate readings, unknown origin), or admissible visibility (`max_sensitivity`) while holding payload text and ranking inputs identical; proves retrieval score, content match, recency, and missing results never manufacture a `supported` verdict, and zero withheld IDs or metadata leak.
+- Divergent authorized writers, competing assertions, reconciliation, correction (`supersedes`), withdrawal (`withdraws` detected as `withdrawn_premise`), historical snapshot preservation, unrelated-result preservation, monotonic cursor pagination across omitted pages under partial budget (`review_dependencies`), fresh-clone parity, `llm_invoked: false`, and separated `lookup_us` / `traversal_us` / `decoding_us` stage cost telemetry.
+
 # Validation
 
 ## Release delivery (#175, #185)
@@ -170,14 +178,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (4): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
-- Integration test targets (51): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, (+35 more)
+- Integration test targets (52): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, (+36 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
+- Repository signal fingerprint: `85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (55 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
