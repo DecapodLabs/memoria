@@ -716,6 +716,137 @@ pub fn glacier_status(commit: &str) -> Result<Value> {
     }))
 }
 
+/// Format-aware exact-ID lookup (`memoria get REV ID`) supporting both `v2_flat`
+/// and `memoria.scale.v1` Glacier revisions while failing closed on unknown/corrupt
+/// formats or Glacier v2 128-bit stores (#219, #92).
+pub fn get_node_by_id(rev: &str, id: u32) -> Result<Value> {
+    let commit = revision(rev)?;
+    if is_glacier_commit(&commit) {
+        return glacier_get_by_id(&commit, id);
+    }
+    if is_glacier_v2_commit(&commit) {
+        return Err(
+            "UNSUPPORTED_STORAGE_FORMAT: revision uses memoria.scale.v2 (128-bit IDs); use MemoriaEngine::query_glacier_v2"
+                .into(),
+        );
+    }
+
+    let mut stats = IoStats::default();
+    let graph_bytes = read_git_blob_opt(&commit, "graph", &mut stats);
+    let node_path = id.to_string();
+    let node_bytes = read_git_blob_opt(&commit, &node_path, &mut stats);
+
+    let Some(graph_raw) = graph_bytes else {
+        if node_bytes.is_some() {
+            return Err("CORRUPT_STORE: v2_flat datagram present without note-data/graph".into());
+        }
+        if let Ok(entries) = git(&["ls-tree", "--name-only", &format!("{commit}:note-data")], &[]) {
+            let text = String::from_utf8_lossy(&entries);
+            let names: Vec<&str> = text
+                .lines()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !names.is_empty() {
+                return Err(format!(
+                    "UNKNOWN_STORAGE_FORMAT: note-data tree at {commit} is neither v2_flat nor Glacier"
+                ));
+            }
+        }
+        return Ok(json!({
+            "version": VERSION,
+            "storage_format": "v2_flat",
+            "commit": commit,
+            "found": false,
+            "id": id
+        }));
+    };
+
+    let graph: Graph =
+        serde_json::from_slice(&graph_raw).map_err(|_| "CORRUPT_STORE: invalid v2_flat note-data/graph JSON")?;
+    let Some(raw) = node_bytes else {
+        return Ok(json!({
+            "version": VERSION,
+            "storage_format": "v2_flat",
+            "commit": commit,
+            "found": false,
+            "id": id
+        }));
+    };
+
+    let rec = Datagram::decode(&raw, &graph)
+        .map_err(|e| format!("CORRUPT_DATAGRAM: invalid v2_flat datagram {id}: {e:?}"))?;
+    if rec.payload == "[REDACTED]" {
+        return Ok(json!({
+            "version": VERSION,
+            "storage_format": "v2_flat",
+            "commit": commit,
+            "found": true,
+            "redacted": true,
+            "storage_tier": "redacted_tombstone",
+            "node": {
+                "id": id,
+                "payload": "[REDACTED]",
+                "source_id": 0,
+                "source": Value::Null,
+                "time_id": 0,
+                "time": Value::Null,
+                "labels": [],
+                "provenance": "[REDACTED]",
+                "edges": [],
+                "metadata": {},
+                "metadata_bits": 0,
+                "metadata_present": 0
+            }
+        }));
+    }
+
+    let ctx = graph.nodes.get(&id);
+    let labels: Vec<&str> = ctx
+        .map(|c| {
+            c.labels
+                .iter()
+                .filter_map(|lid| graph.labels.get(lid).map(String::as_str))
+                .collect()
+        })
+        .unwrap_or_default();
+    let provenance = ctx.map(|c| c.provenance.as_str()).unwrap_or("");
+    let edges = ctx.map(|c| c.edges.clone()).unwrap_or_default();
+    let meta_map: BTreeMap<&'static str, Value> = crate::Field::ALL
+        .iter()
+        .map(|&f| match rec.metadata.get(f) {
+            Some(v) => (
+                crate::schema::field_name(f),
+                json!(crate::schema::wire_to_logical(f, v.code())),
+            ),
+            None => (crate::schema::field_name(f), json!("unknown")),
+        })
+        .collect();
+
+    Ok(json!({
+        "version": VERSION,
+        "storage_format": "v2_flat",
+        "commit": commit,
+        "found": true,
+        "redacted": false,
+        "storage_tier": "v2_flat",
+        "node": {
+            "id": id,
+            "payload": rec.payload,
+            "source_id": rec.source,
+            "source": graph.sources.get(&rec.source),
+            "time_id": rec.time,
+            "time": graph.times.get(&rec.time),
+            "labels": labels,
+            "provenance": provenance,
+            "edges": edges,
+            "metadata": meta_map,
+            "metadata_bits": rec.metadata.bits(),
+            "metadata_present": rec.metadata.presence()
+        }
+    }))
+}
+
 /// Exact-ID Glacier lookup (`memoria get REV ID`) inflating at most 1 block (0 on sparse miss).
 pub fn glacier_get_by_id(rev: &str, id: u32) -> Result<Value> {
     let commit = revision(rev)?;

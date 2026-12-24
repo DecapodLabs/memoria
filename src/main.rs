@@ -117,27 +117,189 @@ enum Label {
 fn current_version() -> u8 {
     VERSION
 }
-fn input<T: serde::de::DeserializeOwned>() -> Result<T, String> {
-    let raw = read_stdin_utf8()?;
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum InputSource {
+    Stdin,
+    Inline(String),
+    File(std::path::PathBuf),
+}
+
+const MAX_STDIN_BYTES: usize = 8 * 1024 * 1024;
+
+fn read_request_utf8<R: Read>(
+    source: &InputSource,
+    is_tty: bool,
+    reader: R,
+    command: &str,
+) -> Result<String, String> {
+    match source {
+        InputSource::Inline(raw) => {
+            if raw.len() > MAX_STDIN_BYTES {
+                return Err("input exceeds 8 MiB".into());
+            }
+            Ok(raw.clone())
+        }
+        InputSource::File(path) => {
+            let bytes = std::fs::read(path)
+                .map_err(|_| format!("failed reading input file '{}'", path.display()))?;
+            if bytes.len() > MAX_STDIN_BYTES {
+                return Err("input exceeds 8 MiB".into());
+            }
+            String::from_utf8(bytes).map_err(|_| "invalid UTF-8 input".into())
+        }
+        InputSource::Stdin => {
+            if is_tty {
+                return Err(format!(
+                    "INTERACTIVE_STDIN_REQUIRED: '{command}' reads JSON from stdin; pipe JSON, pass --input '<JSON>' or --file <PATH>, or run 'memoria {command} --help'"
+                ));
+            }
+            let mut bytes = Vec::new();
+            reader
+                .take((MAX_STDIN_BYTES + 1) as u64)
+                .read_to_end(&mut bytes)
+                .map_err(|_| "input error")?;
+            if bytes.len() > MAX_STDIN_BYTES {
+                return Err("input exceeds 8 MiB".into());
+            }
+            String::from_utf8(bytes).map_err(|_| "invalid UTF-8 input".into())
+        }
+    }
+}
+
+fn input_from<T: serde::de::DeserializeOwned>(
+    source: &InputSource,
+    command: &str,
+) -> Result<T, String> {
+    let raw = read_request_utf8(source, std::io::stdin().is_terminal(), std::io::stdin(), command)?;
     serde_json::from_str(&raw).map_err(|_| "invalid request JSON".into())
 }
-fn input_strict<T: serde::de::DeserializeOwned>() -> Result<T, String> {
-    let raw = read_stdin_utf8()?;
+
+fn input_strict_from<T: serde::de::DeserializeOwned>(
+    source: &InputSource,
+    command: &str,
+) -> Result<T, String> {
+    let raw = read_request_utf8(source, std::io::stdin().is_terminal(), std::io::stdin(), command)?;
     memoria::schema::reject_duplicate_json_keys(&raw)
         .map_err(|e| format!("{}: {}", e.code(), e))?;
     serde_json::from_str(&raw).map_err(|_| "invalid request JSON".into())
 }
-fn read_stdin_utf8() -> Result<String, String> {
-    const MAX_STDIN_BYTES: usize = 8 * 1024 * 1024;
-    let mut bytes = Vec::new();
-    std::io::stdin()
-        .take((MAX_STDIN_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "input error")?;
-    if bytes.len() > MAX_STDIN_BYTES {
-        return Err("input exceeds 8 MiB".into());
-    }
-    String::from_utf8(bytes).map_err(|_| "invalid UTF-8 input".into())
+
+fn subcommand_help(cmd: &str) -> Option<Value> {
+    let stdin_opts = json!(["piped stdin JSON", "--input '<JSON>'", "--file <PATH>"]);
+    let (usage, reads_stdin, example): (&str, bool, Value) = match cmd {
+        "remember" => (
+            "memoria [--store PATH] remember [--input JSON | --file PATH] < request.json",
+            true,
+            json!({
+                "text": "Example note",
+                "source": "agent",
+                "labels": ["project:demo"],
+                "classification": {
+                    "schema_version": 2,
+                    "fields": {
+                        "importance": "unknown", "priority": "unknown",
+                        "relation_weight": "unknown", "relation_depth": "unknown",
+                        "source_value": "unknown", "confidence": "unknown",
+                        "durability": "unknown", "sensitivity": "internal",
+                        "node_kind": "unknown", "source_kind": "unknown",
+                        "knowledge_kind": "unknown", "temporal_kind": "unknown",
+                        "derivation_kind": "unknown", "maintenance_state": "unknown"
+                    }
+                }
+            }),
+        ),
+        "revise" => (
+            "memoria [--store PATH] revise [--input JSON | --file PATH] < request.json",
+            true,
+            json!({
+                "target_id": 1,
+                "new_text": "Corrected note",
+                "reason": "updated evidence",
+                "classification": {"schema_version": 2, "fields": {"sensitivity": "internal"}}
+            }),
+        ),
+        "recall" => (
+            "memoria [--store PATH] recall <QUERY>  |  memoria recall [--input JSON] < request.json",
+            false,
+            json!({"query": "topic", "limit": 5}),
+        ),
+        "capture" => (
+            "memoria [--store PATH] capture [--input JSON | --file PATH] < capture.json",
+            true,
+            json!({"version": 2, "base": "HEAD", "branch": "note-1", "nodes": []}),
+        ),
+        "query" => (
+            "memoria [--store PATH] query [--input JSON | --file PATH] < query.json",
+            true,
+            json!({"version": 2, "revision": "HEAD", "text": "search terms", "hops": 0, "filter": {"all": []}}),
+        ),
+        "rank" => (
+            "memoria [--store PATH] rank [--input JSON | --file PATH] < rank.json",
+            true,
+            json!({"query": "search terms", "revision": "main", "limit": 5, "mode": "local_hybrid"}),
+        ),
+        "get" => (
+            "memoria [--store PATH] get <REV> <ID>",
+            false,
+            json!({"command": "memoria get main 1", "formats": ["v2_flat", "memoria.scale.v1"]}),
+        ),
+        "continuity" => (
+            "memoria [--store PATH] continuity [--input JSON | --file PATH] < continuity.json",
+            true,
+            json!({"project": "ops", "recipient": "lee", "as_of": 10, "include_text": true}),
+        ),
+        "prism-graph" | "prism-graph-mediated" => (
+            "memoria [--store PATH] prism-graph [--input JSON | --file PATH] < request.json",
+            true,
+            json!({"revision": "main", "passage": "", "question": "query", "now": 1773273599}),
+        ),
+        "disputes" | "dispute-get" | "semantic-contradictions" | "correction-advisories" => (
+            "memoria [--store PATH] <epistemic-cmd> [REV] [--input JSON | --file PATH]",
+            true,
+            json!({"revision": "main"}),
+        ),
+        "sync" => (
+            "memoria [--store PATH] sync [--input JSON | --file PATH]",
+            false,
+            json!({"auto_fetch": true, "auto_merge": true, "auto_push": true}),
+        ),
+        "status" => ("memoria [--store PATH] status <REV>", false, json!({"command": "memoria status main"})),
+        "lookup" => ("memoria [--store PATH] lookup <REV> <LABEL> <HOPS>", false, json!({"command": "memoria lookup main project:demo 1"})),
+        "provenance" => ("memoria [--store PATH] provenance <ID_OR_QUERY> [REV]", false, json!({"command": "memoria provenance 1 main"})),
+        "redact" => ("memoria [--store PATH] redact <BASE> <NODE_ID> <BRANCH>", false, json!({"command": "memoria redact main 1 redact-1"})),
+        "export" => ("memoria [--store PATH] export <REV> <json|markdown|tar.gz> [OUT_PATH] [MAX_SENS] [--redact-counts]", false, json!({"command": "memoria export main json"})),
+        "mcp" => ("memoria [--store PATH] mcp <schema|serve> [--framing jsonl|content-length] [--allow-writes]", false, json!({"command": "memoria mcp schema"})),
+        "init" => ("memoria init [PATH] [--local-only]", false, json!({"command": "memoria init ./my-memoria"})),
+        "setup" => ("memoria [--store PATH] setup [--provision-private [--name REPO] [--owner OWNER]]", false, json!({"command": "memoria setup"})),
+        "schema" | "discover" | "version" | "help" | "store-boundaries" | "core-info" | "edges" => (
+            "memoria <command>",
+            false,
+            json!({"command": format!("memoria {cmd}")}),
+        ),
+        other => {
+            let known = discover()["commands"]
+                .as_array()
+                .is_some_and(|cmds| {
+                    cmds.iter().any(|c| {
+                        c.as_str()
+                            .and_then(|s| s.split_whitespace().next())
+                            == Some(other)
+                    })
+                });
+            if !known {
+                return None;
+            }
+            ("memoria [--store PATH] <command> [--input JSON | --file PATH]", true, json!({"command": format!("memoria {other}")}))
+        }
+    };
+    Some(json!({
+        "command": cmd,
+        "usage": usage,
+        "reads_stdin_json": reads_stdin,
+        "input_options": if reads_stdin { stdin_opts } else { json!(["CLI positional arguments"]) },
+        "minimal_example": example,
+        "note": "Run `memoria schema` for mandatory 14-field classification or `memoria discover` for all commands."
+    }))
 }
 /// A pure transform over caller-supplied history. No implicit store access.
 #[derive(Deserialize)]
@@ -214,6 +376,7 @@ fn run() -> Result<Value, String> {
     let mut store_override: Option<String> = std::env::var("MEMORIA_STORE")
         .ok()
         .filter(|s| !s.trim().is_empty());
+    let mut input_source = InputSource::Stdin;
     let mut args: Vec<String> = Vec::with_capacity(raw_args.len());
     let mut idx = 0usize;
     while idx < raw_args.len() {
@@ -226,11 +389,51 @@ fn run() -> Result<Value, String> {
         {
             store_override = Some(val.to_string());
             idx += 1;
+        } else if raw_args[idx] == "--input" && idx + 1 < raw_args.len() {
+            input_source = InputSource::Inline(raw_args[idx + 1].clone());
+            idx += 2;
+        } else if let Some(val) = raw_args[idx].strip_prefix("--input=") {
+            input_source = InputSource::Inline(val.to_string());
+            idx += 1;
+        } else if raw_args[idx] == "--file"
+            && idx + 1 < raw_args.len()
+            && args.first().map(|s| s.as_str()) != Some("verify-classification")
+        {
+            input_source = InputSource::File(std::path::PathBuf::from(&raw_args[idx + 1]));
+            idx += 2;
+        } else if let Some(val) = raw_args[idx].strip_prefix("--file=") {
+            if args.first().map(|s| s.as_str()) != Some("verify-classification") {
+                input_source = InputSource::File(std::path::PathBuf::from(val));
+                idx += 1;
+            } else {
+                args.push(raw_args[idx].clone());
+                idx += 1;
+            }
         } else {
             args.push(raw_args[idx].clone());
             idx += 1;
         }
     }
+
+    // Handle per-subcommand help (`memoria <cmd> --help|-h` or `memoria help <cmd>`) before any store access.
+    match args.as_slice() {
+        [op, flag] if (flag == "--help" || flag == "-h") && op != "help" => {
+            if let Some(doc) = subcommand_help(op) {
+                return Ok(doc);
+            }
+        }
+        [h, op] if h == "help" => {
+            if op == "--help" || op == "-h" {
+                return Ok(help_info());
+            }
+            if let Some(doc) = subcommand_help(op) {
+                return Ok(doc);
+            }
+        }
+        _ => {}
+    }
+
+    let cmd_name = args.first().map(|s| s.as_str()).unwrap_or("");
 
     // Handle init before changing cwd (since init may create the target directory).
     match args.as_slice() {
@@ -317,13 +520,18 @@ fn run() -> Result<Value, String> {
         [op] if op == "schema" => Ok(memoria::schema::schema_contract_json()),
         [op] if op == "store-boundaries" => Ok(memoria::shared_domain::store_boundaries_json()),
         [op, flag] if op == "store-boundaries" && flag == "--check" => {
-            memoria::shared_domain::validate_enforcement_request(&input_strict()?)
+            memoria::shared_domain::validate_enforcement_request(&input_strict_from(&input_source, cmd_name)?)
         }
         [op] if op == "verify-forwarded-reference" => {
-            memoria::ops::verify_forwarded_reference_cli(input_strict()?)
+            memoria::ops::verify_forwarded_reference_cli(input_strict_from(&input_source, cmd_name)?)
         }
         [op] if op == "verify-classification" => {
-            let raw = read_stdin_utf8()?;
+            let raw = read_request_utf8(
+                &input_source,
+                std::io::stdin().is_terminal(),
+                std::io::stdin(),
+                cmd_name,
+            )?;
             let v = memoria::schema::validate_classification_json(&raw)
                 .map_err(|e| format!("{}: {}", e.code(), e))?;
             Ok(v.summary_json())
@@ -342,17 +550,17 @@ fn run() -> Result<Value, String> {
                 .map_err(|_| "CLASSIFICATION_ADMISSION_INVALID: malformed admission receipt")?;
             memoria::admission::verify_admission_with_receipt(base, candidate, &rcpt)
         }
-        [op] if op == "remember" => remember(input_strict()?),
-        [op] if op == "recall" => recall(input()?),
+        [op] if op == "remember" => remember(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "recall" => recall(input_from(&input_source, cmd_name)?),
         [op, query @ ..] if op == "recall" && !query.is_empty() => recall(RecallRequest {
             query: query.join(" "),
             revision: None,
             limit: None,
             filter: None,
         }),
-        [op] if op == "revise" => revise(input_strict()?),
-        [op] if op == "continuity" => memoria::ops::continuity(input_strict()?),
-        [op] if op == "verify-provenance" => memoria::ops::verify_provenance(input_strict()?),
+        [op] if op == "revise" => revise(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "continuity" => memoria::ops::continuity(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "verify-provenance" => memoria::ops::verify_provenance(input_strict_from(&input_source, cmd_name)?),
         [op, target] if op == "provenance" => provenance(target, None),
         [op, target, rev] if op == "provenance" => provenance(target, Some(rev)),
         [op] if op == "recover-store" => recover_store(None),
@@ -402,7 +610,7 @@ fn run() -> Result<Value, String> {
         [op] if op == "discover" => Ok(discover()),
         [op, rev] if op == "status" => status(rev),
         [op, rev, id] if op == "get" => {
-            memoria::glacier_cli::glacier_get_by_id(rev, id.parse().map_err(|_| "invalid id")?)
+            memoria::glacier_cli::get_node_by_id(rev, id.parse().map_err(|_| "invalid id")?)
         }
         [op, base, branch] if op == "migrate-glacier" => {
             memoria::glacier_cli::migrate_v2_to_glacier(base, branch)
@@ -434,9 +642,9 @@ fn run() -> Result<Value, String> {
                 &rev_refs,
             )
         }
-        [op] if op == "capture" => capture(input_strict()?),
+        [op] if op == "capture" => capture(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "query" => {
-            let q: Query = input()?;
+            let q: Query = input_from(&input_source, cmd_name)?;
             if q.version != VERSION {
                 return Err("unsupported query version".into());
             }
@@ -480,7 +688,20 @@ fn run() -> Result<Value, String> {
             Some(now.parse().map_err(|_| "invalid unix timestamp")?),
         ),
         [op] if op == "sync" => {
-            let overrides = parse_sync_overrides(std::io::stdin().is_terminal(), std::io::stdin())?;
+            let overrides = match &input_source {
+                InputSource::Stdin => {
+                    parse_sync_overrides(std::io::stdin().is_terminal(), std::io::stdin())?
+                }
+                _ => {
+                    let raw = read_request_utf8(
+                        &input_source,
+                        false,
+                        std::io::empty(),
+                        cmd_name,
+                    )?;
+                    parse_sync_overrides(false, std::io::Cursor::new(raw.into_bytes()))?
+                }
+            };
             sync_repo(&overrides)
         }
         [op, rev, name] if op == "snapshot" => snapshot(rev, name),
@@ -533,7 +754,7 @@ fn run() -> Result<Value, String> {
         [op, path] if op == "blob-put" => blob_put(path),
         [op, sha] if op == "blob-verify" => blob_verify(sha),
         [op] if op == "prism-relevance" => {
-            let args: PrismInput = input_strict()?;
+            let args: PrismInput = input_strict_from(&input_source, cmd_name)?;
             serde_json::to_value(memoria_core::prism::derive_prism_relevance(
                 &args.request,
                 &args.history,
@@ -543,7 +764,7 @@ fn run() -> Result<Value, String> {
             .map_err(|e| e.to_string())
         }
         [op] if op == "prism-graph" => {
-            let req: memoria_core::prism::GraphPrismRequest = input_strict()?;
+            let req: memoria_core::prism::GraphPrismRequest = input_strict_from(&input_source, cmd_name)?;
             let resp = memoria_core::prism::derive_prism_relevance_from_graph(&req)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
@@ -555,13 +776,13 @@ fn run() -> Result<Value, String> {
             let provider = FileBackedHostAuthority {
                 policy_path: std::path::PathBuf::from(policy_path),
             };
-            let req: memoria_core::prism::GraphPrismRequest = input_strict()?;
+            let req: memoria_core::prism::GraphPrismRequest = input_strict_from(&input_source, cmd_name)?;
             let resp =
                 memoria_core::prism::derive_prism_relevance_from_graph_mediated(&provider, &req)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "semantic-contradictions" => {
-            let resp = discover_semantic_contradictions(&input_strict()?)?;
+            let resp = discover_semantic_contradictions(&input_strict_from(&input_source, cmd_name)?)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op, rev] if op == "semantic-contradictions" => {
@@ -582,7 +803,7 @@ fn run() -> Result<Value, String> {
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "disputes" => {
-            let resp = list_disputes(&input_strict()?)?;
+            let resp = list_disputes(&input_strict_from(&input_source, cmd_name)?)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op, rev] if op == "disputes" => {
@@ -605,7 +826,7 @@ fn run() -> Result<Value, String> {
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "dispute-get" => {
-            let q: DisputeQuery = input_strict()?;
+            let q: DisputeQuery = input_strict_from(&input_source, cmd_name)?;
             get_dispute(&q)
         }
         [op, rev, dispute_id] if op == "dispute-get" => {
@@ -628,11 +849,11 @@ fn run() -> Result<Value, String> {
             get_dispute(&q)
         }
         [op] if op == "correction-advisories" => {
-            let resp = compute_correction_advisories(&input_strict()?)?;
+            let resp = compute_correction_advisories(&input_strict_from(&input_source, cmd_name)?)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "epistemic-open" => {
-            let req: EpistemicOpenInput = input_strict()?;
+            let req: EpistemicOpenInput = input_strict_from(&input_source, cmd_name)?;
             let handle = memoria::decapod_kernel::epistemic_open_investigation(
                 &req.repo_dir,
                 &req.agent_id,
@@ -643,7 +864,7 @@ fn run() -> Result<Value, String> {
             serde_json::to_value(handle).map_err(|e| e.to_string())
         }
         [op] if op == "epistemic-exchange" => {
-            let req: EpistemicExchangeInput = input_strict()?;
+            let req: EpistemicExchangeInput = input_strict_from(&input_source, cmd_name)?;
             memoria::decapod_kernel::epistemic_record_exchange(
                 &req.worktree_dir,
                 &req.agent_id,
@@ -655,7 +876,7 @@ fn run() -> Result<Value, String> {
             )
         }
         [op] if op == "epistemic-consume-approval" => {
-            let req: EpistemicConsumeApprovalInput = input_strict()?;
+            let req: EpistemicConsumeApprovalInput = input_strict_from(&input_source, cmd_name)?;
             memoria::decapod_kernel::epistemic_consume_approval_receipt(
                 &req.worktree_dir,
                 &req.agent_id,
@@ -665,7 +886,7 @@ fn run() -> Result<Value, String> {
             )
         }
         [op] if op == "epistemic-admit" => {
-            let req: memoria::decapod_kernel::EpistemicAdmitRequest = input_strict()?;
+            let req: memoria::decapod_kernel::EpistemicAdmitRequest = input_strict_from(&input_source, cmd_name)?;
             let receipt = memoria::decapod_kernel::epistemic_admit_resolution(&req)?;
             let evidence_ref = receipt.to_evidence_ref()?;
             Ok(json!({
@@ -674,7 +895,7 @@ fn run() -> Result<Value, String> {
             }))
         }
         [op] if op == "epistemic-reopen" => {
-            let req: EpistemicReopenInput = input_strict()?;
+            let req: EpistemicReopenInput = input_strict_from(&input_source, cmd_name)?;
             memoria::decapod_kernel::epistemic_reopen_dispute(
                 &req.worktree_dir,
                 &req.agent_id,
@@ -686,7 +907,7 @@ fn run() -> Result<Value, String> {
             )
         }
         [op] if op == "epistemic-verify" => {
-            let req: EpistemicVerifyInput = input_strict()?;
+            let req: EpistemicVerifyInput = input_strict_from(&input_source, cmd_name)?;
             memoria::decapod_kernel::epistemic_verify_resolution_receipt(
                 &req.worktree_dir,
                 &req.agent_id,
@@ -694,9 +915,9 @@ fn run() -> Result<Value, String> {
                 &req.expected_dispute_nodes,
             )
         }
-        [op] if op == "rank" => rank_search(&input()?),
-        [op] if op == "recover-research" => recover_related_research(&input()?),
-        [op] if op == "resurface-context" => resurface_context(&input()?),
+        [op] if op == "rank" => rank_search(&input_from(&input_source, cmd_name)?),
+        [op] if op == "recover-research" => recover_related_research(&input_from(&input_source, cmd_name)?),
+        [op] if op == "resurface-context" => resurface_context(&input_from(&input_source, cmd_name)?),
         [op, rev, query, now] if op == "evidence" => evidence_query(
             rev,
             query,
@@ -711,42 +932,42 @@ fn run() -> Result<Value, String> {
             limit.parse().map_err(|_| "invalid limit")?,
             DEFAULT_STALE_AFTER_SECS,
         ),
-        [op] if op == "evidence-v2" => evidence_query_v2(&input()?),
-        [op] if op == "lineage" => note_lineage(&input()?),
+        [op] if op == "evidence-v2" => evidence_query_v2(&input_from(&input_source, cmd_name)?),
+        [op] if op == "lineage" => note_lineage(&input_from(&input_source, cmd_name)?),
         [op] if op == "edges" => Ok(edge_inventory()),
-        [op] if op == "review-dependencies" => review_dependencies(&input()?),
-        [op] if op == "bitemporal-recall" => bitemporal_recall(&input()?),
-        [op] if op == "capture-provenance" => capture_conversation_notes(&input()?),
-        [op] if op == "conversation-recall" => conversation_recall(&input()?),
+        [op] if op == "review-dependencies" => review_dependencies(&input_from(&input_source, cmd_name)?),
+        [op] if op == "bitemporal-recall" => bitemporal_recall(&input_from(&input_source, cmd_name)?),
+        [op] if op == "capture-provenance" => capture_conversation_notes(&input_from(&input_source, cmd_name)?),
+        [op] if op == "conversation-recall" => conversation_recall(&input_from(&input_source, cmd_name)?),
         [op] if op == "client-capabilities" => Ok(client_capabilities()),
-        [op] if op == "share-enqueue" => enqueue_share(&input()?),
+        [op] if op == "share-enqueue" => enqueue_share(&input_from(&input_source, cmd_name)?),
         [op] if op == "share-queue" => list_share_queue(),
-        [op] if op == "share-drain" => drain_share_queue(&input()?),
-        [op] if op == "reading-save" => save_reading_item(&input()?),
-        [op] if op == "reading-state" => update_reading_state(&input()?),
-        [op] if op == "reading-search" => search_reading_list(&input()?),
-        [op] if op == "cited-recall" => recall_cited_passages(&input()?),
+        [op] if op == "share-drain" => drain_share_queue(&input_from(&input_source, cmd_name)?),
+        [op] if op == "reading-save" => save_reading_item(&input_from(&input_source, cmd_name)?),
+        [op] if op == "reading-state" => update_reading_state(&input_from(&input_source, cmd_name)?),
+        [op] if op == "reading-search" => search_reading_list(&input_from(&input_source, cmd_name)?),
+        [op] if op == "cited-recall" => recall_cited_passages(&input_from(&input_source, cmd_name)?),
         [op] if op == "index-conversations" => {
-            let report = index_local_conversations(&input()?)?;
+            let report = index_local_conversations(&input_from(&input_source, cmd_name)?)?;
             serde_json::to_value(report).map_err(|e| e.to_string())
         }
         [op] if op == "adapter-capabilities" => Ok(local_adapter_capabilities()),
-        [op] if op == "revoke-conversation" => revoke_local_conversation(&input()?),
+        [op] if op == "revoke-conversation" => revoke_local_conversation(&input_from(&input_source, cmd_name)?),
         [op] if op == "search-history" => {
-            let resp = search_turns_and_notes(&input()?)?;
+            let resp = search_turns_and_notes(&input_from(&input_source, cmd_name)?)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "handoff" => {
-            let h = build_portable_handoff(&input()?)?;
+            let h = build_portable_handoff(&input_from(&input_source, cmd_name)?)?;
             serde_json::to_value(h).map_err(|e| e.to_string())
         }
         [op] if op == "ablation-bench" => {
             let report = run_retrieval_ablation(None);
             serde_json::to_value(report).map_err(|e| e.to_string())
         }
-        [op] if op == "derived-view" => handle_derived_view(&input()?),
+        [op] if op == "derived-view" => handle_derived_view(&input_from(&input_source, cmd_name)?),
         [op] if op == "librarian" => {
-            let resp = librarian_query(&input()?)?;
+            let resp = librarian_query(&input_from(&input_source, cmd_name)?)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "librarian-mediated" => {
@@ -757,27 +978,27 @@ fn run() -> Result<Value, String> {
             let provider = FileBackedHostAuthority {
                 policy_path: std::path::PathBuf::from(policy_path),
             };
-            let resp = librarian_query_mediated(&provider, &input()?, None)?;
+            let resp = librarian_query_mediated(&provider, &input_from(&input_source, cmd_name)?, None)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "librarian-boundaries" => Ok(os_isolation_boundaries()),
-        [op] if op == "publish-preview" => publish_preview(&input_strict()?),
-        [op] if op == "publish-apply" => publish_apply(&input_strict()?),
-        [op] if op == "publish-withdraw" => publish_withdraw(&input_strict()?),
-        [op] if op == "follow-add" => follow_add(&input_strict()?),
+        [op] if op == "publish-preview" => publish_preview(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "publish-apply" => publish_apply(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "publish-withdraw" => publish_withdraw(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "follow-add" => follow_add(&input_strict_from(&input_source, cmd_name)?),
         [op] if op == "follow-list" => follow_list(),
-        [op] if op == "follow-remove" => follow_remove(&input_strict()?),
-        [op] if op == "follow-refresh" => follow_refresh(&input_strict()?),
-        [op] if op == "follow-recall" => follow_recall(&input_strict()?),
-        [op] if op == "follow-import" => follow_import(&input_strict()?),
+        [op] if op == "follow-remove" => follow_remove(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "follow-refresh" => follow_refresh(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "follow-recall" => follow_recall(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "follow-import" => follow_import(&input_strict_from(&input_source, cmd_name)?),
         [op] if op == "core-info" => Ok(core_info()),
         [op, rev] if op == "scan-injection" => scan_injection(rev, None),
         [op, rev, node_id] if op == "scan-injection" => {
             scan_injection(rev, Some(node_id.parse().map_err(|_| "invalid node_id")?))
         }
-        [op] if op == "save-link" => save_link(&input()?),
+        [op] if op == "save-link" => save_link(&input_from(&input_source, cmd_name)?),
         [op, link_id] if op == "why-then" => why_then(link_id),
-        [op] if op == "why-now" => why_now(&input()?),
+        [op] if op == "why-now" => why_now(&input_from(&input_source, cmd_name)?),
         [op, link_id, rev, now] if op == "why-now" => why_now(&WhyNowRequest {
             link_id: link_id.clone(),
             revision: rev.clone(),
@@ -785,8 +1006,8 @@ fn run() -> Result<Value, String> {
             max_sensitivity: None,
             record: true,
         }),
-        [op] if op == "link-comment" => add_user_commentary(&input()?),
-        [op] if op == "revise-interpretation" => revise_interpretation(&input()?),
+        [op] if op == "link-comment" => add_user_commentary(&input_from(&input_source, cmd_name)?),
+        [op] if op == "revise-interpretation" => revise_interpretation(&input_from(&input_source, cmd_name)?),
         [op, link_id] if op == "inspect-link" => inspect_link(link_id),
         [op, mode] if op == "mascot" => run_mascot_cmd(mode, None),
         [op, mode, out] if op == "mascot" => run_mascot_cmd(mode, Some(out)),
@@ -854,5 +1075,55 @@ mod tests {
         assert_eq!(parsed.remote.as_deref(), Some("origin"));
 
         assert!(parse_sync_overrides(false, std::io::Cursor::new(b"{not-json")).is_err());
+    }
+
+    #[test]
+    fn stdin_json_commands_fail_fast_on_tty_without_blocking() {
+        let err = read_request_utf8(&InputSource::Stdin, true, BlockingReader, "remember")
+            .expect_err("TTY stdin must fail fast without reading");
+        assert!(
+            err.contains("INTERACTIVE_STDIN_REQUIRED"),
+            "expected structured INTERACTIVE_STDIN_REQUIRED error, got: {err}"
+        );
+        assert!(err.contains("remember"));
+        assert!(err.contains("--input"));
+        assert!(err.contains("--help"));
+    }
+
+    #[test]
+    fn inline_and_file_input_sources_bypass_tty_without_blocking() {
+        let inline = read_request_utf8(
+            &InputSource::Inline(r#"{"text":"ok"}"#.into()),
+            true,
+            BlockingReader,
+            "remember",
+        )
+        .expect("inline input works on TTY");
+        assert_eq!(inline, r#"{"text":"ok"}"#);
+
+        let tmp = std::env::temp_dir().join(format!(
+            "memoria-main-input-test-{}.json",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, r#"{"query":"harbor"}"#).unwrap();
+        let file_res = read_request_utf8(
+            &InputSource::File(tmp.clone()),
+            true,
+            BlockingReader,
+            "rank",
+        )
+        .expect("file input works on TTY");
+        let _ = std::fs::remove_file(&tmp);
+        assert_eq!(file_res, r#"{"query":"harbor"}"#);
+    }
+
+    #[test]
+    fn subcommand_help_covers_core_and_discover_commands() {
+        for cmd in ["remember", "revise", "get", "rank", "capture", "disputes", "mcp"] {
+            let doc = subcommand_help(cmd).expect("known command must return help JSON");
+            assert_eq!(doc["command"], cmd);
+            assert!(doc["usage"].as_str().is_some_and(|s| !s.is_empty()));
+        }
+        assert!(subcommand_help("totally-nonexistent-subcommand").is_none());
     }
 }
