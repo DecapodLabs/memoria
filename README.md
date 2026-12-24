@@ -29,6 +29,12 @@ Try the [Inter-Bot Communications walkthrough](docs/examples.md#inter-bot-commun
   <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
 </p>
 
+## See Memoria in action
+
+[Watch The anatomy of durable intelligence (5:12)](https://decapodlabs.ai/films/#walkthrough) to follow a retry rule through four engineering sessions. Check the linked records and use Git history to see what was available at each revision.
+
+Try the [Inter-Bot Communications walkthrough](docs/examples.md#inter-bot-communications-walkthrough) with separate writer and reader clones, a correction and a historical answer.
+
 <p align="center"><a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
 <p align="center"><strong>Keep open-source memory independent.</strong></p>
 <p align="center">Support the work that keeps your agents' knowledge yours.</p>

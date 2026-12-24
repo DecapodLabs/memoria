@@ -10,6 +10,8 @@ continuity accepts outstanding_only. Obligation rows report searched responses. 
 
 continuity accepts project and as_of, with optional role, recipient, revision and checkpoint. remember accepts versioned links and an outgoing preview. revise accepts an expected store, revision, node ID and record digest.
 
+The [independent reader walkthrough](../../../docs/examples.md#inter-bot-communications-walkthrough) exercises this contract. A fresh clone resolves the correction for its recipient. Pinning the earlier revision returns the earlier answer without rewriting either source record.
+
 ## Governed Epistemic Reconciliation & Graph-Backed PRISM CLI Interfaces (`#138`, `#168`)
 
 Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/store.rs`):
@@ -211,7 +213,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600`
+- Repository signal fingerprint: `5440d69a791da1ccf6004d4597938fd9d546c65469a0d9c00c0a70ec9c499de2`
 - Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (33 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (51 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
