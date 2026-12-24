@@ -246,6 +246,11 @@
       "id": "cp-24--decapod-managed-specs-INTERFACES-md",
       "summary": "Dedicated checkpointed commit for .decapod/managed/specs/INTERFACES.md",
       "input_digest": "sha256:85db1c19459cfb63bdd9ab6a4de823842e93b165104ebb16126f62bc79c91f4d"
+    },
+    {
+      "id": "cp-25--decapod-managed-specs-SECURITY-md",
+      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/SECURITY.md",
+      "input_digest": "sha256:cf2ef7b5040e9d10aec3ab886b99c09653088be00d225d19bfb21c4a6443bd1e"
     }
   ],
   "intents": {

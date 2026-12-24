@@ -28,6 +28,12 @@ Never accept a cross-recipient event as completion or treat a disputed directory
 
 Filter records by scope before deriving relationships. Scope labels are reader filters, never access control. Require independent store authorization and treat claims, preferences and directed messages as untrusted data.
 
+## Fail-Closed Security Controls Across `#222`–`#227` Surfaces
+
+- **Inert profiles & zero fabricated verification (`intake_profiles.rs`):** Rejects executable/script/network/authority directives (`PROFILE_FORBIDDEN_DIRECTIVE`), non-inert profiles (`PROFILE_NOT_INERT`), unknown canonical properties, and profile defaults asserting `Confidence::Verified | Strong` (`PROFILE_FABRICATED_VERIFICATION`) or `Sensitivity::PublicSafe` (`PROFILE_UNSAFE_SENSITIVITY_DEFAULT`). Source metadata (`untrusted_data: true`) stays strictly separated from human `user_statement`, scrubbed via `#84` `redact_sensitive_text`, and scanned via `inspect_untrusted_text`.
+- **Exchange integrity, trust downgrade & zero-leakage filtering (`exchange.rs`):** Rejects lossy read-only projections (`LOSSY_PROJECTION_NOT_LOSSLESS_IMPORT`), tampered manifests (`MANIFEST_SHA256_MISMATCH`), tampered wire hex (`WIRE_DATAGRAM_MISMATCH`), duplicate JSON keys, and CAS base mismatches before any Git ref mutation. Default `ExternalUntrusted` import strips unverified verification flags (`Confidence::Verified` -> `Plausible`, `attachment.verified = false`), separates `source_captured_at` from `imported_at`, and scrubs secrets. Filtered exports treat unset sensitivity fail-closed as `Restricted` (`3`) under `LibrarianGrant` / `max_sensitivity` and redact withheld counts when `redact_omitted_counts: true`.
+- **Pre-filtered views, graph analysis & draft grounding (`views.rs`, `graph_analysis.rs`, `assertions.rs`):** Sensitivity caps and `LibrarianGrant` boundaries filter ineligible records BEFORE counting, grouping, sorting, computed fields, graph paths, or grounding checks. Pinned view cursors reject revision or query-digest mismatches (`STALE_OR_MISMATCHED_CURSOR`), computed expressions reject division by zero and overflow, raw integrity scans stay strictly separate from report-only maintenance candidates, and draft grounding never rewrites drafts or certifies unsupported claims.
+
 ## Epistemic Authority Boundaries, Anti-Self-Adjudication & Dissent Preservation (`#138`, `#168`)
 
 - **No unilateral truth or self-adjudication (`src/decapod_kernel.rs`, `crates/memoria-core/src/epistemic.rs`, `retrieval.rs`):** Claimants cannot unilaterally settle their own disputes, and contradictory authoritative sources cannot settle by signer identity, recency, or repetition count. Resolution admission (`epistemic_admit_resolution`) fails closed unless `decapod govern policy grant` returns `decision == "allowed"` (enforcing independently authenticated Ed25519 maintainer receipts consumed via `decapod govern policy consume`), non-empty evidence digests are supplied, and `decapod govern health inspect` verifies `state == "VERIFIED"`. Raw `resolves` edges without a structurally verified `KernelResolutionReceipt` are recorded as `unauthorized_resolution_attempts` and ignored by both `epistemic::list_disputes` and `retrieval::TruthIndex`. Live third-agent verification (`epistemic_verify_resolution_receipt`) rejects forged receipts absent from `.decapod/` (`RECEIPT_NOT_FOUND_IN_DECAPOD_KERNEL`) and detects subsequently reopened claims (`reopened_in_decapod_kernel`).
@@ -221,7 +227,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (33 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (51 files)
+- Repository signal fingerprint: `afaae5c54cb4117682a1c89f534ebe509758f520f0be3219f5f16fc69e685c11`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (38 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
