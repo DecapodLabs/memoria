@@ -311,6 +311,11 @@
       "id": "cp-37-fix-q223-git-identity",
       "summary": "Set hermetic repo-local git user.name and user.email in tests/qualification_223_227.rs temp_repo fixture",
       "input_digest": "sha256:69fd669e7e48e70f7ab27177001e7c1885f310193cb05cad9eb5f94bbaf78f3a"
+    },
+    {
+      "id": "cp-38-q222-hermetic-oracle",
+      "summary": "Add zero-memoria_core pure-Rust wire/graph/negative-control #222 oracle alongside external Python oracle cross-check",
+      "input_digest": "sha256:6bee598aecfabf37a1c7aa282a138cf82b46550622a1a4f995a4389560a08023"
     }
   ],
   "intents": {
