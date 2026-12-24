@@ -62,6 +62,94 @@ def check_core_pin(manifest):
     }, "CLI must pin the exact workspace core")
 
 
+def _update_workspace_and_core_pin(raw_toml, target_version):
+    require(
+        re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", target_version),
+        f"Expected stable semantic version X.Y.Z (got {target_version!r})",
+    )
+    lines = raw_toml.splitlines(keepends=True)
+    section = None
+    ws_version_updated = 0
+    core_pin_updated = 0
+    out = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and not stripped.startswith("[["):
+            section = stripped.split("#", 1)[0].strip()
+            out.append(line)
+            continue
+        if section == "[workspace.package]" and re.match(r'^version\s*=\s*"[^"]*"', stripped):
+            newline = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+            out.append(f'version = "{target_version}"{newline}')
+            ws_version_updated += 1
+            continue
+        if section == "[dependencies]" and re.match(r'^memoria-core\s*=\s*\{', stripped):
+            newline = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+            out.append(
+                f'memoria-core = {{ path = "crates/memoria-core", version = "={target_version}" }}{newline}'
+            )
+            core_pin_updated += 1
+            continue
+        out.append(line)
+
+    require(ws_version_updated == 1, f"Expected 1 [workspace.package] version line, found {ws_version_updated}")
+    require(core_pin_updated == 1, f"Expected 1 [dependencies] memoria-core pin line, found {core_pin_updated}")
+    updated = "".join(out)
+    parsed = tomllib.loads(updated)
+    require(parsed["workspace"]["package"]["version"] == target_version, "Workspace version update mismatch")
+    check_core_pin(parsed)
+    return updated
+
+
+def prepare(version=None, *, repo_root=None, refresh_lockfile=True, emit_json=False):
+    root = Path(repo_root) if repo_root is not None else Path(".")
+    cargo_toml = root / "Cargo.toml"
+    require(cargo_toml.is_file(), f"Cargo.toml not found at {cargo_toml}")
+    raw_toml = cargo_toml.read_text(encoding="utf-8")
+    manifest = tomllib.loads(raw_toml)
+    target_version = version if version is not None else manifest["workspace"]["package"]["version"]
+    updated_toml = _update_workspace_and_core_pin(raw_toml, target_version)
+
+    changed_files = []
+    if updated_toml != raw_toml:
+        cargo_toml.write_text(updated_toml, encoding="utf-8")
+        changed_files.append("Cargo.toml")
+
+    cargo_lock = root / "Cargo.lock"
+    if refresh_lockfile:
+        lock_before = cargo_lock.read_bytes() if cargo_lock.is_file() else None
+        subprocess.run(
+            [
+                "cargo",
+                "metadata",
+                "--format-version",
+                "1",
+                "--offline",
+                "--manifest-path",
+                str(cargo_toml),
+            ],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        lock_after = cargo_lock.read_bytes() if cargo_lock.is_file() else None
+        if lock_after != lock_before:
+            changed_files.append("Cargo.lock")
+
+    report = {
+        "schema_version": "memoria.release-prepare.v1",
+        "version": target_version,
+        "tag": "v" + target_version,
+        "core_pin": "=" + target_version,
+        "changed": bool(changed_files),
+        "changed_files": changed_files,
+    }
+    if emit_json:
+        print(json.dumps(report, sort_keys=True))
+    return report
+
+
 def _parse_allowed_signers_entries(content):
     entries = []
     for raw in content.splitlines():
@@ -488,9 +576,22 @@ def github(expected_tag_object=None, evidence_path=None):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
-        raise SystemExit("Expected gate, github, check-glibc or a workspace package")
+        raise SystemExit("Expected prepare, gate, github, check-glibc or a workspace package")
     command = argv[0]
-    if command == "gate":
+    if command == "prepare":
+        parser = argparse.ArgumentParser(prog="release.py prepare")
+        parser.add_argument("version", nargs="?", default=None)
+        parser.add_argument("--repo-root", default=".")
+        parser.add_argument("--no-lockfile", action="store_true")
+        parser.add_argument("--json", action="store_true", dest="emit_json")
+        parsed = parser.parse_args(argv[1:])
+        prepare(
+            parsed.version,
+            repo_root=parsed.repo_root,
+            refresh_lockfile=not parsed.no_lockfile,
+            emit_json=parsed.emit_json,
+        )
+    elif command == "gate":
         parser = argparse.ArgumentParser(prog="release.py gate")
         parser.add_argument("tag")
         parser.add_argument("--policy-ref", default=DEFAULT_POLICY_REF)
@@ -523,7 +624,7 @@ def main(argv=None):
     elif command in ("memoria-core", "memoria-ai"):
         publish(command)
     else:
-        raise SystemExit("Expected gate, github, check-glibc or a workspace package")
+        raise SystemExit("Expected prepare, gate, github, check-glibc or a workspace package")
 
 
 if __name__ == "__main__":

@@ -766,13 +766,22 @@ impl Snapshot {
         base: &str,
         graph: &Graph,
         node_blobs: &Map<u32, String>,
+        aux_blobs: &Map<u32, String>,
     ) -> Result<String> {
         let graph_bytes = serde_json::to_vec(graph).map_err(|_| "graph encoding")?;
         let graph_hash = oid(&["hash-object", "-w", "--stdin"], &graph_bytes)?;
-        let mut files = Vec::with_capacity((node_blobs.len() + 1) * 64);
+        let mut files = Vec::with_capacity((node_blobs.len() + 2) * 64);
         files.extend(format!("100644 blob {graph_hash}\tgraph\0").bytes());
         for (id, hash) in node_blobs {
             files.extend(format!("100644 blob {hash}\t{id}\0").bytes());
+        }
+        if !aux_blobs.is_empty() {
+            let mut aux_entries = Vec::with_capacity(aux_blobs.len() * 64);
+            for (id, hash) in aux_blobs {
+                aux_entries.extend(format!("100644 blob {hash}\t{id}.json\0").bytes());
+            }
+            let aux_tree = oid(&["mktree", "-z"], &aux_entries)?;
+            files.extend(format!("040000 tree {aux_tree}\taux\0").bytes());
         }
         let data = oid(&["mktree", "-z"], &files)?;
         let mut root = Vec::new();
@@ -789,13 +798,17 @@ impl Snapshot {
     }
 
     pub fn tree(&self, base: &str) -> Result<String> {
+        self.tree_with_aux(base, &Map::new())
+    }
+
+    pub fn tree_with_aux(&self, base: &str, aux_blobs: &Map<u32, String>) -> Result<String> {
         let mut node_blobs = Map::new();
         for (id, n) in &self.records {
             let bytes = n.encode(&self.graph).map_err(|e| format!("{e:?}"))?;
             let hash = oid(&["hash-object", "-w", "--stdin"], &bytes)?;
             node_blobs.insert(*id, hash);
         }
-        Self::build_tree_from_blobs(base, &self.graph, &node_blobs)
+        Self::build_tree_from_blobs(base, &self.graph, &node_blobs, aux_blobs)
     }
 }
 
