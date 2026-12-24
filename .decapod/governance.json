@@ -181,6 +181,11 @@
       "id": "cp-11-crates-memoria-core-src-graph-analys",
       "summary": "Dedicated checkpointed commit for crates/memoria-core/src/graph_analysis.rs",
       "input_digest": "sha256:d55ca60e8356211aa8d97dc4e2f0d9cab1fa956cb61fb461f520c81992e19c35"
+    },
+    {
+      "id": "cp-12-crates-memoria-core-src-assertions-r",
+      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/assertions.rs",
+      "input_digest": "sha256:928609b28d5757ec4c4f05a8cf4184ae13a09583dbcd1f9bd71ecde17792d942"
     }
   ],
   "intents": {
