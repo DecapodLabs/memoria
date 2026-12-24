@@ -1,0 +1,53 @@
+name: Distribution runner recovery
+
+on:
+  workflow_run:
+    workflows: ["Memoria distribution"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Existing Memoria distribution workflow run ID to inspect or recover
+        required: true
+        type: string
+      dry_run:
+        description: Classify and emit report without calling rerun-failed-jobs
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: distribution-recovery-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: >-
+      github.repository == 'DecapodLabs/memoria' &&
+      (
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Classify and recover confirmed unassigned hosted runner jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          args=(--repo "$GITHUB_REPOSITORY" --run-id "$TARGET_RUN_ID")
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 packaging/runner_recovery.py "${args[@]}"

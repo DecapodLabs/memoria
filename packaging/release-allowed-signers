@@ -1,0 +1,6 @@
+# Approved SSH release signing authority for DecapodLabs/memoria stable tags (vX.Y.Z).
+# Verified against immutable tags:
+# - v0.1.0: tag 286a142b049803143622caddb5aec8c94fafea02 -> commit 674495a6f8a71a4ccb60de633d4592d621ca16c6
+# - v0.1.1: tag 6c168e8f4338d635d3fadf3915003adc44093821 -> commit bcaeaa747cb2665ce47af7cc3358edf155f4f270
+# - v0.2.0: tag b716b638e050651e272c4b6ee4aa0089a2ee3847 -> commit 900ad4be9f8a7903e23c58a6c8de5ae0ad7f2a48
+29316054+alexhraber@users.noreply.github.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGPQ/7bJTwiabyWhwwO28Fx8nAByvNt2xvxgfmggfMdE

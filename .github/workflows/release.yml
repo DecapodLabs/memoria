@@ -14,6 +14,7 @@ on:
       - flake.lock
       - packaging/**
       - .github/workflows/release.yml
+      - .github/workflows/distribution-recovery.yml
   pull_request:
     branches: [main]
     paths: *inputs
@@ -36,6 +37,10 @@ jobs:
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
       tag: ${{ steps.plan.outputs.tag }}
+      tag_object: ${{ steps.plan.outputs.tag_object }}
+      signer: ${{ steps.plan.outputs.signer }}
+      key_fingerprint: ${{ steps.plan.outputs.key_fingerprint }}
+      policy_source: ${{ steps.plan.outputs.policy_source }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,14 +49,75 @@ jobs:
       - id: plan
         env:
           TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          EVENT_NAME: ${{ github.event_name }}
+          MEMORIA_RELEASE_ALLOWED_SIGNERS: ${{ vars.RELEASE_ALLOWED_SIGNERS }}
         run: |
-          sha=$GITHUB_SHA
+          set -euo pipefail
+          sha="$GITHUB_SHA"
+          tag_object=""
+          signer=""
+          key_fingerprint=""
+          policy_source=""
           if [[ -n "$TAG" ]]; then
-            sha=$(python3 packaging/release.py gate "$TAG")
+            git fetch --no-tags origin main:refs/remotes/origin/main
+            git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+            evidence_file="$RUNNER_TEMP/release-plan-evidence.json"
+            gate_args=(gate "$TAG" --policy-ref origin/main --evidence "$evidence_file" --json)
+            if [[ "$EVENT_NAME" == "push" ]]; then
+              gate_args+=(--expected-target "$GITHUB_SHA")
+            fi
+            plan_json=$(python3 packaging/release.py "${gate_args[@]}")
+            sha=$(printf '%s' "$plan_json" | jq -r .target_commit)
+            tag_object=$(printf '%s' "$plan_json" | jq -r .tag_object)
+            signer=$(printf '%s' "$plan_json" | jq -r .signer)
+            key_fingerprint=$(printf '%s' "$plan_json" | jq -r .key_fingerprint)
+            policy_source=$(printf '%s' "$plan_json" | jq -r .policy_source)
+            {
+              echo "### Verified Signed Release Tag"
+              echo ""
+              echo "- **Tag:** \`$TAG\`"
+              echo "- **Tag object:** \`$tag_object\`"
+              echo "- **Target commit:** \`$sha\`"
+              echo "- **Signer:** \`$signer\` (\`$key_fingerprint\`)"
+              echo "- **Trusted policy:** \`$policy_source\`"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha=$sha"
+            echo "tag=$TAG"
+            echo "tag_object=$tag_object"
+            echo "signer=$signer"
+            echo "key_fingerprint=$key_fingerprint"
+            echo "policy_source=$policy_source"
+          } >> "$GITHUB_OUTPUT"
+      - if: steps.plan.outputs.tag != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-plan-evidence
+          path: ${{ runner.temp }}/release-plan-evidence.json
+          overwrite: true
       - run: python3 -m unittest discover -s packaging
+
+  linux-compat:
+    needs: plan
+    if: needs.plan.outputs.tag == ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: x86_64-unknown-linux-gnu}
+          - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Build and qualify Debian 12 (glibc 2.36) Linux archive
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"])')
+          bash packaging/build_linux_archive.sh "${{ matrix.target }}" "$version" "$RUNNER_TEMP/memoria-v$version-${{ matrix.target }}.tar.gz" 2.36
 
   nix:
     needs: plan
@@ -88,6 +154,7 @@ jobs:
     needs: [plan, nix]
     if: github.event_name != 'pull_request'
     strategy:
+      fail-fast: false
       matrix: *platforms
     runs-on: ${{ matrix.os }}
     steps:
@@ -109,6 +176,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.tag != ''
     strategy:
+      fail-fast: false
       matrix: *platforms
     runs-on: ${{ matrix.os }}
     steps:
@@ -116,15 +184,17 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build and verify native archive
+      - if: runner.os == 'macOS'
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build and verify native macOS archive
+        if: runner.os == 'macOS'
         env:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
           cargo build --release --locked --bin memoria
           target/release/memoria --version | jq -e --arg v "${TAG#v}" '.name=="memoria" and .version==$v'
-          mkdir dist
+          mkdir -p dist
           python3 - "dist/memoria-$TAG-${{ matrix.target }}.tar.gz" <<'PY'
           import gzip, sys, tarfile
           with gzip.GzipFile(sys.argv[1], "wb", mtime=0) as stream:
@@ -136,6 +206,13 @@ jobs:
                       entry.mode = 0o755
                       archive.addfile(entry, binary)
           PY
+      - name: Build and qualify Debian 12 (glibc 2.36) Linux archive
+        if: runner.os == 'Linux'
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          mkdir -p dist
+          bash packaging/build_linux_archive.sh "${{ matrix.target }}" "${TAG#v}" "dist/memoria-$TAG-${{ matrix.target }}.tar.gz" 2.36
       - uses: actions/upload-artifact@v4
         with:
           name: memoria-${{ matrix.target }}
@@ -162,8 +239,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
+          TAG_OBJECT: ${{ needs.plan.outputs.tag_object }}
+          RELEASE_EVIDENCE_PATH: ${{ runner.temp }}/release-evidence.json
         run: |
-          python3 packaging/release.py github
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          python3 packaging/release.py github --tag-object "$TAG_OBJECT" --evidence "$RELEASE_EVIDENCE_PATH"
+          {
+            echo "### Published Release Evidence"
+            echo ""
+            echo "- **Tag:** \`$TAG\`"
+            echo "- **Verified tag object:** \`$TAG_OBJECT\`"
+            echo "- **Target commit:** \`$(jq -r .target_commit "$RELEASE_EVIDENCE_PATH")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
           file=packaging/homebrew/memoria.rb
           git diff --quiet -- "$file" && exit 0
           test "$(gh release view --json tagName -q .tagName)" = "$TAG" || exit 0
@@ -173,6 +261,11 @@ jobs:
           test "$current" = "$(git rev-parse "HEAD:$file")"
           gh api -X PUT "$api" -f branch=main -f sha="$current" \
             -f message="Sync Homebrew formula for $TAG" -f content="$(base64 -w0 "$file")" --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence
+          path: ${{ runner.temp }}/release-evidence.json
+          overwrite: true
 
   crates:
     needs: [plan, build]

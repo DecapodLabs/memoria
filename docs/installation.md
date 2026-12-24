@@ -16,7 +16,7 @@ Homebrew, release archives and Cargo are available today. Nix can build a checko
 
 ### Install with Homebrew
 
-Homebrew and [GitHub Releases](https://github.com/DecapodLabs/memoria/releases/latest) provide native binaries for Apple Silicon and Intel macOS, and ARM64 and x86-64 Linux with glibc. Git manages the store. No Rust toolchain is needed for these binaries.
+Homebrew and [GitHub Releases](https://github.com/DecapodLabs/memoria/releases/latest) provide native binaries for Apple Silicon and Intel macOS, and ARM64 and x86-64 GNU/Linux. Git manages the store. No Rust toolchain is needed for these binaries.
 
 ```sh
 brew install DecapodLabs/tap/memoria
@@ -24,6 +24,20 @@ memoria --version
 ```
 
 Run `brew update` followed by `brew upgrade memoria` to upgrade and `brew test DecapodLabs/tap/memoria` to check the installed version. Agents can parse the JSON from `memoria --version` and check `name`, `crate_name` and `version` before writing data.
+
+### Linux runtime compatibility (glibc floor)
+
+Direct GNU/Linux release archives (`aarch64-unknown-linux-gnu` and `x86_64-unknown-linux-gnu`) and the corresponding Linux Homebrew formula payload dynamically link against the system glibc loader. Keep direct archive results separate from Homebrew and the self-contained Nix closure:
+
+- **Published `v0.1.1` and `v0.2.0` archives (immutable):** Both `aarch64-unknown-linux-gnu` and `x86_64-unknown-linux-gnu` binaries were built on Ubuntu 24.04 and import `GLIBC_2.39` (verified via `readelf -V`). They run on Ubuntu 24.04+ and other distributions with glibc 2.39+, and fail before `main` on Debian 12 (glibc 2.36). Existing tags, archives, and checksums for `v0.1.1` and `v0.2.0` are preserved unchanged.
+- **Declared oldest supported GNU/Linux floor (future releases):** Release builds after `v0.2.0` build native Linux archives inside Debian 12 (bookworm, **glibc 2.36**) on both `aarch64` and `x86_64`, enforce `<= GLIBC_2.36` via automated `readelf -V` symbol checks on the extracted release binary, and execute the extracted binary offline in Debian 12 userspace before publishing.
+- **No-compilation fallback for older Linux distributions (including Debian 12 on `v0.1.1`/`v0.2.0`):** Use the signed Nix closure from `https://memoria.cachix.org`, which carries its own runtime closure instead of relying on host glibc 2.39 (verified offline on Debian 12 ARM64 with local builds disabled):
+
+```sh
+nix run --accept-flake-config github:DecapodLabs/memoria/v0.1.1 -- --version
+```
+
+Replace `/v0.1.1` with any release tag with flake support, or omit the tag to run `main`.
 
 ### Nix with optional Cachix substitution
 

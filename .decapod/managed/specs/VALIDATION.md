@@ -31,9 +31,9 @@ Check an independent reader, pending content, a signed squash followed by anothe
 
 # Validation
 
-## Release delivery (#175, #185)
+## Release delivery (#175, #185, #202, #207, #208, #209)
 
-Before release, run the packaging unit tests with Python 3.11 or later, lint the workflow and dry-run a locked Cargo workspace publication. Verify the prepared CLI version and inspect package contents. Keep these checks separate from the required Linux Decapod proof. After publication verify all four archives, both indexed packages, a fresh CLI installation, the Homebrew upgrade and trusted cache substitution.
+Before release, run `python3 -m unittest discover -s packaging` with Python 3.11 or later (covering `packaging/test_release.py` and `packaging/test_runner_recovery.py`: `#208` crates.io 403 prompt failure, concurrent-publication final read-only check, lost-response recovery, delayed indexing, mismatched archive rejection, and partial-workspace replay; `#209` disposable Ed25519 SSH tag signing, unapproved signer, tampered/unsigned signature, lightweight tag, tag/target mismatch, unavailable verification, and immutable `v0.1.1` tag binding; `#202` `readelf -V` GLIBC version floor enforcement `<= 2.36` vs `2.39` and `GLIBC_PRIVATE`; and `#207` recorded `51217436544` / `51462175188` job metadata, disposable multi-attempt recovery, exhaustion diagnostics, all-four-native-outcomes accounting, and negative controls for user cancellations, superseded runs, timeouts, real build failures, checksum mismatches, and auth denials), lint `.github/workflows/release.yml` and `.github/workflows/distribution-recovery.yml` with `actionlint`, and dry-run a locked Cargo workspace publication. PR and `main` runs continuously qualify Linux compatibility (`linux-compat` in `.github/workflows/release.yml` calling `packaging/build_linux_archive.sh` natively on `ubuntu-24.04` and `ubuntu-24.04-arm` inside Debian 12, running `check-glibc --max-glibc 2.36` on the extracted archive binary, and executing it offline in `debian:12-slim`); shipped release archive verification on Debian 12 applies to future authorized release tags without altering immutable `v0.1.1`/`v0.2.0` artifacts. Keep these checks separate from the required Linux Decapod proof. After publication, verify all four archives, both indexed packages, a fresh CLI installation, the Homebrew upgrade, and trusted cache substitution.
 
 ## Project Purpose
 Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod
@@ -184,7 +184,7 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- CI workflows (4): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
+- CI workflows (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
 - Integration test targets (53): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, (+37 more)
 <!-- decapod:codebase-contract:end -->
 
@@ -192,7 +192,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b96085f859cba8bef0dfb140b8312c67c7d169921897c0155bdf77ed939b7da8`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (56 files)
+- Repository signal fingerprint: `d42f79e4fce9ed7fb9e60aa66ca4f0f0b872c553c4f3929cc5d961ac96f925f1`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (56 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
