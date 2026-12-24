@@ -301,6 +301,11 @@
       "id": "cp-35-entrypoint-gemini-md",
       "summary": "Refresh Decapod 0.201.0 entrypoint GEMINI.md",
       "input_digest": "sha256:b22a850fe3ebf63c1b367bc1ed71792e6a36d35ac4d1b8fdb00f45e210e17f17"
+    },
+    {
+      "id": "cp-36-manifest-and-spec-reviews",
+      "summary": "Update .decapod/managed/.manifest.json and bind explicit living-spec reviews",
+      "input_digest": "sha256:9eaefa15090217027245e02a6b09eae4c0c84ccc8a08e3924ea6669eae3e721f"
     }
   ],
   "intents": {
@@ -340,6 +345,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated architecture spec with #222-#227 memoria-core modules (intake_profiles, exchange, views, graph_analysis, assertions) and #120/#121/#122/#134/#136/#137/#170/#174 extensions.",
+          "reviewed_code_fingerprint": "afaae5c54cb4117682a1c89f534ebe509758f520f0be3219f5f16fc69e685c11",
+          "reviewed_diff_fingerprint": "f9353b793923837d6b491b090b3b64716af34098d6b771dfbef83e2aab6c28ce",
+          "spec_material_hash": "9d3cfbfbf61d2f39d5405bc719c69ba7a15b5df758a53c73ae4386c780eda8fc"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented all #222-#227 CLI and MemoriaEngine interfaces (profile-*, exchange-*, view-*, context-pack, graph-*, assertions, ground-draft, extract-document) matching src/main.rs and store::discover().",
+          "reviewed_code_fingerprint": "afaae5c54cb4117682a1c89f534ebe509758f520f0be3219f5f16fc69e685c11",
+          "reviewed_diff_fingerprint": "f9353b793923837d6b491b090b3b64716af34098d6b771dfbef83e2aab6c28ce",
+          "spec_material_hash": "3e2407d38960d17e2c1633e056f804b583b1214299f2904a6d30664d14026a46"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Reviewed against #222-#227 scope; daemonless local Git operational model unchanged.",
+          "reviewed_code_fingerprint": "afaae5c54cb4117682a1c89f534ebe509758f520f0be3219f5f16fc69e685c11",
+          "reviewed_diff_fingerprint": "f9353b793923837d6b491b090b3b64716af34098d6b771dfbef83e2aab6c28ce",
+          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documented fail-closed sensitivity/grant filtering, inert profile enforcement, lossy import rejection, ExternalUntrusted trust downgrade, and pinned cursor verification.",
+          "reviewed_code_fingerprint": "afaae5c54cb4117682a1c89f534ebe509758f520f0be3219f5f16fc69e685c11",
+          "reviewed_diff_fingerprint": "f9353b793923837d6b491b090b3b64716af34098d6b771dfbef83e2aab6c28ce",
+          "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
@@ -348,7 +387,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798083293Z"
+      "updated_at": "1798087230Z"
     },
     "trajectory": {
       "active_boundaries": [
