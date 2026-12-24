@@ -186,6 +186,11 @@
       "id": "cp-12-crates-memoria-core-src-assertions-r",
       "summary": "Dedicated checkpointed commit for crates/memoria-core/src/assertions.rs",
       "input_digest": "sha256:928609b28d5757ec4c4f05a8cf4184ae13a09583dbcd1f9bd71ecde17792d942"
+    },
+    {
+      "id": "cp-13-crates-memoria-core-src-lib-rs",
+      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/lib.rs",
+      "input_digest": "sha256:7d5367280f428fb745225dcb3da8806cf29170cb4304bfe0751c682b21ebe0df"
     }
   ],
   "intents": {
