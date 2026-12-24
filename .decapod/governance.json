@@ -161,6 +161,11 @@
       "id": "cp-07-crates-memoria-core-src-review-rs",
       "summary": "Dedicated checkpointed commit for crates/memoria-core/src/review.rs",
       "input_digest": "sha256:02a8fa556269e0e8d61dd818dbf71fda63037e4d561715b92a7e751c42daf845"
+    },
+    {
+      "id": "cp-08-crates-memoria-core-src-intake-profi",
+      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/intake_profiles.rs",
+      "input_digest": "sha256:77fc826c8b9ad231d614f19c9307656c79f332006e8215ad35845ae4d34b4075"
     }
   ],
   "intents": {
