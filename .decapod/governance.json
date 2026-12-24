@@ -281,6 +281,11 @@
       "id": "cp-31--decapod-managed--manifest-json",
       "summary": "Dedicated checkpointed commit for .decapod/managed/.manifest.json",
       "input_digest": "sha256:f7e33ae5a5d5740cd351e78179315636c5a22fce69b6385c5853d585c170c51b"
+    },
+    {
+      "id": "cp-32-entrypoint-agents-md",
+      "summary": "Refresh Decapod 0.201.0 entrypoint AGENTS.md",
+      "input_digest": "sha256:40088697c7d0e04dd9235780ff79a4836741e6deabce055b76d7d4859aa4a60a"
     }
   ],
   "intents": {
