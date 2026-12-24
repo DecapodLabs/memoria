@@ -296,6 +296,11 @@
       "id": "cp-34-entrypoint-codex-md",
       "summary": "Refresh Decapod 0.201.0 entrypoint CODEX.md",
       "input_digest": "sha256:2fa0e5d2a2976fd32f62a2ba992853cc3ecc3cbab473100b1c6e13c497d40760"
+    },
+    {
+      "id": "cp-35-entrypoint-gemini-md",
+      "summary": "Refresh Decapod 0.201.0 entrypoint GEMINI.md",
+      "input_digest": "sha256:b22a850fe3ebf63c1b367bc1ed71792e6a36d35ac4d1b8fdb00f45e210e17f17"
     }
   ],
   "intents": {
