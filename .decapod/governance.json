@@ -126,6 +126,11 @@
       "id": "cp-00-dockerfile-pin",
       "summary": "Refresh managed Dockerfile pin for Decapod 0.201.0",
       "input_digest": "sha256:1a21a148a56aa45b864a4b9ff2c05fc6a49f8c16cf1bbd4c5e6ed6228485ecea"
+    },
+    {
+      "id": "cp-01-crates-memoria-core-src-store-rs",
+      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/store.rs",
+      "input_digest": "sha256:ebccb81fed9c6e07345e76962947273f49866403080522d8e44bae4f1f0d0c1e"
     }
   ],
   "intents": {
