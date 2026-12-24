@@ -231,6 +231,11 @@
       "id": "cp-21-tests-qualification-222-negative-con",
       "summary": "Dedicated checkpointed commit for tests/qualification_222_negative_controls.rs",
       "input_digest": "sha256:e534928d0b8d8ace8a166a49584625043c9378a020ae478f8096635aaeabf73e"
+    },
+    {
+      "id": "cp-22-docs-benchmarks-backlog-222-227-qual",
+      "summary": "Dedicated checkpointed commit for docs/benchmarks/backlog-222-227-qualification.md",
+      "input_digest": "sha256:c4ecb3fc391b45205c096d38cbfb5d695bd9832c0435286a0bfc7bc9d2011193"
     }
   ],
   "intents": {
