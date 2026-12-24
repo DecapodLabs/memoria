@@ -109,6 +109,17 @@
     "base_commit": "9236897a9cc2e48de774cea9149cb7024fa1878f",
     "target_base": "origin/main"
   },
+  "claims": {
+    "claim-cli-219-220": {
+      "statement": "memoria get REV ID auto-detects v2_flat vs Glacier storage formats (#219), and stdin-reading CLI commands fail fast on interactive TTYs while supporting --input, --file, and <subcommand> --help (#220)",
+      "falsifier": "Any v2_flat get returns false storage_format or found:false for an existing note, or interactive TTY stdin blocks instead of failing fast with INTERACTIVE_STDIN_REQUIRED",
+      "status": "supported",
+      "proof_refs": [
+        "src/main.rs",
+        "tests/cli_get_and_stdin_219_220.rs"
+      ]
+    }
+  },
   "checkpoints": [
     {
       "id": "cp-00-init",
@@ -179,27 +190,32 @@
       "id": "cp-13-refresh",
       "summary": "chore(specs): refresh generated projection .decapod/managed/specs/VALIDATION.md",
       "input_digest": "sha256:89857a396e1731e10028288c26581f8a7e054a970ffe8497476b660439bfcdb6"
+    },
+    {
+      "id": "cp-final-gov",
+      "summary": "Record final #219 and #220 claim, trajectory, and canonical spec reviews",
+      "input_digest": "sha256:2e3c813f157895ada31694aaaff5fab266063816cf32d254c40bb58d0c6fc563"
     }
   ],
   "intents": {
-    "intent:change_01MAJVKY5MQ7X5VGTV5XS65CC0": {
+    "intent:run_cli_219_220": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero new dependencies; preserve existing Glacier get and piped-stdin CLI contracts byte-compatibly"
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core/src/glacier_cli.rs, src/main.rs, tests/cli_get_and_stdin_219_220.rs, .decapod/managed/specs/INTERFACES.md"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAJVKY5MQ7X5VGTV5XS65CC0",
+      "id": "intent:run_cli_219_220",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix #219 format-aware memoria get and #220 TTY stdin fail-fast + subcommand --help",
-      "refined_intent": "Fix #219 format-aware memoria get and #220 TTY stdin fail-fast + subcommand --help",
+      "raw_intent": "Fix #219 format-aware memoria get REV ID and #220 interactive TTY stdin fail-fast + --input/--file + subcommand --help",
+      "refined_intent": "Dispatch get REV ID across v2_flat and Glacier commits, fail fast on TTY stdin without blocking, add --input/--file and <subcommand> --help, and prove with tests",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -218,6 +234,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "No component ownership, storage schema, or dependency boundary changes",
+          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
+          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
+          "spec_material_hash": "2cd7d2a2fd223557a18aac680675d1b1d528559af6da5511ba0146da63d2b8b3"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented #219 format-aware memoria get REV ID and #220 interactive TTY stdin fail-fast, --input/--file, and <subcommand> --help",
+          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
+          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
+          "spec_material_hash": "47c650db689f614ec7e27e09b0bf296eeb0fb42836364670f9fa2d55dfab5042"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No change to release delivery, sync topology, or deployment operations",
+          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
+          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
+          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Preserves redacted tombstones and fail-closed corrupt-store checks without altering security policy",
+          "reviewed_code_fingerprint": "964d5ad6b5c4812e22c36ec489dd21e7a64acc656bfec54170f4b26ca6476600",
+          "reviewed_diff_fingerprint": "2ca6d511a46438f0f2a5f3b4dfec0bdd6ff35805afb85513fcbdc8a91f569901",
+          "spec_material_hash": "e0e7ad10eca1a674da3578fb219db89c967485974bf7b0040d4118335124d3af"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Fix #219 format-aware memoria get and #220 TTY stdin fail-fast + subcommand --help",
@@ -226,51 +276,101 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798076781Z"
+      "updated_at": "1798077337Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero new dependencies; preserve existing Glacier get and piped-stdin CLI contracts byte-compatibly"
       ],
-      "artifact_hash": "sha256:c5ca8f44b5e3384027985a86ef257becfff11a2463419504c849968c9c1258b0",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:2b2cf86711cd890f41647dea1527a6384a7635018c03dcc23bb3a34a47218213",
+      "checks": [
+        {
+          "name": "cargo_test_bin_memoria",
+          "status": "passed"
+        },
+        {
+          "name": "cargo_test_cli_get_and_stdin_219_220",
+          "status": "passed"
+        },
+        {
+          "name": "cargo_test_ops_and_mandatory_classification",
+          "status": "passed"
+        }
+      ],
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAJVKY5MQ7X5VGTV5XS65CC0",
+            "intent_id": "intent:run_cli_219_220",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAJVKY5MQ7X5VGTV5XS65CC0",
+            "intent_id": "intent:run_cli_219_220",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:run_cli_219_220",
+            "event_id": "event:4",
+            "intent_id": "intent:run_cli_219_220",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "run_cli_219_220": {
+            "evidence_only": true,
+            "id": "run_cli_219_220",
+            "intent_id": "intent:run_cli_219_220",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "src/main.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "src/main.rs",
+                  "tests/cli_get_and_stdin_219_220.rs"
+                ],
+                "proof_refs": [
+                  "cargo_test_bin_memoria",
+                  "cargo_test_cli_get_and_stdin_219_220",
+                  "cargo_test_ops_and_mandatory_classification"
+                ],
+                "scope": [
+                  "crates/memoria-core/src/glacier_cli.rs, src/main.rs, tests/cli_get_and_stdin_219_220.rs, .decapod/managed/specs/INTERFACES.md"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
-      "destination": "pull request",
       "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAJVKY5MQ7X5VGTV5XS65CC0",
-      "modified_files": [],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+      "inspected_files": [
+        "crates/memoria-core/src/glacier_cli.rs",
+        "src/main.rs"
+      ],
+      "intent_id": "intent:run_cli_219_220",
+      "modified_files": [
+        "crates/memoria-core/src/glacier_cli.rs",
+        "src/main.rs",
+        "tests/cli_get_and_stdin_219_220.rs"
       ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core/src/glacier_cli.rs, src/main.rs, tests/cli_get_and_stdin_219_220.rs, .decapod/managed/specs/INTERFACES.md"
       ],
-      "run_id": "branch_01MAJVKYCWXZD8PGW6C8F2RHT1",
+      "run_id": "run_cli_219_220",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01majvjn2c1hzbp4",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
