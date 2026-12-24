@@ -119,6 +119,11 @@
       "id": "cp-01-get-format",
       "summary": "fix(glacier_cli): add format-aware get_node_by_id supporting v2_flat and Glacier (#219, #92)",
       "input_digest": "sha256:225a718934568efe8f0d7187da480d10565b9fc28d02641329a216a316b52819"
+    },
+    {
+      "id": "cp-02-cli-stdin-help",
+      "summary": "fix(cli): dispatch get via format-aware lookup, fail fast on TTY stdin, and add --input/--file and subcommand --help (#219, #220)",
+      "input_digest": "sha256:027feba2038ca8bbb67da74aca648cfc8f2d2d648715624e6115816149991114"
     }
   ],
   "intents": {
