@@ -34,7 +34,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:144104aec526d7b359718b4c700ff8693b3d28234b18638d1d2d8d1d4aef55c8"
+reviewed_sources_digest = "sha256:1e6740811b0dc22b644efe3c5669b194dc9f806efd5a1e5c558945e3a98c6e27"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"
@@ -56,7 +56,7 @@ required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:0ab63e8f634266fa61bb5c58c3fa38e544a597a4cde8d465942030d8f5cc59cf"
+reviewed_commands_digest = "sha256:92b55fe1f85553c200759eda96fbd87b122815c10a1f2383edff411024fd3178"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -75,7 +75,12 @@ reason = "Manual workflow_dispatch template-fork updater guarded against running
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/release.yml"
 ci_only = true
-reason = "Tag-triggered/manual release workflow builds standalone multi-platform memoria binaries, SHA-256 checksums, and GitHub Release assets; underlying CLI behavior is verified offline by memoria-journey-fixture (cargo test --locked)."
+reason = "Tag-triggered/manual release workflow builds standalone multi-platform memoria binaries (with Debian 12 glibc 2.36 qualification on Linux), signed tag authority verification, SHA-256 checksums, and GitHub Release assets; underlying packaging/gate/glibc behavior is verified offline by packaging/test_release.py and memoria-journey-fixture (cargo test --locked)."
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/distribution-recovery.yml"
+ci_only = true
+reason = "Trusted main-only workflow_run/workflow_dispatch recovery workflow inspecting hosted GitHub Actions job metadata and calling rerun-failed-jobs for confirmed unassigned hosted runners without publishing secrets; underlying classification, bounded backoff, and negative-control logic is verified offline by packaging/test_runner_recovery.py."
 
 [proof.repository_contract.executions.memoria-journey-fixture]
 directory = "."

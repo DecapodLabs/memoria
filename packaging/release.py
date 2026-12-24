@@ -1,10 +1,12 @@
 """Release from an existing stable tag on main. Run with Python 3.11+."""
+import argparse
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -18,6 +20,24 @@ TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin",
            "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu")
 VERSION = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
 TAG = "v" + VERSION
+ALLOWED_SIGNERS_REL_PATH = "packaging/release-allowed-signers"
+DEFAULT_POLICY_REF = "origin/main"
+MAX_LINUX_GLIBC = "2.36"
+POLL_ATTEMPTS = 36
+POLL_INTERVAL_SECONDS = 5
+
+GOOD_SSH_SIG_RE = re.compile(
+    r'Good "git" signature for (?P<signer>\S+) with (?P<key_type>\S+) key (?P<fingerprint>\S+)'
+)
+CRATES_HTTP_403_RE = re.compile(
+    r"(?:status\s+403\b|http\s+403\b|\b403\s+forbidden\b|api\s+errors\s*\(status\s+403\b)",
+    re.IGNORECASE,
+)
+GLIBC_SYMBOL_RE = re.compile(r"\bGLIBC_([0-9]+(?:\.[0-9]+)*)\b")
+
+
+class CratesAuthorizationError(PermissionError):
+    """Raised promptly when crates.io returns a definitive HTTP 403 rejection."""
 
 
 def require(condition, message):
@@ -29,6 +49,12 @@ def output(*command):
     return subprocess.check_output(command, text=True).strip()
 
 
+def redact_secret(text, secret):
+    if not text or not secret:
+        return text or ""
+    return text.replace(secret, "[REDACTED]")
+
+
 def check_core_pin(manifest):
     version = manifest["workspace"]["package"]["version"]
     require(manifest["dependencies"]["memoria-core"] == {
@@ -36,10 +62,155 @@ def check_core_pin(manifest):
     }, "CLI must pin the exact workspace core")
 
 
-def gate(tag):
+def _parse_allowed_signers_entries(content):
+    entries = []
+    for raw in content.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        entries.append(line)
+    return entries
+
+
+def _resolve_trusted_allowed_signers(policy_ref=DEFAULT_POLICY_REF, allowed_signers_file=None):
+    explicit_file = allowed_signers_file or os.environ.get("MEMORIA_RELEASE_ALLOWED_SIGNERS_FILE", "").strip()
+    if explicit_file:
+        path = Path(explicit_file)
+        require(path.is_file(), f"Trusted allowed-signers file not found: {path}")
+        content = path.read_text(encoding="utf-8")
+        require(_parse_allowed_signers_entries(content),
+                f"Trusted allowed-signers file contains no signer entries: {path}")
+        return content, f"file:{path}"
+
+    env_signers = os.environ.get("MEMORIA_RELEASE_ALLOWED_SIGNERS", "").strip()
+    if env_signers:
+        require(_parse_allowed_signers_entries(env_signers),
+                "MEMORIA_RELEASE_ALLOWED_SIGNERS contains no signer entries")
+        return env_signers + "\n", "env:MEMORIA_RELEASE_ALLOWED_SIGNERS"
+
+    spec = f"{policy_ref}:{ALLOWED_SIGNERS_REL_PATH}"
+    try:
+        content = output("git", "show", spec)
+    except subprocess.CalledProcessError as err:
+        raise RuntimeError(f"Trusted release authority policy unavailable at {spec}") from err
+    require(_parse_allowed_signers_entries(content),
+            f"Trusted release authority policy at {spec} contains no signer entries")
+    return content + "\n", spec
+
+
+def _parse_annotated_tag_header(raw_tag):
+    headers = {}
+    for line in raw_tag.splitlines():
+        if not line.strip():
+            break
+        if " " in line:
+            key, value = line.split(" ", 1)
+            headers.setdefault(key, value.strip())
+    return headers
+
+
+def verify_signed_tag(tag, *, policy_ref=DEFAULT_POLICY_REF, allowed_signers_file=None,
+                      expected_target=None, ssh_program=None):
     require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag), "Expected stable release tag")
-    sha = output("git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
-    subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/main"], check=True)
+    tag_ref = f"refs/tags/{tag}"
+    try:
+        obj_type = output("git", "cat-file", "-t", tag_ref)
+    except subprocess.CalledProcessError as err:
+        raise ValueError(f"Release tag {tag} does not exist locally") from err
+    require(obj_type == "tag",
+            f"Release tag {tag} must be a signed annotated tag (got {obj_type}, lightweight tags are rejected)")
+
+    tag_object = output("git", "rev-parse", "--verify", tag_ref)
+    target_commit = output("git", "rev-parse", "--verify", f"{tag_ref}^{{commit}}")
+    raw_tag = output("git", "cat-file", "-p", tag_ref)
+    headers = _parse_annotated_tag_header(raw_tag)
+    require(headers.get("object") == target_commit,
+            f"Tag {tag} header object mismatch ({headers.get('object')} != {target_commit})")
+    require(headers.get("type") == "commit",
+            f"Tag {tag} must target a commit object (got {headers.get('type')})")
+    require(headers.get("tag") == tag,
+            f"Tag substitution detected: ref {tag} carries embedded tag {headers.get('tag')!r}")
+    if expected_target:
+        require(target_commit == expected_target,
+                f"Tag {tag} target mismatch: verified target {target_commit} != expected {expected_target}")
+
+    signers_content, policy_source = _resolve_trusted_allowed_signers(
+        policy_ref=policy_ref,
+        allowed_signers_file=allowed_signers_file,
+    )
+
+    program = ssh_program or os.environ.get("MEMORIA_SSH_KEYGEN", "").strip() or shutil.which("ssh-keygen")
+    if not program or not Path(program).is_file() or not os.access(program, os.X_OK):
+        raise RuntimeError(
+            f"Tag signature verification unavailable for {tag}: ssh-keygen executable not found"
+        )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        signers_path = Path(tmp) / "allowed_signers"
+        signers_path.write_text(signers_content, encoding="utf-8")
+        os.chmod(signers_path, 0o600)
+        try:
+            result = subprocess.run(
+                [
+                    "git",
+                    "-c", "gpg.format=ssh",
+                    "-c", f"gpg.ssh.program={program}",
+                    "-c", f"gpg.ssh.allowedSignersFile={signers_path}",
+                    "verify-tag",
+                    tag_ref,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError as err:
+            raise RuntimeError(f"Tag signature verification unavailable for {tag}: {err}") from err
+
+    combined = "\n".join(part for part in (result.stdout, result.stderr) if part).strip()
+    lower = combined.lower()
+    match = GOOD_SSH_SIG_RE.search(combined)
+    if result.returncode != 0 or not match:
+        if any(marker in lower for marker in (
+            "cannot run", "no such file", "unable to", "not found", "permission denied",
+            "allowed signers file", "unsupported",
+        )):
+            raise RuntimeError(f"Tag signature verification unavailable for {tag}: {combined}")
+        if "no signature found" in lower:
+            raise ValueError(f"Tag {tag} ({tag_object}) has no SSH signature")
+        if "no principal matched" in lower or 'good "git" signature with ' in lower:
+            raise ValueError(
+                f"Tag {tag} ({tag_object}) signed by unapproved signer under trusted policy {policy_source}"
+            )
+        raise ValueError(
+            f"Invalid SSH signature on tag {tag} ({tag_object}) under trusted policy {policy_source}: "
+            f"{combined or f'exit {result.returncode}'}"
+        )
+
+    return {
+        "schema_version": "memoria.release-plan.v1",
+        "tag": tag,
+        "version": tag.removeprefix("v"),
+        "tag_object": tag_object,
+        "target_commit": target_commit,
+        "signer": match.group("signer"),
+        "key_type": match.group("key_type"),
+        "key_fingerprint": match.group("fingerprint"),
+        "policy_source": policy_source,
+        "signature_status": "verified",
+    }
+
+
+def gate(tag, *, policy_ref=DEFAULT_POLICY_REF, allowed_signers_file=None,
+         expected_target=None, evidence_path=None, emit_json=False, ssh_program=None):
+    evidence = verify_signed_tag(
+        tag,
+        policy_ref=policy_ref,
+        allowed_signers_file=allowed_signers_file,
+        expected_target=expected_target,
+        ssh_program=ssh_program,
+    )
+    sha = evidence["target_commit"]
+    subprocess.run(["git", "merge-base", "--is-ancestor", sha, policy_ref], check=True)
     # GitHub also offers automatic source archives of the complete tag.
     private = output("git", "ls-tree", "-r", "--name-only", sha, "--",
                      "note-data", ".decapod/memoria", "memoria.json", ".env")
@@ -52,7 +223,14 @@ def gate(tag):
     require(any(p.startswith(("src/", "crates/memoria-core/src/")) or
                 p in ("Cargo.lock", "Cargo.toml", "crates/memoria-core/Cargo.toml")
                 for p in paths), "No package change at tag")
-    print(sha)
+    if evidence_path:
+        Path(evidence_path).write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n",
+                                      encoding="utf-8")
+    if emit_json:
+        print(json.dumps(evidence, sort_keys=True))
+    else:
+        print(sha)
+    return evidence
 
 
 def indexed(package):
@@ -90,6 +268,13 @@ def indexed(package):
     return True
 
 
+def is_crates_authorization_rejection(returncode, stdout, stderr):
+    if returncode == 0:
+        return False
+    combined = f"{stdout or ''}\n{stderr or ''}"
+    return bool(CRATES_HTTP_403_RE.search(combined))
+
+
 def publish(package):
     if package == "memoria-ai":
         require(indexed("memoria-core"), "Core not indexed")
@@ -108,15 +293,83 @@ def upload(package, token):
         require(name in ("Cargo.toml", "Cargo.toml.orig", "Cargo.lock", ".cargo_vcs_info.json",
                          "README.md") or re.fullmatch(r"src/(?:[\w-]+/)*[\w-]+\.rs", name), name)
     subprocess.run(["cargo", "publish", "--dry-run", *args], check=True)
-    result = subprocess.run(["cargo", "publish", *args],
-                            env=dict(os.environ, CARGO_REGISTRY_TOKEN=token))
-    # A lost response after upload is recoverable. Only the index confirms success.
-    for _ in range(36):
+    result = subprocess.run(
+        ["cargo", "publish", *args],
+        env=dict(os.environ, CARGO_REGISTRY_TOKEN=token),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    safe_stdout = redact_secret(result.stdout or "", token)
+    safe_stderr = redact_secret(result.stderr or "", token)
+    if safe_stdout:
+        sys.stdout.write(safe_stdout)
+    if safe_stderr:
+        sys.stderr.write(safe_stderr)
+
+    if is_crates_authorization_rejection(result.returncode, safe_stdout, safe_stderr):
+        # Preserve one final read-only check in case a concurrent verified publication landed.
         if indexed(package):
             return
-        time.sleep(5)
-    result.check_returncode()
-    raise TimeoutError(package + " missing from sparse index")
+        raise CratesAuthorizationError(
+            f"crates.io rejected cargo publish for {package} {VERSION} with HTTP 403 "
+            f"(definitive authorization rejection); final read-only index check found no "
+            f"concurrent verified publication. Inspect the CARGO_REGISTRY_TOKEN secret "
+            f"for {package} (HTTP 403 alone does not identify which token restriction "
+            f"rejected the request) and retry only the failed crates job on signed tag {TAG}."
+        )
+
+    # A lost response after upload is recoverable. Only the index confirms success.
+    for attempt in range(POLL_ATTEMPTS):
+        if indexed(package):
+            return
+        if attempt + 1 < POLL_ATTEMPTS:
+            time.sleep(POLL_INTERVAL_SECONDS)
+    if result.returncode != 0:
+        raise subprocess.CalledProcessError(
+            result.returncode, result.args, output=safe_stdout, stderr=safe_stderr
+        )
+    raise TimeoutError(f"{package} {VERSION} missing from sparse index")
+
+
+def parse_glibc_version(version):
+    cleaned = version.removeprefix("GLIBC_").strip()
+    require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", cleaned),
+            f"Invalid GLIBC version token: {version!r}")
+    return tuple(int(part) for part in cleaned.split("."))
+
+
+def extract_glibc_versions(readelf_output):
+    has_private = "GLIBC_PRIVATE" in readelf_output
+    found = sorted(set(GLIBC_SYMBOL_RE.findall(readelf_output)), key=parse_glibc_version)
+    return found, has_private
+
+
+def verify_linux_binary_glibc(binary_path, max_glibc=MAX_LINUX_GLIBC, *, readelf_output=None):
+    max_allowed = parse_glibc_version(max_glibc)
+    if readelf_output is None:
+        path = Path(binary_path)
+        require(path.is_file(), f"Linux binary not found: {path}")
+        try:
+            readelf_output = output("readelf", "-V", str(path))
+        except (OSError, subprocess.CalledProcessError) as err:
+            raise RuntimeError(f"readelf -V failed for {path}: {err}") from err
+    versions, has_private = extract_glibc_versions(readelf_output)
+    require(not has_private, f"{binary_path} imports non-portable GLIBC_PRIVATE symbols")
+    require(versions,
+            f"No GLIBC_* symbol versions found in readelf -V output for {binary_path}")
+    max_required = versions[-1]
+    require(
+        parse_glibc_version(max_required) <= max_allowed,
+        f"{binary_path} requires GLIBC_{max_required}, exceeding maximum supported GLIBC_{max_glibc}",
+    )
+    return {
+        "binary": str(binary_path),
+        "max_allowed_glibc": max_glibc,
+        "max_required_glibc": max_required,
+        "glibc_versions": versions,
+        "compatible": True,
+    }
 
 
 def digest(path):
@@ -154,12 +407,27 @@ def release_notes(tag):
             "\n\n`memoria rank` remains the default. The opt-in `memoria prism-relevance` "
             "command requires caller-supplied history."
         )
+    else:
+        notes += (
+            f"\n\n**Linux compatibility.** Direct GNU/Linux archives (`aarch64-unknown-linux-gnu` "
+            f"and `x86_64-unknown-linux-gnu`) are built and qualified against Debian 12 "
+            f"(glibc {MAX_LINUX_GLIBC}). For older Linux distributions without local compilation, "
+            f"use the signed Nix closure: "
+            f"`nix run --accept-flake-config github:DecapodLabs/memoria/{tag} -- --version`."
+        )
     return notes
 
 
-def github():
+def github(expected_tag_object=None, evidence_path=None):
     repo = "repos/DecapodLabs/memoria"
-    require(output("git", "rev-parse", "HEAD") == output("git", "rev-parse", TAG + "^{commit}"), TAG)
+    tag_ref = f"refs/tags/{TAG}"
+    head = output("git", "rev-parse", "HEAD")
+    target = output("git", "rev-parse", "--verify", f"{tag_ref}^{{commit}}")
+    require(head == target, TAG)
+    tag_object = output("git", "rev-parse", "--verify", tag_ref)
+    if expected_tag_object:
+        require(tag_object == expected_tag_object,
+                f"Tag object mismatch for {TAG}: {tag_object} != {expected_tag_object}")
     releases = json.loads(output("gh", "api", "--paginate", "--slurp", repo + "/releases"))
     existing = next((r for page in releases for r in page if r["tag_name"] == TAG), None)
     if not existing:
@@ -197,19 +465,66 @@ def github():
         formula = path.read_text()
         old = re.search(r'  version "(.*?)"', formula)[1]
         formula = formula.replace(f'version "{old}"', f'version "{VERSION}"')
-        for target, sha in zip(TARGETS, sums.values()):
-            pattern = rf'({target}\.tar\.gz"\s+sha256 ")[a-f0-9]{{64}}"'
+        for target_triple, sha in zip(TARGETS, sums.values()):
+            pattern = rf'({target_triple}\.tar\.gz"\s+sha256 ")[a-f0-9]{{64}}"'
             formula, count = re.subn(pattern, lambda m: m[1] + sha + '"', formula)
-            require(count == 1, target)
+            require(count == 1, target_triple)
         path.write_text(formula)
+
+        evidence = {
+            "schema_version": "memoria.release-evidence.v1",
+            "tag": TAG,
+            "version": VERSION,
+            "tag_object": tag_object,
+            "target_commit": target,
+            "archives_sha256": sums,
+        }
+        if evidence_path:
+            Path(evidence_path).write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n",
+                                          encoding="utf-8")
+        return evidence
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv:
+        raise SystemExit("Expected gate, github, check-glibc or a workspace package")
+    command = argv[0]
+    if command == "gate":
+        parser = argparse.ArgumentParser(prog="release.py gate")
+        parser.add_argument("tag")
+        parser.add_argument("--policy-ref", default=DEFAULT_POLICY_REF)
+        parser.add_argument("--allowed-signers", default=None)
+        parser.add_argument("--expected-target", default=None)
+        parser.add_argument("--evidence", default=None)
+        parser.add_argument("--json", action="store_true", dest="emit_json")
+        parsed = parser.parse_args(argv[1:])
+        gate(
+            parsed.tag,
+            policy_ref=parsed.policy_ref,
+            allowed_signers_file=parsed.allowed_signers,
+            expected_target=parsed.expected_target,
+            evidence_path=parsed.evidence,
+            emit_json=parsed.emit_json,
+        )
+    elif command == "github":
+        parser = argparse.ArgumentParser(prog="release.py github")
+        parser.add_argument("--tag-object", default=os.environ.get("TAG_OBJECT") or None)
+        parser.add_argument("--evidence", default=os.environ.get("RELEASE_EVIDENCE_PATH") or None)
+        parsed = parser.parse_args(argv[1:])
+        github(expected_tag_object=parsed.tag_object, evidence_path=parsed.evidence)
+    elif command == "check-glibc":
+        parser = argparse.ArgumentParser(prog="release.py check-glibc")
+        parser.add_argument("binary")
+        parser.add_argument("--max-glibc", default=MAX_LINUX_GLIBC)
+        parsed = parser.parse_args(argv[1:])
+        report = verify_linux_binary_glibc(parsed.binary, max_glibc=parsed.max_glibc)
+        print(json.dumps(report, sort_keys=True))
+    elif command in ("memoria-core", "memoria-ai"):
+        publish(command)
+    else:
+        raise SystemExit("Expected gate, github, check-glibc or a workspace package")
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "gate":
-        gate(sys.argv[2])
-    elif sys.argv[1] == "github":
-        github()
-    elif sys.argv[1] in ("memoria-core", "memoria-ai"):
-        publish(sys.argv[1])
-    else:
-        raise SystemExit("Expected gate, github or a workspace package")
+    main()

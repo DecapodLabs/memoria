@@ -26,13 +26,15 @@ Describe the configured project from purpose to architecture to implementation d
 
 Use the seeded context below as a starting point to verify against repository sources. Replace example diagrams, suggested controls, targets, tables, and blank fields with source-grounded prose; mark non-applicable topics with a reason. Do not adopt a store, queue, server, CI provider, replay guarantee, or service level merely because it appears in a template.
 
-## Standalone release and distribution (#175, #185)
+## Standalone release and distribution (#175, #185, #202, #207, #208, #209)
 
-Use a stable signed tag on a package-changing commit already in main. The tag must match the shared workspace version. The distribution workflow never creates a tag. For a partial release, dispatch from main with the existing tag. Preserve every existing archive, verify GitHub digests against the checksum files and resume any incomplete draft before publishing it.
+Use a signed annotated stable tag (`git tag -s vX.Y.Z`) on a package-changing commit already in `main`. The tag must match the shared workspace version and pass `packaging/release.py::verify_signed_tag` / `gate` against trusted release authority policy (`origin/main:packaging/release-allowed-signers` or the repository variable `RELEASE_ALLOWED_SIGNERS`) before any publishing job runs (`#209`). Planning binds the annotated tag object OID, embedded tag name, expected version, and exact target commit OID, records the verified tag object, target commit, and signer fingerprint in release evidence (`release-plan-evidence` and `release-evidence` artifacts + job summary), and rejects lightweight tags, unsigned/tampered tags, unapproved signers, tag substitution, target mismatches, or unavailable verification tooling without altering existing releases. Existing immutable tags `v0.1.1` (`6c168e8f4338d635d3fadf3915003adc44093821` -> `bcaeaa747cb2665ce47af7cc3358edf155f4f270`) and `v0.2.0` remain unchanged. The distribution workflow never creates a tag. For a partial release, dispatch from `main` with the existing signed tag or rerun only the failed job. Preserve every existing archive, verify GitHub digests against the checksum files, and resume any incomplete draft before publishing it.
 
-Build the executable natively on ARM64 and x86-64 for both Linux and macOS. The registry job dry-runs and publishes the core first. It verifies the indexed archive, uploads the CLI, then installs the indexed CLI into an empty prefix and checks its JSON version. The packaged formula follows the latest GitHub release. The public tap polls independently.
+Build the executable natively on ARM64 and x86-64 for both Linux and macOS. GNU/Linux release archives build inside Debian 12 (bookworm, glibc 2.36) via `packaging/build_linux_archive.sh`, verify the extracted release binary via `packaging/release.py check-glibc --max-glibc 2.36` (`readelf -V`), and execute the extracted binary offline (`--network=none`) inside `debian:12-slim` on both `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` (`#202`). `docs/installation.md` keeps direct archive compatibility (immutable `v0.1.1`/`v0.2.0` requiring glibc 2.39 vs future releases targeting glibc 2.36) strictly separate from Homebrew and the verified no-compilation signed Nix Cachix closure (`nix run --accept-flake-config github:DecapodLabs/memoria/v0.1.1 -- --version`).
 
-Only trusted main and release jobs may populate Cachix. Verify substitution separately on clean runners with local compilation disabled. A local Nix evaluation or source build does not prove a cache hit.
+The registry job dry-runs and publishes `memoria-core` before `memoria-ai`, verifies the indexed `.crate` archive checksum, manifest, exact sibling pin, and exact `src/**/*.rs` contents, skips already-published versions on replay, and installs the indexed CLI into an empty prefix to check its JSON version. On a definitive crates.io HTTP 403 authorization rejection, `packaging/release.py::upload` performs one final read-only sparse index check for a concurrent verified publication and then fails promptly (`CratesAuthorizationError`, naming package, version, `cargo publish`, and `CARGO_REGISTRY_TOKEN` with redacted output and without speculating on which restriction rejected the request), while preserving bounded 36×5s index polling for successful or ambiguous (lost-response) uploads (`#208`). `packaging/README.md` distinguishes initial bootstrap registration from routine version updates (`publish-update` for existing `memoria-core` and `memoria-ai`) and documents retrying only the failed job on the existing signed tag. The packaged formula follows the latest GitHub release; the public tap polls independently.
+
+Only trusted `main` and release jobs may populate Cachix. Verify substitution separately on clean runners with local compilation disabled (`--max-jobs 0`), using `fail-fast: false` on native matrices so healthy targets are preserved. `.github/workflows/distribution-recovery.yml` and `packaging/runner_recovery.py` recover provider-confirmed unassigned hosted runner failures (`runner_id` 0/null, zero steps, explicit hosted runner acquisition failure annotation) with bounded backoff retries via `rerun-failed-jobs` on the exact run and revision—preserving successful jobs, requiring all four native outcomes, surfacing exact job URL/target/runner/attempts when exhausted, and refusing to auto-retry user cancellations, superseded runs, post-start timeouts, real build/test failures, checksum mismatches, auth denials, or failed publication jobs (`#207`). A local Nix evaluation or source build does not prove a cache hit.
 
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
@@ -193,15 +195,15 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`, `flake.nix`
+- Operational/deployment/workflow surfaces (6): `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`, `flake.nix`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `85d356dffe9d4fdbb7277dff87b98eba56818adec94928dd2ee823a23f6d307e`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (55 files)
+- Repository signal fingerprint: `56fe4c9014912116f71b3aed84008fca5ee42376defd67d1885b70cb6650a944`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (55 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

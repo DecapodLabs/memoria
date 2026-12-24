@@ -1,13 +1,125 @@
+import hashlib
 import io
 import json
-import urllib.error
 import os
 from pathlib import Path
+import shutil
+import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import urllib.error
 
 import release
+
+
+def build_crate_archive(package, version, *, manifest_override=None, source_override=None):
+    """Build a valid in-memory .crate tarball matching the current checkout."""
+    root = Path("crates/memoria-core" if package == "memoria-core" else ".")
+    prefix = f"{package}-{version}"
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        if manifest_override is not None:
+            manifest_bytes = manifest_override.encode("utf-8")
+        elif package == "memoria-core":
+            manifest_bytes = (
+                f'[package]\nname = "memoria-core"\nversion = "{version}"\n'
+            ).encode("utf-8")
+        else:
+            manifest_bytes = (
+                f'[package]\nname = "memoria-ai"\nversion = "{version}"\n\n'
+                f'[[bin]]\nname = "memoria"\npath = "src/main.rs"\n\n'
+                f'[dependencies]\nmemoria-core = {{ version = "={version}" }}\n'
+            ).encode("utf-8")
+        info = tarfile.TarInfo(f"{prefix}/Cargo.toml")
+        info.size = len(manifest_bytes)
+        tar.addfile(info, io.BytesIO(manifest_bytes))
+
+        sources = {
+            p.relative_to(root).as_posix(): p.read_bytes()
+            for p in sorted((root / "src").rglob("*.rs"))
+        }
+        if source_override:
+            sources.update(source_override)
+        for rel, content in sorted(sources.items()):
+            entry = tarfile.TarInfo(f"{prefix}/{rel}")
+            entry.size = len(content)
+            tar.addfile(entry, io.BytesIO(content))
+    data = buf.getvalue()
+    cksum = hashlib.sha256(data).hexdigest()
+    return data, cksum
+
+
+def _git(cwd, *args, check=True):
+    return subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        check=check,
+        capture_output=True,
+        text=True,
+    )
+
+
+def _generate_ssh_key(directory, name):
+    key_path = Path(directory) / name
+    subprocess.run(
+        ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    pubkey = Path(f"{key_path}.pub").read_text(encoding="utf-8").strip()
+    return key_path, pubkey
+
+
+def _create_signed_tag_fixture_repo(base_dir, *, version="0.2.0"):
+    """Create a disposable Git repo with origin/main trusted policy and signed commits."""
+    repo = Path(base_dir) / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.name", "Release Fixture")
+    _git(repo, "config", "user.email", "release@example.invalid")
+    _git(repo, "config", "commit.gpgsign", "false")
+    _git(repo, "config", "tag.gpgsign", "false")
+
+    approved_key, approved_pub = _generate_ssh_key(base_dir, "approved_ed25519")
+    unapproved_key, unapproved_pub = _generate_ssh_key(base_dir, "unapproved_ed25519")
+    policy_line = f'release-authority@example.invalid namespaces="git" {approved_pub}\n'
+
+    (repo / "packaging").mkdir()
+    (repo / "packaging" / "release-allowed-signers").write_text(policy_line, encoding="utf-8")
+    (repo / "crates" / "memoria-core" / "src").mkdir(parents=True)
+    (repo / "src").mkdir()
+    cargo_toml = (
+        f'[workspace]\nmembers = [".", "crates/memoria-core"]\n\n'
+        f'[workspace.package]\nversion = "0.1.0"\n\n'
+        f'[package]\nname = "memoria-ai"\nversion.workspace = true\n\n'
+        f'[dependencies]\nmemoria-core = {{ path = "crates/memoria-core", version = "=0.1.0" }}\n'
+    )
+    (repo / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
+    (repo / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+    (repo / "crates" / "memoria-core" / "src" / "lib.rs").write_text("pub fn v() {}\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "initial")
+
+    # Release commit changing Cargo.toml and src/main.rs
+    release_cargo = cargo_toml.replace("0.1.0", version)
+    (repo / "Cargo.toml").write_text(release_cargo, encoding="utf-8")
+    (repo / "src" / "main.rs").write_text(f'fn main() {{ println!("{version}"); }}\n', encoding="utf-8")
+    _git(repo, "add", "Cargo.toml", "src/main.rs")
+    _git(repo, "commit", "-m", f"release v{version}")
+    release_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    _git(repo, "update-ref", "refs/remotes/origin/main", release_sha)
+
+    return {
+        "repo": repo,
+        "release_sha": release_sha,
+        "approved_key": approved_key,
+        "approved_pub": approved_pub,
+        "unapproved_key": unapproved_key,
+        "unapproved_pub": unapproved_pub,
+    }
 
 
 class ReleaseTests(unittest.TestCase):
@@ -53,14 +165,18 @@ class ReleaseTests(unittest.TestCase):
     @patch("release.time.sleep")
     @patch("release.subprocess.run")
     def test_wait_for_index(self, run, sleep, output, indexed):
+        run.side_effect = [
+            subprocess.CompletedProcess(["cargo", "publish", "--dry-run"], 0, "", ""),
+            subprocess.CompletedProcess(["cargo", "publish"], 0, "Uploading memoria-core", ""),
+        ]
         release.publish("memoria-core")
         sleep.assert_called_once()
         self.assertEqual(run.call_count, 2)
-        dry_run, publish = run.call_args_list
+        dry_run, publish_call = run.call_args_list
         args = ["--locked", "-p", "memoria-core"]
         self.assertEqual(dry_run.args[0], ["cargo", "publish", "--dry-run", *args])
-        self.assertEqual(publish.args[0], ["cargo", "publish", *args])
-        self.assertEqual(publish.kwargs["env"]["CARGO_REGISTRY_TOKEN"], "fixture")
+        self.assertEqual(publish_call.args[0], ["cargo", "publish", *args])
+        self.assertEqual(publish_call.kwargs["env"]["CARGO_REGISTRY_TOKEN"], "fixture")
 
     @patch.dict(os.environ, CARGO_REGISTRY_TOKEN="fixture")
     @patch("release.indexed", return_value=False)
@@ -102,27 +218,409 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exact workspace core"):
                 release.check_core_pin(spec)
 
-    @patch("release.subprocess.run")
-    @patch("release.output")
-    def test_release_rejects_private_tree_and_note_only_tag(self, output, run):
-        output.side_effect = ["commit", "note-data/notes.txt"]
-        with self.assertRaisesRegex(ValueError, "private store"):
-            release.gate(release.TAG)
-        output.side_effect = ["commit", "", Path("Cargo.toml").read_text(), "note-data/deleted"]
-        with self.assertRaisesRegex(ValueError, "No package change"):
-            release.gate(release.TAG)
+    # --- Issue #208 fixtures: 403 prompt reporting, lost response, delayed indexing,
+    #     mismatched archive, partially published workspace ---
 
+    @patch.dict(os.environ, CARGO_REGISTRY_TOKEN="cio_super_secret_token_value")
+    @patch("release.indexed", side_effect=[False, False])
+    @patch("release.output", return_value="src/lib.rs")
+    @patch("release.time.sleep")
     @patch("release.subprocess.run")
-    @patch("release.output")
-    def test_gate_checks_tag_version_and_main_ancestry(self, output, run):
-        manifest = Path("Cargo.toml").read_text()
-        output.side_effect = ["commit", "", manifest, "Cargo.toml"]
-        release.gate(release.TAG)
-        run.assert_called_once_with(
-            ["git", "merge-base", "--is-ancestor", "commit", "origin/main"], check=True)
-        output.side_effect = ["commit", "", manifest]
-        with self.assertRaisesRegex(ValueError, "Tag/version mismatch"):
-            release.gate("v0.0.0")
-        for tag in ("main", "v1.2.3-rc.1", "refs/tags/v1.2.3"):
-            with self.assertRaisesRegex(ValueError, "stable release tag"):
-                release.gate(tag)
+    def test_crates_403_fails_promptly_without_polling_or_token_leak(self, run, sleep, output, indexed):
+        secret = "cio_super_secret_token_value"
+        run.side_effect = [
+            subprocess.CompletedProcess(["cargo", "publish", "--dry-run"], 0, "", ""),
+            subprocess.CompletedProcess(
+                ["cargo", "publish"],
+                101,
+                "",
+                f"error: failed to publish to registry at https://crates.io\n"
+                f"Caused by: the remote server responded with an error (status 403 Forbidden): "
+                f"request rejected for token {secret}\n",
+            ),
+        ]
+        captured_err = io.StringIO()
+        with patch("sys.stderr", captured_err):
+            with self.assertRaises(release.CratesAuthorizationError) as caught:
+                release.publish("memoria-core")
+        sleep.assert_not_called()
+        # One pre-check in publish() + one final read-only check after 403 in upload().
+        self.assertEqual(indexed.call_count, 2)
+        message = str(caught.exception)
+        self.assertIn("memoria-core", message)
+        self.assertIn(release.VERSION, message)
+        self.assertIn("cargo publish", message)
+        self.assertIn("CARGO_REGISTRY_TOKEN", message)
+        self.assertIn("does not identify which token restriction", message)
+        self.assertNotIn(secret, message)
+        self.assertNotIn(secret, captured_err.getvalue())
+        self.assertIn("[REDACTED]", captured_err.getvalue())
+
+    @patch.dict(os.environ, CARGO_REGISTRY_TOKEN="cio_secret_concurrent")
+    @patch("release.indexed", side_effect=[False, True])
+    @patch("release.output", return_value="src/lib.rs")
+    @patch("release.time.sleep")
+    @patch("release.subprocess.run")
+    def test_crates_403_accepts_concurrent_verified_publication_on_final_check(
+        self, run, sleep, output, indexed
+    ):
+        run.side_effect = [
+            subprocess.CompletedProcess(["cargo", "publish", "--dry-run"], 0, "", ""),
+            subprocess.CompletedProcess(
+                ["cargo", "publish"],
+                101,
+                "",
+                "error: the remote server responded with an error (status 403 Forbidden)",
+            ),
+        ]
+        with patch("sys.stderr", io.StringIO()):
+            release.publish("memoria-core")
+        sleep.assert_not_called()
+        self.assertEqual(indexed.call_count, 2)
+
+    def _http_404(self, url="https://index.crates.io"):
+        err = urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        self.addCleanup(err.close)
+        return err
+
+    @patch.dict(os.environ, CARGO_REGISTRY_TOKEN="fixture")
+    @patch("release.output", return_value="src/lib.rs")
+    @patch("release.time.sleep")
+    @patch("release.subprocess.run")
+    @patch("release.urllib.request.urlopen")
+    def test_crates_lost_response_followed_by_valid_index_entry(
+        self, fetch, run, sleep, output
+    ):
+        crate_bytes, cksum = build_crate_archive("memoria-core", release.VERSION)
+        index_line = json.dumps({"vers": release.VERSION, "yanked": False, "cksum": cksum}).encode()
+        fetch.side_effect = [
+            # Pre-publish check: not yet indexed
+            self._http_404(),
+            # Poll 1 after lost response: still absent
+            self._http_404(),
+            # Poll 2: now present with valid archive matching checkout sources
+            io.BytesIO(index_line),
+            io.BytesIO(crate_bytes),
+        ]
+        run.side_effect = [
+            subprocess.CompletedProcess(["cargo", "publish", "--dry-run"], 0, "", ""),
+            subprocess.CompletedProcess(
+                ["cargo", "publish"],
+                101,
+                "",
+                "error: failed to publish: connection reset by peer before HTTP response",
+            ),
+        ]
+        with patch("sys.stderr", io.StringIO()):
+            release.publish("memoria-core")
+        sleep.assert_called_once_with(release.POLL_INTERVAL_SECONDS)
+
+    @patch.dict(os.environ, CARGO_REGISTRY_TOKEN="fixture")
+    @patch("release.output", return_value="src/lib.rs")
+    @patch("release.time.sleep")
+    @patch("release.subprocess.run")
+    @patch("release.indexed", side_effect=[False, False, False, False, True])
+    def test_crates_delayed_indexing_preserves_bounded_polling(
+        self, indexed, run, sleep, output
+    ):
+        run.side_effect = [
+            subprocess.CompletedProcess(["cargo", "publish", "--dry-run"], 0, "", ""),
+            subprocess.CompletedProcess(["cargo", "publish"], 0, "Uploaded", ""),
+        ]
+        with patch("sys.stdout", io.StringIO()):
+            release.publish("memoria-core")
+        self.assertEqual(sleep.call_count, 3)
+        self.assertEqual(indexed.call_count, 5)
+
+    @patch("release.upload")
+    @patch("release.urllib.request.urlopen")
+    def test_crates_mismatched_archive_checksum_and_sources_rejected(self, fetch, upload):
+        # Case A: archive bytes do not match sparse index cksum
+        crate_bytes, _ = build_crate_archive("memoria-core", release.VERSION)
+        bad_entry = {"vers": release.VERSION, "yanked": False, "cksum": "0" * 64}
+        fetch.side_effect = [io.BytesIO(json.dumps(bad_entry).encode()), io.BytesIO(crate_bytes)]
+        with self.assertRaises(ValueError):
+            release.publish("memoria-core")
+        upload.assert_not_called()
+
+        # Case B: archive cksum matches index, but source bytes differ from checkout
+        tampered_bytes, tampered_cksum = build_crate_archive(
+            "memoria-core",
+            release.VERSION,
+            source_override={"src/lib.rs": b"// tampered source\n"},
+        )
+        tampered_entry = {"vers": release.VERSION, "yanked": False, "cksum": tampered_cksum}
+        fetch.side_effect = [
+            io.BytesIO(json.dumps(tampered_entry).encode()),
+            io.BytesIO(tampered_bytes),
+        ]
+        with self.assertRaises(ValueError):
+            release.publish("memoria-core")
+        upload.assert_not_called()
+
+    @patch.dict(os.environ, CARGO_REGISTRY_TOKEN="fixture")
+    @patch("release.output", return_value="src/main.rs")
+    @patch("release.time.sleep")
+    @patch("release.subprocess.run")
+    @patch("release.urllib.request.urlopen")
+    def test_crates_partially_published_workspace_skips_core_and_publishes_cli(
+        self, fetch, run, sleep, output
+    ):
+        core_bytes, core_cksum = build_crate_archive("memoria-core", release.VERSION)
+        core_entry = json.dumps({"vers": release.VERSION, "yanked": False, "cksum": core_cksum}).encode()
+        cli_bytes, cli_cksum = build_crate_archive("memoria-ai", release.VERSION)
+        cli_entry = json.dumps({"vers": release.VERSION, "yanked": False, "cksum": cli_cksum}).encode()
+
+        # Step 1: publish("memoria-core") sees core already indexed -> skips upload completely
+        fetch.side_effect = [io.BytesIO(core_entry), io.BytesIO(core_bytes)]
+        release.publish("memoria-core")
+        run.assert_not_called()
+
+        # Step 2: publish("memoria-ai") verifies core indexed, sees CLI not yet indexed, uploads CLI
+        fetch.side_effect = [
+            io.BytesIO(core_entry),
+            io.BytesIO(core_bytes),
+            self._http_404(),
+            io.BytesIO(cli_entry),
+            io.BytesIO(cli_bytes),
+        ]
+        run.side_effect = [
+            subprocess.CompletedProcess(["cargo", "publish", "--dry-run"], 0, "", ""),
+            subprocess.CompletedProcess(["cargo", "publish"], 0, "Uploaded memoria-ai", ""),
+        ]
+        with patch("sys.stdout", io.StringIO()):
+            release.publish("memoria-ai")
+        self.assertEqual(run.call_count, 2)
+        sleep.assert_not_called()
+
+    # --- Issue #209 fixtures: signed tag authority verification & failure modes ---
+
+    def test_gate_verifies_valid_signed_tag_and_records_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.2.0")
+            repo = fx["repo"]
+            _git(repo, "config", "gpg.format", "ssh")
+            _git(repo, "config", "user.signingkey", str(fx["approved_key"]))
+            _git(repo, "tag", "-s", "-m", "Release v0.2.0", "v0.2.0", fx["release_sha"])
+            tag_oid = _git(repo, "rev-parse", "refs/tags/v0.2.0").stdout.strip()
+            evidence_file = Path(tmp) / "evidence.json"
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                with patch("sys.stdout", io.StringIO()) as out:
+                    evidence = release.gate(
+                        "v0.2.0",
+                        policy_ref="origin/main",
+                        expected_target=fx["release_sha"],
+                        evidence_path=evidence_file,
+                    )
+            finally:
+                os.chdir(prev_cwd)
+
+            self.assertEqual(out.getvalue().strip(), fx["release_sha"])
+            self.assertEqual(evidence["tag"], "v0.2.0")
+            self.assertEqual(evidence["version"], "0.2.0")
+            self.assertEqual(evidence["tag_object"], tag_oid)
+            self.assertEqual(evidence["target_commit"], fx["release_sha"])
+            self.assertEqual(evidence["signer"], "release-authority@example.invalid")
+            self.assertEqual(evidence["policy_source"], "origin/main:packaging/release-allowed-signers")
+            self.assertEqual(evidence["signature_status"], "verified")
+            saved = json.loads(evidence_file.read_text(encoding="utf-8"))
+            self.assertEqual(saved, evidence)
+
+    def test_gate_rejects_unapproved_signer_even_if_working_tree_modified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.2.0")
+            repo = fx["repo"]
+            # Even if working tree adds the unapproved key, gate must use origin/main policy.
+            (repo / "packaging" / "release-allowed-signers").write_text(
+                f'rogue@example.invalid namespaces="git" {fx["unapproved_pub"]}\n',
+                encoding="utf-8",
+            )
+            _git(repo, "config", "gpg.format", "ssh")
+            _git(repo, "config", "user.signingkey", str(fx["unapproved_key"]))
+            _git(repo, "tag", "-s", "-m", "Rogue release", "v0.2.0", fx["release_sha"])
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                with self.assertRaisesRegex(ValueError, "unapproved signer"):
+                    release.gate("v0.2.0", policy_ref="origin/main")
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_gate_rejects_invalid_and_unsigned_tag_signatures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.2.0")
+            repo = fx["repo"]
+            _git(repo, "config", "gpg.format", "ssh")
+            _git(repo, "config", "user.signingkey", str(fx["approved_key"]))
+            _git(repo, "tag", "-s", "-m", "Release v0.2.0", "v0.2.0", fx["release_sha"])
+
+            # Tamper the signed tag body while keeping the signature block intact.
+            raw = _git(repo, "cat-file", "-p", "refs/tags/v0.2.0").stdout
+            tampered = raw.replace("Release v0.2.0", "Tampered v0.2.0")
+            bad_oid = subprocess.run(
+                ["git", "hash-object", "-t", "tag", "-w", "--stdin"],
+                cwd=repo,
+                input=tampered,
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout.strip()
+            _git(repo, "update-ref", "refs/tags/v0.2.0", bad_oid)
+
+            # Also create an unsigned annotated tag.
+            _git(repo, "tag", "-a", "-m", "Unsigned", "v0.2.1", fx["release_sha"])
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                with self.assertRaisesRegex(ValueError, "Invalid SSH signature"):
+                    release.gate("v0.2.0", policy_ref="origin/main")
+                with self.assertRaisesRegex(ValueError, "no SSH signature"):
+                    release.gate("v0.2.1", policy_ref="origin/main")
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_gate_rejects_lightweight_tag_and_target_or_tag_substitution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.2.0")
+            repo = fx["repo"]
+            # Lightweight tag pointing directly to commit
+            _git(repo, "tag", "v0.2.0", fx["release_sha"])
+
+            # Signed annotated tag whose embedded name is v0.2.9 but stored at refs/tags/v0.2.8
+            _git(repo, "config", "gpg.format", "ssh")
+            _git(repo, "config", "user.signingkey", str(fx["approved_key"]))
+            _git(repo, "tag", "-s", "-m", "Release v0.2.9", "v0.2.9", fx["release_sha"])
+            signed_oid = _git(repo, "rev-parse", "refs/tags/v0.2.9").stdout.strip()
+            _git(repo, "update-ref", "refs/tags/v0.2.8", signed_oid)
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                with self.assertRaisesRegex(ValueError, "lightweight tags are rejected"):
+                    release.gate("v0.2.0", policy_ref="origin/main")
+                with self.assertRaisesRegex(ValueError, "Tag substitution detected"):
+                    release.gate("v0.2.8", policy_ref="origin/main")
+                with self.assertRaisesRegex(ValueError, "target mismatch"):
+                    release.gate(
+                        "v0.2.9",
+                        policy_ref="origin/main",
+                        expected_target="0" * 40,
+                    )
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_gate_fails_closed_when_verification_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.2.0")
+            repo = fx["repo"]
+            _git(repo, "config", "gpg.format", "ssh")
+            _git(repo, "config", "user.signingkey", str(fx["approved_key"]))
+            _git(repo, "tag", "-s", "-m", "Release v0.2.0", "v0.2.0", fx["release_sha"])
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                with self.assertRaisesRegex(RuntimeError, "unavailable"):
+                    release.gate(
+                        "v0.2.0",
+                        policy_ref="origin/main",
+                        ssh_program=str(Path(tmp) / "missing-ssh-keygen"),
+                    )
+                with self.assertRaisesRegex(RuntimeError, "policy unavailable"):
+                    release.gate("v0.2.0", policy_ref="refs/heads/nonexistent")
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_gate_checks_private_tree_note_only_and_version_after_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.2.0")
+            repo = fx["repo"]
+            _git(repo, "config", "gpg.format", "ssh")
+            _git(repo, "config", "user.signingkey", str(fx["approved_key"]))
+
+            # Commit containing private store file
+            (repo / "note-data").mkdir()
+            (repo / "note-data" / "secret.md").write_text("private\n", encoding="utf-8")
+            _git(repo, "add", "note-data/secret.md")
+            _git(repo, "commit", "-m", "add private note")
+            priv_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+            _git(repo, "update-ref", "refs/remotes/origin/main", priv_sha)
+            _git(repo, "tag", "-s", "-m", "bad private", "v0.2.0", priv_sha)
+
+            # Commit with non-package change only (docs/only.md)
+            _git(repo, "rm", "-r", "note-data")
+            (repo / "README.md").write_text("docs only\n", encoding="utf-8")
+            _git(repo, "add", "README.md")
+            _git(repo, "commit", "-m", "docs only")
+            docs_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+            _git(repo, "update-ref", "refs/remotes/origin/main", docs_sha)
+            _git(repo, "tag", "-s", "-m", "docs only", "v0.2.1", docs_sha)
+            _git(repo, "tag", "-s", "-m", "version mismatch", "v0.9.9", fx["release_sha"])
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                with self.assertRaisesRegex(ValueError, "private store"):
+                    release.gate("v0.2.0", policy_ref="origin/main")
+                with self.assertRaisesRegex(ValueError, "Tag/version mismatch"):
+                    release.gate("v0.9.9", policy_ref="origin/main")
+                # Fix tag/version match on docs_sha (version is 0.2.0) to hit No package change
+                _git(repo, "tag", "-f", "-s", "-m", "docs only", "v0.2.0", docs_sha)
+                with self.assertRaisesRegex(ValueError, "No package change"):
+                    release.gate("v0.2.0", policy_ref="origin/main")
+                for bad_tag in ("main", "v1.2.3-rc.1", "refs/tags/v1.2.3"):
+                    with self.assertRaisesRegex(ValueError, "stable release tag"):
+                        release.gate(bad_tag, policy_ref="origin/main")
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_documented_v011_tag_binding_when_present_in_repo(self):
+        check = _git(".", "rev-parse", "--verify", "refs/tags/v0.1.1", check=False)
+        if check.returncode != 0 or not shutil.which("ssh-keygen"):
+            self.skipTest("v0.1.1 tag or ssh-keygen not available in test environment")
+        evidence = release.verify_signed_tag(
+            "v0.1.1",
+            allowed_signers_file="packaging/release-allowed-signers",
+        )
+        self.assertEqual(evidence["tag_object"], "6c168e8f4338d635d3fadf3915003adc44093821")
+        self.assertEqual(evidence["target_commit"], "bcaeaa747cb2665ce47af7cc3358edf155f4f270")
+        self.assertEqual(evidence["signature_status"], "verified")
+
+    # --- Issue #202 fixtures: Linux GLIBC symbol compatibility checks ---
+
+    def test_glibc_check_accepts_debian_12_floor_and_orders_numerically(self):
+        sample = """
+Version needs section '.gnu.version_r' contains 1 entry:
+  0x0000: Version: 1  File: libc.so.6  Cnt: 5
+  0x0010:   Name: GLIBC_2.2.5  Flags: none  Version: 2
+  0x0020:   Name: GLIBC_2.9    Flags: none  Version: 3
+  0x0030:   Name: GLIBC_2.17   Flags: none  Version: 4
+  0x0040:   Name: GLIBC_2.34   Flags: none  Version: 5
+  0x0050:   Name: GLIBC_2.36   Flags: none  Version: 6
+"""
+        report = release.verify_linux_binary_glibc("memoria", max_glibc="2.36", readelf_output=sample)
+        self.assertTrue(report["compatible"])
+        self.assertEqual(report["max_required_glibc"], "2.36")
+        self.assertEqual(report["glibc_versions"], ["2.2.5", "2.9", "2.17", "2.34", "2.36"])
+
+    def test_glibc_check_rejects_glibc_239_private_and_missing_symbols(self):
+        v011_sample = """
+Version needs section '.gnu.version_r' contains 1 entry:
+  0x0010:   Name: GLIBC_2.17  Flags: none  Version: 2
+  0x0020:   Name: GLIBC_2.34  Flags: none  Version: 3
+  0x0030:   Name: GLIBC_2.39  Flags: none  Version: 4
+"""
+        with self.assertRaisesRegex(ValueError, "GLIBC_2.39.*GLIBC_2.36"):
+            release.verify_linux_binary_glibc("memoria", max_glibc="2.36", readelf_output=v011_sample)
+
+        private_sample = "  0x0010:   Name: GLIBC_2.17\n  0x0020:   Name: GLIBC_PRIVATE\n"
+        with self.assertRaisesRegex(ValueError, "GLIBC_PRIVATE"):
+            release.verify_linux_binary_glibc("memoria", max_glibc="2.36", readelf_output=private_sample)
+
+        with self.assertRaisesRegex(ValueError, "No GLIBC_\\* symbol versions"):
+            release.verify_linux_binary_glibc("memoria", max_glibc="2.36", readelf_output="")
