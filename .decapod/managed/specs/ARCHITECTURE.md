@@ -2,6 +2,10 @@
 
 Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.
 
+## Pure-Rust Codec Cryptographic Conformance (`crates/memoria-core/src/codec.rs`)
+
+`crates/memoria-core/src/codec.rs` implements FIPS 180-4 SHA-256 (`sha256_hex`) and IEEE 802.3 CRC-32 (`crc32`) in pure zero-dependency Rust (`#![forbid(unsafe_code)]`) for content-addressed overflow blobs, manifest verification, and RFC 1952 gzip archive checksums. `crates/memoria-core/tests/crypto_reference_vectors.rs` permanently pins both primitives against authoritative NIST FIPS 180-4 and IEEE 802.3 reference vectors, SHA-256 padding block boundaries (55/56/63/64/128 bytes), the 1,000,000-byte repetition vector, and single-bit avalanche negative controls inside `cargo test --locked`.
+
 ## Omission and identity replay
 
 Resolve outstanding obligations and aliases from the same scoped event history. Check disputes on supporting records before admitting evidence and apply the open-request filter before pagination.
@@ -228,8 +232,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ec2737f16a2aef027d98e00e7501238f84aaa9c7bb80e0082047bf5704276b9`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (38 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
+- Repository signal fingerprint: `d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

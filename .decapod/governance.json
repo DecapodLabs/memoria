@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "0472ff740889599991890b5ab0fbe90474f846a3",
+    "accepted_commit": "d6e4db7a71bd55e8c7a2bd2fac1900c3c7f8bacd",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -105,266 +105,29 @@
     }
   },
   "change": {
-    "id": "change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
-    "base_commit": "0472ff740889599991890b5ab0fbe90474f846a3",
+    "id": "change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
+    "base_commit": "d6e4db7a71bd55e8c7a2bd2fac1900c3c7f8bacd",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-backlog-222-227": {
-      "statement": "All five Memoria #223-#227 capability pillars plus #120/#121/#122/#134/#136/#137/#170/#174 gaps and #222 independent external oracle / negative-control qualification pass against the compiled release interface without regressing capture latency or 50M scale.",
-      "falsifier": "Any failure in cargo test --locked, independent Python oracle/negative controls, cold discovery verification, capture_latency regression, scale_qualification_50m invariants, or official Decapod container validate.",
+    "claim-memoria-crypto-vectors": {
+      "statement": "crates/memoria-core/tests/crypto_reference_vectors.rs verifies memoria_core::codec::{sha256_hex, crc32} against NIST FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 reference vectors and single-bit flip avalanche controls, and README.md reflects Decapod v0.201.0.",
+      "falsifier": "Any FIPS 180-4 SHA-256 or IEEE 802.3 CRC-32 vector fails, or decapod validate fails.",
       "status": "supported",
       "proof_refs": [
-        "cargo test --locked --workspace (0 failures)",
-        "docs/benchmarks/backlog-222-227-qualification.md",
-        "python3 tests/qualification222/oracle_verify.py target/release/memoria (9 detected, 0 survivors)"
+        "decapod validate"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-00-dockerfile-pin",
-      "summary": "Refresh managed Dockerfile pin for Decapod 0.201.0",
-      "input_digest": "sha256:1a21a148a56aa45b864a4b9ff2c05fc6a49f8c16cf1bbd4c5e6ed6228485ecea"
-    },
-    {
-      "id": "cp-01-crates-memoria-core-src-store-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/store.rs",
-      "input_digest": "sha256:ebccb81fed9c6e07345e76962947273f49866403080522d8e44bae4f1f0d0c1e"
-    },
-    {
-      "id": "cp-02-crates-memoria-core-src-lifecycle-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/lifecycle.rs",
-      "input_digest": "sha256:3b6a04703ae088c0ce12a6f84933fb96e354209b1645ddd967db30f6525f7110"
-    },
-    {
-      "id": "cp-03-crates-memoria-core-src-epistemic-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/epistemic.rs",
-      "input_digest": "sha256:8bbd990750a841187a9db317475717f48fcf48534bc9a91fcbc66d623ee82dcc"
-    },
-    {
-      "id": "cp-04-crates-memoria-core-src-share-intake",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/share_intake.rs",
-      "input_digest": "sha256:f9c59acacb6e9d7090d8dbea28264c4922b398eb04642ab30aa630b4a8b9700d"
-    },
-    {
-      "id": "cp-05-crates-memoria-core-src-reading-list",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/reading_list.rs",
-      "input_digest": "sha256:a6ed921c1036e47c66f9e7a7ca076e97fdda451276b91a5e2ca683b377e854d4"
-    },
-    {
-      "id": "cp-06-crates-memoria-core-src-cited-retrie",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/cited_retrieval.rs",
-      "input_digest": "sha256:aa8d67bebffda1daf0bff7518b3912a339cce75b036c1d34100c7c8a081ba729"
-    },
-    {
-      "id": "cp-07-crates-memoria-core-src-review-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/review.rs",
-      "input_digest": "sha256:02a8fa556269e0e8d61dd818dbf71fda63037e4d561715b92a7e751c42daf845"
-    },
-    {
-      "id": "cp-08-crates-memoria-core-src-intake-profi",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/intake_profiles.rs",
-      "input_digest": "sha256:77fc826c8b9ad231d614f19c9307656c79f332006e8215ad35845ae4d34b4075"
-    },
-    {
-      "id": "cp-09-crates-memoria-core-src-exchange-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/exchange.rs",
-      "input_digest": "sha256:aaf320b8e0cb098da220d299ba3dacc017173534872cf3327e5a98a5791f5d6a"
-    },
-    {
-      "id": "cp-10-crates-memoria-core-src-views-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/views.rs",
-      "input_digest": "sha256:d52daf0cb01b49fd0834ee10d49373871ee31e5bb6850fa96235aae337e7c742"
-    },
-    {
-      "id": "cp-11-crates-memoria-core-src-graph-analys",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/graph_analysis.rs",
-      "input_digest": "sha256:d55ca60e8356211aa8d97dc4e2f0d9cab1fa956cb61fb461f520c81992e19c35"
-    },
-    {
-      "id": "cp-12-crates-memoria-core-src-assertions-r",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/assertions.rs",
-      "input_digest": "sha256:928609b28d5757ec4c4f05a8cf4184ae13a09583dbcd1f9bd71ecde17792d942"
-    },
-    {
-      "id": "cp-13-crates-memoria-core-src-lib-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/lib.rs",
-      "input_digest": "sha256:7d5367280f428fb745225dcb3da8806cf29170cb4304bfe0751c682b21ebe0df"
-    },
-    {
-      "id": "cp-14-crates-memoria-core-src-engine-rs",
-      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/engine.rs",
-      "input_digest": "sha256:87d4548266df67d89fdff843ff8bb3cedd7cfc0eba25ed6ce300c871749441d2"
-    },
-    {
-      "id": "cp-15-src-lib-rs",
-      "summary": "Dedicated checkpointed commit for src/lib.rs",
-      "input_digest": "sha256:4f9c002de008789f248f68ff5484944b2826adf5614e8d9c21ebb18af48d07fa"
-    },
-    {
-      "id": "cp-16-src-ops-rs",
-      "summary": "Dedicated checkpointed commit for src/ops.rs",
-      "input_digest": "sha256:7f48ae06c23d95ab485f1db5005ac95f8c67c4b1e904225a0c599845adca346c"
-    },
-    {
-      "id": "cp-17-src-relevance-rs",
-      "summary": "Dedicated checkpointed commit for src/relevance.rs",
-      "input_digest": "sha256:a7bac45b649747533842d49a7fff588104c0fd398f7a405ac9d496c8cda30739"
-    },
-    {
-      "id": "cp-18-src-main-rs",
-      "summary": "Dedicated checkpointed commit for src/main.rs",
-      "input_digest": "sha256:d6eb3527b25c13f0054a883b2b15ae3db172a02ac4c9ab4e61f3a0e06ca3df97"
-    },
-    {
-      "id": "cp-19-tests-qualification-223-227-rs",
-      "summary": "Dedicated checkpointed commit for tests/qualification_223_227.rs",
-      "input_digest": "sha256:4d441e502bcf2e097cd589ff14ba4d43a5d315e16acf03eaeebfa2d17dadd545"
-    },
-    {
-      "id": "cp-20-tests-qualification222-oracle-verify",
-      "summary": "Dedicated checkpointed commit for tests/qualification222/oracle_verify.py",
-      "input_digest": "sha256:3f89a9e86f20f177dee8fdf25ea6c22a8c5df4297ca9a2db092598400ba55d78"
-    },
-    {
-      "id": "cp-21-tests-qualification-222-negative-con",
-      "summary": "Dedicated checkpointed commit for tests/qualification_222_negative_controls.rs",
-      "input_digest": "sha256:e534928d0b8d8ace8a166a49584625043c9378a020ae478f8096635aaeabf73e"
-    },
-    {
-      "id": "cp-22-docs-benchmarks-backlog-222-227-qual",
-      "summary": "Dedicated checkpointed commit for docs/benchmarks/backlog-222-227-qualification.md",
-      "input_digest": "sha256:c4ecb3fc391b45205c096d38cbfb5d695bd9832c0435286a0bfc7bc9d2011193"
-    },
-    {
-      "id": "cp-23--decapod-managed-specs-ARCHITECTURE-",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/ARCHITECTURE.md",
-      "input_digest": "sha256:80243ed13128bb0960753f517cfdceae9e3f27b28c3dad95f1b1cd151c0de1b0"
-    },
-    {
-      "id": "cp-24--decapod-managed-specs-INTERFACES-md",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/INTERFACES.md",
-      "input_digest": "sha256:85db1c19459cfb63bdd9ab6a4de823842e93b165104ebb16126f62bc79c91f4d"
-    },
-    {
-      "id": "cp-25--decapod-managed-specs-SECURITY-md",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/SECURITY.md",
-      "input_digest": "sha256:cf2ef7b5040e9d10aec3ab886b99c09653088be00d225d19bfb21c4a6443bd1e"
-    },
-    {
-      "id": "cp-26--decapod-managed-specs-INTENT-md",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/INTENT.md",
-      "input_digest": "sha256:6175b8a2dd4d0e973cfa21b5c69e26ce852e80e8f2f20bf4bb95dbcbfea03ac6"
-    },
-    {
-      "id": "cp-27--decapod-managed-specs-OPERATIONS-md",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/OPERATIONS.md",
-      "input_digest": "sha256:806dedf89cf275f9e2c05d2666a83e1793bebcc80cda9588b0351bbe383432f2"
-    },
-    {
-      "id": "cp-28--decapod-managed-specs-README-md",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/README.md",
-      "input_digest": "sha256:30559c6a77ee5b12ba4abe739e4116a5dcaeeb898c10843429cc2ffbcd70780c"
-    },
-    {
-      "id": "cp-29--decapod-managed-specs-SEMANTICS-md",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/SEMANTICS.md",
-      "input_digest": "sha256:a50fb5199512d66bd626bc074634bdf6cecdcd4731a692dcc91c6375f23b50fb"
-    },
-    {
-      "id": "cp-30--decapod-managed-specs-VALIDATION-md",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/specs/VALIDATION.md",
-      "input_digest": "sha256:293e1f322a4c634225f551b7c48a6f710fd854bb021d3fc38c26b7469b774a9e"
-    },
-    {
-      "id": "cp-31--decapod-managed--manifest-json",
-      "summary": "Dedicated checkpointed commit for .decapod/managed/.manifest.json",
-      "input_digest": "sha256:f7e33ae5a5d5740cd351e78179315636c5a22fce69b6385c5853d585c170c51b"
-    },
-    {
-      "id": "cp-32-entrypoint-agents-md",
-      "summary": "Refresh Decapod 0.201.0 entrypoint AGENTS.md",
-      "input_digest": "sha256:40088697c7d0e04dd9235780ff79a4836741e6deabce055b76d7d4859aa4a60a"
-    },
-    {
-      "id": "cp-33-entrypoint-claude-md",
-      "summary": "Refresh Decapod 0.201.0 entrypoint CLAUDE.md",
-      "input_digest": "sha256:e31f371b95e902c4e299f0fd9056c20fb97c1cb6e831e7109866b0742f1950e8"
-    },
-    {
-      "id": "cp-34-entrypoint-codex-md",
-      "summary": "Refresh Decapod 0.201.0 entrypoint CODEX.md",
-      "input_digest": "sha256:2fa0e5d2a2976fd32f62a2ba992853cc3ecc3cbab473100b1c6e13c497d40760"
-    },
-    {
-      "id": "cp-35-entrypoint-gemini-md",
-      "summary": "Refresh Decapod 0.201.0 entrypoint GEMINI.md",
-      "input_digest": "sha256:b22a850fe3ebf63c1b367bc1ed71792e6a36d35ac4d1b8fdb00f45e210e17f17"
-    },
-    {
-      "id": "cp-36-manifest-and-spec-reviews",
-      "summary": "Update .decapod/managed/.manifest.json and bind explicit living-spec reviews",
-      "input_digest": "sha256:9eaefa15090217027245e02a6b09eae4c0c84ccc8a08e3924ea6669eae3e721f"
-    },
-    {
-      "id": "cp-37-fix-q223-git-identity",
-      "summary": "Set hermetic repo-local git user.name and user.email in tests/qualification_223_227.rs temp_repo fixture",
-      "input_digest": "sha256:69fd669e7e48e70f7ab27177001e7c1885f310193cb05cad9eb5f94bbaf78f3a"
-    },
-    {
-      "id": "cp-38-q222-hermetic-oracle",
-      "summary": "Add zero-memoria_core pure-Rust wire/graph/negative-control #222 oracle alongside external Python oracle cross-check",
-      "input_digest": "sha256:6bee598aecfabf37a1c7aa282a138cf82b46550622a1a4f995a4389560a08023"
-    },
-    {
-      "id": "cp-39-refresh-spec-architecture",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/ARCHITECTURE.md",
-      "input_digest": "sha256:382b8ac82fc9dc245c9c700299e53fe3feb1a16f96fd0a112f736f87bfda8866"
-    },
-    {
-      "id": "cp-40-refresh-spec-intent",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/INTENT.md",
-      "input_digest": "sha256:5a6a03c5a5a75435997f9ef6617969ba36c1c88b06b2bac700b6585f47b5aaeb"
-    },
-    {
-      "id": "cp-41-refresh-spec-interfaces",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/INTERFACES.md",
-      "input_digest": "sha256:23228e9a15d75e2f03d6e2a4da275f7259fb0d3ebbd41c721ad3a920bd8f0e40"
-    },
-    {
-      "id": "cp-42-refresh-spec-operations",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/OPERATIONS.md",
-      "input_digest": "sha256:813844711eaf555d3f077ee10a6f5bd65abc872caea551983b2c4649a36d63c2"
-    },
-    {
-      "id": "cp-43-refresh-spec-readme",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/README.md",
-      "input_digest": "sha256:60951bd897cc5a1f3a8433a9f2b38597767502ddf9c1fa273a1ea80c50ee36b9"
-    },
-    {
-      "id": "cp-44-refresh-spec-security",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/SECURITY.md",
-      "input_digest": "sha256:8c373678c72043207d572b4158fd1c9c8c54a939d23d53cfb3b050aee3721d41"
-    },
-    {
-      "id": "cp-45-refresh-spec-semantics",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/SEMANTICS.md",
-      "input_digest": "sha256:f975fab1dc39d146f0405767e0c8bed9340a8fb09f77da2d4bc975f6d8430a07"
-    },
-    {
-      "id": "cp-46-refresh-spec-validation",
-      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/VALIDATION.md",
-      "input_digest": "sha256:97f6407a1bd666d059a4a7e7f4247f7106b21c40a40e8b0a4e21243472e15d3c"
-    },
-    {
-      "id": "cp-47-refresh-manifest-and-reviews",
-      "summary": "Refresh .decapod/managed/.manifest.json and bind canonical spec reviews for final test fingerprint",
-      "input_digest": "sha256:efac589c4367a12cc5f6f382a45b7611af931ba25d0f8139b676a5f99e3af070"
+      "id": "chk-memoria-1",
+      "summary": "Add FIPS 180-4 SHA-256 and IEEE 802.3 CRC-32 reference-vector suite, sync README v0.201.0 badge, and refresh living specs",
+      "input_digest": "sha256:d4ccb099f02b685c1024ed7c9f6ef819a22d7746c17697b6775f75328276638b"
     }
   ],
   "intents": {
-    "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT": {
+    "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -374,14 +137,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+      "id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
-      "refined_intent": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
+      "raw_intent": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
+      "refined_intent": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -394,227 +157,119 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
+      "intent": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #223-#227 core modules and refreshed attestation fingerprint after hermetic qualification test fixes",
-          "reviewed_code_fingerprint": "5ec2737f16a2aef027d98e00e7501238f84aaa9c7bb80e0082047bf5704276b9",
-          "reviewed_diff_fingerprint": "4204722ac9ac51ddd77063d846beb7bf265abbbf10aa8f855567dc5846c8cd12",
-          "spec_material_hash": "9d3cfbfbf61d2f39d5405bc719c69ba7a15b5df758a53c73ae4386c780eda8fc"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented #223-#227 CLI/library surfaces and refreshed attestation fingerprint",
-          "reviewed_code_fingerprint": "5ec2737f16a2aef027d98e00e7501238f84aaa9c7bb80e0082047bf5704276b9",
-          "reviewed_diff_fingerprint": "4204722ac9ac51ddd77063d846beb7bf265abbbf10aa8f855567dc5846c8cd12",
-          "spec_material_hash": "3e2407d38960d17e2c1633e056f804b583b1214299f2904a6d30664d14026a46"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Runtime operations, release packaging, and daemonless git workflow remain unchanged; attestation fingerprint refreshed",
-          "reviewed_code_fingerprint": "5ec2737f16a2aef027d98e00e7501238f84aaa9c7bb80e0082047bf5704276b9",
-          "reviewed_diff_fingerprint": "4204722ac9ac51ddd77063d846beb7bf265abbbf10aa8f855567dc5846c8cd12",
-          "spec_material_hash": "7d981e93919b88ef92026d0504e80f92fc09af09a98a4775e4882d5c47d9ee2e"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented inert profile validation, fail-closed LibrarianGrant scoping, redaction, and verified attestation fingerprint",
-          "reviewed_code_fingerprint": "5ec2737f16a2aef027d98e00e7501238f84aaa9c7bb80e0082047bf5704276b9",
-          "reviewed_diff_fingerprint": "4204722ac9ac51ddd77063d846beb7bf265abbbf10aa8f855567dc5846c8cd12",
-          "spec_material_hash": "5bc902d43856365eb9fbdb1b0fbf873e3fad334853d0a891d16d2292ceb93fcc"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Reconcile and implement Memoria #222-#227 (intake profiles, typed views, graph analysis, lossless exchange, assertions/grounding, negative-control qualification)",
+      "title": "Add NIST/IEEE crypto reference vectors for codec and sync Decapod v0.201.0 badge",
       "todo_ids": [
-        "feat_01mak1d06d55q57a"
+        "feat_01makby7r9j5cp3q"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798088267Z"
+      "updated_at": "1798094506Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Current claimed task and isolated work branch",
+        "Public repository hygiene; pure zero-dependency Rust codec conformance without altering wire format"
       ],
-      "artifact_hash": "sha256:30fff046044b2e6dbb74a2cf4e2036bc673fb69e0ac6e45332b7e0794f91fa18",
-      "checks": [
-        {
-          "name": "baseline_capture_latency",
-          "status": "passed"
-        },
-        {
-          "name": "baseline_existing_capabilities",
-          "status": "passed"
-        },
-        {
-          "name": "baseline_scale_50m_ci",
-          "status": "passed"
-        },
-        {
-          "name": "capture_latency_regression",
-          "status": "passed"
-        },
-        {
-          "name": "privacy_audit_zero_leak",
-          "status": "passed"
-        },
-        {
-          "name": "release_oracle_222",
-          "status": "passed"
-        },
-        {
-          "name": "scale_50m_ci",
-          "status": "passed"
-        },
-        {
-          "name": "workspace_tests",
-          "status": "passed"
-        }
-      ],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:3bb823a4971d7d0449d309bc8391c1e8fcf9df1305de699be3a02335a10a4b62",
+      "checks": [],
+      "current_phase": "verify",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
+            "detail": "trajectory:branch_01MAKCB547GS8YMR62ZMMXVBCH",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAK1JAHAA4MZJYCWY4VHYEFW": {
+          "branch_01MAKCB547GS8YMR62ZMMXVBCH": {
             "evidence_only": true,
-            "id": "branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
-            "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+            "id": "branch_01MAKCB547GS8YMR62ZMMXVBCH",
+            "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "verify",
+                "command": "decapod rpc --op specs.refresh",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/lifecycle.rs",
-                  "crates/memoria-core/src/share_intake.rs",
-                  "crates/memoria-core/src/reading_list.rs",
-                  "crates/memoria-core/src/cited_retrieval.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "Baseline pre-change tests passed: capture_latency (500 nodes, 25 samples, debug p50=460260us p95=627379us), scale_qualification_50m CI (2/2), lifecycle (3/3), share_reading_cited (6/6), bitemporal_known_answer (1/1), evolving_relevance_132 (8/8), recall_ablation_views_librarian_117_123 (4/4), p0_refresh_and_verified_fix_158_159 (2/2), selective_publish_and_follow_196_195 (2/2)."
+                  "crates/memoria-core/src/codec.rs",
+                  "README.md",
+                  "crates/memoria-core/tests/crypto_reference_vectors.rs",
+                  "README.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "Added 6 crypto reference-vector test functions covering NIST FIPS 180-4 SHA-256 (empty, abc, 448-bit, 896-bit, 55/56/63/64/128-byte boundaries, 1M 'a's, single-bit avalanche) and IEEE 802.3 CRC-32 (empty, 123456789, 0x00..=0xFF, single-bit flips)"
                 ],
-                "proof_refs": [
-                  "baseline_capture_latency",
-                  "baseline_scale_50m_ci",
-                  "baseline_existing_capabilities"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "crates/memoria-core/src/intake_profiles.rs",
-                  "crates/memoria-core/src/exchange.rs",
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/graph_analysis.rs",
-                  "crates/memoria-core/src/assertions.rs",
-                  "tests/qualification_223_227.rs",
-                  "tests/qualification222/oracle_verify.py",
-                  "tests/qualification_222_negative_controls.rs",
-                  "docs/benchmarks/backlog-222-227-qualification.md",
-                  "Full cargo test --locked --workspace passed (0 failures); release binary oracle_verify.py passed (9 detected, 0 survivors); post-change release capture_latency p50=432126us p95=455715us; memoria-core zero-decapod dependency tree verified."
-                ],
-                "proof_refs": [
-                  "workspace_tests",
-                  "release_oracle_222",
-                  "capture_latency_regression",
-                  "scale_50m_ci",
-                  "privacy_audit_zero_leak"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "decapod rpc --op specs.refresh",
+        "decapod validate --format json"
+      ],
       "destination": "pull request",
       "evidence": [
-        "Baseline pre-change tests passed: capture_latency (500 nodes, 25 samples, debug p50=460260us p95=627379us), scale_qualification_50m CI (2/2), lifecycle (3/3), share_reading_cited (6/6), bitemporal_known_answer (1/1), evolving_relevance_132 (8/8), recall_ablation_views_librarian_117_123 (4/4), p0_refresh_and_verified_fix_158_159 (2/2), selective_publish_and_follow_196_195 (2/2).",
-        "Full cargo test --locked --workspace passed (0 failures); release binary oracle_verify.py passed (9 detected, 0 survivors); post-change release capture_latency p50=432126us p95=455715us; memoria-core zero-decapod dependency tree verified."
+        "Added 6 crypto reference-vector test functions covering NIST FIPS 180-4 SHA-256 (empty, abc, 448-bit, 896-bit, 55/56/63/64/128-byte boundaries, 1M 'a's, single-bit avalanche) and IEEE 802.3 CRC-32 (empty, 123456789, 0x00..=0xFF, single-bit flips)"
       ],
       "inspected_files": [
-        "crates/memoria-core/src/cited_retrieval.rs",
-        "crates/memoria-core/src/epistemic.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/lifecycle.rs",
-        "crates/memoria-core/src/reading_list.rs",
-        "crates/memoria-core/src/share_intake.rs",
-        "crates/memoria-core/src/store.rs"
+        "README.md",
+        "crates/memoria-core/src/codec.rs"
       ],
-      "intent_id": "intent:change_01MAK1JAC1VSDQ96HY4CQJ6RJT",
+      "intent_id": "intent:change_01MAKCB4YBB3ND2SKP2N7Y17Z3",
       "modified_files": [
-        "crates/memoria-core/src/assertions.rs",
-        "crates/memoria-core/src/exchange.rs",
-        "crates/memoria-core/src/graph_analysis.rs",
-        "crates/memoria-core/src/intake_profiles.rs",
-        "crates/memoria-core/src/views.rs",
-        "docs/benchmarks/backlog-222-227-qualification.md",
-        "tests/qualification222/oracle_verify.py",
-        "tests/qualification_222_negative_controls.rs",
-        "tests/qualification_223_227.rs"
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        "README.md",
+        "crates/memoria-core/tests/crypto_reference_vectors.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
+        ".decapod/managed/specs/",
+        "README.md",
+        "crates/memoria-core/tests/crypto_reference_vectors.rs",
         "root"
       ],
-      "run_id": "branch_01MAK1JAHAA4MZJYCWY4VHYEFW",
+      "run_id": "branch_01MAKCB547GS8YMR62ZMMXVBCH",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mak1d06d55q57a",
+      "task_id": "feat_01makby7r9j5cp3q",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -221,8 +221,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ec2737f16a2aef027d98e00e7501238f84aaa9c7bb80e0082047bf5704276b9`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (38 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
+- Repository signal fingerprint: `d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -250,3 +250,7 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
 - **Release-profile MCP verification:** `target/release/memoria` (`SHA-256: ad86b7c4d90ab2c44f1fd37129d8798fb9a99689f0b543ec9a58c56487fd02c3`) independently qualified separately from dev build across Content-Length & JSONL framing and `CLI <-> MCP` parity.
 
 - **Spec review:** current-content-bound reviews recorded for INTERFACES, ARCHITECTURE, SECURITY, and OPERATIONS.
+
+## Pure-Rust Codec Digest & Checksum Contract (`memoria_core::codec`)
+- `memoria_core::codec::sha256_hex(&[u8]) -> String` emits deterministic lowercase 64-character hexadecimal FIPS 180-4 SHA-256 digests, verified by `crates/memoria-core/tests/crypto_reference_vectors.rs` across canonical NIST vectors, block-padding boundaries, 1M-byte repetition, and single-bit flip avalanche controls.
+- `memoria_core::codec::crc32(&[u8]) -> u32` emits IEEE 802.3 / RFC 1952 CRC-32 checksums (`0x0000_0000` for empty input, `0xCBF4_3926` for `b"123456789"`), verified with single-bit flip negative controls.

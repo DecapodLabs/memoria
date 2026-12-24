@@ -169,7 +169,7 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 120 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (38), `docs/` (1), `packaging/` (4), `platforms/` (3), `src/` (13), `tests/` (54)
+- Tracked significant codebase files: 121 across `.github/` (4), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (39), `docs/` (1), `packaging/` (4), `platforms/` (3), `src/` (13), `tests/` (54)
 - Core modules: 13 | Workflows: 4 | Integration targets: 51
 <!-- decapod:codebase-contract:end -->
 
@@ -177,10 +177,14 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ec2737f16a2aef027d98e00e7501238f84aaa9c7bb80e0082047bf5704276b9`
-- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (38 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
+- Repository signal fingerprint: `d9c4fddde7539c811198df5e77e5d12656805cf87168eb6140867d6415b8355c`
+- Significant implementation surfaces: `.github/` (4 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (4 files), `platforms/` (3 files), `src/` (13 files), `tests/` (54 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
 ## Cold correction retrieval
 A replacement reader should recover the applicable dated decision and its dissent, even after unrelated captures. The synthetic oracle in tests/qualification138/design.json sets a full-response limit and a historical cutoff. A missing correction counts against retrieval independently of model answers.
+
+## Cryptographic Reference-Vector Conformance
+- `crates/memoria-core/tests/crypto_reference_vectors.rs` verifies Memoria's pure-Rust zero-dependency `memoria_core::codec::{sha256_hex, crc32}` primitives against authoritative NIST FIPS 180-4 SHA-256 vectors (empty, `"abc"`, 448-bit, 896-bit, 55/56/63/64/128-byte block-padding boundaries, 1,000,000 `'a'`s, and single-bit flip avalanche controls) and IEEE 802.3 CRC-32 check vectors (`""`, `"123456789"`, full-byte ramp, and single-bit flip controls).
+- `README.md` reflects the active `v0.201.0` Decapod release badge while preserving Memoria's capability-first lead and open-source funding/install entrypoints.
