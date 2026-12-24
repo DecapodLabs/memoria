@@ -145,6 +145,15 @@
         "tests/qualification_170_bounded_handoff.rs",
         "tests/qualification_230_remedy_recall.rs"
       ]
+    },
+    {
+      "id": "cp-170-230-rebind-specs",
+      "summary": "Bind canonical spec reviews to committed diff fingerprint for #170 and #230",
+      "input_digest": "sha256:cf02d8e0e45f8dde9ebc377682ac8f17d54fd8cefe557ee05ab4f6cdd4ca6886",
+      "proof_refs": [
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_remedy_recall.rs"
+      ]
     }
   ],
   "intents": {
@@ -226,7 +235,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798152714Z"
+      "updated_at": "1798153548Z"
     },
     "trajectory": {
       "active_boundaries": [
