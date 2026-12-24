@@ -136,6 +136,11 @@
       "id": "cp-02-crates-memoria-core-src-lifecycle-rs",
       "summary": "Dedicated checkpointed commit for crates/memoria-core/src/lifecycle.rs",
       "input_digest": "sha256:3b6a04703ae088c0ce12a6f84933fb96e354209b1645ddd967db30f6525f7110"
+    },
+    {
+      "id": "cp-03-crates-memoria-core-src-epistemic-rs",
+      "summary": "Dedicated checkpointed commit for crates/memoria-core/src/epistemic.rs",
+      "input_digest": "sha256:8bbd990750a841187a9db317475717f48fcf48534bc9a91fcbc66d623ee82dcc"
     }
   ],
   "intents": {

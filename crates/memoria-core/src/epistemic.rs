@@ -482,7 +482,10 @@ pub struct CorrectionAdvisoryResponse {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-fn verify_accepted_ancestry(target_rev: &str, accepted_tip: Option<&str>) -> Result<(String, bool)> {
+pub(crate) fn verify_accepted_ancestry(
+    target_rev: &str,
+    accepted_tip: Option<&str>,
+) -> Result<(String, bool)> {
     let commit = revision(target_rev)?;
     if let Some(tip_ref) = accepted_tip {
         let tip = revision(tip_ref)?;
@@ -496,7 +499,7 @@ fn verify_accepted_ancestry(target_rev: &str, accepted_tip: Option<&str>) -> Res
     Ok((commit, false))
 }
 
-fn node_timestamp_i64(snap: &Snapshot, id: u32) -> Option<i64> {
+pub(crate) fn node_timestamp_i64(snap: &Snapshot, id: u32) -> Option<i64> {
     let rec = snap.records.get(&id)?;
     if let Some(bt) = snap.graph.bitemporal.get(&id) {
         if let Some(t) = bt.temporal.known_at.as_ref().and_then(|p| p.timestamp) {
@@ -510,7 +513,7 @@ fn node_timestamp_i64(snap: &Snapshot, id: u32) -> Option<i64> {
     parse_timestamp_str(raw).map(|v| v as i64)
 }
 
-fn node_labels_lower(snap: &Snapshot, id: u32) -> Set<String> {
+pub(crate) fn node_labels_lower(snap: &Snapshot, id: u32) -> Set<String> {
     snap.graph
         .nodes
         .get(&id)
@@ -524,7 +527,7 @@ fn node_labels_lower(snap: &Snapshot, id: u32) -> Set<String> {
         .unwrap_or_default()
 }
 
-fn node_source_str(snap: &Snapshot, id: u32) -> String {
+pub(crate) fn node_source_str(snap: &Snapshot, id: u32) -> String {
     snap.records
         .get(&id)
         .and_then(|r| snap.graph.sources.get(&r.source))
@@ -532,7 +535,7 @@ fn node_source_str(snap: &Snapshot, id: u32) -> String {
         .unwrap_or_else(|| "unknown".into())
 }
 
-fn node_access_boundary(snap: &Snapshot, id: u32) -> SourceAccessBoundary {
+pub(crate) fn node_access_boundary(snap: &Snapshot, id: u32) -> SourceAccessBoundary {
     let labels = node_labels_lower(snap, id);
     let project = labels
         .iter()
@@ -602,7 +605,7 @@ fn node_visible_to_reader(
     true
 }
 
-fn is_quarantined_node(snap: &Snapshot, id: u32) -> Option<Value> {
+pub(crate) fn is_quarantined_node(snap: &Snapshot, id: u32) -> Option<Value> {
     let node = snap.records.get(&id)?;
     let src = snap.graph.sources.get(&node.source).map(String::as_str);
     let prov = snap.graph.nodes.get(&id).map(|c| c.provenance.as_str());
@@ -719,7 +722,7 @@ fn node_is_withdrawn_or_superseded(
     false
 }
 
-fn valid_interval(snap: &Snapshot, id: u32) -> (Option<i64>, Option<i64>) {
+pub(crate) fn valid_interval(snap: &Snapshot, id: u32) -> (Option<i64>, Option<i64>) {
     if let Some(bt) = snap.graph.bitemporal.get(&id) {
         return (
             bt.temporal.valid_from.as_ref().and_then(|p| p.timestamp),
@@ -743,7 +746,7 @@ fn intervals_disjoint(a: (Option<i64>, Option<i64>), b: (Option<i64>, Option<i64
     false
 }
 
-fn effective_scopes(snap: &Snapshot, id: u32) -> Vec<ApplicabilityScope> {
+pub(crate) fn effective_scopes(snap: &Snapshot, id: u32) -> Vec<ApplicabilityScope> {
     let mut scopes = snap
         .graph
         .bitemporal
@@ -948,7 +951,7 @@ const EXCLUSIVE_VALUE_GROUPS: &[&[&str]] = &[
     &["rsa", "ed25519", "ecdsa", "hmac"],
 ];
 
-fn content_stems(text: &str) -> Set<String> {
+pub(crate) fn content_stems(text: &str) -> Set<String> {
     tokenize(text)
         .into_iter()
         .filter(|t| t.len() >= 2 && !STOPWORDS.contains(&t.as_str()))
@@ -1055,7 +1058,7 @@ fn normalized_phrase_tokens(text: &str) -> Set<String> {
     set
 }
 
-fn detect_incompatibility_signals(text_a: &str, text_b: &str) -> Vec<String> {
+pub(crate) fn detect_incompatibility_signals(text_a: &str, text_b: &str) -> Vec<String> {
     let mut signals = Vec::new();
     let toks_a = normalized_phrase_tokens(text_a);
     let toks_b = normalized_phrase_tokens(text_b);
@@ -1156,7 +1159,7 @@ fn is_meta_lifecycle_node(snap: &Snapshot, id: u32) -> bool {
     })
 }
 
-fn collect_lifecycle_sets(snap: &Snapshot) -> (Set<u32>, Set<u32>, Map<u32, Set<u32>>) {
+pub(crate) fn collect_lifecycle_sets(snap: &Snapshot) -> (Set<u32>, Set<u32>, Map<u32, Set<u32>>) {
     let mut withdrawn = Set::new();
     let mut superseded = Set::new();
     let mut explicit_contradicts: Map<u32, Set<u32>> = Map::new();
