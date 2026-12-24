@@ -129,10 +129,19 @@
         "cargo test --locked --bin memoria",
         "cargo test --locked --test ops_and_docs_142_144 --test mcp_qualification_182"
       ]
+    },
+    {
+      "id": "external-review-readiness-217-v3",
+      "summary": "External review readiness: #217 sponsors, P0 doc sanitization, quickstart/links, CONTRIBUTING.md, sync TTY fix, CitedTransport docs",
+      "input_digest": "sha256:8291fb5de8ab51eac4dc57877f07894b7343d616233fe7ad0813cde9029ad209",
+      "proof_refs": [
+        "cargo test --locked --bin memoria",
+        "cargo test --locked --test ops_and_docs_142_144 --test mcp_qualification_182"
+      ]
     }
   ],
   "intents": {
-    "intent:external-review-readiness-217": {
+    "intent:external-review-readiness-217-run2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -142,7 +151,7 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:external-review-readiness-217",
+      "id": "intent:external-review-readiness-217-run2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
@@ -216,7 +225,7 @@
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a0fd7b5fe825d36ca052fccd66a31346b4c5b3cb34c8e847e5dd255874bf4bb9",
+      "artifact_hash": "sha256:e78cf9d1c3d979d02bc5da83ebced66de32b923170865e4eade49a4659458c76",
       "checks": [
         {
           "name": "bin_sync_tty_tests",
@@ -243,20 +252,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:external-review-readiness-217",
+            "intent_id": "intent:external-review-readiness-217-run2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:external-review-readiness-217",
+            "intent_id": "intent:external-review-readiness-217-run2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:external-review-readiness-217",
+            "detail": "trajectory:external-review-readiness-217-run2",
             "event_id": "event:4",
-            "intent_id": "intent:external-review-readiness-217",
+            "intent_id": "intent:external-review-readiness-217-run2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -265,10 +274,10 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "external-review-readiness-217": {
+          "external-review-readiness-217-run2": {
             "evidence_only": true,
-            "id": "external-review-readiness-217",
-            "intent_id": "intent:external-review-readiness-217",
+            "id": "external-review-readiness-217-run2",
+            "intent_id": "intent:external-review-readiness-217-run2",
             "steps": [
               {
                 "action": "trajectory.record",
@@ -328,7 +337,7 @@
         "docs/getting-started.md",
         "src/main.rs"
       ],
-      "intent_id": "intent:external-review-readiness-217",
+      "intent_id": "intent:external-review-readiness-217-run2",
       "modified_files": [
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
@@ -354,9 +363,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "external-review-readiness-217",
+      "run_id": "external-review-readiness-217-run2",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
+      "task_id": "bugs_01majqgaj1914q5z",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
