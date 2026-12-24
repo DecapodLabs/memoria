@@ -221,6 +221,11 @@
       "id": "cp-19-tests-qualification-223-227-rs",
       "summary": "Dedicated checkpointed commit for tests/qualification_223_227.rs",
       "input_digest": "sha256:4d441e502bcf2e097cd589ff14ba4d43a5d315e16acf03eaeebfa2d17dadd545"
+    },
+    {
+      "id": "cp-20-tests-qualification222-oracle-verify",
+      "summary": "Dedicated checkpointed commit for tests/qualification222/oracle_verify.py",
+      "input_digest": "sha256:3f89a9e86f20f177dee8fdf25ea6c22a8c5df4297ca9a2db092598400ba55d78"
     }
   ],
   "intents": {
