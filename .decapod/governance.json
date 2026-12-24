@@ -286,6 +286,11 @@
       "id": "cp-32-entrypoint-agents-md",
       "summary": "Refresh Decapod 0.201.0 entrypoint AGENTS.md",
       "input_digest": "sha256:40088697c7d0e04dd9235780ff79a4836741e6deabce055b76d7d4859aa4a60a"
+    },
+    {
+      "id": "cp-33-entrypoint-claude-md",
+      "summary": "Refresh Decapod 0.201.0 entrypoint CLAUDE.md",
+      "input_digest": "sha256:e31f371b95e902c4e299f0fd9056c20fb97c1cb6e831e7109866b0742f1950e8"
     }
   ],
   "intents": {
