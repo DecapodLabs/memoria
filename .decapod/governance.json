@@ -195,6 +195,11 @@
       "id": "cp-final-gov",
       "summary": "Record final #219 and #220 claim, trajectory, and canonical spec reviews",
       "input_digest": "sha256:2e3c813f157895ada31694aaaff5fab266063816cf32d254c40bb58d0c6fc563"
+    },
+    {
+      "id": "cp-bind-task",
+      "summary": "Bind trajectory run_cli_219_220 to claimed task bugs_01majvjn2c1hzbp4",
+      "input_digest": "sha256:cf261fc8c8965e6b3b8ef37ede16f0394227d650ad9ffab6de93585378d7fdff"
     }
   ],
   "intents": {
@@ -282,7 +287,7 @@
       "active_boundaries": [
         "Zero new dependencies; preserve existing Glacier get and piped-stdin CLI contracts byte-compatibly"
       ],
-      "artifact_hash": "sha256:2b2cf86711cd890f41647dea1527a6384a7635018c03dcc23bb3a34a47218213",
+      "artifact_hash": "sha256:f870ada2180b464d56a41449cff9469bebaa6b421c5978c6a642bef39c1a7860",
       "checks": [
         {
           "name": "cargo_test_bin_memoria",
@@ -371,6 +376,7 @@
       "run_id": "run_cli_219_220",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
+      "task_id": "bugs_01majvjn2c1hzbp4",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
