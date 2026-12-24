@@ -226,6 +226,11 @@
       "id": "cp-20-tests-qualification222-oracle-verify",
       "summary": "Dedicated checkpointed commit for tests/qualification222/oracle_verify.py",
       "input_digest": "sha256:3f89a9e86f20f177dee8fdf25ea6c22a8c5df4297ca9a2db092598400ba55d78"
+    },
+    {
+      "id": "cp-21-tests-qualification-222-negative-con",
+      "summary": "Dedicated checkpointed commit for tests/qualification_222_negative_controls.rs",
+      "input_digest": "sha256:e534928d0b8d8ace8a166a49584625043c9378a020ae478f8096635aaeabf73e"
     }
   ],
   "intents": {
