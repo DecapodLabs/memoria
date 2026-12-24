@@ -321,6 +321,11 @@
       "id": "cp-39-refresh-spec-architecture",
       "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/ARCHITECTURE.md",
       "input_digest": "sha256:382b8ac82fc9dc245c9c700299e53fe3feb1a16f96fd0a112f736f87bfda8866"
+    },
+    {
+      "id": "cp-40-refresh-spec-intent",
+      "summary": "Refresh codebase attestation fingerprint in .decapod/managed/specs/INTENT.md",
+      "input_digest": "sha256:5a6a03c5a5a75435997f9ef6617969ba36c1c88b06b2bac700b6585f47b5aaeb"
     }
   ],
   "intents": {
