@@ -4,6 +4,7 @@
 //! Spins up a real TCP loopback HTTP server verifying RFC 9449 `DPoP` + `decapod_req` v1
 //! request-integrity headers on every call and serving `InMemoryBackend::handle_wire_{write,read}`
 //! over `/functions/v1/decapod-onboarding/cloud-control`.
+#![cfg(feature = "cloud-dactyl")]
 
 use memoria::{
     codec::{base64_decode, base64_encode, sha256_hex},

@@ -7,7 +7,7 @@
 
 pub use memoria_core::{
     admission, archive, assertions, bitemporal, cited_retrieval, codec, config_routing,
-    conversation_recall, dactyl_transport, data_handler, decapod_state, derived_views, edges,
+    conversation_recall, decapod_state, derived_views, edges,
     engine, epistemic, exchange, follow, git_transport, glacier_cli, graph_analysis,
     intake_profiles, librarian, lifecycle, lineage, local_conversations, prism, provenance,
     reading_list, retrieval, review, scale_store, schema, selective_publish, share_intake,
@@ -16,6 +16,9 @@ pub use memoria_core::{
     Metadata, NodeKind, Predicate, Priority, RecordId, References, RelationDepth, RelationWeight,
     Sensitivity, SourceKind, SourceValue, TemporalKind, Value, PRESENCE_MASK, VERSION,
 };
+
+#[cfg(feature = "cloud-dactyl")]
+pub use memoria_core::{dactyl_transport, data_handler};
 
 pub mod config;
 pub mod decapod_kernel;

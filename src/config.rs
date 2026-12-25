@@ -5,13 +5,16 @@
 
 use crate::decapod_kernel;
 use crate::store::{git, Snapshot};
+#[cfg(feature = "cloud-dactyl")]
+use memoria_core::{
+    dactyl_transport::DactylCloudTransport, storage_backend::CloudObjectStoreBackend,
+};
 use memoria_core::{
     config_routing::{
         detect_container_signer_socket, resolve_backend_routing, CloudCustodyPaths,
         DecapodBackendMode, ResolvedBackendRouting, DEFAULT_CLOUD_ORIGIN,
     },
-    dactyl_transport::DactylCloudTransport,
-    storage_backend::{CloudObjectStoreBackend, GitFsBackend, MemoriaStorageBackend},
+    storage_backend::{GitFsBackend, MemoriaStorageBackend},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -559,10 +562,17 @@ pub fn open_cloud_storage_backend_if_configured(
     if routing.mode != DecapodBackendMode::CloudObjectStore {
         return Ok(None);
     }
-    let transport = DactylCloudTransport::from_env_or_custody(&routing, None)
-        .map_err(|err| format!("{err} (operation={operation})"))?;
-    let backend = CloudObjectStoreBackend::new(transport);
-    Ok(Some(Box::new(backend)))
+    #[cfg(feature = "cloud-dactyl")]
+    {
+        let transport = DactylCloudTransport::from_env_or_custody(&routing, None)
+            .map_err(|err| format!("{err} (operation={operation})"))?;
+        let backend = CloudObjectStoreBackend::new(transport);
+        Ok(Some(Box::new(backend)))
+    }
+    #[cfg(not(feature = "cloud-dactyl"))]
+    {
+        Err(fail_closed_cloud_error(&routing, operation))
+    }
 }
 
 /// Guard local Git-native CLI operations that have no direct cloud handler so
@@ -576,18 +586,26 @@ pub fn ensure_local_or_fail_closed_cloud(operation: &str) -> Result<()> {
 }
 
 /// Open the configured `MemoriaStorageBackend` for S3-style `object`, `ledger`, and `archive`
-/// CLI operations. Cloud mode constructs `CloudObjectStoreBackend<DactylCloudTransport>` (failing
-/// closed with `CLOUD_AUTH_REQUIRED` / `CLOUD_TRANSPORT_UNAVAILABLE`); local modes open
-/// `GitFsBackend` scoped to the current store directory.
+/// CLI operations. Cloud mode constructs `CloudObjectStoreBackend<DactylCloudTransport>` when
+/// compiled with `--features cloud-dactyl` (failing closed with `CLOUD_AUTH_REQUIRED` /
+/// `CLOUD_TRANSPORT_UNAVAILABLE` otherwise); local modes open `GitFsBackend` scoped to the
+/// current store directory.
 pub fn open_configured_storage_backend(
     operation: &str,
 ) -> Result<(ResolvedBackendRouting, Box<dyn MemoriaStorageBackend>)> {
     let routing = resolve_backend_routing_for_cwd()?;
     if routing.mode == DecapodBackendMode::CloudObjectStore {
-        let transport = DactylCloudTransport::from_env_or_custody(&routing, None)
-            .map_err(|err| format!("{err} (operation={operation})"))?;
-        let backend = CloudObjectStoreBackend::new(transport);
-        return Ok((routing, Box::new(backend)));
+        #[cfg(feature = "cloud-dactyl")]
+        {
+            let transport = DactylCloudTransport::from_env_or_custody(&routing, None)
+                .map_err(|err| format!("{err} (operation={operation})"))?;
+            let backend = CloudObjectStoreBackend::new(transport);
+            return Ok((routing, Box::new(backend)));
+        }
+        #[cfg(not(feature = "cloud-dactyl"))]
+        {
+            return Err(fail_closed_cloud_error(&routing, operation));
+        }
     }
     let cwd = std::env::current_dir().map_err(|e| format!("cannot resolve cwd: {e}"))?;
     let backend = GitFsBackend::open_repo(&cwd)?;

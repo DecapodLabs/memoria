@@ -178,6 +178,15 @@
         "crates/memoria-core/tests/core_engine.rs",
         "tests/dactyl_cloud_end_to_end.rs"
       ]
+    },
+    {
+      "id": "ckpt-memoria-240-cloud-proof-lane",
+      "summary": "Make cloud-dactyl additive on memoria-ai to preserve accepted 2-dep proof closure, add 4th required memoria-cloud-dactyl-e2e proof lane with /opt/memoria-cloud-tools/bin, and fix Linux BrokenPipe race in CLI test (#240)",
+      "input_digest": "sha256:f72a5511984e5133597e7a1c946f5b55fd79470482a990727b83ea3137d5489f",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs",
+        "tests/dactyl_cloud_end_to_end.rs"
+      ]
     }
   ],
   "intents": {
@@ -366,33 +375,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-bound after reconciling reviewed_sources_digest for dactyl-db =0.30.0: documents optional data_handler re-export, live DPoP DactylCloudTransport + DeviceKeySessionProvider, CLI/MCP cloud wiring, and live loopback HTTP/DPoP qualification suite",
-          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
-          "spec_material_hash": "fecddfbc34389945771aee61e1809d2332ef602527e974bf1fe36d5ed6b44baf"
+          "reason": "Documented additive cloud-dactyl Cargo feature on memoria-ai preserving 2-dep default proof compatibility alongside 4th required proof command memoria-cloud-dactyl-e2e with measured as/ar in /opt/memoria-cloud-tools/bin",
+          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
+          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
+          "spec_material_hash": "dcb4e0f826d564f1e097ac9f04e2af19da177dcf0db12101492f17b933b2dd92"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-bound after reconciling reviewed_sources_digest for dactyl-db =0.30.0: documents memoria_core::data_handler, memoria_core::dactyl_transport, additive Cargo features, typed commit/read/reconcile APIs, and live HTTP/DPoP end-to-end proof",
-          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
+          "reason": "Verified memoria_core::{data_handler, dactyl_transport}, memoria-ai additive cloud-dactyl feature, fail-closed cloud dispatch, and memoria-cloud-dactyl-e2e required proof lane",
+          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
+          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
           "spec_material_hash": "f8ecc3a75e296105a63c71e46f64e99fb51e3de61a0b59ca7d2b552ebf755e33"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-bound after reconciling reviewed_sources_digest: existing local Memoria release, sync, upgrade, and lifecycle operations remain untouched; cloud/darkmatter backend routing activates only on explicit .decapod/config.toml [repo].backend and fails closed without credentials",
-          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
+          "reason": "All three accepted local proof commands and release/sync/upgrade operations remain byte-for-byte preserved while adding required memoria-cloud-dactyl-e2e proof lane",
+          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
+          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
           "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-bound after reconciling reviewed_sources_digest: Phase 2 preserves forbid(unsafe_code), strict RFC 9449 DPoP + decapod_req v1 integrity signing, redacted Debug on credentials/payloads, fail-closed SHA-256 and hash-chain verification, and zero silent local fallback",
-          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
+          "reason": "Preserves forbid(unsafe_code), strict DPoP + decapod_req v1 integrity signing, fail-closed zero-local-fallback in both default and cloud-dactyl builds, and isolated /opt/memoria-cloud-tools/bin measured closure",
+          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
+          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
@@ -404,7 +413,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798200730Z"
+      "updated_at": "1798201782Z"
     },
     "trajectory": {
       "active_boundaries": [

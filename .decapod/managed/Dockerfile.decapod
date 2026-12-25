@@ -50,3 +50,17 @@ ln -sf /usr/local/bin/decapod /opt/memoria-tools/bin/decapod && \
 ln -sf "$(readlink -f /usr/bin/cc)" /opt/memoria-tools/bin/cc && \
 ln -sf "$(readlink -f /usr/bin/ld)" /opt/memoria-tools/bin/ld && \
 ln -sf "$(readlink -f /usr/bin/sh)" /opt/memoria-tools/bin/sh
+RUN install -d -m 0755 /opt/memoria-cloud-tools/bin && \
+ln -sf /usr/bin/cargo /opt/memoria-cloud-tools/bin/cargo && \
+ln -sf /usr/bin/rustc /opt/memoria-cloud-tools/bin/rustc && \
+ln -sf /usr/bin/rustdoc /opt/memoria-cloud-tools/bin/rustdoc && \
+ln -sf /usr/bin/git /opt/memoria-cloud-tools/bin/git && \
+ln -sf /usr/bin/ssh-keygen /opt/memoria-cloud-tools/bin/ssh-keygen && \
+ln -sf /usr/bin/head /opt/memoria-cloud-tools/bin/head && \
+ln -sf /usr/bin/chmod /opt/memoria-cloud-tools/bin/chmod && \
+ln -sf /usr/local/bin/decapod /opt/memoria-cloud-tools/bin/decapod && \
+ln -sf "$(readlink -f /usr/bin/cc)" /opt/memoria-cloud-tools/bin/cc && \
+ln -sf "$(readlink -f /usr/bin/ld)" /opt/memoria-cloud-tools/bin/ld && \
+ln -sf "$(readlink -f /usr/bin/as)" /opt/memoria-cloud-tools/bin/as && \
+ln -sf "$(readlink -f /usr/bin/ar)" /opt/memoria-cloud-tools/bin/ar && \
+ln -sf "$(readlink -f /usr/bin/sh)" /opt/memoria-cloud-tools/bin/sh

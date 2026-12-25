@@ -94,12 +94,15 @@ fn run_memoria(
     }
     let mut child = cmd.spawn().expect("spawn memoria");
     if let Some(body) = stdin_body {
-        child
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(body.as_bytes())
-            .unwrap();
+        if let Some(mut stdin) = child.stdin.take() {
+            if let Err(err) = stdin.write_all(body.as_bytes()) {
+                assert_eq!(
+                    err.kind(),
+                    std::io::ErrorKind::BrokenPipe,
+                    "unexpected stdin write error: {err}"
+                );
+            }
+        }
     }
     let out = child.wait_with_output().unwrap();
     let stream = if out.status.success() {
