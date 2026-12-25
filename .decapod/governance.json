@@ -154,6 +154,11 @@
         "tests/qualification_170_bounded_handoff.rs",
         "tests/qualification_230_remedy_recall.rs"
       ]
+    },
+    {
+      "id": "cp-170-230-reconcile-235",
+      "summary": "merge: reconcile origin/main (98945e3c27a4) managed spec projections and governance journal",
+      "input_digest": "sha256:bb627d34e4a20d993add5edd55150a1d2cdb51e8985ef23d594389ec237050b7"
     }
   ],
   "intents": {

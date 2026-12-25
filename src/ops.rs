@@ -952,6 +952,16 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         });
     }
 
+    let mut auxiliary = BTreeMap::new();
+    let overflow_sha256 = if combined.len() > 240 || chunks.len() > 1 {
+        let aux = crate::engine::AuxiliaryRecord::with_long_body(first_id, None, combined.clone());
+        let sha = aux.body_sha256.clone();
+        auxiliary.insert(first_id, aux);
+        sha
+    } else {
+        None
+    };
+
     let do_sync = req.sync.unwrap_or(true);
     let cap = Capture {
         version: VERSION,
@@ -964,7 +974,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         attention: BTreeMap::new(),
         attachments: BTreeMap::new(),
         bitemporal: BTreeMap::new(),
-        auxiliary: BTreeMap::new(),
+        auxiliary,
         nodes,
         archive_now: None,
         archive_age_secs: None,
@@ -1100,6 +1110,8 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         "remote_verified": remote_verified,
         "node_ids": node_ids,
         "chunks": chunks.len(),
+        "overflow_sha256": overflow_sha256,
+        "overflow_len": if overflow_sha256.is_some() { json!(combined.len()) } else { Value::Null },
         "base": base,
         "head": head,
         "pending_commit": pending_commit,
@@ -1193,6 +1205,79 @@ pub fn continuity(req: crate::review::ContinuityRequest) -> Result<Value> {
     view["snapshot"] = json!(source);
     view["store"] = json!(store_binding()?);
     Ok(view)
+}
+
+/// Resolve a hit or target node ID to its canonical logical root note and verify any
+/// declared `long_body` overflow auxiliary record (`note-data/aux/<root_id>.json`, #182/#179).
+/// Fails closed with `MISSING_OVERFLOW_DATA` or `CORRUPT_OVERFLOW_DATA` when overflow is
+/// declared on the logical root but missing or tampered at `commit`.
+fn resolve_logical_note(
+    snap: &Snapshot,
+    commit: &str,
+    node_id: u32,
+) -> Result<(u32, String, Option<String>)> {
+    let mut root_id = node_id;
+    let mut visited = BTreeSet::new();
+    visited.insert(root_id);
+    while let Some(ctx) = snap.graph.nodes.get(&root_id) {
+        if ctx.edges.len() == 1
+            && ctx.edges[0].kind == "derived_from"
+            && ctx.edges[0].source_revision.is_none()
+            && snap.records.contains_key(&ctx.edges[0].target)
+            && visited.insert(ctx.edges[0].target)
+        {
+            root_id = ctx.edges[0].target;
+        } else {
+            break;
+        }
+    }
+
+    if let Some(atts) = snap.graph.attachments.get(&root_id) {
+        if let Some(att) = atts.iter().find(|a| a.kind == "long_body") {
+            let content_ref = att.content_ref.trim();
+            if content_ref.is_empty() || content_ref.contains("..") || !content_ref.starts_with("note-data/") {
+                return Err(format!(
+                    "CORRUPT_OVERFLOW_DATA: invalid overflow content_ref '{content_ref}' on node {root_id} at {commit}"
+                ));
+            }
+            let spec = format!("{commit}:{content_ref}");
+            let raw = git(&["cat-file", "blob", &spec], &[]).map_err(|_| {
+                format!(
+                    "MISSING_OVERFLOW_DATA: node {root_id} declares long_body overflow at '{content_ref}' which is missing at {commit}"
+                )
+            })?;
+            let aux: crate::engine::AuxiliaryRecord = serde_json::from_slice(&raw).map_err(|e| {
+                format!(
+                    "CORRUPT_OVERFLOW_DATA: malformed auxiliary overflow record at '{content_ref}' for node {root_id} at {commit}: {e}"
+                )
+            })?;
+            aux.verify_integrity(root_id).map_err(|e| {
+                format!(
+                    "CORRUPT_OVERFLOW_DATA: auxiliary overflow integrity failed for node {root_id} at {commit}: {e}"
+                )
+            })?;
+            if let Some(expected_sha) = att.sha256.as_deref() {
+                if aux.body_sha256.as_deref() != Some(expected_sha) {
+                    return Err(format!(
+                        "CORRUPT_OVERFLOW_DATA: overflow sha256 mismatch for node {root_id} at {commit}: attachment expects {expected_sha}"
+                    ));
+                }
+            }
+            let full_body = aux.long_body.ok_or_else(|| {
+                format!(
+                    "MISSING_OVERFLOW_DATA: auxiliary record '{content_ref}' for node {root_id} has no long_body at {commit}"
+                )
+            })?;
+            return Ok((root_id, full_body, aux.body_sha256));
+        }
+    }
+
+    let fallback = snap
+        .records
+        .get(&node_id)
+        .map(|r| r.payload.clone())
+        .unwrap_or_default();
+    Ok((root_id, fallback, None))
 }
 
 pub fn recall(req: RecallRequest) -> Result<Value> {
@@ -1317,49 +1402,71 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         }));
     }
     let mut matches = Vec::new();
+    let mut seen_logical_roots = BTreeSet::new();
     for hit in &hits {
         let id = hit
             .get("id")
             .or_else(|| hit.get("node_id"))
             .and_then(Value::as_u64)
             .map(|x| x as u32);
-        let payload = hit
+        let raw_payload = hit
             .get("payload")
             .or_else(|| hit.get("text"))
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string();
+        if raw_payload == "[REDACTED]" || raw_payload.is_empty() {
+            continue;
+        }
+        let (canonical_id, payload, overflow_sha) = if let (Some(nid), Some(ref s)) = (id, &snap) {
+            let (root_id, resolved_text, sha) = resolve_logical_note(s, &commit, nid)?;
+            if !seen_logical_roots.insert(root_id) {
+                continue;
+            }
+            (Some(root_id), resolved_text, sha)
+        } else {
+            if let Some(nid) = id {
+                if !seen_logical_roots.insert(nid) {
+                    continue;
+                }
+            }
+            (id, raw_payload, None)
+        };
         if payload == "[REDACTED]" || payload.is_empty() {
             continue;
         }
-        let (source, provenance, time, labels) = if let (Some(nid), Some(ref s)) = (id, &snap) {
-            let src = s
-                .records
-                .get(&nid)
-                .and_then(|d| s.graph.sources.get(&d.source))
-                .cloned();
-            let tm = s
-                .records
-                .get(&nid)
-                .and_then(|d| s.graph.times.get(&d.time))
-                .cloned();
-            let ctx = s.graph.nodes.get(&nid);
-            let prov = ctx.map(|c| c.provenance.clone());
-            let lbls: Vec<String> = ctx
-                .map(|c| {
-                    c.labels
-                        .iter()
-                        .filter_map(|lid| s.graph.labels.get(lid).cloned())
-                        .collect()
-                })
-                .unwrap_or_default();
-            (src, prov, tm, lbls)
-        } else {
-            (None, None, None, Vec::new())
-        };
+        let (source, provenance, time, labels) =
+            if let (Some(nid), Some(ref s)) = (canonical_id, &snap) {
+                let src = s
+                    .records
+                    .get(&nid)
+                    .and_then(|d| s.graph.sources.get(&d.source))
+                    .cloned();
+                let tm = s
+                    .records
+                    .get(&nid)
+                    .and_then(|d| s.graph.times.get(&d.time))
+                    .cloned();
+                let ctx = s.graph.nodes.get(&nid);
+                let prov = ctx.map(|c| c.provenance.clone());
+                let lbls: Vec<String> = ctx
+                    .map(|c| {
+                        c.labels
+                            .iter()
+                            .filter_map(|lid| s.graph.labels.get(lid).cloned())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                (src, prov, tm, lbls)
+            } else {
+                (None, None, None, Vec::new())
+            };
         matches.push(json!({
-            "node_id": id,
+            "node_id": canonical_id,
+            "matched_chunk_id": if canonical_id != id { json!(id) } else { Value::Null },
             "text": payload,
+            "overflow_verified": overflow_sha.is_some(),
+            "overflow_sha256": overflow_sha,
             "score": hit.get("score").cloned().unwrap_or(Value::Null),
             "source": source,
             "provenance": provenance,
@@ -1655,16 +1762,16 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
     };
 
     let snap = Snapshot::load(&commit)?;
+    let (canonical_id, payload, overflow_sha) = resolve_logical_note(&snap, &commit, node_id)?;
     let d = snap
         .records
-        .get(&node_id)
-        .ok_or_else(|| format!("node {node_id} not found at {commit}"))?;
+        .get(&canonical_id)
+        .ok_or_else(|| format!("node {canonical_id} not found at {commit}"))?;
     let ctx = snap
         .graph
         .nodes
-        .get(&node_id)
-        .ok_or_else(|| format!("context for node {node_id} not found"))?;
-    let payload = d.payload.as_str();
+        .get(&canonical_id)
+        .ok_or_else(|| format!("context for node {canonical_id} not found"))?;
     let source = snap.graph.sources.get(&d.source).cloned();
     let time = snap.graph.times.get(&d.time).cloned();
     let labels: Vec<String> = ctx
@@ -1676,12 +1783,14 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
 
     Ok(json!({
         "status": "ok",
-        "node_id": node_id,
+        "node_id": canonical_id,
         "revision": commit,
         "snapshot": snapshot,
         "writer_verified": false,
         "text": payload,
-        "evidence": publication_evidence(&snap, &commit, node_id)?,
+        "overflow_verified": overflow_sha.is_some(),
+        "overflow_sha256": overflow_sha,
+        "evidence": publication_evidence(&snap, &commit, canonical_id)?,
         "membership": if snapshot == "remote_main" { "remote_main" } else { "unverified" },
         "recorded_source": source,
         "recorded_provenance": ctx.provenance,

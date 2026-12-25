@@ -233,7 +233,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab`
+- Repository signal fingerprint: `2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8`
 - Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (58 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -250,3 +250,9 @@ Memoria consumes Decapod's `#2601` upgrade preservation and `#2602` external TOM
 
 ## Historical support
 In crates/memoria-core/src/prism.rs, build_disposable_prism_index drops observations later than the requested time before archive budgeting. derive_prism_relevance keeps guesses out of supporting origin counts. This is independent of validity windows, since a later correction can refer to an earlier event.
+
+## Long-Note Overflow Persistence, Aux 3-Way Reconciliation & Single-Version Release Prep (`#182`, `#183`, `#212`, `#92`, `#93`)
+- **Logical overflow resolution (`src/ops.rs`):** `remember_attempt` emits `AuxiliaryRecord::with_long_body(first_id, None, combined)` whenever a logical note exceeds 240 bytes or spans multiple 232-byte wire chunks, binding `Attachment { kind: "long_body", content_ref: "note-data/aux/<first_id>.json", sha256 }` on the logical root while keeping every `note-data/<id>` wire datagram within the fixed 256-byte v2 limit. `resolve_logical_note` (invoked by `recall` and `provenance`, shared by CLI and `src/mcp.rs`) walks continuation `derived_from` edges back to the canonical root ID, verifies `note-data/aux/<root_id>.json` against its SHA-256 digest, deduplicates chunk hits by logical root, and fails closed with `MISSING_OVERFLOW_DATA` / `CORRUPT_OVERFLOW_DATA` on missing or corrupted overflow blobs.
+- **Auxiliary-preserving Git tree & 3-way merge (`crates/memoria-core/src/store.rs`, `src/sync.rs`):** `Snapshot::tree_with_aux` emits the `note-data/aux` subtree alongside `graph` and node blobs; `reconcile_commits` performs deterministic 3-way merging of `note-data/aux/<id>.json` OIDs (failing closed on contradictory edits to the same node's auxiliary record) so concurrent writers' overflow payloads survive reconciliation; `verify_single_append` routes commits containing `note-data/aux/<id>.json` cleanly to `broader_data_integrity`.
+- **Single-version release preparation (`packaging/release.py`):** `prepare(version=None, repo_root=...)` updates `[workspace.package].version` and derives the exact sibling pin `memoria-core = { path = "crates/memoria-core", version = "=X.Y.Z" }` in `Cargo.toml`, refreshes `Cargo.lock` offline via `cargo metadata --format-version 1 --offline`, validates via `check_core_pin`, and guarantees idempotent no-op replay without modifying immutable publication jobs (`packaging/test_release.py`).
+- **Bounded Glacier rollover & dense-graph qualification (`tests/glacier_cli_qualification.rs`, `docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md`):** Verifies multi-boundary 4,096-record rollovers (preceding/triggering/subsequent latency & write amplification), interrupted publication stages and `.led` SHA-256 mismatch fail-closed checks, 4-thread concurrent rollover sealing, `--no-hardlinks` + `git fsck --full` + `--filter=blob:none` cold lookups, 180 forward/reverse 1–3 hop traversals against an independent BFS oracle (`blocks_inflated == 0`, explicit `partial_coverage`), and incremental vs. full ledger-only routing reconstruction.

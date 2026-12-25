@@ -222,7 +222,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab`
+- Repository signal fingerprint: `2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8`
 - Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (58 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -255,3 +255,8 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
 ## Pure-Rust Codec Digest & Checksum Contract (`memoria_core::codec`)
 - `memoria_core::codec::sha256_hex(&[u8]) -> String` emits deterministic lowercase 64-character hexadecimal FIPS 180-4 SHA-256 digests, verified by `crates/memoria-core/tests/crypto_reference_vectors.rs` across canonical NIST vectors, block-padding boundaries, 1M-byte repetition, and single-bit flip avalanche controls.
 - `memoria_core::codec::crc32(&[u8]) -> u32` emits IEEE 802.3 / RFC 1952 CRC-32 checksums (`0x0000_0000` for empty input, `0xCBF4_3926` for `b"123456789"`), verified with single-bit flip negative controls.
+
+## Long-Note Overflow & Single-Version Packaging Contracts (`#182`, `#183`, `#212`)
+- **`remember` / `recall` / `provenance` overflow fields (`src/ops.rs`, `src/mcp.rs`):** `remember` returns additive `overflow_sha256` and `overflow_len` when storing >240B or multi-chunk logical notes in `note-data/aux/<root_id>.json`. `recall` and `provenance` return the canonical root `node_id`, verbatim reconstructed `text`, optional `matched_chunk_id`, `overflow_verified: true|false`, and `overflow_sha256`, failing explicitly with `MISSING_OVERFLOW_DATA` or `CORRUPT_OVERFLOW_DATA` (both CLI exit non-zero and MCP `isError: true`) when a declared `long_body` overflow blob is missing or tampered.
+- **Released vs. `main` MCP capability boundary:** Released `v0.2.0` (`memoria-ai 0.2.0` on `crates.io`) does not ship `memoria mcp`; `main` ships native Rust stdio MCP (`src/mcp.rs`), verified across `Content-Length` and `JSONL` framing, `CLI <-> MCP` parity, concurrent interrupted sync, and OS-ACL / `FileBackedHostAuthority` cross-principal boundaries (`tests/mcp_qualification_182.rs`).
+- **Release preparation CLI (`packaging/release.py`):** `python3 packaging/release.py prepare [X.Y.Z] [--repo-root PATH] [--json]` emits `memoria.release-prepare.v1` JSON (`version`, `tag`, `core_pin`, `changed`, `changed_files`), deriving both workspace version and exact `=X.Y.Z` sibling pin + `Cargo.lock` refresh from a single reviewed version and returning `changed: false` on idempotent replay.

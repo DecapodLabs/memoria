@@ -2655,3 +2655,564 @@ fn benchmark_glacier_cli_git_and_local_model() {
         fs::write(&out_path, serde_json::to_string_pretty(&report).unwrap()).unwrap();
     }
 }
+
+fn encode_active_segment_fixture(records: &[ScaleRecord]) -> Vec<u8> {
+    let mut buf = Vec::with_capacity(records.len() * 64);
+    for r in records {
+        buf.extend_from_slice(&r.id.to_le_bytes());
+        buf.extend_from_slice(&r.time_unix.to_le_bytes());
+        buf.extend_from_slice(&r.source_id.to_le_bytes());
+        let has_meta = r.metadata_present != 0 || r.metadata_bits != 0;
+        let lc = if has_meta {
+            (r.labels.len().min(127) as u8) | 0x80
+        } else {
+            r.labels.len().min(127) as u8
+        };
+        buf.push(lc);
+        for &l in r.labels.iter().take((lc & 0x7f) as usize) {
+            buf.extend_from_slice(&l.to_le_bytes());
+        }
+        let pb = r.payload.as_bytes();
+        let plen = pb.len().min(u16::MAX as usize) as u16;
+        buf.extend_from_slice(&plen.to_le_bytes());
+        buf.extend_from_slice(&pb[..plen as usize]);
+        if has_meta {
+            buf.extend_from_slice(&r.metadata_bits.to_le_bytes());
+            buf.extend_from_slice(&r.metadata_present.to_le_bytes());
+        }
+    }
+    buf
+}
+
+#[test]
+fn glacier_issue_93_rollover_boundary_stages_interruption_and_concurrent_writers() {
+    use memoria::scale_store::verify_glacier_blobs;
+
+    let root = temp_dir("issue-93-rollover-stages");
+    let store_path = root.join("note-data");
+    let store = ScaleStore::open(&store_path).unwrap();
+
+    // 1. Seed 4,094 records (2 before first 4,096 seal) and cross 3 consecutive rollover boundaries,
+    //    separately timing preceding, triggering (seal), and subsequent captures + write amplification!
+    let mut seed_recs = Vec::with_capacity(4094);
+    for id in 1..=4094u32 {
+        seed_recs.push(ScaleRecord {
+            id,
+            time_unix: 1_750_000_000 + id as u64,
+            source_id: 1,
+            labels: vec![id % 8],
+            payload: format!("Rollover pre-boundary record {id} token_{}", id % 251),
+            metadata_bits: 0,
+            metadata_present: 0,
+        });
+    }
+    fs::create_dir_all(store_path.join("active")).unwrap();
+    fs::write(
+        store_path.join("active/segment.bin"),
+        encode_active_segment_fixture(&seed_recs),
+    )
+    .unwrap();
+    assert_eq!(store_total_records(&store), 4094);
+
+    let mut next_id = 4095u32;
+    let mut pre_lats_ms = Vec::new();
+    let mut seal_lats_ms = Vec::new();
+    let mut post_lats_ms = Vec::new();
+    let mut seal_bytes_written = Vec::new();
+
+    for boundary in 0..3u32 {
+        // Seed active segment directly to 4,094 records before boundaries 1 & 2 (avoiding 8k individual fsyncs in CI)
+        // while keeping preceding (4,095), triggering (4,096 seal), and subsequent (1st post-seal) as real `capture_one` calls!
+        if boundary > 0 {
+            let mut active_recs = store.load_active(&mut IoStats::default()).unwrap();
+            while active_recs.len() < ARCHIVE_CAPACITY - 2 {
+                let id = next_id;
+                next_id += 1;
+                active_recs.push(ScaleRecord {
+                    id,
+                    time_unix: 1_750_000_000 + id as u64,
+                    source_id: 1,
+                    labels: vec![id % 8],
+                    payload: format!("Boundary {boundary} fill {id}"),
+                    metadata_bits: 0,
+                    metadata_present: 0,
+                });
+            }
+            let seg_path = store_path.join("active/segment.bin");
+            fs::write(&seg_path, encode_active_segment_fixture(&active_recs)).unwrap();
+        }
+        // Preceding capture (4,095th active record: does NOT seal)
+        let t_pre = Instant::now();
+        let (rolled_pre, _io_pre) = store
+            .capture_one(ScaleRecord {
+                id: next_id,
+                time_unix: 1_750_000_000 + next_id as u64,
+                source_id: 1,
+                labels: vec![1],
+                payload: format!("Preceding boundary {boundary} id {next_id}"),
+                metadata_bits: 0,
+                metadata_present: 0,
+            })
+            .unwrap();
+        pre_lats_ms.push(t_pre.elapsed().as_secs_f64() * 1000.0);
+        assert!(!rolled_pre, "4095th active record must not seal yet");
+        next_id += 1;
+
+        // Triggering capture (4,096th active record: triggers archive seal!)
+        let t_seal = Instant::now();
+        let (rolled_trig, io_seal) = store
+            .capture_one(ScaleRecord {
+                id: next_id,
+                time_unix: 1_750_000_000 + next_id as u64,
+                source_id: 1,
+                labels: vec![2],
+                payload: format!("Triggering boundary {boundary} seal_needle_{boundary} id {next_id}"),
+                metadata_bits: 0,
+                metadata_present: 0,
+            })
+            .unwrap();
+        seal_lats_ms.push(t_seal.elapsed().as_secs_f64() * 1000.0);
+        seal_bytes_written.push(io_seal.bytes_written);
+        assert!(rolled_trig, "4096th active record must trigger seal");
+        next_id += 1;
+
+        // Subsequent capture (1st active record after seal: bounded O(1) active segment!)
+        let t_post = Instant::now();
+        let (rolled_post, _io_post) = store
+            .capture_one(ScaleRecord {
+                id: next_id,
+                time_unix: 1_750_000_000 + next_id as u64,
+                source_id: 1,
+                labels: vec![3],
+                payload: format!("Post-seal boundary {boundary} id {next_id}"),
+                metadata_bits: 0,
+                metadata_present: 0,
+            })
+            .unwrap();
+        post_lats_ms.push(t_post.elapsed().as_secs_f64() * 1000.0);
+        assert!(!rolled_post, "post-seal capture must not seal");
+        next_id += 1;
+    }
+
+    let dir_after_3 = store.load_id_directory(&mut IoStats::default()).unwrap();
+    assert_eq!(dir_after_3.len(), 3, "expected 3 sealed archives after 3 boundaries");
+    let expected_count_before_interrupt = (next_id - 1) as usize;
+    assert_eq!(store_total_records(&store), expected_count_before_interrupt);
+
+    // 2. Interrupt EACH publication stage, verify fail-closed checks + clean reopen/retry with 0 loss/dups!
+    // Stage A: interrupted active segment + archive temp files before rename
+    fs::write(store_path.join("active/segment.bin.tmp.77771"), b"half-segment").unwrap();
+    fs::write(store_path.join("archives/00/00000003.mba.tmp.77772"), b"half-mba").unwrap();
+    // Stage B: interrupted id_directory temp file + routing shard temp file
+    fs::write(store_path.join("routing/id_directory.bin.tmp.77773"), b"half-dir").unwrap();
+    fs::write(store_path.join("routing/terms/00.rtg.tmp.77774"), b"half-rtg").unwrap();
+    // Stage C: tampered .led SHA-256 binding (bytes 16..48) against .mba MUST fail closed!
+    let mut bad_led = fs::read(store.archive_led_path(0)).unwrap();
+    bad_led[20] ^= 0xff;
+    let mba0 = fs::read(store.archive_mba_path(0)).unwrap();
+    let bad_led_err = verify_glacier_blobs(&[
+        ("note-data/archives/00/00000000.mba".to_string(), mba0),
+        ("note-data/archives/00/00000000.led".to_string(), bad_led),
+    ])
+    .unwrap_err();
+    assert!(
+        bad_led_err.contains("ledger_mba_sha256_mismatch"),
+        "corrupted ledger SHA-256 binding must fail closed, got: {bad_led_err}"
+    );
+
+    // Reopen after simulated stage interruptions and verify exact record count + clean retry capture!
+    let reopened = ScaleStore::open(&store_path).unwrap();
+    assert_eq!(store_total_records(&reopened), expected_count_before_interrupt);
+    for boundary in 0..3u32 {
+        let (hits, _) = reopened
+            .search_routed(&[&format!("seal_needle_{boundary}")], None, 5)
+            .unwrap();
+        assert_eq!(hits.len(), 1, "sealed boundary needle {boundary} lost after interruption");
+    }
+
+    // 3. Concurrent writers crossing a 4th rollover boundary simultaneously:
+    //    pre-fill active segment to 4,040 records, then 4 threads x 30 concurrent captures = 120 captures
+    //    crossing the 4,096 seal boundary under real OS `flock` contention!
+    let mut pre_conc = reopened.load_active(&mut IoStats::default()).unwrap();
+    while pre_conc.len() < ARCHIVE_CAPACITY - 56 {
+        let id = next_id;
+        next_id += 1;
+        pre_conc.push(ScaleRecord {
+            id,
+            time_unix: 1_750_400_000 + id as u64,
+            source_id: 1,
+            labels: vec![id % 8],
+            payload: format!("Pre-concurrent fill {id}"),
+            metadata_bits: 0,
+            metadata_present: 0,
+        });
+    }
+    fs::write(
+        store_path.join("active/segment.bin"),
+        encode_active_segment_fixture(&pre_conc),
+    )
+    .unwrap();
+    let count_before_conc = store_total_records(&reopened);
+
+    let base_concurrent_id = next_id;
+    let shared_path = Arc::new(store_path.clone());
+    let handles: Vec<_> = (0..4u32)
+        .map(|tid| {
+            let p = Arc::clone(&shared_path);
+            std::thread::spawn(move || {
+                let s = ScaleStore::open(&*p).unwrap();
+                for seq in 0..30u32 {
+                    let id = base_concurrent_id + tid * 100 + seq;
+                    s.capture_one(ScaleRecord {
+                        id,
+                        time_unix: 1_750_500_000 + id as u64,
+                        source_id: 1,
+                        labels: vec![tid],
+                        payload: format!("conc_rollover_t{tid}_s{seq} id_{id}"),
+                        metadata_bits: 0,
+                        metadata_present: 0,
+                    })
+                    .unwrap();
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().unwrap();
+    }
+    let after_conc = ScaleStore::open(&store_path).unwrap();
+    let final_dir = after_conc.load_id_directory(&mut IoStats::default()).unwrap();
+    assert!(final_dir.len() >= 4, "concurrent writes must cross 4th rollover seal");
+    assert_eq!(
+        store_total_records(&after_conc),
+        count_before_conc + 4 * 30,
+        "zero lost or duplicated records across concurrent rollover"
+    );
+    for tid in 0..4u32 {
+        for seq in [0u32, 15, 29] {
+            let id = base_concurrent_id + tid * 100 + seq;
+            let (rec, _) = after_conc.get_by_id(id).unwrap();
+            assert!(rec.is_some(), "missing concurrent rollover id {id}");
+        }
+    }
+
+    // 4. Bounded Git lifecycle check: bare remote, --no-hardlinks clone, git fsck --full,
+    //    and --filter=blob:none partial clone + cold CLI get!
+    let git_origin = root.join("bare-origin.git");
+    let git_work = root.join("git-work");
+    let git_clone_nohl = root.join("clone-no-hardlinks");
+    let git_partial = root.join("clone-blobless");
+    fs::create_dir_all(&git_origin).unwrap();
+    fs::create_dir_all(&git_work).unwrap();
+    run_git(&git_origin, &["init", "--bare", "-b", "main"]);
+    run_git(&git_origin, &["config", "uploadpack.allowFilter", "true"]);
+    run_git(&git_work, &["init", "-b", "main"]);
+    run_git(&git_work, &["config", "user.name", "Qual 93"]);
+    run_git(&git_work, &["config", "user.email", "q93@example.invalid"]);
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    fs::copy(repo_root.join(".gitattributes"), git_work.join(".gitattributes")).unwrap();
+    // Copy note-data + dictionaries.json into git_work
+    let nd_dst = git_work.join("note-data");
+    fn copy_tree_skip_tmp(src: &Path, dst: &Path) {
+        fs::create_dir_all(dst).unwrap();
+        for e in fs::read_dir(src).unwrap().flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.contains(".tmp.") || name.ends_with(".lock") {
+                continue;
+            }
+            let sp = e.path();
+            let dp = dst.join(&name);
+            if sp.is_dir() {
+                copy_tree_skip_tmp(&sp, &dp);
+            } else {
+                fs::copy(&sp, &dp).unwrap();
+            }
+        }
+    }
+    copy_tree_skip_tmp(&store_path, &nd_dst);
+    fs::create_dir_all(nd_dst.join("meta")).unwrap();
+    fs::write(
+        nd_dst.join("meta/dictionaries.json"),
+        serde_json::to_vec(&json!({"sources":{"1":"q93"},"times":{"1":"2026-12-24"},"labels":{"0":"t0","1":"t1","2":"t2","3":"t3"}})).unwrap(),
+    )
+    .unwrap();
+    run_git(&git_work, &["add", "."]);
+    run_git(&git_work, &["commit", "-m", "glacier rollover lifecycle checkpoint"]);
+    run_git(&git_work, &["gc", "--prune=now"]);
+    run_git(&git_work, &["fsck", "--full"]);
+    run_git(&git_work, &["remote", "add", "origin", git_origin.to_str().unwrap()]);
+    run_git(&git_work, &["push", "-u", "origin", "main"]);
+
+    run_git(
+        &root,
+        &[
+            "clone",
+            "--no-hardlinks",
+            git_origin.to_str().unwrap(),
+            git_clone_nohl.to_str().unwrap(),
+        ],
+    );
+    run_git(&git_clone_nohl, &["fsck", "--full"]);
+    let got_nohl = run_cli(&git_clone_nohl, &["get", "HEAD", "4096"], None);
+    assert_eq!(got_nohl["found"], true);
+    assert!(got_nohl["node"]["payload"].as_str().unwrap().contains("seal_needle_0"));
+
+    let origin_url = format!("file://{}", git_origin.display());
+    run_git(
+        &root,
+        &[
+            "clone",
+            "--filter=blob:none",
+            "--no-checkout",
+            &origin_url,
+            git_partial.to_str().unwrap(),
+        ],
+    );
+    let got_partial = run_cli(&git_partial, &["get", "HEAD", "4096"], None);
+    assert_eq!(got_partial["found"], true);
+    assert!(got_partial["node"]["payload"].as_str().unwrap().contains("seal_needle_0"));
+
+    eprintln!(
+        "ISSUE_93_ROLLOVER_STAGES {}",
+        json!({
+            "boundaries_crossed": 3,
+            "preceding_ms": pre_lats_ms,
+            "triggering_seal_ms": seal_lats_ms,
+            "subsequent_ms": post_lats_ms,
+            "seal_bytes_written": seal_bytes_written,
+            "concurrent_final_archives": final_dir.len(),
+            "concurrent_final_records": store_total_records(&after_conc),
+            "no_hardlinks_fsck_ok": true,
+            "partial_blobless_cold_get_ok": true
+        })
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn glacier_issue_93_dense_graph_oracle_and_incremental_reconstruction_controls() {
+    use std::collections::VecDeque;
+
+    let root = temp_dir("issue-93-dense-oracle");
+    let store_path = root.join("note-data");
+    let store = ScaleStore::open(&store_path).unwrap();
+
+    // 1. Seed 12,500 records (3 sealed archives = 12,288 + 212 active records), including
+    //    duplicate payload content at distinct IDs/revisions for incremental reconstruction controls!
+    let mut records = Vec::with_capacity(12_500);
+    for id in 1..=12_500u32 {
+        let payload = if id == 100 || id == 5000 || id == 12_350 {
+            "Duplicate content across sealed and active revisions dup_reconstruct_canary".to_string()
+        } else {
+            format!("Dense graph node {id} shard_{} cohort_{}", id % 37, id % 101)
+        };
+        records.push(ScaleRecord {
+            id,
+            time_unix: 1_750_000_000 + id as u64,
+            source_id: (id % 4) + 1,
+            labels: vec![id % 16],
+            payload,
+            metadata_bits: 0,
+            metadata_present: 0,
+        });
+    }
+
+    // Build deterministic cross-archive dense graph with:
+    // - Hub at node 1 (80 direct explicit dependents across archives 0, 1, 2 and active tail)
+    // - Varied degrees (nodes 2..=30 with 3..15 edges across archives)
+    // - Explicit cycles (50 -> 4500 -> 9000 -> 12400 -> 50)
+    // - Duplicate/diamond paths (60 -> 4600 -> 9600 and 60 -> 4601 -> 9600)
+    // - Disconnected isolated nodes (700..705)
+    // - Edited edge (version 1 -> version 2) and removed edge (`active: false`)
+    // - Informational citations (`cites`) and contradictions (`contradicts`)
+    let mut edges: Vec<EdgeRecord> = Vec::new();
+    let add_edge = |vec: &mut Vec<EdgeRecord>, src: u32, dst: u32, kind: &str, ver: u32, active: bool| {
+        vec.push(EdgeRecord {
+            src,
+            dst,
+            kind: kind.to_string(),
+            version: ver,
+            active,
+            source_revision: format!("rev-v{ver}"),
+            asserted_by: "oracle-seed".to_string(),
+            evidence_ref: format!("ev-{src}-{dst}-v{ver}"),
+        });
+    };
+
+    // High-degree hub on node 1: 80 dependents spanning archive 0, 1, 2, and active tail
+    for k in 0..80u32 {
+        let src = match k % 4 {
+            0 => 200 + k,
+            1 => 4200 + k,
+            2 => 8300 + k,
+            _ => 12_300 + (k / 4),
+        };
+        add_edge(&mut edges, src, 1, "depends_on", 1, true);
+    }
+    // Multi-hop chains + varied degrees for roots 2..=30
+    for r in 2..=30u32 {
+        let deg = (r % 5) + 2;
+        for j in 0..deg {
+            let h1 = 4100 + r * 10 + j;
+            let h2 = 8200 + r * 10 + j;
+            let h3 = 12_350 + ((r * 3 + j) % 120);
+            add_edge(&mut edges, h1, r, "depends_on", 1, true);
+            add_edge(&mut edges, h2, h1, "derived_from", 1, true);
+            if j == 0 {
+                add_edge(&mut edges, h3, h2, "supported_by", 1, true);
+            }
+        }
+    }
+    // Cross-archive cycle: 50 -> 4500 -> 9000 -> 12400 -> 50
+    add_edge(&mut edges, 50, 4500, "depends_on", 1, true);
+    add_edge(&mut edges, 4500, 9000, "depends_on", 1, true);
+    add_edge(&mut edges, 9000, 12_400, "depends_on", 1, true);
+    add_edge(&mut edges, 12_400, 50, "depends_on", 1, true);
+    // Diamond duplicate paths: 60 -> {4600, 4601} -> 9600
+    add_edge(&mut edges, 60, 4600, "depends_on", 1, true);
+    add_edge(&mut edges, 60, 4601, "depends_on", 1, true);
+    add_edge(&mut edges, 4600, 9600, "depends_on", 1, true);
+    add_edge(&mut edges, 4601, 9600, "depends_on", 1, true);
+    // Edge edit & removal: 70 -> 4700 added v1 then removed v2; 71 -> 4701 stays active
+    add_edge(&mut edges, 70, 4700, "depends_on", 1, true);
+    add_edge(&mut edges, 70, 4700, "depends_on", 2, false);
+    add_edge(&mut edges, 71, 4701, "depends_on", 1, true);
+    // Non-dependency edges (cites + contradicts)
+    add_edge(&mut edges, 80, 1, "cites", 1, true);
+    add_edge(&mut edges, 81, 2, "contradicts", 1, true);
+
+    bulk_ingest_store(&store, records, &edges);
+
+    // Independent reference oracle built directly from ground-truth edges (resolving latest version per (src,dst,kind))!
+    let mut latest: BTreeMap<(u32, u32, String), (u32, bool)> = BTreeMap::new();
+    for e in &edges {
+        let key = (e.src, e.dst, e.kind.clone());
+        match latest.get(&key) {
+            Some(&(v, _)) if v > e.version => {}
+            _ => {
+                latest.insert(key, (e.version, e.active));
+            }
+        }
+    }
+    let mut fwd_adj: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
+    let mut rev_adj: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
+    let mut active_edge_count = 0usize;
+    for ((src, dst, _kind), &(_v, active)) in &latest {
+        if active {
+            active_edge_count += 1;
+            fwd_adj.entry(*src).or_default().insert(*dst);
+            rev_adj.entry(*dst).or_default().insert(*src);
+        }
+    }
+    let oracle_bfs = |start: u32, max_hops: u8, include_backlinks: bool| -> BTreeSet<u32> {
+        let mut visited = BTreeSet::new();
+        let mut q = VecDeque::new();
+        visited.insert(start);
+        q.push_back((start, 0u8));
+        while let Some((cur, d)) = q.pop_front() {
+            if d >= max_hops {
+                continue;
+            }
+            if let Some(ns) = fwd_adj.get(&cur) {
+                for &n in ns {
+                    if visited.insert(n) {
+                        q.push_back((n, d + 1));
+                    }
+                }
+            }
+            if include_backlinks {
+                if let Some(ns) = rev_adj.get(&cur) {
+                    for &n in ns {
+                        if visited.insert(n) {
+                            q.push_back((n, d + 1));
+                        }
+                    }
+                }
+            }
+        }
+        visited
+    };
+
+    // 2. Verify BOTH forward AND reverse 1..=3 hop traversals across 30 roots against independent oracle!
+    let test_roots: Vec<u32> = (1..=20u32)
+        .chain([50, 60, 70, 71, 700, 4500, 9000, 9600, 12_400, 4600])
+        .collect();
+    let mut total_blocks_inflated = 0usize;
+    let mut total_adj_shards = 0usize;
+    let mut latencies_us = Vec::new();
+    for &r in &test_roots {
+        for hops in 1..=3u8 {
+            for backlinks in [false, true] {
+                let t0 = Instant::now();
+                let (got_vec, io) = store.traverse_ids(r, hops, backlinks).unwrap();
+                latencies_us.push(t0.elapsed().as_secs_f64() * 1_000_000.0);
+                total_blocks_inflated += io.blocks_inflated;
+                total_adj_shards += io.adjacency_shards_opened;
+                let got_set: BTreeSet<u32> = got_vec.into_iter().collect();
+                let exp_set = oracle_bfs(r, hops, backlinks);
+                assert_eq!(
+                    got_set, exp_set,
+                    "oracle mismatch for root={r} hops={hops} backlinks={backlinks}"
+                );
+            }
+        }
+    }
+    assert_eq!(total_blocks_inflated, 0, "dense 1-3 hop graph traversal must inflate ZERO payload blocks");
+
+    // 3. Budgeted partial traversal explicitly reports `partial_coverage: true` (never silent truncation!).
+    let (partial_rep, partial_io) = store.reverse_dependencies(1, 2, 10).unwrap();
+    assert_eq!(partial_rep.candidates.len(), 10);
+    assert!(
+        partial_rep.partial_coverage,
+        "budgeted 10-result traversal over 80-dependent hub must report partial_coverage=true"
+    );
+    assert_eq!(partial_io.blocks_inflated, 0);
+
+    // 4. Incremental reconstruction controls (#93 2026-12-24): compare incremental forward/reverse routing
+    //    (including duplicate content across sealed+active IDs 100, 5000, 12350 and interrupted tmp files)
+    //    against independent full ledger reconstruction (`rebuild_routing_from_ledgers`)!
+    fs::write(store_path.join("routing/terms/01.rtg.tmp.88888"), b"interrupted").unwrap();
+    let (inc_dup_hits, inc_io) = store.search_routed(&["dup_reconstruct_canary"], None, 20).unwrap();
+    let inc_dup_ids: BTreeSet<u32> = inc_dup_hits.iter().map(|r| r.id).collect();
+    assert_eq!(
+        inc_dup_ids,
+        BTreeSet::from([100, 5000, 12_350]),
+        "incremental routed index must return all 3 duplicate-content occurrences across tiers"
+    );
+
+    let rebuild_io = store.rebuild_routing_from_ledgers().unwrap();
+    assert_eq!(rebuild_io.blocks_inflated, 0, "ledger-only full routing rebuild must inflate 0 payload blocks");
+    assert_eq!(rebuild_io.payloads_decoded, 0);
+
+    let (full_dup_hits, full_io) = store.search_routed(&["dup_reconstruct_canary"], None, 20).unwrap();
+    let full_dup_ids: BTreeSet<u32> = full_dup_hits.iter().map(|r| r.id).collect();
+    assert_eq!(
+        inc_dup_ids, full_dup_ids,
+        "incremental index must match independent full reconstruction bit-for-bit"
+    );
+
+    latencies_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    eprintln!(
+        "ISSUE_93_DENSE_ORACLE_RECONSTRUCT {}",
+        json!({
+            "records": 12_500,
+            "active_edges": active_edge_count,
+            "roots_tested": test_roots.len(),
+            "traversals_verified": latencies_us.len(),
+            "oracle_exact_match": true,
+            "blocks_inflated": total_blocks_inflated,
+            "adj_shards_opened": total_adj_shards,
+            "traverse_p50_us": pct(&latencies_us, 0.50),
+            "traverse_p95_us": pct(&latencies_us, 0.95),
+            "traverse_max_us": latencies_us.last().copied().unwrap_or(0.0),
+            "partial_budget_classified_partial": partial_rep.partial_coverage,
+            "incremental_vs_full_rebuild_match": true,
+            "rebuild_blocks_inflated": rebuild_io.blocks_inflated,
+            "inc_search_bytes_read": inc_io.bytes_read,
+            "full_search_bytes_read": full_io.bytes_read
+        })
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}

@@ -177,7 +177,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab`
+- Repository signal fingerprint: `2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8`
 - Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (58 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -188,3 +188,8 @@ A replacement reader should recover the applicable dated decision and its dissen
 ## Cryptographic Reference-Vector Conformance
 - `crates/memoria-core/tests/crypto_reference_vectors.rs` verifies Memoria's pure-Rust zero-dependency `memoria_core::codec::{sha256_hex, crc32}` primitives against authoritative NIST FIPS 180-4 SHA-256 vectors (empty, `"abc"`, 448-bit, 896-bit, 55/56/63/64/128-byte block-padding boundaries, 1,000,000 `'a'`s, and single-bit flip avalanche controls) and IEEE 802.3 CRC-32 check vectors (`""`, `"123456789"`, full-byte ramp, and single-bit flip controls).
 - `README.md` reflects the active `v0.201.0` Decapod release badge while preserving Memoria's capability-first lead and open-source funding/install entrypoints.
+
+## Release Preparation, Overflow Parity & Disk-Safe Scale Qualification (`#183`, `#182`, `#212`, `#92`, `#93`)
+- **Single-version release preparation (`#183`):** `packaging/release.py prepare [X.Y.Z]` derives `[workspace.package].version`, the exact sibling `memoria-core = "=X.Y.Z"` dependency pin in `Cargo.toml`, and offline `Cargo.lock` synchronization from a single reviewed semantic version while guaranteeing idempotent no-op replay and immutable tagged publication checkouts (`packaging/test_release.py`, `packaging/README.md`).
+- **Long-note (>240B) overflow parity across CLI and native MCP (`#182`, `#212`):** `src/ops.rs::{remember, recall, provenance}` preserve the `#44` 256-byte wire datagram contract while storing SHA-256-verified `AuxiliaryRecord::with_long_body` overflow blobs (`note-data/aux/<root_id>.json`), resolving chunk hits back to their canonical logical root note verbatim (239/240/241 UTF-8 multibyte boundaries and >1,000B tail-only passages) across both CLI and native stdio MCP (`src/mcp.rs`), failing closed with `MISSING_OVERFLOW_DATA` / `CORRUPT_OVERFLOW_DATA` when overflow data is absent or tampered, and 3-way reconciling `note-data/aux/` blobs across concurrent writers (`src/sync.rs`, `crates/memoria-core/src/store.rs`).
+- **Honest scale & boundary qualification (`#92`, `#93`, `#212`):** Bounded disk-safe tests qualify multi-boundary Glacier archive rollovers, interrupted publication stages, concurrent writers crossing seals, `--no-hardlinks` / `--filter=blob:none` Git lifecycles, 1–3 hop forward/reverse dense-graph parity against an independent BFS oracle (`blocks_inflated == 0`, explicit `partial_coverage`), and incremental vs. full ledger-only reconstruction (`tests/glacier_cli_qualification.rs`, `tests/mcp_qualification_182.rs`, `docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md`), while honestly reporting unbounded 50M full-Git-repack as disk-headroom-blocked on low-free-space hosts and distinguishing released `v0.2.0` (no `memoria mcp`) from `main` (`src/mcp.rs`).

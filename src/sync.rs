@@ -90,6 +90,7 @@ pub fn verify_single_append(base_rev: &str, candidate_rev: &str) -> Result<Value
 
     let mut added_v2_records: Vec<(u32, String)> = Vec::new();
     let mut modified_v2_records: Vec<u32> = Vec::new();
+    let mut aux_paths = 0usize;
     let mut graph_changed = false;
     let mut glacier_paths = 0usize;
 
@@ -137,6 +138,8 @@ pub fn verify_single_append(base_rev: &str, candidate_rev: &str) -> Result<Value
             } else {
                 modified_v2_records.push(nid);
             }
+        } else if crate::store::parse_aux_path(rest).is_some() {
+            aux_paths += 1;
         } else if crate::scale_store::is_glacier_note_data_path(rest) {
             glacier_paths += 1;
         } else {
@@ -153,6 +156,7 @@ pub fn verify_single_append(base_rev: &str, candidate_rev: &str) -> Result<Value
 
     // Routine single-note v2 append fast path: exactly 1 newly added record, 0 modified existing records.
     if glacier_paths == 0
+        && aux_paths == 0
         && graph_changed
         && added_v2_records.len() == 1
         && modified_v2_records.is_empty()
@@ -627,11 +631,64 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
     }
 
     merged.postings = merged.index()?;
+    let list_aux_blobs = |rev: &str| -> Result<Map<u32, String>> {
+        let mut out = Map::new();
+        let raw = git(&["ls-tree", "-r", "-z", rev, "note-data/aux"], &[]).unwrap_or_default();
+        for entry in raw.split(|&b| b == 0).filter(|e| !e.is_empty()) {
+            let line = std::str::from_utf8(entry).map_err(|_| "invalid aux tree entry")?;
+            let Some((meta, path)) = line.split_once('\t') else {
+                continue;
+            };
+            let Some(rest) = path.strip_prefix("note-data/") else {
+                continue;
+            };
+            let Some(id) = crate::store::parse_aux_path(rest) else {
+                continue;
+            };
+            let cols: Vec<&str> = meta.split_whitespace().collect();
+            if cols.len() >= 3 && cols[0] == "100644" && cols[1] == "blob" {
+                out.insert(id, cols[2].to_owned());
+            }
+        }
+        Ok(out)
+    };
+    let b_aux = list_aux_blobs(&base)?;
+    let l_aux = list_aux_blobs(&left)?;
+    let r_aux = list_aux_blobs(&right)?;
+    let mut aux_ids: Set<u32> = Set::new();
+    aux_ids.extend(l_aux.keys().copied());
+    aux_ids.extend(r_aux.keys().copied());
+    let mut merged_aux: Map<u32, String> = Map::new();
+    for aid in aux_ids {
+        if !records.contains_key(&aid) {
+            continue;
+        }
+        match (b_aux.get(&aid), l_aux.get(&aid), r_aux.get(&aid)) {
+            (_, Some(l), None) => {
+                merged_aux.insert(aid, l.clone());
+            }
+            (_, None, Some(r)) => {
+                merged_aux.insert(aid, r.clone());
+            }
+            (b, Some(l), Some(r)) => {
+                if l == r || b == Some(r) {
+                    merged_aux.insert(aid, l.clone());
+                } else if b == Some(l) {
+                    merged_aux.insert(aid, r.clone());
+                } else {
+                    return Err(format!(
+                        "conflict: contradictory auxiliary overflow record for node {aid}"
+                    ));
+                }
+            }
+            (_, None, None) => {}
+        }
+    }
     let snap = Snapshot {
         graph: merged,
         records,
     };
-    snap.tree(&left)
+    snap.tree_with_aux(&left, &merged_aux)
 }
 
 pub(crate) fn current_branch_name() -> Result<String> {
