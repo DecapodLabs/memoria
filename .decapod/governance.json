@@ -160,6 +160,15 @@
         "crates/memoria-core/tests/core_engine.rs",
         "tests/dactyl_cloud_end_to_end.rs"
       ]
+    },
+    {
+      "id": "ckpt-memoria-240-reconcile-sources",
+      "summary": "Reconcile repo.pr-readiness.v1 reviewed_sources_digest for reviewed Cargo.toml/Cargo.lock (dactyl-db =0.30.0 from crates.io, zero git+ deps)",
+      "input_digest": "sha256:12844be36ece525605e1c823e9b42543d93629992cb84ffbb72f18622787a65e",
+      "proof_refs": [
+        ".decapod/config.toml",
+        "Cargo.lock"
+      ]
     }
   ],
   "intents": {
@@ -348,33 +357,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented Phase 2 optional dactyl-db =0.30.0 data_handler re-export, additive Cargo features preserving 2-dep pure-Rust defaults, live DactylCloudTransport + DeviceKeySessionProvider, CLI/MCP cloud wiring, and live loopback HTTP/DPoP qualification suite",
+          "reason": "Reconciled repo.pr-readiness.v1 reviewed_sources_digest for Cargo.toml and Cargo.lock adding crates.io dactyl-db =0.30.0 (zero git+ deps)",
           "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
+          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
           "spec_material_hash": "fecddfbc34389945771aee61e1809d2332ef602527e974bf1fe36d5ed6b44baf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria_core::data_handler, memoria_core::dactyl_transport::{DactylCloudTransport, DeviceKeySessionProvider, ResolvedCloudSession}, additive Cargo features, typed commit_typed/read_typed/reconcile_commit APIs, and live HTTP/DPoP end-to-end proof",
+          "reason": "Reconciled repo.pr-readiness.v1 reviewed_sources_digest for crates.io dactyl-db =0.30.0 with unchanged command_contract_digest",
           "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
+          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
           "spec_material_hash": "f8ecc3a75e296105a63c71e46f64e99fb51e3de61a0b59ca7d2b552ebf755e33"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Existing local Memoria release, sync, upgrade, and lifecycle operations remain untouched; cloud/darkmatter backend routing activates only on explicit .decapod/config.toml [repo].backend and fails closed without credentials",
+          "reason": "All 3 required proof commands and workflow contracts remain unchanged; only Cargo.toml/Cargo.lock inventory digest updated",
           "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
+          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
           "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Phase 2 live DactylCloudTransport preserves forbid(unsafe_code), strict RFC 9449 DPoP + decapod_req v1 request-integrity signing, redacted Debug on credentials/payloads, fail-closed SHA-256 and hash-chain verification in both dactyl-db and memoria-core, and zero silent fallback to local Git/SQLite",
+          "reason": "Cargo.lock verified registry+https://github.com/rust-lang/crates.io-index with 64-hex checksum for dactyl-db 0.30.0 and zero git+ dependencies",
           "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
-          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
+          "reviewed_diff_fingerprint": "0d40ea8235085f9407dde40c16ec4e0a4d03418187374509666f82469cadad48",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
@@ -386,7 +395,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798199864Z"
+      "updated_at": "1798200137Z"
     },
     "trajectory": {
       "active_boundaries": [
