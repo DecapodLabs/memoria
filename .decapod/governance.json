@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fd114a5fa72c0d42176a298eef46979a7aadf694",
+    "accepted_commit": "6641927edc869cb08b087060501a94416209b6e5",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,45 +110,60 @@
     }
   },
   "change": {
-    "id": "change_01MAP43C2CFS21EVXX4V7Q4DPA",
-    "base_commit": "fd114a5fa72c0d42176a298eef46979a7aadf694",
+    "id": "change_01MAPE1S4PWY187XGVRDG18A3V",
+    "base_commit": "6641927edc869cb08b087060501a94416209b6e5",
     "target_base": "origin/main"
   },
   "claims": {
-    "downsize-100k-routine-scale": {
-      "statement": "Routine/CI scale and Glacier qualification targets are set to <=100,000 (100k) records with default MEMORIA_SCALE_CHECKPOINTS=100000 and MEMORIA_CLI_BENCH_SCALES=100000, while all 50M / >100k theoretical upper-limit benchmarks remain intact in the repository and disabled by default via #[ignore].",
-      "falsifier": "Any 50M or large-scale theoretical test deleted, any >100k test executing during default cargo test --locked, or default MEMORIA_SCALE_CHECKPOINTS / MEMORIA_CLI_BENCH_SCALES exceeding 100000.",
+    "claim-167-verifiable-evidence-and-identity": {
+      "statement": "evidence-v2, recall, provenance, and verify-provenance share a single memoria.inclusion.v1 primitive bound to store, commit, tree, record/graph OIDs, record_sha256, schema_version, presence, and 14-field classification (counted in #86 budgets with zero secrets/paths); verify-provenance separates main membership, asserted source, verified SSH signing principal, optional out-of-tree dedicated agent identity bindings (rejecting shared connector/host signers and in-repo trust anchors), signature/revocation status, and read-time current applicability (current/superseded/withdrawn/disputed/redacted); explicit proposal review labels pending_proposal=true without polluting ordinary recall.",
+      "falsifier": "Any tampering of store/revision/blob/graph/record_sha256/classification accepted, any shared connector key or spoofed source verifying writer_verified=true, any in-repo trust anchor admitted, any secret/path leaked in evidence or trust_policy, any superseded signed note misreported as current, or any pending proposal leaking to ordinary recall.",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/scale-100k-engine.json",
-        "tests/glacier_cli_qualification.rs",
-        "tests/scale_qualification_50m.rs"
+        "tests/sync.rs::connected_recall_pins_main_without_following_the_checkout",
+        "tests/sync.rs::signer_is_rechecked_after_squash_and_never_authenticates_a_display_name",
+        "tests/verifiable_recall_and_walkthrough_167_173.rs::issue_167_evidence_v2_recall_provenance_writer_binding_and_applicability"
       ]
     },
-    "qualify-100k-end-to-end-git-gc-rollover-clone-dense-graph": {
-      "statement": "Full 100,000-record end-to-end Glacier qualification (real Git commit, git gc --prune=now with vs without .gitattributes -delta, 0 delta-encoded .mba blobs via git verify-pack -v, multi-boundary rollover past 100k, interrupted-stage & concurrent-writer recovery, bare remote push, --no-hardlinks fresh clone + git fsck --full, --filter=blob:none partial clone cold CLI get, two-clone divergent 3-way reconciliation, 1-3 hop dense cross-archive BFS oracle with 0 payload blocks inflated, and incremental vs full ledger-only reconstruction) passes cleanly with measured JSON and Markdown artifacts persisted in docs/benchmarks/.",
-      "falsifier": "Any failed assertion, oracle mismatch, >0 payload blocks inflated during dense graph traversal or ledger-only rebuild, delta-encoded .mba blob under -delta, or missing/fabricated measurement artifact in docs/benchmarks/.",
+    "claim-173-reproducible-walkthrough": {
+      "statement": "docs/examples.md#inter-bot-communications-walkthrough, docs/interchangeable-librarian.md, docs/cli-reference.md, and README.md document a concise, zero-broken-link, reproducible two-agent walkthrough from an empty private repo covering minimum grants, shipped v0.3.0 CLI and native stdio MCP paths vs generic Git connectors and optional skills, exact 14-field classification, linked message/correction/historical pin, pending/resume, missing-grant denial, and asserted vs verified identity, and every documented shell block executes verbatim against the compiled binary.",
+      "falsifier": "Any broken relative Markdown link across docs/, any malformed README link or missing funding/install CTA, any drift breaking tests/sync.rs::dock_walkthrough or tests/ops_and_docs_142_144.rs::docs_manifest_and_claims_gate, or any non-zero exit when executing extracted docs/examples.md shell blocks against a clean disposable private repo.",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/scale-100k-e2e-qualification.json",
-        "docs/benchmarks/scale-100k-qualification.md"
+        "tests/ops_and_docs_142_144.rs::docs_manifest_and_claims_gate",
+        "tests/sync.rs::dock_walkthrough",
+        "tests/verifiable_recall_and_walkthrough_167_173.rs::issue_173_inter_bot_walkthrough_end_to_end_and_doc_links_integrity"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-100k-downsize-and-qual",
-      "summary": "Downsize routine Memoria scale/Glacier qualification target to 100k while retaining disabled 50M theoretical-limit tests and record full 100k end-to-end Git/GC/rollover/clone/dense-graph qualification artifacts.",
-      "input_digest": "sha256:83d6830f9d27815f7bb06189121b53f276e4eac09af3aec352d8669fdae38bb5",
+      "id": "chk-167-173-verifiable-recall-walkthrough",
+      "summary": "Implement #167 verifiable inclusion evidence on evidence-v2/recall, explicit out-of-tree owner agent identity bindings, signature/trust-policy status, read-time applicability, and pending-proposal review labeling; publish verbatim-reproducible #173 Inter-Bot Communications walkthrough across docs/examples.md, docs/interchangeable-librarian.md, docs/cli-reference.md, and README.md with automated regression coverage and refreshed living specs.",
+      "input_digest": "sha256:70e40ef65e173e2fa9acc25b02f3ebbd3af03cfa338ac5e943f0aed2ddea0faa",
       "proof_refs": [
-        "docs/benchmarks/scale-100k-e2e-qualification.json",
-        "docs/benchmarks/scale-100k-engine.json",
-        "docs/benchmarks/scale-100k-qualification.md"
+        "tests/verifiable_recall_and_walkthrough_167_173.rs"
+      ]
+    },
+    {
+      "id": "chk-167-173-rebind-spec-reviews",
+      "summary": "Rebind canonical publication spec reviews (ARCHITECTURE, INTERFACES, SECURITY, OPERATIONS) to the complete tracked diff including tests/verifiable_recall_and_walkthrough_167_173.rs",
+      "input_digest": "sha256:0b6c57e8f1dcb01f7f9373ecbe45c16c8ca04a26243a895287c8b945f3608547",
+      "proof_refs": [
+        "tests/verifiable_recall_and_walkthrough_167_173.rs"
+      ]
+    },
+    {
+      "id": "chk-167-173-ci-decapod-cache",
+      "summary": "Cache and pin AGENTS.md decapod-release in .github/workflows/memoria.yml with timeout-minutes: 20, reconcile reviewed_sources_digest in .decapod/config.toml, and update OPERATIONS/VALIDATION specs",
+      "input_digest": "sha256:580f67c463baad8863b016da4fe01ba74f479d7510f7374f8a9c1680c6fd425e",
+      "proof_refs": [
+        "tests/sync.rs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA": {
+    "intent:change_01MAPE1S4PWY187XGVRDG18A3V": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -158,14 +173,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+      "id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
-      "refined_intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
+      "raw_intent": "Publish reproducible two-agent walkthrough (#173) and reconcile verifiable admission/writer identity evidence (#167)",
+      "refined_intent": "Publish reproducible two-agent walkthrough (#173) and reconcile verifiable admission/writer identity evidence (#167)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -178,7 +193,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
+      "intent": "Publish reproducible two-agent walkthrough (#173) and reconcile verifiable admission/writer identity evidence (#167)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -186,60 +201,108 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No runtime storage engine, CLI command, or crate architecture changed; only test harness checkpoint defaults, #[ignore] annotations, and benchmark documentation updated.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
-          "spec_material_hash": "d89690764a24b21ecd88928e878ed894ac6c840a07de3ff941fd18bc2f50c496"
+          "reason": "Rebound review after memoria.yml Decapod tool caching update: shared build_inclusion_evidence, record_applicability_at_snapshot, verify_introducing_signature, and classify_proposal_review unchanged.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
+          "spec_material_hash": "911bb94ab847b13baea255a23c99e4d0a6194ef51a5cdbfbabb3107a35a8c5c0"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "No CLI, MCP, wire datagram, or library API surface changed.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
-          "spec_material_hash": "52c8d6ae2007bdf57ab14c96134aa64570b668ca3e8c9362b0d5cbd0c974a1fd"
+          "reason": "Rebound review after memoria.yml Decapod tool caching update: evidence-v2/recall/provenance memoria.inclusion.v1 contract, verify-provenance trust_policy/applicability, and #173 CLI/MCP walkthrough docs unchanged.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
+          "spec_material_hash": "2c627c9e60015b276017a177dcdce540d0b0b7636e601896b29fea5bd6545772"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated operational benchmark references to lead with routine 100k full Git/GC/rollover/clone/dense-graph qualification while keeping 50M theoretical curves archived and disabled by default.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
-          "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
+          "reason": "Updated OPERATIONS.md for .github/workflows/memoria.yml Decapod tool caching (actions/cache@v4 keyed on AGENTS.md), AGENTS.md decapod-release pin on cache miss, timeout-minutes: 20, and reconciled reviewed_sources_digest in .decapod/config.toml.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
+          "spec_material_hash": "c26481b5c7a82a4542e7dfea449a9a330d54639e8b377a032424c21411b9befb"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No trust boundary, signing policy, ACL, or redaction invariant changed.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
-          "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
+          "reason": "Rebound review after memoria.yml Decapod tool caching update: out-of-tree trust anchor enforcement, dedicated_agent_key separation, trust_policy digests, and read-time applicability unchanged.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
+          "spec_material_hash": "85581bfbf5577949186a33fcb400d7695affeb3158c6c207dc71fdbe159651ab"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
+      "title": "Publish reproducible two-agent walkthrough (#173) and reconcile verifiable admission/writer identity evidence (#167)",
       "todo_ids": [
-        "cicd_01map40z7dkqpfhv"
+        "cicd_01mapc7hf7e9a00z"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798187388Z"
+      "updated_at": "1798203861Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4b04d5665cc162ac73196066213f46862884a6243d6f53f0b92777181c934072",
+      "artifact_hash": "sha256:338851c1d9f59f2375179e13398eb1d4b390fae3d7c5ef65c7a2d409d337fddc",
       "checks": [
         {
-          "name": "glacier_100k_e2e_release",
+          "name": "bitemporal_known_answer",
           "status": "passed"
         },
         {
-          "name": "scale_100k_engine_default_release",
+          "name": "docs_relative_link_check_zero_broken",
+          "status": "passed"
+        },
+        {
+          "name": "epistemic_reconciliation_138_168",
+          "status": "passed"
+        },
+        {
+          "name": "lineage_and_edges",
+          "status": "passed"
+        },
+        {
+          "name": "mcp_qualification_182",
+          "status": "passed"
+        },
+        {
+          "name": "ops_and_docs_142_144",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_138_168_172",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_230_remedy_recall",
+          "status": "passed"
+        },
+        {
+          "name": "selective_publish_and_follow_196_195",
+          "status": "passed"
+        },
+        {
+          "name": "shared_second_brain_194",
+          "status": "passed"
+        },
+        {
+          "name": "sync",
+          "status": "passed"
+        },
+        {
+          "name": "sync-workflow-gates",
+          "status": "passed"
+        },
+        {
+          "name": "verbatim_docs_examples_shell_replay",
+          "status": "passed"
+        },
+        {
+          "name": "verifiable_recall_and_walkthrough_167_173",
           "status": "passed"
         }
       ],
@@ -248,27 +311,27 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAP43CAYMBDGXRARM47240RJ",
+            "detail": "trajectory:branch_01MAPE1S7RC0VG9X8050EZAK3R",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAP43CAYMBDGXRARM47240RJ",
+            "detail": "trajectory:branch_01MAPE1S7RC0VG9X8050EZAK3R",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -277,27 +340,54 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAP43CAYMBDGXRARM47240RJ": {
+          "branch_01MAPE1S7RC0VG9X8050EZAK3R": {
             "evidence_only": true,
-            "id": "branch_01MAP43CAYMBDGXRARM47240RJ",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "id": "branch_01MAPE1S7RC0VG9X8050EZAK3R",
+            "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "tests/scale_qualification_50m.rs",
-                  "tests/glacier_cli_qualification.rs",
-                  "tests/offline_recall_bench.rs",
-                  "tests/capture_latency.rs",
-                  "tests/cross_client_qualification.rs",
-                  ".github/workflows/memoria.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  "docs/benchmarks/scale-50m-architecture-and-curves.md",
-                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md"
+                  "crates/memoria-core/src/retrieval.rs",
+                  "src/ops.rs",
+                  "src/mcp.rs",
+                  "src/upgrade.rs",
+                  "docs/examples.md",
+                  "docs/interchangeable-librarian.md",
+                  "docs/cli-reference.md",
+                  "README.md",
+                  "tests/sync.rs",
+                  "tests/ops_and_docs_142_144.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "src/ops.rs",
+                  "docs/examples.md",
+                  "docs/interchangeable-librarian.md",
+                  "docs/cli-reference.md",
+                  "README.md",
+                  "tests/verifiable_recall_and_walkthrough_167_173.rs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "All 11 targeted Rust integration suites (including new tests/verifiable_recall_and_walkthrough_167_173.rs) passed; BROKEN_LINKS=0 across docs/; all 5 extracted sh blocks (11,863 bytes) from docs/examples.md executed verbatim with exit 0 against compiled memoria binary (SHA-256 6b8ff0e3ec86e8eab0ff8f800bb6dbae007ab6be5b0f08dd519978225e2b61fd)."
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "verifiable_recall_and_walkthrough_167_173",
+                  "sync",
+                  "ops_and_docs_142_144",
+                  "lineage_and_edges",
+                  "shared_second_brain_194",
+                  "selective_publish_and_follow_196_195",
+                  "epistemic_reconciliation_138_168",
+                  "qualification_138_168_172",
+                  "bitemporal_known_answer",
+                  "mcp_qualification_182",
+                  "qualification_230_remedy_recall",
+                  "verbatim_docs_examples_shell_replay",
+                  "docs_relative_link_check_zero_broken"
+                ],
                 "scope": [
                   "root"
                 ],
@@ -308,24 +398,14 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "tests/scale_qualification_50m.rs",
-                  "tests/glacier_cli_qualification.rs",
-                  "tests/offline_recall_bench.rs",
-                  "tests/capture_latency.rs",
-                  "tests/lineage_qualification.rs",
-                  "docs/benchmarks/scale-100k-qualification.md",
-                  "docs/benchmarks/scale-100k-e2e-qualification.json",
-                  "docs/benchmarks/scale-100k-engine.json",
-                  "docs/benchmarks/scale-50m-architecture-and-curves.md",
-                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-                  ".decapod/managed/specs/INTENT.md",
+                  ".github/workflows/memoria.yml",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/OPERATIONS.md",
                   ".decapod/managed/specs/VALIDATION.md",
-                  ".decapod/managed/specs/OPERATIONS.md"
+                  "PR #241 Memoria CI run 51786569709 hit timeout-minutes: 10 because unpinned cargo binstall compiled decapod v0.203.1 (whose GitHub release lacked prebuilt assets) from source for ~8.5m; added shared AGENTS.md-keyed actions/cache@v4, AGENTS.md decapod-release pin on cache miss, timeout-minutes: 20, and reconciled reviewed_sources_digest sha256:b183cf491d2e19ae107f0b94a6d2c1426afe25cd891e30a4d41b736bdc53a91c."
                 ],
                 "proof_refs": [
-                  "glacier_100k_e2e_release",
-                  "scale_100k_engine_default_release"
+                  "sync-workflow-gates"
                 ],
                 "scope": [
                   "root"
@@ -339,35 +419,39 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/memoria.yml",
-        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "docs/benchmarks/scale-50m-architecture-and-curves.md",
-        "tests/capture_latency.rs",
-        "tests/cross_client_qualification.rs",
-        "tests/glacier_cli_qualification.rs",
-        "tests/offline_recall_bench.rs",
-        "tests/scale_qualification_50m.rs"
+      "evidence": [
+        "All 11 targeted Rust integration suites (including new tests/verifiable_recall_and_walkthrough_167_173.rs) passed; BROKEN_LINKS=0 across docs/; all 5 extracted sh blocks (11,863 bytes) from docs/examples.md executed verbatim with exit 0 against compiled memoria binary (SHA-256 6b8ff0e3ec86e8eab0ff8f800bb6dbae007ab6be5b0f08dd519978225e2b61fd).",
+        "PR #241 Memoria CI run 51786569709 hit timeout-minutes: 10 because unpinned cargo binstall compiled decapod v0.203.1 (whose GitHub release lacked prebuilt assets) from source for ~8.5m; added shared AGENTS.md-keyed actions/cache@v4, AGENTS.md decapod-release pin on cache miss, timeout-minutes: 20, and reconciled reviewed_sources_digest sha256:b183cf491d2e19ae107f0b94a6d2c1426afe25cd891e30a4d41b736bdc53a91c."
       ],
-      "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+      "inspected_files": [
+        "README.md",
+        "crates/memoria-core/src/retrieval.rs",
+        "docs/cli-reference.md",
+        "docs/examples.md",
+        "docs/interchangeable-librarian.md",
+        "src/mcp.rs",
+        "src/ops.rs",
+        "src/upgrade.rs",
+        "tests/ops_and_docs_142_144.rs",
+        "tests/sync.rs"
+      ],
+      "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
       "modified_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "docs/benchmarks/scale-100k-e2e-qualification.json",
-        "docs/benchmarks/scale-100k-engine.json",
-        "docs/benchmarks/scale-100k-qualification.md",
-        "docs/benchmarks/scale-50m-architecture-and-curves.md",
-        "tests/capture_latency.rs",
-        "tests/glacier_cli_qualification.rs",
-        "tests/lineage_qualification.rs",
-        "tests/offline_recall_bench.rs",
-        "tests/scale_qualification_50m.rs"
+        ".github/workflows/memoria.yml",
+        "README.md",
+        "crates/memoria-core/src/retrieval.rs",
+        "docs/cli-reference.md",
+        "docs/examples.md",
+        "docs/interchangeable-librarian.md",
+        "src/ops.rs",
+        "tests/verifiable_recall_and_walkthrough_167_173.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -375,10 +459,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAP43CAYMBDGXRARM47240RJ",
+      "run_id": "branch_01MAPE1S7RC0VG9X8050EZAK3R",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01map40z7dkqpfhv",
+      "task_id": "cicd_01mapc7hf7e9a00z",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
