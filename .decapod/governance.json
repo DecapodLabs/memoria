@@ -159,6 +159,15 @@
       "id": "cp-170-230-reconcile-235",
       "summary": "merge: reconcile origin/main (98945e3c27a4) managed spec projections and governance journal",
       "input_digest": "sha256:bb627d34e4a20d993add5edd55150a1d2cdb51e8985ef23d594389ec237050b7"
+    },
+    {
+      "id": "cp-170-230-post-reconcile-specs",
+      "summary": "Re-bind canonical spec reviews to committed diff after reconciling origin/main (PR #235)",
+      "input_digest": "sha256:4d344d8e29d0ee200f2c0f4710ad65ccfb8705d3ddd56795282acbee1ad9d54f",
+      "proof_refs": [
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_remedy_recall.rs"
+      ]
     }
   ],
   "intents": {
@@ -202,33 +211,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented strictly-additive #170 ContextPackRequest/build_context_pack refinements, NodeKind::Reference walkthrough/investigation reuse, and #230 qualified-prior-remedy composition over shipped surfaces",
-          "reviewed_code_fingerprint": "9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab",
-          "reviewed_diff_fingerprint": "1e4f2da66193c45db82ac55aefffc57bc1245fae2e25b726b2dac23aefdabcd0",
-          "spec_material_hash": "8cb6254733c6b246b586c137ddb7776f1c2e0ba3938cd52f7b280c047084bfd4"
+          "reason": "Documented strictly-additive #170 ContextPackRequest/build_context_pack refinements, NodeKind::Reference walkthrough/investigation reuse, and #230 qualified-prior-remedy composition over shipped surfaces; reconciled cleanly with PR #235 on origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
+          "spec_material_hash": "c67d8fd6d5e3ecb71a681e5f276d1d220a6b86b68338d9c53142611a45800a0f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented backward-compatible additive context-pack fields (since, cursor, as_of, excerpt_max_bytes, selection_digest, citation.full_fetch, record_role, match_kind, superseded_by) and read-only #230 remedy recall composition",
-          "reviewed_code_fingerprint": "9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab",
-          "reviewed_diff_fingerprint": "1e4f2da66193c45db82ac55aefffc57bc1245fae2e25b726b2dac23aefdabcd0",
-          "spec_material_hash": "40b78e035f343eec842d246f8fd98613d79e00788cd9f60e034eee28222991bd"
+          "reason": "Documented backward-compatible additive context-pack fields (since, cursor, as_of, excerpt_max_bytes, selection_digest, citation.full_fetch, record_role, match_kind, superseded_by) and read-only #230 remedy recall composition; reconciled cleanly with PR #235 on origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
+          "spec_material_hash": "031dc10187f97c81a5aa812d8e020c4474822579ff60b493d2185f71cac6485a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational release, sync, and container proof workflows are unchanged; generated attestation refreshed via specs.refresh",
-          "reviewed_code_fingerprint": "9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab",
-          "reviewed_diff_fingerprint": "1e4f2da66193c45db82ac55aefffc57bc1245fae2e25b726b2dac23aefdabcd0",
+          "reason": "Operational release, sync, and container proof workflows are unchanged by this PR; generated attestation refreshed after reconciling origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
           "spec_material_hash": "a2dd96f39f569bd6cce2722b3ac649b6cd7e6b31e1aaebbedb809633ed528606"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing fail-closed sensitivity, LibrarianGrant, and prompt-injection quarantine boundaries are preserved and enforced in build_context_pack without security policy downgrade",
-          "reviewed_code_fingerprint": "9570fd05d62ca0b4b54123913540af0646bc759951524122fe3b3ccc52a8b2ab",
-          "reviewed_diff_fingerprint": "1e4f2da66193c45db82ac55aefffc57bc1245fae2e25b726b2dac23aefdabcd0",
+          "reason": "Existing fail-closed sensitivity, LibrarianGrant, and prompt-injection quarantine boundaries are preserved and enforced in build_context_pack without security policy downgrade after reconciling origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
@@ -240,7 +249,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798153548Z"
+      "updated_at": "1798158018Z"
     },
     "trajectory": {
       "active_boundaries": [
