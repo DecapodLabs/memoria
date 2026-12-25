@@ -59,8 +59,8 @@ jobs:
           key_fingerprint=""
           policy_source=""
           if [[ -n "$TAG" ]]; then
-            git fetch --no-tags origin main:refs/remotes/origin/main
-            git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+            git fetch --no-tags --force origin "refs/heads/main:refs/remotes/origin/main"
+            git fetch --no-tags --force origin "refs/tags/$TAG:refs/tags/$TAG"
             evidence_file="$RUNNER_TEMP/release-plan-evidence.json"
             gate_args=(gate "$TAG" --policy-ref origin/main --evidence "$evidence_file" --json)
             if [[ "$EVENT_NAME" == "push" ]]; then
@@ -243,7 +243,7 @@ jobs:
           RELEASE_EVIDENCE_PATH: ${{ runner.temp }}/release-evidence.json
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          git fetch --no-tags --force origin "refs/tags/$TAG:refs/tags/$TAG"
           python3 packaging/release.py github --tag-object "$TAG_OBJECT" --evidence "$RELEASE_EVIDENCE_PATH"
           {
             echo "### Published Release Evidence"

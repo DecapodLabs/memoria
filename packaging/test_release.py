@@ -715,3 +715,83 @@ Version needs section '.gnu.version_r' contains 1 entry:
 
         with self.assertRaisesRegex(ValueError, "No GLIBC_\\* symbol versions"):
             release.verify_linux_binary_glibc("memoria", max_glibc="2.36", readelf_output="")
+
+    def test_release_workflow_force_refreshes_existing_tag_ref_after_full_checkout(self):
+        import re
+
+        workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+        tag_fetch_lines = [
+            line.strip()
+            for line in workflow.splitlines()
+            if "git fetch" in line and "refs/tags/$TAG:refs/tags/$TAG" in line
+        ]
+        self.assertGreaterEqual(
+            len(tag_fetch_lines),
+            2,
+            f"Expected tag fetch steps in both plan and release jobs, found {tag_fetch_lines!r}",
+        )
+        for line in tag_fetch_lines:
+            has_force = bool(re.search(r"(?:^|\s)(?:--force|-f)(?:\s|$)", line)) or (
+                "+refs/tags/$TAG:refs/tags/$TAG" in line
+            )
+            self.assertTrue(
+                has_force,
+                f"Tag fetch after fetch-depth: 0 checkout must use --force or +refspec to avoid Git 2.20+ tag clobber rejection: {line!r}",
+            )
+
+        main_fetch_lines = [
+            line.strip()
+            for line in workflow.splitlines()
+            if "git fetch" in line and "refs/remotes/origin/main" in line
+        ]
+        self.assertGreaterEqual(len(main_fetch_lines), 1)
+        for line in main_fetch_lines:
+            has_force = bool(re.search(r"(?:^|\s)(?:--force|-f)(?:\s|$)", line)) or (
+                "+refs/heads/main:refs/remotes/origin/main" in line
+            )
+            self.assertTrue(has_force, f"Main ref refresh should use --force or +refspec: {line!r}")
+
+        # Exercise the real Git 2.20+ tag-clobber scenario in a disposable clone with existing tag.
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.3.0")
+            repo = fx["repo"]
+            _git(repo, "config", "gpg.format", "ssh")
+            _git(repo, "config", "user.signingkey", str(fx["approved_key"]))
+            _git(repo, "tag", "-s", "-m", "Release v0.3.0", "v0.3.0", fx["release_sha"])
+            expected_tag_oid = _git(repo, "rev-parse", "refs/tags/v0.3.0").stdout.strip()
+
+            bare = Path(tmp) / "origin.git"
+            _git(tmp, "clone", "--bare", str(repo), str(bare))
+            checkout = Path(tmp) / "checkout"
+            _git(tmp, "clone", str(bare), str(checkout))
+
+            # Simulate an already-present local tag ref with a different OID (e.g., lightweight
+            # tag or stale local ref after full checkout) triggering Git 2.20+ tag-clobber rejection.
+            _git(checkout, "update-ref", "refs/tags/v0.3.0", fx["release_sha"])
+            non_force = _git(
+                checkout,
+                "fetch",
+                "--no-tags",
+                "origin",
+                "refs/tags/v0.3.0:refs/tags/v0.3.0",
+                check=False,
+            )
+            self.assertNotEqual(non_force.returncode, 0)
+            self.assertIn("would clobber existing tag", non_force.stderr)
+
+            # Force-refreshing main and the existing tag succeeds (both when differing and when already current)
+            # and restores the exact signed annotated tag verified by release.gate().
+            _git(checkout, "fetch", "--no-tags", "--force", "origin", "refs/heads/main:refs/remotes/origin/main")
+            _git(checkout, "fetch", "--no-tags", "--force", "origin", "refs/tags/v0.3.0:refs/tags/v0.3.0")
+            _git(checkout, "fetch", "--no-tags", "--force", "origin", "refs/tags/v0.3.0:refs/tags/v0.3.0")
+            self.assertEqual(_git(checkout, "rev-parse", "refs/tags/v0.3.0").stdout.strip(), expected_tag_oid)
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(checkout)
+                evidence = release.gate("v0.3.0", policy_ref="origin/main", expected_target=fx["release_sha"])
+            finally:
+                os.chdir(prev_cwd)
+            self.assertEqual(evidence["tag_object"], expected_tag_oid)
+            self.assertEqual(evidence["target_commit"], fx["release_sha"])
+            self.assertEqual(evidence["signature_status"], "verified")
