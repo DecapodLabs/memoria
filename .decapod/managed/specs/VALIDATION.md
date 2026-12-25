@@ -157,7 +157,7 @@ flowchart LR
 ## Proof Surfaces
 - `decapod validate`
 - Required test commands:
-- `.github/workflows/memoria.yml` runs `cargo test --locked` on the exact pull request head and on pushes to main. The Rust check covers schema and metadata, frozen retrieval queries, concurrent writes and offline recovery. Decapod validation remains a separate promotion gate.
+- `.github/workflows/memoria.yml` runs `cargo test --locked` on the exact pull request head and on pushes to main (reusing the `AGENTS.md`-keyed `decapod` tool cache / `decapod-release` pin with a 20-minute job timeout so full test runs are not truncated by uncached tool compilation). The Rust check covers schema and metadata, frozen retrieval queries, concurrent writes, verifiable recall/walkthrough journeys (`#167`/`#173`), and offline recovery. Decapod validation remains a separate promotion gate.
 - Required integration/e2e commands:
 
 ## Promotion Gates
@@ -214,7 +214,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e`
+- Repository signal fingerprint: `e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689`
 - Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

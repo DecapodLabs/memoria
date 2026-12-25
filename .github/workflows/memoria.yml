@@ -15,7 +15,7 @@ jobs:
   rust:
     name: Rust schema, retrieval and Git journeys
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,12 +91,27 @@ jobs:
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           echo "${OUT}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-      - name: Install cargo-binstall
+      - name: Cache cargo-binstall and Decapod
         if: steps.classify.outputs.data_only != 'true'
+        id: cache_decapod_tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-binstall
+            ~/.cargo/bin/decapod
+          key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}
+      - name: Install cargo-binstall
+        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         uses: cargo-bins/cargo-binstall@main
       - name: Install Decapod
-        if: steps.classify.outputs.data_only != 'true'
-        run: cargo binstall --no-confirm decapod
+        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
+        run: |
+          DECAPOD_VER=$(sed -n 's/^<!-- decapod-release: \([^ ]*\) -->$/\1/p' AGENTS.md | head -n 1)
+          if [ -n "${DECAPOD_VER}" ]; then
+            cargo binstall --no-confirm "decapod@${DECAPOD_VER}"
+          else
+            cargo binstall --no-confirm decapod
+          fi
       - name: Run full Rust test suite
         if: steps.classify.outputs.data_only != 'true'
         run: cargo test --locked

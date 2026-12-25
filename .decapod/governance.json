@@ -152,6 +152,14 @@
       "proof_refs": [
         "tests/verifiable_recall_and_walkthrough_167_173.rs"
       ]
+    },
+    {
+      "id": "chk-167-173-ci-decapod-cache",
+      "summary": "Cache and pin AGENTS.md decapod-release in .github/workflows/memoria.yml with timeout-minutes: 20, reconcile reviewed_sources_digest in .decapod/config.toml, and update OPERATIONS/VALIDATION specs",
+      "input_digest": "sha256:580f67c463baad8863b016da4fe01ba74f479d7510f7374f8a9c1680c6fd425e",
+      "proof_refs": [
+        "tests/sync.rs"
+      ]
     }
   ],
   "intents": {
@@ -195,33 +203,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound review to complete tracked diff including tests/verifiable_recall_and_walkthrough_167_173.rs: shared build_inclusion_evidence, record_applicability_at_snapshot, verify_introducing_signature, and classify_proposal_review",
-          "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
-          "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
+          "reason": "Rebound review after memoria.yml Decapod tool caching update: shared build_inclusion_evidence, record_applicability_at_snapshot, verify_introducing_signature, and classify_proposal_review unchanged.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
           "spec_material_hash": "911bb94ab847b13baea255a23c99e4d0a6194ef51a5cdbfbabb3107a35a8c5c0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound review to complete tracked diff: evidence-v2/recall/provenance memoria.inclusion.v1 contract, verify-provenance trust_policy/applicability, and #173 CLI/MCP walkthrough docs",
-          "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
-          "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
+          "reason": "Rebound review after memoria.yml Decapod tool caching update: evidence-v2/recall/provenance memoria.inclusion.v1 contract, verify-provenance trust_policy/applicability, and #173 CLI/MCP walkthrough docs unchanged.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
           "spec_material_hash": "2c627c9e60015b276017a177dcdce540d0b0b7636e601896b29fea5bd6545772"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound review to complete tracked diff: no runtime operational topology, deployment, or release workflow changes beyond generated codebase attestation refresh",
-          "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
-          "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
-          "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
+          "reason": "Updated OPERATIONS.md for .github/workflows/memoria.yml Decapod tool caching (actions/cache@v4 keyed on AGENTS.md), AGENTS.md decapod-release pin on cache miss, timeout-minutes: 20, and reconciled reviewed_sources_digest in .decapod/config.toml.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
+          "spec_material_hash": "c26481b5c7a82a4542e7dfea449a9a330d54639e8b377a032424c21411b9befb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound review to complete tracked diff: out-of-tree memoria.agentIdentityBindings, dedicated_agent_key non-shared-signer rule, zero-secret trust_policy digests, and read-time applicability vs signature truth",
-          "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
-          "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
+          "reason": "Rebound review after memoria.yml Decapod tool caching update: out-of-tree trust anchor enforcement, dedicated_agent_key separation, trust_policy digests, and read-time applicability unchanged.",
+          "reviewed_code_fingerprint": "e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689",
+          "reviewed_diff_fingerprint": "cba115fbfb56ea877342c4eae9f672de769807e764933710bd32e07d31197b39",
           "spec_material_hash": "85581bfbf5577949186a33fcb400d7695affeb3158c6c207dc71fdbe159651ab"
         }
       ],
@@ -233,13 +241,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798200289Z"
+      "updated_at": "1798203861Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:764d675bf2531a394215d76b64adc387ad9828083dc0653e3071e090e9ac92d8",
+      "artifact_hash": "sha256:338851c1d9f59f2375179e13398eb1d4b390fae3d7c5ef65c7a2d409d337fddc",
       "checks": [
         {
           "name": "bitemporal_known_answer",
@@ -286,6 +294,10 @@
           "status": "passed"
         },
         {
+          "name": "sync-workflow-gates",
+          "status": "passed"
+        },
+        {
           "name": "verbatim_docs_examples_shell_replay",
           "status": "passed"
         },
@@ -315,10 +327,17 @@
             "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAPE1S7RC0VG9X8050EZAK3R",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAPE1S7RC0VG9X8050EZAK3R": {
@@ -374,6 +393,25 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".github/workflows/memoria.yml",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "PR #241 Memoria CI run 51786569709 hit timeout-minutes: 10 because unpinned cargo binstall compiled decapod v0.203.1 (whose GitHub release lacked prebuilt assets) from source for ~8.5m; added shared AGENTS.md-keyed actions/cache@v4, AGENTS.md decapod-release pin on cache miss, timeout-minutes: 20, and reconciled reviewed_sources_digest sha256:b183cf491d2e19ae107f0b94a6d2c1426afe25cd891e30a4d41b736bdc53a91c."
+                ],
+                "proof_refs": [
+                  "sync-workflow-gates"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -382,7 +420,8 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "All 11 targeted Rust integration suites (including new tests/verifiable_recall_and_walkthrough_167_173.rs) passed; BROKEN_LINKS=0 across docs/; all 5 extracted sh blocks (11,863 bytes) from docs/examples.md executed verbatim with exit 0 against compiled memoria binary (SHA-256 6b8ff0e3ec86e8eab0ff8f800bb6dbae007ab6be5b0f08dd519978225e2b61fd)."
+        "All 11 targeted Rust integration suites (including new tests/verifiable_recall_and_walkthrough_167_173.rs) passed; BROKEN_LINKS=0 across docs/; all 5 extracted sh blocks (11,863 bytes) from docs/examples.md executed verbatim with exit 0 against compiled memoria binary (SHA-256 6b8ff0e3ec86e8eab0ff8f800bb6dbae007ab6be5b0f08dd519978225e2b61fd).",
+        "PR #241 Memoria CI run 51786569709 hit timeout-minutes: 10 because unpinned cargo binstall compiled decapod v0.203.1 (whose GitHub release lacked prebuilt assets) from source for ~8.5m; added shared AGENTS.md-keyed actions/cache@v4, AGENTS.md decapod-release pin on cache miss, timeout-minutes: 20, and reconciled reviewed_sources_digest sha256:b183cf491d2e19ae107f0b94a6d2c1426afe25cd891e30a4d41b736bdc53a91c."
       ],
       "inspected_files": [
         "README.md",
@@ -398,11 +437,14 @@
       ],
       "intent_id": "intent:change_01MAPE1S4PWY187XGVRDG18A3V",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/SECURITY.md",
         ".decapod/managed/specs/VALIDATION.md",
+        ".github/workflows/memoria.yml",
         "README.md",
         "crates/memoria-core/src/retrieval.rs",
         "docs/cli-reference.md",
