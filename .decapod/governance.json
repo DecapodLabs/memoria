@@ -215,6 +215,15 @@
         "tests/qualification.rs",
         "tests/verifiable_recall_and_walkthrough_167_173.rs"
       ]
+    },
+    {
+      "id": "ckpt-memoria-240-post-merge-reviews",
+      "summary": "Re-bind all 4 canonical spec reviews against committed post-merge HEAD (merge-base 27f4abf) (#240)",
+      "input_digest": "sha256:b3e72c4a40ac6c22dc359320cf4c14d1c5a6e5a902ff4aa630bceb7f8a85fdde",
+      "proof_refs": [
+        "tests/dactyl_cloud_end_to_end.rs",
+        "tests/verifiable_recall_and_walkthrough_167_173.rs"
+      ]
     }
   ],
   "intents": {
@@ -403,33 +412,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Merged origin/main (27f4abf, PR #241) preserving #167/#173 walkthrough & provenance evidence alongside #240 S3-style object store, DecapodStateMachine, dactyl-db =0.30.0 data_handler, and memoria-cloud-dactyl-e2e proof lane",
+          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves #167/#173 walkthrough & provenance evidence alongside #240 S3-style object store, DecapodStateMachine, dactyl-db =0.30.0 data_handler, and memoria-cloud-dactyl-e2e proof lane",
           "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "dd8e9814a9d239fbeff4dc2e665e39d249212853d59f208b07f3d73c82f575c3",
+          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
           "spec_material_hash": "52296063ba0a4d840503e2c5e3557f3b629ff4ffe5a3b28d35e5fbecc554f625"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Merged origin/main (27f4abf, PR #241) preserving #167/#173 verifiable recall interfaces alongside #240 object/ledger/archive CLI, memoria_core::data_handler, and DactylCloudTransport",
+          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves #167/#173 verifiable recall interfaces alongside #240 object/ledger/archive CLI, memoria_core::data_handler, and DactylCloudTransport",
           "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "dd8e9814a9d239fbeff4dc2e665e39d249212853d59f208b07f3d73c82f575c3",
+          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
           "spec_material_hash": "afc9bff33b5daf18032e681eacb7b70b18ff08e1c9b5698a5b9b4198b0801dbc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Merged origin/main (27f4abf, PR #241) preserving cached Decapod CI step and 20m timeout in .github/workflows/memoria.yml alongside #240 memoria-cloud-dactyl-e2e required proof lane and /opt/memoria-cloud-tools/bin closure",
+          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves cached Decapod CI step and 20m timeout in .github/workflows/memoria.yml alongside #240 memoria-cloud-dactyl-e2e required proof lane and /opt/memoria-cloud-tools/bin closure",
           "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "dd8e9814a9d239fbeff4dc2e665e39d249212853d59f208b07f3d73c82f575c3",
+          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
           "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Merged origin/main (27f4abf, PR #241) preserving #167/#173 writer-identity controls alongside #240 DPoP + decapod_req v1 integrity, fail-closed zero-local-fallback cloud routing, and optional registry-only dactyl-db =0.30.0 boundary",
+          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves #167/#173 writer-identity controls alongside #240 DPoP + decapod_req v1 integrity, fail-closed zero-local-fallback cloud routing, and optional registry-only dactyl-db =0.30.0 boundary",
           "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "dd8e9814a9d239fbeff4dc2e665e39d249212853d59f208b07f3d73c82f575c3",
+          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
           "spec_material_hash": "33c4b189e90d3dc79222faaf2b53b28b11c5c3748eb34e50cbceb4dcef5006ca"
         }
       ],
@@ -441,7 +450,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798208234Z"
+      "updated_at": "1798208406Z"
     },
     "trajectory": {
       "active_boundaries": [
