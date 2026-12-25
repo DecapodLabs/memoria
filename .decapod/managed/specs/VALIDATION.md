@@ -42,6 +42,13 @@ Check an independent reader, pending content, a signed squash followed by anothe
 - Composes shipped `#159` (`search_verified_fixes`), `#102` (`review_dependencies`), `#110` (`bitemporal_recall`), and `#101`/`#82` (`evidence_query_v2`/`TruthIndex`) across all 6 strata (error/symptom-only, same error / different cause or env, different text / same obligation via `depends_on` + `verified_by`, failed/recurring attempts, superseded resolutions with `as_of_known` historical preservation, and unrelated green commands + safe abstention).
 - Measured vs ordinary `MemoriaEngine::rank`: First Useful Correct Remedy `0.3333 -> 1.0000`, Unsafe/Stale Suggestion Rate `0.4167 -> 0.0000`, Abstention Accuracy `1/2 -> 2/2`, Avg Context Cost `2349 B -> 577 B` (`-75.4%`), p50 latency `417.11 ms -> 703.59 ms` (`1.69x`), verifying `instructions_inert == true`, `untrusted_data == true`, `authority_to_act == false`, zero auto-execution, zero popularity promotion (`frequency_weight == 0.0`), zero raw log import into `note-data/`, zero separate failure DB, and zero cross-owner canary leakage.
 
+## Routine `100k` Scale Qualification & Retained Disabled `50M` Benchmarks (`#92`, `#93`, `#183`)
+
+Per owner directive, routine and per-build Glacier/scale qualification targets **`100,000` (`100k`) records**, while all `50M` (`50,000,000`) and `>100k` theoretical upper-limit tests remain intact in the codebase and explicitly disabled by default (`#[ignore = "theoretical 50M upper-limit benchmark — opt-in only"]`):
+- **Default benchmark checkpoints (`<= 100k`):** `tests/scale_qualification_50m.rs::benchmark_progressive_scaling_50k_to_50m` (`MEMORIA_SCALE_CHECKPOINTS` default `"100000"`, `measure_git` gated to `n <= 100_000 || MEMORIA_SCALE_GIT_LARGE=1`), `tests/glacier_cli_qualification.rs::benchmark_glacier_cli_git_and_local_model` (`MEMORIA_CLI_BENCH_SCALES` default `"100000"`), and `tests/offline_recall_bench.rs::benchmark_offline_recall_and_local_model` (default `50_000`) are retained intact and disabled by default via `#[ignore]` so `cargo test --locked` never triggers `>100k` or `50M` workloads on routine builds or CI.
+- **Fast routine debug CI coverage:** Unconditional tests in `tests/glacier_cli_qualification.rs` (including `glacier_gitattributes_prevents_gc_delta_bloat_on_mba_archives` sized to `16,500` records / `4` sealed `.mba` archives per repo with fast bulk active-tail seeding, `glacier_issue_93_rollover_boundary_stages_interruption_and_concurrent_writers`, and `glacier_issue_93_dense_graph_oracle_and_incremental_reconstruction_controls`) and `tests/scale_qualification_50m.rs` (`scale_engine_invariants_ci`, `scale_history_dependencies_and_provenance_qualification_10k`) stay `<= 16,500` records per fixture while verifying real Git, `.gitattributes -delta`, multi-boundary rollovers, concurrent writers, 3-way reconciliation, and dense cross-archive BFS oracles on every build.
+- **Measured `100k` full end-to-end qualification (`docs/benchmarks/scale-100k-qualification.md`, `scale-100k-e2e-qualification.json`, `scale-100k-engine.json`):** `tests/glacier_cli_qualification.rs::glacier_qualification_100k_end_to_end_git_gc_rollover_clone_dense_graph` (`--release`, `48.51s`, `361.5 MiB` peak RSS) verifies all four `#93` acceptance gates at `100,000` records (`24` sealed `.mba` archives, `0` delta blobs via `git verify-pack -v`, `.git` `3.82 MB -> 3.62 MB` post-GC, `--no-hardlinks` fresh clone `162.7 ms` + `git fsck --full` + cold `get` `148.7 ms`, `--filter=blob:none` partial clone `174.5 KiB` post-get, two-clone divergent 3-way sync `1,570.8 ms` -> `100,002` nodes, 2 rollovers past `100k` + 4-writer concurrent 27th seal -> `110,656` records, `180/180` 1–3 hop dense BFS oracle parity with `0` blocks inflated, and bit-identical ledger-only routing rebuild with `0` blocks inflated).
+
 # Validation
 
 ## Release delivery (#175, #183, #185, #202, #207, #208, #209)
@@ -207,7 +214,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228`
+- Repository signal fingerprint: `eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e`
 - Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (58 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

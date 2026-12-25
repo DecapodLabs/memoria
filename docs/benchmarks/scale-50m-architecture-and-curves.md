@@ -1,4 +1,6 @@
-# 50,000,000-Record Architecture, Asymptotic Limits & Progressive Scaling Curves (#92, #93, #99)
+# 100K Routine Scale Qualification & Retained 50M Theoretical Scaling Curves (#92, #93, #99)
+
+> **Routine / CI Scale Target (`100k`):** Per owner directive, the enforced routine and per-build qualification target is **`100,000` (`100k`) records** (see [`scale-100k-qualification.md`](./scale-100k-qualification.md), [`scale-100k-e2e-qualification.json`](./scale-100k-e2e-qualification.json), and [`scale-100k-engine.json`](./scale-100k-engine.json)). The `50M` (`50,000,000`) tests and measurements below are **retained intact** strictly as disabled (`#[ignore]`) opt-in theoretical upper-limit controls.
 
 ## 1. Unified Format (`memoria.scale.v1`) — One Implementation, Zero Scale-Specific Shortcuts
 Implemented in [`crates/memoria-core/src/scale_store.rs`](../../crates/memoria-core/src/scale_store.rs) and qualified in [`tests/scale_qualification_50m.rs`](../../tests/scale_qualification_50m.rs):
@@ -25,20 +27,24 @@ Machine-readable artifacts: [`scale-50k-to-5m.json`](./scale-50k-to-5m.json) and
 
 ## 3. Reproducible Commands
 ```bash
-# Fast CI invariants test (12,300 records, ~0.5s)
+# Fast CI invariants test (12,300 records, <1s)
 cargo test --locked --test scale_qualification_50m scale_engine_invariants_ci -- --exact
 
-# Progressive scaling benchmark (50K -> 500K -> 1M -> 5M)
+# Routine 100,000-record default checkpoint (MEMORIA_SCALE_CHECKPOINTS defaults to "100000")
+MEMORIA_SCALE_OUT=./docs/benchmarks/scale-100k-engine.json \
+  cargo test --locked --release --test scale_qualification_50m benchmark_progressive_scaling_50k_to_50m -- --ignored --exact
+
+# Retained opt-in theoretical upper-limit checkpoints (disabled by default via #[ignore])
 MEMORIA_SCALE_CHECKPOINTS="50000,500000,1000000,5000000" \
 MEMORIA_SCALE_OUT=./docs/benchmarks/scale-50k-to-5m.json \
   cargo test --locked --release --test scale_qualification_50m benchmark_progressive_scaling_50k_to_50m -- --ignored --exact
 
-# 50,000,000-record qualification checkpoint (~5.5 min, ~5.3 GB temp disk, ~503 MB peak RSS)
+# Theoretical 50,000,000-record upper-limit run (~5.5 min, ~5.3 GB temp disk, ~503 MB peak RSS)
 MEMORIA_SCALE_CHECKPOINTS="50000000" \
 MEMORIA_SCALE_OUT=./docs/benchmarks/scale-50m.json \
   cargo test --locked --release --test scale_qualification_50m benchmark_progressive_scaling_50k_to_50m -- --ignored --exact
 ```
 
-## 4. Explicit Limitations & Unrun Cases
-- **`git add && git commit && git gc` at 5M and 50M:** Measured live through **1,000,000 records** (13.71 s, 38.94 MB packed `.git/objects`); explicitly skipped/unrun at 5M and 50M in the automated benchmark (`MEMORIA_SCALE_GIT_LARGE=1` enables it).
-- **CLI v2→v3 format migration:** `src/scale_store.rs` provides the verified storage, routing, and adjacency engine (`memoria.scale.v1`); gating canonical CLI `capture`/`query`/`rank` migration behind explicit format negotiation while keeping v2 readable remains tracked under #92.
+## 4. Explicit Limitations & Scope Boundary
+- **Routine target (`100,000` records):** Full end-to-end CLI, Git commit, `git gc --prune=now` (with `.gitattributes -delta`, `0` delta `.mba` blobs), bare push, `--no-hardlinks` fresh clone, `--filter=blob:none` partial clone, two-clone divergent 3-way reconciliation, multi-boundary rollovers past `100k`, concurrent writers, 1–3 hop dense-graph BFS oracle, and ledger-only reconstruction are fully executed and recorded in [`scale-100k-qualification.md`](./scale-100k-qualification.md) and [`scale-100k-e2e-qualification.json`](./scale-100k-e2e-qualification.json).
+- **Theoretical `>100k` / `50M` runs (`MEMORIA_SCALE_GIT_LARGE=1`):** Engine-level scaling is measured through `50,000,000` records (`scale-50m.json`) and CLI+Git through `5,000,000` records (`glacier-cli-qualification.json`). `git gc` at `50M` is intentionally not run on routine builds and remains opt-in only via `MEMORIA_SCALE_CHECKPOINTS="50000000" MEMORIA_SCALE_GIT_LARGE=1`.

@@ -1342,11 +1342,12 @@ fn offline_recall_regression_ci() {
 }
 
 /// Opt-in production-path benchmark for Issue #99 (default 50,000 records; set
-/// `MEMORIA_BENCH_SCALE=1000000` to scale, `MEMORIA_BENCH_OLLAMA_URL=127.0.0.1:11439`
-/// and `MEMORIA_BENCH_MODEL=qwen3-coder:30b` for disconnected local-model evaluation,
-/// and `MEMORIA_BENCH_OUT=/path/to/report.json` to persist machine-readable JSON).
+/// `MEMORIA_BENCH_SCALE=100000` for the routine 100k target or higher for opt-in theoretical
+/// limits, `MEMORIA_BENCH_OLLAMA_URL=127.0.0.1:11439` and `MEMORIA_BENCH_MODEL=qwen3-coder:30b`
+/// for disconnected local-model evaluation, and `MEMORIA_BENCH_OUT=/path/to/report.json` to
+/// persist machine-readable JSON).
 #[test]
-#[ignore]
+#[ignore = "theoretical 50M upper-limit benchmark — opt-in only"]
 fn benchmark_offline_recall_and_local_model() {
     let scale: u32 = std::env::var("MEMORIA_BENCH_SCALE")
         .ok()

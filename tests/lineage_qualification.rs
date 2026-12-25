@@ -736,7 +736,7 @@ fn qualification_parameterized_ci_checkpoint() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "opt-in 10k lineage qualification benchmark"]
 fn qualification_10k_notes_full_acceptance() {
     run_qualification_checkpoint("full-10k", 20261220, 10_000, 1_000, 100, 7);
 }
