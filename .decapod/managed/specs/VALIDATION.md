@@ -207,14 +207,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
-- Integration test targets (58): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cloud_routing_and_object_cli.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/dactyl_cloud_end_to_end.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, (+42 more)
+- Integration test targets (59): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cloud_routing_and_object_cli.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/dactyl_cloud_end_to_end.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, (+43 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

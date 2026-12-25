@@ -50,6 +50,13 @@ Use only the reader's local out-of-tree `memoria.writerAllowedSigners` and optio
 - **End-to-end cryptographic & request integrity (`crates/memoria-core/src/storage_backend.rs`, `crates/memoria-core/src/dactyl_transport.rs`):** `DactylCloudTransport` targets `dactyl_db::CloudConnector` with strict RFC 9449 DPoP + `decapod_req` v1 request integrity (`target_sha256` and `body_sha256`), redacted `Debug` on bearer tokens and raw payloads, `#![forbid(unsafe_code)]`, and dual-layer fail-closed SHA-256 object verification, contiguous hash-chained ledger verification (`compute_ledger_entry_sha256`), and immutable chunked archive verification.
 - **Out-of-tree custody isolation & pure-Rust default boundary (`config_routing.rs`, `crates/memoria-core/Cargo.toml`):** `CloudCustodyPaths::discover` rejects canonicalized custody directories inside repository checkouts (`CLOUD_CUSTODY_FORBIDDEN`, including symlinked macOS `/var` -> `/private/var` tails). `crates/memoria-core` default features remain zero-network and 2-dep; `dactyl-db = "=0.30.0"` is strictly optional behind additive Cargo features. Qualified by `crates/memoria-core/tests/object_store_and_state_machine.rs`, `tests/cloud_routing_and_object_cli.rs`, and `tests/dactyl_cloud_end_to_end.rs`.
 
+## Anti-Contamination, Fail-Closed Capture Exclusions, Non-Leaking Completeness & MCP Strictness (`#243`, `#182`, `#99`, `#122`, `#244`)
+
+- **Recursive contamination resistance (`derived_views.rs`, `epistemic.rs`):** Secondary agent/transcript paraphrases and recalled echoes never elevate into independent corroboration; withdrawing a sole primary origin removes echoed support while withdrawing one of two independent origins preserves the surviving independent origin.
+- **Zero unauthorized corpus count leakage (`retrieval.rs`):** Whenever scope or classification constraints are active (`scope_constrained == true`), `RetrievalCompleteness.corpus_total` is omitted from serialized outputs and `invalidated_or_withdrawn_excluded` maintains canary non-interference.
+- **Fail-closed derived index & prefetch pinning (`archive.rs`, `lifecycle_delivery.rs`):** Incompatible preprocessing, schema, model revision, or embedding dimensions fail closed (`incompatible_index_identity`) rather than serving stale index postings; `BoundedPrefetchCache` refuses speculative remote transfers (`allow_remote_transfer: false`) and invalidates immediately on authorization-generation, revision, scope, or query drift.
+- **Fail-closed capture exclusions & MCP runtime validation (`lifecycle_delivery.rs`, `src/mcp.rs`):** `CaptureExclusionPolicy` evaluates logical and canonicalized real paths, symlink escapes, broken symlinks, Git worktrees, and derived metadata directories, denying capture on malformed/unreadable policy and gating historical imports behind explicit authorization; `src/mcp.rs` rejects any unexpected tool argument at runtime (`-32602` `unknown_argument`) and bounds tool execution with structured timeout/partial-failure diagnostics. Qualified by `tests/qualification_243_244_lifecycle_and_mcp.rs`.
+
 # Security
 
 ## Project Purpose
@@ -233,7 +240,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -34,6 +34,12 @@ Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/
 
 `memoria provenance`, `memoria recall` (per match), and `memoria evidence-v2` (per `remembered_facts` item, accounted in `#86` byte/token budgets) emit the canonical `memoria.inclusion.v1` `evidence` object directly consumable by `memoria verify-provenance` alongside optional `trusted_revision` and `receipt`. `verify-provenance` emits `signature_status` (`verified`, `unsigned`, `unverified_no_trust_policy`, `untrusted_or_revoked`, `introduction_changed`, `introduction_unavailable`), `agent_binding_status` (`explicit_owner_bound`, `shared_or_unbound_signer`, `revoked_or_unverified_signer`, `not_configured`), `asserted_source_proves_writer: false`, `trust_policy` (configuration flags and SHA-256 digests only; `certificate_service_used: false`; zero paths/keys), `current_applicability`, `epistemic_status`, `superseded_by`, and `disputed_with` evaluated at the verified snapshot (`signature_establishes_truth: false`). Explicit `recall` and `provenance` against a non-`main` proposal revision emit `pending_proposal: true` and `proposal_review_label: "pending_unaccepted_proposal"` while preserving `snapshot: "explicit_unverified"`. User-facing walkthrough and client-path docs (`docs/examples.md#inter-bot-communications-walkthrough`, `docs/interchangeable-librarian.md`, `docs/cli-reference.md`, `README.md`) reflect shipped `v0.3.0` CLI + native stdio MCP (`memoria mcp serve`) paths, preserve the canonical 14-field classification form parsed by `tests/sync.rs::dock_walkthrough`, and execute verbatim via `tests/verifiable_recall_and_walkthrough_167_173.rs`.
 
+## Native MCP Strictness, Retrieval Completeness, Lifecycle Delivery & Intake Receipt Interfaces (`#243`, `#182`, `#99`, `#122`, `#244`)
+
+- **Native MCP (`src/mcp.rs`):** Enforces runtime `"additionalProperties": false` via `validate_tool_arguments` across all tools (`memoria_recall`, `memoria_provenance`, `memoria_status`, `memoria_scan_injection`, `memoria_remember`, `memoria_revise`, `memoria_evidence_v2`, `memoria_verify_provenance`), returning JSON-RPC `-32602` with `error.data.code = "unknown_argument"` and `unknown_keys` while preserving `"store_override_denied"` and `"destructive_mutation_unsupported"`. Supports optional `timeout_ms` bounded execution checks, structured `{ timed_out, partial_failure, completeness }` fields, and `revision` + `filter` on `memoria_recall`.
+- **Retrieval Completeness & Index Identity (`crates/memoria-core/src/{retrieval.rs,archive.rs}`):** `rank_search` and `evidence_query_v2` emit additive `completeness` (`RetrievalCompleteness`) with `corpus_total` strictly omitted whenever `scope_constrained == true`. `IndexManifest` and `MEMR0002` `rank.bin` expose `IndexCompatibilityIdentity` (`preprocessing_version`, `schema_version`, `model_revision`, `embedding_dims`), and `inspect_index` / `try_indexed_rank_checked` report `"incompatible_index_identity"` fail-closed.
+- **Anti-Contamination, Lifecycle Delivery & Intake Receipts (`crates/memoria-core/src/{derived_views.rs,epistemic.rs,lifecycle_delivery.rs,cited_retrieval.rs}`):** Public Rust API exports `evaluate_independent_support_lineage`, `evaluate_node_support_lineage`, `SessionDeliveryLedger`, `BoundedPrefetchCache`, `CaptureExclusionPolicy`, `HostIntegrationPatch`, `IntakeRecordReceipt`, and `retain_cited_content_with_retries`. Qualified by `tests/qualification_243_244_lifecycle_and_mcp.rs`.
+
 # Interfaces
 
 ## Release delivery (#175, #185)
@@ -215,7 +221,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (5): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`
+- CLI/RPC/protocol surfaces (6): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -223,8 +229,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

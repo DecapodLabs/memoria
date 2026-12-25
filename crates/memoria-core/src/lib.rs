@@ -34,6 +34,7 @@ pub mod graph_analysis;
 pub mod intake_profiles;
 pub mod librarian;
 pub mod lifecycle;
+pub mod lifecycle_delivery;
 pub mod lineage;
 pub mod local_conversations;
 pub mod prism;

@@ -11,7 +11,11 @@
 use crate::{
     bitemporal::{ApplicabilityScope, GuidanceStatus, ScopeKind},
     codec::sha256_hex,
-    derived_views::{resolve_independent_origins, ClaimSourceSpan, OriginLineageRecord},
+    derived_views::{
+        compute_text_echo_similarity, evaluate_independent_support_lineage,
+        is_secondary_or_transcript_source, resolve_independent_origins, ClaimSourceSpan,
+        OriginLineageRecord, SupportEvidenceNode, SupportLineageReport,
+    },
     edges::EdgeKind,
     librarian::{LibrarianAction, LibrarianGrant, SourceAccessBoundary},
     retrieval::{inspect_untrusted_text, parse_timestamp_str, record_digest, stem_token, tokenize},
@@ -1789,11 +1793,62 @@ fn is_authoritative_source(snap: &Snapshot, id: u32) -> bool {
         || labels.contains("authority-source")
 }
 
-/// Build lineage map from `derived_from` edges + `DerivationKind` + normalized payload hashes
-/// so repeated copies, re-imports, and generated summaries NEVER manufacture false corroboration!
+fn is_derivation_or_echo_edge_kind(raw_kind: &str) -> bool {
+    if EdgeKind::classify(raw_kind) == EdgeKind::DerivedFrom {
+        return true;
+    }
+    matches!(
+        raw_kind.trim().to_ascii_lowercase().as_str(),
+        "derived_from"
+            | "recalled_from"
+            | "origin_lineage"
+            | "transcript_capture"
+            | "echo_of"
+            | "paraphrase_of"
+    )
+}
+
+fn extract_provenance_origin_refs(provenance: &str, labels: &Set<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    let prefixes = [
+        "derived_from:",
+        "recalled_from:",
+        "origin_lineage:",
+        "transcript_capture:",
+        "echo_of:",
+    ];
+    for token in provenance.split(|c: char| c.is_whitespace() || c == ',' || c == ';') {
+        let low = token.trim().to_ascii_lowercase();
+        for p in prefixes {
+            if let Some(rest) = low.strip_prefix(p) {
+                let r = rest.trim();
+                if !r.is_empty() && !out.contains(&r.to_owned()) {
+                    out.push(r.to_owned());
+                }
+            }
+        }
+    }
+    for l in labels {
+        for p in prefixes {
+            if let Some(rest) = l.strip_prefix(p) {
+                let r = rest.trim();
+                if !r.is_empty() && !out.contains(&r.to_owned()) {
+                    out.push(r.to_owned());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Build lineage map from `derived_from`/`recalled_from`/`origin_lineage`/`transcript_capture`
+/// edges + `DerivationKind` + normalized payload hashes + model-free echo/paraphrase detection
+/// so repeated copies, re-imports, paraphrases, and recalled-transcript echoes NEVER manufacture
+/// false corroboration (#168, #229, #243, #244)!
 pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginLineageRecord> {
     let mut lineage = Map::new();
     let mut first_by_payload_hash: Map<String, String> = Map::new();
+    let mut primary_anchors: Vec<(String, String)> = Vec::new();
 
     for (&id, rec) in &snap.records {
         let origin_key = format!("node:{id}");
@@ -1809,6 +1864,7 @@ pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginL
             .or_insert_with(|| origin_key.clone())
             .clone();
 
+        let labels = node_labels_lower(snap, id);
         let mut derived_from: Vec<String> = snap
             .graph
             .nodes
@@ -1816,11 +1872,24 @@ pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginL
             .map(|ctx| {
                 ctx.edges
                     .iter()
-                    .filter(|e| EdgeKind::classify(&e.kind) == EdgeKind::DerivedFrom)
+                    .filter(|e| is_derivation_or_echo_edge_kind(&e.kind))
                     .map(|e| format!("node:{}", e.target))
                     .collect()
             })
             .unwrap_or_default();
+
+        if let Some(ctx) = snap.graph.nodes.get(&id) {
+            for pref in extract_provenance_origin_refs(&ctx.provenance, &labels) {
+                let target = if pref.chars().all(|c| c.is_ascii_digit()) {
+                    format!("node:{pref}")
+                } else {
+                    pref
+                };
+                if target != origin_key && !derived_from.contains(&target) {
+                    derived_from.push(target);
+                }
+            }
+        }
 
         // Collapse exact normalized payload copies under distinct node IDs to the earliest origin!
         if first_origin != origin_key && !derived_from.contains(&first_origin) {
@@ -1832,20 +1901,60 @@ pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginL
         let source_known =
             !src_norm.is_empty() && src_norm != "unknown" && !src_norm.starts_with("unknown:");
 
-        let is_derived_or_synth = matches!(
+        let has_primary_attestation = labels.contains("primary-source")
+            || labels.contains("independent-primary");
+        let is_secondary_channel = is_secondary_or_transcript_source(&src_str)
+            || labels.iter().any(|l| {
+                matches!(
+                    l.as_str(),
+                    "transcript-capture"
+                        | "recalled"
+                        | "agent-echo"
+                        | "paraphrase"
+                        | "recalled-transcript"
+                )
+            });
+
+        let mut is_derived_or_synth = matches!(
             rec.metadata.get(Field::DerivationKind),
             Some(v)
                 if v == DerivationKind::Synthesized.into()
                     || v == DerivationKind::Inferred.into()
-        ) || node_labels_lower(snap, id).iter().any(|l| {
+        ) || labels.iter().any(|l| {
             l == "generated-summary" || l == "generated-guess" || l == "prism-output" || l == "copy"
         });
 
         let has_explicit_derived_edge = snap.graph.nodes.get(&id).is_some_and(|c| {
-            c.edges
-                .iter()
-                .any(|e| EdgeKind::classify(&e.kind) == EdgeKind::DerivedFrom)
-        });
+            c.edges.iter().any(|e| is_derivation_or_echo_edge_kind(&e.kind))
+        }) || !derived_from.is_empty();
+
+        // Deterministic model-free echo/paraphrase detection for unlinked secondary/transcript nodes.
+        if derived_from.is_empty() && is_secondary_channel && !has_primary_attestation {
+            let mut best_match: Option<(String, f64)> = None;
+            for (anchor_origin, anchor_payload) in &primary_anchors {
+                if anchor_origin == &origin_key {
+                    continue;
+                }
+                let sim = compute_text_echo_similarity(anchor_payload, &rec.payload);
+                if sim.echo_suspected {
+                    let score = sim
+                        .token_jaccard
+                        .max(sim.token_containment)
+                        .max(sim.shingle3_overlap);
+                    if best_match.as_ref().is_none_or(|(_, s)| score > *s) {
+                        best_match = Some((anchor_origin.clone(), score));
+                    }
+                }
+            }
+            if let Some((matched_origin, _)) = best_match {
+                derived_from.push(matched_origin);
+                is_derived_or_synth = true;
+            }
+        }
+
+        if derived_from.is_empty() && source_known && !is_derived_or_synth && !is_secondary_channel {
+            primary_anchors.push((origin_key.clone(), rec.payload.clone()));
+        }
 
         // Two repeated readings of one known source share that canonical source lineage
         // and are NEVER independent corroboration; unknown origin is unknown independence (#229).
@@ -1854,7 +1963,7 @@ pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginL
         }
 
         let lineage_known = if is_derived_or_synth {
-            has_explicit_derived_edge
+            has_explicit_derived_edge || !derived_from.is_empty()
         } else {
             source_known || !derived_from.is_empty()
         };
@@ -1870,6 +1979,115 @@ pub(crate) fn build_graph_origin_lineage(snap: &Snapshot) -> Map<String, OriginL
         );
     }
     lineage
+}
+
+/// Evaluate anti-contamination support lineage for a single graph node (`target_node_id`),
+/// supporting single-origin withdrawal while preserving remaining independent origins (#243, #244).
+pub fn evaluate_node_support_lineage(
+    snap: &Snapshot,
+    target_node_id: u32,
+    extra_withdrawn_origins: &Set<String>,
+) -> SupportLineageReport {
+    let (withdrawn_ids, _, _) = collect_lifecycle_sets(snap);
+    let mut withdrawn = extra_withdrawn_origins.clone();
+    for wid in &withdrawn_ids {
+        withdrawn.insert(format!("node:{wid}"));
+    }
+
+    let mut support_ids: Set<u32> = Set::new();
+    if let Some(ctx) = snap.graph.nodes.get(&target_node_id) {
+        for e in &ctx.edges {
+            if EdgeKind::classify(&e.kind) == EdgeKind::SupportedBy {
+                support_ids.insert(e.target);
+            }
+        }
+    }
+    for (&oid, octx) in &snap.graph.nodes {
+        for e in &octx.edges {
+            if e.target == target_node_id && EdgeKind::classify(&e.kind) == EdgeKind::SupportedBy {
+                support_ids.insert(oid);
+            }
+        }
+    }
+
+    let mut nodes: Vec<SupportEvidenceNode> = Vec::with_capacity(support_ids.len());
+    for ev_id in support_ids {
+        let Some(rec) = snap.records.get(&ev_id) else {
+            continue;
+        };
+        let src = node_source_str(snap, ev_id);
+        let labels = node_labels_lower(snap, ev_id);
+        let mut derived_from = Vec::new();
+        let mut recalled_from = Vec::new();
+        let mut origin_lineage = Vec::new();
+        let mut transcript_capture = Vec::new();
+
+        if let Some(ctx) = snap.graph.nodes.get(&ev_id) {
+            for e in &ctx.edges {
+                let target_ref = format!("node:{}", e.target);
+                match e.kind.trim().to_ascii_lowercase().as_str() {
+                    "recalled_from" => recalled_from.push(target_ref),
+                    "origin_lineage" => origin_lineage.push(target_ref),
+                    "transcript_capture" => transcript_capture.push(target_ref),
+                    k if is_derivation_or_echo_edge_kind(k) => derived_from.push(target_ref),
+                    _ => {}
+                }
+            }
+            for pref in extract_provenance_origin_refs(&ctx.provenance, &labels) {
+                let target = if pref.chars().all(|c| c.is_ascii_digit()) {
+                    format!("node:{pref}")
+                } else {
+                    pref
+                };
+                if !origin_lineage.contains(&target) {
+                    origin_lineage.push(target);
+                }
+            }
+        }
+
+        let is_secondary = is_secondary_or_transcript_source(&src)
+            || labels.iter().any(|l| {
+                matches!(
+                    l.as_str(),
+                    "transcript-capture"
+                        | "recalled"
+                        | "agent-echo"
+                        | "paraphrase"
+                        | "generated-summary"
+                        | "copy"
+                )
+            })
+            || matches!(
+                rec.metadata.get(Field::DerivationKind),
+                Some(v)
+                    if v == DerivationKind::Synthesized.into()
+                        || v == DerivationKind::Inferred.into()
+            );
+        let has_primary_attestation = !is_secondary
+            || labels.contains("primary-source")
+            || labels.contains("independent-primary");
+        let src_norm = src.trim().to_ascii_lowercase();
+        let lineage_known = !src_norm.is_empty()
+            && src_norm != "unknown"
+            && !src_norm.starts_with("unknown:");
+
+        nodes.push(SupportEvidenceNode {
+            record_id: format!("node:{ev_id}"),
+            origin_id: format!("node:{ev_id}"),
+            source: src,
+            statement: rec.payload.clone(),
+            derived_from,
+            recalled_from,
+            origin_lineage,
+            transcript_capture,
+            is_secondary_source: is_secondary,
+            has_independent_primary_attestation: has_primary_attestation,
+            lineage_known,
+            timestamp: node_timestamp_i64(snap, ev_id).unwrap_or(0),
+        });
+    }
+
+    evaluate_independent_support_lineage(&nodes, &withdrawn)
 }
 
 /// List and query durable epistemic disputes by ID, participating node, participant, or subject (#168).
