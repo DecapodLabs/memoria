@@ -196,6 +196,15 @@
         "tests/cloud_routing_and_object_cli.rs",
         "tests/dactyl_cloud_end_to_end.rs"
       ]
+    },
+    {
+      "id": "ckpt-memoria-240-dep-qual",
+      "summary": "Enforce optional registry-only dactyl-db invariant alongside 2-dep default memoria-core in dependency_and_safety_qualification (#240)",
+      "input_digest": "sha256:87f8bc4b1fd56df4b41bb2eabfd1c0c68b3b4b6f3e3449d8633cb0c379e7bde4",
+      "proof_refs": [
+        "tests/dactyl_cloud_end_to_end.rs",
+        "tests/qualification.rs"
+      ]
     }
   ],
   "intents": {
@@ -384,33 +393,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented S3-style object store, DecapodStateMachine, [repo].backend routing, optional dactyl-db =0.30.0 data_handler re-export, additive cloud-dactyl CLI feature, and memoria-cloud-dactyl-e2e required proof lane",
-          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
-          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
+          "reason": "Verified dependency_and_safety_qualification enforces 2-dep default memoria-core (serde, serde_json) plus sole optional crates.io dactyl-db =0.30.0 excluded from default features",
+          "reviewed_code_fingerprint": "30ba613b61a25cd778af9e518f1cf00e9bc3c3e679c06772aa5012d9c78b5ca9",
+          "reviewed_diff_fingerprint": "41097ea1623dd50edc371899ba5032406b910316903d5f843a464af63d5ddd1b",
           "spec_material_hash": "dcb4e0f826d564f1e097ac9f04e2af19da177dcf0db12101492f17b933b2dd92"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria object/ledger/archive CLI surfaces, memoria_core::{storage_backend, decapod_state, config_routing, data_handler, dactyl_transport}, additive Cargo features, and typed commit/read/reconcile APIs",
-          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
-          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
+          "reason": "Verified memoria_core::{storage_backend, decapod_state, config_routing, data_handler, dactyl_transport} and additive cloud-dactyl CLI contract",
+          "reviewed_code_fingerprint": "30ba613b61a25cd778af9e518f1cf00e9bc3c3e679c06772aa5012d9c78b5ca9",
+          "reviewed_diff_fingerprint": "41097ea1623dd50edc371899ba5032406b910316903d5f843a464af63d5ddd1b",
           "spec_material_hash": "f8ecc3a75e296105a63c71e46f64e99fb51e3de61a0b59ca7d2b552ebf755e33"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented additive 4th required proof lane memoria-cloud-dactyl-e2e in .decapod/config.toml and .github/workflows/memoria.yml plus isolated /opt/memoria-cloud-tools/bin closure in Dockerfile.decapod preserving /opt/memoria-tools/bin byte-for-byte",
-          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
-          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
+          "reason": "Verified all 4 required proof commands including memoria-cloud-dactyl-e2e and /opt/memoria-cloud-tools/bin closure pass in sealed container",
+          "reviewed_code_fingerprint": "30ba613b61a25cd778af9e518f1cf00e9bc3c3e679c06772aa5012d9c78b5ca9",
+          "reviewed_diff_fingerprint": "41097ea1623dd50edc371899ba5032406b910316903d5f843a464af63d5ddd1b",
           "spec_material_hash": "7690c7eab2321c2146a2a7f5b9bf6475017ba6d8ee69b5816bde1e456ff56f87"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented fail-closed cloud/darkmatter routing with zero silent local fallback, strict RFC 9449 DPoP + decapod_req v1 integrity signing, redacted Debug, forbid(unsafe_code), out-of-tree CloudCustodyPaths isolation, and 2-dep zero-network default boundary",
-          "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
-          "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
+          "reason": "Verified strict optional registry-only dactyl-db invariant, forbid(unsafe_code), DPoP + decapod_req v1 integrity, and fail-closed cloud routing",
+          "reviewed_code_fingerprint": "30ba613b61a25cd778af9e518f1cf00e9bc3c3e679c06772aa5012d9c78b5ca9",
+          "reviewed_diff_fingerprint": "41097ea1623dd50edc371899ba5032406b910316903d5f843a464af63d5ddd1b",
           "spec_material_hash": "5bb533a4ba09c5182212cd2140c44be77ce972384cc1c97c50f7198b15b0069f"
         }
       ],
@@ -422,7 +431,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798202215Z"
+      "updated_at": "1798202599Z"
     },
     "trajectory": {
       "active_boundaries": [

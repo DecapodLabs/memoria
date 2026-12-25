@@ -118,7 +118,9 @@ fn dependency_and_safety_qualification() {
         .collect();
     assert_eq!(dep_names, vec!["memoria-core", "serde", "serde_json"]);
 
-    // Verify standalone memoria-core direct dependencies are strictly serde and serde_json (zero Decapod).
+    // Verify standalone memoria-core required default direct dependencies are strictly serde and
+    // serde_json (zero Decapod), and the sole optional data-handler dependency `dactyl-db` is
+    // strictly `optional = true`, `default-features = false`, and excluded from `default` features.
     let core_toml = fs::read_to_string(root.join("crates/memoria-core/Cargo.toml")).unwrap();
     let core_deps_section = core_toml
         .split("[dependencies]")
@@ -127,13 +129,40 @@ fn dependency_and_safety_qualification() {
         .split("\n[")
         .next()
         .unwrap();
-    let core_dep_names: Vec<&str> = core_deps_section
+    let core_dep_lines: Vec<&str> = core_deps_section
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| l.split('=').next().unwrap().trim())
         .collect();
-    assert_eq!(core_dep_names, vec!["serde", "serde_json"]);
+    let mut required_core_deps = Vec::new();
+    let mut optional_core_deps = Vec::new();
+    for line in core_dep_lines {
+        let name = line.split('=').next().unwrap().trim();
+        if line.contains("optional = true") {
+            assert!(
+                line.contains("default-features = false"),
+                "optional memoria-core dependency `{name}` must set default-features = false"
+            );
+            assert!(
+                !line.contains("git =") && !line.contains("path ="),
+                "optional memoria-core dependency `{name}` must come from crates.io registry"
+            );
+            optional_core_deps.push(name);
+        } else {
+            required_core_deps.push(name);
+        }
+    }
+    assert_eq!(required_core_deps, vec!["serde", "serde_json"]);
+    assert_eq!(optional_core_deps, vec!["dactyl-db"]);
+    let core_default_line = core_toml
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("default ="))
+        .expect("memoria-core Cargo.toml must declare default features");
+    assert!(
+        !core_default_line.contains("dactyl") && !core_default_line.contains("cloud"),
+        "memoria-core default features must stay free of dactyl-db/cloud: {core_default_line}"
+    );
 
     // Verify #![forbid(unsafe_code)] in all crate roots.
     assert!(fs::read_to_string(root.join("src/lib.rs"))
