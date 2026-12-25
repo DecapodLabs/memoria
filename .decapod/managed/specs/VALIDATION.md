@@ -10,9 +10,9 @@ Check exact outstanding IDs across four frozen views, including a corrected requ
 
 Replay local Git journeys for rejected drafts, changed projections, cross-recipient responses, time boundaries, alias expiry, dispute resolution and stale revisions. Exercise a bare remote with fresh readers and a matched multilingual Markdown control.
 
-## Independent publication evidence (#167)
+## Independent publication evidence & Inter-Bot walkthrough (`#167`, `#173`)
 
-Check an independent reader, pending content, a signed squash followed by another commit, revoked trust, substituted graph and record hashes, a foreign store and tampered classification form. Preserve immutable notes and refs.
+`tests/sync.rs` (`connected_recall_pins_main_without_following_the_checkout`, `signer_is_rechecked_after_squash_and_never_authenticates_a_display_name`, `dock_walkthrough`) and `tests/verifiable_recall_and_walkthrough_167_173.rs` verify: (1) `evidence-v2` and `recall` `memoria.inclusion.v1` emission with `#86` byte-budget accounting, `max_sensitivity` omission, and zero secret/path leakage; (2) unsigned legacy records, dedicated owner-local `memoria.agentIdentityBindings` verification even under spoofed `source`, shared connector/host signer non-identification (`dedicated_agent_key: false`), in-repo trust-anchor refusal (`trust_anchor_inside_repo_rejected`), and immediate signer + agent-identity revocation; (3) read-time `current_applicability` / `epistemic_status` distinguishing `current`, `superseded`, `disputed`, and `withdrawn` on signed historical records (`signature_establishes_truth: false`); (4) explicit proposal review (`pending_proposal: true`) isolated from ordinary recall; (5) selective-publication destination verification (`#196`) with zero private-store leakage; and (6) end-to-end Inter-Bot Communications walkthrough replay (pure-Rust hermetic replay plus verbatim `sh -eu` execution of all documented `docs/examples.md` shell blocks when `jq` and `mktemp` are present, alongside relative link and README HTML integrity checks).
 
 ## Derived assertion replay and source-independence boundaries (#229)
 
@@ -157,7 +157,7 @@ flowchart LR
 ## Proof Surfaces
 - `decapod validate`
 - Required test commands:
-- `.github/workflows/memoria.yml` runs `cargo test --locked` on the exact pull request head and on pushes to main. The Rust check covers schema and metadata, frozen retrieval queries, concurrent writes and offline recovery. Decapod validation remains a separate promotion gate.
+- `.github/workflows/memoria.yml` runs `cargo test --locked` on the exact pull request head and on pushes to main (reusing the `AGENTS.md`-keyed `decapod` tool cache / `decapod-release` pin with a 20-minute job timeout so full test runs are not truncated by uncached tool compilation). The Rust check covers schema and metadata, frozen retrieval queries, concurrent writes, verifiable recall/walkthrough journeys (`#167`/`#173`), and offline recovery. Decapod validation remains a separate promotion gate.
 - Required integration/e2e commands:
 
 ## Promotion Gates
@@ -207,14 +207,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
-- Integration test targets (57): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cloud_routing_and_object_cli.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/dactyl_cloud_end_to_end.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, (+41 more)
+- Integration test targets (58): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cloud_routing_and_object_cli.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/dactyl_cloud_end_to_end.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, (+42 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `30ba613b61a25cd778af9e518f1cf00e9bc3c3e679c06772aa5012d9c78b5ca9`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (60 files)
+- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1294,6 +1294,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         );
     }
     let (commit, snapshot) = lookup_snapshot(req.revision.as_deref())?;
+    let (pending_proposal, proposal_review_label) = classify_proposal_review(&commit, snapshot);
     let offline = snapshot != "remote_main";
     let currency = if offline {
         "unknown"
@@ -1397,6 +1398,8 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "matches": [],
             "offline": offline,
             "snapshot": snapshot,
+            "pending_proposal": pending_proposal,
+            "proposal_review_label": proposal_review_label,
             "currency": currency,
             "permission_currency": permission_currency,
             "revocation_status_unverifiable_offline": offline,
@@ -1467,6 +1470,14 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             } else {
                 (None, None, None, Vec::new())
             };
+        let inclusion_evidence = match (canonical_id, &snap) {
+            (Some(nid), Some(ref s)) => publication_evidence(s, &commit, nid).ok(),
+            _ => None,
+        };
+        let record_sha256 = inclusion_evidence
+            .as_ref()
+            .and_then(|ev| ev.get("record_sha256").cloned())
+            .unwrap_or(Value::Null);
         matches.push(json!({
             "node_id": canonical_id,
             "matched_chunk_id": if canonical_id != id { json!(id) } else { Value::Null },
@@ -1481,8 +1492,12 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "metadata": hit.get("metadata").cloned().unwrap_or(Value::Null),
             "metadata_bits": hit.get("metadata_bits").cloned().unwrap_or(Value::Null),
             "metadata_present": hit.get("metadata_present").cloned().unwrap_or(Value::Null),
+            "record_sha256": record_sha256,
+            "evidence": inclusion_evidence,
             "revision": commit,
             "snapshot": snapshot,
+            "pending_proposal": pending_proposal,
+            "proposal_review_label": proposal_review_label,
             "writer_verified": false
         }));
     }
@@ -1496,6 +1511,8 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "matches": [],
             "offline": offline,
             "snapshot": snapshot,
+            "pending_proposal": pending_proposal,
+            "proposal_review_label": proposal_review_label,
             "currency": currency,
             "permission_currency": permission_currency,
             "revocation_status_unverifiable_offline": offline,
@@ -1525,6 +1542,8 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         "evidence": evidence,
         "offline": offline,
         "snapshot": snapshot,
+        "pending_proposal": pending_proposal,
+        "proposal_review_label": proposal_review_label,
         "currency": currency,
         "permission_currency": permission_currency,
         "revocation_status_unverifiable_offline": offline,
@@ -1741,6 +1760,7 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
         return provenance_via_backend(cloud.as_ref(), target);
     }
     let (commit, snapshot) = lookup_snapshot(rev)?;
+    let (pending_proposal, proposal_review_label) = classify_proposal_review(&commit, snapshot);
     let node_id = if let Ok(id) = target.trim().parse::<u32>() {
         id
     } else {
@@ -1764,6 +1784,8 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
                     "abstention_reason": "no_matching_note_for_provenance",
                     "revision": commit,
                     "snapshot": snapshot,
+                    "pending_proposal": pending_proposal,
+                    "proposal_review_label": proposal_review_label,
                     "writer_verified": false,
                     "inferred": false,
                     "recorded_reason_present": false,
@@ -1792,18 +1814,25 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
         .filter_map(|lid| snap.graph.labels.get(lid).cloned())
         .collect();
     let recorded_reason_present = !ctx.provenance.is_empty() && ctx.provenance != "direct-capture";
+    let applicability = crate::retrieval::record_applicability_at_snapshot(&snap, canonical_id);
 
     Ok(json!({
         "status": "ok",
         "node_id": canonical_id,
         "revision": commit,
         "snapshot": snapshot,
+        "pending_proposal": pending_proposal,
+        "proposal_review_label": proposal_review_label,
         "writer_verified": false,
         "text": payload,
         "overflow_verified": overflow_sha.is_some(),
         "overflow_sha256": overflow_sha,
         "evidence": publication_evidence(&snap, &commit, canonical_id)?,
         "membership": if snapshot == "remote_main" { "remote_main" } else { "unverified" },
+        "current_applicability": applicability["current_applicability"],
+        "epistemic_status": applicability["epistemic_status"],
+        "superseded_by": applicability["superseded_by"],
+        "disputed_with": applicability["disputed_with"],
         "recorded_source": source,
         "recorded_provenance": ctx.provenance,
         "recorded_time": time,
@@ -1856,6 +1885,35 @@ pub fn recover_store(rev: Option<&str>) -> Result<Value> {
     }))
 }
 
+fn classify_proposal_review(commit: &str, snapshot: &str) -> (Value, Value) {
+    if snapshot != "explicit_unverified" {
+        return (Value::Bool(false), Value::Null);
+    }
+    let shallow = git(&["rev-parse", "--is-shallow-repository"], &[])
+        .ok()
+        .is_some_and(|b| b.trim_ascii() == b"true");
+    if shallow {
+        return (Value::Null, json!("unverified_explicit_revision"));
+    }
+    let remote_name = crate::config::resolve(&ConfigOverrides::default())
+        .ok()
+        .map(|c| c.remote)
+        .unwrap_or_else(|| "origin".to_string());
+    let main_ref = revision(&format!("refs/remotes/{remote_name}/main"))
+        .or_else(|_| revision("refs/heads/main"))
+        .ok();
+    match main_ref {
+        Some(accepted) => {
+            if git(&["merge-base", "--is-ancestor", commit, &accepted], &[]).is_ok() {
+                (Value::Bool(false), json!("accepted_historical_snapshot"))
+            } else {
+                (Value::Bool(true), json!("pending_unaccepted_proposal"))
+            }
+        }
+        None => (Value::Null, json!("unverified_explicit_revision")),
+    }
+}
+
 fn store_binding() -> Result<Option<String>> {
     // A local owner pin allows two readers using different transport URLs
     // to agree on a store. Never return a remote URL or its credentials.
@@ -1872,24 +1930,7 @@ fn store_binding() -> Result<Option<String>> {
 }
 
 fn publication_evidence(snap: &Snapshot, commit: &str, id: u32) -> Result<Value> {
-    let record = snap.records.get(&id).ok_or("record unavailable")?;
-    let path = format!("note-data/{id}");
-    let object = |name: &str| {
-        crate::store::oid(&["rev-parse", "--verify", &format!("{commit}:{name}")], &[])
-    };
-    Ok(json!({
-        "schema":"memoria.inclusion.v1",
-        "store":store_binding()?,
-        "revision":commit,
-        "tree":crate::store::oid(&["rev-parse","--verify",&format!("{commit}^{{tree}}")],&[])?,
-        "node_id":id,
-        "blob":object(&path)?,
-        "graph":object("note-data/graph")?,
-        "record_sha256":crate::retrieval::record_digest(snap,id)?,
-        "schema_version":VERSION,
-        "presence":record.metadata.presence(),
-        "classification":crate::schema::metadata_logical_map(record.metadata)
-    }))
+    crate::retrieval::build_inclusion_evidence(snap, commit, id, store_binding()?)
 }
 
 #[derive(Deserialize)]
@@ -1901,17 +1942,151 @@ pub struct VerifyProvenance {
     pub receipt: Option<crate::schema::AdmissionReceipt>,
 }
 
-fn introducing_signer(introduction: &str) -> Option<String> {
-    let policy = crate::upgrade::local_signers_file("memoria.writerAllowedSigners").ok()??;
-    let raw = git(&["cat-file", "commit", introduction], &[]).ok()?;
-    if !raw
-        .split(|b| *b == b'\n')
-        .take_while(|line| !line.is_empty())
-        .any(|line| line == b"gpgsig -----BEGIN SSH SIGNATURE-----")
-    {
-        return None;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AgentIdentityBindingsFile {
+    schema_version: u32,
+    bindings: BTreeMap<String, AgentIdentityBindingEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AgentIdentityBindingEntry {
+    agent_identity: String,
+    dedicated_agent_key: bool,
+}
+
+struct SignatureVerification {
+    verified_signing_principal: Option<String>,
+    agent_identity: Option<String>,
+    writer_verified: bool,
+    signature_status: &'static str,
+    agent_binding_status: &'static str,
+    allowed_signers_configured: bool,
+    allowed_signers_sha256: Option<String>,
+    agent_bindings_configured: bool,
+    agent_bindings_sha256: Option<String>,
+}
+
+fn verify_introducing_signature(
+    introduction: Option<&str>,
+    unchanged: bool,
+) -> Result<SignatureVerification> {
+    let allowed_signers_path =
+        crate::upgrade::local_signers_file("memoria.writerAllowedSigners")?;
+    let allowed_signers_sha256 = allowed_signers_path
+        .as_deref()
+        .and_then(|p| std::fs::read(p).ok())
+        .map(|bytes| sha256_hex(&bytes));
+    let agent_bindings_path =
+        crate::upgrade::local_signers_file("memoria.agentIdentityBindings")?;
+    let agent_bindings_bytes = match agent_bindings_path.as_deref() {
+        Some(p) => Some(
+            std::fs::read(p)
+                .map_err(|_| "unreadable owner agent identity bindings trust file".to_string())?,
+        ),
+        None => None,
+    };
+    let agent_bindings_sha256 = agent_bindings_bytes.as_deref().map(sha256_hex);
+    let parsed_bindings = match agent_bindings_bytes.as_deref() {
+        Some(raw) => {
+            let parsed: AgentIdentityBindingsFile = serde_json::from_slice(raw)
+                .map_err(|_| "invalid owner agent identity bindings trust file".to_string())?;
+            if parsed.schema_version != 1 {
+                return Err(format!(
+                    "unsupported agent identity bindings schema_version {}",
+                    parsed.schema_version
+                ));
+            }
+            Some(parsed)
+        }
+        None => None,
+    };
+
+    let allowed_signers_configured = allowed_signers_path.is_some();
+    let agent_bindings_configured = agent_bindings_path.is_some();
+
+    let Some(intro) = introduction else {
+        return Ok(SignatureVerification {
+            verified_signing_principal: None,
+            agent_identity: None,
+            writer_verified: false,
+            signature_status: "introduction_unavailable",
+            agent_binding_status: if agent_bindings_configured {
+                "revoked_or_unverified_signer"
+            } else {
+                "not_configured"
+            },
+            allowed_signers_configured,
+            allowed_signers_sha256,
+            agent_bindings_configured,
+            agent_bindings_sha256,
+        });
+    };
+
+    if !unchanged {
+        return Ok(SignatureVerification {
+            verified_signing_principal: None,
+            agent_identity: None,
+            writer_verified: false,
+            signature_status: "introduction_changed",
+            agent_binding_status: if agent_bindings_configured {
+                "revoked_or_unverified_signer"
+            } else {
+                "not_configured"
+            },
+            allowed_signers_configured,
+            allowed_signers_sha256,
+            agent_bindings_configured,
+            agent_bindings_sha256,
+        });
     }
-    let output = git(
+
+    let has_ssh_sig = git(&["cat-file", "commit", intro], &[])
+        .ok()
+        .is_some_and(|raw| {
+            raw.split(|b| *b == b'\n')
+                .take_while(|line| !line.is_empty())
+                .any(|line| line == b"gpgsig -----BEGIN SSH SIGNATURE-----")
+        });
+
+    if !has_ssh_sig {
+        return Ok(SignatureVerification {
+            verified_signing_principal: None,
+            agent_identity: None,
+            writer_verified: false,
+            signature_status: "unsigned",
+            agent_binding_status: if agent_bindings_configured {
+                "revoked_or_unverified_signer"
+            } else {
+                "not_configured"
+            },
+            allowed_signers_configured,
+            allowed_signers_sha256,
+            agent_bindings_configured,
+            agent_bindings_sha256,
+        });
+    }
+
+    let Some(policy) = allowed_signers_path.as_deref() else {
+        return Ok(SignatureVerification {
+            verified_signing_principal: None,
+            agent_identity: None,
+            writer_verified: false,
+            signature_status: "unverified_no_trust_policy",
+            agent_binding_status: if agent_bindings_configured {
+                "revoked_or_unverified_signer"
+            } else {
+                "not_configured"
+            },
+            allowed_signers_configured,
+            allowed_signers_sha256,
+            agent_bindings_configured,
+            agent_bindings_sha256,
+        });
+    };
+
+    let principal = git(
         &[
             "-c",
             "gpg.format=ssh",
@@ -1920,18 +2095,65 @@ fn introducing_signer(introduction: &str) -> Option<String> {
             "log",
             "-1",
             "--format=%G?%x00%GS",
-            introduction,
+            intro,
             "--",
         ],
         &[],
     )
-    .ok()?;
-    let principal = std::str::from_utf8(&output)
-        .ok()?
-        .trim_end()
-        .strip_prefix("G\0")?;
-    (!principal.is_empty() && !principal.chars().any(char::is_control))
-        .then(|| principal.to_owned())
+    .ok()
+    .and_then(|output| {
+        let s = std::str::from_utf8(&output).ok()?.trim_end();
+        let p = s.strip_prefix("G\0")?;
+        (!p.is_empty() && !p.chars().any(char::is_control)).then(|| p.to_owned())
+    });
+
+    let Some(principal) = principal else {
+        return Ok(SignatureVerification {
+            verified_signing_principal: None,
+            agent_identity: None,
+            writer_verified: false,
+            signature_status: "untrusted_or_revoked",
+            agent_binding_status: if agent_bindings_configured {
+                "revoked_or_unverified_signer"
+            } else {
+                "not_configured"
+            },
+            allowed_signers_configured,
+            allowed_signers_sha256,
+            agent_bindings_configured,
+            agent_bindings_sha256,
+        });
+    };
+
+    let (agent_identity, writer_verified, agent_binding_status) = match parsed_bindings.as_ref() {
+        None => (None, false, "not_configured"),
+        Some(bindings_file) => match bindings_file.bindings.get(&principal) {
+            Some(entry)
+                if entry.dedicated_agent_key
+                    && !entry.agent_identity.trim().is_empty()
+                    && !entry.agent_identity.chars().any(char::is_control) =>
+            {
+                (
+                    Some(entry.agent_identity.trim().to_owned()),
+                    true,
+                    "explicit_owner_bound",
+                )
+            }
+            _ => (None, false, "shared_or_unbound_signer"),
+        },
+    };
+
+    Ok(SignatureVerification {
+        verified_signing_principal: Some(principal),
+        agent_identity,
+        writer_verified,
+        signature_status: "verified",
+        agent_binding_status,
+        allowed_signers_configured,
+        allowed_signers_sha256,
+        agent_bindings_configured,
+        agent_bindings_sha256,
+    })
 }
 
 /// No trust decisions arrive from the writer. Recompute membership, provenance,
@@ -2007,10 +2229,7 @@ pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
             .as_deref()
             == evidence["record_sha256"].as_str()
     });
-    let principal = intro
-        .as_deref()
-        .filter(|_| unchanged)
-        .and_then(introducing_signer);
+    let sig = verify_introducing_signature(intro.as_deref(), unchanged)?;
     let admission = if let Some(receipt) = request.receipt {
         let introduction = intro
             .as_deref()
@@ -2032,6 +2251,7 @@ pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
     } else {
         "current_at_lookup"
     };
+    let applicability = crate::retrieval::record_applicability_at_snapshot(&snap, id);
     let principal_roles = crate::shared_domain::principal_roles_observation(
         "external_repository_administrator",
         if offline {
@@ -2039,9 +2259,9 @@ pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
         } else {
             "transport_and_host_acl_bound_at_lookup"
         },
-        None,
+        sig.agent_identity.as_deref(),
         "local_reader_unauthenticated_by_evidence",
-        principal.as_deref(),
+        sig.verified_signing_principal.as_deref(),
         offline,
     );
     Ok(json!({
@@ -2051,7 +2271,23 @@ pub fn verify_provenance(request: VerifyProvenance) -> Result<Value> {
         "prior_copies_non_recallable":true, "non_transferable_authority":true,
         "introduction":intro, "unchanged_since_introduction":unchanged,
         "asserted_source":snap.graph.sources.get(&snap.records[&id].source),
-        "verified_signing_principal":principal,"writer_verified":false,"agent_identity":null,
+        "asserted_source_proves_writer":false,
+        "verified_signing_principal":sig.verified_signing_principal,
+        "writer_verified":sig.writer_verified,
+        "agent_identity":sig.agent_identity,
+        "signature_status":sig.signature_status,
+        "agent_binding_status":sig.agent_binding_status,
+        "trust_policy":{
+            "allowed_signers_configured":sig.allowed_signers_configured,
+            "allowed_signers_sha256":sig.allowed_signers_sha256,
+            "agent_identity_bindings_configured":sig.agent_bindings_configured,
+            "agent_identity_bindings_sha256":sig.agent_bindings_sha256,
+            "certificate_service_used":false
+        },
+        "current_applicability":applicability["current_applicability"],
+        "epistemic_status":applicability["epistemic_status"],
+        "superseded_by":applicability["superseded_by"],
+        "disputed_with":applicability["disputed_with"],
         "principal_roles":principal_roles,
         "store_boundaries":crate::shared_domain::store_boundaries_json(),
         "admission":admission,"complete_input_independently_witnessed":false,

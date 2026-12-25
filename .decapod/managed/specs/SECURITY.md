@@ -42,7 +42,7 @@ Filter records by scope before deriving relationships. Scope labels are reader f
 
 ## Independent publication evidence (#167)
 
-Use only the reader's local writerAllowedSigners file outside the tracked tree to check SSH signatures. A shared signer cannot establish an agent identity. A matching form digest cannot establish how an agent made its choices.
+Use only the reader's local out-of-tree `memoria.writerAllowedSigners` and optional `memoria.agentIdentityBindings` files (both validated by `src/upgrade.rs::local_signers_file` to reject paths inside the replaceable working tree via `trust_anchor_inside_repo_rejected`). An explicit agent identity binding requires `dedicated_agent_key: true` on a cryptographically verified introducing commit (`signature_status == "verified"`, `unchanged_since_introduction == true`); shared connector/host signers (`dedicated_agent_key: false` or absent) never identify a bot (`agent_identity: null`, `writer_verified: false`), asserted `source` text never proves a writer (`asserted_source_proves_writer: false`), unsigned legacy records remain readable and explicitly marked `signature_status: "unsigned"`, revoking a key from `writerAllowedSigners` immediately revokes both `verified_signing_principal` and `agent_identity`, and returned evidence/trust-policy metadata emits SHA-256 digests only (never local paths, credentials, or key material). A valid signature never settles truth (`signature_establishes_truth: false`), and read-time `current_applicability` / `epistemic_status` separates verified historical inclusion from `superseded`, `withdrawn`, `disputed`, or `redacted` state. A matching form digest cannot establish how an agent made its choices.
 
 ## Cloud Object Store, DPoP Transport & Machine-Local Custody Controls (#240)
 
@@ -233,7 +233,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `30ba613b61a25cd778af9e518f1cf00e9bc3c3e679c06772aa5012d9c78b5ca9`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (60 files)
+- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

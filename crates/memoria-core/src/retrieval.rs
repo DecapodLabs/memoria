@@ -2768,6 +2768,151 @@ pub struct EvidenceV2Request {
     pub max_bytes: Option<usize>,
 }
 
+/// Compute a credential-free SHA-256 store binding from local Git config (`memoria.storeId`)
+/// or the configured remote URL (stripping query, fragment, and embedded userinfo).
+pub fn store_binding_from_git(remote_hint: Option<&str>) -> Option<String> {
+    let local = crate::store::git(&["config", "--local", "--get", "memoria.storeId"], &[]).ok();
+    if let Some(id) = local.filter(|v| !v.trim_ascii().is_empty()) {
+        return Some(sha256_hex(id.trim_ascii()));
+    }
+    let remote = remote_hint.unwrap_or("origin");
+    if remote.is_empty() || remote.starts_with('-') {
+        return None;
+    }
+    let raw = crate::store::git(&["remote", "get-url", "--", remote], &[]).ok()?;
+    let url = std::str::from_utf8(&raw).ok()?.trim();
+    if url.is_empty() {
+        return None;
+    }
+    let location = url.split(['?', '#']).next().unwrap_or_default();
+    let location = location.rsplit('@').next().unwrap_or_default();
+    Some(sha256_hex(location.as_bytes()))
+}
+
+/// Build the canonical `memoria.inclusion.v1` verification object shared by `provenance`,
+/// `recall`, `evidence_query_v2`, and `verify_provenance` (#167).
+pub fn build_inclusion_evidence(
+    snap: &Snapshot,
+    commit: &str,
+    id: u32,
+    store: Option<String>,
+) -> Result<Value> {
+    let record = snap.records.get(&id).ok_or("record unavailable")?;
+    let tree = crate::store::oid(
+        &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
+        &[],
+    )?;
+    let digest = record_digest(snap, id)?;
+    if crate::glacier_cli::is_glacier_commit(commit) {
+        let note_data_tree = crate::store::oid(
+            &["rev-parse", "--verify", &format!("{commit}:note-data")],
+            &[],
+        )
+        .ok();
+        return Ok(json!({
+            "schema": "memoria.inclusion.v1",
+            "storage_format": "memoria.scale.v1",
+            "store": store,
+            "revision": commit,
+            "tree": tree,
+            "note_data_tree": note_data_tree,
+            "node_id": id,
+            "blob": Value::Null,
+            "graph": Value::Null,
+            "record_sha256": digest,
+            "schema_version": VERSION,
+            "presence": record.metadata.presence(),
+            "classification": crate::schema::metadata_logical_map(record.metadata)
+        }));
+    }
+    let path = format!("note-data/{id}");
+    let object = |name: &str| {
+        crate::store::oid(&["rev-parse", "--verify", &format!("{commit}:{name}")], &[])
+    };
+    Ok(json!({
+        "schema": "memoria.inclusion.v1",
+        "store": store,
+        "revision": commit,
+        "tree": tree,
+        "node_id": id,
+        "blob": object(&path)?,
+        "graph": object("note-data/graph")?,
+        "record_sha256": digest,
+        "schema_version": VERSION,
+        "presence": record.metadata.presence(),
+        "classification": crate::schema::metadata_logical_map(record.metadata)
+    }))
+}
+
+/// Evaluate a record's read-time applicability and epistemic status at `snap` (#167).
+/// Distinguishes inclusion and signature verification from whether the claim is currently
+/// active, superseded, withdrawn, disputed, or redacted at the inspected snapshot.
+pub fn record_applicability_at_snapshot(snap: &Snapshot, id: u32) -> Value {
+    let Some(rec) = snap.records.get(&id) else {
+        return json!({
+            "current_applicability": "missing",
+            "epistemic_status": "missing",
+            "superseded_by": [],
+            "disputed_with": []
+        });
+    };
+    let truth = TruthIndex::from_snapshot(snap);
+    let is_redacted = rec.payload == "[REDACTED]";
+    let is_withdrawn =
+        crate::bitemporal::is_withdrawn_current(&snap.graph, id) || truth.withdrawn.contains(&id);
+    let mut superseded_by: Vec<u32> = truth
+        .superseded_by
+        .get(&id)
+        .into_iter()
+        .flatten()
+        .copied()
+        .filter(|sid| {
+            !truth.withdrawn.contains(sid)
+                && snap
+                    .records
+                    .get(sid)
+                    .is_some_and(|r| r.payload != "[REDACTED]")
+        })
+        .collect();
+    superseded_by.sort_unstable();
+    superseded_by.dedup();
+    let mut disputed_with: Vec<u32> = truth
+        .contradicts
+        .get(&id)
+        .into_iter()
+        .flatten()
+        .copied()
+        .filter(|&peer| {
+            peer != id
+                && truth.is_unresolved_contradiction(id, peer)
+                && truth.is_active_claim(snap, peer)
+                && snap
+                    .records
+                    .get(&peer)
+                    .is_some_and(|r| r.payload != "[REDACTED]")
+        })
+        .collect();
+    disputed_with.sort_unstable();
+    disputed_with.dedup();
+    let (current_applicability, epistemic_status) = if is_redacted {
+        ("redacted", "redacted")
+    } else if is_withdrawn {
+        ("withdrawn", "withdrawn")
+    } else if !superseded_by.is_empty() {
+        ("superseded", "superseded")
+    } else if !disputed_with.is_empty() {
+        ("disputed", "disputed")
+    } else {
+        ("current", "current_uncontradicted")
+    };
+    json!({
+        "current_applicability": current_applicability,
+        "epistemic_status": epistemic_status,
+        "superseded_by": superseded_by,
+        "disputed_with": disputed_with
+    })
+}
+
 /// Bind the exact decoded datagram and its local graph meaning. Rebuilding
 /// unrelated postings or appending other notes leaves the digest unchanged.
 pub fn record_digest(snap: &Snapshot, id: u32) -> Result<String> {
@@ -2991,6 +3136,7 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
     let mut truncated_by_budget = false;
     let base_overhead = 512usize;
     let mut running_bytes = base_overhead;
+    let store_binding = store_binding_from_git(None);
 
     for &tid in terminal_ids.iter().take(req.limit.max(1)) {
         let node = &snap.records[&tid];
@@ -2999,18 +3145,29 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
         let age_secs = node_ts.map(|ts| req.now.saturating_sub(ts));
         let (freshness, stale) = classify_freshness(age_secs, req.stale_after_secs);
         let attachments = snap.graph.attachments.get(&tid).cloned().unwrap_or_default();
+        let inclusion_evidence =
+            build_inclusion_evidence(&snap, &commit, tid, store_binding.clone())?;
+        let is_disputed = seen_contrary.iter().any(|&(a, b)| a == tid || b == tid);
+        let asserted_source = snap.graph.sources.get(&node.source);
 
         let item = json!({
             "node_id": tid,
             "revision": commit,
             "payload": node.payload,
-            "source": snap.graph.sources.get(&node.source),
+            "source": asserted_source,
+            "asserted_source": asserted_source,
             "time": snap.graph.times.get(&node.time),
             "provenance": ctx.provenance,
             "freshness": freshness,
             "stale": stale,
             "attachments": attachments,
-            "record_sha256": record_digest(&snap, tid)?,
+            "record_sha256": inclusion_evidence["record_sha256"],
+            "evidence": inclusion_evidence,
+            "current_applicability": if is_disputed { "disputed" } else { "current" },
+            "writer_verified": false,
+            "verified_signing_principal": Value::Null,
+            "agent_identity": Value::Null,
+            "encoded_shape_valid": true,
             "signature_establishes_truth": false,
         });
         let item_len = serde_json::to_string(&item)

@@ -10,9 +10,9 @@ Readers should be able to see the evidence behind an unanswered request or reass
 
 Independent readers can resume one project, check what remains unanswered and inspect conflicting claims at a reproducible time.
 
-## Independent publication evidence (#167)
+## Independent publication evidence & reproducible Inter-Bot walkthrough (`#167`, `#173`)
 
-Let a fresh reader verify a note at remote main or a previously trusted offline commit. Separate an asserted source from the signing principal and from any claim of agent identity.
+Let a fresh reader verify a note at remote `main` or a previously trusted offline commit directly from `recall`, `provenance`, or `evidence-v2` without introducing a second log. Separate accepted `main` membership, asserted source text, verified SSH signing principal, optional explicit out-of-tree owner-bound agent identity (`memoria.agentIdentityBindings`), trust-policy status (`unsigned`, `unverified_no_trust_policy`, `untrusted_or_revoked`, `verified`), and read-time current applicability (`current`, `superseded`, `withdrawn`, `disputed`, `redacted`) so authenticated historical assertions are never confused with current truth. Publish a concise, verbatim-reproducible two-agent Inter-Bot Communications walkthrough across `docs/examples.md`, `docs/interchangeable-librarian.md`, `docs/cli-reference.md`, and `README.md` covering private-store setup, minimum grants, shipped CLI and `v0.3.0` native stdio MCP paths vs generic Git connectors and optional skills, pending/resume and missing-grant controls, correction lineage, historical pins, and independent verification.
 
 # Intent
 
@@ -170,16 +170,16 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 135 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (44), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (60)
-- Core modules: 13 | Workflows: 5 | Integration targets: 57
+- Tracked significant codebase files: 136 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (44), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (61)
+- Core modules: 13 | Workflows: 5 | Integration targets: 58
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `30ba613b61a25cd778af9e518f1cf00e9bc3c3e679c06772aa5012d9c78b5ca9`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (60 files)
+- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

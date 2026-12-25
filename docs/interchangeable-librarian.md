@@ -64,16 +64,26 @@ Later, when you're actually in Japan:
 
 ## How Agents Talk to Memoria Today
 
-Today, agents interact with Memoria through its **self-describing JSON CLI**:
+Agents interact with Memoria through two shipped, daemonless, pure-Rust interfaces—**no custom skill or vendor plugin is required**:
 
-1. **Discovery:** An agent runs `memoria discover` to inspect the exact available commands, limits (`max_datagram_bytes: 256`, `max_hops: 3`, `max_limit: 256`), and config rules.
-2. **Capture:** The agent pipes structured JSON into `memoria capture`, splitting longer thoughts into linked atomic datagrams with 14-dimension metadata (importance, confidence, durability, sensitivity, temporal kind, provenance).
-3. **Recall & Verification:** The agent queries your library via `memoria rank`, `memoria query`, `memoria lookup`, `memoria evidence`, and `memoria resurface-context` (which even fits results into a compact token budget).
-4. **Safety:** Before trusting retrieved text from external sources, the agent can run `memoria scan-injection` to wrap untrusted content in non-executable data envelopes (`untrusted_data: true, executable: false`).
+1. **Self-describing JSON CLI (`memoria`):**
+   - **Discovery:** An agent runs `memoria discover` and `memoria schema` to inspect exact available commands, 14-dimension classification rules, limits (`max_datagram_bytes: 256`, `max_hops: 3`, `max_limit: 256`), and config precedence.
+   - **Capture & Revision:** The agent pipes structured JSON into `memoria remember`, `memoria revise`, or `memoria capture`, splitting longer thoughts (>240 UTF-8 bytes) into linked atomic datagrams with SHA-256 overflow verification and explicit 14-dimension metadata.
+   - **Recall, Continuity & Verification:** The agent queries accepted `main` via `memoria recall`, `memoria continuity`, `memoria rank`, `memoria query`, `memoria lookup`, `memoria evidence-v2`, `memoria provenance`, and `memoria verify-provenance` (separating asserted source text from independently verified SSH signing principals and explicit owner-local agent identity bindings).
+   - **Safety:** Before trusting retrieved text from external sources, the agent can run `memoria scan-injection` to inspect non-executable data envelopes (`untrusted_data: true, executable: false`).
+2. **Native Rust Stdio MCP Server (`memoria mcp serve`, shipped in `v0.3.0`):**
+   - Inspect schemas with `memoria mcp schema` and launch over stdio with `memoria --store <PATH> mcp serve [--framing jsonl|content-length] [--allow-writes]`.
+   - **Read-only by default:** Exposes `memoria_recall`, `memoria_provenance`, `memoria_status`, and `memoria_scan_injection`. Write tools (`memoria_remember`, `memoria_revise`) are disabled unless the host explicitly passes `--allow-writes` (`read_only_session_denied` otherwise).
+   - **Fail-closed boundaries:** Strictly scoped to the configured `--store` / `MEMORIA_STORE` (tool arguments cannot override the store path: `store_override_denied`), preserves mandatory 14-field classification, and refuses destructive overwrite/delete verbs (`destructive_mutation_unsupported`).
 
-### What About MCP or IDE Extensions?
+### Supported Client Paths vs. Generic Connectors & Skills
 
-- **Available today:** Shell / CLI JSON interface (works immediately with any terminal-capable agent—Claude Code, Codex, Gemini CLI, Aider, custom scripts).
-- **Planned / Not yet shipped:** A native Model Context Protocol (MCP) server, dedicated IDE extensions, and automatic background conversation indexing across local AI clients.
+| Path | Status | What It Can Do | Trust & Capability Boundary |
+|---|---|---|---|
+| **Shell / CLI (`memoria`)** | **Available today** | Full capture, preview/approval, sync, continuity, recall, `evidence-v2`, `verify-provenance`, and recovery. | Runs locally against an authorized clone; works with Claude Code, Codex, Gemini CLI, Omnigent, Aider, or scripts. |
+| **Native Stdio MCP (`memoria mcp serve`)** | **Available today (`v0.3.0`)** | Scoped read-only recall/provenance/status/scan by default; opt-in append-only writes with `--allow-writes`. | Store path pinned by server launch args; cannot switch stores or run destructive deletes. |
+| **Installed Agent Skills** | **Optional (not required)** | Convenience prompt wrappers only. | Never required: `memoria discover` and `memoria schema` self-describe the contract. |
+| **Generic GitHub / Git Connector** | **Object inspection only** | Can read accepted Git commits and files on `main` if granted repo access. | Cannot decode 256-byte binary datagrams, enforce 14-field admission, or verify `memoria.inclusion.v1` receipts without invoking a compatible `memoria` binary. A shared connector or host commit signature alone never identifies a bot. |
+| **Dedicated IDE GUI Extensions & Automatic Background Conversation Indexing** | **Planned / Not yet shipped** | Visual graph browsing and passive background indexing. | Local conversation indexing currently runs explicitly on demand via `memoria index-conversations`. |
 
-Because the CLI is completely self-contained and JSON-native, you don't need to wait for an MCP server or vendor plugin to use Memoria with your agents today.
+See the [Inter-Bot Communications walkthrough](examples.md#inter-bot-communications-walkthrough) to reproduce both the CLI and read-only MCP paths end to end from an empty private store, [Shared Second Brains](shared-second-brains.md) for multi-human collaboration, and [Selective Publication & Following](selective-publication-and-following.md) for curated cross-owner sharing.
