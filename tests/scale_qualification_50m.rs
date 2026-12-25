@@ -1,5 +1,9 @@
-//! Unified #92 / #93 / #99 progressive qualification & scaling-curve suite
-//! (50K -> 500K -> 1M -> 5M -> 50M where host resources permit).
+//! Unified #92 / #93 / #99 progressive qualification & scaling-curve suite.
+//!
+//! Routine / CI qualification target: **100,000 (`100k`) records** (`MEMORIA_SCALE_CHECKPOINTS`
+//! default `"100000"`). Theoretical upper-limit scale checkpoints (`500K -> 1M -> 5M -> 50M`)
+//! are retained intact in this suite and disabled by default via `#[ignore]` so routine builds
+//! and CI stay fast and disk-safe.
 //!
 //! One implementation (`memoria::scale_store::ScaleStore`), one format (`memoria.scale.v1`),
 //! zero scale-specific shortcuts.
@@ -10,8 +14,9 @@
 //!   payload reads, live cross-archive relationships + backlinks + cycles + removals
 //!   with 0 payload reads and unchanged archive SHA-256).
 //! - `benchmark_progressive_scaling_50k_to_50m`: `#[ignore]` opt-in release benchmark
-//!   measuring real scaling curves, read/write amplification, Git object growth, and
-//!   retrieval quality across checkpoints specified in `MEMORIA_SCALE_CHECKPOINTS`.
+//!   (default checkpoint `100000`; pass `MEMORIA_SCALE_CHECKPOINTS="50000000"` for the
+//!   theoretical 50M upper-limit run) measuring real scaling curves, read/write amplification,
+//!   Git object growth, and retrieval quality.
 
 use memoria::scale_store::{EdgeRecord, IoStats, ScaleRecord, ScaleStore, ARCHIVE_CAPACITY};
 use serde_json::{json, Value};
@@ -539,12 +544,13 @@ fn scale_history_dependencies_and_provenance_qualification_10k() {
     assert!(trace[2].reverted_to_prior_bytes);
 }
 
-/// Opt-in progressive scaling-curve qualification across checkpoints (50K -> 500K -> 1M -> 5M -> 50M).
+/// Opt-in progressive scaling-curve qualification (routine target: `100000`; theoretical
+/// upper-limit checkpoints up to `50000000` opt-in via `MEMORIA_SCALE_CHECKPOINTS`).
 #[test]
-#[ignore]
+#[ignore = "theoretical 50M upper-limit benchmark — opt-in only"]
 fn benchmark_progressive_scaling_50k_to_50m() {
     let raw_scales = std::env::var("MEMORIA_SCALE_CHECKPOINTS")
-        .unwrap_or_else(|_| "50000,500000,1000000".to_string());
+        .unwrap_or_else(|_| "100000".to_string());
     let scales: Vec<u32> = raw_scales
         .split(',')
         .filter_map(|s| s.trim().parse::<u32>().ok())
@@ -560,9 +566,10 @@ fn benchmark_progressive_scaling_50k_to_50m() {
         let (oldest_id, newest_id, cross_b, cross_c, raw_payload_bytes) = populate_store(&store, n);
         let build_secs = t_build.elapsed().as_secs_f64();
 
-        // Commit into a real Git repo (only for <= 1M in CI/fast pass unless requested) to measure real .git/objects growth
+        // Commit into a real Git repo for routine <=100k checkpoints (and larger scales only when
+        // explicitly opted in via `MEMORIA_SCALE_GIT_LARGE=1`) to measure real .git/objects growth.
         let measure_git =
-            n <= 1_000_000 || std::env::var("MEMORIA_SCALE_GIT_LARGE").ok().as_deref() == Some("1");
+            n <= 100_000 || std::env::var("MEMORIA_SCALE_GIT_LARGE").ok().as_deref() == Some("1");
         let (git_commit_secs, git_objects_bytes) = if measure_git {
             let tg = Instant::now();
             let run_git = |args: &[&str]| {
@@ -579,10 +586,20 @@ fn benchmark_progressive_scaling_50k_to_50m() {
                     .unwrap();
                 assert!(s.status.success(), "git {args:?} failed");
             };
+            let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+            if repo_root.join(".gitattributes").exists() {
+                fs::copy(
+                    repo_root.join(".gitattributes"),
+                    fix.0.join(".gitattributes"),
+                )
+                .unwrap();
+            }
             run_git(&["init", "-q", "-b", "main"]);
-            run_git(&["add", "note-data"]);
+            run_git(&["config", "gc.auto", "0"]);
+            run_git(&["config", "maintenance.auto", "false"]);
+            run_git(&["add", "."]);
             run_git(&["commit", "-qm", "scale checkpoint"]);
-            run_git(&["gc", "-q"]);
+            run_git(&["gc", "--prune=now", "-q"]);
             (
                 tg.elapsed().as_secs_f64(),
                 dir_size_bytes(&fix.0.join(".git/objects")),

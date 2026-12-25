@@ -1,0 +1,106 @@
+{
+  "archive_capacity": 4096,
+  "block_size": 256,
+  "gate1_canonical_cli": {
+    "capture_max_ms": 461.49237500000004,
+    "capture_p50_ms": 442.67775,
+    "capture_p95_ms": 461.49237500000004,
+    "capture_samples": 10,
+    "check_ci_diff_ms": 118.640417,
+    "engine_build_ms": 7214.656583,
+    "get_max_ms": 188.824875,
+    "get_p50_ms": 160.624875,
+    "get_p95_ms": 184.858666,
+    "get_p99_ms": 188.824875,
+    "get_samples": 15,
+    "rank_max_ms": 4112.201083000001,
+    "rank_p50_ms": 397.15445900000003,
+    "rank_p95_ms": 4112.201083000001,
+    "rank_recall_at_5": 1.0,
+    "rank_samples": 10,
+    "scale_deps_blocks_inflated": 0,
+    "scale_deps_max_ms": 80.40849999999999,
+    "scale_deps_p50_ms": 65.23424999999999,
+    "status_max_ms": 346.18683300000004,
+    "status_p50_ms": 107.49241599999999
+  },
+  "gate2_git_lifecycle": {
+    "bare_origin_bytes": 3556162,
+    "cli_clone_cold_get_ms": 148.709709,
+    "cli_divergent_3way_sync_ms": 1570.7897090000001,
+    "cli_partial_cold_get_ms": 456.349125,
+    "clone_no_hardlinks_git_bytes": 3615916,
+    "divergent_3way_oracle_nodes": 100002,
+    "git_clone_no_hardlinks_ms": 162.686625,
+    "git_commit_with_attr_ms": 809.897125,
+    "git_commit_without_attr_ms": 820.193125,
+    "git_gc_with_attr_ms": 1021.0870839999999,
+    "git_gc_without_attr_ms": 992.7557919999999,
+    "git_partial_clone_ms": 66.77404100000001,
+    "git_push_bare_ms": 184.240458,
+    "git_with_attr_post_gc_bytes": 3616881,
+    "git_with_attr_pre_gc_bytes": 3815921,
+    "git_without_attr_post_gc_bytes": 3618263,
+    "git_without_attr_pre_gc_bytes": 3815547,
+    "mba_blobs_checked": 24,
+    "mba_delta_blobs_with_attr": 0,
+    "no_hardlinks_fsck_ok": true,
+    "partial_git_bytes_after_get": 178708,
+    "partial_git_bytes_before_get": 46470
+  },
+  "gate3_rollovers_past_100k": {
+    "boundaries_crossed_past_100k": 2,
+    "concurrent_captures": 120,
+    "concurrent_final_archives": 27,
+    "concurrent_final_records": 110656,
+    "concurrent_writers": 4,
+    "interrupted_tmp_recovery_ok": true,
+    "preceding_ms": [
+      6.624667,
+      6.529167
+    ],
+    "seal_bytes_written": [
+      3029894,
+      3105718
+    ],
+    "subsequent_ms": [
+      5.657791,
+      5.2805
+    ],
+    "tampered_led_fail_closed_ok": true,
+    "triggering_seal_ms": [
+      1462.401334,
+      1498.891375
+    ]
+  },
+  "gate4_dense_graph_and_reconstruction": {
+    "active_edges": 395,
+    "adj_shards_opened": 487,
+    "blocks_inflated": 0,
+    "full_search_bytes_read": 486383,
+    "inc_search_bytes_read": 486383,
+    "incremental_vs_full_rebuild_match": true,
+    "oracle_exact_match": true,
+    "partial_budget_classified_partial": true,
+    "rebuild_blocks_inflated": 0,
+    "rebuild_ledgers_opened": 24,
+    "rebuild_ms": 1437.358042,
+    "roots_tested": 30,
+    "sparse_miss_blocks_inflated": 0,
+    "traversals_verified": 180,
+    "traverse_max_us": 809.0,
+    "traverse_p50_us": 43.625,
+    "traverse_p95_us": 392.125,
+    "traverse_p99_us": 583.084
+  },
+  "routine_target_records": 100000,
+  "schema_version": "memoria.qual.100k.v1",
+  "sealed_archives_at_100k": 24,
+  "storage_bytes_at_100k": {
+    "active_segment": 104869,
+    "archives_and_ledgers": 5807400,
+    "edges_shards": 60036,
+    "id_directory": 1152,
+    "routing_total": 2694964
+  }
+}

@@ -1,8 +1,8 @@
-# Glacier CLI Integration & Three-Tier Qualification Report (`#92`, `#93`)
+# Glacier CLI Integration & Qualification Report (`#92`, `#93`)
 
-**Status:** `#92` and `#93` remain **OPEN** until all acceptance criteria (including full 50M-record end-to-end Git/GC/divergent-merge qualification and peer `#100–#103` convergence) are demonstrably satisfied.  
+**Status:** Routine end-to-end Glacier qualification is **COMPLETE at the owner-directed `100,000`-record (`100k`) target** (see [`scale-100k-qualification.md`](./scale-100k-qualification.md) and [`scale-100k-e2e-qualification.json`](./scale-100k-e2e-qualification.json)). The `500K`/`1M`/`5M`/`50M` tests remain intact in the codebase and disabled by default (`#[ignore = "theoretical 50M upper-limit benchmark — opt-in only"]`) strictly as theoretical upper-limit controls.  
 **Host:** Apple M1 Max (10 cores, 64 GB RAM, macOS)  
-**Machine-readable results:** [`glacier-cli-qualification.json`](./glacier-cli-qualification.json)  
+**Machine-readable results:** [`scale-100k-e2e-qualification.json`](./scale-100k-e2e-qualification.json), [`scale-100k-engine.json`](./scale-100k-engine.json), and retained historical controls [`glacier-cli-qualification.json`](./glacier-cli-qualification.json)  
 **Qualification test suite:** [`tests/glacier_cli_qualification.rs`](../../tests/glacier_cli_qualification.rs)
 
 ---
@@ -93,23 +93,26 @@ Verified in `cargo test --locked --test glacier_cli_qualification`:
 
 ---
 
-## 5. Remaining Limitations (Why `#92` and `#93` Remain Open)
+## 5. Routine `100k` Target vs. Retained Theoretical Upper-Limit Controls
 
-- **Full 50M-record end-to-end Git/GC/partial-clone qualification:** The `ScaleStore` storage engine is qualified end-to-end at **50,000,000 records** (12,207 archives, 503 MB peak RSS, `tests/scale_qualification_50m.rs`), and the full CLI + real Git + `git gc --prune=now` + fresh clone path is qualified up to **5,000,000 records** (1,220 archives, 171.8 MB `.git` post-GC, 1.89 s fresh clone). Executing a full 50,000,000-record Git repository (`~1.7 GB` `.git` + `~1.7 GB` working tree + `git gc` + `--filter=blob:none` partial clone) remains to be run in a dedicated unbounded scale run.
-- **Peer coordination (`#100–#103`):** Peer agent `antigravity-memoria-959` owns the v2 CLI surface for `#100–#103`; Glacier's `scale-deps` and `scale-history` avoid subcommand collision while qualifying the underlying semantics at scale.
+- **Enforced routine / per-build qualification target (`100,000` records):** Complete end-to-end release CLI, real Git commit, `git gc --prune=now` (with `.gitattributes -delta`, `24/24` `.mba` blobs verified non-delta via `git verify-pack -v`), bare remote push, `--no-hardlinks` fresh clone + `git fsck --full`, `--filter=blob:none --no-checkout` partial clone + cold CLI `get` (`174.5 KiB` vs `3.45 MiB` full clone), two-clone divergent offline 3-way reconciliation, consecutive rollovers past `100k` + interrupted-stage recovery + 4-writer concurrent rollover, 180/180 dense cross-archive 1–3 hop BFS oracle parity (`blocks_inflated == 0`), and incremental vs. full ledger-only reconstruction are qualified and recorded in [`scale-100k-qualification.md`](./scale-100k-qualification.md) and [`scale-100k-e2e-qualification.json`](./scale-100k-e2e-qualification.json).
+- **Retained theoretical upper-limit controls (`500K`–`50M`, disabled by default):** The `ScaleStore` storage engine remains qualified through `50,000,000` records (`12,207` archives, `503 MB` peak RSS, `scale-50m.json`), and CLI+Git through `5,000,000` records (`1,220` archives, `171.8 MB` `.git`, `1.89 s` clone, `glacier-cli-qualification.json`). All `>100k` / `50M` benchmark tests are kept intact and explicitly disabled by default via `#[ignore = "theoretical 50M upper-limit benchmark — opt-in only"]`; `MEMORIA_CLI_BENCH_SCALES` defaults to `"100000"`.
 
 ---
 
 ## 6. Reproducible Commands
 
 ```bash
-# 1. Fast CI qualification (migration, rollover, sync, GC, clone, concurrency, crash recovery, 100-assumption deps)
+# 1. Fast routine CI qualification (all <= 16.5k records per fixture)
 cargo test --locked --test glacier_cli_qualification
 
-# 2. 3-tier release benchmark (Engine vs CLI+Git vs Offline Local LLM)
-MEMORIA_CLI_BENCH_SCALES=50000,500000,1000000,5000000 \
-MEMORIA_BENCH_OLLAMA_URL=127.0.0.1:11439 \
-MEMORIA_BENCH_MODEL=qwen3-coder:30b \
-MEMORIA_BENCH_JSON_OUT=docs/benchmarks/glacier-cli-qualification.json \
-cargo test --release --locked --test glacier_cli_qualification benchmark_glacier_cli_git_and_local_model -- --ignored --nocapture
+# 2. Routine 100k full end-to-end Git/GC/rollover/clone/dense-graph qualification
+MEMORIA_QUAL_100K_OUT=docs/benchmarks/scale-100k-e2e-qualification.json \
+cargo test --release --locked --test glacier_cli_qualification \
+  glacier_qualification_100k_end_to_end_git_gc_rollover_clone_dense_graph -- --ignored --exact --nocapture
+
+# 3. Opt-in 3-tier release benchmark (defaults to 100000; pass larger values only for theoretical limits)
+MEMORIA_CLI_BENCH_SCALES=100000 \
+cargo test --release --locked --test glacier_cli_qualification \
+  benchmark_glacier_cli_git_and_local_model -- --ignored --exact --nocapture
 ```

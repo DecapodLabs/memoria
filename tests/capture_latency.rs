@@ -225,7 +225,7 @@ fn capture_durability_and_latency_regression() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "opt-in 52k single-note capture latency benchmark"]
 fn benchmark_52k_nodes_1000_single_note_captures() {
     let fix = temp_repo("52k");
     let p = &fix.0;

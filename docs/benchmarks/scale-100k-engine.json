@@ -1,0 +1,61 @@
+{
+  "adjacency_shards": 4096,
+  "archive_capacity": 4096,
+  "block_size": 256,
+  "checkpoints": [
+    {
+      "build_secs": 14.02,
+      "exact_id_hit_us": {
+        "archives_skipped": 23,
+        "blocks_inflated": 1,
+        "p50": 837.13,
+        "p95": 1991.38,
+        "p99": 3395.5
+      },
+      "git_commit_gc_secs": 2.79,
+      "rare_word_and_label_us": {
+        "archives_skipped": 23,
+        "blocks_inflated": 1,
+        "ledgers_opened": 1,
+        "p50": 767.5,
+        "p95": 1776.17,
+        "routing_shards_opened": 2
+      },
+      "records": 100000,
+      "relationship_index": {
+        "edge_bytes_written": 118,
+        "edge_upsert_us": 30851.33,
+        "traverse_2hop_backlinks_us": 85.29,
+        "traverse_adj_shards_opened": 1,
+        "traverse_blocks_inflated": 0
+      },
+      "sealed_archives": 24,
+      "single_note_capture_us": {
+        "bytes_written_last": 105014,
+        "p50": 6568.75,
+        "p95": 9808.42
+      },
+      "sparse_id_miss_us": {
+        "blocks_inflated": 0,
+        "p50": 222.25,
+        "p95": 807.25
+      },
+      "split_record_and_reject": {
+        "blocks_inflated": 0,
+        "latency_us": 1462.79
+      },
+      "storage_bytes": {
+        "active_segment": 105014,
+        "archives_and_ledgers": 7095549,
+        "edges_shards": 165,
+        "git_objects_packed": 4031651,
+        "id_directory": 1152,
+        "raw_payload": 6987312,
+        "routing_total": 2718193
+      }
+    }
+  ],
+  "format": "memoria.scale.v1",
+  "routing_shards": 256,
+  "schema_version": "memoria.scale.50m.v1"
+}

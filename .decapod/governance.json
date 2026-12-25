@@ -1,8 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b2ec6330a25c16d5dda63a50b5151f0dc97568a4",
-    "release": "v0.3.0",
+    "accepted_commit": "fd114a5fa72c0d42176a298eef46979a7aadf694",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -111,34 +110,45 @@
     }
   },
   "change": {
-    "id": "change_01MANWBT0HR8B5BEQBBQRS08PT",
-    "base_commit": "b2ec6330a25c16d5dda63a50b5151f0dc97568a4",
+    "id": "change_01MAP43C2CFS21EVXX4V7Q4DPA",
+    "base_commit": "fd114a5fa72c0d42176a298eef46979a7aadf694",
     "target_base": "origin/main"
   },
   "claims": {
-    "fix-release-tag-clobber": {
-      "statement": ".github/workflows/release.yml uses --force when fetching refs/heads/main:refs/remotes/origin/main and refs/tags/$TAG:refs/tags/$TAG after fetch-depth: 0 checkout in both plan and release jobs, preventing Git 2.20+ '(would clobber existing tag)' rejection while keeping cryptographic SSH tag verification and tag-object pinning intact; covered by a regression test in packaging/test_release.py (33/33 passed) and actionlint.",
-      "falsifier": "Any git fetch of refs/tags/$TAG:refs/tags/$TAG in .github/workflows/release.yml missing --force/+refspec, any weakening of packaging/release.py gate or --tag-object verification, any failing packaging unit test or actionlint check, or any decapod validate failure.",
+    "downsize-100k-routine-scale": {
+      "statement": "Routine/CI scale and Glacier qualification targets are set to <=100,000 (100k) records with default MEMORIA_SCALE_CHECKPOINTS=100000 and MEMORIA_CLI_BENCH_SCALES=100000, while all 50M / >100k theoretical upper-limit benchmarks remain intact in the repository and disabled by default via #[ignore].",
+      "falsifier": "Any 50M or large-scale theoretical test deleted, any >100k test executing during default cargo test --locked, or default MEMORIA_SCALE_CHECKPOINTS / MEMORIA_CLI_BENCH_SCALES exceeding 100000.",
       "status": "supported",
       "proof_refs": [
-        "actionlint .github/workflows/release.yml (exit 0)",
-        "packaging/test_release.py::test_release_workflow_force_refreshes_existing_tag_ref_after_full_checkout (33/33 passed)"
+        "docs/benchmarks/scale-100k-engine.json",
+        "tests/glacier_cli_qualification.rs",
+        "tests/scale_qualification_50m.rs"
+      ]
+    },
+    "qualify-100k-end-to-end-git-gc-rollover-clone-dense-graph": {
+      "statement": "Full 100,000-record end-to-end Glacier qualification (real Git commit, git gc --prune=now with vs without .gitattributes -delta, 0 delta-encoded .mba blobs via git verify-pack -v, multi-boundary rollover past 100k, interrupted-stage & concurrent-writer recovery, bare remote push, --no-hardlinks fresh clone + git fsck --full, --filter=blob:none partial clone cold CLI get, two-clone divergent 3-way reconciliation, 1-3 hop dense cross-archive BFS oracle with 0 payload blocks inflated, and incremental vs full ledger-only reconstruction) passes cleanly with measured JSON and Markdown artifacts persisted in docs/benchmarks/.",
+      "falsifier": "Any failed assertion, oracle mismatch, >0 payload blocks inflated during dense graph traversal or ledger-only rebuild, delta-encoded .mba blob under -delta, or missing/fabricated measurement artifact in docs/benchmarks/.",
+      "status": "supported",
+      "proof_refs": [
+        "docs/benchmarks/scale-100k-e2e-qualification.json",
+        "docs/benchmarks/scale-100k-qualification.md"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-fix-release-tag-fetch",
-      "summary": "Force-refresh existing tag and main refs in release.yml after fetch-depth: 0 checkout, add regression test, update proof digest and living specs",
-      "input_digest": "sha256:fd77b2d995b70e2c68f94f523c863638dfadb5157cbcef2593b17e0588c84e90",
+      "id": "chk-100k-downsize-and-qual",
+      "summary": "Downsize routine Memoria scale/Glacier qualification target to 100k while retaining disabled 50M theoretical-limit tests and record full 100k end-to-end Git/GC/rollover/clone/dense-graph qualification artifacts.",
+      "input_digest": "sha256:83d6830f9d27815f7bb06189121b53f276e4eac09af3aec352d8669fdae38bb5",
       "proof_refs": [
-        "actionlint .github/workflows/release.yml (exit 0)",
-        "packaging/test_release.py (33/33 passed)"
+        "docs/benchmarks/scale-100k-e2e-qualification.json",
+        "docs/benchmarks/scale-100k-engine.json",
+        "docs/benchmarks/scale-100k-qualification.md"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MANWBT0HR8B5BEQBBQRS08PT": {
+    "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -148,14 +158,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
+      "id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix release.yml tag-clobber git fetch after fetch-depth 0 checkout",
-      "refined_intent": "Fix release.yml tag-clobber git fetch after fetch-depth 0 checkout",
+      "raw_intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
+      "refined_intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -168,171 +178,207 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Use --force on explicit git fetch calls in .github/workflows/release.yml (plan and release jobs) so refreshing refs/heads/main and already-fetched refs/tags/$TAG after actions/checkout@v4 (fetch-depth: 0) succeeds without Git 2.20+ tag-clobber rejection while preserving cryptographic tag verification in packaging/release.py gate and github --tag-object.",
+      "intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "uv run --python 3.12 python -B -m unittest discover -s packaging -v",
-        "actionlint .github/workflows/release.yml"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No runtime crate or storage architecture change; CI workflow ref-refresh fix only",
-          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
-          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
+          "reason": "No runtime storage engine, CLI command, or crate architecture changed; only test harness checkpoint defaults, #[ignore] annotations, and benchmark documentation updated.",
+          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
+          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
           "spec_material_hash": "d89690764a24b21ecd88928e878ed894ac6c840a07de3ff941fd18bc2f50c496"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "No CLI, embedded API, or wire schema interface change; release.py gate/github contracts unchanged",
-          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
-          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
+          "reason": "No CLI, MCP, wire datagram, or library API surface changed.",
+          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
+          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
           "spec_material_hash": "52c8d6ae2007bdf57ab14c96134aa64570b668ca3e8c9362b0d5cbd0c974a1fd"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented --force tag/main ref refresh in .github/workflows/release.yml after fetch-depth: 0 checkout while preserving cryptographic tag-object verification",
-          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
-          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
-          "spec_material_hash": "dbefdda1bc28b04174168cf154588afbd15080d8ddf3693f1d57c6d731b426ae"
+          "reason": "Updated operational benchmark references to lead with routine 100k full Git/GC/rollover/clone/dense-graph qualification while keeping 50M theoretical curves archived and disabled by default.",
+          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
+          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
+          "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Signed-tag authority verification (packaging/release.py gate against origin/main:packaging/release-allowed-signers and release job --tag-object OID pinning) remains unchanged and fail-closed",
-          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
-          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
+          "reason": "No trust boundary, signing policy, ACL, or redaction invariant changed.",
+          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
+          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix release.yml tag-clobber git fetch after fetch-depth 0 checkout",
+      "title": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
       "todo_ids": [
-        "bugs_01manw9g6gajb4pf"
+        "cicd_01map40z7dkqpfhv"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798178463Z"
+      "updated_at": "1798187388Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:7ad0e0f2dd88a167a50c46bc1a65576a8ff5ece5894a6d0f6e66042b0ebbac1c",
+      "artifact_hash": "sha256:4b04d5665cc162ac73196066213f46862884a6243d6f53f0b92777181c934072",
       "checks": [
         {
-          "name": "actionlint-release-yml",
+          "name": "glacier_100k_e2e_release",
           "status": "passed"
         },
         {
-          "name": "packaging-unittests-33",
+          "name": "scale_100k_engine_default_release",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
+            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
+            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MANWBT9FAMCASS60PY7T0S1G",
+            "detail": "trajectory:branch_01MAP43CAYMBDGXRARM47240RJ",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
+            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MAP43CAYMBDGXRARM47240RJ",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MANWBT9FAMCASS60PY7T0S1G": {
+          "branch_01MAP43CAYMBDGXRARM47240RJ": {
             "evidence_only": true,
-            "id": "branch_01MANWBT9FAMCASS60PY7T0S1G",
-            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
+            "id": "branch_01MAP43CAYMBDGXRARM47240RJ",
+            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
             "steps": [
               {
-                "action": "verification",
-                "command": "uv run --python 3.12 python -B -m unittest discover -s packaging -v",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".github/workflows/release.yml",
-                  "packaging/test_release.py",
-                  ".decapod/config.toml",
-                  ".github/workflows/release.yml",
-                  "packaging/test_release.py",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  ".decapod/managed/.manifest.json",
-                  "packaging/test_release.py + test_runner_recovery.py: 33/33 passed (including real Git 2.20+ would-clobber-existing-tag reproduction and --force recovery into release.gate)",
-                  "actionlint .github/workflows/release.yml exited 0"
+                  "tests/scale_qualification_50m.rs",
+                  "tests/glacier_cli_qualification.rs",
+                  "tests/offline_recall_bench.rs",
+                  "tests/capture_latency.rs",
+                  "tests/cross_client_qualification.rs",
+                  ".github/workflows/memoria.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  "docs/benchmarks/scale-50m-architecture-and-curves.md",
+                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md"
                 ],
-                "proof_refs": [
-                  "packaging-unittests-33",
-                  "actionlint-release-yml"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "tests/scale_qualification_50m.rs",
+                  "tests/glacier_cli_qualification.rs",
+                  "tests/offline_recall_bench.rs",
+                  "tests/capture_latency.rs",
+                  "tests/lineage_qualification.rs",
+                  "docs/benchmarks/scale-100k-qualification.md",
+                  "docs/benchmarks/scale-100k-e2e-qualification.json",
+                  "docs/benchmarks/scale-100k-engine.json",
+                  "docs/benchmarks/scale-50m-architecture-and-curves.md",
+                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  ".decapod/managed/specs/OPERATIONS.md"
+                ],
+                "proof_refs": [
+                  "glacier_100k_e2e_release",
+                  "scale_100k_engine_default_release"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "actionlint .github/workflows/release.yml",
-        "decapod rpc --op specs.refresh",
-        "uv run --python 3.12 python -B -m unittest discover -s packaging -v"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "actionlint .github/workflows/release.yml exited 0",
-        "packaging/test_release.py + test_runner_recovery.py: 33/33 passed (including real Git 2.20+ would-clobber-existing-tag reproduction and --force recovery into release.gate)"
-      ],
+      "evidence": [],
       "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/release.yml",
-        "packaging/test_release.py"
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/memoria.yml",
+        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+        "docs/benchmarks/scale-50m-architecture-and-curves.md",
+        "tests/capture_latency.rs",
+        "tests/cross_client_qualification.rs",
+        "tests/glacier_cli_qualification.rs",
+        "tests/offline_recall_bench.rs",
+        "tests/scale_qualification_50m.rs"
       ],
-      "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
+      "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
       "modified_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/.manifest.json",
+        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        ".github/workflows/release.yml",
-        "packaging/test_release.py"
+        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
+        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+        "docs/benchmarks/scale-100k-e2e-qualification.json",
+        "docs/benchmarks/scale-100k-engine.json",
+        "docs/benchmarks/scale-100k-qualification.md",
+        "docs/benchmarks/scale-50m-architecture-and-curves.md",
+        "tests/capture_latency.rs",
+        "tests/glacier_cli_qualification.rs",
+        "tests/lineage_qualification.rs",
+        "tests/offline_recall_bench.rs",
+        "tests/scale_qualification_50m.rs"
       ],
       "next_transitions": [
-        "Refine plan and declare falsifiable checks",
-        "Stage, checkpoint, commit, run containerized decapod validate --format json, push branch, and open PR"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MANWBT9FAMCASS60PY7T0S1G",
+      "run_id": "branch_01MAP43CAYMBDGXRARM47240RJ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01manw9g6gajb4pf",
+      "task_id": "cicd_01map40z7dkqpfhv",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
