@@ -110,65 +110,68 @@
     }
   },
   "change": {
-    "id": "change_01MAN1599N2T3M63QVDWN88PNJ",
+    "id": "change_01MAN24DPKZ07WBTNMBZZWHRG6",
     "base_commit": "fc4eae77a58185e4cd8ecf723350fe6dd5107878",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-182-212-overflow-mcp-interop": {
-      "statement": "remember/recall/provenance preserve 256B datagrams while storing and verifying note-data/aux long_body overflow for >240B and multi-chunk UTF-8 notes (239/240/241B + >1000B tail-only), fail closed with MISSING_OVERFLOW_DATA when absent, preserve aux across 3-way v2 sync, and pass bidirectional CLI<->MCP, concurrent sync, and OS-ACL/FileBackedHostAuthority cross-principal tests on main release binary",
-      "falsifier": "Any test in tests/mcp_qualification_182.rs, tests/sync.rs, or tests/ops_and_docs_142_144.rs fails or missing overflow returns truncated text",
+    "claim-170-bounded-handoff": {
+      "statement": "Strictly-additive build_context_pack refinements deliver revision-pinned, fail-closed, deterministic bounded handoffs (since delta, cursor, as_of, excerpt_max_bytes, selection_digest) and pass all 5 pure-Rust qualification scenarios including full-replay-wins, runbooks, walkthrough/investigation references, and cross-clone replay",
+      "falsifier": "Any regression in existing tests, non-deterministic selection_digest across fresh clones, unauthorized canary disclosure, or missing truncation/delta attribution",
       "status": "supported",
       "proof_refs": [
-        "tests/mcp_qualification_182.rs:4/4",
-        "tests/ops_and_docs_142_144.rs:5/5",
-        "tests/sync.rs:18/18"
+        "docs/benchmarks/issue-170-handoff-qualification.md",
+        "tests/qualification_170_bounded_handoff.rs"
       ]
     },
-    "claim-183-release-prep": {
-      "statement": "packaging/release.py prepare derives workspace version, exact memoria-core =X.Y.Z pin, and offline Cargo.lock update from a single reviewed version, is idempotent on replay, and released v0.2.0 crates.io memoria-core/memoria-ai pass clean install and Decapod-interface external consumer tests",
-      "falsifier": "packaging/test_release.py fails, second prepare run modifies Cargo.toml or Cargo.lock, or crates.io v0.2.0 install/consumer fails",
+    "claim-230-remedy-recall-residual": {
+      "statement": "Composing shipped #159 search_verified_fixes, #102 review_dependencies, #110 bitemporal_recall, and evidence_query_v2 lifts first useful correct remedy from 0.3333 to 1.0000 and cuts unsafe/stale suggestions from 0.4167 to 0.0000 across all 6 strata with zero schema change, zero MemoriaEngine::rank mutation, zero auto-execution, and zero cross-owner leakage",
+      "falsifier": "Any modification to MemoriaEngine::rank or PR #234 files, unsafe/stale suggestion > 0, cross-owner canary divergence, or failed abstention on Stratum 6",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "packaging/test_release.py:32/32"
-      ]
-    },
-    "claim-92-93-disk-safe-glacier": {
-      "statement": "Glacier multi-boundary 4096-record rollovers, interrupted publication stages, 4-thread concurrent rollover, --no-hardlinks/fsck/--filter=blob:none lifecycle, 180 forward/reverse 1-3 hop dense-graph traversals vs independent BFS oracle (0 blocks inflated, explicit partial_coverage), and incremental vs full ledger-only reconstruction pass within <25 MiB temp disk, while unbounded 50M full-Git-repack is honestly documented as disk-headroom-blocked on this 96%-full host",
-      "falsifier": "Any glacier_issue_93_* test mismatches independent oracle, inflates payload blocks during graph traversal, or fails to report 50M disk preflight blocker",
-      "status": "supported",
-      "proof_refs": [
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "tests/glacier_cli_qualification.rs:glacier_issue_93_*"
+        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+        "tests/qualification_230_remedy_recall.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-qual-reconcile-01",
-      "summary": "Single-version idempotent release.py prepare (#183), >240B UTF-8 aux overflow parity & MISSING_OVERFLOW_DATA fail-closed recovery across CLI/MCP/3-way sync (#182/#212), concurrent sync & OS-ACL/host-mediated cross-principal tests (#212), disk-safe Glacier rollover/dense-graph/incremental-reconstruction qualification (#92/#93), living specs & sanitized report",
-      "input_digest": "sha256:1171ae34a3665c5ed875fb83025d367714d93035cb6a6eb3661c9aef49e2c27c",
+      "id": "cp-170-230-candidate",
+      "summary": "Implement strictly-additive #170 context-pack refinements, pure-Rust #170 bounded handoff/runbook/walkthrough/investigation/deterministic-replay qualification, #230 6-stratum qualified-prior-remedy residual evaluation, measured benchmark docs, and updated living specs",
+      "input_digest": "sha256:dba510d632b48df445fbeb3e6005b324b2dcf01fe2b25aff2cd219be9ec6d068",
       "proof_refs": [
-        "packaging/test_release.py",
-        "tests/glacier_cli_qualification.rs",
-        "tests/mcp_qualification_182.rs"
+        "docs/benchmarks/issue-170-handoff-qualification.md",
+        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_remedy_recall.rs"
       ]
     },
     {
-      "id": "chk-qual-reconcile-final",
-      "summary": "Final single-commit candidate: single-version idempotent release.py prepare (#183), >240B UTF-8 aux overflow parity & MISSING_OVERFLOW_DATA fail-closed recovery across CLI/MCP/3-way sync (#182/#212), concurrent sync & OS-ACL/host-mediated cross-principal tests (#212), disk-safe Glacier rollover/dense-graph/incremental-reconstruction qualification (#92/#93), living specs & sanitized report",
-      "input_digest": "sha256:f6d5d1dbefd771e8fbe61505e0a95b9cb8949d0dfab57c453e7115a937c33572",
+      "id": "cp-170-230-rebind-specs",
+      "summary": "Bind canonical spec reviews to committed diff fingerprint for #170 and #230",
+      "input_digest": "sha256:cf02d8e0e45f8dde9ebc377682ac8f17d54fd8cefe557ee05ab4f6cdd4ca6886",
       "proof_refs": [
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "packaging/test_release.py:32/32",
-        "tests/glacier_cli_qualification.rs:glacier_issue_93_*",
-        "tests/mcp_qualification_182.rs:4/4"
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_remedy_recall.rs"
+      ]
+    },
+    {
+      "id": "cp-170-230-reconcile-235",
+      "summary": "merge: reconcile origin/main (98945e3c27a4) managed spec projections and governance journal",
+      "input_digest": "sha256:bb627d34e4a20d993add5edd55150a1d2cdb51e8985ef23d594389ec237050b7"
+    },
+    {
+      "id": "cp-170-230-post-reconcile-specs",
+      "summary": "Re-bind canonical spec reviews to committed diff after reconciling origin/main (PR #235)",
+      "input_digest": "sha256:4d344d8e29d0ee200f2c0f4710ad65ccfb8705d3ddd56795282acbee1ad9d54f",
+      "proof_refs": [
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_remedy_recall.rs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAN1599N2T3M63QVDWN88PNJ": {
+    "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -178,14 +181,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAN1599N2T3M63QVDWN88PNJ",
+      "id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Reconcile #183/#182/#212/#92/#93 release prep, long-note MCP overflow, interop & disk-safe Glacier qualification",
-      "refined_intent": "Reconcile #183/#182/#212/#92/#93 release prep, long-note MCP overflow, interop & disk-safe Glacier qualification",
+      "raw_intent": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
+      "refined_intent": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -198,7 +201,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Reconcile #183/#182/#212/#92/#93 release prep, long-note MCP overflow, interop & disk-safe Glacier qualification",
+      "intent": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -208,92 +211,84 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented resolve_logical_note overflow verification, Snapshot::tree_with_aux & reconcile_commits aux 3-way merge, release.py prepare, and Glacier rollover/oracle tests",
-          "reviewed_code_fingerprint": "7c6cc807fadba00f272e72873b8593805e73fe54c8198a1259b1b65d6e95b0fe",
-          "reviewed_diff_fingerprint": "21ee2cf8618c79701985ad1a0e427818d11eb394c6dc99b47dfa8feaf8a73b4e",
-          "spec_material_hash": "00c945dc3bd6f5af121982b3530f722edf6ea14067a4ceae75fbda95922942eb"
+          "reason": "Documented strictly-additive #170 ContextPackRequest/build_context_pack refinements, NodeKind::Reference walkthrough/investigation reuse, and #230 qualified-prior-remedy composition over shipped surfaces; reconciled cleanly with PR #235 on origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
+          "spec_material_hash": "c67d8fd6d5e3ecb71a681e5f276d1d220a6b86b68338d9c53142611a45800a0f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented overflow_sha256/overflow_verified/MISSING_OVERFLOW_DATA contracts, released v0.2.0 vs main MCP boundary, and release.py prepare CLI JSON",
-          "reviewed_code_fingerprint": "7c6cc807fadba00f272e72873b8593805e73fe54c8198a1259b1b65d6e95b0fe",
-          "reviewed_diff_fingerprint": "21ee2cf8618c79701985ad1a0e427818d11eb394c6dc99b47dfa8feaf8a73b4e",
-          "spec_material_hash": "248f6dc4f816c2b80da3afc785b35b85c67ae6e30bec5bdeb3674a18e083daf6"
+          "reason": "Documented backward-compatible additive context-pack fields (since, cursor, as_of, excerpt_max_bytes, selection_digest, citation.full_fetch, record_role, match_kind, superseded_by) and read-only #230 remedy recall composition; reconciled cleanly with PR #235 on origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
+          "spec_material_hash": "031dc10187f97c81a5aa812d8e020c4474822579ff60b493d2185f71cac6485a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational procedures preserved; single-version release preparation documented in packaging/README.md",
-          "reviewed_code_fingerprint": "7c6cc807fadba00f272e72873b8593805e73fe54c8198a1259b1b65d6e95b0fe",
-          "reviewed_diff_fingerprint": "21ee2cf8618c79701985ad1a0e427818d11eb394c6dc99b47dfa8feaf8a73b4e",
+          "reason": "Operational release, sync, and container proof workflows are unchanged by this PR; generated attestation refreshed after reconciling origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
           "spec_material_hash": "a2dd96f39f569bd6cce2722b3ac649b6cd7e6b31e1aaebbedb809633ed528606"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserved existing fail-closed security boundaries, adding MISSING_OVERFLOW_DATA/CORRUPT_OVERFLOW_DATA enforcement and OS-ACL/FileBackedHostAuthority verification",
-          "reviewed_code_fingerprint": "7c6cc807fadba00f272e72873b8593805e73fe54c8198a1259b1b65d6e95b0fe",
-          "reviewed_diff_fingerprint": "21ee2cf8618c79701985ad1a0e427818d11eb394c6dc99b47dfa8feaf8a73b4e",
+          "reason": "Existing fail-closed sensitivity, LibrarianGrant, and prompt-injection quarantine boundaries are preserved and enforced in build_context_pack without security policy downgrade after reconciling origin/main",
+          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
+          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Reconcile #183/#182/#212/#92/#93 release prep, long-note MCP overflow, interop & disk-safe Glacier qualification",
+      "title": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
       "todo_ids": [
-        "cicd_01mamztpgmssy0qx"
+        "code_01man1gqssb922pw"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798152430Z"
+      "updated_at": "1798158018Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c7d35ecaa3f6383740b092b9a78480e1a82826b7ab6af4047366af0b6a68654b",
+      "artifact_hash": "sha256:b3c1ca069cee42bef2ccf24d99b9f2314195e1f8f3f6cebbd6d7ce801efd900b",
       "checks": [
         {
-          "name": "crates-io-v020-install-and-consumer",
+          "name": "qualification_170_bounded_handoff",
           "status": "passed"
         },
         {
-          "name": "packaging-unittest",
+          "name": "qualification_223_227",
           "status": "passed"
         },
         {
-          "name": "release-glacier-93-rollover-oracle",
-          "status": "passed"
-        },
-        {
-          "name": "release-mcp-182-212",
-          "status": "passed"
-        },
-        {
-          "name": "release-sync-and-ops",
+          "name": "qualification_230_remedy_recall",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAN1599N2T3M63QVDWN88PNJ",
+            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAN1599N2T3M63QVDWN88PNJ",
+            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAN159VBEMF2YM69ZVXN2FN3",
+            "detail": "trajectory:branch_01MAN24DZR0NPA2CBW3JC7XSHJ",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAN1599N2T3M63QVDWN88PNJ",
+            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -302,35 +297,33 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAN159VBEMF2YM69ZVXN2FN3": {
+          "branch_01MAN24DZR0NPA2CBW3JC7XSHJ": {
             "evidence_only": true,
-            "id": "branch_01MAN159VBEMF2YM69ZVXN2FN3",
-            "intent_id": "intent:change_01MAN1599N2T3M63QVDWN88PNJ",
+            "id": "branch_01MAN24DZR0NPA2CBW3JC7XSHJ",
+            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
             "steps": [
               {
-                "action": "verification",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "packaging/release.py",
-                  "packaging/README.md",
-                  "packaging/test_release.py",
-                  "crates/memoria-core/src/store.rs",
-                  "src/ops.rs",
-                  "src/sync.rs",
-                  "tests/mcp_qualification_182.rs",
-                  "tests/glacier_cli_qualification.rs",
-                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-                  ".decapod/managed/specs/INTENT.md",
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "crates/memoria-core/src/unified_recall.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "tests/qualification_223_227.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_remedy_recall.rs",
+                  "docs/benchmarks/issue-170-handoff-qualification.md",
+                  "docs/benchmarks/issue-230-remedy-recall-qualification.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  "crates.io memoria-ai 0.2.0 sha256=0c29e111847f418b15fcc1e376227709893db960ec4e4636afc7984c99f56cc4; memoria-core 0.2.0 cksum=76e322b6415aa19541a6b264bccc05a47e2fc41058f6385bb1f860351dd5ee9c; candidate release binary sha256=649cd38876af5365a571cac0f2afa51a56ed414620e03642e6b018dc3bd459e9; 32/32 packaging unittest; 4/4 mcp_qualification_182; 2/2 glacier_issue_93; 18/18 sync; 5/5 ops_and_docs_142_144"
+                  ".decapod/managed/specs/VALIDATION.md"
                 ],
                 "proof_refs": [
-                  "packaging-unittest",
-                  "crates-io-v020-install-and-consumer",
-                  "release-mcp-182-212",
-                  "release-glacier-93-rollover-oracle",
-                  "release-sync-and-ops"
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_remedy_recall",
+                  "qualification_223_227"
                 ],
                 "scope": [
                   "root"
@@ -344,24 +337,24 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "crates.io memoria-ai 0.2.0 sha256=0c29e111847f418b15fcc1e376227709893db960ec4e4636afc7984c99f56cc4; memoria-core 0.2.0 cksum=76e322b6415aa19541a6b264bccc05a47e2fc41058f6385bb1f860351dd5ee9c; candidate release binary sha256=649cd38876af5365a571cac0f2afa51a56ed414620e03642e6b018dc3bd459e9; 32/32 packaging unittest; 4/4 mcp_qualification_182; 2/2 glacier_issue_93; 18/18 sync; 5/5 ops_and_docs_142_144"
+      "evidence": [],
+      "inspected_files": [
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/review.rs",
+        "crates/memoria-core/src/unified_recall.rs",
+        "crates/memoria-core/src/views.rs"
       ],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAN1599N2T3M63QVDWN88PNJ",
+      "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "crates/memoria-core/src/store.rs",
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "packaging/README.md",
-        "packaging/release.py",
-        "packaging/test_release.py",
-        "src/ops.rs",
-        "src/sync.rs",
-        "tests/glacier_cli_qualification.rs",
-        "tests/mcp_qualification_182.rs"
+        ".decapod/managed/specs/VALIDATION.md",
+        "crates/memoria-core/src/views.rs",
+        "docs/benchmarks/issue-170-handoff-qualification.md",
+        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_223_227.rs",
+        "tests/qualification_230_remedy_recall.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -369,10 +362,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAN159VBEMF2YM69ZVXN2FN3",
+      "run_id": "branch_01MAN24DZR0NPA2CBW3JC7XSHJ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mamztpgmssy0qx",
+      "task_id": "code_01man1gqssb922pw",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

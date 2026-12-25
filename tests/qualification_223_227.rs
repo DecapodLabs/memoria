@@ -928,6 +928,7 @@ fn issue_224_121_170_views_unknown_vs_zero_cursors_computed_and_context_pack() {
             max_bytes: 8192,
             max_items: 10,
             redact_omitted_counts: true,
+            ..Default::default()
         })
         .unwrap();
     assert_eq!(pack["stable_facts"][0]["node_id"], 10);

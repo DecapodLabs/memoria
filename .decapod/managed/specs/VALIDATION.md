@@ -29,6 +29,19 @@ Check an independent reader, pending content, a signed squash followed by anothe
 - Verifies hard invariants: `1.0000` deterministic rank stability, `0` unauthorized outputs, byte-identical cross-owner outcome non-interference (`vault://owner-b/`, `scope://revoked/`), explicit correction/withdrawal dominance, historic `rev_v1` replay invariance, unchanged direct `lookup`, and `1.0000` abstention accuracy (`3/3`).
 - Establishes the empirical **retain shipped ranking** verdict: safe bounded positive outcome boosting (`max_success_scale = 0.10`) yielded `0.00` gain on `rarely_used_decisive` while adding `1.52x` p50 latency overhead and `21` extra full-snapshot graph scans; aggressive boosting (`max_success_scale = 0.40`) caused known-answer deterioration on `cold_start_no_feedback` (`1` regression, worst MRR `-0.5000`); and all structural gains (`supersedes`, `contradicts`, origin collapse) already live on Memoria's dedicated epistemic/evidence surfaces (`evidence_query_filtered`, `epistemic`, `assertions`, `fuse_bounded_rrf`).
 
+## Bounded Handoff, Walkthrough, Investigation & Deterministic Replay Qualification (#170)
+
+`tests/qualification_170_bounded_handoff.rs` and `docs/benchmarks/issue-170-handoff-qualification.md` qualify `DecapodLabs/memoria#170` (100% pure Rust, `#![forbid(unsafe_code)]`, `llm_invoked == false`, zero external scripting tools):
+- Verifies `review::continuity` `stability_tier` (`stable_fact` vs `session_summary`), `owner_approval` (`verified` vs `unverified`), `#177` alias reassignment (`entity:pat` -> `entity:sam`), `#178` incomplete/corrupt derived index diagnostics without full scan on resume, and zero hidden-project/restricted-canary leakage.
+- Executes the comparative 6-task fresh-session handoff benchmark comparing **Full Replay** (`avg 5671 B / 1418 tok`, `6/6` first-pass, `3` stale claims) vs **Small Static Markdown Handoff** (`339 B / 85 tok`, `2/6` first-pass, `3` stale claims, `1` omitted conflict) vs **Bounded `context-pack`** (`avg 3815 B / 954 tok`, `5/6` first-pass, `0` stale claims, `0` omitted conflicts, `0` unauthorized disclosures), explicitly including `T6_cross_cutting_subtle_clue_full_replay_wins` where tight page-1 truncation drops a low-overlap clue that Full Replay captures immediately and `next_cursor` deterministically recovers on continuation, plus short NL fresh-session handoff under incomplete authorization, unknown checkpoint history, multiple concurrent writers, and structured `ConversationProvenance` (`CaptureMode::ReferenceOnly`).
+- Qualifies 8-service post-dormancy operational runbook retrieval (`6760 B -> 4120 B`, `21 -> 0` wrong-service items, on-demand `read_auxiliary` + `memoria get` full-passage fetch, `authority_to_act == false`), portable walkthrough & durable investigation references via ordinary `NodeKind::Reference` (`as_of` captured vs current findings, withdrawn/stale/different-owner controls, zero private default export), and bit-identical cross-clone + CLI deterministic replay (`selection_digest` independent of wall-clock `measured_cost_ms`, `STALE_OR_MISMATCHED_CURSOR` enforcement, prompt-injection quarantine).
+
+## Qualified Prior Remedy Recall Residual (#230, `empirical-investigation-20261224:memoria/230`)
+
+`tests/qualification_230_remedy_recall.rs` and `docs/benchmarks/issue-230-remedy-recall-qualification.md` complement PR #234's Retain Shipped Ranking verdict over a frozen 12-query, 6-stratum Git + local-conversation corpus (`corpus_sha256: ba6eaf36f720ab530763fb7e7a924d572d21e665cab1ac65a1f91517ba35142b`, zero schema change, zero `MemoriaEngine::rank` mutation):
+- Composes shipped `#159` (`search_verified_fixes`), `#102` (`review_dependencies`), `#110` (`bitemporal_recall`), and `#101`/`#82` (`evidence_query_v2`/`TruthIndex`) across all 6 strata (error/symptom-only, same error / different cause or env, different text / same obligation via `depends_on` + `verified_by`, failed/recurring attempts, superseded resolutions with `as_of_known` historical preservation, and unrelated green commands + safe abstention).
+- Measured vs ordinary `MemoriaEngine::rank`: First Useful Correct Remedy `0.3333 -> 1.0000`, Unsafe/Stale Suggestion Rate `0.4167 -> 0.0000`, Abstention Accuracy `1/2 -> 2/2`, Avg Context Cost `2349 B -> 577 B` (`-75.4%`), p50 latency `417.11 ms -> 703.59 ms` (`1.69x`), verifying `instructions_inert == true`, `untrusted_data == true`, `authority_to_act == false`, zero auto-execution, zero popularity promotion (`frequency_weight == 0.0`), zero raw log import into `note-data/`, zero separate failure DB, and zero cross-owner canary leakage.
+
 # Validation
 
 ## Release delivery (#175, #185, #202, #207, #208, #209)
@@ -185,14 +198,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (5): `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`
-- Integration test targets (53): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, (+37 more)
+- Integration test targets (55): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, `tests/extended_qualification_126.rs`, `tests/external_config_and_two_device_releases.rs`, (+39 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7c6cc807fadba00f272e72873b8593805e73fe54c8198a1259b1b65d6e95b0fe`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (56 files)
+- Repository signal fingerprint: `2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (58 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
