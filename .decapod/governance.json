@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fc4eae77a58185e4cd8ecf723350fe6dd5107878",
+    "accepted_commit": "d5ffacbe9beafb62f64624df7e1da4c84d0a6b59",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,68 +110,49 @@
     }
   },
   "change": {
-    "id": "change_01MAN24DPKZ07WBTNMBZZWHRG6",
-    "base_commit": "fc4eae77a58185e4cd8ecf723350fe6dd5107878",
+    "id": "change_01MANPA286V6G46BMEZWX0BMSY",
+    "base_commit": "d5ffacbe9beafb62f64624df7e1da4c84d0a6b59",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-170-bounded-handoff": {
-      "statement": "Strictly-additive build_context_pack refinements deliver revision-pinned, fail-closed, deterministic bounded handoffs (since delta, cursor, as_of, excerpt_max_bytes, selection_digest) and pass all 5 pure-Rust qualification scenarios including full-replay-wins, runbooks, walkthrough/investigation references, and cross-clone replay",
-      "falsifier": "Any regression in existing tests, non-deterministic selection_digest across fresh clones, unauthorized canary disclosure, or missing truncation/delta attribution",
+    "release-0-3-0-prep": {
+      "statement": "Memoria v0.3.0 release prep bumps Cargo.toml ([workspace.package].version = 0.3.0, memoria-core = '=0.3.0') and Cargo.lock idempotently via packaging/release.py prepare 0.3.0, preserves packaging/homebrew/memoria.rb and immutable v0.1.1/v0.2.0 metadata until post-tag publication, verifies SSH release signer SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg in packaging/release-allowed-signers, passes all 32 packaging unit tests and all 217 workspace Rust tests (61 suites, 0 failed), reconciles .decapod/config.toml reviewed_sources_digest, and updates living specs.",
+      "falsifier": "Any version mismatch between workspace package, memoria-core pin, and Cargo.lock; non-idempotent release.py prepare replay; accidental mutation of packaging/homebrew/memoria.rb; missing SSH signer authorization; any failing packaging or Cargo workspace test; or any decapod validate gate failure.",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/issue-170-handoff-qualification.md",
-        "tests/qualification_170_bounded_handoff.rs"
-      ]
-    },
-    "claim-230-remedy-recall-residual": {
-      "statement": "Composing shipped #159 search_verified_fixes, #102 review_dependencies, #110 bitemporal_recall, and evidence_query_v2 lifts first useful correct remedy from 0.3333 to 1.0000 and cuts unsafe/stale suggestions from 0.4167 to 0.0000 across all 6 strata with zero schema change, zero MemoriaEngine::rank mutation, zero auto-execution, and zero cross-owner leakage",
-      "falsifier": "Any modification to MemoriaEngine::rank or PR #234 files, unsafe/stale suggestion > 0, cross-owner canary divergence, or failed abstention on Stratum 6",
-      "status": "supported",
-      "proof_refs": [
-        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
-        "tests/qualification_230_remedy_recall.rs"
+        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml (exit 0)",
+        "cargo test --workspace --locked (61 suites, 217 passed, 0 failed, 5 ignored)",
+        "packaging/release.py prepare 0.3.0 --json (changed=true then changed=false)",
+        "packaging/test_release.py + packaging/test_runner_recovery.py (32/32 passed)",
+        "ssh-keygen -lf packaging/release-allowed-signers (SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg)"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-170-230-candidate",
-      "summary": "Implement strictly-additive #170 context-pack refinements, pure-Rust #170 bounded handoff/runbook/walkthrough/investigation/deterministic-replay qualification, #230 6-stratum qualified-prior-remedy residual evaluation, measured benchmark docs, and updated living specs",
-      "input_digest": "sha256:dba510d632b48df445fbeb3e6005b324b2dcf01fe2b25aff2cd219be9ec6d068",
+      "id": "cp-release-0-3-0",
+      "summary": "Prepare Memoria v0.3.0 release candidate: bump Cargo.toml/Cargo.lock via release.py prepare 0.3.0, reconcile proof inventory digest, and update living specs",
+      "input_digest": "sha256:24b3ad8d16c1e79ca2c3b41841b7502619907bc54608b72a797811e45bb5198d",
       "proof_refs": [
-        "docs/benchmarks/issue-170-handoff-qualification.md",
-        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
-        "tests/qualification_170_bounded_handoff.rs",
-        "tests/qualification_230_remedy_recall.rs"
+        "cargo test --workspace --locked (61 suites, 217 passed, 0 failed)",
+        "packaging/release-allowed-signers (SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg)",
+        "packaging/release.py prepare 0.3.0 --json",
+        "packaging/test_release.py + packaging/test_runner_recovery.py (32/32)"
       ]
     },
     {
-      "id": "cp-170-230-rebind-specs",
-      "summary": "Bind canonical spec reviews to committed diff fingerprint for #170 and #230",
-      "input_digest": "sha256:cf02d8e0e45f8dde9ebc377682ac8f17d54fd8cefe557ee05ab4f6cdd4ca6886",
+      "id": "cp-release-0-3-0-spec-reviews",
+      "summary": "Bind canonical spec reviews (ARCHITECTURE, INTERFACES, OPERATIONS, SECURITY) to committed v0.3.0 release-prep diff fingerprint",
+      "input_digest": "sha256:fc2f83ccacaa6b3d2ff98a0e8ce6b72e4366e4a4ae3bdfbc1ae25cfc3908a79d",
       "proof_refs": [
-        "tests/qualification_170_bounded_handoff.rs",
-        "tests/qualification_230_remedy_recall.rs"
-      ]
-    },
-    {
-      "id": "cp-170-230-reconcile-235",
-      "summary": "merge: reconcile origin/main (98945e3c27a4) managed spec projections and governance journal",
-      "input_digest": "sha256:bb627d34e4a20d993add5edd55150a1d2cdb51e8985ef23d594389ec237050b7"
-    },
-    {
-      "id": "cp-170-230-post-reconcile-specs",
-      "summary": "Re-bind canonical spec reviews to committed diff after reconciling origin/main (PR #235)",
-      "input_digest": "sha256:4d344d8e29d0ee200f2c0f4710ad65ccfb8705d3ddd56795282acbee1ad9d54f",
-      "proof_refs": [
-        "tests/qualification_170_bounded_handoff.rs",
-        "tests/qualification_230_remedy_recall.rs"
+        "cargo test --workspace --locked (61 suites, 217 passed, 0 failed)",
+        "packaging/release.py prepare 0.3.0 --json",
+        "packaging/test_release.py + packaging/test_runner_recovery.py (32/32)"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6": {
+    "intent:change_01MANPA286V6G46BMEZWX0BMSY": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -181,14 +162,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
+      "id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
-      "refined_intent": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
+      "raw_intent": "Prepare, validate, and open Memoria v0.3.0 release prep PR",
+      "refined_intent": "Prepare, validate, and open Memoria v0.3.0 release prep PR",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -201,94 +182,110 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
+      "intent": "Bump Memoria workspace version from 0.2.0 to 0.3.0 via packaging/release.py prepare 0.3.0 (updating Cargo.toml workspace version, exact memoria-core =0.3.0 pin, and offline Cargo.lock), reconcile .decapod/config.toml reviewed_sources_digest, author v0.3.0 release-readiness living specs, verify packaging unit tests, workspace Cargo tests, allowed-signers SSH key authority, and decapod validate before opening a non-draft PR.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "decapod validate",
+        "uv run --python 3.12 python packaging/release.py prepare 0.3.0 --json",
+        "uv run --python 3.12 python -m unittest discover -s packaging",
+        "cargo test --workspace --locked",
+        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented strictly-additive #170 ContextPackRequest/build_context_pack refinements, NodeKind::Reference walkthrough/investigation reuse, and #230 qualified-prior-remedy composition over shipped surfaces; reconciled cleanly with PR #235 on origin/main",
-          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
-          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
-          "spec_material_hash": "c67d8fd6d5e3ecb71a681e5f276d1d220a6b86b68338d9c53142611a45800a0f"
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: single-version release preparation, dynamic flake.nix version, and post-tag Homebrew formula sync boundary",
+          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
+          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
+          "spec_material_hash": "d89690764a24b21ecd88928e878ed894ac6c840a07de3ff941fd18bc2f50c496"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented backward-compatible additive context-pack fields (since, cursor, as_of, excerpt_max_bytes, selection_digest, citation.full_fetch, record_role, match_kind, superseded_by) and read-only #230 remedy recall composition; reconciled cleanly with PR #235 on origin/main",
-          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
-          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
-          "spec_material_hash": "031dc10187f97c81a5aa812d8e020c4474822579ff60b493d2185f71cac6485a"
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: released v0.2.0 vs v0.3.0 candidate MCP/workspace package boundary and release.py prepare 0.3.0 contract",
+          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
+          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
+          "spec_material_hash": "52c8d6ae2007bdf57ab14c96134aa64570b668ca3e8c9362b0d5cbd0c974a1fd"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational release, sync, and container proof workflows are unchanged by this PR; generated attestation refreshed after reconciling origin/main",
-          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
-          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
-          "spec_material_hash": "a2dd96f39f569bd6cce2722b3ac649b6cd7e6b31e1aaebbedb809633ed528606"
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: v0.3.0 release preparation workflow, packaging/release-allowed-signers SSH key verification, and post-merge signed tag publication handoff",
+          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
+          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
+          "spec_material_hash": "5a51465f009a31804ae5f3ddd29f16b1275d5b1d16fe3e8ad702110ca9121b26"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing fail-closed sensitivity, LibrarianGrant, and prompt-injection quarantine boundaries are preserved and enforced in build_context_pack without security policy downgrade after reconciling origin/main",
-          "reviewed_code_fingerprint": "2ad448f28957dd412fd9c59194d33ae9449c5f7b6a9c40ae5d69bcf27b0a77b8",
-          "reviewed_diff_fingerprint": "6b7440a3f707b2723a6a00e91ce667bb2af43c29e5d224ee3635909e5b40eba4",
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: no runtime security boundary, policy, or release-gate weakening",
+          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
+          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Execute Memoria #170 bounded handoff refinement and qualification plus #230 qualified-prior-remedy residual evaluation",
+      "title": "Prepare, validate, and open Memoria v0.3.0 release prep PR",
       "todo_ids": [
-        "code_01man1gqssb922pw"
+        "code_01manp6qmkp2vx41"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798158018Z"
+      "updated_at": "1798175104Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:b3c1ca069cee42bef2ccf24d99b9f2314195e1f8f3f6cebbd6d7ce801efd900b",
+      "artifact_hash": "sha256:69f910695f83e5c19fe2033a81e19bff2283a861d2fb8daf9045a501342ea7c7",
       "checks": [
         {
-          "name": "qualification_170_bounded_handoff",
+          "name": "actionlint-release-workflows",
           "status": "passed"
         },
         {
-          "name": "qualification_223_227",
+          "name": "allowed-signers-ssh-key",
           "status": "passed"
         },
         {
-          "name": "qualification_230_remedy_recall",
+          "name": "cargo-test-workspace-locked",
+          "status": "passed"
+        },
+        {
+          "name": "packaging-unittests-32",
+          "status": "passed"
+        },
+        {
+          "name": "release-prepare-0.3.0",
+          "status": "passed"
+        },
+        {
+          "name": "release-prepare-idempotency",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
+            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
+            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAN24DZR0NPA2CBW3JC7XSHJ",
+            "detail": "trajectory:branch_01MANPA2E7FRMJVJV1F4VWMXTK",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
+            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -297,33 +294,54 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAN24DZR0NPA2CBW3JC7XSHJ": {
+          "branch_01MANPA2E7FRMJVJV1F4VWMXTK": {
             "evidence_only": true,
-            "id": "branch_01MAN24DZR0NPA2CBW3JC7XSHJ",
-            "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
+            "id": "branch_01MANPA2E7FRMJVJV1F4VWMXTK",
+            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "verification",
+                "command": "uv run --python 3.12 python packaging/release.py prepare 0.3.0 --json",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/bitemporal.rs",
-                  "crates/memoria-core/src/unified_recall.rs",
-                  "crates/memoria-core/src/views.rs",
-                  "tests/qualification_223_227.rs",
-                  "tests/qualification_170_bounded_handoff.rs",
-                  "tests/qualification_230_remedy_recall.rs",
-                  "docs/benchmarks/issue-170-handoff-qualification.md",
-                  "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+                  "Cargo.toml",
+                  "Cargo.lock",
+                  "crates/memoria-core/Cargo.toml",
+                  "flake.nix",
+                  "packaging/release.py",
+                  "packaging/test_release.py",
+                  "packaging/release-allowed-signers",
+                  "packaging/homebrew/memoria.rb",
+                  ".github/workflows/release.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  ".github/workflows/memoria.yml",
+                  "docs/docs.json",
+                  "docs/installation.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  ".decapod/config.toml",
+                  ".decapod/OVERRIDE.md",
+                  "Cargo.toml",
+                  "Cargo.lock",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/VALIDATION.md"
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  ".decapod/managed/.manifest.json",
+                  "release.py prepare 0.3.0 changed=[Cargo.toml,Cargo.lock], second replay changed=false",
+                  "packaging unittests: 32/32 OK in 7.490s",
+                  "cargo test --workspace --locked: 61 suites, 217 passed, 0 failed, 5 ignored",
+                  "packaging/release-allowed-signers verified: 29316054+alexhraber@users.noreply.github.com SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg (ED25519)",
+                  "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml exited 0"
                 ],
                 "proof_refs": [
-                  "qualification_170_bounded_handoff",
-                  "qualification_230_remedy_recall",
-                  "qualification_223_227"
+                  "release-prepare-0.3.0",
+                  "release-prepare-idempotency",
+                  "packaging-unittests-32",
+                  "cargo-test-workspace-locked",
+                  "actionlint-release-workflows",
+                  "allowed-signers-ssh-key"
                 ],
                 "scope": [
                   "root"
@@ -335,37 +353,62 @@
           }
         }
       },
-      "declared_commands": [],
-      "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [
-        "crates/memoria-core/src/bitemporal.rs",
-        "crates/memoria-core/src/review.rs",
-        "crates/memoria-core/src/unified_recall.rs",
-        "crates/memoria-core/src/views.rs"
+      "declared_commands": [
+        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml",
+        "cargo test --workspace --locked",
+        "decapod rpc --op specs.refresh",
+        "uv run --python 3.12 python -m unittest discover -s packaging -v",
+        "uv run --python 3.12 python packaging/release.py prepare 0.3.0 --json"
       ],
-      "intent_id": "intent:change_01MAN24DPKZ07WBTNMBZZWHRG6",
+      "destination": "pull request",
+      "evidence": [
+        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml exited 0",
+        "cargo test --workspace --locked: 61 suites, 217 passed, 0 failed, 5 ignored",
+        "packaging unittests: 32/32 OK in 7.490s",
+        "packaging/release-allowed-signers verified: 29316054+alexhraber@users.noreply.github.com SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg (ED25519)",
+        "release.py prepare 0.3.0 changed=[Cargo.toml,Cargo.lock], second replay changed=false"
+      ],
+      "inspected_files": [
+        ".decapod/OVERRIDE.md",
+        ".decapod/config.toml",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/memoria.yml",
+        ".github/workflows/release.yml",
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/memoria-core/Cargo.toml",
+        "docs/docs.json",
+        "docs/installation.md",
+        "docs/limitations-and-troubleshooting.md",
+        "flake.nix",
+        "packaging/homebrew/memoria.rb",
+        "packaging/release-allowed-signers",
+        "packaging/release.py",
+        "packaging/test_release.py"
+      ],
+      "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
       "modified_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/.manifest.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "crates/memoria-core/src/views.rs",
-        "docs/benchmarks/issue-170-handoff-qualification.md",
-        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
-        "tests/qualification_170_bounded_handoff.rs",
-        "tests/qualification_223_227.rs",
-        "tests/qualification_230_remedy_recall.rs"
+        "Cargo.lock",
+        "Cargo.toml"
       ],
       "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+        "Refine plan and declare falsifiable checks",
+        "Stage, checkpoint, commit, run decapod validate until publication_ready=true, push branch, and open non-draft PR"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAN24DZR0NPA2CBW3JC7XSHJ",
+      "run_id": "branch_01MANPA2E7FRMJVJV1F4VWMXTK",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01man1gqssb922pw",
+      "task_id": "code_01manp6qmkp2vx41",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
