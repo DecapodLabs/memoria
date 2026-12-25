@@ -229,6 +229,10 @@ pub fn core_info() -> Value {
         "bare_repo_supported": true,
         "partial_clone_supported": true,
         "multi_ref_cas_supported": true,
+        "object_store_backend": true,
+        "storage_schema_version": crate::storage_backend::MEMORIA_OBJECT_STORE_SCHEMA_VERSION,
+        "supported_storage_backends": ["git_fs", "cloud_object_store", "in_memory"],
+        "git_gates_bypassed_for_cloud_object_store": true,
         "datagram_planes": ["advisory_memory", "control_plane"],
         "compatibility_policy": {
             "older_repos_supported": true,

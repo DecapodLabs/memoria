@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "fd114a5fa72c0d42176a298eef46979a7aadf694",
+    "accepted_commit": "6641927edc869cb08b087060501a94416209b6e5",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,45 +110,40 @@
     }
   },
   "change": {
-    "id": "change_01MAP43C2CFS21EVXX4V7Q4DPA",
-    "base_commit": "fd114a5fa72c0d42176a298eef46979a7aadf694",
+    "id": "change_01MAPACDBG0Y2273QFZXN862FW",
+    "base_commit": "6641927edc869cb08b087060501a94416209b6e5",
     "target_base": "origin/main"
   },
   "claims": {
-    "downsize-100k-routine-scale": {
-      "statement": "Routine/CI scale and Glacier qualification targets are set to <=100,000 (100k) records with default MEMORIA_SCALE_CHECKPOINTS=100000 and MEMORIA_CLI_BENCH_SCALES=100000, while all 50M / >100k theoretical upper-limit benchmarks remain intact in the repository and disabled by default via #[ignore].",
-      "falsifier": "Any 50M or large-scale theoretical test deleted, any >100k test executing during default cargo test --locked, or default MEMORIA_SCALE_CHECKPOINTS / MEMORIA_CLI_BENCH_SCALES exceeding 100000.",
+    "claim-s3-parity": {
+      "statement": "GitFsBackend, InMemoryBackend, and CloudObjectStoreBackend execute S3 object ops, hash-chained ledgers, immutable chunked archives, Glacier v2 records, and multi-ref CAS with byte-for-byte behavioral parity and fail-closed SHA-256/chain verification",
+      "falsifier": "Any divergence or missed tamper/conflict rejection across the three backends in crates/memoria-core/tests/object_store_and_state_machine.rs",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/scale-100k-engine.json",
-        "tests/glacier_cli_qualification.rs",
-        "tests/scale_qualification_50m.rs"
+        "cargo test --locked --workspace (228 passed, 0 failed, 6 ignored across 63 suites)",
+        "cargo test --locked -p memoria-core --test object_store_and_state_machine (8 passed, 0 failed)"
       ]
     },
-    "qualify-100k-end-to-end-git-gc-rollover-clone-dense-graph": {
-      "statement": "Full 100,000-record end-to-end Glacier qualification (real Git commit, git gc --prune=now with vs without .gitattributes -delta, 0 delta-encoded .mba blobs via git verify-pack -v, multi-boundary rollover past 100k, interrupted-stage & concurrent-writer recovery, bare remote push, --no-hardlinks fresh clone + git fsck --full, --filter=blob:none partial clone cold CLI get, two-clone divergent 3-way reconciliation, 1-3 hop dense cross-archive BFS oracle with 0 payload blocks inflated, and incremental vs full ledger-only reconstruction) passes cleanly with measured JSON and Markdown artifacts persisted in docs/benchmarks/.",
-      "falsifier": "Any failed assertion, oracle mismatch, >0 payload blocks inflated during dense graph traversal or ledger-only rebuild, delta-encoded .mba blob under -delta, or missing/fabricated measurement artifact in docs/benchmarks/.",
+    "claim-state-machine-and-routing": {
+      "statement": "DecapodStateMachine manages todos/frontier DAG, exclusive leases, resource locks, dual-plane knowledge with anti-resurrection, hash-chained audit ledger, policy grants, presence, and state archives identically across backends; [repo].backend cloud/darkmatter fails closed without local fallback while local/absent preserves 100% existing Memoria behavior",
+      "falsifier": "Any regression in existing 56 tests or any silent fallback to local Git/filesystem under cloud/darkmatter mode",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/scale-100k-e2e-qualification.json",
-        "docs/benchmarks/scale-100k-qualification.md"
+        "cargo test --locked --test cloud_routing_and_object_cli (3 passed, 0 failed)",
+        "cargo test --locked --test datagram --test metadata --test history (10 passed, 0 failed)",
+        "cargo test --locked --test journey frozen_retrieval_corpus -- --exact (1 passed, 0 failed)"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-100k-downsize-and-qual",
-      "summary": "Downsize routine Memoria scale/Glacier qualification target to 100k while retaining disabled 50M theoretical-limit tests and record full 100k end-to-end Git/GC/rollover/clone/dense-graph qualification artifacts.",
-      "input_digest": "sha256:83d6830f9d27815f7bb06189121b53f276e4eac09af3aec352d8669fdae38bb5",
-      "proof_refs": [
-        "docs/benchmarks/scale-100k-e2e-qualification.json",
-        "docs/benchmarks/scale-100k-engine.json",
-        "docs/benchmarks/scale-100k-qualification.md"
-      ]
+      "id": "ckpt-memoria-240-part1",
+      "summary": "Implement #240 Part 1: pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing + custody discovery, CLI/MCP fail-closed cloud routing + object/ledger/archive subcommands, and 3-way parity tests (228 workspace tests + all 3 proof commands passing)",
+      "input_digest": "sha256:8705bcf80e7655b9f3c00d14c222b4fd878a23b5421cfd9a6078adcc9260ffb0"
     }
   ],
   "intents": {
-    "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA": {
+    "intent:change_01MAPACDBG0Y2273QFZXN862FW": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -158,88 +153,245 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+      "id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
-      "refined_intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
+      "raw_intent": "Implement unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+      "refined_intent": "Implement unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
+      "accepted_user_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code).",
       "constraints": {
         "file_touch_budget": null,
         "forbidden_paths": []
       },
       "deferred_questions": [],
+      "delivery_endpoint": {
+        "accepted_main_merge": true,
+        "candidate_attempted_elevation": false,
+        "endpoint": "pull_request",
+        "explicit_narrowing": null,
+        "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
+        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+        "remaining_steps": [
+          "verify_behavior_and_docs",
+          "decapod_validate",
+          "commit_and_push_branch",
+          "open_or_reuse_pr",
+          "await_human_pr_merge_authority"
+        ],
+        "requires_ci_checks": true,
+        "requires_pr_workflow": true,
+        "requires_review": true,
+        "standing_delegation_source": "accepted_repo_pr_workflow"
+      },
+      "delivery_phase": "planned",
+      "derived_duties": [
+        {
+          "acceptance_condition": "Acceptance criteria bind requested outcome to target interfaces.",
+          "applicability_rationale": "Outcome request requires explicit acceptance boundaries grounded in repository state.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:product:outcome_acceptance_criteria",
+          "evidence_kind": "behavior_regression_test",
+          "function": "product_research",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+          "owner": "antigravity-memoria-state-240",
+          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
+        },
+        {
+          "acceptance_condition": "Changed interfaces and error paths maintain compatibility and invariants.",
+          "applicability_rationale": "Implementation must preserve interface compatibility and handle failure paths.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:eng:architecture_and_error_paths",
+          "evidence_kind": "behavior_regression_test",
+          "function": "engineering_qa",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+          "owner": "antigravity-memoria-state-240",
+          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
+        },
+        {
+          "acceptance_condition": "Relevant regression/negative-control tests execute and cover changed behavior.",
+          "applicability_rationale": "Ordinary engineering work includes outcome-relevant tests without requiring 'test'/'fix' keywords.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:qa:behavior_relevant_tests",
+          "evidence_kind": "failing_baseline_control",
+          "function": "engineering_qa",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+          "owner": "antigravity-memoria-state-240",
+          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
+        },
+        {
+          "acceptance_condition": "Trust/custody invariants remain verified.",
+          "applicability_rationale": "Changes touching state, auth, custody, or config must preserve fail-closed recovery and security boundaries.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:secops:trust_and_recovery_boundaries",
+          "evidence_kind": "behavior_regression_test",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+          "owner": "antigravity-memoria-state-240",
+          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
+        },
+        {
+          "acceptance_condition": "Affected documentation and living specs match implemented interfaces.",
+          "applicability_rationale": "Affected CLI/RPC/config surfaces require synchronized docs and living specs.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:docs:affected_interface_docs",
+          "evidence_kind": "docs_alignment_check",
+          "function": "docs_support",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "inferred_professional_means",
+          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+          "owner": "antigravity-memoria-state-240",
+          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
+        },
+        {
+          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
+          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
+          "check_executed": false,
+          "check_passed": false,
+          "disposition": "planned",
+          "duty_id": "duty:delivery:authorized_endpoint_readback",
+          "evidence_kind": "delivery_readback",
+          "function": "security_privacy_data_ops",
+          "negative_control_verified": false,
+          "observed_execution": false,
+          "origin": "accepted_baseline_rule",
+          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+          "owner": "antigravity-memoria-state-240",
+          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
+          "represented_in_plan": true,
+          "requested_behavior_covered": false,
+          "required": true,
+          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
+        }
+      ],
       "human_questions": [],
-      "intent": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
+      "intent": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code).",
+      "original_request": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code).",
       "phases": [],
       "proof_hooks": [
+        "cargo test --locked",
         "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "No runtime storage engine, CLI command, or crate architecture changed; only test harness checkpoint defaults, #[ignore] annotations, and benchmark documentation updated.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
-          "spec_material_hash": "d89690764a24b21ecd88928e878ed894ac6c840a07de3ff941fd18bc2f50c496"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "No CLI, MCP, wire datagram, or library API surface changed.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
-          "spec_material_hash": "52c8d6ae2007bdf57ab14c96134aa64570b668ca3e8c9362b0d5cbd0c974a1fd"
+          "reason": "Documented RFC 4648 base64, storage_backend.rs (memoria.object-store.v1), decapod_state.rs, config_routing.rs, and CLI/MCP cloud fail-closed routing",
+          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
+          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
+          "spec_material_hash": "022647fd17d225d662d936aa1db6c291d10884932570c436d8a8e73f9143ddfc"
         },
         {
           "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented memoria object/ledger/archive CLI surfaces, config backend_routing, and typed fail-closed error taxonomy",
+          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
+          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
+          "spec_material_hash": "a4b1aa428a9e093ea16ea21bccf7b59536d0cdc58da50def4d343c7f6f9566db"
+        },
+        {
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated operational benchmark references to lead with routine 100k full Git/GC/rollover/clone/dense-graph qualification while keeping 50M theoretical curves archived and disabled by default.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
+          "reason": "Existing local release and sync operations remain untouched; live cloud transport wiring will follow in Phase 2",
+          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
+          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
           "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No trust boundary, signing policy, ACL, or redaction invariant changed.",
-          "reviewed_code_fingerprint": "eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e",
-          "reviewed_diff_fingerprint": "e2e9327595954420d4e6e1e676ddc3dfebff33e9e9d8e2f8c989619d1297298e",
+          "reason": "Existing security invariants (forbid unsafe_code, fail-closed SHA-256 and hash-chain verification, symlink-canonicalized cloud custody outside repository checkouts) remain satisfied",
+          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
+          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Downsize routine Memoria scale/Glacier qualification target from 50M to 100k while retaining disabled 50M theoretical-limit tests, run full 100k Git/GC/rollover/clone/dense-graph qualification, and reconcile #92/#93/#183",
+      "title": "Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
       "todo_ids": [
-        "cicd_01map40z7dkqpfhv"
+        "feat_01mapaa7kca0r8rt"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798187388Z"
+      "updated_at": "1798196054Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4b04d5665cc162ac73196066213f46862884a6243d6f53f0b92777181c934072",
+      "artifact_hash": "sha256:a663a5d934944f04b339096c2ada9e5fe430de5359e2f85dbb6b8944b2e141b1",
       "checks": [
         {
-          "name": "glacier_100k_e2e_release",
+          "name": "cargo_test_workspace",
           "status": "passed"
         },
         {
-          "name": "scale_100k_engine_default_release",
+          "name": "cloud_routing_and_object_cli",
+          "status": "passed"
+        },
+        {
+          "name": "memoria_retrieval_fixture",
+          "status": "passed"
+        },
+        {
+          "name": "memoria_schema_fixtures",
+          "status": "passed"
+        },
+        {
+          "name": "object_store_and_state_machine_parity",
           "status": "passed"
         }
       ],
@@ -248,27 +400,27 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAP43CAYMBDGXRARM47240RJ",
+            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MAP43CAYMBDGXRARM47240RJ",
+            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -277,25 +429,23 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAP43CAYMBDGXRARM47240RJ": {
+          "branch_01MAPACDXH0RSWNFP7EZTBJRZA": {
             "evidence_only": true,
-            "id": "branch_01MAP43CAYMBDGXRARM47240RJ",
-            "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+            "id": "branch_01MAPACDXH0RSWNFP7EZTBJRZA",
+            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "tests/scale_qualification_50m.rs",
-                  "tests/glacier_cli_qualification.rs",
-                  "tests/offline_recall_bench.rs",
-                  "tests/capture_latency.rs",
-                  "tests/cross_client_qualification.rs",
-                  ".github/workflows/memoria.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  "docs/benchmarks/scale-50m-architecture-and-curves.md",
-                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md"
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/codec.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "src/config.rs",
+                  "src/ops.rs",
+                  "src/store.rs",
+                  "src/main.rs",
+                  "src/mcp.rs"
                 ],
                 "proof_refs": [],
                 "scope": [
@@ -308,24 +458,31 @@
                 "action": "trajectory.record",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "tests/scale_qualification_50m.rs",
-                  "tests/glacier_cli_qualification.rs",
-                  "tests/offline_recall_bench.rs",
-                  "tests/capture_latency.rs",
-                  "tests/lineage_qualification.rs",
-                  "docs/benchmarks/scale-100k-qualification.md",
-                  "docs/benchmarks/scale-100k-e2e-qualification.json",
-                  "docs/benchmarks/scale-100k-engine.json",
-                  "docs/benchmarks/scale-50m-architecture-and-curves.md",
-                  "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  "crates/memoria-core/src/codec.rs",
+                  "crates/memoria-core/src/storage_backend.rs",
+                  "crates/memoria-core/src/decapod_state.rs",
+                  "crates/memoria-core/src/config_routing.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/tests/object_store_and_state_machine.rs",
+                  "src/lib.rs",
+                  "src/config.rs",
+                  "src/ops.rs",
+                  "src/store.rs",
+                  "src/main.rs",
+                  "src/mcp.rs",
+                  "tests/cloud_routing_and_object_cli.rs",
                   ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  ".decapod/managed/specs/OPERATIONS.md"
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md"
                 ],
                 "proof_refs": [
-                  "glacier_100k_e2e_release",
-                  "scale_100k_engine_default_release"
+                  "cargo_test_workspace",
+                  "memoria_retrieval_fixture",
+                  "memoria_schema_fixtures",
+                  "object_store_and_state_machine_parity",
+                  "cloud_routing_and_object_cli"
                 ],
                 "scope": [
                   "root"
@@ -341,33 +498,35 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/memoria.yml",
-        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "docs/benchmarks/scale-50m-architecture-and-curves.md",
-        "tests/capture_latency.rs",
-        "tests/cross_client_qualification.rs",
-        "tests/glacier_cli_qualification.rs",
-        "tests/offline_recall_bench.rs",
-        "tests/scale_qualification_50m.rs"
+        "crates/memoria-core/src/codec.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/scale_store.rs",
+        "src/config.rs",
+        "src/main.rs",
+        "src/mcp.rs",
+        "src/ops.rs",
+        "src/store.rs"
       ],
-      "intent_id": "intent:change_01MAP43C2CFS21EVXX4V7Q4DPA",
+      "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
       "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        "docs/benchmarks/glacier-cli-and-50m-qualification.md",
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "docs/benchmarks/scale-100k-e2e-qualification.json",
-        "docs/benchmarks/scale-100k-engine.json",
-        "docs/benchmarks/scale-100k-qualification.md",
-        "docs/benchmarks/scale-50m-architecture-and-curves.md",
-        "tests/capture_latency.rs",
-        "tests/glacier_cli_qualification.rs",
-        "tests/lineage_qualification.rs",
-        "tests/offline_recall_bench.rs",
-        "tests/scale_qualification_50m.rs"
+        ".decapod/managed/specs/INTERFACES.md",
+        "crates/memoria-core/src/codec.rs",
+        "crates/memoria-core/src/config_routing.rs",
+        "crates/memoria-core/src/decapod_state.rs",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/scale_store.rs",
+        "crates/memoria-core/src/storage_backend.rs",
+        "crates/memoria-core/tests/object_store_and_state_machine.rs",
+        "src/config.rs",
+        "src/lib.rs",
+        "src/main.rs",
+        "src/mcp.rs",
+        "src/ops.rs",
+        "src/store.rs",
+        "tests/cloud_routing_and_object_cli.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -375,10 +534,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAP43CAYMBDGXRARM47240RJ",
+      "run_id": "branch_01MAPACDXH0RSWNFP7EZTBJRZA",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01map40z7dkqpfhv",
+      "task_id": "feat_01mapaa7kca0r8rt",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -51,6 +51,7 @@ pub fn capture(request: Capture) -> std::result::Result<Value, String> {
 }
 
 pub fn status(rev: &str) -> std::result::Result<Value, String> {
+    crate::config::ensure_local_or_fail_closed_cloud("status")?;
     let commit = memoria_core::store::revision(rev)?;
     if crate::glacier_cli::is_glacier_commit(&commit) {
         return crate::glacier_cli::glacier_status(&commit);
@@ -114,6 +115,9 @@ pub fn discover() -> Value {
             "store-boundaries",
             "store-boundaries --check",
             "verify-forwarded-reference",
+            "object <put|get|head|list>",
+            "ledger <append|stream>",
+            "archive <seal|list|get>",
         ] {
             if !cmds.iter().any(|v| v.as_str() == Some(extra)) {
                 cmds.push(serde_json::json!(extra));

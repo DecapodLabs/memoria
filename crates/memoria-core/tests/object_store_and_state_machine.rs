@@ -1,0 +1,1341 @@
+//! Comprehensive behavioral parity and adversarial security tests for:
+//! - RFC 4648 pure-Rust Base64 (`codec::base64_{encode,decode}`)
+//! - Full S3-style `memoria.object-store.v1` storage backend across `GitFsBackend`,
+//!   `InMemoryBackend`, and `CloudObjectStoreBackend` (over `InMemoryBackend::handle_wire_{write,read}`)
+//! - Unified backend-agnostic `DecapodStateMachine`
+//! - `.decapod/config.toml` `[repo].backend` routing & machine-local Cloud custody discovery
+
+use memoria_core::{
+    codec::{base64_decode, base64_encode, sha256_hex},
+    config_routing::{
+        compute_device_key_scope_key, compute_origin_session_scope_name,
+        compute_session_scope_hash, detect_container_signer_socket_from, parse_backend_mode,
+        parse_decapod_config_toml, resolve_backend_routing, resolve_local_sidecar_path,
+        resolve_machine_data_dir_with_env, CloudCustodyPaths, DecapodBackendMode,
+        DEFAULT_CLOUD_ORIGIN,
+    },
+    decapod_state::{
+        AgentPresence, DecapodStateMachine, DynDecapodStateMachine, KnowledgePutRequest,
+        KnowledgeQueryRequest, PolicyGrantDoc, TodoAddInput, TodoFilter, TodoStatus,
+        TodoUpdateInput, GOVERNANCE_AUDIT_LEDGER,
+    },
+    scale_store::{EdgeRecord, GlacierBitemporal, GlacierBitemporalStatus},
+    storage_backend::{
+        compute_ledger_entry_sha256, ArchiveFormat, ArchiveListQuery, AtomicCommitRequest,
+        BinaryObjectRecord, CloudObjectStoreBackend, CloudRpcTransport, EdgeLookupQuery,
+        GitFsBackend, InMemoryBackend, LedgerAppendRequest, LedgerReadQuery, MemoriaBackendKind,
+        MemoriaStorageBackend, ObjectListQuery, RecordIndexHints, StorageRefCasOp,
+        StoredObjectKind, MAX_NATIVE_OBJECT_BYTES, MEMORIA_LEDGER_GENESIS_SHA256,
+        MEMORIA_OBJECT_STORE_SCHEMA_VERSION,
+    },
+    DatagramPlane, Metadata, NodeKind, Sensitivity,
+};
+use serde_json::{json, Value};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+};
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(label: &str) -> Self {
+        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let p = std::env::temp_dir().join(format!(
+            "memoria-objstore-{label}-{}-{seq}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&p).unwrap();
+        Self(p)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[derive(Clone, Copy)]
+enum TamperMode {
+    None,
+    CorruptObjectByte,
+    BreakLedgerChain,
+    SkipLedgerSeq,
+}
+
+/// Wire transport wrapper over `InMemoryBackend::handle_wire_{write,read}` with optional
+/// adversarial tamper injection to verify fail-closed verification in `CloudObjectStoreBackend`.
+struct AdversarialLoopbackTransport {
+    inner: Arc<InMemoryBackend>,
+    tamper: Mutex<TamperMode>,
+}
+
+impl AdversarialLoopbackTransport {
+    fn new() -> Self {
+        Self {
+            inner: Arc::new(InMemoryBackend::new()),
+            tamper: Mutex::new(TamperMode::None),
+        }
+    }
+
+    fn set_tamper(&self, mode: TamperMode) {
+        *self.tamper.lock().unwrap() = mode;
+    }
+}
+
+impl CloudRpcTransport for AdversarialLoopbackTransport {
+    fn call_memoria_write(&self, payload: &Value) -> Result<Value, String> {
+        self.inner.handle_wire_write(payload)
+    }
+
+    fn call_memoria_read(&self, payload: &Value) -> Result<Value, String> {
+        let mut resp = self.inner.handle_wire_read(payload)?;
+        let mode = *self.tamper.lock().unwrap();
+        match mode {
+            TamperMode::None => {}
+            TamperMode::CorruptObjectByte => {
+                if let Some(arr) = resp.get_mut("objects").and_then(Value::as_array_mut) {
+                    if let Some(first) = arr.first_mut() {
+                        if let Some(b64) = first.get("data_b64").and_then(Value::as_str) {
+                            let mut bytes = base64_decode(b64).unwrap();
+                            if !bytes.is_empty() {
+                                bytes[0] ^= 0xff;
+                            } else {
+                                bytes.push(0x42);
+                            }
+                            first["data_b64"] = json!(base64_encode(&bytes));
+                        }
+                    }
+                }
+            }
+            TamperMode::BreakLedgerChain => {
+                if let Some(entries) = resp
+                    .pointer_mut("/ledger_page/entries")
+                    .and_then(Value::as_array_mut)
+                {
+                    if let Some(last) = entries.last_mut() {
+                        // Replace prev_entry_sha256 with a forged hash and recompute entry_sha256
+                        // so single-entry check would pass if chain linkage weren't enforced.
+                        let forged_prev =
+                            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+                        let lname = last["ledger_name"].as_str().unwrap().to_owned();
+                        let seq = last["seq"].as_u64().unwrap();
+                        let kind = last["entry_kind"].as_str().unwrap().to_owned();
+                        let psha = last["payload_sha256"].as_str().unwrap().to_owned();
+                        let forged_entry_sha =
+                            compute_ledger_entry_sha256(&lname, seq, forged_prev, &kind, &psha);
+                        last["prev_entry_sha256"] = json!(forged_prev);
+                        last["entry_sha256"] = json!(forged_entry_sha);
+                    }
+                }
+            }
+            TamperMode::SkipLedgerSeq => {
+                if let Some(entries) = resp
+                    .pointer_mut("/ledger_page/entries")
+                    .and_then(Value::as_array_mut)
+                {
+                    if entries.len() >= 2 {
+                        // Drop the middle entry to simulate server-side omission / censorship.
+                        entries.remove(0);
+                    }
+                }
+            }
+        }
+        Ok(resp)
+    }
+}
+
+fn make_three_backends() -> (
+    TempDir,
+    Vec<(MemoriaBackendKind, Arc<dyn MemoriaStorageBackend>)>,
+) {
+    let dir = TempDir::new("parity-gitfs");
+    let gitfs: Arc<dyn MemoriaStorageBackend> = Arc::new(GitFsBackend::open_repo(&dir.0).unwrap());
+    let mem: Arc<dyn MemoriaStorageBackend> = Arc::new(InMemoryBackend::new());
+    let cloud: Arc<dyn MemoriaStorageBackend> =
+        Arc::new(CloudObjectStoreBackend::new(InMemoryBackend::new()));
+    (
+        dir,
+        vec![
+            (MemoriaBackendKind::GitFs, gitfs),
+            (MemoriaBackendKind::InMemory, mem),
+            (MemoriaBackendKind::CloudObjectStore, cloud),
+        ],
+    )
+}
+
+// ============================================================================
+// 1. RFC 4648 Base64 & Canonical Ledger Hash Tests
+// ============================================================================
+
+#[test]
+fn base64_rfc4648_vectors_and_strict_adversarial_rejection() {
+    // RFC 4648 Section 10 test vectors.
+    let vectors = [
+        (b"".as_slice(), ""),
+        (b"f", "Zg=="),
+        (b"fo", "Zm8="),
+        (b"foo", "Zm9v"),
+        (b"foob", "Zm9vYg=="),
+        (b"fooba", "Zm9vYmE="),
+        (b"foobar", "Zm9vYmFy"),
+    ];
+    for (raw, expected) in vectors {
+        assert_eq!(base64_encode(raw), expected);
+        assert_eq!(base64_decode(expected).unwrap(), raw);
+    }
+
+    // Full binary alphabet round-trip.
+    let all_bytes: Vec<u8> = (0u8..=255u8).collect();
+    let encoded = base64_encode(&all_bytes);
+    assert_eq!(base64_decode(&encoded).unwrap(), all_bytes);
+
+    // Strict rejection cases.
+    assert!(base64_decode("abc").is_err(), "non-multiple-of-4 length");
+    assert!(base64_decode("Zm9v!===").is_err(), "invalid alphabet");
+    assert!(base64_decode("Zg==Zg==").is_err(), "stray middle padding");
+    assert!(base64_decode("Zh==").is_err(), "non-canonical trailing bits (2-pad)");
+    assert!(base64_decode("Zm9=").is_err(), "non-canonical trailing bits (1-pad)");
+}
+
+#[test]
+fn canonical_ledger_hash_matches_spec_byte_for_byte() {
+    let payload_sha = sha256_hex(b"{\"event\":\"boot\"}");
+    let expected = sha256_hex(
+        format!(
+            "memoria.ledger.v1\ndecapod/governance/audit\n1\n{MEMORIA_LEDGER_GENESIS_SHA256}\naudit.boot\n{payload_sha}"
+        )
+        .as_bytes(),
+    );
+    let actual = compute_ledger_entry_sha256(
+        "decapod/governance/audit",
+        1,
+        MEMORIA_LEDGER_GENESIS_SHA256,
+        "audit.boot",
+        &payload_sha,
+    );
+    assert_eq!(actual, expected);
+    assert_eq!(actual.len(), 64);
+    assert_eq!(MEMORIA_OBJECT_STORE_SCHEMA_VERSION, "memoria.object-store.v1");
+}
+
+// ============================================================================
+// 2. 3-Way Parity: S3 Objects, Head, Cursor Pagination, if_none_match, Tamper
+// ============================================================================
+
+#[test]
+fn three_backend_parity_s3_objects_head_list_and_if_none_match() {
+    let (_tmp, backends) = make_three_backends();
+
+    for (expected_kind, backend) in backends {
+        assert_eq!(backend.backend_kind(), expected_kind);
+        assert_eq!(
+            backend.requires_git_gates(),
+            expected_kind == MemoriaBackendKind::GitFs
+        );
+
+        // Put 5 objects across two prefixes & kinds.
+        let items = [
+            ("docs/a.txt", StoredObjectKind::Raw, b"alpha".as_slice()),
+            ("docs/b.txt", StoredObjectKind::Raw, b"bravo".as_slice()),
+            ("docs/c.txt", StoredObjectKind::Manifest, b"charlie".as_slice()),
+            ("docs/d.txt", StoredObjectKind::Raw, b"delta".as_slice()),
+            ("other/z.bin", StoredObjectKind::OverflowBlob, b"\x00\x01\x02".as_slice()),
+        ];
+        for (k, kind, body) in items {
+            let obj = BinaryObjectRecord::new(k, kind, body.to_vec())
+                .unwrap()
+                .with_content_type("application/octet-stream")
+                .with_metadata(json!({"tag": k}))
+                .with_if_none_match(true);
+            let resp = backend.put_object(obj, "tester").unwrap();
+            assert_eq!(resp.objects_written, 1);
+        }
+
+        // `if_none_match` MUST reject overwriting an existing key!
+        let dup = BinaryObjectRecord::new("docs/a.txt", StoredObjectKind::Raw, b"mutated".to_vec())
+            .unwrap()
+            .with_if_none_match(true);
+        let err = backend.put_object(dup, "tester").unwrap_err();
+        assert!(
+            err.contains("MEMORIA_OBJECT_EXISTS"),
+            "[{expected_kind:?}] expected MEMORIA_OBJECT_EXISTS, got: {err}"
+        );
+
+        // Exact `get_object` returns verified payload & metadata.
+        let got = backend.get_object("docs/a.txt").unwrap().unwrap();
+        assert_eq!(got.bytes, b"alpha");
+        assert_eq!(got.content_sha256, sha256_hex(b"alpha"));
+        assert_eq!(got.metadata["tag"], "docs/a.txt");
+
+        // Zero-body `head_objects` returns exact metadata without reading payloads.
+        let heads = backend
+            .head_objects(&["docs/a.txt", "docs/c.txt", "docs/missing.txt"])
+            .unwrap();
+        assert_eq!(heads.len(), 2);
+        assert_eq!(heads[0].object_key, "docs/a.txt");
+        assert_eq!(heads[0].byte_len, 5);
+        assert_eq!(heads[0].etag, sha256_hex(b"alpha"));
+        assert_eq!(heads[1].object_key, "docs/c.txt");
+        assert_eq!(heads[1].object_kind, StoredObjectKind::Manifest);
+
+        // Cursor-paginated `list_objects` with prefix filter & zero-body (`include_data: false`).
+        let page1 = backend
+            .list_objects(ObjectListQuery {
+                prefix: Some("docs/".into()),
+                object_kind: None,
+                cursor: None,
+                limit: 2,
+                include_data: false,
+            })
+            .unwrap();
+        assert_eq!(page1.heads.len(), 2);
+        assert!(page1.objects.is_empty(), "include_data=false must return zero bodies");
+        assert!(page1.truncated);
+        assert_eq!(page1.next_cursor.as_deref(), Some("docs/b.txt"));
+        assert_eq!(page1.heads[0].object_key, "docs/a.txt");
+        assert_eq!(page1.heads[1].object_key, "docs/b.txt");
+
+        let page2 = backend
+            .list_objects(ObjectListQuery {
+                prefix: Some("docs/".into()),
+                object_kind: None,
+                cursor: page1.next_cursor.clone(),
+                limit: 2,
+                include_data: true,
+            })
+            .unwrap();
+        assert_eq!(page2.heads.len(), 2);
+        assert_eq!(page2.objects.len(), 2, "include_data=true returns verified bodies");
+        assert!(!page2.truncated);
+        assert!(page2.next_cursor.is_none());
+        assert_eq!(page2.heads[0].object_key, "docs/c.txt");
+        assert_eq!(page2.heads[1].object_key, "docs/d.txt");
+
+        // `object_kind` filter parity.
+        let manifests = backend
+            .list_objects(ObjectListQuery {
+                prefix: Some("docs/".into()),
+                object_kind: Some(StoredObjectKind::Manifest),
+                cursor: None,
+                limit: 10,
+                include_data: false,
+            })
+            .unwrap();
+        assert_eq!(manifests.heads.len(), 1);
+        assert_eq!(manifests.heads[0].object_key, "docs/c.txt");
+
+        // Tampered `BinaryObjectRecord` fails closed before hitting backend.
+        let mut tampered =
+            BinaryObjectRecord::new("docs/tampered.txt", StoredObjectKind::Raw, b"clean".to_vec())
+                .unwrap();
+        tampered.bytes[0] = b'X';
+        let err = backend.put_object(tampered, "tester").unwrap_err();
+        assert!(
+            err.contains("MEMORIA_OBJECT_CORRUPT"),
+            "[{expected_kind:?}] expected MEMORIA_OBJECT_CORRUPT, got: {err}"
+        );
+    }
+}
+
+// ============================================================================
+// 3. 3-Way Parity: Hash-Chained Ledgers, Idempotency, Streaming & Rollback
+// ============================================================================
+
+#[test]
+fn three_backend_parity_hash_chained_ledgers_and_idempotency() {
+    let (_tmp, backends) = make_three_backends();
+
+    let mut golden_hashes: Option<Vec<String>> = None;
+
+    for (kind, backend) in backends {
+        let e1 = backend
+            .append_ledger(
+                LedgerAppendRequest::from_json(
+                    "ops/events",
+                    "event.init",
+                    &json!({"step": 1}),
+                )
+                .unwrap()
+                .with_idempotency_key("idem-1"),
+                "agent-a",
+            )
+            .unwrap();
+        assert_eq!(e1.seq, 1);
+        assert_eq!(e1.prev_entry_sha256, MEMORIA_LEDGER_GENESIS_SHA256);
+        e1.verify_integrity().unwrap();
+
+        // Exact idempotent replay returns same entry without appending seq 2.
+        let e1_replay = backend
+            .append_ledger(
+                LedgerAppendRequest::from_json(
+                    "ops/events",
+                    "event.init",
+                    &json!({"step": 1}),
+                )
+                .unwrap()
+                .with_idempotency_key("idem-1"),
+                "agent-a",
+            )
+            .unwrap();
+        assert_eq!(e1_replay.seq, 1);
+        assert_eq!(e1_replay.entry_sha256, e1.entry_sha256);
+
+        // Conflicting payload for same `idempotency_key` MUST fail with `ledger_idempotency_conflict`!
+        let conflict = backend
+            .append_ledger(
+                LedgerAppendRequest::from_json(
+                    "ops/events",
+                    "event.init",
+                    &json!({"step": 999}),
+                )
+                .unwrap()
+                .with_idempotency_key("idem-1"),
+                "agent-a",
+            )
+            .unwrap_err();
+        assert!(
+            conflict.contains("ledger_idempotency_conflict"),
+            "[{kind:?}] expected ledger_idempotency_conflict, got: {conflict}"
+        );
+
+        // Append seq 2 & seq 3 atomically in ONE commit and verify chaining!
+        let batch = backend
+            .commit_atomic(&AtomicCommitRequest {
+                ledger_appends: vec![
+                    LedgerAppendRequest::from_json(
+                        "ops/events",
+                        "event.work",
+                        &json!({"step": 2}),
+                    )
+                    .unwrap()
+                    .with_expected_prev(1, e1.entry_sha256.clone()),
+                    LedgerAppendRequest::from_json(
+                        "ops/events",
+                        "event.done",
+                        &json!({"step": 3}),
+                    )
+                    .unwrap(),
+                ],
+                actor: "agent-b".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(batch.ledger_entries.len(), 2);
+        let e2 = &batch.ledger_entries[0];
+        let e3 = &batch.ledger_entries[1];
+        assert_eq!(e2.seq, 2);
+        assert_eq!(e2.prev_entry_sha256, e1.entry_sha256);
+        assert_eq!(e3.seq, 3);
+        assert_eq!(e3.prev_entry_sha256, e2.entry_sha256);
+
+        // Bounded cursor streaming with anchor verification across pages!
+        let p1 = backend
+            .stream_ledger(LedgerReadQuery {
+                ledger_name: "ops/events".into(),
+                after_seq: 0,
+                entry_kind: None,
+                limit: 2,
+                expected_anchor_sha256: None,
+            })
+            .unwrap();
+        assert_eq!(p1.entries.len(), 2);
+        assert!(p1.has_more);
+        assert_eq!(p1.head_seq, 3);
+        assert_eq!(p1.next_after_seq, 2);
+
+        let p2 = backend
+            .stream_ledger(LedgerReadQuery {
+                ledger_name: "ops/events".into(),
+                after_seq: p1.next_after_seq,
+                entry_kind: None,
+                limit: 2,
+                expected_anchor_sha256: Some(p1.entries.last().unwrap().entry_sha256.clone()),
+            })
+            .unwrap();
+        assert_eq!(p2.entries.len(), 1);
+        assert!(!p2.has_more);
+        assert_eq!(p2.entries[0].seq, 3);
+        assert_eq!(p2.entries[0].entry_sha256, p2.head_sha256);
+
+        // Wrong anchor hash MUST fail closed!
+        let bad_anchor = backend
+            .stream_ledger(LedgerReadQuery {
+                ledger_name: "ops/events".into(),
+                after_seq: 2,
+                entry_kind: None,
+                limit: 2,
+                expected_anchor_sha256: Some(
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+                ),
+            })
+            .unwrap_err();
+        assert!(bad_anchor.contains("MEMORIA_LEDGER_CORRUPT"));
+
+        // Verify byte-for-byte identical entry hashes across all 3 backends!
+        let hashes = vec![
+            e1.entry_sha256.clone(),
+            e2.entry_sha256.clone(),
+            e3.entry_sha256.clone(),
+        ];
+        match &golden_hashes {
+            None => golden_hashes = Some(hashes),
+            Some(expected) => assert_eq!(
+                &hashes, expected,
+                "[{kind:?}] ledger hashes diverged across backends"
+            ),
+        }
+    }
+}
+
+// ============================================================================
+// 4. 3-Way Parity: >1 MiB Chunked Immutable Archives, Immutability & ACID Rollback
+// ============================================================================
+
+#[test]
+fn three_backend_parity_chunked_immutable_archives_and_acid_rollback() {
+    let (_tmp, backends) = make_three_backends();
+
+    // Deterministic >2.2 MiB archive payload exceeding single 1 MiB object limit!
+    let mut big_payload = vec![0u8; MAX_NATIVE_OBJECT_BYTES * 2 + 123_456];
+    for (i, b) in big_payload.iter_mut().enumerate() {
+        *b = ((i.wrapping_mul(31) ^ (i >> 8)) & 0xff) as u8;
+    }
+    let expected_sha = sha256_hex(&big_payload);
+
+    for (kind, backend) in backends {
+        let sealed = backend
+            .seal_chunked_archive(
+                "arch-2026-001",
+                ArchiveFormat::Mmba0002,
+                &big_payload,
+                4096,
+                Some("00000000000000000000000000000001".into()),
+                Some("00000000000000000000000000001000".into()),
+                json!({"tier": "cold"}),
+                "compactor",
+            )
+            .unwrap();
+        assert_eq!(sealed.chunk_keys.len(), 3, "[{kind:?}] expected 3 chunks for >2 MiB payload");
+        assert_eq!(sealed.archive_sha256, expected_sha);
+        assert_eq!(sealed.total_bytes, big_payload.len() as u64);
+
+        // Reassemble & verify every chunk SHA-256 + full archive SHA-256!
+        let (rec, reassembled) = backend.read_reassembled_archive("arch-2026-001").unwrap();
+        assert_eq!(rec.archive_sha256, expected_sha);
+        assert_eq!(reassembled, big_payload);
+
+        // Resealing identical archive is idempotent.
+        let idempotent = backend
+            .seal_chunked_archive(
+                "arch-2026-001",
+                ArchiveFormat::Mmba0002,
+                &big_payload,
+                4096,
+                None,
+                None,
+                json!({}),
+                "compactor",
+            )
+            .unwrap();
+        assert_eq!(idempotent.archive_sha256, expected_sha);
+
+        // Attempting to overwrite sealed archive with DIFFERENT bytes MUST fail closed!
+        let conflict = backend
+            .seal_chunked_archive(
+                "arch-2026-001",
+                ArchiveFormat::Mmba0002,
+                b"forged replacement archive",
+                1,
+                None,
+                None,
+                json!({}),
+                "attacker",
+            )
+            .unwrap_err();
+        assert!(
+            conflict.contains("MEMORIA_ARCHIVE_IMMUTABLE_CONFLICT"),
+            "[{kind:?}] expected immutability conflict, got: {conflict}"
+        );
+
+        // List archives with prefix & format filter.
+        let listed = backend
+            .list_archives(ArchiveListQuery {
+                prefix: Some("arch-2026-".into()),
+                format: Some(ArchiveFormat::Mmba0002),
+                cursor: None,
+                limit: 10,
+            })
+            .unwrap();
+        assert_eq!(listed.archives.len(), 1);
+        assert_eq!(listed.archives[0].archive_id, "arch-2026-001");
+
+        // ACID rollback check: object + ledger + ref CAS where ref CAS fails MUST leave ZERO side effects!
+        let obj = BinaryObjectRecord::new(
+            "rollback/should-not-exist.bin",
+            StoredObjectKind::Raw,
+            b"ephemeral".to_vec(),
+        )
+        .unwrap();
+        let bad_commit = backend.commit_atomic(&AtomicCommitRequest {
+            objects: vec![obj],
+            ref_ops: vec![StorageRefCasOp::Update {
+                ref_name: "refs/test/nonexistent".into(),
+                new_oid: sha256_hex(b"v2"),
+                expected_oid: Some(sha256_hex(b"wrong-expected")),
+                expected_generation: Some(1),
+            }],
+            ledger_appends: vec![LedgerAppendRequest::from_json(
+                "rollback/ledger",
+                "should.not.commit",
+                &json!({"x": 1}),
+            )
+            .unwrap()],
+            actor: "tester".into(),
+            ..Default::default()
+        });
+        assert!(bad_commit.is_err());
+        assert!(
+            backend
+                .get_object("rollback/should-not-exist.bin")
+                .unwrap()
+                .is_none(),
+            "[{kind:?}] failed CAS must roll back staged object"
+        );
+        let rolled_ledger = backend
+            .stream_ledger(LedgerReadQuery::new("rollback/ledger"))
+            .unwrap();
+        assert_eq!(
+            rolled_ledger.head_seq, 0,
+            "[{kind:?}] failed CAS must roll back staged ledger append"
+        );
+
+        // Edges parity check.
+        backend
+            .upsert_edges(
+                vec![EdgeRecord {
+                    src: 10,
+                    dst: 20,
+                    kind: "depends_on".into(),
+                    version: 1,
+                    active: true,
+                    source_revision: "rev1".into(),
+                    asserted_by: "tester".into(),
+                    evidence_ref: "ev1".into(),
+                }],
+                "tester",
+            )
+            .unwrap();
+        let edges = backend
+            .query_edges(EdgeLookupQuery {
+                src: Some(10),
+                dst: None,
+                kind: Some("depends_on".into()),
+                active_only: true,
+                limit: 10,
+            })
+            .unwrap();
+        assert_eq!(edges.len(), 1);
+        assert_eq!(edges[0].dst, 20);
+    }
+}
+
+// ============================================================================
+// 5. Cloud Wire Adversarial Tamper Rejection Tests
+// ============================================================================
+
+#[test]
+fn cloud_object_store_rejects_wire_object_and_ledger_and_archive_tampering() {
+    let transport = Arc::new(AdversarialLoopbackTransport::new());
+    let cloud = CloudObjectStoreBackend::new(Arc::clone(&transport));
+
+    // Seed clean object, ledger (3 entries), and chunked archive.
+    cloud
+        .put_object(
+            BinaryObjectRecord::new("sec/secret.bin", StoredObjectKind::Raw, b"authentic".to_vec())
+                .unwrap(),
+            "tester",
+        )
+        .unwrap();
+    for i in 1..=3 {
+        cloud
+            .append_ledger(
+                LedgerAppendRequest::from_json("sec/audit", "audit.step", &json!({"n": i}))
+                    .unwrap(),
+                "tester",
+            )
+            .unwrap();
+    }
+    cloud
+        .seal_chunked_archive_with_chunk_size(
+            "sec-archive-1",
+            ArchiveFormat::SnapshotV1,
+            b"chunk-one-and-chunk-two-payload",
+            12,
+            2,
+            None,
+            None,
+            json!({}),
+            "tester",
+        )
+        .unwrap();
+
+    // 1. Corrupt object bytes in transit -> fail-closed SHA-256 rejection!
+    transport.set_tamper(TamperMode::CorruptObjectByte);
+    let obj_err = cloud.get_object("sec/secret.bin").unwrap_err();
+    assert!(
+        obj_err.contains("MEMORIA_OBJECT_CORRUPT"),
+        "expected MEMORIA_OBJECT_CORRUPT, got: {obj_err}"
+    );
+    let arch_err = cloud.read_reassembled_archive("sec-archive-1").unwrap_err();
+    assert!(
+        arch_err.contains("MEMORIA_OBJECT_CORRUPT") || arch_err.contains("MEMORIA_ARCHIVE_CORRUPT"),
+        "expected archive tamper rejection, got: {arch_err}"
+    );
+
+    // 2. Broken ledger hash chain -> fail-closed rejection!
+    transport.set_tamper(TamperMode::BreakLedgerChain);
+    let chain_err = cloud
+        .stream_ledger(LedgerReadQuery::new("sec/audit"))
+        .unwrap_err();
+    assert!(
+        chain_err.contains("MEMORIA_LEDGER_CORRUPT"),
+        "expected MEMORIA_LEDGER_CORRUPT on broken chain, got: {chain_err}"
+    );
+
+    // 3. Censored/omitted ledger sequence number -> fail-closed rejection!
+    transport.set_tamper(TamperMode::SkipLedgerSeq);
+    let gap_err = cloud
+        .stream_ledger(LedgerReadQuery::new("sec/audit"))
+        .unwrap_err();
+    assert!(
+        gap_err.contains("MEMORIA_LEDGER_CORRUPT"),
+        "expected MEMORIA_LEDGER_CORRUPT on omitted entry, got: {gap_err}"
+    );
+
+    // 4. Clean mode recovers immediately.
+    transport.set_tamper(TamperMode::None);
+    assert_eq!(cloud.get_object("sec/secret.bin").unwrap().unwrap().bytes, b"authentic");
+    assert_eq!(
+        cloud
+            .stream_ledger(LedgerReadQuery::new("sec/audit"))
+            .unwrap()
+            .entries
+            .len(),
+        3
+    );
+    assert_eq!(
+        cloud.read_reassembled_archive("sec-archive-1").unwrap().1,
+        b"chunk-one-and-chunk-two-payload"
+    );
+}
+
+// ============================================================================
+// 6. Full Unified DecapodStateMachine 3-Way Parity Test
+// ============================================================================
+
+#[test]
+fn decapod_state_machine_full_lifecycle_parity_across_all_three_backends() {
+    let (_tmp, backends) = make_three_backends();
+
+    for (kind, backend) in backends {
+        let sm: DynDecapodStateMachine =
+            DecapodStateMachine::new(backend, "agent-alpha").with_repository_scope("org/repo");
+
+        // --- A. Todos & Frontier DAG ---
+        let t1 = sm
+            .todo_add(TodoAddInput {
+                id: "task-1".into(),
+                title: "Build core backend".into(),
+                description: "S3 objects + ledger".into(),
+                priority: 1,
+                depends_on: vec![],
+                tags: vec!["core".into()],
+                owner: Some("agent-alpha".into()),
+                now_unix: 1000,
+            })
+            .unwrap();
+        assert_eq!(t1.status, TodoStatus::Open);
+
+        let t2 = sm
+            .todo_add(TodoAddInput {
+                id: "task-2".into(),
+                title: "Wire CLI routing".into(),
+                description: "Depends on task-1".into(),
+                priority: 2,
+                depends_on: vec!["task-1".into()],
+                tags: vec!["cli".into()],
+                owner: None,
+                now_unix: 1001,
+            })
+            .unwrap();
+        assert_eq!(t2.depends_on, vec!["task-1"]);
+
+        // Missing dependency rejected.
+        assert!(sm
+            .todo_add(TodoAddInput {
+                id: "task-bad".into(),
+                title: "Invalid dep".into(),
+                description: String::new(),
+                priority: 2,
+                depends_on: vec!["nonexistent".into()],
+                tags: vec![],
+                owner: None,
+                now_unix: 1002,
+            })
+            .is_err());
+
+        // `ready_only` returns ONLY task-1 while task-1 is still Open!
+        let ready = sm
+            .todo_list(&TodoFilter {
+                ready_only: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(ready.len(), 1);
+        assert_eq!(ready[0].id, "task-1");
+
+        // --- B. Exclusive Task Leases & Monotonic Generation Fencing ---
+        let l1 = sm.lease_claim("task-1", "agent-alpha", 600, 1010).unwrap();
+        assert_eq!(l1.lease_generation, 1);
+        assert!(!l1.released);
+
+        // Concurrent claim by agent-beta while active MUST fail!
+        let conflict = sm.lease_claim("task-1", "agent-beta", 600, 1020).unwrap_err();
+        assert!(
+            conflict.contains("DECAPOD_LEASE_HELD"),
+            "[{kind:?}] expected DECAPOD_LEASE_HELD, got: {conflict}"
+        );
+
+        // Renew extends expiry while preserving fencing token.
+        let l1_renew = sm
+            .lease_renew("task-1", "agent-alpha", l1.lease_generation, 900, 1050)
+            .unwrap();
+        assert_eq!(l1_renew.expires_at_unix, 1950);
+
+        // Release & re-claim increments monotonic generation to 2!
+        let rel = sm
+            .lease_release("task-1", "agent-alpha", l1.lease_generation, 1060)
+            .unwrap();
+        assert!(rel.released);
+        assert!(sm.lease_get("task-1").unwrap().is_none());
+
+        let l2 = sm.lease_claim("task-1", "agent-beta", 600, 1070).unwrap();
+        assert_eq!(l2.lease_generation, 2);
+        assert_eq!(l2.holder, "agent-beta");
+
+        // Stale holder presenting generation 1 is fenced out!
+        let stale_err = sm
+            .todo_update(
+                "task-1",
+                TodoUpdateInput {
+                    status: Some(TodoStatus::InProgress),
+                    now_unix: 1080,
+                    ..Default::default()
+                },
+                Some(("agent-alpha", 1)),
+            )
+            .unwrap_err();
+        assert!(stale_err.contains("DECAPOD_LEASE_FENCE"));
+
+        // Valid holder updates and completes task-1 atomically (releasing lease in same commit!).
+        let updated = sm
+            .todo_update(
+                "task-1",
+                TodoUpdateInput {
+                    status: Some(TodoStatus::InProgress),
+                    now_unix: 1080,
+                    ..Default::default()
+                },
+                Some(("agent-beta", 2)),
+            )
+            .unwrap();
+        assert_eq!(updated.status, TodoStatus::InProgress);
+
+        // task-2 cannot complete before task-1 is Done!
+        let l_t2 = sm.lease_claim("task-2", "agent-beta", 600, 1085).unwrap();
+        let unmet = sm
+            .todo_done("task-2", "agent-beta", l_t2.lease_generation, None, 1090)
+            .unwrap_err();
+        assert!(unmet.contains("DECAPOD_DEPENDENCY_UNMET"));
+
+        let done1 = sm
+            .todo_done(
+                "task-1",
+                "agent-beta",
+                2,
+                Some("proof:sha256:abc".into()),
+                1100,
+            )
+            .unwrap();
+        assert_eq!(done1.status, TodoStatus::Done);
+        assert!(sm.lease_get("task-1").unwrap().is_none());
+        assert_eq!(sm.todo_get("task-1").unwrap().unwrap().status, TodoStatus::Done);
+
+        // Now task-2 IS ready and can complete!
+        let ready2 = sm
+            .todo_list(&TodoFilter {
+                ready_only: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(ready2.len(), 1);
+        assert_eq!(ready2[0].id, "task-2");
+        let done2 = sm
+            .todo_done("task-2", "agent-beta", l_t2.lease_generation, None, 1110)
+            .unwrap();
+        assert_eq!(done2.status, TodoStatus::Done);
+
+        // --- C. Resource Locks ---
+        let lk1 = sm
+            .lock_acquire("crates/memoria-core/src/lib.rs", "agent-alpha", Some("task-1".into()), 300, 1200)
+            .unwrap();
+        assert_eq!(lk1.fencing_token, 1);
+        assert!(sm
+            .lock_acquire("crates/memoria-core/src/lib.rs", "agent-beta", None, 300, 1250)
+            .is_err());
+        assert_eq!(
+            sm.lock_inspect("crates/memoria-core/src/lib.rs")
+                .unwrap()
+                .unwrap()
+                .holder,
+            "agent-alpha"
+        );
+        sm.lock_release("crates/memoria-core/src/lib.rs", "agent-alpha", 1, 1260)
+            .unwrap();
+        assert!(sm.lock_inspect("crates/memoria-core/src/lib.rs").unwrap().is_none());
+        let lk2 = sm
+            .lock_acquire("crates/memoria-core/src/lib.rs", "agent-beta", None, 300, 1270)
+            .unwrap();
+        assert_eq!(lk2.fencing_token, 2);
+
+        // --- D. Dual-Plane Knowledge, Overflow Blobs, Sensitivity & Redaction Anti-Resurrection ---
+        let mut meta_adv = Metadata::default();
+        meta_adv.set(NodeKind::Note);
+        let long_advisory = format!("advisory harbor architecture {}", "detail ".repeat(60));
+        assert!(long_advisory.len() > 240);
+        let cap_adv = sm
+            .knowledge_put(KnowledgePutRequest {
+                writer_id: "agent-alpha".into(),
+                record_id: None,
+                plane: DatagramPlane::AdvisoryMemory,
+                sensitivity: Sensitivity::Internal,
+                metadata: meta_adv,
+                payload: long_advisory.clone(),
+                overflow_bytes: None,
+                provenance: "session:alpha".into(),
+                time_unix: 1300,
+                source_id: 1,
+                labels: vec![7],
+                bitemporal: None,
+                hints: RecordIndexHints {
+                    scope: Some("arch".into()),
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+        assert!(cap_adv.overflow_sha256.is_some());
+
+        let mut meta_ctrl = Metadata::default();
+        meta_ctrl.set(NodeKind::Decision);
+        let cap_ctrl = sm
+            .knowledge_put(KnowledgePutRequest {
+                writer_id: "agent-alpha".into(),
+                record_id: None,
+                plane: DatagramPlane::ControlPlane,
+                sensitivity: Sensitivity::Restricted,
+                metadata: meta_ctrl,
+                payload: "control harbor policy gate approval".into(),
+                overflow_bytes: None,
+                provenance: "kernel:audit".into(),
+                time_unix: 1305,
+                source_id: 2,
+                labels: vec![7],
+                bitemporal: Some(GlacierBitemporal {
+                    valid_from_unix: Some(1300),
+                    valid_until_unix: Some(2000),
+                    recorded_at_unix: 1305,
+                    status: GlacierBitemporalStatus::Active,
+                    superseded_by: None,
+                }),
+                hints: RecordIndexHints {
+                    scope: Some("arch".into()),
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+
+        // Plane separation: AdvisoryMemory query NEVER returns ControlPlane records!
+        let adv_hits = sm
+            .knowledge_query(&KnowledgeQueryRequest {
+                required_plane: Some(DatagramPlane::AdvisoryMemory),
+                words: vec!["harbor".into()],
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(adv_hits.len(), 1);
+        assert_eq!(adv_hits[0].record_id, cap_adv.record_id);
+
+        // Overflow blob fetched & SHA-256 verified!
+        let view = sm.knowledge_get(cap_adv.record_id, true).unwrap().unwrap();
+        assert_eq!(view.overflow_bytes.unwrap(), long_advisory.as_bytes());
+
+        // Sensitivity ceiling excludes Restricted when max_sensitivity == Confidential!
+        let capped = sm
+            .knowledge_query(&KnowledgeQueryRequest {
+                required_plane: Some(DatagramPlane::ControlPlane),
+                max_sensitivity: Some(Sensitivity::Confidential),
+                words: vec!["harbor".into()],
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(capped.is_empty());
+
+        let allowed_ctrl = sm
+            .knowledge_query(&KnowledgeQueryRequest {
+                required_plane: Some(DatagramPlane::ControlPlane),
+                max_sensitivity: Some(Sensitivity::Restricted),
+                words: vec!["harbor".into()],
+                as_of_unix: Some(1500),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(allowed_ctrl.len(), 1);
+        assert_eq!(allowed_ctrl[0].record_id, cap_ctrl.record_id);
+
+        // Redaction + Anti-Resurrection!
+        sm.knowledge_redact("agent-alpha", cap_adv.record_id, "pii cleanup", 1400)
+            .unwrap();
+        let after_redact = sm
+            .knowledge_query(&KnowledgeQueryRequest {
+                required_plane: Some(DatagramPlane::AdvisoryMemory),
+                words: vec!["harbor".into()],
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(after_redact.is_empty());
+        let tomb = sm.knowledge_get(cap_adv.record_id, true).unwrap().unwrap();
+        assert!(tomb.record.redacted);
+        assert!(tomb.overflow_bytes.is_none());
+
+        // Attempting to resurrect the redacted RecordId MUST fail closed!
+        let resurrect_err = sm
+            .knowledge_put(KnowledgePutRequest {
+                writer_id: "agent-beta".into(),
+                record_id: Some(cap_adv.record_id),
+                plane: DatagramPlane::AdvisoryMemory,
+                sensitivity: Sensitivity::PublicSafe,
+                metadata: meta_adv,
+                payload: "attempted resurrection".into(),
+                overflow_bytes: None,
+                provenance: "attacker".into(),
+                time_unix: 1410,
+                source_id: 1,
+                labels: vec![],
+                bitemporal: None,
+                hints: RecordIndexHints::default(),
+            })
+            .unwrap_err();
+        assert!(
+            resurrect_err.contains("DECAPOD_REDACTION_ANTI_RESURRECTION"),
+            "[{kind:?}] expected anti-resurrection rejection, got: {resurrect_err}"
+        );
+
+        // --- E. Policy Grants CAS & Disjoint Presence ---
+        let mut grants = BTreeMap::new();
+        grants.insert("merge_gate".into(), json!({"required": true}));
+        let p_ref1 = sm
+            .policy_put_cas(
+                PolicyGrantDoc {
+                    grants: grants.clone(),
+                    updated_at_unix: 1500,
+                    ..Default::default()
+                },
+                None,
+            )
+            .unwrap();
+        assert_eq!(p_ref1.generation, 1);
+
+        // Wrong expected_generation fails CAS!
+        assert!(sm
+            .policy_put_cas(
+                PolicyGrantDoc {
+                    grants: grants.clone(),
+                    updated_at_unix: 1501,
+                    ..Default::default()
+                },
+                None,
+            )
+            .is_err());
+
+        grants.insert("deploy_gate".into(), json!({"approvals": 2}));
+        let p_ref2 = sm
+            .policy_put_cas(
+                PolicyGrantDoc {
+                    grants,
+                    updated_at_unix: 1502,
+                    ..Default::default()
+                },
+                Some(1),
+            )
+            .unwrap();
+        assert_eq!(p_ref2.generation, 2);
+        let (pdoc, _) = sm.policy_get().unwrap().unwrap();
+        assert_eq!(pdoc.grants.len(), 2);
+
+        sm.presence_heartbeat(AgentPresence {
+            agent_id: "agent-alpha".into(),
+            status: "active".into(),
+            active_task_id: None,
+            heartbeat_at_unix: 1510,
+            metadata: json!({"host": "dev-1"}),
+        })
+        .unwrap();
+        sm.presence_heartbeat(AgentPresence {
+            agent_id: "agent-beta".into(),
+            status: "idle".into(),
+            active_task_id: None,
+            heartbeat_at_unix: 1511,
+            metadata: json!({"host": "dev-2"}),
+        })
+        .unwrap();
+        let pres = sm.presence_list().unwrap();
+        assert_eq!(pres.len(), 2);
+        assert_eq!(pres[0].agent_id, "agent-alpha");
+        assert_eq!(pres[1].agent_id, "agent-beta");
+
+        // --- F. Governance Audit Ledger & Verifiable State Snapshot Archive ---
+        let explicit_audit = sm
+            .audit_append(
+                "custom.checkpoint",
+                &json!({"milestone": "m1"}),
+                Some("ckpt-m1"),
+            )
+            .unwrap();
+        let explicit_audit_replay = sm
+            .audit_append(
+                "custom.checkpoint",
+                &json!({"milestone": "m1"}),
+                Some("ckpt-m1"),
+            )
+            .unwrap();
+        assert_eq!(explicit_audit.seq, explicit_audit_replay.seq);
+        assert_eq!(explicit_audit.entry_sha256, explicit_audit_replay.entry_sha256);
+
+        let snap_archive = sm.seal_state_archive("state-snap-001", 1600).unwrap();
+        assert_eq!(snap_archive.format, ArchiveFormat::SnapshotV1);
+        let listed_snaps = sm.list_state_archives(ArchiveListQuery::default()).unwrap();
+        assert_eq!(listed_snaps.archives.len(), 1);
+        let (_arec, snap_val) = sm.read_state_archive("state-snap-001").unwrap();
+        assert_eq!(snap_val["frontier"]["todos"]["task-1"]["status"], "done");
+        assert_eq!(snap_val["presence"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            snap_val["audit_head"]["ledger_name"],
+            GOVERNANCE_AUDIT_LEDGER
+        );
+
+        // Full audit stream verifies unbroken hash chain from genesis to head!
+        let full_audit = sm.audit_stream(0, 100, None).unwrap();
+        assert!(full_audit.entries.len() >= 9);
+        assert!(!full_audit.has_more);
+        assert_eq!(full_audit.entries[0].seq, 1);
+        assert_eq!(
+            full_audit.entries[0].prev_entry_sha256,
+            MEMORIA_LEDGER_GENESIS_SHA256
+        );
+    }
+}
+
+// ============================================================================
+// 7. `.decapod/config.toml` Routing & Shared Cloud Custody Formula Tests
+// ============================================================================
+
+#[test]
+fn config_routing_parses_all_backend_modes_and_custody_hashes_match_decapod() {
+    // 1. Direct TOML parsing for every mode + comments + fail-closed unknown values.
+    let parsed_cloud = parse_decapod_config_toml(
+        r#"
+        # Top comment
+        [repo]
+        product_name = "Demo"
+        backend = "cloud" # inline comment
+        [cloud]
+        origin = "https://api.decapodlabs.ai"
+        repository = "DecapodLabs/demo"
+        "#,
+    )
+    .unwrap();
+    assert_eq!(parsed_cloud.backend.as_deref(), Some("cloud"));
+    assert_eq!(
+        parse_backend_mode(parsed_cloud.backend.as_deref()).unwrap(),
+        DecapodBackendMode::CloudObjectStore
+    );
+    assert_eq!(
+        parsed_cloud.cloud_origin.as_deref(),
+        Some("https://api.decapodlabs.ai")
+    );
+    assert_eq!(
+        parsed_cloud.cloud_repository.as_deref(),
+        Some("DecapodLabs/demo")
+    );
+
+    assert_eq!(
+        parse_backend_mode(Some("darkmatter")).unwrap(),
+        DecapodBackendMode::CloudObjectStore
+    );
+    assert_eq!(
+        parse_backend_mode(Some("local")).unwrap(),
+        DecapodBackendMode::LocalSidecar
+    );
+    assert_eq!(
+        parse_backend_mode(Some("state")).unwrap(),
+        DecapodBackendMode::LocalSidecar
+    );
+    assert_eq!(
+        parse_backend_mode(Some("sidecar")).unwrap(),
+        DecapodBackendMode::LocalSidecar
+    );
+    assert_eq!(
+        parse_backend_mode(None).unwrap(),
+        DecapodBackendMode::LocalStandalone
+    );
+    assert!(parse_backend_mode(Some("unknown_backend"))
+        .unwrap_err()
+        .contains("UNSUPPORTED_REPO_BACKEND"));
+
+    // 2. Filesystem routing resolution across cloud, darkmatter, local, state, and standalone dirs.
+    let root = TempDir::new("routing-matrix");
+
+    let standalone = root.0.join("standalone");
+    fs::create_dir_all(standalone.join(".git")).unwrap();
+    let r_standalone = resolve_backend_routing(&standalone).unwrap();
+    assert_eq!(r_standalone.mode, DecapodBackendMode::LocalStandalone);
+    assert!(r_standalone.sidecar_path.is_none());
+
+    let local_repo = root.0.join("my-local-repo");
+    fs::create_dir_all(local_repo.join(".decapod")).unwrap();
+    fs::write(
+        local_repo.join(".decapod/config.toml"),
+        "[repo]\nbackend = \"local\"\n",
+    )
+    .unwrap();
+    let r_local = resolve_backend_routing(&local_repo).unwrap();
+    assert_eq!(r_local.mode, DecapodBackendMode::LocalSidecar);
+    assert_eq!(
+        r_local.sidecar_path.unwrap(),
+        resolve_local_sidecar_path(&local_repo).unwrap()
+    );
+
+    let state_repo = root.0.join("my-state-repo");
+    fs::create_dir_all(state_repo.join(".decapod")).unwrap();
+    fs::write(
+        state_repo.join(".decapod/config.toml"),
+        "[repo]\nbackend = \"state\"\n",
+    )
+    .unwrap();
+    let r_state = resolve_backend_routing(&state_repo).unwrap();
+    assert_eq!(r_state.mode, DecapodBackendMode::LocalSidecar);
+    assert!(r_state
+        .sidecar_path
+        .unwrap()
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .ends_with(".decapod"));
+
+    for val in ["cloud", "darkmatter"] {
+        let cloud_repo = root.0.join(format!("repo-{val}"));
+        let nested = cloud_repo.join("sub/dir");
+        fs::create_dir_all(cloud_repo.join(".decapod")).unwrap();
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(
+            cloud_repo.join(".decapod/config.toml"),
+            format!("[repo]\nbackend = \"{val}\"\n"),
+        )
+        .unwrap();
+        let r = resolve_backend_routing(&nested).unwrap();
+        assert_eq!(r.mode, DecapodBackendMode::CloudObjectStore);
+        assert!(r.mode.is_cloud());
+        assert!(!r.mode.requires_git_gates());
+        assert_eq!(r.cloud_origin.as_deref(), Some(DEFAULT_CLOUD_ORIGIN));
+    }
+
+    // 3. Machine data dir & exact Decapod hashing formulas!
+    let xdg_dir = resolve_machine_data_dir_with_env(Some("/custom/xdg"), Some("/home/u")).unwrap();
+    assert_eq!(xdg_dir, PathBuf::from("/custom/xdg/decapod"));
+    let home_dir = resolve_machine_data_dir_with_env(None, Some("/home/u")).unwrap();
+    assert_eq!(home_dir, PathBuf::from("/home/u/.local/share/decapod"));
+    assert!(resolve_machine_data_dir_with_env(None, None).is_err());
+
+    let origin = "https://api.decapodlabs.ai";
+    let repo_slug = "DecapodLabs/memoria";
+    let main_root = PathBuf::from("/tmp/example-main-root");
+
+    let expected_proj_hash = sha256_hex(main_root.as_os_str().as_encoded_bytes());
+    let expected_session_hash = sha256_hex(
+        format!(
+            r#"[1,{{"origin":"{origin}","repository":"{repo_slug}","project":"{expected_proj_hash}"}}]"#
+        )
+        .as_bytes(),
+    );
+    assert_eq!(
+        compute_session_scope_hash(origin, repo_slug, &main_root),
+        expected_session_hash
+    );
+
+    let expected_origin_name = format!(
+        "origin-{}",
+        sha256_hex(format!(r#"[1,"{origin}"]"#).as_bytes())
+    );
+    assert_eq!(
+        compute_origin_session_scope_name(origin),
+        expected_origin_name
+    );
+
+    let mut dpop_input = Vec::new();
+    dpop_input.extend_from_slice(origin.as_bytes());
+    dpop_input.push(0u8);
+    dpop_input.extend_from_slice(repo_slug.as_bytes());
+    let expected_device_key = &sha256_hex(&dpop_input)[..32];
+    assert_eq!(
+        compute_device_key_scope_key("https://api.decapodlabs.ai/", repo_slug),
+        expected_device_key
+    );
+
+    // Custody path discovery rejects paths inside repository and detects signer socket!
+    let outside_data = root.0.join("machine-data/decapod");
+    let custody = CloudCustodyPaths::discover_in(
+        &outside_data,
+        origin,
+        repo_slug,
+        &local_repo,
+        detect_container_signer_socket_from(Some("/run/decapod/signer.sock")),
+    )
+    .unwrap();
+    assert!(custody.has_any_auth_material());
+    assert!(custody
+        .device_key_path
+        .ends_with(format!("device-keys/{expected_device_key}.pkcs8.json")));
+    assert!(CloudCustodyPaths::discover_in(
+        &local_repo.join("leak"),
+        origin,
+        repo_slug,
+        &local_repo,
+        None
+    )
+    .unwrap_err()
+    .contains("CLOUD_CUSTODY_FORBIDDEN"));
+}

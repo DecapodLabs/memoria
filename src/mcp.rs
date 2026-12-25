@@ -242,6 +242,17 @@ fn tool_err(code: &str, message: &str) -> Value {
     })
 }
 
+fn tool_err_classified(default_code: &str, message: &str) -> Value {
+    let code = if message.starts_with("CLOUD_AUTH_REQUIRED:") {
+        "cloud_auth_required"
+    } else if message.starts_with("CLOUD_TRANSPORT_UNAVAILABLE:") {
+        "cloud_transport_unavailable"
+    } else {
+        default_code
+    };
+    tool_err(code, message)
+}
+
 fn reject_store_override(args: &Value) -> Result<(), Value> {
     if let Some(obj) = args.as_object() {
         for forbidden in ["store", "repo", "store_path", "repo_path"] {
@@ -337,7 +348,7 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                     };
                     match recall(req) {
                         Ok(v) => tool_ok(v),
-                        Err(e) => tool_err("recall_failed", &e),
+                        Err(e) => tool_err_classified("recall_failed", &e),
                     }
                 }
                 "memoria_provenance" => {
@@ -353,22 +364,26 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                     let rev = args.get("revision").and_then(|v| v.as_str());
                     match provenance(target, rev) {
                         Ok(v) => tool_ok(v),
-                        Err(e) => tool_err("provenance_failed", &e),
+                        Err(e) => tool_err_classified("provenance_failed", &e),
                     }
                 }
                 "memoria_status" => {
                     let rev = args.get("revision").and_then(|v| v.as_str()).unwrap_or("HEAD");
                     match status(rev) {
                         Ok(v) => tool_ok(v),
-                        Err(e) => tool_err("status_failed", &e),
+                        Err(e) => tool_err_classified("status_failed", &e),
                     }
                 }
                 "memoria_scan_injection" => {
-                    let rev = args.get("revision").and_then(|v| v.as_str()).unwrap_or("HEAD");
-                    let node_id = args.get("node_id").and_then(|v| v.as_u64()).map(|n| n as u32);
-                    match scan_injection(rev, node_id) {
-                        Ok(v) => tool_ok(v),
-                        Err(e) => tool_err("scan_injection_failed", &e),
+                    if let Err(e) = crate::config::ensure_local_or_fail_closed_cloud("mcp.scan_injection") {
+                        tool_err_classified("scan_injection_failed", &e)
+                    } else {
+                        let rev = args.get("revision").and_then(|v| v.as_str()).unwrap_or("HEAD");
+                        let node_id = args.get("node_id").and_then(|v| v.as_u64()).map(|n| n as u32);
+                        match scan_injection(rev, node_id) {
+                            Ok(v) => tool_ok(v),
+                            Err(e) => tool_err_classified("scan_injection_failed", &e),
+                        }
                     }
                 }
                 "memoria_remember" => {
@@ -381,7 +396,7 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         match serde_json::from_value::<RememberRequest>(args) {
                             Ok(req) => match remember(req) {
                                 Ok(v) => tool_ok(v),
-                                Err(e) => tool_err("remember_failed", &e),
+                                Err(e) => tool_err_classified("remember_failed", &e),
                             },
                             Err(e) => {
                                 tool_err("invalid_arguments", &format!("invalid RememberRequest: {e}"))
@@ -399,7 +414,7 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         match serde_json::from_value::<ReviseRequest>(args) {
                             Ok(req) => match revise(req) {
                                 Ok(v) => tool_ok(v),
-                                Err(e) => tool_err("revise_failed", &e),
+                                Err(e) => tool_err_classified("revise_failed", &e),
                             },
                             Err(e) => {
                                 tool_err("invalid_arguments", &format!("invalid ReviseRequest: {e}"))

@@ -588,3 +588,88 @@ pub fn tar_extract(tar: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
     }
     Ok(files)
 }
+
+/// Strict RFC 4648 standard Base64 encoder (pure Rust, zero dependencies, zero unsafe).
+pub fn base64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    let mut i = 0usize;
+    while i + 3 <= bytes.len() {
+        let n = ((bytes[i] as u32) << 16) | ((bytes[i + 1] as u32) << 8) | (bytes[i + 2] as u32);
+        out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 6) & 0x3f) as usize] as char);
+        out.push(TABLE[(n & 0x3f) as usize] as char);
+        i += 3;
+    }
+    let rem = bytes.len() - i;
+    if rem == 1 {
+        let n = (bytes[i] as u32) << 16;
+        out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
+        out.push('=');
+        out.push('=');
+    } else if rem == 2 {
+        let n = ((bytes[i] as u32) << 16) | ((bytes[i + 1] as u32) << 8);
+        out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 6) & 0x3f) as usize] as char);
+        out.push('=');
+    }
+    out
+}
+
+/// Strict RFC 4648 standard Base64 decoder rejecting invalid alphabets, stray padding,
+/// or non-canonical non-zero trailing bits.
+pub fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
+    let raw = input.as_bytes();
+    if raw.is_empty() {
+        return Ok(Vec::new());
+    }
+    if raw.len() % 4 != 0 {
+        return Err(format!("invalid base64 length {}", raw.len()));
+    }
+    let val = |b: u8| -> Result<u8, String> {
+        match b {
+            b'A'..=b'Z' => Ok(b - b'A'),
+            b'a'..=b'z' => Ok(b - b'a' + 26),
+            b'0'..=b'9' => Ok(b - b'0' + 52),
+            b'+' => Ok(62),
+            b'/' => Ok(63),
+            _ => Err(format!("invalid base64 byte 0x{b:02x}")),
+        }
+    };
+    let mut out = Vec::with_capacity((raw.len() / 4) * 3);
+    let total_chunks = raw.len() / 4;
+    for (idx, chunk) in raw.chunks_exact(4).enumerate() {
+        let is_last = idx + 1 == total_chunks;
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        if chunk[2] == b'=' {
+            if !is_last || chunk[3] != b'=' {
+                return Err("invalid base64 padding".into());
+            }
+            if (b & 0x0f) != 0 {
+                return Err("non-canonical base64 trailing bits".into());
+            }
+            out.push((a << 2) | (b >> 4));
+        } else if chunk[3] == b'=' {
+            if !is_last {
+                return Err("invalid base64 padding".into());
+            }
+            let c = val(chunk[2])?;
+            if (c & 0x03) != 0 {
+                return Err("non-canonical base64 trailing bits".into());
+            }
+            out.push((a << 2) | (b >> 4));
+            out.push((b << 4) | (c >> 2));
+        } else {
+            let c = val(chunk[2])?;
+            let d = val(chunk[3])?;
+            out.push((a << 2) | (b >> 4));
+            out.push((b << 4) | (c >> 2));
+            out.push((c << 6) | d);
+        }
+    }
+    Ok(out)
+}

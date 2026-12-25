@@ -1,0 +1,430 @@
+//! Integration tests for `memoria` CLI & MCP `.decapod/config.toml` `[repo].backend`
+//! cloud fail-closed routing and S3-style `object` / `ledger` / `archive` subcommands.
+
+use memoria::{
+    ops::{
+        get_via_backend, provenance_via_backend, query_via_backend, recall_via_backend,
+        remember_via_backend, revise_via_backend, status_via_backend, RecallRequest,
+        RememberRequest, ReviseRequest,
+    },
+    storage_backend::{CloudObjectStoreBackend, InMemoryBackend},
+};
+use serde_json::{json, Value};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
+struct TempRepo(PathBuf);
+
+impl TempRepo {
+    fn new(label: &str) -> Self {
+        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "memoria-cli-routing-{label}-{}-{seq}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let out = Command::new("git")
+                .current_dir(&dir)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "git {:?} failed: {}",
+                args,
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        git(&["init", "-b", "main"]);
+        git(&["config", "user.name", "Memoria Test"]);
+        git(&["config", "user.email", "memoria@test.local"]);
+        fs::write(dir.join("README.md"), "test store\n").unwrap();
+        git(&["add", "README.md"]);
+        git(&["commit", "-m", "initial"]);
+        Self(dir)
+    }
+}
+
+impl Drop for TempRepo {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn run_memoria(
+    dir: &Path,
+    args: &[&str],
+    stdin_body: Option<&str>,
+    envs: &[(&str, Option<&str>)],
+) -> (bool, Value) {
+    let bin = env!("CARGO_BIN_EXE_memoria");
+    let mut cmd = Command::new(bin);
+    cmd.current_dir(dir)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        // Clear ambient cloud auth env vars so tests are hermetic!
+        .env_remove("DECAPOD_CLOUD_ACCESS_TOKEN")
+        .env_remove("DECAPOD_CONTAINER_SIGNER_SOCKET")
+        .env_remove("DECAPOD_CLOUD_ORIGIN")
+        .env_remove("DECAPOD_CLOUD_REPOSITORY")
+        .env("XDG_DATA_HOME", dir.join(".hermetic-xdg"));
+    for (k, v) in envs {
+        match v {
+            Some(val) => {
+                cmd.env(k, val);
+            }
+            None => {
+                cmd.env_remove(k);
+            }
+        }
+    }
+    let mut child = cmd.spawn().expect("spawn memoria");
+    if let Some(body) = stdin_body {
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(body.as_bytes())
+            .unwrap();
+    }
+    let out = child.wait_with_output().unwrap();
+    let stream = if out.status.success() {
+        &out.stdout
+    } else {
+        &out.stderr
+    };
+    let parsed: Value = serde_json::from_slice(stream).unwrap_or_else(|_| {
+        json!({
+            "raw_stdout": String::from_utf8_lossy(&out.stdout),
+            "raw_stderr": String::from_utf8_lossy(&out.stderr),
+        })
+    });
+    (out.status.success(), parsed)
+}
+
+#[test]
+fn cli_object_ledger_archive_work_on_local_stores() {
+    let repo = TempRepo::new("local-s3-cli");
+
+    // 1. object put / get / head / list
+    let (ok, put_res) = run_memoria(
+        &repo.0,
+        &["object", "put"],
+        Some(r#"{"object_key":"notes/hello.txt","text":"hello world","if_none_match":true}"#),
+        &[],
+    );
+    assert!(ok, "object put failed: {put_res}");
+    assert_eq!(put_res["backend"], "git_fs");
+    assert_eq!(put_res["objects_written"], 1);
+
+    let (ok_dup, dup_err) = run_memoria(
+        &repo.0,
+        &["object", "put"],
+        Some(r#"{"object_key":"notes/hello.txt","text":"overwrite","if_none_match":true}"#),
+        &[],
+    );
+    assert!(!ok_dup);
+    assert!(dup_err["error"]
+        .as_str()
+        .unwrap()
+        .contains("MEMORIA_OBJECT_EXISTS"));
+
+    let (ok, get_res) = run_memoria(&repo.0, &["object", "get", "notes/hello.txt"], None, &[]);
+    assert!(ok, "object get failed: {get_res}");
+    assert_eq!(get_res["found"], true);
+    assert_eq!(get_res["text"], "hello world");
+
+    let (ok, head_res) = run_memoria(&repo.0, &["object", "head", "notes/hello.txt"], None, &[]);
+    assert!(ok, "object head failed: {head_res}");
+    assert_eq!(head_res["object_heads"][0]["byte_len"], 11);
+
+    let (ok, list_res) = run_memoria(
+        &repo.0,
+        &["object", "list", "--prefix", "notes/", "--limit", "10"],
+        None,
+        &[],
+    );
+    assert!(ok, "object list failed: {list_res}");
+    assert_eq!(list_res["object_heads"].as_array().unwrap().len(), 1);
+    assert!(list_res["objects"].as_array().unwrap().is_empty());
+
+    // 2. ledger append / stream
+    let (ok, l1) = run_memoria(
+        &repo.0,
+        &["ledger", "append"],
+        Some(
+            r#"{"ledger_name":"cli/audit","entry_kind":"test.event","payload_json":{"k":"v"},"idempotency_key":"k1"}"#,
+        ),
+        &[],
+    );
+    assert!(ok, "ledger append failed: {l1}");
+    assert_eq!(l1["entry"]["seq"], 1);
+
+    let (ok_conflict, l_err) = run_memoria(
+        &repo.0,
+        &["ledger", "append"],
+        Some(
+            r#"{"ledger_name":"cli/audit","entry_kind":"test.event","payload_json":{"k":"DIFFERENT"},"idempotency_key":"k1"}"#,
+        ),
+        &[],
+    );
+    assert!(!ok_conflict);
+    assert!(l_err["error"]
+        .as_str()
+        .unwrap()
+        .contains("ledger_idempotency_conflict"));
+
+    let (ok, stream_res) = run_memoria(
+        &repo.0,
+        &["ledger", "stream", "cli/audit", "--after-seq", "0", "--limit", "10"],
+        None,
+        &[],
+    );
+    assert!(ok, "ledger stream failed: {stream_res}");
+    assert_eq!(
+        stream_res["ledger_page"]["entries"].as_array().unwrap().len(),
+        1
+    );
+
+    // 3. archive seal / list / get --include-data
+    let (ok, seal_res) = run_memoria(
+        &repo.0,
+        &["archive", "seal"],
+        Some(r#"{"archive_id":"cli-snap-1","format":"snapshot_v1","text":"{\"ok\":true}","record_count":1}"#),
+        &[],
+    );
+    assert!(ok, "archive seal failed: {seal_res}");
+    assert_eq!(seal_res["archive"]["archive_id"], "cli-snap-1");
+
+    let (ok, alist) = run_memoria(&repo.0, &["archive", "list", "--prefix", "cli-"], None, &[]);
+    assert!(ok, "archive list failed: {alist}");
+    assert_eq!(alist["archives"].as_array().unwrap().len(), 1);
+
+    let (ok, aget) = run_memoria(
+        &repo.0,
+        &["archive", "get", "cli-snap-1", "--include-data"],
+        None,
+        &[],
+    );
+    assert!(ok, "archive get failed: {aget}");
+    assert_eq!(aget["text"], r#"{"ok":true}"#);
+}
+
+#[test]
+fn cloud_and_darkmatter_config_fail_closed_with_zero_local_fallback() {
+    for backend_val in ["cloud", "darkmatter"] {
+        let repo = TempRepo::new(&format!("cloud-failclosed-{backend_val}"));
+        fs::create_dir_all(repo.0.join(".decapod")).unwrap();
+        fs::write(
+            repo.0.join(".decapod/config.toml"),
+            format!("[repo]\nbackend = \"{backend_val}\"\n"),
+        )
+        .unwrap();
+
+        // Without credentials -> CLOUD_AUTH_REQUIRED across ALL routed CLI commands!
+        let commands: Vec<(&[&str], Option<&str>)> = vec![
+            (&["status", "HEAD"], None),
+            (&["recall", "harbor"], None),
+            (&["provenance", "1"], None),
+            (&["get", "HEAD", "1"], None),
+            (
+                &["query"],
+                Some(r#"{"version":2,"revision":"HEAD","text":"x","hops":0,"filter":{"all":[]}}"#),
+            ),
+            (
+                &["remember"],
+                Some(r#"{"text":"should never hit local git"}"#),
+            ),
+            (
+                &["revise"],
+                Some(r#"{"target_id":1,"new_text":"should never hit local git"}"#),
+            ),
+            (&["object", "get", "a/b.txt"], None),
+            (&["ledger", "stream", "audit/main"], None),
+            (&["archive", "list"], None),
+        ];
+
+        for (args, body) in &commands {
+            let (ok, err) = run_memoria(&repo.0, args, *body, &[]);
+            assert!(!ok, "[{backend_val}] {args:?} MUST fail closed, got ok: {err}");
+            let msg = err["error"].as_str().unwrap_or("");
+            assert!(
+                msg.contains("CLOUD_AUTH_REQUIRED"),
+                "[{backend_val}] {args:?} expected CLOUD_AUTH_REQUIRED, got: {err}"
+            );
+        }
+
+        // With signer socket / token configured but no bound transport -> CLOUD_TRANSPORT_UNAVAILABLE!
+        let (ok, err) = run_memoria(
+            &repo.0,
+            &["status", "HEAD"],
+            None,
+            &[("DECAPOD_CONTAINER_SIGNER_SOCKET", Some("/tmp/fake.sock"))],
+        );
+        assert!(!ok);
+        assert!(
+            err["error"]
+                .as_str()
+                .unwrap_or("")
+                .contains("CLOUD_TRANSPORT_UNAVAILABLE"),
+            "[{backend_val}] expected CLOUD_TRANSPORT_UNAVAILABLE, got: {err}"
+        );
+
+        // MCP serve tools/call also fails closed with typed `cloud_auth_required` error!
+        let mcp_req = concat!(
+            r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"memoria_status","arguments":{}}}"#,
+            "\n",
+            r#"{"jsonrpc":"2.0","id":2,"method":"shutdown","params":{}}"#,
+            "\n"
+        );
+        let (ok, _) = run_memoria(&repo.0, &["mcp", "serve"], Some(mcp_req), &[]);
+        assert!(ok, "mcp serve stdio exits 0 on clean shutdown");
+        let bin = env!("CARGO_BIN_EXE_memoria");
+        let mut child = Command::new(bin)
+            .current_dir(&repo.0)
+            .args(["mcp", "serve"])
+            .env_remove("DECAPOD_CLOUD_ACCESS_TOKEN")
+            .env_remove("DECAPOD_CONTAINER_SIGNER_SOCKET")
+            .env("XDG_DATA_HOME", repo.0.join(".hermetic-xdg"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(mcp_req.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let first_line = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .next()
+            .unwrap()
+            .to_owned();
+        let mcp_resp: Value = serde_json::from_str(&first_line).unwrap();
+        assert_eq!(mcp_resp["result"]["isError"], true);
+        assert_eq!(
+            mcp_resp["result"]["structuredContent"]["error_code"],
+            "cloud_auth_required"
+        );
+    }
+
+    // Verify local & state config leave existing Git behavior 100% intact!
+    for local_val in ["local", "state"] {
+        let repo = TempRepo::new(&format!("local-ok-{local_val}"));
+        fs::create_dir_all(repo.0.join(".decapod")).unwrap();
+        fs::write(
+            repo.0.join(".decapod/config.toml"),
+            format!("[repo]\nbackend = \"{local_val}\"\n"),
+        )
+        .unwrap();
+        let (ok, st) = run_memoria(&repo.0, &["status", "HEAD"], None, &[]);
+        assert!(ok, "[{local_val}] local status must succeed: {st}");
+        assert_eq!(st["nodes"], 0);
+    }
+}
+
+#[test]
+fn ops_via_cloud_object_store_backend_end_to_end() {
+    let cloud = CloudObjectStoreBackend::new(InMemoryBackend::new());
+
+    let cap = remember_via_backend(
+        &cloud,
+        &RememberRequest {
+            text: "Harbor architecture decision recorded via CloudObjectStoreBackend".into(),
+            title: Some("Harbor".into()),
+            source: Some("agent:test".into()),
+            url: None,
+            labels: vec!["arch".into()],
+            time: Some(1_760_000_000),
+            classification: None,
+            importance: Some(3),
+            confidence: Some(3),
+            durability: Some(3),
+            sensitivity: Some(1),
+            sync: None,
+            branch: Some("writer-cloud".into()),
+            supersedes: None,
+            supersedes_reason: None,
+            asserted_by: None,
+            source_revision: None,
+            links: Vec::new(),
+            preview: false,
+            approval: None,
+            expected: None,
+            no_pr: true,
+            destination: None,
+            expected_store_id: None,
+            audience: None,
+            store_kind: None,
+        },
+    )
+    .unwrap();
+    let rec_id = cap["record_id"].as_str().unwrap().to_owned();
+    assert_eq!(cap["backend"], "cloud_object_store");
+
+    let st = status_via_backend(&cloud).unwrap();
+    assert_eq!(st["nodes"], 1);
+    assert_eq!(st["requires_git_gates"], false);
+
+    let recalled = recall_via_backend(
+        &cloud,
+        &RecallRequest {
+            query: "harbor".into(),
+            revision: None,
+            limit: Some(5),
+            filter: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(recalled["matches"].as_array().unwrap().len(), 1);
+    assert_eq!(recalled["matches"][0]["record_id"], rec_id);
+
+    let got = get_via_backend(&cloud, &rec_id).unwrap();
+    assert_eq!(got["found"], true);
+
+    let prov = provenance_via_backend(&cloud, &rec_id).unwrap();
+    assert_eq!(prov["provenance"], "agent:test");
+
+    let rev = revise_via_backend(
+        &cloud,
+        &ReviseRequest {
+            expected: None,
+            target_id: None,
+            query: Some(rec_id.clone()),
+            new_text: "Harbor updated decision via cloud revise".into(),
+            reason: Some("updated".into()),
+            source: None,
+            labels: Vec::new(),
+            classification: None,
+            sync: None,
+            no_pr: true,
+            revision: None,
+            destination: None,
+            expected_store_id: None,
+            audience: None,
+            store_kind: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(rev["supersedes_record_id"], rec_id);
+
+    let queried = query_via_backend(&cloud, Some("updated"), None, Some(10)).unwrap();
+    assert_eq!(queried["nodes"].as_array().unwrap().len(), 1);
+}
