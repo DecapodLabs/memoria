@@ -139,6 +139,16 @@
         "packaging/release.py prepare 0.3.0 --json",
         "packaging/test_release.py + packaging/test_runner_recovery.py (32/32)"
       ]
+    },
+    {
+      "id": "cp-release-0-3-0-spec-reviews",
+      "summary": "Bind canonical spec reviews (ARCHITECTURE, INTERFACES, OPERATIONS, SECURITY) to committed v0.3.0 release-prep diff fingerprint",
+      "input_digest": "sha256:fc2f83ccacaa6b3d2ff98a0e8ce6b72e4366e4a4ae3bdfbc1ae25cfc3908a79d",
+      "proof_refs": [
+        "cargo test --workspace --locked (61 suites, 217 passed, 0 failed)",
+        "packaging/release.py prepare 0.3.0 --json",
+        "packaging/test_release.py + packaging/test_runner_recovery.py (32/32)"
+      ]
     }
   ],
   "intents": {
@@ -186,7 +196,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated single-version release preparation section with v0.3.0 workspace bump, dynamic flake.nix version derivation, and post-tag Homebrew formula sync boundary",
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: single-version release preparation, dynamic flake.nix version, and post-tag Homebrew formula sync boundary",
           "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
           "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
           "spec_material_hash": "d89690764a24b21ecd88928e878ed894ac6c840a07de3ff941fd18bc2f50c496"
@@ -194,7 +204,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated released v0.2.0 vs v0.3.0 candidate MCP/workspace package boundary and release.py prepare 0.3.0 contract",
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: released v0.2.0 vs v0.3.0 candidate MCP/workspace package boundary and release.py prepare 0.3.0 contract",
           "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
           "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
           "spec_material_hash": "52c8d6ae2007bdf57ab14c96134aa64570b668ca3e8c9362b0d5cbd0c974a1fd"
@@ -202,7 +212,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented v0.3.0 release preparation workflow, packaging/release-allowed-signers SSH key verification, and post-merge signed tag publication handoff",
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: v0.3.0 release preparation workflow, packaging/release-allowed-signers SSH key verification, and post-merge signed tag publication handoff",
           "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
           "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
           "spec_material_hash": "5a51465f009a31804ae5f3ddd29f16b1275d5b1d16fe3e8ad702110ca9121b26"
@@ -210,7 +220,7 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No runtime security boundary, policy, or release-gate weakening; existing signed-tag authority, crates.io 403 redaction, and pre-commit/MCP confinement controls remain intact",
+          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: no runtime security boundary, policy, or release-gate weakening",
           "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
           "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
@@ -224,7 +234,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798173856Z"
+      "updated_at": "1798175104Z"
     },
     "trajectory": {
       "active_boundaries": [
