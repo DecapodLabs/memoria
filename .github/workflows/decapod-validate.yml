@@ -16,15 +16,19 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Classify diff (note-data-only vs full governance)
+      - name: Classify diff (note-data-only vs verified release-only vs full governance)
         id: classify
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels.*.name) }}
           CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           if [ -z "${CHANGE_BASE}" ] || [ "${CHANGE_BASE}" = "0000000000000000000000000000000000000000" ]; then
             echo "data_only=false" >> "$GITHUB_OUTPUT"
+            echo "release_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Bounded fetch of ONLY the exact base commit (avoids full-history downloads on data-only PRs).
@@ -33,40 +37,65 @@ jobs:
           fi
           if ! git cat-file -e "${CHANGE_BASE}^{commit}" 2>/dev/null || ! git cat-file -e "${CHANGE_HEAD}^{commit}" 2>/dev/null; then
             echo "data_only=false" >> "$GITHUB_OUTPUT"
+            echo "release_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           DIFF_LINES=$(git diff-tree --no-commit-id --no-renames --ignore-submodules=none -r --raw "${CHANGE_BASE}" "${CHANGE_HEAD}")
           if [ -z "${DIFF_LINES}" ]; then
             echo "data_only=false" >> "$GITHUB_OUTPUT"
+            echo "release_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           DATA_ONLY=true
+          RELEASE_CANDIDATE=false
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            case "${PR_HEAD_REF}" in
+              release-plz-*|release-please--*)
+                RELEASE_CANDIDATE=true
+                ;;
+            esac
+            if [ "${RELEASE_CANDIDATE}" = "false" ] && printf '%s' "${PR_LABELS_JSON:-[]}" | jq -e 'type == "array" and index("release") != null' >/dev/null 2>&1; then
+              RELEASE_CANDIDATE=true
+            fi
+          fi
+          RELEASE_ONLY="${RELEASE_CANDIDATE}"
           while IFS= read -r line; do
             [ -z "$line" ] && continue
             meta="${line%%	*}"
             path="${line#*	}"
             mode=$(printf '%s\n' "$meta" | awk '{print $2}')
             status=$(printf '%s\n' "$meta" | awk '{print $5}')
-            case "$path" in
-              note-data/graph|note-data/active/segment.bin|note-data/routing/id_directory.bin|note-data/meta/dictionaries.json) ;;
-              note-data/*)
-                rest="${path#note-data/}"
-                if ! printf '%s' "$rest" | grep -Eq '^([0-9]+|archives/[0-9a-f]{2}/[0-9]{8}\.(mba|led)|routing/terms/[0-9a-f]{2}\.rtg|edges/[0-9a-f]{2}/[0-9a-f]{3}\.adj)$'; then
+            if [ "${DATA_ONLY}" = "true" ]; then
+              case "$path" in
+                note-data/graph|note-data/active/segment.bin|note-data/routing/id_directory.bin|note-data/meta/dictionaries.json) ;;
+                note-data/*)
+                  rest="${path#note-data/}"
+                  if ! printf '%s' "$rest" | grep -Eq '^([0-9]+|archives/[0-9a-f]{2}/[0-9]{8}\.(mba|led)|routing/terms/[0-9a-f]{2}\.rtg|edges/[0-9a-f]{2}/[0-9a-f]{3}\.adj)$'; then
+                    DATA_ONLY=false
+                  fi
+                  ;;
+                *)
                   DATA_ONLY=false
-                  break
-                fi
-                ;;
-              *)
+                  ;;
+              esac
+              if [ "$mode" != "100644" ] || { [ "$status" != "A" ] && [ "$status" != "M" ]; }; then
                 DATA_ONLY=false
-                break
-                ;;
-            esac
-            if [ "$mode" != "100644" ] || { [ "$status" != "A" ] && [ "$status" != "M" ]; }; then
-              DATA_ONLY=false
-              break
+              fi
+            fi
+            if [ "${RELEASE_ONLY}" = "true" ]; then
+              case "$path" in
+                Cargo.toml|crates/memoria-core/Cargo.toml|Cargo.lock|CHANGELOG.md) ;;
+                *)
+                  RELEASE_ONLY=false
+                  ;;
+              esac
+              if [ "$mode" != "100644" ] || { [ "$status" != "A" ] && [ "$status" != "M" ]; }; then
+                RELEASE_ONLY=false
+              fi
             fi
           done <<< "${DIFF_LINES}"
           echo "data_only=${DATA_ONLY}" >> "$GITHUB_OUTPUT"
+          echo "release_only=${RELEASE_ONLY}" >> "$GITHUB_OUTPUT"
       - name: Fetch full history only for full governance validation
         if: steps.classify.outputs.data_only != 'true'
         run: git fetch --unshallow --no-tags 2>/dev/null || true
@@ -85,6 +114,12 @@ jobs:
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           echo "${OUT}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify Rust and packaging tests (verified release-only PR)
+        if: steps.classify.outputs.release_only == 'true'
+        run: |
+          set -euo pipefail
+          cargo test --locked
+          python3 -m unittest discover -s packaging -v
       - name: Cache cargo-binstall and Decapod
         if: steps.classify.outputs.data_only != 'true'
         id: cache_decapod_tools
@@ -105,21 +140,21 @@ jobs:
         env:
           # Bind validation to the immutable provider range. Never substitute
           # branch names, HEAD^, or a PR merge checkout for the event's head.
-          CHANGE_EVENT: ${{ github.event_name }}
+          CHANGE_EVENT: ${{ steps.classify.outputs.release_only == 'true' && 'push' || github.event_name }}
           CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DECAPOD_VALIDATE_REQUIRE_CHANGE_CONTEXT: 1
           DECAPOD_VALIDATE_SKIP_GIT_GATES: 1
-          # Post-merge: tree-local binary fingerprints lag the last published pin.
-          # PRs still enforce release-bound pins + drift.
-          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ github.event_name == 'push' && '1' || '' }}
+          # Post-merge and verified release-only PRs: tree-local binary fingerprints
+          # lag the last published pin; normal PRs still enforce release-bound pins + drift.
+          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ (github.event_name == 'push' || steps.classify.outputs.release_only == 'true') && '1' || '' }}
         run: |
           if [ ! -d .decapod ]; then
             decapod init --proof
           fi
           decapod validate --refresh-specs
       - name: Ensure no spec or entrypoint drift
-        if: steps.classify.outputs.data_only != 'true' && github.event_name == 'pull_request'
+        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true' && github.event_name == 'pull_request'
         # validate rewrites generated_at every run; that is not semantic drift.
         # Normalize it to HEAD before the exit-code check so only real content,
         # entrypoint, Dockerfile, or manifest hash drift fails CI.

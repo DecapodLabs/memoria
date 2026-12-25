@@ -44,6 +44,12 @@ The registry job dry-runs and publishes `memoria-core` before `memoria-ai`, veri
 
 Only trusted `main` and release jobs may populate Cachix. Verify substitution separately on clean runners with local compilation disabled (`--max-jobs 0`), using `fail-fast: false` on native matrices so healthy targets are preserved. `.github/workflows/distribution-recovery.yml` and `packaging/runner_recovery.py` recover provider-confirmed unassigned hosted runner failures (`runner_id` 0/null, zero steps, explicit hosted runner acquisition failure annotation) with bounded backoff retries via `rerun-failed-jobs` on the exact run and revision—preserving successful jobs, requiring all four native outcomes, surfacing exact job URL/target/runner/attempts when exhausted, and refusing to auto-retry user cancellations, superseded runs, post-start timeouts, real build/test failures, checksum mismatches, auth denials, or failed publication jobs (`#207`). A local Nix evaluation or source build does not prove a cache hit.
 
+### Automated Release Cuts, Release Cascade Emission & `dactyl-db` Dependency Upgrades
+- **Automated `release-plz` lifecycle (`.github/release.toml`, `.github/workflows/release-cut.yml`):** Pushes to `main` (or manual `workflow_dispatch` with optional `release_pr_only: true`) mint a GitHub App token (`CASCADE_APP_*` -> `GH_APP_*` -> `github.token`) and run `release-plz/action@v0.5`. Ordinary conventional commits (`feat:` / `fix:`) open or update `chore: release vX.Y.Z` PRs labeled `release`; merging that PR cuts `vX.Y.Z`, publishes `memoria-core` before `memoria-ai` to `crates.io`, creates a draft GitHub Release (`git_release_draft = true`), and calls `.github/workflows/release.yml` via `workflow_call` with `allow_github_app_release: true` (bot-pushed `v*` tag events skip duplicate triggers in `release.yml` while human SSH-signed tag pushes still enforce strict `verify_signed_tag`).
+- **Release cascade emission (`emit-release-cascade` in `.github/workflows/release.yml`):** Runs only after both `release` (all 4 native archives, `SHA256SUMS.txt`, draft-to-public promotion, `packaging/homebrew/memoria.rb` sync) and `crates` (`memoria-core` + `memoria-ai` sparse-index + `cargo install --locked` verification) succeed. Mints an org App token (`CASCADE_APP_*` -> `GH_APP_*`) scoped to `decapod`, `darkmatter`, and `homebrew-tap` and posts `repository_dispatch` (`upstream-release-published`), or records `skipped_unconfigured` cleanly in `$GITHUB_STEP_SUMMARY` if neither App credential pair is configured.
+- **Automated `dactyl-db` upgrade cadence (`.github/workflows/cascade-upgrade.yml`, `packaging/cascade_upgrade_deps.py`):** Runs on `upstream-release-published` dispatch, bi-hourly schedule (`13 */2 * * *`), or manual `workflow_dispatch` (`dry_run`). Independently verifies `crates.io` and `DecapodLabs/dactyl` GitHub Releases parity before updating `crates/memoria-core/Cargo.toml` and `Cargo.lock`, treats incomplete upstream (exit `3`) as a clean non-failing notice, fails loudly on downgrades (exit `4`), runs `cargo test --locked --all-features` and `python3 -m unittest discover -s packaging -v`, and opens/updates a single idempotent PR on `cascade/deps-upgrade` attempting `gh pr merge --auto --squash`.
+- **Verified release-only PR validation (`.github/workflows/decapod-validate.yml`):** Release PRs (`release-plz-*` / `release-please--*` or `release` label) that touch strictly `{Cargo.toml, crates/memoria-core/Cargo.toml, Cargo.lock, CHANGELOG.md}` execute `cargo test --locked`, `python3 -m unittest discover -s packaging -v`, and `decapod validate --refresh-specs` (`CHANGE_EVENT=push`, `DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES=1`) without requiring living-spec prose edits on automated version bumps, while any diff touching outside those four files falls back to full PR governance and drift enforcement.
+
 ## Operational Readiness Checklist
 - [ ] On-call ownership defined.
 - [ ] SLOs and alert thresholds defined.
@@ -203,15 +209,15 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Contract Snapshot
 
-- Operational/deployment/workflow surfaces (6): `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release.yml`, `flake.nix`
+- Operational/deployment/workflow surfaces (8): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release-cut.yml`, `.github/workflows/release.yml`, `flake.nix`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `142c3fa0686b4cb085224a5422a2e02d1f7b1e1d6c5d9272d43350a261e8477c`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

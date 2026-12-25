@@ -34,7 +34,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:e51a7203bcdc3e09b26ec892e6e01690d1f0bb78fde512da591e5997f5fdb45c"
+reviewed_sources_digest = "sha256:731f1a48e6d4112919febc3ac8069032d33109bf6cb4aaadbca7d40b46c57b74"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"
@@ -62,7 +62,7 @@ required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:a471ec760b53d065d99a28051ec763c59c48831379fdd7335267849c84e2dced"
+reviewed_commands_digest = "sha256:646f501935a8a8a9c307bf0922e71ba9f91f87833efdc2a325c11d95c393af07"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -81,7 +81,17 @@ reason = "Manual workflow_dispatch template-fork updater guarded against running
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/release.yml"
 ci_only = true
-reason = "Tag-triggered/manual release workflow builds standalone multi-platform memoria binaries (with Debian 12 glibc 2.36 qualification on Linux), signed tag authority verification, SHA-256 checksums, and GitHub Release assets; underlying packaging/gate/glibc behavior is verified offline by packaging/test_release.py and memoria-journey-fixture (cargo test --locked)."
+reason = "Tag-triggered, workflow_call (from release-cut.yml), and manual release workflow builds standalone multi-platform memoria binaries (with Debian 12 glibc 2.36 qualification on Linux), verifies manual SSH-signed tags or automated release-cut GitHub App tags, publishes SHA-256 checksums and GitHub Release assets, verifies crates.io publication, and emits release cascades to DecapodLabs/decapod, DecapodLabs/darkmatter, and DecapodLabs/homebrew-tap; underlying packaging/gate/glibc/workflow contracts are verified offline by packaging/test_release.py and memoria-journey-fixture (cargo test --locked)."
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/release-cut.yml"
+ci_only = true
+reason = "Main-branch and workflow_dispatch release-plz workflow (.github/release.toml) creating lockstep memoria-core/memoria-ai release PRs, cutting vX.Y.Z tags and draft GitHub Releases on release PR merge, publishing crates in dependency order, and invoking .github/workflows/release.yml via workflow_call; underlying manifest prep, gate, and workflow contracts are verified offline by packaging/test_release.py and memoria-journey-fixture (cargo test --locked)."
+
+[[proof.repository_contract.source_coverage]]
+source = ".github/workflows/cascade-upgrade.yml"
+ci_only = true
+reason = "Repository-dispatch, scheduled, and manual dependency cascade workflow running packaging/cascade_upgrade_deps.py to verify dactyl-db crates.io and GitHub Releases parity, update crates/memoria-core/Cargo.toml and Cargo.lock, gate behind cargo test --locked --all-features and packaging unit tests, and open/update an idempotent cascade/deps-upgrade PR; underlying resolver, downgrade refusal, manifest update, and workflow contracts are verified offline by packaging/test_cascade_upgrade_deps.py."
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/distribution-recovery.yml"

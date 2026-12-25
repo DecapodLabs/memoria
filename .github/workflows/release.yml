@@ -13,7 +13,9 @@ on:
       - flake.nix
       - flake.lock
       - packaging/**
+      - .github/release.toml
       - .github/workflows/release.yml
+      - .github/workflows/release-cut.yml
       - .github/workflows/distribution-recovery.yml
   pull_request:
     branches: [main]
@@ -24,6 +26,22 @@ on:
         description: Existing stable tag on main to resume
         required: true
         type: string
+      allow_github_app_release:
+        description: Allow automated GitHub App tag cut by release-plz (still enforces origin/main ancestry, Cargo.toml version/pin parity, and private-store checks)
+        required: false
+        default: false
+        type: boolean
+  workflow_call:
+    inputs:
+      tag:
+        description: Existing stable tag on main cut by release-cut workflow
+        required: true
+        type: string
+      allow_github_app_release:
+        description: Allow automated GitHub App tag cut by release-plz
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -32,7 +50,10 @@ concurrency: distribution-${{ inputs.tag || github.ref_name }}
 
 jobs:
   plan:
-    if: github.repository == 'DecapodLabs/memoria' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    if: >-
+      github.repository == 'DecapodLabs/memoria' &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') &&
+      !(github.event_name == 'push' && github.ref_type == 'tag' && endsWith(github.actor, '[bot]'))
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
@@ -41,6 +62,7 @@ jobs:
       signer: ${{ steps.plan.outputs.signer }}
       key_fingerprint: ${{ steps.plan.outputs.key_fingerprint }}
       policy_source: ${{ steps.plan.outputs.policy_source }}
+      signature_status: ${{ steps.plan.outputs.signature_status }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,6 +72,7 @@ jobs:
         env:
           TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
           EVENT_NAME: ${{ github.event_name }}
+          ALLOW_GITHUB_APP_RELEASE: ${{ inputs.allow_github_app_release || false }}
           MEMORIA_RELEASE_ALLOWED_SIGNERS: ${{ vars.RELEASE_ALLOWED_SIGNERS }}
         run: |
           set -euo pipefail
@@ -58,6 +81,7 @@ jobs:
           signer=""
           key_fingerprint=""
           policy_source=""
+          signature_status=""
           if [[ -n "$TAG" ]]; then
             git fetch --no-tags --force origin "refs/heads/main:refs/remotes/origin/main"
             git fetch --no-tags --force origin "refs/tags/$TAG:refs/tags/$TAG"
@@ -66,19 +90,28 @@ jobs:
             if [[ "$EVENT_NAME" == "push" ]]; then
               gate_args+=(--expected-target "$GITHUB_SHA")
             fi
+            if [[ "$ALLOW_GITHUB_APP_RELEASE" == "true" ]]; then
+              gate_args+=(--allow-github-app-release)
+            fi
             plan_json=$(python3 packaging/release.py "${gate_args[@]}")
             sha=$(printf '%s' "$plan_json" | jq -r .target_commit)
             tag_object=$(printf '%s' "$plan_json" | jq -r .tag_object)
             signer=$(printf '%s' "$plan_json" | jq -r .signer)
             key_fingerprint=$(printf '%s' "$plan_json" | jq -r .key_fingerprint)
             policy_source=$(printf '%s' "$plan_json" | jq -r .policy_source)
+            signature_status=$(printf '%s' "$plan_json" | jq -r .signature_status)
             {
-              echo "### Verified Signed Release Tag"
+              if [[ "$signature_status" == "github_app_release" ]]; then
+                echo "### Verified Automated GitHub App Release Tag"
+              else
+                echo "### Verified Signed Release Tag"
+              fi
               echo ""
               echo "- **Tag:** \`$TAG\`"
               echo "- **Tag object:** \`$tag_object\`"
               echo "- **Target commit:** \`$sha\`"
               echo "- **Signer:** \`$signer\` (\`$key_fingerprint\`)"
+              echo "- **Signature status:** \`$signature_status\`"
               echo "- **Trusted policy:** \`$policy_source\`"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -89,6 +122,7 @@ jobs:
             echo "signer=$signer"
             echo "key_fingerprint=$key_fingerprint"
             echo "policy_source=$policy_source"
+            echo "signature_status=$signature_status"
           } >> "$GITHUB_OUTPUT"
       - if: steps.plan.outputs.tag != ''
         uses: actions/upload-artifact@v4
@@ -290,3 +324,151 @@ jobs:
         run: |
           cargo install --locked --root "$RUNNER_TEMP/check" memoria-ai --version "=${TAG#v}"
           "$RUNNER_TEMP/check/bin/memoria" --version | jq -e --arg v "${TAG#v}" '.version==$v'
+
+  emit-release-cascade:
+    name: Emit release cascade
+    needs: [plan, release, crates]
+    if: github.repository == 'DecapodLabs/memoria' && needs.plan.outputs.tag != ''
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect cross-repo cascade App credentials
+        id: creds
+        env:
+          HAS_CASCADE_APP_ID: ${{ secrets.CASCADE_APP_ID != '' }}
+          HAS_CASCADE_APP_KEY: ${{ secrets.CASCADE_APP_PRIVATE_KEY != '' }}
+          HAS_GH_APP_ID: ${{ secrets.GH_APP_ID != '' }}
+          HAS_GH_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_CASCADE_APP_ID" = "true" ] && [ "$HAS_CASCADE_APP_KEY" = "true" ]; then
+            echo "source=cascade_app" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_GH_APP_ID" = "true" ] && [ "$HAS_GH_APP_KEY" = "true" ]; then
+            echo "source=gh_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=none" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App token for downstream repos (CASCADE_APP)
+        id: cascade_app_token
+        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: |
+            decapod
+            darkmatter
+            homebrew-tap
+
+      - name: Mint GitHub App token for downstream repos (GH_APP fallback)
+        id: gh_app_token
+        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: |
+            decapod
+            darkmatter
+            homebrew-tap
+
+      - name: Dispatch upstream-release-published to downstream repos
+        env:
+          CRED_SOURCE: ${{ steps.creds.outputs.source }}
+          DISPATCH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          TARGET_COMMIT: ${{ needs.plan.outputs.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISPATCH_TOKEN:-}" ]; then
+            echo "::notice::Cross-repo cascade App credentials (CASCADE_APP_ID/CASCADE_APP_PRIVATE_KEY or GH_APP_ID/GH_APP_PRIVATE_KEY) are not configured; skipping repository_dispatch to downstream repos."
+            {
+              echo "## Emit Release Cascade"
+              echo ""
+              echo "- **Status:** \`skipped_unconfigured\`"
+              echo "- **Targets:** \`DecapodLabs/decapod\`, \`DecapodLabs/darkmatter\`, \`DecapodLabs/homebrew-tap\` (\`upstream-release-published\`)"
+              echo "- **Tag:** \`${RELEASE_TAG}\`"
+              echo "- **Diagnostic:** Neither \`CASCADE_APP_ID\`/\`CASCADE_APP_PRIVATE_KEY\` nor \`GH_APP_ID\`/\`GH_APP_PRIVATE_KEY\` is configured in this repository; downstream repositories will converge via their scheduled reconciliation workflows."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          token = os.environ["DISPATCH_TOKEN"]
+          tag = os.environ.get("RELEASE_TAG", "")
+          version = tag[1:] if tag.startswith("v") else tag
+          event_type = "upstream-release-published"
+          targets = [
+              "DecapodLabs/decapod",
+              "DecapodLabs/darkmatter",
+              "DecapodLabs/homebrew-tap",
+          ]
+          payload = {
+              "event_type": event_type,
+              "client_payload": {
+                  "package": "memoria",
+                  "crates": ["memoria-core", "memoria-ai"],
+                  "source_repo": "DecapodLabs/memoria",
+                  "tag": tag,
+                  "version": version,
+                  "target_commit": os.environ.get("TARGET_COMMIT", ""),
+                  "triggered_by": os.environ.get("EVENT_NAME", ""),
+                  "run_id": os.environ.get("RUN_ID", ""),
+              },
+          }
+          body = json.dumps(payload).encode("utf-8")
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "Content-Type": "application/json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "DecapodLabs-Memoria-Cascade/1.0",
+          }
+
+          results = []
+          failures = []
+          for target_repo in targets:
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{target_repo}/dispatches",
+                  data=body,
+                  headers=headers,
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      results.append((target_repo, f"dispatched (HTTP {resp.status})"))
+                      print(f"Dispatched {event_type} to {target_repo} (HTTP {resp.status}) using {os.environ.get('CRED_SOURCE')}")
+              except urllib.error.HTTPError as exc:
+                  detail = exc.read().decode("utf-8", errors="replace").strip()
+                  msg = f"failed (HTTP {exc.code}): {detail}"
+                  results.append((target_repo, msg))
+                  failures.append(f"{target_repo}: {msg}")
+                  print(f"::error::Failed to emit {event_type} to {target_repo} (HTTP {exc.code}): {detail}", file=sys.stderr)
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write("## Emit Release Cascade\n\n")
+                  handle.write(f"- **Credential Source:** `{os.environ.get('CRED_SOURCE')}`\n")
+                  handle.write(f"- **Event:** `{event_type}`\n")
+                  handle.write(f"- **Tag:** `{tag}`\n\n")
+                  handle.write("| Target Repository | Result |\n")
+                  handle.write("| --- | --- |\n")
+                  for target_repo, outcome in results:
+                      handle.write(f"| `{target_repo}` | {outcome} |\n")
+                  handle.write("\n")
+
+          if failures:
+              sys.exit(1)
+          PY

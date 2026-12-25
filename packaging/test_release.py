@@ -795,3 +795,306 @@ Version needs section '.gnu.version_r' contains 1 entry:
             self.assertEqual(evidence["tag_object"], expected_tag_oid)
             self.assertEqual(evidence["target_commit"], fx["release_sha"])
             self.assertEqual(evidence["signature_status"], "verified")
+
+    # --- Automated release-plz cuts, GitHub App release gate, cascade emission & release-only PR validation ---
+
+    def test_gate_allow_github_app_release_accepts_lightweight_and_annotated_tags_while_preserving_ssh_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.3.1")
+            repo = fx["repo"]
+            # Lightweight tag (as cut via GitHub API by release-plz)
+            _git(repo, "tag", "v0.3.1", fx["release_sha"])
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                # Default strict mode MUST still reject lightweight tags.
+                with self.assertRaisesRegex(ValueError, "lightweight tags are rejected"):
+                    release.gate("v0.3.1", policy_ref="origin/main")
+
+                evidence_file = Path(tmp) / "app-evidence.json"
+                with patch("sys.stdout", io.StringIO()):
+                    evidence = release.gate(
+                        "v0.3.1",
+                        policy_ref="origin/main",
+                        expected_target=fx["release_sha"],
+                        evidence_path=evidence_file,
+                        allow_github_app_release=True,
+                    )
+                self.assertEqual(evidence["tag"], "v0.3.1")
+                self.assertEqual(evidence["version"], "0.3.1")
+                self.assertEqual(evidence["tag_object"], fx["release_sha"])
+                self.assertEqual(evidence["target_commit"], fx["release_sha"])
+                self.assertEqual(evidence["signer"], "github-app-release")
+                self.assertEqual(evidence["policy_source"], "workflow:release-cut")
+                self.assertEqual(evidence["signature_status"], "github_app_release")
+                self.assertEqual(json.loads(evidence_file.read_text(encoding="utf-8")), evidence)
+
+                # Unsigned annotated tag is rejected by default SSH gate, accepted with allow_github_app_release=True.
+                _git(repo, "tag", "-f", "-a", "-m", "Release v0.3.1", "v0.3.1", fx["release_sha"])
+                ann_oid = _git(repo, "rev-parse", "refs/tags/v0.3.1").stdout.strip()
+                with self.assertRaisesRegex(ValueError, "no SSH signature"):
+                    release.gate("v0.3.1", policy_ref="origin/main")
+                with patch("sys.stdout", io.StringIO()):
+                    ann_evidence = release.gate(
+                        "v0.3.1",
+                        policy_ref="origin/main",
+                        allow_github_app_release=True,
+                    )
+                self.assertEqual(ann_evidence["tag_object"], ann_oid)
+                self.assertEqual(ann_evidence["target_commit"], fx["release_sha"])
+                self.assertEqual(ann_evidence["signature_status"], "github_app_release")
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_gate_allow_github_app_release_enforces_ancestry_pin_private_and_substitution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _create_signed_tag_fixture_repo(tmp, version="0.3.1")
+            repo = fx["repo"]
+
+            # 1. Commit not on origin/main
+            _git(repo, "checkout", "-b", "side-branch")
+            (repo / "src" / "main.rs").write_text('fn main() { println!("rogue"); }\n', encoding="utf-8")
+            _git(repo, "add", "src/main.rs")
+            _git(repo, "commit", "-m", "side commit")
+            side_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+            _git(repo, "tag", "v0.3.1", side_sha)
+
+            # 2. Tag substitution on annotated tag
+            _git(repo, "checkout", "main")
+            _git(repo, "tag", "-a", "-m", "Release v0.3.9", "v0.3.9", fx["release_sha"])
+            sub_oid = _git(repo, "rev-parse", "refs/tags/v0.3.9").stdout.strip()
+            _git(repo, "update-ref", "refs/tags/v0.3.8", sub_oid)
+
+            # 3. Private note-data commit on origin/main
+            (repo / "note-data").mkdir()
+            (repo / "note-data" / "secret.md").write_text("private\n", encoding="utf-8")
+            _git(repo, "add", "note-data/secret.md")
+            _git(repo, "commit", "-m", "leak private")
+            priv_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+            _git(repo, "update-ref", "refs/remotes/origin/main", priv_sha)
+            _git(repo, "tag", "v0.3.2", priv_sha)
+
+            # 4. Loose memoria-core pin on origin/main
+            _git(repo, "rm", "-r", "note-data")
+            bad_cargo = (repo / "Cargo.toml").read_text(encoding="utf-8").replace('"=0.3.1"', '"0.3.1"')
+            (repo / "Cargo.toml").write_text(bad_cargo, encoding="utf-8")
+            _git(repo, "add", "Cargo.toml")
+            _git(repo, "commit", "-m", "loose pin")
+            loose_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+            _git(repo, "update-ref", "refs/remotes/origin/main", loose_sha)
+            _git(repo, "tag", "v0.3.3", loose_sha)
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(repo)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    release.gate("v0.3.1", policy_ref="origin/main", allow_github_app_release=True)
+                with self.assertRaisesRegex(ValueError, "Tag substitution detected"):
+                    release.gate("v0.3.8", policy_ref="origin/main", allow_github_app_release=True)
+                with self.assertRaisesRegex(ValueError, "private store"):
+                    release.gate("v0.3.2", policy_ref="origin/main", allow_github_app_release=True)
+                # Tag/version mismatch on v0.3.3 vs Cargo.toml 0.3.1
+                with self.assertRaisesRegex(ValueError, "Tag/version mismatch"):
+                    release.gate("v0.3.3", policy_ref="origin/main", allow_github_app_release=True)
+                # Exact tag/version match with loose pin must fail check_core_pin
+                _git(repo, "tag", "-f", "v0.3.1", loose_sha)
+                with self.assertRaisesRegex(ValueError, "exact workspace core"):
+                    release.gate("v0.3.1", policy_ref="origin/main", allow_github_app_release=True)
+                # Expected target mismatch
+                with self.assertRaisesRegex(ValueError, "target mismatch"):
+                    release.gate(
+                        "v0.3.1",
+                        policy_ref="origin/main",
+                        expected_target="0" * 40,
+                        allow_github_app_release=True,
+                    )
+            finally:
+                os.chdir(prev_cwd)
+
+    def test_release_plz_config_and_release_workflows_invariants(self):
+        import re
+        import tomllib
+
+        release_toml = tomllib.loads(Path(".github/release.toml").read_text(encoding="utf-8"))
+        ws = release_toml["workspace"]
+        self.assertTrue(ws["changelog_update"])
+        self.assertEqual(ws["changelog_path"], "CHANGELOG.md")
+        self.assertEqual(ws["git_tag_name"], "v{{ version }}")
+        self.assertEqual(ws["pr_labels"], ["release"])
+        self.assertTrue(ws["allow_dirty"])
+        self.assertFalse(ws["release_always"])
+
+        packages = {pkg["name"]: pkg for pkg in release_toml["package"]}
+        self.assertEqual(set(packages), {"memoria-core", "memoria-ai"})
+        self.assertEqual(packages["memoria-core"]["version_group"], "memoria")
+        self.assertEqual(packages["memoria-ai"]["version_group"], "memoria")
+        self.assertTrue(packages["memoria-core"]["publish"])
+        self.assertFalse(packages["memoria-core"]["git_tag_enable"])
+        self.assertFalse(packages["memoria-core"]["git_release_enable"])
+        self.assertTrue(packages["memoria-ai"]["publish"])
+        self.assertTrue(packages["memoria-ai"]["git_tag_enable"])
+        self.assertTrue(packages["memoria-ai"]["git_release_enable"])
+        self.assertTrue(packages["memoria-ai"]["git_release_draft"])
+
+        release_cut = Path(".github/workflows/release-cut.yml").read_text(encoding="utf-8")
+        for needle in (
+            "release_pr_only:",
+            "CASCADE_APP_ID",
+            "CASCADE_APP_PRIVATE_KEY",
+            "GH_APP_ID",
+            "GH_APP_PRIVATE_KEY",
+            "github.token",
+            "release-plz/action@v0.5",
+            "config: .github/release.toml",
+            "CARGO_REGISTRY_TOKEN",
+            "uses: ./.github/workflows/release.yml",
+            "allow_github_app_release: true",
+        ):
+            self.assertIn(needle, release_cut, msg=f"release-cut.yml missing {needle!r}")
+
+        release_yml = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+        for needle in (
+            "workflow_call:",
+            "allow_github_app_release:",
+            "--allow-github-app-release",
+            "emit-release-cascade:",
+            "needs: [plan, release, crates]",
+            "DecapodLabs/decapod",
+            "DecapodLabs/darkmatter",
+            "DecapodLabs/homebrew-tap",
+            "upstream-release-published",
+            "skipped_unconfigured",
+            "CASCADE_APP_ID",
+            "GH_APP_ID",
+        ):
+            self.assertIn(needle, release_yml, msg=f"release.yml missing {needle!r}")
+
+        decapod_validate = Path(".github/workflows/decapod-validate.yml").read_text(encoding="utf-8")
+        for needle in (
+            "release_only=",
+            "release-plz-*|release-please--*",
+            "Cargo.toml|crates/memoria-core/Cargo.toml|Cargo.lock|CHANGELOG.md",
+            "cargo test --locked",
+            "python3 -m unittest discover -s packaging -v",
+            "steps.classify.outputs.release_only == 'true' && 'push'",
+            "DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES",
+        ):
+            self.assertIn(needle, decapod_validate, msg=f"decapod-validate.yml missing {needle!r}")
+
+        # Security invariant: never interpolate untrusted inputs or event payloads inside run: blocks.
+        for wf_path in (
+            Path(".github/workflows/release-cut.yml"),
+            Path(".github/workflows/release.yml"),
+            Path(".github/workflows/decapod-validate.yml"),
+        ):
+            wf_text = wf_path.read_text(encoding="utf-8")
+            for line in wf_text.splitlines():
+                stripped = line.strip()
+                if "${{ inputs." in stripped or "${{ github.event." in stripped:
+                    self.assertRegex(
+                        stripped,
+                        r"^(?:[A-Z0-9_]+:|ref:|concurrency:|if:)",
+                        msg=f"Unsafe inline expression in {wf_path.name}: {line!r}",
+                    )
+
+    def test_decapod_validate_release_only_classifier_positive_and_negative_controls(self):
+        wf_lines = Path(".github/workflows/decapod-validate.yml").read_text(encoding="utf-8").splitlines()
+        classify_idx = next(i for i, line in enumerate(wf_lines) if "id: classify" in line)
+        run_idx = next(i for i in range(classify_idx, len(wf_lines)) if wf_lines[i].strip() == "run: |")
+        script_lines = []
+        for line in wf_lines[run_idx + 1:]:
+            if line.startswith("          "):
+                script_lines.append(line[10:])
+            elif line.strip() == "":
+                script_lines.append("")
+            else:
+                break
+        classify_script = "\n".join(script_lines) + "\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            _git(repo, "init", "-b", "main")
+            _git(repo, "config", "user.name", "Classifier Fixture")
+            _git(repo, "config", "user.email", "ci@example.invalid")
+            _git(repo, "config", "commit.gpgsign", "false")
+            (repo / "crates" / "memoria-core").mkdir(parents=True)
+            (repo / "src").mkdir()
+            (repo / "Cargo.toml").write_text('version = "0.3.0"\n', encoding="utf-8")
+            (repo / "crates" / "memoria-core" / "Cargo.toml").write_text('version = "0.3.0"\n', encoding="utf-8")
+            (repo / "Cargo.lock").write_text("lock = 1\n", encoding="utf-8")
+            (repo / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "base")
+            base_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            # Commit 1: strictly release-only allowlisted files
+            (repo / "Cargo.toml").write_text('version = "0.3.1"\n', encoding="utf-8")
+            (repo / "crates" / "memoria-core" / "Cargo.toml").write_text('version = "0.3.1"\n', encoding="utf-8")
+            (repo / "Cargo.lock").write_text("lock = 2\n", encoding="utf-8")
+            (repo / "CHANGELOG.md").write_text("## 0.3.1\n", encoding="utf-8")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "chore: release v0.3.1")
+            release_only_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            # Commit 2: release files + source file (must NOT classify as release_only)
+            (repo / "src" / "main.rs").write_text("fn main() { println!(\"changed\"); }\n", encoding="utf-8")
+            _git(repo, "add", "src/main.rs")
+            _git(repo, "commit", "-m", "add code change")
+            mixed_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            def run_classify(event_name, head_ref, labels_json, head_sha):
+                gh_out = Path(tmp) / "github_output.txt"
+                gh_out.write_text("", encoding="utf-8")
+                env = dict(
+                    os.environ,
+                    GITHUB_OUTPUT=str(gh_out),
+                    EVENT_NAME=event_name,
+                    PR_HEAD_REF=head_ref,
+                    PR_LABELS_JSON=labels_json,
+                    CHANGE_BASE=base_sha,
+                    CHANGE_HEAD=head_sha,
+                )
+                proc = subprocess.run(
+                    ["bash", "-c", classify_script],
+                    cwd=repo,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self.assertEqual(proc.returncode, 0)
+                return dict(
+                    item.split("=", 1)
+                    for item in gh_out.read_text(encoding="utf-8").splitlines()
+                    if "=" in item
+                )
+
+            # Positive controls
+            self.assertEqual(
+                run_classify("pull_request", "release-plz-2026-12-25", "[]", release_only_sha),
+                {"data_only": "false", "release_only": "true"},
+            )
+            self.assertEqual(
+                run_classify("pull_request", "release-please--branches--main", "[]", release_only_sha),
+                {"data_only": "false", "release_only": "true"},
+            )
+            self.assertEqual(
+                run_classify("pull_request", "chore/manual-release", '["release"]', release_only_sha),
+                {"data_only": "false", "release_only": "true"},
+            )
+
+            # Negative controls
+            self.assertEqual(
+                run_classify("pull_request", "release-plz-2026-12-25", '["release"]', mixed_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            self.assertEqual(
+                run_classify("pull_request", "feat/deps-bump", "[]", release_only_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            self.assertEqual(
+                run_classify("push", "release-plz-2026-12-25", '["release"]', release_only_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
