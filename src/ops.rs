@@ -601,6 +601,9 @@ fn scope(labels: &BTreeSet<String>) -> BTreeSet<&str> {
 }
 
 pub fn remember(req: RememberRequest) -> Result<Value> {
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("remember")? {
+        return remember_via_backend(cloud.as_ref(), &req);
+    }
     remember_attempt(&req, 2)
 }
 
@@ -1281,6 +1284,9 @@ fn resolve_logical_note(
 }
 
 pub fn recall(req: RecallRequest) -> Result<Value> {
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("recall")? {
+        return recall_via_backend(cloud.as_ref(), &req);
+    }
     let query = req.query.trim();
     if query.is_empty() && req.filter.is_none() {
         return Err(
@@ -1585,6 +1591,9 @@ pub struct ReviseRequest {
 /// Handle "Actually that changed": resolve target note, record a superseding revision
 /// preserving full lineage and history.
 pub fn revise(req: ReviseRequest) -> Result<Value> {
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("revise")? {
+        return revise_via_backend(cloud.as_ref(), &req);
+    }
     // Fail closed on destination binding BEFORE resolving targets or mutating Git (#194).
     let binding_ctx = crate::shared_domain::read_local_store_binding_context(store_binding()?);
     crate::shared_domain::validate_destination_binding(
@@ -1747,6 +1756,9 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
 /// Handle "Where did I see that?" and "Why did I save it?" with strict separation
 /// between recorded provenance/reasons and inference (`inferred: false`).
 pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("provenance")? {
+        return provenance_via_backend(cloud.as_ref(), target);
+    }
     let (commit, snapshot) = lookup_snapshot(rev)?;
     let (pending_proposal, proposal_review_label) = classify_proposal_review(&commit, snapshot);
     let node_id = if let Ok(id) = target.trim().parse::<u32>() {
@@ -2291,4 +2303,569 @@ pub fn verify_forwarded_reference_cli(
         req.target_store_binding = store_binding()?;
     }
     crate::shared_domain::verify_forwarded_reference_isolation(&req)
+}
+
+// ============================================================================
+// Pluggable S3-Style Storage Backend Operations (`memoria.object-store.v1`)
+// ============================================================================
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObjectPutCliRequest {
+    pub object_key: String,
+    #[serde(default)]
+    pub object_kind: Option<String>,
+    #[serde(default)]
+    pub data_b64: Option<String>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub content_type: Option<String>,
+    #[serde(default)]
+    pub metadata: Option<Value>,
+    #[serde(default)]
+    pub if_none_match: bool,
+    #[serde(default)]
+    pub actor: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LedgerAppendCliRequest {
+    pub ledger_name: String,
+    pub entry_kind: String,
+    #[serde(default)]
+    pub payload_b64: Option<String>,
+    #[serde(default)]
+    pub payload_json: Option<Value>,
+    #[serde(default)]
+    pub metadata: Option<Value>,
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+    #[serde(default)]
+    pub expected_prev_seq: Option<u64>,
+    #[serde(default)]
+    pub expected_prev_sha256: Option<String>,
+    #[serde(default)]
+    pub actor: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveSealCliRequest {
+    pub archive_id: String,
+    pub format: String,
+    #[serde(default)]
+    pub data_b64: Option<String>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub record_count: u64,
+    #[serde(default)]
+    pub min_record_id: Option<String>,
+    #[serde(default)]
+    pub max_record_id: Option<String>,
+    #[serde(default)]
+    pub metadata: Option<Value>,
+    #[serde(default)]
+    pub actor: Option<String>,
+}
+
+pub fn object_put_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    req: ObjectPutCliRequest,
+) -> Result<Value> {
+    let bytes = match (req.data_b64.as_deref(), req.text.as_deref()) {
+        (Some(b64), None) => crate::codec::base64_decode(b64)?,
+        (None, Some(txt)) => txt.as_bytes().to_vec(),
+        _ => return Err("object put requires exactly one of 'data_b64' or 'text'".into()),
+    };
+    let kind = match req.object_kind.as_deref() {
+        Some(k) => crate::storage_backend::StoredObjectKind::parse(k)?,
+        None => crate::storage_backend::StoredObjectKind::Raw,
+    };
+    let mut obj = crate::storage_backend::BinaryObjectRecord::new(req.object_key, kind, bytes)?;
+    if let Some(ct) = req.content_type {
+        obj = obj.with_content_type(ct);
+    } else if req.text.is_some() {
+        obj = obj.with_content_type("text/plain; charset=utf-8");
+    }
+    if let Some(meta) = req.metadata {
+        obj = obj.with_metadata(meta);
+    }
+    obj = obj.with_if_none_match(req.if_none_match);
+    let key = obj.object_key.clone();
+    let sha = obj.content_sha256.clone();
+    let byte_len = obj.byte_len;
+    let actor = req.actor.unwrap_or_else(|| "cli".to_owned());
+    let resp = backend.put_object(obj, &actor)?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "object_key": key,
+        "content_sha256": sha,
+        "byte_len": byte_len,
+        "commit_revision": resp.commit_revision,
+        "objects_written": resp.objects_written,
+    }))
+}
+
+pub fn object_get_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    object_key: &str,
+) -> Result<Value> {
+    match backend.get_object(object_key)? {
+        Some(obj) => {
+            let text_utf8 = std::str::from_utf8(&obj.bytes).ok().map(str::to_owned);
+            Ok(json!({
+                "status": "ok",
+                "backend": backend.backend_kind().as_str(),
+                "found": true,
+                "object": obj.to_wire_json(),
+                "text": text_utf8,
+            }))
+        }
+        None => Ok(json!({
+            "status": "not_found",
+            "backend": backend.backend_kind().as_str(),
+            "found": false,
+            "object_key": object_key,
+        })),
+    }
+}
+
+pub fn object_head_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    object_keys: &[String],
+) -> Result<Value> {
+    let key_refs: Vec<&str> = object_keys.iter().map(String::as_str).collect();
+    let heads = backend.head_objects(&key_refs)?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "object_heads": heads,
+    }))
+}
+
+pub fn object_list_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    query: crate::storage_backend::ObjectListQuery,
+) -> Result<Value> {
+    let page = backend.list_objects(query)?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "object_heads": page.heads,
+        "objects": page.objects.iter().map(|o| o.to_wire_json()).collect::<Vec<_>>(),
+        "next_cursor": page.next_cursor,
+        "truncated": page.truncated,
+    }))
+}
+
+pub fn ledger_append_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    req: LedgerAppendCliRequest,
+) -> Result<Value> {
+    let mut append = match (req.payload_b64.as_deref(), req.payload_json.as_ref()) {
+        (Some(b64), None) => {
+            let bytes = crate::codec::base64_decode(b64)?;
+            crate::storage_backend::LedgerAppendRequest::new(req.ledger_name, req.entry_kind, bytes)?
+        }
+        (None, Some(val)) => {
+            crate::storage_backend::LedgerAppendRequest::from_json(
+                req.ledger_name,
+                req.entry_kind,
+                val,
+            )?
+        }
+        _ => return Err("ledger append requires exactly one of 'payload_b64' or 'payload_json'".into()),
+    };
+    if let Some(meta) = req.metadata {
+        append = append.with_metadata(meta);
+    }
+    if let Some(k) = req.idempotency_key {
+        append = append.with_idempotency_key(k);
+    }
+    if let (Some(seq), Some(sha)) = (req.expected_prev_seq, req.expected_prev_sha256) {
+        append = append.with_expected_prev(seq, sha);
+    }
+    let actor = req.actor.unwrap_or_else(|| "cli".to_owned());
+    let entry = backend.append_ledger(append, &actor)?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "entry": entry.to_wire_json(),
+    }))
+}
+
+pub fn ledger_stream_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    query: crate::storage_backend::LedgerReadQuery,
+) -> Result<Value> {
+    let page = backend.stream_ledger(query)?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "ledger_page": page.to_wire_json(),
+    }))
+}
+
+pub fn archive_seal_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    req: ArchiveSealCliRequest,
+) -> Result<Value> {
+    let bytes = match (req.data_b64.as_deref(), req.text.as_deref()) {
+        (Some(b64), None) => crate::codec::base64_decode(b64)?,
+        (None, Some(txt)) => txt.as_bytes().to_vec(),
+        _ => return Err("archive seal requires exactly one of 'data_b64' or 'text'".into()),
+    };
+    let format = crate::storage_backend::ArchiveFormat::parse(&req.format)?;
+    let actor = req.actor.unwrap_or_else(|| "cli".to_owned());
+    let rec = backend.seal_chunked_archive(
+        &req.archive_id,
+        format,
+        &bytes,
+        req.record_count,
+        req.min_record_id,
+        req.max_record_id,
+        req.metadata.unwrap_or_else(|| json!({})),
+        &actor,
+    )?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "archive": rec,
+    }))
+}
+
+pub fn archive_list_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    query: crate::storage_backend::ArchiveListQuery,
+) -> Result<Value> {
+    let page = backend.list_archives(query)?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "archives": page.archives,
+        "next_cursor": page.next_cursor,
+        "truncated": page.truncated,
+    }))
+}
+
+pub fn archive_get_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    archive_id: &str,
+    include_data: bool,
+) -> Result<Value> {
+    if include_data {
+        let (rec, bytes) = backend.read_reassembled_archive(archive_id)?;
+        let text = std::str::from_utf8(&bytes).ok().map(str::to_owned);
+        Ok(json!({
+            "status": "ok",
+            "backend": backend.backend_kind().as_str(),
+            "found": true,
+            "archive": rec,
+            "data_b64": crate::codec::base64_encode(&bytes),
+            "text": text,
+        }))
+    } else {
+        match backend.get_archive(archive_id)? {
+            Some(rec) => Ok(json!({
+                "status": "ok",
+                "backend": backend.backend_kind().as_str(),
+                "found": true,
+                "archive": rec,
+            })),
+            None => Ok(json!({
+                "status": "not_found",
+                "backend": backend.backend_kind().as_str(),
+                "found": false,
+                "archive_id": archive_id,
+            })),
+        }
+    }
+}
+
+/// Backend-agnostic `status` implementation for `CloudObjectStoreBackend` and `MemoriaStorageBackend`.
+pub fn status_via_backend(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+) -> Result<Value> {
+    let refs = backend.list_refs("refs/")?;
+    let obj_page = backend.list_objects(crate::storage_backend::ObjectListQuery {
+        limit: crate::storage_backend::MAX_LIST_LIMIT,
+        include_data: false,
+        ..Default::default()
+    })?;
+    let arch_page = backend.list_archives(crate::storage_backend::ArchiveListQuery::default())?;
+    let records = backend.query_v2_records(
+        &crate::scale_store::GlacierV2Query {
+            required_plane: None,
+            max_sensitivity: None,
+            metadata_filter: None,
+            words: Vec::new(),
+            required_label: None,
+            include_withdrawn: true,
+            include_redacted: false,
+            as_of_unix: None,
+            limit: 500,
+        },
+        None,
+    )?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "requires_git_gates": backend.requires_git_gates(),
+        "schema_version": crate::storage_backend::MEMORIA_OBJECT_STORE_SCHEMA_VERSION,
+        "nodes": records.len(),
+        "objects_sampled": obj_page.heads.len(),
+        "objects_truncated": obj_page.truncated,
+        "refs_count": refs.len(),
+        "archives_count": arch_page.archives.len(),
+    }))
+}
+
+/// Backend-agnostic `remember` implementation persisting Glacier v2 records + overflow blobs.
+pub fn remember_via_backend(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    req: &RememberRequest,
+) -> Result<Value> {
+    let body_text = req.text.trim();
+    if body_text.is_empty() {
+        return Err("cannot remember empty text; provide readable content or abstain".into());
+    }
+    if let Some(url) = req.url.as_deref() {
+        validate_safe_url(url)?;
+    }
+    let mut meta = crate::Metadata::default();
+    let sens = match req.sensitivity {
+        Some(0) => crate::Sensitivity::PublicSafe,
+        Some(1) => crate::Sensitivity::Internal,
+        Some(2) => crate::Sensitivity::Confidential,
+        Some(3) => crate::Sensitivity::Restricted,
+        _ => crate::Sensitivity::Internal,
+    };
+    meta.set(sens);
+    let ts = req.time.unwrap_or_else(now_unix);
+    let writer_id = req.branch.as_deref().unwrap_or("cloud-writer");
+    let full_text = match req.title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(t) if !body_text.starts_with(t) => format!("{t}: {body_text}"),
+        _ => body_text.to_owned(),
+    };
+    let (inline_payload, overflow) = if full_text.len() > crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES {
+        let mut end = crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES;
+        while end > 0 && !full_text.is_char_boundary(end) {
+            end -= 1;
+        }
+        (full_text[..end].to_owned(), Some(full_text.as_bytes().to_vec()))
+    } else {
+        (full_text, None)
+    };
+    let rec = crate::scale_store::GlacierV2Record {
+        record_id: crate::RecordId::generate(writer_id),
+        legacy_id: None,
+        plane: crate::DatagramPlane::AdvisoryMemory,
+        metadata_bits: meta.bits(),
+        metadata_present: meta.presence(),
+        time_unix: ts,
+        source_id: 1,
+        labels: Vec::new(),
+        payload: inline_payload,
+        provenance: req.source.clone().unwrap_or_else(|| "agent".to_owned()),
+        bitemporal: Some(crate::scale_store::GlacierBitemporal {
+            valid_from_unix: Some(ts),
+            valid_until_unix: None,
+            recorded_at_unix: ts,
+            status: crate::scale_store::GlacierBitemporalStatus::Active,
+            superseded_by: None,
+        }),
+        overflow_sha256: None,
+        overflow_len: 0,
+        redacted: false,
+    };
+    let hints = crate::storage_backend::RecordIndexHints {
+        title: req.title.clone(),
+        extra_terms: req.labels.clone(),
+        ..Default::default()
+    };
+    let receipt = backend.put_v2_record(writer_id, rec, overflow.as_deref(), &hints, "agent")?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "record_id": receipt.record_id.to_hex(),
+        "object_key": receipt.object_key,
+        "content_sha256": receipt.content_sha256,
+        "overflow_sha256": receipt.overflow_sha256,
+        "writer_ref": receipt.writer_ref,
+        "ref_generation": receipt.ref_generation,
+    }))
+}
+
+/// Backend-agnostic `recall` implementation over indexed Glacier v2 records.
+pub fn recall_via_backend(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    req: &RecallRequest,
+) -> Result<Value> {
+    let query = req.query.trim();
+    if query.is_empty() && req.filter.is_none() {
+        return Err("recall query cannot be empty".into());
+    }
+    let words: Vec<&str> = query.split_whitespace().collect();
+    let limit = req.limit.unwrap_or(5).clamp(1, 50);
+    let hits = backend.query_v2_records(
+        &crate::scale_store::GlacierV2Query {
+            required_plane: Some(crate::DatagramPlane::AdvisoryMemory),
+            max_sensitivity: None,
+            metadata_filter: None,
+            words,
+            required_label: None,
+            include_withdrawn: false,
+            include_redacted: false,
+            as_of_unix: None,
+            limit,
+        },
+        None,
+    )?;
+    let matches: Vec<Value> = hits
+        .into_iter()
+        .map(|r| {
+            json!({
+                "record_id": r.record_id.to_hex(),
+                "payload": r.payload,
+                "provenance": r.provenance,
+                "time_unix": r.time_unix,
+                "overflow_sha256": r.overflow_sha256,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "status": if matches.is_empty() { "abstained" } else { "ok" },
+        "backend": backend.backend_kind().as_str(),
+        "matches": matches,
+    }))
+}
+
+/// Backend-agnostic `revise` implementation writing a superseding Glacier v2 record.
+pub fn revise_via_backend(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    req: &ReviseRequest,
+) -> Result<Value> {
+    let target_hex = req
+        .query
+        .as_deref()
+        .ok_or("revise_via_backend requires target record_id hex in query")?;
+    let target_id = crate::RecordId::from_hex(target_hex)?;
+    let prev = backend
+        .get_v2_record(target_id)?
+        .ok_or_else(|| format!("target record '{}' not found", target_hex))?;
+    let ts = now_unix();
+    let new_id = crate::RecordId::generate("cloud-revise");
+    let mut next_rec = prev.clone();
+    next_rec.record_id = new_id;
+    next_rec.time_unix = ts;
+    next_rec.payload = req.new_text.chars().take(240).collect();
+    next_rec.bitemporal = Some(crate::scale_store::GlacierBitemporal {
+        valid_from_unix: Some(ts),
+        valid_until_unix: None,
+        recorded_at_unix: ts,
+        status: crate::scale_store::GlacierBitemporalStatus::Active,
+        superseded_by: None,
+    });
+    let hints = crate::storage_backend::RecordIndexHints {
+        supersedes_id: Some(target_id.to_hex()),
+        ..Default::default()
+    };
+    let receipt = backend.put_v2_record("cloud-revise", next_rec, None, &hints, "agent")?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "record_id": receipt.record_id.to_hex(),
+        "supersedes_record_id": target_id.to_hex(),
+    }))
+}
+
+/// Backend-agnostic `provenance` & `get` lookup by 128-bit `RecordId` hex.
+pub fn get_via_backend(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    id_hex: &str,
+) -> Result<Value> {
+    let id = crate::RecordId::from_hex(id_hex)?;
+    match backend.get_v2_record(id)? {
+        Some(rec) => {
+            let overflow_b64 = match rec.overflow_sha256.as_deref() {
+                Some(sha) if !rec.redacted => {
+                    let bytes = backend.get_overflow_blob_verified(sha)?;
+                    Some(crate::codec::base64_encode(&bytes))
+                }
+                _ => None,
+            };
+            Ok(json!({
+                "status": "ok",
+                "backend": backend.backend_kind().as_str(),
+                "found": true,
+                "record": rec,
+                "overflow_b64": overflow_b64,
+            }))
+        }
+        None => Ok(json!({
+            "status": "not_found",
+            "backend": backend.backend_kind().as_str(),
+            "found": false,
+            "record_id": id_hex,
+        })),
+    }
+}
+
+pub fn provenance_via_backend(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    target: &str,
+) -> Result<Value> {
+    if let Ok(id) = crate::RecordId::from_hex(target) {
+        if let Some(rec) = backend.get_v2_record(id)? {
+            return Ok(json!({
+                "status": "ok",
+                "backend": backend.backend_kind().as_str(),
+                "record_id": rec.record_id.to_hex(),
+                "provenance": rec.provenance,
+                "time_unix": rec.time_unix,
+                "plane": rec.plane,
+                "inferred": false,
+            }));
+        }
+    }
+    Ok(json!({
+        "status": "abstained",
+        "backend": backend.backend_kind().as_str(),
+        "abstention_reason": "no_matching_note_for_provenance",
+        "inferred": false,
+    }))
+}
+
+pub fn query_via_backend(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    text: Option<&str>,
+    label_id: Option<u32>,
+    limit: Option<usize>,
+) -> Result<Value> {
+    let words: Vec<&str> = text
+        .map(|t| t.split_whitespace().collect())
+        .unwrap_or_default();
+    let hits = backend.query_v2_records(
+        &crate::scale_store::GlacierV2Query {
+            required_plane: None,
+            max_sensitivity: None,
+            metadata_filter: None,
+            words,
+            required_label: label_id,
+            include_withdrawn: false,
+            include_redacted: false,
+            as_of_unix: None,
+            limit: limit.unwrap_or(64),
+        },
+        None,
+    )?;
+    Ok(json!({
+        "status": "ok",
+        "backend": backend.backend_kind().as_str(),
+        "nodes": hits,
+    }))
 }

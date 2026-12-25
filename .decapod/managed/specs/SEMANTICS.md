@@ -90,14 +90,14 @@ record that it is not applicable; this example is not a replay guarantee.
 
 ## Codebase Contract Snapshot
 
-- State/schema/migration modules (1): `crates/memoria-core/src/schema.rs`
+- State/schema/migration modules (3): `crates/memoria-core/src/decapod_state.rs`, `crates/memoria-core/src/schema.rs`, `crates/memoria-core/tests/object_store_and_state_machine.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (59 files)
+- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

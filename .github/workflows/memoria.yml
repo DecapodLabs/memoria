@@ -115,3 +115,6 @@ jobs:
       - name: Run full Rust test suite
         if: steps.classify.outputs.data_only != 'true'
         run: cargo test --locked
+      - name: Run cloud-dactyl E2E wire qualification suite
+        if: steps.classify.outputs.data_only != 'true'
+        run: cargo test --locked --features cloud-dactyl --test dactyl_cloud_end_to_end --test cloud_routing_and_object_cli

@@ -279,6 +279,21 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
         "redact" => ("memoria [--store PATH] redact <BASE> <NODE_ID> <BRANCH>", false, json!({"command": "memoria redact main 1 redact-1"})),
         "export" => ("memoria [--store PATH] export <REV> <json|markdown|tar.gz> [OUT_PATH] [MAX_SENS] [--redact-counts]", false, json!({"command": "memoria export main json"})),
         "mcp" => ("memoria [--store PATH] mcp <schema|serve> [--framing jsonl|content-length] [--allow-writes]", false, json!({"command": "memoria mcp schema"})),
+        "object" => (
+            "memoria [--store PATH] object <put|get|head|list> [args...]",
+            false,
+            json!({"put": {"object_key": "docs/hello.txt", "text": "hello"}, "get": "memoria object get docs/hello.txt", "head": "memoria object head docs/hello.txt", "list": "memoria object list --prefix docs/"}),
+        ),
+        "ledger" => (
+            "memoria [--store PATH] ledger <append|stream> [args...]",
+            false,
+            json!({"append": {"ledger_name": "audit/events", "entry_kind": "note.saved", "payload_json": {"ok": true}}, "stream": "memoria ledger stream audit/events --after-seq 0 --limit 50"}),
+        ),
+        "archive" => (
+            "memoria [--store PATH] archive <seal|list|get> [args...]  |  memoria archive <REV> <NOW> <CUTOFF>",
+            false,
+            json!({"seal": {"archive_id": "snap-001", "format": "snapshot_v1", "text": "{}"}, "list": "memoria archive list", "get": "memoria archive get snap-001 --include-data"}),
+        ),
         "init" => ("memoria init [PATH] [--local-only]", false, json!({"command": "memoria init ./my-memoria"})),
         "setup" => ("memoria [--store PATH] setup [--provision-private [--name REPO] [--owner OWNER]]", false, json!({"command": "memoria setup"})),
         "profile-list" | "view-list" | "share-queue" => (
@@ -488,6 +503,177 @@ fn run() -> Result<Value, String> {
             .map_err(|e| format!("cannot access store directory '{store_path}': {e}"))?;
     }
 
+    if args.first().map(|s| s.as_str()) == Some("object") {
+        let sub = args.get(1).map(|s| s.as_str()).unwrap_or("");
+        return match sub {
+            "put" => {
+                let req: memoria::ops::ObjectPutCliRequest =
+                    input_strict_from(&input_source, "object put")?;
+                let (_, backend) = memoria::config::open_configured_storage_backend("object.put")?;
+                memoria::ops::object_put_op(backend.as_ref(), req)
+            }
+            "get" => {
+                let key = args
+                    .get(2)
+                    .ok_or("usage: memoria object get <OBJECT_KEY>")?;
+                let (_, backend) = memoria::config::open_configured_storage_backend("object.get")?;
+                memoria::ops::object_get_op(backend.as_ref(), key)
+            }
+            "head" => {
+                if args.len() < 3 {
+                    return Err("usage: memoria object head <OBJECT_KEY>...".into());
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("object.head")?;
+                memoria::ops::object_head_op(backend.as_ref(), &args[2..])
+            }
+            "list" => {
+                let mut query = memoria::storage_backend::ObjectListQuery::default();
+                let mut i = 2usize;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--prefix" if i + 1 < args.len() => {
+                            query.prefix = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--kind" if i + 1 < args.len() => {
+                            query.object_kind =
+                                Some(memoria::storage_backend::StoredObjectKind::parse(
+                                    &args[i + 1],
+                                )?);
+                            i += 2;
+                        }
+                        "--cursor" if i + 1 < args.len() => {
+                            query.cursor = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--limit" if i + 1 < args.len() => {
+                            query.limit = args[i + 1].parse().map_err(|_| "invalid --limit")?;
+                            i += 2;
+                        }
+                        "--include-data" => {
+                            query.include_data = true;
+                            i += 1;
+                        }
+                        other => return Err(format!("unknown object list flag '{other}'")),
+                    }
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("object.list")?;
+                memoria::ops::object_list_op(backend.as_ref(), query)
+            }
+            other => Err(format!(
+                "unknown object subcommand '{other}' (expected put, get, head, or list)"
+            )),
+        };
+    }
+
+    if args.first().map(|s| s.as_str()) == Some("ledger") {
+        let sub = args.get(1).map(|s| s.as_str()).unwrap_or("");
+        return match sub {
+            "append" => {
+                let req: memoria::ops::LedgerAppendCliRequest =
+                    input_strict_from(&input_source, "ledger append")?;
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("ledger.append")?;
+                memoria::ops::ledger_append_op(backend.as_ref(), req)
+            }
+            "stream" => {
+                let ledger_name = args
+                    .get(2)
+                    .ok_or("usage: memoria ledger stream <LEDGER_NAME> [--after-seq N] [--kind KIND] [--limit N] [--anchor SHA]")?;
+                let mut query = memoria::storage_backend::LedgerReadQuery::new(ledger_name.clone());
+                let mut i = 3usize;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--after-seq" if i + 1 < args.len() => {
+                            query.after_seq =
+                                args[i + 1].parse().map_err(|_| "invalid --after-seq")?;
+                            i += 2;
+                        }
+                        "--kind" if i + 1 < args.len() => {
+                            query.entry_kind = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--limit" if i + 1 < args.len() => {
+                            query.limit = args[i + 1].parse().map_err(|_| "invalid --limit")?;
+                            i += 2;
+                        }
+                        "--anchor" if i + 1 < args.len() => {
+                            query.expected_anchor_sha256 = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        other => return Err(format!("unknown ledger stream flag '{other}'")),
+                    }
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("ledger.stream")?;
+                memoria::ops::ledger_stream_op(backend.as_ref(), query)
+            }
+            other => Err(format!(
+                "unknown ledger subcommand '{other}' (expected append or stream)"
+            )),
+        };
+    }
+
+    if args.first().map(|s| s.as_str()) == Some("archive")
+        && matches!(
+            args.get(1).map(|s| s.as_str()),
+            Some("seal" | "list" | "get")
+        )
+    {
+        let sub = args[1].as_str();
+        return match sub {
+            "seal" => {
+                let req: memoria::ops::ArchiveSealCliRequest =
+                    input_strict_from(&input_source, "archive seal")?;
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("archive.seal")?;
+                memoria::ops::archive_seal_op(backend.as_ref(), req)
+            }
+            "list" => {
+                let mut query = memoria::storage_backend::ArchiveListQuery::default();
+                let mut i = 2usize;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--prefix" if i + 1 < args.len() => {
+                            query.prefix = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--format" if i + 1 < args.len() => {
+                            query.format = Some(memoria::storage_backend::ArchiveFormat::parse(
+                                &args[i + 1],
+                            )?);
+                            i += 2;
+                        }
+                        "--cursor" if i + 1 < args.len() => {
+                            query.cursor = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--limit" if i + 1 < args.len() => {
+                            query.limit = args[i + 1].parse().map_err(|_| "invalid --limit")?;
+                            i += 2;
+                        }
+                        other => return Err(format!("unknown archive list flag '{other}'")),
+                    }
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("archive.list")?;
+                memoria::ops::archive_list_op(backend.as_ref(), query)
+            }
+            "get" => {
+                let archive_id = args
+                    .get(2)
+                    .ok_or("usage: memoria archive get <ARCHIVE_ID> [--include-data]")?;
+                let include_data = args.get(3).map(|s| s.as_str()) == Some("--include-data");
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("archive.get")?;
+                memoria::ops::archive_get_op(backend.as_ref(), archive_id, include_data)
+            }
+            _ => unreachable!(),
+        };
+    }
+
     if args.first().map(|s| s.as_str()) == Some("mcp") {
         let mut allow_writes = false;
         let mut framing = memoria::mcp::Framing::Jsonl;
@@ -643,8 +829,18 @@ fn run() -> Result<Value, String> {
             memoria::upgrade::update_to_branch_with_options(slug, None, true)
         }
         [op] if op == "discover" => Ok(discover()),
+        [op] if op == "status" => status("HEAD"),
         [op, rev] if op == "status" => status(rev),
+        [op, id] if op == "get" => {
+            if let Some(cloud) = memoria::config::open_cloud_storage_backend_if_configured("get")? {
+                return memoria::ops::get_via_backend(cloud.as_ref(), id);
+            }
+            Err("usage: memoria get <REV> <ID>".into())
+        }
         [op, rev, id] if op == "get" => {
+            if let Some(cloud) = memoria::config::open_cloud_storage_backend_if_configured("get")? {
+                return memoria::ops::get_via_backend(cloud.as_ref(), id);
+            }
             memoria::glacier_cli::get_node_by_id(rev, id.parse().map_err(|_| "invalid id")?)
         }
         [op, base, branch] if op == "migrate-glacier" => {
@@ -679,6 +875,19 @@ fn run() -> Result<Value, String> {
         }
         [op] if op == "capture" => capture(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "query" => {
+            if let Some(cloud) = memoria::config::open_cloud_storage_backend_if_configured("query")? {
+                let q: Query = input_from(&input_source, cmd_name)?;
+                let label_id = match q.label {
+                    Some(Label::Id(id)) => Some(id),
+                    _ => None,
+                };
+                return memoria::ops::query_via_backend(
+                    cloud.as_ref(),
+                    q.text.as_deref(),
+                    label_id,
+                    q.limit,
+                );
+            }
             let q: Query = input_from(&input_source, cmd_name)?;
             if q.version != VERSION {
                 return Err("unsupported query version".into());

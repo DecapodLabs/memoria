@@ -5,6 +5,17 @@
 
 use crate::decapod_kernel;
 use crate::store::{git, Snapshot};
+#[cfg(feature = "cloud-dactyl")]
+use memoria_core::{
+    dactyl_transport::DactylCloudTransport, storage_backend::CloudObjectStoreBackend,
+};
+use memoria_core::{
+    config_routing::{
+        detect_container_signer_socket, resolve_backend_routing, CloudCustodyPaths,
+        DecapodBackendMode, ResolvedBackendRouting, DEFAULT_CLOUD_ORIGIN,
+    },
+    storage_backend::{GitFsBackend, MemoriaStorageBackend},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
@@ -467,6 +478,7 @@ pub fn resolve(request: &ConfigOverrides) -> Result<EffectiveConfig> {
 }
 
 pub fn show_config_view(redacted: bool) -> Result<Value> {
+    let routing = resolve_backend_routing_for_cwd()?;
     let cfg = resolve(&ConfigOverrides::default())?;
     let url = remote_url(&cfg.remote)?;
     let public_blocked = url.as_deref().is_some_and(is_public_memoria_url);
@@ -489,10 +501,115 @@ pub fn show_config_view(redacted: bool) -> Result<Value> {
         "sources": cfg.sources,
         "precedence": PRECEDENCE,
         "authority_boundary": "application_only_no_governance_authority",
-        "history_retained_in_git": true,
+        "history_retained_in_git": !routing.mode.is_cloud(),
+        "backend_routing": {
+            "mode": routing.mode.as_str(),
+            "configured_backend": routing.configured_backend,
+            "requires_git_gates": routing.mode.requires_git_gates(),
+            "cloud_origin": routing.cloud_origin,
+            "cloud_repository": routing.cloud_repository,
+        },
         "redacted": redacted,
         "external_config_provenance": provenance
     }))
+}
+
+/// Resolve `.decapod/config.toml` `[repo].backend` routing starting from the current working directory.
+pub fn resolve_backend_routing_for_cwd() -> Result<ResolvedBackendRouting> {
+    let cwd = std::env::current_dir().map_err(|e| format!("cannot resolve cwd: {e}"))?;
+    resolve_backend_routing(&cwd)
+}
+
+/// Fail-closed cloud routing error with strict separation between missing credentials
+/// (`CLOUD_AUTH_REQUIRED`) and unbound transport (`CLOUD_TRANSPORT_UNAVAILABLE`).
+/// Never silently falls back to local Git or filesystem.
+pub fn fail_closed_cloud_error(routing: &ResolvedBackendRouting, operation: &str) -> String {
+    let backend_label = routing.configured_backend.as_deref().unwrap_or("cloud");
+    let origin = routing
+        .cloud_origin
+        .as_deref()
+        .unwrap_or(DEFAULT_CLOUD_ORIGIN);
+    let repo = routing.cloud_repository.as_deref().unwrap_or("default");
+
+    let has_env_token = std::env::var("DECAPOD_CLOUD_ACCESS_TOKEN")
+        .ok()
+        .is_some_and(|v| !v.trim().is_empty());
+    let has_signer_socket = detect_container_signer_socket().is_some();
+    let has_custody = CloudCustodyPaths::discover(origin, repo, &routing.repo_root)
+        .ok()
+        .is_some_and(|paths| paths.has_any_auth_material());
+
+    if !has_env_token && !has_signer_socket && !has_custody {
+        return format!(
+            "CLOUD_AUTH_REQUIRED: [repo].backend = \"{backend_label}\" requires authenticated cloud credentials or container signer socket for '{operation}'; refusing silent fallback to local Git/filesystem"
+        );
+    }
+
+    format!(
+        "CLOUD_TRANSPORT_UNAVAILABLE: [repo].backend = \"{backend_label}\" has no bound CloudRpcTransport for '{operation}' (origin={origin}); refusing silent fallback to local Git/filesystem"
+    )
+}
+
+/// When `[repo].backend = "cloud" | "darkmatter"`, open a live `CloudObjectStoreBackend`
+/// backed by `DactylCloudTransport` (failing closed with `CLOUD_AUTH_REQUIRED` or
+/// `CLOUD_TRANSPORT_UNAVAILABLE` if credentials or strict DPoP signing are absent — never
+/// falling back to local Git or filesystem). When `[repo].backend` is `"local"`, `"state"`,
+/// `"sidecar"`, or absent, returns `Ok(None)` so existing local/Git Memoria behavior is untouched.
+pub fn open_cloud_storage_backend_if_configured(
+    operation: &str,
+) -> Result<Option<Box<dyn MemoriaStorageBackend>>> {
+    let routing = resolve_backend_routing_for_cwd()?;
+    if routing.mode != DecapodBackendMode::CloudObjectStore {
+        return Ok(None);
+    }
+    #[cfg(feature = "cloud-dactyl")]
+    {
+        let transport = DactylCloudTransport::from_env_or_custody(&routing, None)
+            .map_err(|err| format!("{err} (operation={operation})"))?;
+        let backend = CloudObjectStoreBackend::new(transport);
+        Ok(Some(Box::new(backend)))
+    }
+    #[cfg(not(feature = "cloud-dactyl"))]
+    {
+        Err(fail_closed_cloud_error(&routing, operation))
+    }
+}
+
+/// Guard local Git-native CLI operations that have no direct cloud handler so
+/// `[repo].backend = "cloud" | "darkmatter"` fails closed with zero silent fallback.
+pub fn ensure_local_or_fail_closed_cloud(operation: &str) -> Result<()> {
+    let routing = resolve_backend_routing_for_cwd()?;
+    if routing.mode == DecapodBackendMode::CloudObjectStore {
+        return Err(fail_closed_cloud_error(&routing, operation));
+    }
+    Ok(())
+}
+
+/// Open the configured `MemoriaStorageBackend` for S3-style `object`, `ledger`, and `archive`
+/// CLI operations. Cloud mode constructs `CloudObjectStoreBackend<DactylCloudTransport>` when
+/// compiled with `--features cloud-dactyl` (failing closed with `CLOUD_AUTH_REQUIRED` /
+/// `CLOUD_TRANSPORT_UNAVAILABLE` otherwise); local modes open `GitFsBackend` scoped to the
+/// current store directory.
+pub fn open_configured_storage_backend(
+    operation: &str,
+) -> Result<(ResolvedBackendRouting, Box<dyn MemoriaStorageBackend>)> {
+    let routing = resolve_backend_routing_for_cwd()?;
+    if routing.mode == DecapodBackendMode::CloudObjectStore {
+        #[cfg(feature = "cloud-dactyl")]
+        {
+            let transport = DactylCloudTransport::from_env_or_custody(&routing, None)
+                .map_err(|err| format!("{err} (operation={operation})"))?;
+            let backend = CloudObjectStoreBackend::new(transport);
+            return Ok((routing, Box::new(backend)));
+        }
+        #[cfg(not(feature = "cloud-dactyl"))]
+        {
+            return Err(fail_closed_cloud_error(&routing, operation));
+        }
+    }
+    let cwd = std::env::current_dir().map_err(|e| format!("cannot resolve cwd: {e}"))?;
+    let backend = GitFsBackend::open_repo(&cwd)?;
+    Ok((routing, Box::new(backend)))
 }
 
 pub fn show_config() -> Result<Value> {

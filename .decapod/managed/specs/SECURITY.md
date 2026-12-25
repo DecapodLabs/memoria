@@ -44,6 +44,12 @@ Filter records by scope before deriving relationships. Scope labels are reader f
 
 Use only the reader's local out-of-tree `memoria.writerAllowedSigners` and optional `memoria.agentIdentityBindings` files (both validated by `src/upgrade.rs::local_signers_file` to reject paths inside the replaceable working tree via `trust_anchor_inside_repo_rejected`). An explicit agent identity binding requires `dedicated_agent_key: true` on a cryptographically verified introducing commit (`signature_status == "verified"`, `unchanged_since_introduction == true`); shared connector/host signers (`dedicated_agent_key: false` or absent) never identify a bot (`agent_identity: null`, `writer_verified: false`), asserted `source` text never proves a writer (`asserted_source_proves_writer: false`), unsigned legacy records remain readable and explicitly marked `signature_status: "unsigned"`, revoking a key from `writerAllowedSigners` immediately revokes both `verified_signing_principal` and `agent_identity`, and returned evidence/trust-policy metadata emits SHA-256 digests only (never local paths, credentials, or key material). A valid signature never settles truth (`signature_establishes_truth: false`), and read-time `current_applicability` / `epistemic_status` separates verified historical inclusion from `superseded`, `withdrawn`, `disputed`, or `redacted` state. A matching form digest cannot establish how an agent made its choices.
 
+## Cloud Object Store, DPoP Transport & Machine-Local Custody Controls (#240)
+
+- **Fail-closed cloud routing & zero silent fallback (`src/config.rs`, `crates/memoria-core/src/config_routing.rs`, `crates/memoria-core/src/dactyl_transport.rs`):** When `.decapod/config.toml` declares `[repo].backend = "cloud" | "darkmatter"`, CLI and MCP operations fail closed with `CLOUD_AUTH_REQUIRED` or `CLOUD_TRANSPORT_UNAVAILABLE` whenever authenticated cloud credentials, strict DPoP proof signing, or the `cloud-dactyl` transport feature are absent—never silently falling back to local Git or SQLite. Unknown explicit `[repo].backend` values fail closed with `UNSUPPORTED_REPO_BACKEND`.
+- **End-to-end cryptographic & request integrity (`crates/memoria-core/src/storage_backend.rs`, `crates/memoria-core/src/dactyl_transport.rs`):** `DactylCloudTransport` targets `dactyl_db::CloudConnector` with strict RFC 9449 DPoP + `decapod_req` v1 request integrity (`target_sha256` and `body_sha256`), redacted `Debug` on bearer tokens and raw payloads, `#![forbid(unsafe_code)]`, and dual-layer fail-closed SHA-256 object verification, contiguous hash-chained ledger verification (`compute_ledger_entry_sha256`), and immutable chunked archive verification.
+- **Out-of-tree custody isolation & pure-Rust default boundary (`config_routing.rs`, `crates/memoria-core/Cargo.toml`):** `CloudCustodyPaths::discover` rejects canonicalized custody directories inside repository checkouts (`CLOUD_CUSTODY_FORBIDDEN`, including symlinked macOS `/var` -> `/private/var` tails). `crates/memoria-core` default features remain zero-network and 2-dep; `dactyl-db = "=0.30.0"` is strictly optional behind additive Cargo features. Qualified by `crates/memoria-core/tests/object_store_and_state_machine.rs`, `tests/cloud_routing_and_object_cli.rs`, and `tests/dactyl_cloud_end_to_end.rs`.
+
 # Security
 
 ## Project Purpose
@@ -227,7 +233,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (59 files)
+- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

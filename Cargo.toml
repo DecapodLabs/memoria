@@ -31,6 +31,10 @@ path = "src/lib.rs"
 name = "memoria"
 path = "src/main.rs"
 
+[features]
+default = []
+cloud-dactyl = ["memoria-core/cloud-dactyl", "memoria-core/data-handler-supabase"]
+
 [dependencies]
 memoria-core = { path = "crates/memoria-core", version = "=0.3.0" }
 serde = { version = "1", features = ["derive"] }

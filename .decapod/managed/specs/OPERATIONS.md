@@ -14,6 +14,12 @@ Read cached main offline by default and report its freshness limitations. Keep r
 
 Retain the receipt outside the note history if admission rechecking is required. Verify against remote main first. For disconnected replay, use the independently pinned full commit and the same store binding.
 
+## Cloud Storage Backend Proof Lane & Container Toolchain Closure (#240)
+
+- **Additive 4th required proof lane (`memoria-cloud-dactyl-e2e`):** `.decapod/config.toml` and `.github/workflows/memoria.yml` preserve all three accepted pure-Rust proof commands (`memoria-journey-fixture`, `memoria-retrieval-fixture`, `memoria-schema-fixtures`) and their `/opt/memoria-tools/bin` closure byte-for-byte while adding `memoria-cloud-dactyl-e2e` (`cargo test --locked --features cloud-dactyl --test dactyl_cloud_end_to_end --test cloud_routing_and_object_cli`).
+- **Isolated cloud build closure (`.decapod/managed/Dockerfile.decapod`):** `/opt/memoria-cloud-tools/bin` provides the measured Linux closure for `memoria-cloud-dactyl-e2e`, adding `ar` and `as` required by `ring` (via `dactyl-db =0.30.0` `supabase`) without altering `/opt/memoria-tools/bin` or `tests/container_tools.rs`.
+- **Fail-closed operational routing:** `.decapod/config.toml` `[repo].backend = "cloud" | "darkmatter"` activates `CloudObjectStoreBackend` with explicit credentials or machine-local custody (`DeviceKeySessionProvider`); default local/sidecar repositories remain completely offline and unaffected.
+
 # Operations
 
 ## Project Purpose
@@ -204,8 +210,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e891a573bc7ae09297219c7b5b0d718d763cbda4c21c6322d839a4e80e2f5689`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (59 files)
+- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

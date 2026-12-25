@@ -34,7 +34,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:b183cf491d2e19ae107f0b94a6d2c1426afe25cd891e30a4d41b736bdc53a91c"
+reviewed_sources_digest = "sha256:e51a7203bcdc3e09b26ec892e6e01690d1f0bb78fde512da591e5997f5fdb45c"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"
@@ -54,9 +54,15 @@ command = "cargo"
 args = ["test","--locked","--test","datagram","--test","metadata","--test","history"]
 required = true
 
+[[proof.commands]]
+name = "memoria-cloud-dactyl-e2e"
+command = "cargo"
+args = ["test","--locked","--features","cloud-dactyl","--test","dactyl_cloud_end_to_end","--test","cloud_routing_and_object_cli"]
+required = true
+
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:92b55fe1f85553c200759eda96fbd87b122815c10a1f2383edff411024fd3178"
+reviewed_commands_digest = "sha256:a471ec760b53d065d99a28051ec763c59c48831379fdd7335267849c84e2dced"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -65,7 +71,7 @@ reason = "GitHub Actions runs decapod validate in ci_local scope for contributor
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/memoria.yml"
-commands = ["memoria-journey-fixture","memoria-retrieval-fixture","memoria-schema-fixtures"]
+commands = ["memoria-journey-fixture","memoria-retrieval-fixture","memoria-schema-fixtures","memoria-cloud-dactyl-e2e"]
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/memoria-update.yml"
@@ -142,6 +148,27 @@ program = "/opt/homebrew/opt/rust/bin/cargo"
 toolchain_files = { git = "/usr/bin/git", rustc = "/opt/homebrew/opt/rust/bin/rustc", rustdoc = "/opt/homebrew/opt/rust/bin/rustdoc" }
 
 [proof.repository_contract.executions.memoria-schema-fixtures.platforms.macos-x86_64]
+program = "/usr/local/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc", rustdoc = "/usr/local/opt/rust/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-cloud-dactyl-e2e]
+directory = "."
+timeout_seconds = 600
+environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-cloud-tools/bin" }
+
+[proof.repository_contract.executions.memoria-cloud-dactyl-e2e.platforms.linux-aarch64]
+program = "/usr/bin/cargo"
+toolchain_files = { ar = "/usr/bin/aarch64-linux-gnu-ar", as = "/usr/bin/aarch64-linux-gnu-as", cc = "/usr/bin/aarch64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/aarch64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
+
+[proof.repository_contract.executions.memoria-cloud-dactyl-e2e.platforms.linux-x86_64]
+program = "/usr/bin/cargo"
+toolchain_files = { ar = "/usr/bin/x86_64-linux-gnu-ar", as = "/usr/bin/x86_64-linux-gnu-as", cc = "/usr/bin/x86_64-linux-gnu-gcc-12", chmod = "/usr/bin/chmod", decapod = "/usr/local/bin/decapod", git = "/usr/bin/git", head = "/usr/bin/head", ld = "/usr/bin/x86_64-linux-gnu-ld.bfd", rustc = "/usr/bin/rustc", rustdoc = "/usr/bin/rustdoc", sh = "/usr/bin/dash", ssh_keygen = "/usr/bin/ssh-keygen" }
+
+[proof.repository_contract.executions.memoria-cloud-dactyl-e2e.platforms.macos-aarch64]
+program = "/opt/homebrew/opt/rust/bin/cargo"
+toolchain_files = { git = "/usr/bin/git", rustc = "/opt/homebrew/opt/rust/bin/rustc", rustdoc = "/opt/homebrew/opt/rust/bin/rustdoc" }
+
+[proof.repository_contract.executions.memoria-cloud-dactyl-e2e.platforms.macos-x86_64]
 program = "/usr/local/opt/rust/bin/cargo"
 toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc", rustdoc = "/usr/local/opt/rust/bin/rustdoc" }
 

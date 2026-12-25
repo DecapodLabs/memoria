@@ -985,7 +985,7 @@ impl ScaleStore {
     }
 
     /// Load merged base `.adj` shard + any pending tiered `.adlt` delta files for `bucket` (#180).
-    fn load_adj_bucket_merged(
+    pub(crate) fn load_adj_bucket_merged(
         &self,
         bucket: usize,
         stats: &mut IoStats,
