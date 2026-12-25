@@ -601,7 +601,9 @@ fn scope(labels: &BTreeSet<String>) -> BTreeSet<&str> {
 }
 
 pub fn remember(req: RememberRequest) -> Result<Value> {
-    crate::config::ensure_local_or_fail_closed_cloud("remember")?;
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("remember")? {
+        return remember_via_backend(cloud.as_ref(), &req);
+    }
     remember_attempt(&req, 2)
 }
 
@@ -1282,7 +1284,9 @@ fn resolve_logical_note(
 }
 
 pub fn recall(req: RecallRequest) -> Result<Value> {
-    crate::config::ensure_local_or_fail_closed_cloud("recall")?;
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("recall")? {
+        return recall_via_backend(cloud.as_ref(), &req);
+    }
     let query = req.query.trim();
     if query.is_empty() && req.filter.is_none() {
         return Err(
@@ -1568,7 +1572,9 @@ pub struct ReviseRequest {
 /// Handle "Actually that changed": resolve target note, record a superseding revision
 /// preserving full lineage and history.
 pub fn revise(req: ReviseRequest) -> Result<Value> {
-    crate::config::ensure_local_or_fail_closed_cloud("revise")?;
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("revise")? {
+        return revise_via_backend(cloud.as_ref(), &req);
+    }
     // Fail closed on destination binding BEFORE resolving targets or mutating Git (#194).
     let binding_ctx = crate::shared_domain::read_local_store_binding_context(store_binding()?);
     crate::shared_domain::validate_destination_binding(
@@ -1731,7 +1737,9 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
 /// Handle "Where did I see that?" and "Why did I save it?" with strict separation
 /// between recorded provenance/reasons and inference (`inferred: false`).
 pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
-    crate::config::ensure_local_or_fail_closed_cloud("provenance")?;
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("provenance")? {
+        return provenance_via_backend(cloud.as_ref(), target);
+    }
     let (commit, snapshot) = lookup_snapshot(rev)?;
     let node_id = if let Ok(id) = target.trim().parse::<u32>() {
         id

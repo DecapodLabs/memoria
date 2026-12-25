@@ -317,7 +317,7 @@ impl BinaryObjectRecord {
 
     /// Serialize to canonical `memoria.object-store.v1` wire JSON using strict RFC 4648 base64.
     pub fn to_wire_json(&self) -> Value {
-        json!({
+        let mut obj = json!({
             "object_key": self.object_key,
             "content_sha256": self.content_sha256,
             "object_kind": self.object_kind.as_str(),
@@ -325,8 +325,11 @@ impl BinaryObjectRecord {
             "content_type": self.content_type,
             "data_b64": base64_encode(&self.bytes),
             "metadata": self.metadata,
-            "if_none_match": self.if_none_match,
-        })
+        });
+        if self.if_none_match {
+            obj["if_none_match"] = json!("*");
+        }
+        obj
     }
 
     /// Decode and fail-closed SHA-256-verify a wire object.
@@ -364,13 +367,15 @@ impl BinaryObjectRecord {
             .unwrap_or_else(default_content_type);
         let metadata = v
             .get("metadata")
+            .or_else(|| v.get("payload_meta"))
             .cloned()
             .filter(|m| !m.is_null())
             .unwrap_or_else(default_empty_json_object);
-        let if_none_match = v
-            .get("if_none_match")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
+        let if_none_match = match v.get("if_none_match") {
+            Some(Value::Bool(b)) => *b,
+            Some(Value::String(s)) => !s.trim().is_empty(),
+            _ => false,
+        };
         let rec = Self {
             object_key,
             content_sha256,
@@ -460,8 +465,9 @@ pub enum StorageRefCasOp {
     /// `expected_oid` (`None` requires absence) and optional `expected_generation` matches.
     Update {
         ref_name: String,
+        #[serde(alias = "new_target_oid")]
         new_oid: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(default, alias = "expected_target_oid", skip_serializing_if = "Option::is_none")]
         expected_oid: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expected_generation: Option<u64>,
@@ -469,6 +475,7 @@ pub enum StorageRefCasOp {
     /// Atomically delete `ref_name` iff current target equals `expected_oid`.
     Delete {
         ref_name: String,
+        #[serde(alias = "expected_target_oid")]
         expected_oid: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expected_generation: Option<u64>,
@@ -611,6 +618,7 @@ impl LedgerAppendRequest {
             .unwrap_or_else(|| sha256_hex(&payload));
         let metadata = v
             .get("metadata")
+            .or_else(|| v.get("payload_meta"))
             .cloned()
             .filter(|m| !m.is_null())
             .unwrap_or_else(default_empty_json_object);
@@ -715,6 +723,10 @@ impl LedgerEntry {
     }
 
     pub fn to_wire_json(&self) -> Value {
+        let idem = self
+            .idempotency_key
+            .clone()
+            .unwrap_or_else(|| format!("seq:{}:{}", self.seq, &self.entry_sha256[..16]));
         json!({
             "ledger_name": self.ledger_name,
             "seq": self.seq,
@@ -725,7 +737,8 @@ impl LedgerEntry {
             "payload_sha256": self.payload_sha256,
             "byte_len": self.byte_len,
             "metadata": self.metadata,
-            "idempotency_key": self.idempotency_key,
+            "payload_meta": self.metadata,
+            "idempotency_key": idem,
             "actor": self.actor,
             "created_at": self.created_at,
         })
@@ -775,6 +788,7 @@ impl LedgerEntry {
             .unwrap_or(payload.len());
         let metadata = v
             .get("metadata")
+            .or_else(|| v.get("payload_meta"))
             .cloned()
             .filter(|m| !m.is_null())
             .unwrap_or_else(default_empty_json_object);
@@ -942,13 +956,26 @@ impl LedgerPage {
     }
 
     pub fn to_wire_json(&self) -> Value {
+        let last_entry_sha256 = self
+            .entries
+            .last()
+            .map(|e| e.entry_sha256.clone())
+            .or_else(|| {
+                if self.head_seq == 0 {
+                    Some(MEMORIA_LEDGER_GENESIS_SHA256.to_owned())
+                } else {
+                    None
+                }
+            });
         json!({
             "ledger_name": self.ledger_name,
             "entries": self.entries.iter().map(LedgerEntry::to_wire_json).collect::<Vec<_>>(),
             "head_seq": self.head_seq,
             "head_sha256": self.head_sha256,
             "next_after_seq": self.next_after_seq,
+            "last_entry_sha256": last_entry_sha256,
             "has_more": self.has_more,
+            "truncated": self.has_more,
         })
     }
 
@@ -994,6 +1021,7 @@ impl LedgerPage {
 pub enum ArchiveFormat {
     Mmba0002,
     Mmba0001,
+    #[serde(alias = "tar.gz")]
     TarGz,
     SnapshotV1,
 }
@@ -1023,6 +1051,7 @@ impl ArchiveFormat {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArchiveSealRequest {
     pub archive_id: String,
+    #[serde(alias = "archive_format")]
     pub format: ArchiveFormat,
     pub archive_sha256: String,
     pub total_bytes: u64,
@@ -1060,6 +1089,7 @@ impl ArchiveSealRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArchiveRecord {
     pub archive_id: String,
+    #[serde(alias = "archive_format")]
     pub format: ArchiveFormat,
     pub archive_sha256: String,
     pub total_bytes: u64,
@@ -1739,23 +1769,39 @@ pub trait MemoriaStorageBackend: Send + Sync {
             metadata,
         };
 
-        if chunk_objs.len() <= MAX_OBJECTS_PER_COMMIT {
-            return self.seal_archive(seal, chunk_objs, actor);
+        // Keep each single wire commit <= 2 MiB raw payload (~2.7 MiB base64 JSON) and
+        // <= MAX_OBJECTS_PER_COMMIT so chunked >1 MiB archives stay strictly inside bounded
+        // 4 MiB HTTP wire budgets.
+        const MAX_RAW_BYTES_PER_BATCH: usize = MAX_NATIVE_OBJECT_BYTES * 2;
+        let mut batches: Vec<Vec<BinaryObjectRecord>> = Vec::new();
+        let mut cur_batch: Vec<BinaryObjectRecord> = Vec::new();
+        let mut cur_bytes: usize = 0;
+        for obj in chunk_objs {
+            if !cur_batch.is_empty()
+                && (cur_batch.len() >= MAX_OBJECTS_PER_COMMIT
+                    || cur_bytes.saturating_add(obj.byte_len) > MAX_RAW_BYTES_PER_BATCH)
+            {
+                batches.push(cur_batch);
+                cur_batch = Vec::new();
+                cur_bytes = 0;
+            }
+            cur_bytes = cur_bytes.saturating_add(obj.byte_len);
+            cur_batch.push(obj);
+        }
+        if !cur_batch.is_empty() {
+            batches.push(cur_batch);
         }
 
-        // Multi-batch upload of content-addressed chunks, followed by final atomic seal.
-        let mut remaining = chunk_objs;
-        while remaining.len() > MAX_OBJECTS_PER_COMMIT {
-            let rest = remaining.split_off(MAX_OBJECTS_PER_COMMIT);
+        let last_batch = batches.pop().unwrap_or_default();
+        for batch in batches {
             self.commit_atomic(&AtomicCommitRequest {
-                objects: remaining,
+                objects: batch,
                 actor: actor.to_owned(),
                 message: format!("memoria archive chunks batch {archive_id}"),
                 ..Default::default()
             })?;
-            remaining = rest;
         }
-        self.seal_archive(seal, remaining, actor)
+        self.seal_archive(seal, last_batch, actor)
     }
 
     /// Fetch an archive manifest, download and verify every chunk's SHA-256, reassemble the
@@ -1772,8 +1818,15 @@ pub trait MemoriaStorageBackend: Send + Sync {
             ));
         }
 
+        // Bound each read batch to <= 2 chunks when payloads exceed 1 MiB so every HTTP
+        // response stays cleanly inside the 4 MiB wire budget.
+        let read_batch_size = if record.total_bytes > MAX_NATIVE_OBJECT_BYTES as u64 {
+            2
+        } else {
+            MAX_OBJECTS_PER_COMMIT
+        };
         let mut reassembled = Vec::with_capacity(record.total_bytes as usize);
-        for batch in record.chunk_keys.chunks(MAX_OBJECTS_PER_COMMIT) {
+        for batch in record.chunk_keys.chunks(read_batch_size) {
             let resp = self.read_batch(&ReadLookupRequest {
                 object_keys: batch.to_vec(),
                 ..Default::default()
@@ -2558,50 +2611,186 @@ impl InMemoryBackend {
         };
 
         match self.commit_atomic(&commit_req) {
-            Ok(resp) => Ok(resp.to_wire_json()),
+            Ok(resp) => {
+                let wire_archives: Vec<Value> = resp
+                    .archives_sealed
+                    .iter()
+                    .map(archive_record_to_wire_json)
+                    .collect();
+                Ok(json!({
+                    "ok": true,
+                    "schema_version": MEMORIA_OBJECT_STORE_SCHEMA_VERSION,
+                    "commit_revision": resp.commit_revision,
+                    "objects_written": resp.objects_written,
+                    "bytes_written": resp.bytes_written,
+                    "refs": resp.refs,
+                    "ledger_entries": resp.ledger_entries.iter().map(LedgerEntry::to_wire_json).collect::<Vec<_>>(),
+                    "archives_sealed": wire_archives,
+                    "index_rows_upserted": resp.index_rows_upserted,
+                    "edges_upserted": resp.edges_upserted,
+                }))
+            }
             Err(err) if err.starts_with("MEMORIA_CAS_CONFLICT:") => Ok(json!({
                 "ok": false,
                 "cas_conflict": true,
                 "detail": err,
+                "error": { "code": "ref_cas_conflict", "message": err },
             })),
             Err(err) if err.starts_with("MEMORIA_LEDGER_IDEMPOTENCY_CONFLICT:") => Ok(json!({
                 "ok": false,
                 "ledger_idempotency_conflict": true,
                 "detail": err,
+                "error": { "code": "ledger_idempotency_conflict", "message": err },
             })),
             Err(err) if err.starts_with("MEMORIA_OBJECT_EXISTS:") => Ok(json!({
                 "ok": false,
                 "object_exists": true,
                 "detail": err,
+                "error": { "code": "object_already_exists", "message": err },
             })),
             Err(err) if err.starts_with("MEMORIA_ARCHIVE_IMMUTABLE_CONFLICT:") => Ok(json!({
                 "ok": false,
                 "archive_conflict": true,
                 "detail": err,
+                "error": { "code": "archive_conflict", "message": err },
             })),
             Err(err) if err.starts_with("MEMORIA_COMMIT_IDEMPOTENCY_CONFLICT:") => Ok(json!({
                 "ok": false,
                 "commit_idempotency_conflict": true,
                 "detail": err,
+                "error": { "code": "idempotency_conflict", "message": err },
             })),
             Err(err) => Ok(json!({
                 "ok": false,
                 "detail": err,
+                "error": { "code": "memoria_write_rejected", "message": err },
             })),
         }
     }
 
     /// Server-side wire handler for `MEMORIA_READ_RPC` (`memoria.object-store.v1`).
+    /// Accepts both native `storage_backend` field names and `dactyl-db` control-body aliases.
     pub fn handle_wire_read(&self, request: &Value) -> Result<Value> {
+        let mut object_keys: Vec<String> = request
+            .get("object_keys")
+            .cloned()
+            .filter(|v| !v.is_null())
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| format!("invalid object_keys: {e}"))?
+            .unwrap_or_default();
+        let head_keys: Vec<String> = request
+            .get("head_keys")
+            .cloned()
+            .filter(|v| !v.is_null())
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| format!("invalid head_keys: {e}"))?
+            .unwrap_or_default();
+        let mut head_only = request
+            .get("head_only")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if !head_keys.is_empty() && object_keys.is_empty() {
+            object_keys = head_keys.clone();
+            head_only = true;
+        }
+
+        let object_list: Option<ObjectListQuery> = request
+            .get("object_list")
+            .or_else(|| request.get("list_objects"))
+            .filter(|v| !v.is_null())
+            .cloned()
+            .map(|mut v| {
+                if let Some(obj) = v.as_object_mut() {
+                    if obj.get("limit").is_some_and(Value::is_null) {
+                        obj.remove("limit");
+                    }
+                }
+                serde_json::from_value(v)
+            })
+            .transpose()
+            .map_err(|e| format!("invalid object_list: {e}"))?;
+
+        let ref_prefixes: Vec<String> = request
+            .get("ref_prefixes")
+            .cloned()
+            .filter(|v| !v.is_null())
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| format!("invalid ref_prefixes: {e}"))?
+            .unwrap_or_default();
+        let ref_prefix = request
+            .get("ref_prefix")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| ref_prefixes.first().cloned());
+
+        let ledger_read: Option<LedgerReadQuery> = request
+            .get("ledger_read")
+            .or_else(|| request.get("ledger_query"))
+            .filter(|v| !v.is_null())
+            .map(|v| {
+                let ledger_name = v
+                    .get("ledger_name")
+                    .and_then(Value::as_str)
+                    .ok_or("ledger query missing ledger_name")?
+                    .to_owned();
+                let after_seq = v.get("after_seq").and_then(Value::as_u64).unwrap_or(0);
+                let entry_kind = v
+                    .get("entry_kind")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                let limit = v
+                    .get("limit")
+                    .or_else(|| v.get("max_items"))
+                    .and_then(Value::as_u64)
+                    .map(|n| n as usize)
+                    .unwrap_or_else(default_list_limit);
+                let expected_anchor_sha256 = v
+                    .get("expected_anchor_sha256")
+                    .or_else(|| v.get("expected_prev_sha256"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                Ok::<LedgerReadQuery, String>(LedgerReadQuery {
+                    ledger_name,
+                    after_seq,
+                    entry_kind,
+                    limit,
+                    expected_anchor_sha256,
+                })
+            })
+            .transpose()?;
+
+        let archive_list: Option<ArchiveListQuery> = request
+            .get("archive_list")
+            .or_else(|| request.get("list_archives"))
+            .filter(|v| !v.is_null())
+            .map(|v| {
+                let prefix = v.get("prefix").and_then(Value::as_str).map(str::to_owned);
+                let format = v
+                    .get("format")
+                    .or_else(|| v.get("archive_format"))
+                    .and_then(Value::as_str)
+                    .map(ArchiveFormat::parse)
+                    .transpose()?;
+                let cursor = v.get("cursor").and_then(Value::as_str).map(str::to_owned);
+                let limit = v
+                    .get("limit")
+                    .and_then(Value::as_u64)
+                    .map(|n| n as usize)
+                    .unwrap_or_else(default_list_limit);
+                Ok::<ArchiveListQuery, String>(ArchiveListQuery {
+                    prefix,
+                    format,
+                    cursor,
+                    limit,
+                })
+            })
+            .transpose()?;
+
         let req = ReadLookupRequest {
-            object_keys: request
-                .get("object_keys")
-                .cloned()
-                .filter(|v| !v.is_null())
-                .map(serde_json::from_value)
-                .transpose()
-                .map_err(|e| format!("invalid object_keys: {e}"))?
-                .unwrap_or_default(),
+            object_keys,
             object_sha256s: request
                 .get("object_sha256s")
                 .cloned()
@@ -2610,17 +2799,8 @@ impl InMemoryBackend {
                 .transpose()
                 .map_err(|e| format!("invalid object_sha256s: {e}"))?
                 .unwrap_or_default(),
-            head_only: request
-                .get("head_only")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            object_list: request
-                .get("object_list")
-                .filter(|v| !v.is_null())
-                .cloned()
-                .map(serde_json::from_value)
-                .transpose()
-                .map_err(|e| format!("invalid object_list: {e}"))?,
+            head_only,
+            object_list,
             ref_names: request
                 .get("ref_names")
                 .cloned()
@@ -2629,17 +2809,8 @@ impl InMemoryBackend {
                 .transpose()
                 .map_err(|e| format!("invalid ref_names: {e}"))?
                 .unwrap_or_default(),
-            ref_prefix: request
-                .get("ref_prefix")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-            ledger_read: request
-                .get("ledger_read")
-                .filter(|v| !v.is_null())
-                .cloned()
-                .map(serde_json::from_value)
-                .transpose()
-                .map_err(|e| format!("invalid ledger_read: {e}"))?,
+            ref_prefix,
+            ledger_read,
             archive_ids: request
                 .get("archive_ids")
                 .cloned()
@@ -2648,45 +2819,111 @@ impl InMemoryBackend {
                 .transpose()
                 .map_err(|e| format!("invalid archive_ids: {e}"))?
                 .unwrap_or_default(),
-            archive_list: request
-                .get("archive_list")
-                .filter(|v| !v.is_null())
-                .cloned()
-                .map(serde_json::from_value)
-                .transpose()
-                .map_err(|e| format!("invalid archive_list: {e}"))?,
+            archive_list,
             record_query: request
                 .get("record_query")
                 .filter(|v| !v.is_null())
                 .cloned()
-                .map(serde_json::from_value)
+                .map(|mut v| {
+                    if let Some(obj) = v.as_object_mut() {
+                        if obj.get("limit").is_some_and(Value::is_null) {
+                            obj.remove("limit");
+                        }
+                    }
+                    serde_json::from_value(v)
+                })
                 .transpose()
                 .map_err(|e| format!("invalid record_query: {e}"))?,
             edge_query: request
                 .get("edge_query")
                 .filter(|v| !v.is_null())
                 .cloned()
-                .map(serde_json::from_value)
+                .map(|mut v| {
+                    if let Some(obj) = v.as_object_mut() {
+                        if obj.get("limit").is_some_and(Value::is_null) {
+                            obj.remove("limit");
+                        }
+                    }
+                    serde_json::from_value(v)
+                })
                 .transpose()
                 .map_err(|e| format!("invalid edge_query: {e}"))?,
         };
-        let resp = self.read_batch(&req)?;
+        let mut resp = self.read_batch(&req)?;
+        // Also collect any extra head_keys or ref_prefixes if mixed with object_keys/ref_prefix.
+        if !head_keys.is_empty() && !head_only {
+            let extra_heads = self.head_objects(
+                &head_keys.iter().map(String::as_str).collect::<Vec<_>>(),
+            )?;
+            for h in extra_heads {
+                if !resp.object_heads.iter().any(|x| x.object_key == h.object_key) {
+                    resp.object_heads.push(h);
+                }
+            }
+        }
+        if ref_prefixes.len() > 1 {
+            for pfx in &ref_prefixes[1..] {
+                for rs in self.list_refs(pfx)? {
+                    if !resp.refs.iter().any(|x| x.ref_name == rs.ref_name) {
+                        resp.refs.push(rs);
+                    }
+                }
+            }
+        }
+        let wire_archives: Vec<Value> = resp
+            .archives
+            .iter()
+            .map(archive_record_to_wire_json)
+            .collect();
         Ok(json!({
             "ok": true,
             "schema_version": MEMORIA_OBJECT_STORE_SCHEMA_VERSION,
             "objects": resp.objects.iter().map(BinaryObjectRecord::to_wire_json).collect::<Vec<_>>(),
+            "heads": resp.object_heads,
             "object_heads": resp.object_heads,
+            "next_object_cursor": resp.object_list_next_cursor,
             "object_list_next_cursor": resp.object_list_next_cursor,
+            "objects_truncated": resp.object_list_truncated,
             "object_list_truncated": resp.object_list_truncated,
             "refs": resp.refs,
             "ledger_page": resp.ledger_page.as_ref().map(LedgerPage::to_wire_json),
-            "archives": resp.archives,
+            "archives": wire_archives,
+            "next_archive_cursor": resp.archive_list_next_cursor,
             "archive_list_next_cursor": resp.archive_list_next_cursor,
+            "archives_truncated": resp.archive_list_truncated,
             "archive_list_truncated": resp.archive_list_truncated,
             "records": resp.records,
             "edges": resp.edges,
         }))
     }
+}
+
+fn archive_record_to_wire_json(rec: &ArchiveRecord) -> Value {
+    let dactyl_fmt = match rec.format {
+        ArchiveFormat::Mmba0002 => "mmba0002",
+        ArchiveFormat::Mmba0001 => "mmba0001",
+        ArchiveFormat::TarGz => "tar.gz",
+        ArchiveFormat::SnapshotV1 => "snapshot_v1",
+    };
+    let manifest_key = rec
+        .chunk_keys
+        .first()
+        .cloned()
+        .unwrap_or_else(|| format!("archives/manifests/{}.json", rec.archive_id));
+    json!({
+        "archive_id": rec.archive_id,
+        "archive_format": dactyl_fmt,
+        "manifest_object_key": manifest_key,
+        "chunk_keys": rec.chunk_keys,
+        "archive_sha256": rec.archive_sha256,
+        "record_count": rec.record_count,
+        "total_bytes": rec.total_bytes,
+        "min_record_id": rec.min_record_id,
+        "max_record_id": rec.max_record_id,
+        "metadata": rec.metadata,
+        "sealed_by": rec.sealed_by,
+        "sealed_at": rec.sealed_at,
+    })
 }
 
 impl CloudRpcTransport for InMemoryBackend {

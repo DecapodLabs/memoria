@@ -831,8 +831,16 @@ fn run() -> Result<Value, String> {
         [op] if op == "discover" => Ok(discover()),
         [op] if op == "status" => status("HEAD"),
         [op, rev] if op == "status" => status(rev),
+        [op, id] if op == "get" => {
+            if let Some(cloud) = memoria::config::open_cloud_storage_backend_if_configured("get")? {
+                return memoria::ops::get_via_backend(cloud.as_ref(), id);
+            }
+            Err("usage: memoria get <REV> <ID>".into())
+        }
         [op, rev, id] if op == "get" => {
-            memoria::config::ensure_local_or_fail_closed_cloud("get")?;
+            if let Some(cloud) = memoria::config::open_cloud_storage_backend_if_configured("get")? {
+                return memoria::ops::get_via_backend(cloud.as_ref(), id);
+            }
             memoria::glacier_cli::get_node_by_id(rev, id.parse().map_err(|_| "invalid id")?)
         }
         [op, base, branch] if op == "migrate-glacier" => {
@@ -867,7 +875,19 @@ fn run() -> Result<Value, String> {
         }
         [op] if op == "capture" => capture(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "query" => {
-            memoria::config::ensure_local_or_fail_closed_cloud("query")?;
+            if let Some(cloud) = memoria::config::open_cloud_storage_backend_if_configured("query")? {
+                let q: Query = input_from(&input_source, cmd_name)?;
+                let label_id = match q.label {
+                    Some(Label::Id(id)) => Some(id),
+                    _ => None,
+                };
+                return memoria::ops::query_via_backend(
+                    cloud.as_ref(),
+                    q.text.as_deref(),
+                    label_id,
+                    q.limit,
+                );
+            }
             let q: Query = input_from(&input_source, cmd_name)?;
             if q.version != VERSION {
                 return Err("unsupported query version".into());

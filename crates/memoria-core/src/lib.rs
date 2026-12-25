@@ -11,6 +11,16 @@ pub mod cited_retrieval;
 pub mod codec;
 pub mod config_routing;
 pub mod conversation_recall;
+#[cfg(feature = "data-handler-supabase")]
+pub mod dactyl_transport;
+#[cfg(feature = "cloud-dactyl")]
+pub mod data_handler {
+    //! Unified `<data handler>` layer re-exported from `dactyl-db` so governance kernels
+    //! (`<governor> -> <state machine> -> <data handler>`) reach all datastore connectors
+    //! strictly through `memoria-core`.
+    pub use dactyl_db;
+    pub use dactyl_db::*;
+}
 pub mod decapod_state;
 pub mod derived_views;
 pub mod edges;

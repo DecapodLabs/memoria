@@ -51,7 +51,9 @@ pub fn capture(request: Capture) -> std::result::Result<Value, String> {
 }
 
 pub fn status(rev: &str) -> std::result::Result<Value, String> {
-    crate::config::ensure_local_or_fail_closed_cloud("status")?;
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("status")? {
+        return crate::ops::status_via_backend(cloud.as_ref());
+    }
     let commit = memoria_core::store::revision(rev)?;
     if crate::glacier_cli::is_glacier_commit(&commit) {
         return crate::glacier_cli::glacier_status(&commit);

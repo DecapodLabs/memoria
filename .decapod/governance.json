@@ -115,6 +115,17 @@
     "target_base": "origin/main"
   },
   "claims": {
+    "claim-memoria-240-dactyl-data-handler": {
+      "statement": "memoria-core integrates optional dactyl-db =0.30.0 behind additive features (cloud-dactyl, data-handler-sqlite, data-handler-neon, data-handler-supabase) exposing memoria_core::data_handler and live DactylCloudTransport/DeviceKeySessionProvider over RFC 9449 DPoP + decapod_req v1 while keeping default memoria-core 2-dep zero-network, forbid(unsafe_code), and fail-closed with zero local fallback",
+      "falsifier": "Any compilation failure under default/cloud-dactyl/data-handler-* features, any core_engine dependency violation, any live HTTP/DPoP round-trip or tamper-rejection failure in tests/dactyl_cloud_end_to_end.rs, or any silent fallback to local Git/SQLite under [repo].backend = cloud|darkmatter",
+      "status": "supported",
+      "proof_refs": [
+        "crates/memoria-core/tests/core_engine.rs",
+        "crates/memoria-core/tests/object_store_and_state_machine.rs",
+        "tests/cloud_routing_and_object_cli.rs",
+        "tests/dactyl_cloud_end_to_end.rs"
+      ]
+    },
     "claim-s3-parity": {
       "statement": "GitFsBackend, InMemoryBackend, and CloudObjectStoreBackend execute S3 object ops, hash-chained ledgers, immutable chunked archives, Glacier v2 records, and multi-ref CAS with byte-for-byte behavioral parity and fail-closed SHA-256/chain verification",
       "falsifier": "Any divergence or missed tamper/conflict rejection across the three backends in crates/memoria-core/tests/object_store_and_state_machine.rs",
@@ -140,6 +151,15 @@
       "id": "ckpt-memoria-240-part1",
       "summary": "Implement #240 Part 1: pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing + custody discovery, CLI/MCP fail-closed cloud routing + object/ledger/archive subcommands, and 3-way parity tests (228 workspace tests + all 3 proof commands passing)",
       "input_digest": "sha256:8705bcf80e7655b9f3c00d14c222b4fd878a23b5421cfd9a6078adcc9260ffb0"
+    },
+    {
+      "id": "ckpt-memoria-240-part2",
+      "summary": "Wire optional dactyl-db =0.30.0 data_handler re-export, live DPoP DactylCloudTransport + DeviceKeySessionProvider, CLI/MCP cloud wiring, and live loopback HTTP/DPoP qualification suite (#240)",
+      "input_digest": "sha256:4c36261badd7cc176fbaa3725cad2e27cd336c84f50c7b8d52eec7fe53a1ff78",
+      "proof_refs": [
+        "crates/memoria-core/tests/core_engine.rs",
+        "tests/dactyl_cloud_end_to_end.rs"
+      ]
     }
   ],
   "intents": {
@@ -328,33 +348,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented RFC 4648 base64, storage_backend.rs (memoria.object-store.v1), decapod_state.rs, config_routing.rs, and CLI/MCP cloud fail-closed routing",
-          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
-          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
-          "spec_material_hash": "022647fd17d225d662d936aa1db6c291d10884932570c436d8a8e73f9143ddfc"
+          "reason": "Documented Phase 2 optional dactyl-db =0.30.0 data_handler re-export, additive Cargo features preserving 2-dep pure-Rust defaults, live DactylCloudTransport + DeviceKeySessionProvider, CLI/MCP cloud wiring, and live loopback HTTP/DPoP qualification suite",
+          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
+          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
+          "spec_material_hash": "fecddfbc34389945771aee61e1809d2332ef602527e974bf1fe36d5ed6b44baf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria object/ledger/archive CLI surfaces, config backend_routing, and typed fail-closed error taxonomy",
-          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
-          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
-          "spec_material_hash": "a4b1aa428a9e093ea16ea21bccf7b59536d0cdc58da50def4d343c7f6f9566db"
+          "reason": "Documented memoria_core::data_handler, memoria_core::dactyl_transport::{DactylCloudTransport, DeviceKeySessionProvider, ResolvedCloudSession}, additive Cargo features, typed commit_typed/read_typed/reconcile_commit APIs, and live HTTP/DPoP end-to-end proof",
+          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
+          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
+          "spec_material_hash": "f8ecc3a75e296105a63c71e46f64e99fb51e3de61a0b59ca7d2b552ebf755e33"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Existing local release and sync operations remain untouched; live cloud transport wiring will follow in Phase 2",
-          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
-          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
+          "reason": "Existing local Memoria release, sync, upgrade, and lifecycle operations remain untouched; cloud/darkmatter backend routing activates only on explicit .decapod/config.toml [repo].backend and fails closed without credentials",
+          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
+          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
           "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Existing security invariants (forbid unsafe_code, fail-closed SHA-256 and hash-chain verification, symlink-canonicalized cloud custody outside repository checkouts) remain satisfied",
-          "reviewed_code_fingerprint": "c7ceb76559bab023e8a0bd787b321b2b279e31890a716f8db79f11adb7c33e05",
-          "reviewed_diff_fingerprint": "8b3af4fd3cbc590d4af7672117e419c8d6f9a89cb49076912fdc0162b09fdf58",
+          "reason": "Phase 2 live DactylCloudTransport preserves forbid(unsafe_code), strict RFC 9449 DPoP + decapod_req v1 request-integrity signing, redacted Debug on credentials/payloads, fail-closed SHA-256 and hash-chain verification in both dactyl-db and memoria-core, and zero silent fallback to local Git/SQLite",
+          "reviewed_code_fingerprint": "5497fc7ab19547b161c45a81abec268ed29f616abd20b202893c448aec5083e9",
+          "reviewed_diff_fingerprint": "a6ac759d57a31be8bfbd7f0eed888006e1c830c89043604c6637cf23b1029d5a",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
@@ -366,13 +386,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798196054Z"
+      "updated_at": "1798199864Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a663a5d934944f04b339096c2ada9e5fe430de5359e2f85dbb6b8944b2e141b1",
+      "artifact_hash": "sha256:744e8efddcce7154d14899c79bc5b275c97d735d3083119ecd2ac8bde56f5524",
       "checks": [
         {
           "name": "cargo_test_workspace",
@@ -380,6 +400,22 @@
         },
         {
           "name": "cloud_routing_and_object_cli",
+          "status": "passed"
+        },
+        {
+          "name": "cloud_routing_and_object_cli_3_of_3",
+          "status": "passed"
+        },
+        {
+          "name": "core_engine_5_of_5",
+          "status": "passed"
+        },
+        {
+          "name": "dactyl_cloud_end_to_end_5_of_5",
+          "status": "passed"
+        },
+        {
+          "name": "feature_matrix_check",
           "status": "passed"
         },
         {
@@ -391,7 +427,15 @@
           "status": "passed"
         },
         {
+          "name": "object_store_and_state_machine_8_of_8",
+          "status": "passed"
+        },
+        {
           "name": "object_store_and_state_machine_parity",
+          "status": "passed"
+        },
+        {
+          "name": "ops_and_docs_142_144_5_of_5",
           "status": "passed"
         }
       ],
@@ -423,10 +467,17 @@
             "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAPACDXH0RSWNFP7EZTBJRZA": {
@@ -489,12 +540,51 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo check --locked -p memoria-core && cargo check --locked -p memoria-core --features cloud-dactyl && cargo check --locked -p memoria-core --features data-handler-sqlite,data-handler-neon,data-handler-supabase",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "Cargo.toml",
+                  "Cargo.lock",
+                  "crates/memoria-core/Cargo.toml",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/storage_backend.rs",
+                  "crates/memoria-core/src/dactyl_transport.rs",
+                  "src/lib.rs",
+                  "src/config.rs",
+                  "src/store.rs",
+                  "src/ops.rs",
+                  "src/main.rs",
+                  "tests/dactyl_cloud_end_to_end.rs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md"
+                ],
+                "proof_refs": [
+                  "feature_matrix_check",
+                  "core_engine_5_of_5",
+                  "object_store_and_state_machine_8_of_8",
+                  "cloud_routing_and_object_cli_3_of_3",
+                  "dactyl_cloud_end_to_end_5_of_5",
+                  "ops_and_docs_142_144_5_of_5"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "cargo check --locked -p memoria-core && cargo check --locked -p memoria-core --features cloud-dactyl && cargo check --locked -p memoria-core --features data-handler-sqlite,data-handler-neon,data-handler-supabase",
+        "cargo test --locked --test dactyl_cloud_end_to_end --test cloud_routing_and_object_cli --test ops_and_docs_142_144",
+        "cargo test --locked -p memoria-core --test core_engine --test object_store_and_state_machine"
+      ],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
@@ -512,8 +602,12 @@
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/memoria-core/Cargo.toml",
         "crates/memoria-core/src/codec.rs",
         "crates/memoria-core/src/config_routing.rs",
+        "crates/memoria-core/src/dactyl_transport.rs",
         "crates/memoria-core/src/decapod_state.rs",
         "crates/memoria-core/src/engine.rs",
         "crates/memoria-core/src/lib.rs",
@@ -526,7 +620,8 @@
         "src/mcp.rs",
         "src/ops.rs",
         "src/store.rs",
-        "tests/cloud_routing_and_object_cli.rs"
+        "tests/cloud_routing_and_object_cli.rs",
+        "tests/dactyl_cloud_end_to_end.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
