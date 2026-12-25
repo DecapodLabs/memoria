@@ -400,7 +400,7 @@ pub fn setup_store(
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RememberRequest {
     pub text: String,
@@ -1742,7 +1742,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReviseRequest {
     #[serde(default)]
@@ -2062,7 +2062,7 @@ pub(crate) fn revise_with_client_context(req: ReviseRequest, via_mcp: bool) -> R
 
 /// Request to withdraw exactly one logical assertion (including all of its chunks and
 /// derived views) while preserving unrelated assertions and Git history (#171).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WithdrawRequest {
     pub target_id: u32,

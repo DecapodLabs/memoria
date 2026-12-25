@@ -158,6 +158,15 @@
       "proof_refs": [
         "tests/versioned_scoped_edits_171.rs"
       ]
+    },
+    {
+      "id": "chk_171_cloud_struct_defaults",
+      "summary": "Derive Default on RememberRequest/ReviseRequest/WithdrawRequest and update cloud-dactyl E2E struct literals for #171",
+      "input_digest": "sha256:5636469c21879e57e3b8f358005486b74f491e12fdea4906891d67e9b1829384",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs",
+        "tests/dactyl_cloud_end_to_end.rs"
+      ]
     }
   ],
   "intents": {
@@ -201,33 +210,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented memoria_core::scoped_edits, logical-assertion chunk identity & withdrawal propagation, sync_with_policy_pinned conflict guard, and tests/versioned_scoped_edits_171.rs (#171).",
-          "reviewed_code_fingerprint": "cb6747be6e73a2a6aa641d7d4a3688dcd43240de24a26e5666dd3765a192ef25",
-          "reviewed_diff_fingerprint": "5f1108eef42657918aab4c546e4d10d4e7e1d91bfca20def90ae4507ea4fc224",
+          "reason": "Re-verified after adding Default derives on RememberRequest/ReviseRequest/WithdrawRequest and updating cloud backend tests (#171).",
+          "reviewed_code_fingerprint": "ee8863eb654529197cada6ed8bbd4c844df1c97af51264416c6d6caffcf15b0e",
+          "reviewed_diff_fingerprint": "7c935054364677a1e2d5b11a4eb12928411f6c5b4ec2b7bda4c7b4dff1ee51dd",
           "spec_material_hash": "60b3be365c6a8646cfec01d9168a627bfc7fff26d2b02939354a6a3770fa69dc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented versioned expected pins/conflict codes, near-match review_candidates, explicit owner_authorization, memoria withdraw CLI & memoria_withdraw MCP parity, and memoria.edit_policy_enforcement.v1 (#171).",
-          "reviewed_code_fingerprint": "cb6747be6e73a2a6aa641d7d4a3688dcd43240de24a26e5666dd3765a192ef25",
-          "reviewed_diff_fingerprint": "5f1108eef42657918aab4c546e4d10d4e7e1d91bfca20def90ae4507ea4fc224",
+          "reason": "Re-verified after deriving Default on RememberRequest/ReviseRequest/WithdrawRequest for backward-compatible cloud backend callers (#171).",
+          "reviewed_code_fingerprint": "ee8863eb654529197cada6ed8bbd4c844df1c97af51264416c6d6caffcf15b0e",
+          "reviewed_diff_fingerprint": "7c935054364677a1e2d5b11a4eb12928411f6c5b4ec2b7bda4c7b4dff1ee51dd",
           "spec_material_hash": "e9ffb986e12e94e3801743e262855cf3bd3951080f614837d3b01e62a74adf0a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented scoped-edit conflict recovery workflow, automatic derived index refresh and DerivedViewStore revocation on withdrawal, and offline qualification lane coverage (#171).",
-          "reviewed_code_fingerprint": "cb6747be6e73a2a6aa641d7d4a3688dcd43240de24a26e5666dd3765a192ef25",
-          "reviewed_diff_fingerprint": "5f1108eef42657918aab4c546e4d10d4e7e1d91bfca20def90ae4507ea4fc224",
+          "reason": "Re-verified after verifying full workspace --no-run and cloud-dactyl E2E proof lanes (#171).",
+          "reviewed_code_fingerprint": "ee8863eb654529197cada6ed8bbd4c844df1c97af51264416c6d6caffcf15b0e",
+          "reviewed_diff_fingerprint": "7c935054364677a1e2d5b11a4eb12928411f6c5b4ec2b7bda4c7b4dff1ee51dd",
           "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented anti-stale-overwrite & cross-store isolation, explicit owner preference promotion authorization, zero-echo pre-publication secret/injection rejection, and unenforced client-path disclosure (#171).",
-          "reviewed_code_fingerprint": "cb6747be6e73a2a6aa641d7d4a3688dcd43240de24a26e5666dd3765a192ef25",
-          "reviewed_diff_fingerprint": "5f1108eef42657918aab4c546e4d10d4e7e1d91bfca20def90ae4507ea4fc224",
+          "reason": "Re-verified after updating cloud routing/DPoP E2E struct literals with zero weakened security checks (#171).",
+          "reviewed_code_fingerprint": "ee8863eb654529197cada6ed8bbd4c844df1c97af51264416c6d6caffcf15b0e",
+          "reviewed_diff_fingerprint": "7c935054364677a1e2d5b11a4eb12928411f6c5b4ec2b7bda4c7b4dff1ee51dd",
           "spec_material_hash": "b39f1d725e37a1c18a8d67525e906d7c9f4da7d1c7a22744bda60fbf1077e3d6"
         }
       ],
@@ -239,14 +248,26 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798228939Z"
+      "updated_at": "1798232424Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3325d98f664b4ce4129d6d27998a2cc5d1ca39810f5587342263be6436b240b9",
+      "artifact_hash": "sha256:3ab697a125b02df242cb660c8ea8be97c5236f162af171dd1aeabbf1d71fe406",
       "checks": [
+        {
+          "name": "cargo-test-no-run",
+          "status": "passed"
+        },
+        {
+          "name": "cloud_routing_and_object_cli",
+          "status": "passed"
+        },
+        {
+          "name": "dactyl_cloud_end_to_end",
+          "status": "passed"
+        },
         {
           "name": "regression_suites_sync_mcp_194_195_196_167_170_186_223_229",
           "status": "passed"
@@ -284,10 +305,17 @@
             "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAQA2CJA3YPG0NMMAW4BMX24": {
@@ -354,6 +382,26 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "src/ops.rs",
+                  "tests/cloud_routing_and_object_cli.rs",
+                  "tests/dactyl_cloud_end_to_end.rs",
+                  "Derived Default on RememberRequest/ReviseRequest/WithdrawRequest and updated cloud_routing_and_object_cli.rs + dactyl_cloud_end_to_end.rs; full workspace tests compile with 0 errors and cloud-dactyl E2E passes 8/8."
+                ],
+                "proof_refs": [
+                  "cargo-test-no-run",
+                  "cloud_routing_and_object_cli",
+                  "dactyl_cloud_end_to_end"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -361,7 +409,9 @@
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
+      "evidence": [
+        "Derived Default on RememberRequest/ReviseRequest/WithdrawRequest and updated cloud_routing_and_object_cli.rs + dactyl_cloud_end_to_end.rs; full workspace tests compile with 0 errors and cloud-dactyl E2E passes 8/8."
+      ],
       "inspected_files": [
         "crates/memoria-core/src/bitemporal.rs",
         "crates/memoria-core/src/provenance.rs",
@@ -397,6 +447,8 @@
         "src/mcp.rs",
         "src/ops.rs",
         "src/sync.rs",
+        "tests/cloud_routing_and_object_cli.rs",
+        "tests/dactyl_cloud_end_to_end.rs",
         "tests/selective_publish_and_follow_196_195.rs",
         "tests/versioned_scoped_edits_171.rs"
       ],
