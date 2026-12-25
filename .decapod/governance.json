@@ -1,7 +1,8 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "d5ffacbe9beafb62f64624df7e1da4c84d0a6b59",
+    "accepted_commit": "b2ec6330a25c16d5dda63a50b5151f0dc97568a4",
+    "release": "v0.3.0",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,49 +111,34 @@
     }
   },
   "change": {
-    "id": "change_01MANPA286V6G46BMEZWX0BMSY",
-    "base_commit": "d5ffacbe9beafb62f64624df7e1da4c84d0a6b59",
+    "id": "change_01MANWBT0HR8B5BEQBBQRS08PT",
+    "base_commit": "b2ec6330a25c16d5dda63a50b5151f0dc97568a4",
     "target_base": "origin/main"
   },
   "claims": {
-    "release-0-3-0-prep": {
-      "statement": "Memoria v0.3.0 release prep bumps Cargo.toml ([workspace.package].version = 0.3.0, memoria-core = '=0.3.0') and Cargo.lock idempotently via packaging/release.py prepare 0.3.0, preserves packaging/homebrew/memoria.rb and immutable v0.1.1/v0.2.0 metadata until post-tag publication, verifies SSH release signer SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg in packaging/release-allowed-signers, passes all 32 packaging unit tests and all 217 workspace Rust tests (61 suites, 0 failed), reconciles .decapod/config.toml reviewed_sources_digest, and updates living specs.",
-      "falsifier": "Any version mismatch between workspace package, memoria-core pin, and Cargo.lock; non-idempotent release.py prepare replay; accidental mutation of packaging/homebrew/memoria.rb; missing SSH signer authorization; any failing packaging or Cargo workspace test; or any decapod validate gate failure.",
+    "fix-release-tag-clobber": {
+      "statement": ".github/workflows/release.yml uses --force when fetching refs/heads/main:refs/remotes/origin/main and refs/tags/$TAG:refs/tags/$TAG after fetch-depth: 0 checkout in both plan and release jobs, preventing Git 2.20+ '(would clobber existing tag)' rejection while keeping cryptographic SSH tag verification and tag-object pinning intact; covered by a regression test in packaging/test_release.py (33/33 passed) and actionlint.",
+      "falsifier": "Any git fetch of refs/tags/$TAG:refs/tags/$TAG in .github/workflows/release.yml missing --force/+refspec, any weakening of packaging/release.py gate or --tag-object verification, any failing packaging unit test or actionlint check, or any decapod validate failure.",
       "status": "supported",
       "proof_refs": [
-        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml (exit 0)",
-        "cargo test --workspace --locked (61 suites, 217 passed, 0 failed, 5 ignored)",
-        "packaging/release.py prepare 0.3.0 --json (changed=true then changed=false)",
-        "packaging/test_release.py + packaging/test_runner_recovery.py (32/32 passed)",
-        "ssh-keygen -lf packaging/release-allowed-signers (SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg)"
+        "actionlint .github/workflows/release.yml (exit 0)",
+        "packaging/test_release.py::test_release_workflow_force_refreshes_existing_tag_ref_after_full_checkout (33/33 passed)"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-release-0-3-0",
-      "summary": "Prepare Memoria v0.3.0 release candidate: bump Cargo.toml/Cargo.lock via release.py prepare 0.3.0, reconcile proof inventory digest, and update living specs",
-      "input_digest": "sha256:24b3ad8d16c1e79ca2c3b41841b7502619907bc54608b72a797811e45bb5198d",
+      "id": "cp-fix-release-tag-fetch",
+      "summary": "Force-refresh existing tag and main refs in release.yml after fetch-depth: 0 checkout, add regression test, update proof digest and living specs",
+      "input_digest": "sha256:fd77b2d995b70e2c68f94f523c863638dfadb5157cbcef2593b17e0588c84e90",
       "proof_refs": [
-        "cargo test --workspace --locked (61 suites, 217 passed, 0 failed)",
-        "packaging/release-allowed-signers (SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg)",
-        "packaging/release.py prepare 0.3.0 --json",
-        "packaging/test_release.py + packaging/test_runner_recovery.py (32/32)"
-      ]
-    },
-    {
-      "id": "cp-release-0-3-0-spec-reviews",
-      "summary": "Bind canonical spec reviews (ARCHITECTURE, INTERFACES, OPERATIONS, SECURITY) to committed v0.3.0 release-prep diff fingerprint",
-      "input_digest": "sha256:fc2f83ccacaa6b3d2ff98a0e8ce6b72e4366e4a4ae3bdfbc1ae25cfc3908a79d",
-      "proof_refs": [
-        "cargo test --workspace --locked (61 suites, 217 passed, 0 failed)",
-        "packaging/release.py prepare 0.3.0 --json",
-        "packaging/test_release.py + packaging/test_runner_recovery.py (32/32)"
+        "actionlint .github/workflows/release.yml (exit 0)",
+        "packaging/test_release.py (33/33 passed)"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MANPA286V6G46BMEZWX0BMSY": {
+    "intent:change_01MANWBT0HR8B5BEQBBQRS08PT": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -162,14 +148,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
+      "id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Prepare, validate, and open Memoria v0.3.0 release prep PR",
-      "refined_intent": "Prepare, validate, and open Memoria v0.3.0 release prep PR",
+      "raw_intent": "Fix release.yml tag-clobber git fetch after fetch-depth 0 checkout",
+      "refined_intent": "Fix release.yml tag-clobber git fetch after fetch-depth 0 checkout",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -182,88 +168,70 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Bump Memoria workspace version from 0.2.0 to 0.3.0 via packaging/release.py prepare 0.3.0 (updating Cargo.toml workspace version, exact memoria-core =0.3.0 pin, and offline Cargo.lock), reconcile .decapod/config.toml reviewed_sources_digest, author v0.3.0 release-readiness living specs, verify packaging unit tests, workspace Cargo tests, allowed-signers SSH key authority, and decapod validate before opening a non-draft PR.",
+      "intent": "Use --force on explicit git fetch calls in .github/workflows/release.yml (plan and release jobs) so refreshing refs/heads/main and already-fetched refs/tags/$TAG after actions/checkout@v4 (fetch-depth: 0) succeeds without Git 2.20+ tag-clobber rejection while preserving cryptographic tag verification in packaging/release.py gate and github --tag-object.",
       "phases": [],
       "proof_hooks": [
         "decapod validate",
-        "uv run --python 3.12 python packaging/release.py prepare 0.3.0 --json",
-        "uv run --python 3.12 python -m unittest discover -s packaging",
-        "cargo test --workspace --locked",
-        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml"
+        "uv run --python 3.12 python -B -m unittest discover -s packaging -v",
+        "actionlint .github/workflows/release.yml"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: single-version release preparation, dynamic flake.nix version, and post-tag Homebrew formula sync boundary",
-          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
-          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
+          "reason": "No runtime crate or storage architecture change; CI workflow ref-refresh fix only",
+          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
+          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
           "spec_material_hash": "d89690764a24b21ecd88928e878ed894ac6c840a07de3ff941fd18bc2f50c496"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: released v0.2.0 vs v0.3.0 candidate MCP/workspace package boundary and release.py prepare 0.3.0 contract",
-          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
-          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
+          "reason": "No CLI, embedded API, or wire schema interface change; release.py gate/github contracts unchanged",
+          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
+          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
           "spec_material_hash": "52c8d6ae2007bdf57ab14c96134aa64570b668ca3e8c9362b0d5cbd0c974a1fd"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: v0.3.0 release preparation workflow, packaging/release-allowed-signers SSH key verification, and post-merge signed tag publication handoff",
-          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
-          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
-          "spec_material_hash": "5a51465f009a31804ae5f3ddd29f16b1275d5b1d16fe3e8ad702110ca9121b26"
+          "reason": "Documented --force tag/main ref refresh in .github/workflows/release.yml after fetch-depth: 0 checkout while preserving cryptographic tag-object verification",
+          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
+          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
+          "spec_material_hash": "dbefdda1bc28b04174168cf154588afbd15080d8ddf3693f1d57c6d731b426ae"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bound canonical spec review to committed v0.3.0 release-prep diff: no runtime security boundary, policy, or release-gate weakening",
-          "reviewed_code_fingerprint": "229d6178df29bfab6f2803aa7311798aeea2d68e59f559036a80e196bb4ea840",
-          "reviewed_diff_fingerprint": "c657ceac9cc1e218350845c88484ad517cace66be54fc835a4777dcbe184d144",
+          "reason": "Signed-tag authority verification (packaging/release.py gate against origin/main:packaging/release-allowed-signers and release job --tag-object OID pinning) remains unchanged and fail-closed",
+          "reviewed_code_fingerprint": "9892cdc625263db264999343f2144b9cc4e4c81ab59348653c4f0c21bf371228",
+          "reviewed_diff_fingerprint": "f1df0561ffaa4a71322c28ff6cea4c2c18cc90256f4f724f55a05835d4fb86ae",
           "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Prepare, validate, and open Memoria v0.3.0 release prep PR",
+      "title": "Fix release.yml tag-clobber git fetch after fetch-depth 0 checkout",
       "todo_ids": [
-        "code_01manp6qmkp2vx41"
+        "bugs_01manw9g6gajb4pf"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798175104Z"
+      "updated_at": "1798178463Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:69f910695f83e5c19fe2033a81e19bff2283a861d2fb8daf9045a501342ea7c7",
+      "artifact_hash": "sha256:7ad0e0f2dd88a167a50c46bc1a65576a8ff5ece5894a6d0f6e66042b0ebbac1c",
       "checks": [
         {
-          "name": "actionlint-release-workflows",
+          "name": "actionlint-release-yml",
           "status": "passed"
         },
         {
-          "name": "allowed-signers-ssh-key",
-          "status": "passed"
-        },
-        {
-          "name": "cargo-test-workspace-locked",
-          "status": "passed"
-        },
-        {
-          "name": "packaging-unittests-32",
-          "status": "passed"
-        },
-        {
-          "name": "release-prepare-0.3.0",
-          "status": "passed"
-        },
-        {
-          "name": "release-prepare-idempotency",
+          "name": "packaging-unittests-33",
           "status": "passed"
         }
       ],
@@ -272,20 +240,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
+            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
+            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MANPA2E7FRMJVJV1F4VWMXTK",
+            "detail": "trajectory:branch_01MANWBT9FAMCASS60PY7T0S1G",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
+            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -294,54 +262,31 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MANPA2E7FRMJVJV1F4VWMXTK": {
+          "branch_01MANWBT9FAMCASS60PY7T0S1G": {
             "evidence_only": true,
-            "id": "branch_01MANPA2E7FRMJVJV1F4VWMXTK",
-            "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
+            "id": "branch_01MANWBT9FAMCASS60PY7T0S1G",
+            "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
             "steps": [
               {
                 "action": "verification",
-                "command": "uv run --python 3.12 python packaging/release.py prepare 0.3.0 --json",
+                "command": "uv run --python 3.12 python -B -m unittest discover -s packaging -v",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "Cargo.toml",
-                  "Cargo.lock",
-                  "crates/memoria-core/Cargo.toml",
-                  "flake.nix",
-                  "packaging/release.py",
-                  "packaging/test_release.py",
-                  "packaging/release-allowed-signers",
-                  "packaging/homebrew/memoria.rb",
                   ".github/workflows/release.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  ".github/workflows/memoria.yml",
-                  "docs/docs.json",
-                  "docs/installation.md",
-                  "docs/limitations-and-troubleshooting.md",
+                  "packaging/test_release.py",
                   ".decapod/config.toml",
-                  ".decapod/OVERRIDE.md",
-                  "Cargo.toml",
-                  "Cargo.lock",
+                  ".github/workflows/release.yml",
+                  "packaging/test_release.py",
                   ".decapod/config.toml",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
                   ".decapod/managed/specs/OPERATIONS.md",
                   ".decapod/managed/specs/VALIDATION.md",
                   ".decapod/managed/.manifest.json",
-                  "release.py prepare 0.3.0 changed=[Cargo.toml,Cargo.lock], second replay changed=false",
-                  "packaging unittests: 32/32 OK in 7.490s",
-                  "cargo test --workspace --locked: 61 suites, 217 passed, 0 failed, 5 ignored",
-                  "packaging/release-allowed-signers verified: 29316054+alexhraber@users.noreply.github.com SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg (ED25519)",
-                  "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml exited 0"
+                  "packaging/test_release.py + test_runner_recovery.py: 33/33 passed (including real Git 2.20+ would-clobber-existing-tag reproduction and --force recovery into release.gate)",
+                  "actionlint .github/workflows/release.yml exited 0"
                 ],
                 "proof_refs": [
-                  "release-prepare-0.3.0",
-                  "release-prepare-idempotency",
-                  "packaging-unittests-32",
-                  "cargo-test-workspace-locked",
-                  "actionlint-release-workflows",
-                  "allowed-signers-ssh-key"
+                  "packaging-unittests-33",
+                  "actionlint-release-yml"
                 ],
                 "scope": [
                   "root"
@@ -354,61 +299,40 @@
         }
       },
       "declared_commands": [
-        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml",
-        "cargo test --workspace --locked",
+        "actionlint .github/workflows/release.yml",
         "decapod rpc --op specs.refresh",
-        "uv run --python 3.12 python -m unittest discover -s packaging -v",
-        "uv run --python 3.12 python packaging/release.py prepare 0.3.0 --json"
+        "uv run --python 3.12 python -B -m unittest discover -s packaging -v"
       ],
       "destination": "pull request",
       "evidence": [
-        "actionlint .github/workflows/release.yml .github/workflows/distribution-recovery.yml exited 0",
-        "cargo test --workspace --locked: 61 suites, 217 passed, 0 failed, 5 ignored",
-        "packaging unittests: 32/32 OK in 7.490s",
-        "packaging/release-allowed-signers verified: 29316054+alexhraber@users.noreply.github.com SHA256:Sy4mv/n2LIhdsjBROgU/7db2obreJ8hpEf6uQZwxPhg (ED25519)",
-        "release.py prepare 0.3.0 changed=[Cargo.toml,Cargo.lock], second replay changed=false"
+        "actionlint .github/workflows/release.yml exited 0",
+        "packaging/test_release.py + test_runner_recovery.py: 33/33 passed (including real Git 2.20+ would-clobber-existing-tag reproduction and --force recovery into release.gate)"
       ],
       "inspected_files": [
-        ".decapod/OVERRIDE.md",
         ".decapod/config.toml",
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/memoria.yml",
         ".github/workflows/release.yml",
-        "Cargo.lock",
-        "Cargo.toml",
-        "crates/memoria-core/Cargo.toml",
-        "docs/docs.json",
-        "docs/installation.md",
-        "docs/limitations-and-troubleshooting.md",
-        "flake.nix",
-        "packaging/homebrew/memoria.rb",
-        "packaging/release-allowed-signers",
-        "packaging/release.py",
         "packaging/test_release.py"
       ],
-      "intent_id": "intent:change_01MANPA286V6G46BMEZWX0BMSY",
+      "intent_id": "intent:change_01MANWBT0HR8B5BEQBBQRS08PT",
       "modified_files": [
         ".decapod/config.toml",
         ".decapod/managed/.manifest.json",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "Cargo.lock",
-        "Cargo.toml"
+        ".github/workflows/release.yml",
+        "packaging/test_release.py"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks",
-        "Stage, checkpoint, commit, run decapod validate until publication_ready=true, push branch, and open non-draft PR"
+        "Stage, checkpoint, commit, run containerized decapod validate --format json, push branch, and open PR"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MANPA2E7FRMJVJV1F4VWMXTK",
+      "run_id": "branch_01MANWBT9FAMCASS60PY7T0S1G",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01manp6qmkp2vx41",
+      "task_id": "bugs_01manw9g6gajb4pf",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
