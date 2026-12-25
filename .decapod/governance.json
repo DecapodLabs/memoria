@@ -144,6 +144,14 @@
       "proof_refs": [
         "tests/verifiable_recall_and_walkthrough_167_173.rs"
       ]
+    },
+    {
+      "id": "chk-167-173-rebind-spec-reviews",
+      "summary": "Rebind canonical publication spec reviews (ARCHITECTURE, INTERFACES, SECURITY, OPERATIONS) to the complete tracked diff including tests/verifiable_recall_and_walkthrough_167_173.rs",
+      "input_digest": "sha256:0b6c57e8f1dcb01f7f9373ecbe45c16c8ca04a26243a895287c8b945f3608547",
+      "proof_refs": [
+        "tests/verifiable_recall_and_walkthrough_167_173.rs"
+      ]
     }
   ],
   "intents": {
@@ -187,7 +195,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented shared build_inclusion_evidence, record_applicability_at_snapshot, verify_introducing_signature, and classify_proposal_review architecture",
+          "reason": "Rebound review to complete tracked diff including tests/verifiable_recall_and_walkthrough_167_173.rs: shared build_inclusion_evidence, record_applicability_at_snapshot, verify_introducing_signature, and classify_proposal_review",
           "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
           "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
           "spec_material_hash": "911bb94ab847b13baea255a23c99e4d0a6194ef51a5cdbfbabb3107a35a8c5c0"
@@ -195,7 +203,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated evidence-v2, recall, provenance, verify-provenance, and #173 CLI/MCP walkthrough interface contracts",
+          "reason": "Rebound review to complete tracked diff: evidence-v2/recall/provenance memoria.inclusion.v1 contract, verify-provenance trust_policy/applicability, and #173 CLI/MCP walkthrough docs",
           "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
           "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
           "spec_material_hash": "2c627c9e60015b276017a177dcdce540d0b0b7636e601896b29fea5bd6545772"
@@ -203,7 +211,7 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No runtime operational topology, deployment, or release workflow changes beyond generated codebase attestation refresh",
+          "reason": "Rebound review to complete tracked diff: no runtime operational topology, deployment, or release workflow changes beyond generated codebase attestation refresh",
           "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
           "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
           "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
@@ -211,7 +219,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented out-of-tree memoria.agentIdentityBindings, dedicated_agent_key enforcement, zero-secret trust_policy digests, and read-time applicability vs signature truth",
+          "reason": "Rebound review to complete tracked diff: out-of-tree memoria.agentIdentityBindings, dedicated_agent_key non-shared-signer rule, zero-secret trust_policy digests, and read-time applicability vs signature truth",
           "reviewed_code_fingerprint": "7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e",
           "reviewed_diff_fingerprint": "d402def3f3e04d15a3ba29e1663b3d36d53c245011de11c095411c94706bc65c",
           "spec_material_hash": "85581bfbf5577949186a33fcb400d7695affeb3158c6c207dc71fdbe159651ab"
@@ -225,7 +233,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798198124Z"
+      "updated_at": "1798200289Z"
     },
     "trajectory": {
       "active_boundaries": [
