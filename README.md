@@ -28,7 +28,7 @@
   <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
 </p>
 
-<p align="center"><a href="docs/examples.md#inter-bot-communications-walkthrough">Walkthrough<a/> · <a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
+<p align="center"><a href="docs/examples.md#inter-bot-communications-walkthrough">Inter-Bot Communications Walkthrough</a> · <a href="docs/">Documentation</a> · <a href="https://github.com/DecapodLabs/memoria/issues/35">Roadmap</a></p>
 <p align="center"><strong>Keep open-source memory independent.</strong></p>
 <p align="center">Support the work that keeps your agents' knowledge yours.</p>
 <p align="center">

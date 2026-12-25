@@ -30,9 +30,9 @@ Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/
 - `memoria prism-graph` / `memoria prism-graph-mediated` (stdin JSON `GraphPrismRequest`; mediated variant requires `MEMORIA_HOST_AUTHORITY_FILE`): Provenance-backed PRISM (`memoria.prism_graph.v1`) reading accepted Git graph state directly (with selective Glacier archive reads and optional `io_stats` on `memoria.scale.v1` commits), ignoring `caller_supplied_labels`, preserving material dissent even at `max_reasons = 1`, and returning `ordinary_retrieval_top_ids` for direct `#138` comparison. Paired 3-arm (`rank`, `prism-relevance`, `prism-graph`) and 10-scenario benchmarks run via `tests/qualification138/measure.py --scenarios` and are documented alongside live `#138`/`#168`/`#172`/`#212` results in `docs/benchmarks/issue-138-168-172-qualification.md`.
 - `memoria epistemic-open`, `epistemic-exchange`, `epistemic-consume-approval`, `epistemic-admit`, `epistemic-reopen`, `epistemic-verify`: Thin CLI delegations to `src/decapod_kernel.rs` operating exclusively on the embedded `decapod` binary (`todo`, `workspace ensure`, `govern policy grant|consume`, `govern health claim|proof|inspect`, `obligation add|complete`).
 
-## Independent publication evidence (#167)
+## Independent publication evidence & walkthrough contract (`#167`, `#173`)
 
-provenance returns an evidence object for verify-provenance. The reader may supply a trusted_revision and the original admission receipt. An offline answer reports unknown currency. An untrusted revision does not qualify as verified main.
+`memoria provenance`, `memoria recall` (per match), and `memoria evidence-v2` (per `remembered_facts` item, accounted in `#86` byte/token budgets) emit the canonical `memoria.inclusion.v1` `evidence` object directly consumable by `memoria verify-provenance` alongside optional `trusted_revision` and `receipt`. `verify-provenance` emits `signature_status` (`verified`, `unsigned`, `unverified_no_trust_policy`, `untrusted_or_revoked`, `introduction_changed`, `introduction_unavailable`), `agent_binding_status` (`explicit_owner_bound`, `shared_or_unbound_signer`, `revoked_or_unverified_signer`, `not_configured`), `asserted_source_proves_writer: false`, `trust_policy` (configuration flags and SHA-256 digests only; `certificate_service_used: false`; zero paths/keys), `current_applicability`, `epistemic_status`, `superseded_by`, and `disputed_with` evaluated at the verified snapshot (`signature_establishes_truth: false`). Explicit `recall` and `provenance` against a non-`main` proposal revision emit `pending_proposal: true` and `proposal_review_label: "pending_unaccepted_proposal"` while preserving `snapshot: "explicit_unverified"`. User-facing walkthrough and client-path docs (`docs/examples.md#inter-bot-communications-walkthrough`, `docs/interchangeable-librarian.md`, `docs/cli-reference.md`, `README.md`) reflect shipped `v0.3.0` CLI + native stdio MCP (`memoria mcp serve`) paths, preserve the canonical 14-field classification form parsed by `tests/sync.rs::dock_walkthrough`, and execute verbatim via `tests/verifiable_recall_and_walkthrough_167_173.rs`.
 
 # Interfaces
 
@@ -222,8 +222,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `eb12bbf118beb0b46a3333f19a304241b4536358ba3450fb2433847ffa945f5e`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (58 files)
+- Repository signal fingerprint: `7b87023d17eaccae0ac916e99c13e0514c82a205112f26491ec6de0e2739341e`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (39 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (59 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

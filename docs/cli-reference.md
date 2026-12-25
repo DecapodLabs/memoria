@@ -194,35 +194,57 @@ parent. Other mixed histories must be reconciled through software governance.
 
 ### Verify publication evidence
 
-Run `memoria provenance 1` from a reader clone. Pass its `evidence` object to
-`memoria verify-provenance` on standard input. The reader independently
-resolves remote main and compares the commit, tree, record, graph and decoded
-classification. A newer main requires fresh evidence. For example, in a
-private clone with Git and jq installed, run
+Run `memoria provenance 1`, `memoria recall`, or `memoria evidence-v2` from a
+reader clone. Each returns a `memoria.inclusion.v1` `evidence` object bound to
+the store identifier, pinned commit, tree, record ID, blob/graph OIDs,
+`record_sha256`, schema version, presence mask, and decoded 14-dimension
+classification (included in `evidence-v2` serialized byte/token budget
+accounting). Pass that `evidence` object to `memoria verify-provenance` on
+standard input. The reader independently resolves remote `main` and recomputes
+every binding. A newer `main` requires fresh evidence. For example, in a
+private clone with Git and `jq` installed, run:
 
 ```sh
 memoria provenance 1 | jq '{evidence}' | memoria verify-provenance
 ```
 
-For offline replay add `trusted_revision` from a previously trusted main
-checkpoint. Never take that pin from the writer. Currency remains unknown.
-The default store binding uses the configured remote location. For different
-transport URLs set the same independently agreed, non-secret identifier in
-each clone with `git config --local memoria.storeId ID`. Treat the evidence
-itself as private. It includes decoded metadata.
+For offline replay add `trusted_revision` from a previously trusted `main`
+checkpoint. Never take that pin from the writer. Currency and permission
+currency remain `"unknown"`. The default store binding hashes the configured
+remote location (with credentials, queries, and fragments stripped). For
+different transport URLs set the same independently agreed, non-secret
+identifier in each clone with `git config --local memoria.storeId ID`. Treat
+the evidence itself as private because it includes decoded metadata; returned
+evidence never includes local file paths, credentials, or key material.
 
 An optional `receipt` from `remember` (`capture.admission_receipt`) must
-match the exact introduction, tree, classification and payload. An unsigned
+match the exact introduction, tree, classification, and payload. An unsigned
 receipt establishes consistency only. Packed bytes cannot prove that the
 writer actually supplied the form. An integration with a different parent
 or tree may require a new receipt.
 
-To check SSH signatures set `memoria.writerAllowedSigners` in local Git
+To verify SSH commit signatures set `memoria.writerAllowedSigners` in local Git
 configuration to an owner-maintained allowed-signers file outside the working
-tree. The result distinguishes the first-parent introduction, current
-membership and verified signing principal. A shared signer does not identify
-an agent or establish the truth of the note. Unsigned notes stay readable.
-Shallow clones may lack introduction history.
+tree. Optionally, set `memoria.agentIdentityBindings` to an out-of-tree JSON
+policy (`{"schema_version":1,"bindings":{"<principal>":{"agent_identity":"<id>","dedicated_agent_key":true}}}`)
+to bind a dedicated agent signing key to an explicit `agent_identity`. A shared
+connector, host, or human key (`dedicated_agent_key: false` or absent) never
+identifies a bot (`agent_identity: null`, `writer_verified: false`). An
+asserted `source` string never authenticates a writer
+(`asserted_source_proves_writer: false`). Unsigned legacy records stay readable
+and explicitly marked `signature_status: "unsigned"`; revoked or untrusted keys
+report `signature_status: "untrusted_or_revoked"`.
+
+`verify-provenance` also distinguishes **authenticated history from current
+truth**: alongside `status: "verified_inclusion"` and
+`signature_establishes_truth: false`, it reports `signature_status`,
+`agent_binding_status`, `trust_policy` (policy digests only, no paths or keys),
+`current_applicability` (`current`, `superseded`, `withdrawn`, `disputed`, or
+`redacted`), `epistemic_status`, `superseded_by`, and `disputed_with` evaluated
+at the verified snapshot. Explicit `recall` or `provenance` against a non-`main`
+commit preserves `snapshot: "explicit_unverified"` and labels unaccepted
+proposals with `pending_proposal: true` (`proposal_review_label: "pending_unaccepted_proposal"`).
+Shallow clones may lack introduction history (`signature_status: "introduction_unavailable"`).
 
 ### Scoped continuity
 
