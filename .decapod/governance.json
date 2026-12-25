@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "6641927edc869cb08b087060501a94416209b6e5",
+    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,124 +110,30 @@
     }
   },
   "change": {
-    "id": "change_01MAPACDBG0Y2273QFZXN862FW",
-    "base_commit": "6641927edc869cb08b087060501a94416209b6e5",
+    "id": "change_01MAQMQCH9NVKCCXM03SHM4SDY",
+    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-memoria-240-dactyl-data-handler": {
-      "statement": "memoria-core integrates optional dactyl-db =0.30.0 behind additive features (cloud-dactyl, data-handler-sqlite, data-handler-neon, data-handler-supabase) exposing memoria_core::data_handler and live DactylCloudTransport/DeviceKeySessionProvider over RFC 9449 DPoP + decapod_req v1 while keeping default memoria-core 2-dep zero-network, forbid(unsafe_code), and fail-closed with zero local fallback",
-      "falsifier": "Any compilation failure under default/cloud-dactyl/data-handler-* features, any core_engine dependency violation, any live HTTP/DPoP round-trip or tamper-rejection failure in tests/dactyl_cloud_end_to_end.rs, or any silent fallback to local Git/SQLite under [repo].backend = cloud|darkmatter",
-      "status": "supported",
+    "memoria-cloud-git-object-store": {
+      "statement": "Memoria pushes, fetches, syncs (with semantic 3-way graph merge on divergence), clones with byte-identical Git OIDs and git fsck --strict, verifies, and speaks gitremote-helpers(7) over S3-style binary object stores (CloudObjectStoreBackend<DactylCloudTransport>, InMemoryBackend, GitFsBackend) using dactyl-db =0.30.0 with zero new crates and preserving 2-dep default memoria-core.",
+      "falsifier": "Any OID mismatch, chunk reassembly corruption, non-fast-forward silent overwrite, CAS conflict data loss, failed git fsck --strict, or violation of memoria-core 2-dep default invariant.",
+      "status": "open",
       "proof_refs": [
-        "crates/memoria-core/tests/core_engine.rs",
-        "crates/memoria-core/tests/object_store_and_state_machine.rs",
-        "tests/cloud_routing_and_object_cli.rs",
-        "tests/dactyl_cloud_end_to_end.rs"
-      ]
-    },
-    "claim-s3-parity": {
-      "statement": "GitFsBackend, InMemoryBackend, and CloudObjectStoreBackend execute S3 object ops, hash-chained ledgers, immutable chunked archives, Glacier v2 records, and multi-ref CAS with byte-for-byte behavioral parity and fail-closed SHA-256/chain verification",
-      "falsifier": "Any divergence or missed tamper/conflict rejection across the three backends in crates/memoria-core/tests/object_store_and_state_machine.rs",
-      "status": "supported",
-      "proof_refs": [
-        "cargo test --locked --workspace (228 passed, 0 failed, 6 ignored across 63 suites)",
-        "cargo test --locked -p memoria-core --test object_store_and_state_machine (8 passed, 0 failed)"
-      ]
-    },
-    "claim-state-machine-and-routing": {
-      "statement": "DecapodStateMachine manages todos/frontier DAG, exclusive leases, resource locks, dual-plane knowledge with anti-resurrection, hash-chained audit ledger, policy grants, presence, and state archives identically across backends; [repo].backend cloud/darkmatter fails closed without local fallback while local/absent preserves 100% existing Memoria behavior",
-      "falsifier": "Any regression in existing 56 tests or any silent fallback to local Git/filesystem under cloud/darkmatter mode",
-      "status": "supported",
-      "proof_refs": [
-        "cargo test --locked --test cloud_routing_and_object_cli (3 passed, 0 failed)",
-        "cargo test --locked --test datagram --test metadata --test history (10 passed, 0 failed)",
-        "cargo test --locked --test journey frozen_retrieval_corpus -- --exact (1 passed, 0 failed)"
+        "memoria-cloud-dactyl-e2e",
+        "memoria-journey-fixture"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "ckpt-memoria-240-part1",
-      "summary": "Implement #240 Part 1: pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing + custody discovery, CLI/MCP fail-closed cloud routing + object/ledger/archive subcommands, and 3-way parity tests (228 workspace tests + all 3 proof commands passing)",
-      "input_digest": "sha256:8705bcf80e7655b9f3c00d14c222b4fd878a23b5421cfd9a6078adcc9260ffb0"
-    },
-    {
-      "id": "ckpt-memoria-240-part2",
-      "summary": "Wire optional dactyl-db =0.30.0 data_handler re-export, live DPoP DactylCloudTransport + DeviceKeySessionProvider, CLI/MCP cloud wiring, and live loopback HTTP/DPoP qualification suite (#240)",
-      "input_digest": "sha256:4c36261badd7cc176fbaa3725cad2e27cd336c84f50c7b8d52eec7fe53a1ff78",
-      "proof_refs": [
-        "crates/memoria-core/tests/core_engine.rs",
-        "tests/dactyl_cloud_end_to_end.rs"
-      ]
-    },
-    {
-      "id": "ckpt-memoria-240-reconcile-sources",
-      "summary": "Reconcile repo.pr-readiness.v1 reviewed_sources_digest for reviewed Cargo.toml/Cargo.lock (dactyl-db =0.30.0 from crates.io, zero git+ deps)",
-      "input_digest": "sha256:12844be36ece525605e1c823e9b42543d93629992cb84ffbb72f18622787a65e",
-      "proof_refs": [
-        ".decapod/config.toml",
-        "Cargo.lock"
-      ]
-    },
-    {
-      "id": "ckpt-memoria-240-spec-review-sync",
-      "summary": "Re-bind canonical spec reviews after reconciling reviewed_sources_digest for dactyl-db =0.30.0 (#240)",
-      "input_digest": "sha256:affae3b76b98216b26ae789c5494946843163b8992f8e399d11821908b5e3145",
-      "proof_refs": [
-        "crates/memoria-core/tests/core_engine.rs",
-        "tests/dactyl_cloud_end_to_end.rs"
-      ]
-    },
-    {
-      "id": "ckpt-memoria-240-cloud-proof-lane",
-      "summary": "Make cloud-dactyl additive on memoria-ai to preserve accepted 2-dep proof closure, add 4th required memoria-cloud-dactyl-e2e proof lane with /opt/memoria-cloud-tools/bin, and fix Linux BrokenPipe race in CLI test (#240)",
-      "input_digest": "sha256:f72a5511984e5133597e7a1c946f5b55fd79470482a990727b83ea3137d5489f",
-      "proof_refs": [
-        "tests/cloud_routing_and_object_cli.rs",
-        "tests/dactyl_cloud_end_to_end.rs"
-      ]
-    },
-    {
-      "id": "ckpt-memoria-240-ops-sec-specs",
-      "summary": "Update OPERATIONS.md and SECURITY.md for #240 cloud proof lane and DPoP security controls, refresh specs, and bind all 4 canonical spec reviews (#240)",
-      "input_digest": "sha256:9e8da7d25ec88748fa7173b40decd55cf3a6d1eac69ddd3203319ed2b900a2ae",
-      "proof_refs": [
-        "tests/cloud_routing_and_object_cli.rs",
-        "tests/dactyl_cloud_end_to_end.rs"
-      ]
-    },
-    {
-      "id": "ckpt-memoria-240-dep-qual",
-      "summary": "Enforce optional registry-only dactyl-db invariant alongside 2-dep default memoria-core in dependency_and_safety_qualification (#240)",
-      "input_digest": "sha256:87f8bc4b1fd56df4b41bb2eabfd1c0c68b3b4b6f3e3449d8633cb0c379e7bde4",
-      "proof_refs": [
-        "tests/dactyl_cloud_end_to_end.rs",
-        "tests/qualification.rs"
-      ]
-    },
-    {
-      "id": "ckpt-memoria-240-merge-27f4abf",
-      "summary": "Cleanly merged origin/main (27f4abf, PR #241), reconciled reviewed_sources_digest, verified #167/#173 + #240 integration tests, refreshed specs, and bound all 4 canonical spec reviews",
-      "input_digest": "sha256:1773b9bdefe73b84314463940ae6a2c68d629b56ef433f4c3fbd93d337942d0a",
-      "proof_refs": [
-        "tests/dactyl_cloud_end_to_end.rs",
-        "tests/qualification.rs",
-        "tests/verifiable_recall_and_walkthrough_167_173.rs"
-      ]
-    },
-    {
-      "id": "ckpt-memoria-240-post-merge-reviews",
-      "summary": "Re-bind all 4 canonical spec reviews against committed post-merge HEAD (merge-base 27f4abf) (#240)",
-      "input_digest": "sha256:b3e72c4a40ac6c22dc359320cf4c14d1c5a6e5a902ff4aa630bceb7f8a85fdde",
-      "proof_refs": [
-        "tests/dactyl_cloud_end_to_end.rs",
-        "tests/verifiable_recall_and_walkthrough_167_173.rs"
-      ]
+      "id": "cp-memoria-cloud-git-v1",
+      "summary": "Implemented memoria.git-object-store.v1 pure-Rust Git-over-Object-Store protocol, cloud-git CLI, git-remote-helper, lossless v2 3-way cloud merge, living specs, and full E2E/parity/crypto tests",
+      "input_digest": "sha256:c49e58bee1acd8b270f67edbbf4e027817e538d62bb50816c493e2b8f5a0b170"
     }
   ],
   "intents": {
-    "intent:change_01MAPACDBG0Y2273QFZXN862FW": {
+    "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -237,174 +143,29 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
+      "id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
-      "refined_intent": "Implement unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+      "raw_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
+      "refined_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
       "status": "refined",
       "updated_sequence": 3
     }
   },
   "sections": {
     "plan": {
-      "accepted_user_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code).",
       "constraints": {
         "file_touch_budget": null,
         "forbidden_paths": []
       },
       "deferred_questions": [],
-      "delivery_endpoint": {
-        "accepted_main_merge": true,
-        "candidate_attempted_elevation": false,
-        "endpoint": "pull_request",
-        "explicit_narrowing": null,
-        "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
-        "rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-        "remaining_steps": [
-          "verify_behavior_and_docs",
-          "decapod_validate",
-          "commit_and_push_branch",
-          "open_or_reuse_pr",
-          "await_human_pr_merge_authority"
-        ],
-        "requires_ci_checks": true,
-        "requires_pr_workflow": true,
-        "requires_review": true,
-        "standing_delegation_source": "accepted_repo_pr_workflow"
-      },
-      "delivery_phase": "planned",
-      "derived_duties": [
-        {
-          "acceptance_condition": "Acceptance criteria bind requested outcome to target interfaces.",
-          "applicability_rationale": "Outcome request requires explicit acceptance boundaries grounded in repository state.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:product:outcome_acceptance_criteria",
-          "evidence_kind": "behavior_regression_test",
-          "function": "product_research",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
-          "owner": "antigravity-memoria-state-240",
-          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
-        },
-        {
-          "acceptance_condition": "Changed interfaces and error paths maintain compatibility and invariants.",
-          "applicability_rationale": "Implementation must preserve interface compatibility and handle failure paths.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:eng:architecture_and_error_paths",
-          "evidence_kind": "behavior_regression_test",
-          "function": "engineering_qa",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
-          "owner": "antigravity-memoria-state-240",
-          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
-        },
-        {
-          "acceptance_condition": "Relevant regression/negative-control tests execute and cover changed behavior.",
-          "applicability_rationale": "Ordinary engineering work includes outcome-relevant tests without requiring 'test'/'fix' keywords.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:qa:behavior_relevant_tests",
-          "evidence_kind": "failing_baseline_control",
-          "function": "engineering_qa",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
-          "owner": "antigravity-memoria-state-240",
-          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
-        },
-        {
-          "acceptance_condition": "Trust/custody invariants remain verified.",
-          "applicability_rationale": "Changes touching state, auth, custody, or config must preserve fail-closed recovery and security boundaries.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:secops:trust_and_recovery_boundaries",
-          "evidence_kind": "behavior_regression_test",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
-          "owner": "antigravity-memoria-state-240",
-          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
-        },
-        {
-          "acceptance_condition": "Affected documentation and living specs match implemented interfaces.",
-          "applicability_rationale": "Affected CLI/RPC/config surfaces require synchronized docs and living specs.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:docs:affected_interface_docs",
-          "evidence_kind": "docs_alignment_check",
-          "function": "docs_support",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "inferred_professional_means",
-          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
-          "owner": "antigravity-memoria-state-240",
-          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
-        },
-        {
-          "acceptance_condition": "Reach the resolved delivery endpoint under standing authority and read back remote/target state.",
-          "applicability_rationale": "Accepted policy requires PR workflow without autonomous merge delegation; advance through validated PR without extra prompts.",
-          "check_executed": false,
-          "check_passed": false,
-          "disposition": "planned",
-          "duty_id": "duty:delivery:authorized_endpoint_readback",
-          "evidence_kind": "delivery_readback",
-          "function": "security_privacy_data_ops",
-          "negative_control_verified": false,
-          "observed_execution": false,
-          "origin": "accepted_baseline_rule",
-          "originating_outcome": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code). | Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
-          "owner": "antigravity-memoria-state-240",
-          "policy_revision": "sha256:d405f8e5210f1fe8fe184ff56fd88e7f4042cd1d1a25c285defc155dfef8a7ef",
-          "represented_in_plan": true,
-          "requested_behavior_covered": false,
-          "required": true,
-          "source_revision": "6641927edc869cb08b087060501a94416209b6e5"
-        }
-      ],
       "human_questions": [],
-      "intent": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code).",
-      "original_request": "Implement pure-Rust RFC 4648 base64, full S3-style memoria.object-store.v1 storage backend (CloudObjectStoreBackend, InMemoryBackend, GitFsBackend), unified DecapodStateMachine, .decapod/config.toml [repo].backend routing with custody discovery, CLI/MCP cloud wiring, and comprehensive parity/adversarial tests while preserving 100% existing Memoria tests and forbid(unsafe_code).",
+      "intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone, pure-Rust SHA-1/SHA-256 Git OID verification, >1 MiB chunking, semantic 3-way cloud sync, and standard Git remote helper over Dactyl (dactyl-db 0.30.0) while preserving exact Git commit/tree/blob structure and 2-dep zero-network default memoria-core.",
       "phases": [],
       "proof_hooks": [
-        "cargo test --locked",
         "decapod validate"
       ],
       "schema_version": "1.1.0",
@@ -412,343 +173,89 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves #167/#173 walkthrough & provenance evidence alongside #240 S3-style object store, DecapodStateMachine, dactyl-db =0.30.0 data_handler, and memoria-cloud-dactyl-e2e proof lane",
-          "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
-          "spec_material_hash": "52296063ba0a4d840503e2c5e3557f3b629ff4ffe5a3b28d35e5fbecc554f625"
+          "reason": "Documented memoria.git-object-store.v1 Git-over-Object-Store architecture, pure-Rust SHA-1/SHA-256 object framing, chunked large-object manifests, refs/heads and refs/tags namespace isolation, lossless v2 3-way cloud merge, and gitremote-helpers(7) bridge.",
+          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
+          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
+          "spec_material_hash": "8a15443e9b019dd08feed874611efba43eb9a235707027f39be9aecc1967984d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves #167/#173 verifiable recall interfaces alongside #240 object/ledger/archive CLI, memoria_core::data_handler, and DactylCloudTransport",
-          "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
-          "spec_material_hash": "afc9bff33b5daf18032e681eacb7b70b18ff08e1c9b5698a5b9b4198b0801dbc"
+          "reason": "Documented cloud-git CLI subcommands (refs, push, fetch, sync, clone, verify), git-remote-helper protocol, and memoria_core::git_object_store public API.",
+          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
+          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
+          "spec_material_hash": "b7f4a4716c70f8ccecdd9a4e686947ecda3014e4470028b36b02df375a387f4b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves cached Decapod CI step and 20m timeout in .github/workflows/memoria.yml alongside #240 memoria-cloud-dactyl-e2e required proof lane and /opt/memoria-cloud-tools/bin closure",
-          "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
+          "reason": "No changes to Decapod operational workflow or release pipeline; cloud-git commands run through existing storage and governance surfaces.",
+          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
+          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
           "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-bound post-merge against origin/main (27f4abf, PR #241): preserves #167/#173 writer-identity controls alongside #240 DPoP + decapod_req v1 integrity, fail-closed zero-local-fallback cloud routing, and optional registry-only dactyl-db =0.30.0 boundary",
-          "reviewed_code_fingerprint": "6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f",
-          "reviewed_diff_fingerprint": "b5a55efd0ed26d010b23ff57b774d742f503bef651da4996adaa729bd7f5af3d",
-          "spec_material_hash": "33c4b189e90d3dc79222faaf2b53b28b11c5c3748eb34e50cbceb4dcef5006ca"
+          "reason": "Documented SHA-1/SHA-256 OID verification on push/fetch/clone/verify, chunk manifest integrity, atomic ref CAS fast-forward enforcement, strict refs/heads+refs/tags scoping, and fail-closed cloud routing invariants.",
+          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
+          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
+          "spec_material_hash": "a05f6d94a378c42fa6f942accceacfa9bad7eaeefa7172828c7936e5cd33b7f5"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Unified S3-style Memoria storage backend, Decapod state machine, and [repo].backend cloud routing (#240)",
+      "title": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
       "todo_ids": [
-        "feat_01mapaa7kca0r8rt"
+        "code_01maqmmh2s9wrma7"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798208406Z"
+      "updated_at": "1798238756Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3948771e9a3846bf8c9dc01b7bbe7bcf8702305a5233a2b85077cfe15fbe8571",
-      "checks": [
-        {
-          "name": "cargo_test_workspace",
-          "status": "passed"
-        },
-        {
-          "name": "cloud_routing_and_object_cli",
-          "status": "passed"
-        },
-        {
-          "name": "cloud_routing_and_object_cli_3_of_3",
-          "status": "passed"
-        },
-        {
-          "name": "core_engine",
-          "status": "passed"
-        },
-        {
-          "name": "core_engine_5_of_5",
-          "status": "passed"
-        },
-        {
-          "name": "dactyl_cloud_end_to_end",
-          "status": "passed"
-        },
-        {
-          "name": "dactyl_cloud_end_to_end_5_of_5",
-          "status": "passed"
-        },
-        {
-          "name": "feature_matrix_check",
-          "status": "passed"
-        },
-        {
-          "name": "memoria_retrieval_fixture",
-          "status": "passed"
-        },
-        {
-          "name": "memoria_schema_fixtures",
-          "status": "passed"
-        },
-        {
-          "name": "object_store_and_state_machine",
-          "status": "passed"
-        },
-        {
-          "name": "object_store_and_state_machine_8_of_8",
-          "status": "passed"
-        },
-        {
-          "name": "object_store_and_state_machine_parity",
-          "status": "passed"
-        },
-        {
-          "name": "ops_and_docs_142_144_5_of_5",
-          "status": "passed"
-        }
-      ],
-      "current_phase": "verification",
+      "artifact_hash": "sha256:77a8b726b5d10e79eb7328c4d64e8a24cf3a5baab5aab272267b3095ec3e534e",
+      "checks": [],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
+            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
+            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MAPACDXH0RSWNFP7EZTBJRZA": {
-            "evidence_only": true,
-            "id": "branch_01MAPACDXH0RSWNFP7EZTBJRZA",
-            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/codec.rs",
-                  "crates/memoria-core/src/scale_store.rs",
-                  "src/config.rs",
-                  "src/ops.rs",
-                  "src/store.rs",
-                  "src/main.rs",
-                  "src/mcp.rs"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "crates/memoria-core/src/codec.rs",
-                  "crates/memoria-core/src/storage_backend.rs",
-                  "crates/memoria-core/src/decapod_state.rs",
-                  "crates/memoria-core/src/config_routing.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "crates/memoria-core/src/scale_store.rs",
-                  "crates/memoria-core/tests/object_store_and_state_machine.rs",
-                  "src/lib.rs",
-                  "src/config.rs",
-                  "src/ops.rs",
-                  "src/store.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
-                  "tests/cloud_routing_and_object_cli.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "cargo_test_workspace",
-                  "memoria_retrieval_fixture",
-                  "memoria_schema_fixtures",
-                  "object_store_and_state_machine_parity",
-                  "cloud_routing_and_object_cli"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "cargo check --locked -p memoria-core && cargo check --locked -p memoria-core --features cloud-dactyl && cargo check --locked -p memoria-core --features data-handler-sqlite,data-handler-neon,data-handler-supabase",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "Cargo.toml",
-                  "Cargo.lock",
-                  "crates/memoria-core/Cargo.toml",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/storage_backend.rs",
-                  "crates/memoria-core/src/dactyl_transport.rs",
-                  "src/lib.rs",
-                  "src/config.rs",
-                  "src/store.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "tests/dactyl_cloud_end_to_end.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md"
-                ],
-                "proof_refs": [
-                  "feature_matrix_check",
-                  "core_engine_5_of_5",
-                  "object_store_and_state_machine_8_of_8",
-                  "cloud_routing_and_object_cli_3_of_3",
-                  "dactyl_cloud_end_to_end_5_of_5",
-                  "ops_and_docs_142_144_5_of_5"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "verification",
-                "custody_event_id": "event:7",
-                "observations": [
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/config.toml",
-                  ".decapod/managed/Dockerfile.decapod",
-                  ".github/workflows/memoria.yml",
-                  "Cargo.toml",
-                  "crates/memoria-core/src/dactyl_transport.rs",
-                  "tests/dactyl_cloud_end_to_end.rs",
-                  "Pinned dactyl-db =0.30.0 from crates.io (0 git+ entries), verified 5/5 live HTTP/DPoP tests on macOS and Linux container, added memoria-cloud-dactyl-e2e required proof lane, and materially updated all 4 canonical living specs"
-                ],
-                "proof_refs": [
-                  "dactyl_cloud_end_to_end",
-                  "cloud_routing_and_object_cli",
-                  "object_store_and_state_machine",
-                  "core_engine"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 7,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
-      "declared_commands": [
-        "cargo check --locked -p memoria-core && cargo check --locked -p memoria-core --features cloud-dactyl && cargo check --locked -p memoria-core --features data-handler-sqlite,data-handler-neon,data-handler-supabase",
-        "cargo test --locked --test dactyl_cloud_end_to_end --test cloud_routing_and_object_cli --test ops_and_docs_142_144",
-        "cargo test --locked -p memoria-core --test core_engine --test object_store_and_state_machine"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [
-        "Pinned dactyl-db =0.30.0 from crates.io (0 git+ entries), verified 5/5 live HTTP/DPoP tests on macOS and Linux container, added memoria-cloud-dactyl-e2e required proof lane, and materially updated all 4 canonical living specs"
-      ],
-      "inspected_files": [
-        "crates/memoria-core/src/codec.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/scale_store.rs",
-        "src/config.rs",
-        "src/main.rs",
-        "src/mcp.rs",
-        "src/ops.rs",
-        "src/store.rs"
-      ],
-      "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
-      "modified_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/Dockerfile.decapod",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".github/workflows/memoria.yml",
-        "Cargo.lock",
-        "Cargo.toml",
-        "crates/memoria-core/Cargo.toml",
-        "crates/memoria-core/src/codec.rs",
-        "crates/memoria-core/src/config_routing.rs",
-        "crates/memoria-core/src/dactyl_transport.rs",
-        "crates/memoria-core/src/decapod_state.rs",
-        "crates/memoria-core/src/engine.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/scale_store.rs",
-        "crates/memoria-core/src/storage_backend.rs",
-        "crates/memoria-core/tests/object_store_and_state_machine.rs",
-        "src/config.rs",
-        "src/lib.rs",
-        "src/main.rs",
-        "src/mcp.rs",
-        "src/ops.rs",
-        "src/store.rs",
-        "tests/cloud_routing_and_object_cli.rs",
-        "tests/dactyl_cloud_end_to_end.rs"
-      ],
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAPACDXH0RSWNFP7EZTBJRZA",
+      "run_id": "branch_01MAQMQCSAESHTGZGW2J3XTCVZ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mapaa7kca0r8rt",
+      "task_id": "code_01maqmmh2s9wrma7",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

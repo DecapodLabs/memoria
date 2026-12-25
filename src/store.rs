@@ -120,6 +120,8 @@ pub fn discover() -> Value {
             "object <put|get|head|list>",
             "ledger <append|stream>",
             "archive <seal|list|get>",
+            "cloud-git <refs|push|fetch|sync|clone|verify>",
+            "git-remote-helper [REMOTE] [URL]",
         ] {
             if !cmds.iter().any(|v| v.as_str() == Some(extra)) {
                 cmds.push(serde_json::json!(extra));

@@ -1282,3 +1282,428 @@ pub(crate) fn sync_with_policy(overrides: &ConfigOverrides, allow_pr: bool) -> R
         }
     }))
 }
+
+/// Bidirectional Git-structured cloud synchronization against any [`memoria_core::storage_backend::MemoriaStorageBackend`]
+/// (e.g., DPoP-authenticated PostgreSQL/Supabase S3-style object store via `dactyl-db`).
+///
+/// Preserves exact Git commit/tree/blob structure, fast-forwards when behind, delta-pushes when
+/// ahead, and runs Memoria's semantic 3-way graph merge (`reconcile_commits`) when local and
+/// cloud branches diverge, before atomically CAS-advancing the remote ref.
+pub fn sync_git_with_cloud(
+    repo_root: &std::path::Path,
+    backend: &dyn memoria_core::storage_backend::MemoriaStorageBackend,
+    remote_name: &str,
+    branch_override: Option<&str>,
+    auto_push: bool,
+    actor: &str,
+) -> Result<Value> {
+    use memoria_core::git_object_store::{
+        fetch_git_refs, normalize_git_ref_name, push_git_refs, GitCloudFetchOptions,
+        GitCloudPushOptions, GIT_OBJECT_STORE_SCHEMA_VERSION,
+    };
+    use memoria_core::git_transport::{
+        atomic_update_refs_local, git_in_dir, is_bare_git_repository, resolve_ref_opt, RefCasOp,
+    };
+
+    let remote_name = if remote_name.trim().is_empty() {
+        "cloud"
+    } else {
+        remote_name.trim()
+    };
+    let head_sym = git_in_dir(repo_root, &["symbolic-ref", "-q", "HEAD"], &[])
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).trim().to_owned())
+        .filter(|s| s.starts_with("refs/heads/"));
+
+    let full_ref = match branch_override.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(b) => normalize_git_ref_name(b)?,
+        None => head_sym.clone().unwrap_or_else(|| "refs/heads/main".to_owned()),
+    };
+    let branch_short = full_ref
+        .strip_prefix("refs/heads/")
+        .unwrap_or(full_ref.as_str())
+        .to_owned();
+    let is_current_branch = head_sym.as_deref() == Some(full_ref.as_str());
+    let is_bare = is_bare_git_repository(repo_root);
+
+    // 1. Fetch remote ref and all reachable objects into tracking ref.
+    let fetch_report = fetch_git_refs(
+        repo_root,
+        backend,
+        &GitCloudFetchOptions {
+            refs: vec![full_ref.clone()],
+            remote_tracking_name: Some(remote_name.to_owned()),
+        },
+    )?;
+
+    let remote_oid = fetch_report
+        .refs
+        .iter()
+        .find(|r| r.remote_ref == full_ref)
+        .map(|r| r.oid.clone());
+    let local_oid = resolve_ref_opt(repo_root, &full_ref)?;
+
+    let sync_state: String;
+    let mut final_oid = local_oid.clone();
+    let mut push_report: Option<Value> = None;
+    let mut merged_revision: Option<String> = None;
+
+    match (local_oid.as_deref(), remote_oid.as_deref()) {
+        (None, None) => {
+            sync_state = "empty".to_owned();
+        }
+        (Some(loc), None) => {
+            if auto_push {
+                let pr = push_git_refs(
+                    repo_root,
+                    backend,
+                    &GitCloudPushOptions {
+                        refs: vec![full_ref.clone()],
+                        all_refs: false,
+                        force_with_lease: false,
+                        update_head_symbolic_ref: Some(full_ref.clone()),
+                        actor: actor.to_owned(),
+                        record_audit_ledger: true,
+                        inline_threshold_bytes: None,
+                        chunk_size_bytes: None,
+                    },
+                )?;
+                push_report = Some(serde_json::to_value(&pr).map_err(|e| e.to_string())?);
+                sync_state = "pushed_initial".to_owned();
+            } else {
+                sync_state = "local_only".to_owned();
+            }
+            final_oid = Some(loc.to_owned());
+        }
+        (None, Some(rem)) => {
+            atomic_update_refs_local(
+                repo_root,
+                &[RefCasOp::Update {
+                    ref_name: full_ref.clone(),
+                    new_oid: rem.to_owned(),
+                    expected_old_oid: None,
+                }],
+            )?;
+            if is_current_branch && !is_bare {
+                let _ = git_in_dir(repo_root, &["reset", "--hard", "HEAD"], &[]);
+            }
+            sync_state = "hydrated_local".to_owned();
+            final_oid = Some(rem.to_owned());
+        }
+        (Some(loc), Some(rem)) if loc == rem => {
+            sync_state = "up_to_date".to_owned();
+            final_oid = Some(loc.to_owned());
+        }
+        (Some(loc), Some(rem)) => {
+            let local_is_ancestor =
+                git_in_dir(repo_root, &["merge-base", "--is-ancestor", loc, rem], &[]).is_ok();
+            let remote_is_ancestor =
+                git_in_dir(repo_root, &["merge-base", "--is-ancestor", rem, loc], &[]).is_ok();
+
+            if local_is_ancestor {
+                atomic_update_refs_local(
+                    repo_root,
+                    &[RefCasOp::Update {
+                        ref_name: full_ref.clone(),
+                        new_oid: rem.to_owned(),
+                        expected_old_oid: Some(loc.to_owned()),
+                    }],
+                )?;
+                if is_current_branch && !is_bare {
+                    let _ = git_in_dir(repo_root, &["reset", "--hard", "HEAD"], &[]);
+                }
+                sync_state = "fast_forwarded_local".to_owned();
+                final_oid = Some(rem.to_owned());
+            } else if remote_is_ancestor {
+                if auto_push {
+                    let pr = push_git_refs(
+                        repo_root,
+                        backend,
+                        &GitCloudPushOptions {
+                            refs: vec![full_ref.clone()],
+                            all_refs: false,
+                            force_with_lease: false,
+                            update_head_symbolic_ref: None,
+                            actor: actor.to_owned(),
+                            record_audit_ledger: true,
+                            inline_threshold_bytes: None,
+                            chunk_size_bytes: None,
+                        },
+                    )?;
+                    push_report = Some(serde_json::to_value(&pr).map_err(|e| e.to_string())?);
+                    sync_state = "pushed_fast_forward".to_owned();
+                } else {
+                    sync_state = "ahead_local_only".to_owned();
+                }
+                final_oid = Some(loc.to_owned());
+            } else {
+                // Diverged: run Memoria semantic 3-way graph reconciliation (with automatic
+                // ID-remapping fallback for concurrent offline v2 note additions) and record
+                // a real two-parent Git merge commit preserving full lineage of both devices.
+                let mb_raw = git_in_dir(repo_root, &["merge-base", loc, rem], &[])?;
+                let merge_base = String::from_utf8(mb_raw)
+                    .map_err(|_| "invalid UTF-8 from git merge-base")?
+                    .trim()
+                    .to_owned();
+                let prev_cwd = std::env::current_dir().ok();
+                let need_chdir = prev_cwd
+                    .as_deref()
+                    .and_then(|c| c.canonicalize().ok())
+                    != repo_root.canonicalize().ok();
+                if need_chdir {
+                    std::env::set_current_dir(repo_root)
+                        .map_err(|e| format!("chdir to repo_root failed: {e}"))?;
+                }
+                let reconcile_tree_res = match reconcile_commits(&merge_base, rem, loc) {
+                    Ok(tree_oid) => Ok(tree_oid),
+                    Err(err)
+                        if err.contains("conflict merging ")
+                            && verify_data_only(&merge_base, loc).is_ok()
+                            && verify_data_only(&merge_base, rem).is_ok() =>
+                    {
+                        reconcile_v2_concurrent_additions(&merge_base, rem, loc)
+                            .map_err(|fallback_err| format!("{err}; fallback failed: {fallback_err}"))
+                    }
+                    Err(err) => Err(err),
+                };
+                if need_chdir {
+                    if let Some(prev) = prev_cwd {
+                        let _ = std::env::set_current_dir(prev);
+                    }
+                }
+                let merged_tree = reconcile_tree_res?;
+                let commit_raw = git_in_dir(
+                    repo_root,
+                    &[
+                        "commit-tree",
+                        &merged_tree,
+                        "-p",
+                        loc,
+                        "-p",
+                        rem,
+                        "-m",
+                        "Reconcile Memoria cloud Git divergence",
+                    ],
+                    &[],
+                )?;
+                let merged_oid = String::from_utf8(commit_raw)
+                    .map_err(|_| "invalid UTF-8 from git commit-tree")?
+                    .trim()
+                    .to_owned();
+                atomic_update_refs_local(
+                    repo_root,
+                    &[RefCasOp::Update {
+                        ref_name: full_ref.clone(),
+                        new_oid: merged_oid.clone(),
+                        expected_old_oid: Some(loc.to_owned()),
+                    }],
+                )?;
+                if is_current_branch && !is_bare {
+                    let _ = git_in_dir(repo_root, &["reset", "--hard", "HEAD"], &[]);
+                }
+                merged_revision = Some(merged_oid.clone());
+                final_oid = Some(merged_oid);
+                if auto_push {
+                    let pr = push_git_refs(
+                        repo_root,
+                        backend,
+                        &GitCloudPushOptions {
+                            refs: vec![full_ref.clone()],
+                            all_refs: false,
+                            force_with_lease: false,
+                            update_head_symbolic_ref: None,
+                            actor: actor.to_owned(),
+                            record_audit_ledger: true,
+                            inline_threshold_bytes: None,
+                            chunk_size_bytes: None,
+                        },
+                    )?;
+                    push_report = Some(serde_json::to_value(&pr).map_err(|e| e.to_string())?);
+                    sync_state = "reconciled_and_pushed".to_owned();
+                } else {
+                    sync_state = "reconciled_local_only".to_owned();
+                }
+            }
+        }
+    }
+
+    Ok(json!({
+        "status": "ok",
+        "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
+        "backend": backend.backend_kind().as_str(),
+        "remote": remote_name,
+        "ref_name": full_ref,
+        "branch": branch_short,
+        "sync_state": sync_state,
+        "local_oid_before": local_oid,
+        "remote_oid_before": remote_oid,
+        "merged_revision": merged_revision,
+        "commit": final_oid,
+        "fetch": fetch_report,
+        "push": push_report,
+    }))
+}
+
+/// Lossless ID-remapping reconciliation for concurrent offline v2 note additions that
+/// independently allocated overlapping sequential dictionary (`sources`/`times`/`labels`)
+/// or node IDs on top of `base_rev`. Fails closed if any pre-existing base node was
+/// modified differently on both branches.
+fn reconcile_v2_concurrent_additions(
+    base_rev: &str,
+    remote_rev: &str,
+    local_rev: &str,
+) -> Result<String> {
+    let base = revision(base_rev)?;
+    let remote = revision(remote_rev)?;
+    let local = revision(local_rev)?;
+    if crate::glacier_cli::is_glacier_commit(&base)
+        || crate::glacier_cli::is_glacier_commit(&remote)
+        || crate::glacier_cli::is_glacier_commit(&local)
+    {
+        return Err("glacier commits do not use v2 sequential ID remapping".into());
+    }
+
+    let b_snap = Snapshot::load(&base)?;
+    let r_snap = Snapshot::load(&remote)?;
+    let l_snap = Snapshot::load(&local)?;
+
+    // Ensure no pre-existing base node was divergently mutated on both sides.
+    for (&id, b_rec) in &b_snap.records {
+        let r_rec = r_snap.records.get(&id);
+        let l_rec = l_snap.records.get(&id);
+        if r_rec != Some(b_rec) && l_rec != Some(b_rec) && r_rec != l_rec {
+            return Err(format!("genuine conflict on preexisting node {id}"));
+        }
+    }
+
+    let mut merged = Graph {
+        sources: r_snap.graph.sources.clone(),
+        times: r_snap.graph.times.clone(),
+        labels: r_snap.graph.labels.clone(),
+        aliases: r_snap.graph.aliases.clone(),
+        postings: Map::new(),
+        nodes: r_snap.graph.nodes.clone(),
+        attention: r_snap.graph.attention.clone(),
+        attachments: r_snap.graph.attachments.clone(),
+        bitemporal: r_snap.graph.bitemporal.clone(),
+    };
+    let mut records = r_snap.records.clone();
+
+    let alloc_dict = |dict: &mut Map<u32, String>, value: &str| -> u32 {
+        if let Some((&existing_id, _)) = dict.iter().find(|(_, v)| v.as_str() == value) {
+            return existing_id;
+        }
+        let next_id = dict.keys().next_back().copied().unwrap_or(0).saturating_add(1);
+        dict.insert(next_id, value.to_owned());
+        next_id
+    };
+
+    // Map local-only newly added records onto fresh non-colliding IDs in `merged`.
+    let mut node_remap: Map<u32, u32> = Map::new();
+    let mut next_node_id = records
+        .keys()
+        .next_back()
+        .copied()
+        .unwrap_or(0)
+        .saturating_add(1);
+
+    let mut local_new_ids: Vec<u32> = l_snap
+        .records
+        .keys()
+        .copied()
+        .filter(|id| !b_snap.records.contains_key(id))
+        .collect();
+    local_new_ids.sort_unstable();
+
+    for old_id in &local_new_ids {
+        node_remap.insert(*old_id, next_node_id);
+        next_node_id = next_node_id.saturating_add(1);
+    }
+
+    for &old_id in &local_new_ids {
+        let new_id = node_remap[&old_id];
+        let old_rec = &l_snap.records[&old_id];
+        let src_str = l_snap
+            .graph
+            .sources
+            .get(&old_rec.source)
+            .ok_or_else(|| format!("missing source {} for local node {old_id}", old_rec.source))?;
+        let time_str = l_snap
+            .graph
+            .times
+            .get(&old_rec.time)
+            .ok_or_else(|| format!("missing time {} for local node {old_id}", old_rec.time))?;
+        let new_source = alloc_dict(&mut merged.sources, src_str);
+        let new_time = alloc_dict(&mut merged.times, time_str);
+
+        let new_rec = Datagram {
+            metadata: old_rec.metadata,
+            source: new_source,
+            time: new_time,
+            payload: old_rec.payload.clone(),
+        };
+        records.insert(new_id, new_rec);
+
+        if let Some(old_node) = l_snap.graph.nodes.get(&old_id) {
+            let mut remapped_node = old_node.clone();
+            remapped_node.labels = old_node
+                .labels
+                .iter()
+                .filter_map(|&lid| l_snap.graph.labels.get(&lid))
+                .map(|lbl| alloc_dict(&mut merged.labels, lbl))
+                .collect();
+            for edge in &mut remapped_node.edges {
+                if let Some(&mapped_target) = node_remap.get(&edge.target) {
+                    edge.target = mapped_target;
+                }
+            }
+            merged.nodes.insert(new_id, remapped_node);
+        }
+        if let Some(att) = l_snap.graph.attention.get(&old_id) {
+            merged.attention.insert(new_id, *att);
+        }
+        if let Some(atts) = l_snap.graph.attachments.get(&old_id) {
+            merged.attachments.insert(new_id, atts.clone());
+        }
+        if let Some(bt) = l_snap.graph.bitemporal.get(&old_id) {
+            merged.bitemporal.insert(new_id, bt.clone());
+        }
+    }
+
+    // Preserve auxiliary overflow blobs for remote records + remapped local additions.
+    let list_aux_blobs = |rev: &str| -> Result<Map<u32, String>> {
+        let mut out = Map::new();
+        let raw = git(&["ls-tree", "-r", "-z", rev, "note-data/aux"], &[]).unwrap_or_default();
+        for entry in raw.split(|&b| b == 0).filter(|e| !e.is_empty()) {
+            let line = std::str::from_utf8(entry).map_err(|_| "invalid aux tree entry")?;
+            let Some((meta, path)) = line.split_once('\t') else {
+                continue;
+            };
+            let Some(rest) = path.strip_prefix("note-data/") else {
+                continue;
+            };
+            let Some(id) = crate::store::parse_aux_path(rest) else {
+                continue;
+            };
+            let cols: Vec<&str> = meta.split_whitespace().collect();
+            if cols.len() >= 3 && cols[0] == "100644" && cols[1] == "blob" {
+                out.insert(id, cols[2].to_owned());
+            }
+        }
+        Ok(out)
+    };
+    let mut merged_aux = list_aux_blobs(&remote)?;
+    let l_aux = list_aux_blobs(&local)?;
+    for &old_id in &local_new_ids {
+        if let Some(blob_oid) = l_aux.get(&old_id) {
+            merged_aux.insert(node_remap[&old_id], blob_oid.clone());
+        }
+    }
+
+    merged.postings = merged.index()?;
+    let snap = Snapshot {
+        graph: merged,
+        records,
+    };
+    snap.tree_with_aux(&remote, &merged_aux)
+}

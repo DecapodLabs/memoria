@@ -7,7 +7,7 @@
 //! (55, 56, 63, 64, 128 bytes), the 1,000,000-byte FIPS 180-4 repetition vector,
 //! IEEE 802.3 CRC-32 standard check values, and single-bit flip avalanche controls.
 
-use memoria_core::codec::{crc32, sha256_hex};
+use memoria_core::codec::{crc32, git_object_oid_sha1, git_object_oid_sha256, sha1_hex, sha256_hex};
 
 fn hamming_distance_hex(a: &str, b: &str) -> u32 {
     assert_eq!(a.len(), b.len());
@@ -169,4 +169,73 @@ fn crc32_single_bit_flip_negative_controls() {
     let mut extended = base.to_vec();
     extended.push(0);
     assert_ne!(crc32(&extended), expected);
+}
+
+#[test]
+fn sha1_fips_180_4_and_rfc_3174_canonical_vectors() {
+    // Empty message
+    assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+
+    // One-block message ("abc")
+    assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
+
+    // 448-bit (56-byte) two-block message
+    assert_eq!(
+        sha1_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+        "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
+    );
+
+    // 896-bit (112-byte) multi-block message
+    assert_eq!(
+        sha1_hex(
+            b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno\
+              ijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
+        ),
+        "a49b2446a02c645bf419f995b67091253a04a259"
+    );
+
+    // 1,000,000 repetitions of 'a' (FIPS 180-4 / RFC 3174 test 3)
+    assert_eq!(
+        sha1_hex(&vec![b'a'; 1_000_000]),
+        "34aa973cd4c4daa4f61eeb2bdbad27316534016f"
+    );
+
+    // Canonical Git empty blob & empty tree OIDs (SHA-1 and SHA-256)
+    assert_eq!(
+        git_object_oid_sha1("blob", b""),
+        "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    );
+    assert_eq!(
+        git_object_oid_sha1("tree", b""),
+        "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+    );
+    assert_eq!(
+        git_object_oid_sha1("blob", b"what is up, doc?"),
+        "bd9dbf5aae1a3862dd1526723246b20206e5fc37"
+    );
+    assert_eq!(
+        git_object_oid_sha256("blob", b""),
+        "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813"
+    );
+    assert_eq!(
+        git_object_oid_sha256("tree", b""),
+        "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321"
+    );
+}
+
+#[test]
+fn sha1_single_bit_flip_avalanche_negative_controls() {
+    let base = b"memoria-core git object store oid verification vector";
+    let base_digest = sha1_hex(base);
+    assert_eq!(base_digest.len(), 40);
+    assert!(base_digest
+        .bytes()
+        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+    for byte_idx in [0usize, 1, 15, base.len() / 2, base.len() - 1] {
+        for bit in 0..8u8 {
+            let mut mutated = base.to_vec();
+            mutated[byte_idx] ^= 1u8 << bit;
+            assert_ne!(sha1_hex(&mutated), base_digest);
+        }
+    }
 }

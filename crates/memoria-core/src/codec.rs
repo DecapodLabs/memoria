@@ -1,8 +1,96 @@
 //! Pure-Rust, zero-dependency codec primitives (`#![forbid(unsafe_code)]`):
-//! SHA-256 (FIPS 180-4), IEEE CRC-32, RFC 1951/1952 gzip (fixed-Huffman LZ77 + full inflate),
+//! SHA-1 & SHA-256 (FIPS 180-4), Git canonical object OIDs, IEEE CRC-32,
+//! RFC 1951/1952 gzip (fixed-Huffman LZ77 + full inflate),
 //! and POSIX ustar tar writer/reader for portable timestamped archives.
 
 use std::collections::BTreeMap;
+
+/// Compute raw 20-byte SHA-1 digest (FIPS 180-4 / RFC 3174) for Git object OID verification.
+pub fn sha1_bytes(data: &[u8]) -> [u8; 20] {
+    let mut h: [u32; 5] = [
+        0x6745_2301,
+        0xefcd_ab89,
+        0x98ba_dcfe,
+        0x1032_5476,
+        0xc3d2_e1f0,
+    ];
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    let mut padded = Vec::with_capacity((data.len() + 9 + 63) & !63);
+    padded.extend_from_slice(data);
+    padded.push(0x80);
+    while padded.len() % 64 != 56 {
+        padded.push(0);
+    }
+    padded.extend_from_slice(&bit_len.to_be_bytes());
+
+    for chunk in padded.chunks_exact(64) {
+        let mut w = [0u32; 80];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes(chunk[4 * i..4 * i + 4].try_into().unwrap());
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e] = h;
+        for (i, &wi) in w.iter().enumerate() {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | ((!b) & d), 0x5a82_7999u32),
+                20..=39 => (b ^ c ^ d, 0x6ed9_eba1u32),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8f1b_bcdc_u32),
+                _ => (b ^ c ^ d, 0xca62_c1d6u32),
+            };
+            let temp = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(wi);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = temp;
+        }
+        for (slot, delta) in h.iter_mut().zip([a, b, c, d, e]) {
+            *slot = slot.wrapping_add(delta);
+        }
+    }
+
+    let mut out = [0u8; 20];
+    for (i, word) in h.iter().enumerate() {
+        out[4 * i..4 * i + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out
+}
+
+/// Compute lowercase 40-char hex SHA-1 digest (FIPS 180-4 / RFC 3174).
+pub fn sha1_hex(data: &[u8]) -> String {
+    let bytes = sha1_bytes(data);
+    let mut out = String::with_capacity(40);
+    for byte in bytes {
+        use std::fmt::Write;
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// Compute canonical Git SHA-1 object OID for `<kind> <body.len()>\0<body>`.
+pub fn git_object_oid_sha1(kind: &str, body: &[u8]) -> String {
+    let header = format!("{kind} {}\0", body.len());
+    let mut framed = Vec::with_capacity(header.len() + body.len());
+    framed.extend_from_slice(header.as_bytes());
+    framed.extend_from_slice(body);
+    sha1_hex(&framed)
+}
+
+/// Compute canonical Git SHA-256 object OID for `<kind> <body.len()>\0<body>`.
+pub fn git_object_oid_sha256(kind: &str, body: &[u8]) -> String {
+    let header = format!("{kind} {}\0", body.len());
+    let mut framed = Vec::with_capacity(header.len() + body.len());
+    framed.extend_from_slice(header.as_bytes());
+    framed.extend_from_slice(body);
+    sha256_hex(&framed)
+}
 
 /// Compute lowercase hex SHA-256 digest (FIPS 180-4).
 pub fn sha256_hex(data: &[u8]) -> String {

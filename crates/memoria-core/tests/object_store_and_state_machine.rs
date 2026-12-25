@@ -1339,3 +1339,234 @@ fn config_routing_parses_all_backend_modes_and_custody_hashes_match_decapod() {
     .unwrap_err()
     .contains("CLOUD_CUSTODY_FORBIDDEN"));
 }
+
+#[test]
+fn three_backend_parity_git_object_store_push_fetch_clone_chunking_tamper_and_remote_helper() {
+    use memoria_core::{
+        git_object_store::{
+            clone_from_cloud, fetch_git_refs, git_object_key, list_remote_git_refs, push_git_refs,
+            run_git_remote_helper, verify_remote_git_store, GitCloudCloneOptions,
+            GitCloudFetchOptions, GitCloudPushOptions, GIT_OBJECT_STORE_SCHEMA_VERSION,
+            GIT_PUSH_LEDGER_NAME,
+        },
+        git_transport::{git_in_dir, resolve_ref_opt},
+        storage_backend::{
+            AtomicCommitRequest, BinaryObjectRecord, LedgerReadQuery, StorageRefCasOp,
+            StoredObjectKind,
+        },
+    };
+    use std::io::Cursor;
+
+    let root = TempDir::new("git-obj-store-parity");
+    let src_repo = root.0.join("source-git-repo");
+    fs::create_dir_all(&src_repo).unwrap();
+
+    // Initialize a real Git repo with nested trees, blobs, annotated tag, and a >1 MiB blob.
+    git_in_dir(&src_repo, &["init", "-b", "main"], &[]).unwrap();
+    git_in_dir(&src_repo, &["config", "user.name", "Memoria Tester"], &[]).unwrap();
+    git_in_dir(
+        &src_repo,
+        &["config", "user.email", "tester@memoria.invalid"],
+        &[],
+    )
+    .unwrap();
+
+    fs::create_dir_all(src_repo.join("note-data/nested")).unwrap();
+    fs::write(src_repo.join("note-data/hello.txt"), b"hello git object store\n").unwrap();
+    let large_payload: Vec<u8> = (0..1_050_000usize)
+        .map(|i| ((i.wrapping_mul(31).wrapping_add(7)) & 0xff) as u8)
+        .collect();
+    fs::write(src_repo.join("note-data/nested/large.bin"), &large_payload).unwrap();
+    git_in_dir(&src_repo, &["add", "."], &[]).unwrap();
+    git_in_dir(&src_repo, &["commit", "-m", "initial commit with >1 MiB blob"], &[]).unwrap();
+    let commit1 = resolve_ref_opt(&src_repo, "refs/heads/main").unwrap().unwrap();
+    git_in_dir(
+        &src_repo,
+        &["tag", "-a", "v1.0.0", "-m", "annotated release tag"],
+        &[],
+    )
+    .unwrap();
+    let tag1 = resolve_ref_opt(&src_repo, "refs/tags/v1.0.0").unwrap().unwrap();
+
+    let (_tmp_guard, three_backends) = make_three_backends();
+    let backends: Vec<(String, &dyn MemoriaStorageBackend)> = three_backends
+        .iter()
+        .map(|(k, b)| (k.as_str().to_owned(), b.as_ref()))
+        .collect();
+
+    // Seed an operational `refs/decapod/frontier` ref on every backend to verify strict isolation.
+    for (_, b) in &backends {
+        b.commit_atomic(&AtomicCommitRequest {
+            ref_ops: vec![StorageRefCasOp::Update {
+                ref_name: "refs/decapod/frontier".into(),
+                new_oid: "11".repeat(32),
+                expected_oid: None,
+                expected_generation: None,
+            }],
+            actor: "decapod".into(),
+            message: "seed operational ref".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    }
+
+    // 1. Push commit1 + annotated tag across all 3 backends and verify byte-identical clone & fsck!
+    for (name, b) in &backends {
+        let mut push_opts = GitCloudPushOptions::for_current_branch("device-a");
+        push_opts.all_refs = true;
+        let report = push_git_refs(&src_repo, *b, &push_opts).unwrap();
+        assert_eq!(report.schema_version, GIT_OBJECT_STORE_SCHEMA_VERSION, "{name}");
+        assert!(report.objects_uploaded >= 5, "{name}: {report:?}");
+        assert!(
+            report.chunks_uploaded >= 2,
+            "{name}: >1 MiB blob must be transparently chunked: {report:?}"
+        );
+        assert_eq!(report.ledger_seq, Some(1), "{name}");
+
+        // Operational `refs/decapod/frontier` must be excluded from Git ref listings!
+        let snap = list_remote_git_refs(*b).unwrap();
+        assert_eq!(snap.refs.len(), 2, "{name}: {snap:?}");
+        assert!(snap.refs.iter().all(|r| !r.ref_name.starts_with("refs/decapod/")));
+        assert_eq!(
+            snap.head.as_ref().unwrap().symbolic_ref,
+            "refs/heads/main",
+            "{name}"
+        );
+
+        // Pure-remote verification with zero local checkout.
+        let verified = verify_remote_git_store(*b).unwrap();
+        assert_eq!(verified.status, "verified", "{name}");
+        assert_eq!(verified.commits_verified, 1, "{name}");
+        assert_eq!(verified.tags_verified, 1, "{name}");
+        assert_eq!(verified.chunked_objects_verified, 1, "{name}");
+
+        // Audit ledger entry recorded cleanly in `git/push-log`.
+        let page = b
+            .stream_ledger(LedgerReadQuery::new(GIT_PUSH_LEDGER_NAME))
+            .unwrap();
+        assert_eq!(page.entries.len(), 1, "{name}");
+        assert_eq!(page.entries[0].entry_kind, "git.push", "{name}");
+
+        // Hydrate fresh clone and verify byte-for-byte identical commit SHA, tag SHA, large blob, and `git fsck --strict`!
+        let clone_dir = root.0.join(format!("clone-{name}"));
+        let clone_rep = clone_from_cloud(*b, &clone_dir, &GitCloudCloneOptions::default()).unwrap();
+        assert!(clone_rep.fsck_verified, "{name}");
+        assert_eq!(clone_rep.head_oid.as_deref(), Some(commit1.as_str()), "{name}");
+        assert_eq!(
+            resolve_ref_opt(&clone_dir, "refs/tags/v1.0.0").unwrap().as_deref(),
+            Some(tag1.as_str()),
+            "{name}"
+        );
+        assert_eq!(
+            fs::read(clone_dir.join("note-data/nested/large.bin")).unwrap(),
+            large_payload,
+            "{name}: reassembled >1 MiB blob mismatch"
+        );
+    }
+
+    // 2. Delta push on second commit uploads ONLY new objects (never re-uploads the 1.05 MiB blob!).
+    fs::write(src_repo.join("note-data/second.txt"), b"second delta note\n").unwrap();
+    git_in_dir(&src_repo, &["add", "."], &[]).unwrap();
+    git_in_dir(&src_repo, &["commit", "-m", "second delta commit"], &[]).unwrap();
+    let commit2 = resolve_ref_opt(&src_repo, "refs/heads/main").unwrap().unwrap();
+
+    for (name, b) in &backends {
+        let delta = push_git_refs(
+            &src_repo,
+            *b,
+            &GitCloudPushOptions::for_current_branch("device-a"),
+        )
+        .unwrap();
+        assert_eq!(delta.chunks_uploaded, 0, "{name}: unchanged 1.05 MiB blob must not re-upload");
+        assert!(delta.bytes_uploaded < 16_384, "{name}: delta bytes too large: {}", delta.bytes_uploaded);
+        assert_eq!(delta.refs[0].status, "fast_forward", "{name}");
+        assert_eq!(delta.refs[0].generation, 2, "{name}");
+
+        // Fetch delta into existing clone & verify tracking ref advanced.
+        let clone_dir = root.0.join(format!("clone-{name}"));
+        let fetch_rep = fetch_git_refs(
+            &clone_dir,
+            *b,
+            &GitCloudFetchOptions {
+                refs: vec!["refs/heads/main".into()],
+                remote_tracking_name: Some("cloud".into()),
+            },
+        )
+        .unwrap();
+        assert_eq!(fetch_rep.refs[0].oid, commit2, "{name}");
+        assert_eq!(fetch_rep.chunks_reassembled, 0, "{name}");
+    }
+
+    // 3. Non-fast-forward push fails closed with `GIT_CLOUD_NON_FAST_FORWARD`!
+    let mem = three_backends[0].1.as_ref();
+    let diverged_repo = root.0.join(format!("clone-{}", three_backends[0].0.as_str()));
+    fs::write(diverged_repo.join("note-data/diverge.txt"), b"diverged\n").unwrap();
+    git_in_dir(&diverged_repo, &["config", "user.name", "Device B"], &[]).unwrap();
+    git_in_dir(
+        &diverged_repo,
+        &["config", "user.email", "b@memoria.invalid"],
+        &[],
+    )
+    .unwrap();
+    git_in_dir(&diverged_repo, &["add", "."], &[]).unwrap();
+    git_in_dir(&diverged_repo, &["commit", "-m", "diverged local commit"], &[]).unwrap();
+    let err_nff = push_git_refs(
+        &diverged_repo,
+        mem,
+        &GitCloudPushOptions::for_current_branch("device-b"),
+    )
+    .unwrap_err();
+    assert!(
+        err_nff.contains("GIT_CLOUD_NON_FAST_FORWARD"),
+        "expected non-fast-forward refusal, got: {err_nff}"
+    );
+
+    // 4. Standard `gitremote-helpers(7)` protocol round-trip (`capabilities`, `list`, `push`, `fetch`, delete).
+    let helper_repo = root.0.join("helper-repo");
+    fs::create_dir_all(&helper_repo).unwrap();
+    git_in_dir(&helper_repo, &["init", "-b", "main"], &[]).unwrap();
+    let proto_in = format!(
+        "capabilities\nlist\nfetch {commit2} refs/heads/main\n\n"
+    );
+    let mut proto_out = Vec::new();
+    run_git_remote_helper(
+        &helper_repo,
+        "cloud",
+        mem,
+        Cursor::new(proto_in.as_bytes()),
+        &mut proto_out,
+    )
+    .unwrap();
+    let out_str = String::from_utf8(proto_out).unwrap();
+    assert!(out_str.contains("list\nfetch\npush\n\n"));
+    assert!(out_str.contains(&format!("{commit2} refs/heads/main\n")));
+    assert!(out_str.contains("@refs/heads/main HEAD\n"));
+    assert_eq!(
+        resolve_ref_opt(&helper_repo, "refs/remotes/cloud/main")
+            .unwrap()
+            .as_deref(),
+        Some(commit2.as_str())
+    );
+
+    // 5. Tamper negative control: corrupt 1 byte of commit2 object in backend (even with valid transport SHA-256)
+    //    -> verify_remote_git_store and clone_from_cloud MUST fail closed with `GIT_OBJECT_OID_MISMATCH`!
+    let commit2_key = git_object_key(&commit2).unwrap();
+    let mut orig = mem.get_object(&commit2_key).unwrap().unwrap().bytes;
+    let last = orig.len() - 1;
+    orig[last] ^= 0x01;
+    let tampered_rec = BinaryObjectRecord::new(commit2_key, StoredObjectKind::Raw, orig).unwrap();
+    mem.put_object(tampered_rec, "adversary").unwrap();
+
+    let tamper_err = verify_remote_git_store(mem).unwrap_err();
+    assert!(
+        tamper_err.contains("GIT_OBJECT_OID_MISMATCH"),
+        "tampered Git object must fail OID check, got: {tamper_err}"
+    );
+    let bad_clone = root.0.join("tampered-clone");
+    let clone_err =
+        clone_from_cloud(mem, &bad_clone, &GitCloudCloneOptions::default()).unwrap_err();
+    assert!(
+        clone_err.contains("GIT_OBJECT_OID_MISMATCH"),
+        "tampered clone must fail closed, got: {clone_err}"
+    );
+}

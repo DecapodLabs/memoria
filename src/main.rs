@@ -294,6 +294,23 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
             false,
             json!({"seal": {"archive_id": "snap-001", "format": "snapshot_v1", "text": "{}"}, "list": "memoria archive list", "get": "memoria archive get snap-001 --include-data"}),
         ),
+        "cloud-git" => (
+            "memoria [--store PATH] cloud-git <refs|push|fetch|sync|clone|verify> [args...]",
+            false,
+            json!({
+                "refs": "memoria cloud-git refs",
+                "push": "memoria cloud-git push [--ref refs/heads/main] [--all] [--force-with-lease] [--no-ledger]",
+                "fetch": "memoria cloud-git fetch [--remote cloud] [--ref refs/heads/main]",
+                "sync": "memoria cloud-git sync [--remote cloud] [--branch main] [--no-push]",
+                "clone": "memoria cloud-git clone <TARGET_DIR> [--bare] [--remote cloud] [--branch main]",
+                "verify": "memoria cloud-git verify"
+            }),
+        ),
+        "git-remote-helper" => (
+            "memoria [--store PATH] git-remote-helper [REMOTE] [URL]",
+            false,
+            json!({"protocol": "gitremote-helpers(7)", "capabilities": ["list", "fetch", "push"]}),
+        ),
         "init" => ("memoria init [PATH] [--local-only]", false, json!({"command": "memoria init ./my-memoria"})),
         "setup" => ("memoria [--store PATH] setup [--provision-private [--name REPO] [--owner OWNER]]", false, json!({"command": "memoria setup"})),
         "profile-list" | "view-list" | "share-queue" => (
@@ -672,6 +689,183 @@ fn run() -> Result<Value, String> {
             }
             _ => unreachable!(),
         };
+    }
+
+    if args.first().map(|s| s.as_str()) == Some("cloud-git") {
+        let sub = args.get(1).map(|s| s.as_str()).unwrap_or("");
+        let cwd = std::env::current_dir().map_err(|e| format!("cannot resolve cwd: {e}"))?;
+        return match sub {
+            "refs" => {
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("cloud-git.refs")?;
+                memoria::ops::cloud_git_refs_op(backend.as_ref())
+            }
+            "verify" => {
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("cloud-git.verify")?;
+                memoria::ops::cloud_git_verify_op(backend.as_ref())
+            }
+            "push" => {
+                let mut opts =
+                    memoria::git_object_store::GitCloudPushOptions::for_current_branch(
+                        "memoria-cli",
+                    );
+                let mut i = 2usize;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--ref" if i + 1 < args.len() => {
+                            opts.refs.push(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--all" => {
+                            opts.all_refs = true;
+                            i += 1;
+                        }
+                        "--force-with-lease" => {
+                            opts.force_with_lease = true;
+                            i += 1;
+                        }
+                        "--no-ledger" => {
+                            opts.record_audit_ledger = false;
+                            i += 1;
+                        }
+                        "--actor" if i + 1 < args.len() => {
+                            opts.actor = args[i + 1].clone();
+                            i += 2;
+                        }
+                        "--head" if i + 1 < args.len() => {
+                            opts.update_head_symbolic_ref = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        other => return Err(format!("unknown cloud-git push flag '{other}'")),
+                    }
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("cloud-git.push")?;
+                memoria::ops::cloud_git_push_op(&cwd, backend.as_ref(), &opts)
+            }
+            "fetch" => {
+                let mut opts = memoria::git_object_store::GitCloudFetchOptions {
+                    refs: Vec::new(),
+                    remote_tracking_name: Some("cloud".to_owned()),
+                };
+                let mut i = 2usize;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--ref" if i + 1 < args.len() => {
+                            opts.refs.push(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--remote" if i + 1 < args.len() => {
+                            opts.remote_tracking_name = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--direct" => {
+                            opts.remote_tracking_name = None;
+                            i += 1;
+                        }
+                        other => return Err(format!("unknown cloud-git fetch flag '{other}'")),
+                    }
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("cloud-git.fetch")?;
+                memoria::ops::cloud_git_fetch_op(&cwd, backend.as_ref(), &opts)
+            }
+            "sync" => {
+                let mut remote_name = "cloud".to_owned();
+                let mut branch: Option<String> = None;
+                let mut auto_push = true;
+                let mut actor = "memoria-cli".to_owned();
+                let mut i = 2usize;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--remote" if i + 1 < args.len() => {
+                            remote_name = args[i + 1].clone();
+                            i += 2;
+                        }
+                        "--branch" if i + 1 < args.len() => {
+                            branch = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--no-push" => {
+                            auto_push = false;
+                            i += 1;
+                        }
+                        "--actor" if i + 1 < args.len() => {
+                            actor = args[i + 1].clone();
+                            i += 2;
+                        }
+                        other => return Err(format!("unknown cloud-git sync flag '{other}'")),
+                    }
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("cloud-git.sync")?;
+                memoria::ops::cloud_git_sync_op(
+                    &cwd,
+                    backend.as_ref(),
+                    &remote_name,
+                    branch.as_deref(),
+                    auto_push,
+                    &actor,
+                )
+            }
+            "clone" => {
+                let target_dir = args
+                    .get(2)
+                    .ok_or("usage: memoria cloud-git clone <TARGET_DIR> [--bare] [--remote NAME] [--branch BRANCH] [--no-fsck]")?;
+                let mut opts = memoria::git_object_store::GitCloudCloneOptions::default();
+                let mut i = 3usize;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--bare" => {
+                            opts.bare = true;
+                            i += 1;
+                        }
+                        "--remote" if i + 1 < args.len() => {
+                            opts.remote_name = args[i + 1].clone();
+                            i += 2;
+                        }
+                        "--branch" if i + 1 < args.len() => {
+                            opts.branch = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--no-fsck" => {
+                            opts.verify_fsck = false;
+                            i += 1;
+                        }
+                        other => return Err(format!("unknown cloud-git clone flag '{other}'")),
+                    }
+                }
+                let (_, backend) =
+                    memoria::config::open_configured_storage_backend("cloud-git.clone")?;
+                memoria::ops::cloud_git_clone_op(
+                    backend.as_ref(),
+                    std::path::Path::new(target_dir),
+                    &opts,
+                )
+            }
+            other => Err(format!(
+                "unknown cloud-git subcommand '{other}' (expected refs, push, fetch, sync, clone, or verify)"
+            )),
+        };
+    }
+
+    if args.first().map(|s| s.as_str()) == Some("git-remote-helper") {
+        let remote_name = args.get(1).map(|s| s.as_str()).unwrap_or("cloud");
+        let cwd = std::env::current_dir().map_err(|e| format!("cannot resolve cwd: {e}"))?;
+        let (_, backend) =
+            memoria::config::open_configured_storage_backend("git-remote-helper")?;
+        let stdin = std::io::stdin();
+        let stdout = std::io::stdout();
+        let mut out = stdout.lock();
+        memoria::git_object_store::run_git_remote_helper(
+            &cwd,
+            remote_name,
+            backend.as_ref(),
+            stdin.lock(),
+            &mut out,
+        )?;
+        std::process::exit(0);
     }
 
     if args.first().map(|s| s.as_str()) == Some("mcp") {
