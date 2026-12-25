@@ -133,9 +133,13 @@ fn init_store_repo(dir: &Path, store_id: &str) {
     git(dir, &["config", "user.email", "owner171@example.invalid"]);
     git(dir, &["config", "memoria.storeId", store_id]);
     git(dir, &["config", "memoria.autoMerge", "true"]);
-    fs::write(dir.join("README.md"), "# Synthetic 171 Store\n").unwrap();
+    fs::write(
+        dir.join("README.md"),
+        format!("# Synthetic 171 Store ({store_id})\n"),
+    )
+    .unwrap();
     git(dir, &["add", "README.md"]);
-    git(dir, &["commit", "-qm", "init store"]);
+    git(dir, &["commit", "-qm", &format!("init store {store_id}")]);
 }
 
 fn cli_raw(dir: &Path, args: &[&str], stdin_json: Option<&Value>) -> (bool, String, String) {
