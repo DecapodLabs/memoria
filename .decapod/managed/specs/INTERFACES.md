@@ -34,6 +34,16 @@ Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/
 
 `memoria provenance`, `memoria recall` (per match), and `memoria evidence-v2` (per `remembered_facts` item, accounted in `#86` byte/token budgets) emit the canonical `memoria.inclusion.v1` `evidence` object directly consumable by `memoria verify-provenance` alongside optional `trusted_revision` and `receipt`. `verify-provenance` emits `signature_status` (`verified`, `unsigned`, `unverified_no_trust_policy`, `untrusted_or_revoked`, `introduction_changed`, `introduction_unavailable`), `agent_binding_status` (`explicit_owner_bound`, `shared_or_unbound_signer`, `revoked_or_unverified_signer`, `not_configured`), `asserted_source_proves_writer: false`, `trust_policy` (configuration flags and SHA-256 digests only; `certificate_service_used: false`; zero paths/keys), `current_applicability`, `epistemic_status`, `superseded_by`, and `disputed_with` evaluated at the verified snapshot (`signature_establishes_truth: false`). Explicit `recall` and `provenance` against a non-`main` proposal revision emit `pending_proposal: true` and `proposal_review_label: "pending_unaccepted_proposal"` while preserving `snapshot: "explicit_unverified"`. User-facing walkthrough and client-path docs (`docs/examples.md#inter-bot-communications-walkthrough`, `docs/interchangeable-librarian.md`, `docs/cli-reference.md`, `README.md`) reflect shipped `v0.3.0` CLI + native stdio MCP (`memoria mcp serve`) paths, preserve the canonical 14-field classification form parsed by `tests/sync.rs::dock_walkthrough`, and execute verbatim via `tests/verifiable_recall_and_walkthrough_167_173.rs`.
 
+## Versioned Scoped Edits, Withdrawal & Client Policy Reporting Contract (`#171`)
+
+- **CLI & `ops` extensions (`src/ops.rs`, `src/main.rs`):**
+  - `memoria remember` and `memoria revise` accept nested `expected` (`{store, revision, node_id, record_sha256}` with aliases `expected_store`, `expected_revision`, `expected_version`, `expected_record_sha256`) or matching flat fields, optional linked evidence (`evidence_ref`, `links`), and explicit owner authorization (`owner_authorized`, structured `owner_authorization: {approved, owner_id, approval_ref?, store_id?}`).
+  - Pinned conflicts return deterministic JSON (`status: "conflict"`, `conflict_code`: `store_mismatch | target_id_mismatch | unrelated_revision | target_missing | target_redacted | target_withdrawn | target_superseded | target_modified | record_digest_mismatch | edit_scope_changed`, `no_silent_overwrite: true`, `retry_safe: false`).
+  - Near-match `revise` by `query` without an `expected` pin abstains with `abstention_reason: "confirm_target_version"`, `review_required: true`, `auto_update_permitted: false`, and `review_candidates` (each carrying an `expected_pin`). `remember` returns same-scope, sensitivity-bounded `near_match_candidates` with `auto_updated_existing: false`.
+  - `memoria withdraw` (stdin JSON `WithdrawRequest`) withdraws exactly one logical assertion (`logical_root_id`, `withdrawn_node_ids`, `withdrawn_chunk_count`, `unrelated_assertions_preserved: true`, `derived_index_refreshed`, `derived_view_updated`) and returns an explicit `distinction` object separating withdrawal from revision/supersession, hard redaction, and historical erasure. `memoria provenance` emits `lifecycle_kind` and `withdrawal` metadata cleanly separating `withdrawn`, `superseded`, `redacted`, `disputed`, and `current`.
+- **Native stdio MCP parity (`src/mcp.rs`):** Advertises `memoria_withdraw` (gated by `--allow-writes`, denied in read-only mode with `read_only_session_denied`) alongside `#171` fields on `memoria_remember` and `memoria_revise`; classifies deterministic error codes (`preference_promotion_unauthorized`, `sensitive_input_rejected`, `untrusted_instruction_rejected`, `store_binding_denied`, `read_only_role_denied`, `ambiguous_target`, `expected_pin_invalid`).
+- **Client enforcement capability report (`memoria.edit_policy_enforcement.v1`):** Surfaced on `memoria discover`, `memoria client-capabilities`, `memoria mcp schema`, and `MemoriaEngine::edit_policy_enforcement()`, explicitly enumerating enforced paths (`memoria_cli_ops`, `memoria_mcp_stdio`, `memoria_core_scoped_edits`) and unenforced paths (`low_level_capture_cli`, `direct_git_push`, `unmediated_chat_clients`) together with residual mitigations.
+
 # Interfaces
 
 ## Release delivery (#175, #185)
@@ -223,8 +233,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `cb6747be6e73a2a6aa641d7d4a3688dcd43240de24a26e5666dd3765a192ef25`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

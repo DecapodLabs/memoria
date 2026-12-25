@@ -43,6 +43,7 @@ pub mod retrieval;
 pub mod review;
 pub mod scale_store;
 pub mod schema;
+pub mod scoped_edits;
 pub mod selective_publish;
 pub mod share_intake;
 pub mod shared_domain;

@@ -38,7 +38,7 @@ use memoria::{
     mascot::run_mascot_cmd,
     ops::{
         help_info, init_store, provenance, recall, recover_store, remember, revise, setup_store,
-        version_info, RecallRequest,
+        version_info, withdraw, RecallRequest,
     },
     provenance::{capture_conversation_notes, client_capabilities},
     reading_list::{save_reading_item, search_reading_list, update_reading_state},
@@ -225,7 +225,17 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
                 "target_id": 1,
                 "new_text": "Corrected note",
                 "reason": "updated evidence",
+                "expected": {"store": "<store_binding>", "revision": "<sha>", "node_id": 1, "record_sha256": "<sha256>"},
                 "classification": {"schema_version": 2, "fields": {"sensitivity": "internal"}}
+            }),
+        ),
+        "withdraw" => (
+            "memoria [--store PATH] withdraw [--input JSON | --file PATH] < request.json",
+            true,
+            json!({
+                "target_id": 1,
+                "reason": "retracted assertion; original bytes preserved in Git history",
+                "expected": {"store": "<store_binding>", "revision": "<sha>", "node_id": 1, "record_sha256": "<sha256>"}
             }),
         ),
         "recall" => (
@@ -780,6 +790,7 @@ fn run() -> Result<Value, String> {
             filter: None,
         }),
         [op] if op == "revise" => revise(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "withdraw" => withdraw(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "continuity" => memoria::ops::continuity(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "verify-provenance" => memoria::ops::verify_provenance(input_strict_from(&input_source, cmd_name)?),
         [op, target] if op == "provenance" => provenance(target, None),
