@@ -14,6 +14,12 @@ Read cached main offline by default and report its freshness limitations. Keep r
 
 Retain the receipt outside the note history if admission rechecking is required. Verify against remote main first. For disconnected replay, use the independently pinned full commit and the same store binding.
 
+## Cloud Storage Backend Proof Lane & Container Toolchain Closure (#240)
+
+- **Additive 4th required proof lane (`memoria-cloud-dactyl-e2e`):** `.decapod/config.toml` and `.github/workflows/memoria.yml` preserve all three accepted pure-Rust proof commands (`memoria-journey-fixture`, `memoria-retrieval-fixture`, `memoria-schema-fixtures`) and their `/opt/memoria-tools/bin` closure byte-for-byte while adding `memoria-cloud-dactyl-e2e` (`cargo test --locked --features cloud-dactyl --test dactyl_cloud_end_to_end --test cloud_routing_and_object_cli`).
+- **Isolated cloud build closure (`.decapod/managed/Dockerfile.decapod`):** `/opt/memoria-cloud-tools/bin` provides the measured Linux closure for `memoria-cloud-dactyl-e2e`, adding `ar` and `as` required by `ring` (via `dactyl-db =0.30.0` `supabase`) without altering `/opt/memoria-tools/bin` or `tests/container_tools.rs`.
+- **Fail-closed operational routing:** `.decapod/config.toml` `[repo].backend = "cloud" | "darkmatter"` activates `CloudObjectStoreBackend` with explicit credentials or machine-local custody (`DeviceKeySessionProvider`); default local/sidecar repositories remain completely offline and unaffected.
+
 # Operations
 
 ## Project Purpose

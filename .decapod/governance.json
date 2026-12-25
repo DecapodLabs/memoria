@@ -187,6 +187,15 @@
         "tests/cloud_routing_and_object_cli.rs",
         "tests/dactyl_cloud_end_to_end.rs"
       ]
+    },
+    {
+      "id": "ckpt-memoria-240-ops-sec-specs",
+      "summary": "Update OPERATIONS.md and SECURITY.md for #240 cloud proof lane and DPoP security controls, refresh specs, and bind all 4 canonical spec reviews (#240)",
+      "input_digest": "sha256:9e8da7d25ec88748fa7173b40decd55cf3a6d1eac69ddd3203319ed2b900a2ae",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs",
+        "tests/dactyl_cloud_end_to_end.rs"
+      ]
     }
   ],
   "intents": {
@@ -375,7 +384,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented additive cloud-dactyl Cargo feature on memoria-ai preserving 2-dep default proof compatibility alongside 4th required proof command memoria-cloud-dactyl-e2e with measured as/ar in /opt/memoria-cloud-tools/bin",
+          "reason": "Documented S3-style object store, DecapodStateMachine, [repo].backend routing, optional dactyl-db =0.30.0 data_handler re-export, additive cloud-dactyl CLI feature, and memoria-cloud-dactyl-e2e required proof lane",
           "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
           "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
           "spec_material_hash": "dcb4e0f826d564f1e097ac9f04e2af19da177dcf0db12101492f17b933b2dd92"
@@ -383,26 +392,26 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified memoria_core::{data_handler, dactyl_transport}, memoria-ai additive cloud-dactyl feature, fail-closed cloud dispatch, and memoria-cloud-dactyl-e2e required proof lane",
+          "reason": "Documented memoria object/ledger/archive CLI surfaces, memoria_core::{storage_backend, decapod_state, config_routing, data_handler, dactyl_transport}, additive Cargo features, and typed commit/read/reconcile APIs",
           "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
           "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
           "spec_material_hash": "f8ecc3a75e296105a63c71e46f64e99fb51e3de61a0b59ca7d2b552ebf755e33"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "All three accepted local proof commands and release/sync/upgrade operations remain byte-for-byte preserved while adding required memoria-cloud-dactyl-e2e proof lane",
+          "reason": "Documented additive 4th required proof lane memoria-cloud-dactyl-e2e in .decapod/config.toml and .github/workflows/memoria.yml plus isolated /opt/memoria-cloud-tools/bin closure in Dockerfile.decapod preserving /opt/memoria-tools/bin byte-for-byte",
           "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
           "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
-          "spec_material_hash": "9a420a11f67cc2bac2619bb418d7cb415788f85fdd392670525b2753e5d48fdf"
+          "spec_material_hash": "7690c7eab2321c2146a2a7f5b9bf6475017ba6d8ee69b5816bde1e456ff56f87"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserves forbid(unsafe_code), strict DPoP + decapod_req v1 integrity signing, fail-closed zero-local-fallback in both default and cloud-dactyl builds, and isolated /opt/memoria-cloud-tools/bin measured closure",
+          "reason": "Documented fail-closed cloud/darkmatter routing with zero silent local fallback, strict RFC 9449 DPoP + decapod_req v1 integrity signing, redacted Debug, forbid(unsafe_code), out-of-tree CloudCustodyPaths isolation, and 2-dep zero-network default boundary",
           "reviewed_code_fingerprint": "a9a763bd6fe537655ccb196d91fc072cf6477efa100af5e1204b5dee84a25598",
           "reviewed_diff_fingerprint": "166e3e61a1fde1aa11526c993daea95ad65c07541bab21d5f4045096d6dbf562",
-          "spec_material_hash": "7575d5a1cbee4986b7d729bbf6def0c4c6edb9ba786ff7f035784ae1cb079c9c"
+          "spec_material_hash": "5bb533a4ba09c5182212cd2140c44be77ce972384cc1c97c50f7198b15b0069f"
         }
       ],
       "state": "APPROVED",
@@ -413,13 +422,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798201782Z"
+      "updated_at": "1798202215Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:744e8efddcce7154d14899c79bc5b275c97d735d3083119ecd2ac8bde56f5524",
+      "artifact_hash": "sha256:3948771e9a3846bf8c9dc01b7bbe7bcf8702305a5233a2b85077cfe15fbe8571",
       "checks": [
         {
           "name": "cargo_test_workspace",
@@ -434,7 +443,15 @@
           "status": "passed"
         },
         {
+          "name": "core_engine",
+          "status": "passed"
+        },
+        {
           "name": "core_engine_5_of_5",
+          "status": "passed"
+        },
+        {
+          "name": "dactyl_cloud_end_to_end",
           "status": "passed"
         },
         {
@@ -454,6 +471,10 @@
           "status": "passed"
         },
         {
+          "name": "object_store_and_state_machine",
+          "status": "passed"
+        },
+        {
           "name": "object_store_and_state_machine_8_of_8",
           "status": "passed"
         },
@@ -466,7 +487,7 @@
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
@@ -501,10 +522,17 @@
             "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MAPACDXH0RSWNFP7EZTBJRZA",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAPACDXH0RSWNFP7EZTBJRZA": {
@@ -602,6 +630,32 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "verification",
+                "custody_event_id": "event:7",
+                "observations": [
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/config.toml",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".github/workflows/memoria.yml",
+                  "Cargo.toml",
+                  "crates/memoria-core/src/dactyl_transport.rs",
+                  "tests/dactyl_cloud_end_to_end.rs",
+                  "Pinned dactyl-db =0.30.0 from crates.io (0 git+ entries), verified 5/5 live HTTP/DPoP tests on macOS and Linux container, added memoria-cloud-dactyl-e2e required proof lane, and materially updated all 4 canonical living specs"
+                ],
+                "proof_refs": [
+                  "dactyl_cloud_end_to_end",
+                  "cloud_routing_and_object_cli",
+                  "object_store_and_state_machine",
+                  "core_engine"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -613,7 +667,9 @@
         "cargo test --locked -p memoria-core --test core_engine --test object_store_and_state_machine"
       ],
       "destination": "pull request",
-      "evidence": [],
+      "evidence": [
+        "Pinned dactyl-db =0.30.0 from crates.io (0 git+ entries), verified 5/5 live HTTP/DPoP tests on macOS and Linux container, added memoria-cloud-dactyl-e2e required proof lane, and materially updated all 4 canonical living specs"
+      ],
       "inspected_files": [
         "crates/memoria-core/src/codec.rs",
         "crates/memoria-core/src/lib.rs",
@@ -626,9 +682,14 @@
       ],
       "intent_id": "intent:change_01MAPACDBG0Y2273QFZXN862FW",
       "modified_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/Dockerfile.decapod",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".github/workflows/memoria.yml",
         "Cargo.lock",
         "Cargo.toml",
         "crates/memoria-core/Cargo.toml",
