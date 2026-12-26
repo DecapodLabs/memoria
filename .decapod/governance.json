@@ -181,6 +181,11 @@
       "id": "ckpt-wtc-merge-247",
       "summary": "Merge origin/main f84d7b7159e6bdf1aea08ff7225d13c598a0a989 (#247 IBC) into Workstream C and refresh living specs",
       "input_digest": "sha256:07d679811108e6cf573e56fe2f476e37e5309df96a30ff342b85287222edeb93"
+    },
+    {
+      "id": "ckpt-wtc-spec-rebind-247",
+      "summary": "Rebind 4 canonical living spec reviews onto post-f84d7b71 (#247) diff for Workstream C",
+      "input_digest": "sha256:431233df5378f03e5cea9f0eaeeadacd8662b6444eca9f090cfaff86853510e6"
     }
   ],
   "intents": {
@@ -224,34 +229,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Refreshed ARCHITECTURE.md after adding empty-HOME git identity fallback for migrate_v2_to_glacier_v2 (#179).",
-          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
-          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
-          "spec_material_hash": "d6baf93b27b294a4356ecd754a221537545f1a16323041f4c02b607c041ea163"
+          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
+          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
+          "spec_material_hash": "bc3ebc37ab0d499c2ec1d7be42121d035039540e1f8658ca1bff60c13851f866"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Refreshed INTERFACES.md; migrate_v2_to_glacier_v2 preserves identical API while working under isolated empty global git config.",
-          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
-          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
-          "spec_material_hash": "6f58b2826410ac66216771effaf0d928d60f2decb38483f28a57cf6e72b617db"
+          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
+          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
+          "spec_material_hash": "e98395d97860a122d0f98cc1e38f7f82c5371dc463c61445d005e52ec29da1e0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Refreshed OPERATIONS.md; Glacier v2 migration operates cleanly in clean-room CI/container environments without global git config.",
-          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
-          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
-          "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
+          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
+          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
+          "spec_material_hash": "6be01a873ac9b6c954f12a79a3142362633d26ae2dc86ddf8b280e66986a8248"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Refreshed SECURITY.md; fallback commit identity is local-only and never alters signed or verified provenance guarantees.",
-          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
-          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
-          "spec_material_hash": "c7b083290fa3dd9733e1852c58568b664583d0a69cc520f00a199abac7dfe9df"
+          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
+          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
+          "spec_material_hash": "b4d0c01b26b3b59a459f94d34478ff5bda0862f5b1c420b2bf606d2e5231bf03"
         }
       ],
       "state": "APPROVED",
@@ -262,7 +267,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798249280Z"
+      "updated_at": "1798259304Z"
     },
     "trajectory": {
       "active_boundaries": [
