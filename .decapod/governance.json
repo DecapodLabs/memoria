@@ -152,6 +152,11 @@
       "id": "cp-handoff-170-merge-e6bd90b",
       "summary": "Merged origin/main e6bd90b (PR #257) into PR #258 preserving all #243/#244 lifecycle/MCP strict-arg/timeout contracts alongside #170 scoped handoff, reliance recovery, and refreshed specs; 27/27 tests passed across handoff_170, qualification_170_bounded_handoff, qualification_243_244_lifecycle_and_mcp, and mcp_qualification_182",
       "input_digest": "sha256:d1933392aaac841bfbda6720a216abef0cc9b98f5cbad8f34d78f062e835b9d4"
+    },
+    {
+      "id": "cp-handoff-170-reviews-e6bd90b",
+      "summary": "Rebound all four canonical publication spec reviews onto post-e6bd90b merge diff for containerized Podman validation",
+      "input_digest": "sha256:1da0dddc8d9901c4b1a06cbd83a803ef402b0e817d1926e1a3ae5d87d4d2bcd3"
     }
   ],
   "intents": {
@@ -195,34 +200,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documents ScopedContextPackRequest, build_scoped_context_pack, #169 IBC inbox, #176 commitment settlement, #177 aliases, #178 non-scanning index diagnostics, #243 limit-1 presentation ordering, restricted supersessor uncertainty, and three-fact reliance recovery while preserving PR #254 and PR #255 sections.",
-          "reviewed_code_fingerprint": "b00407469775850bb8243d53be1cb468d740a2eaaad426a121df81a54f31b48a",
-          "reviewed_diff_fingerprint": "d5c0a343daf2639b7a5b5e5762318db91781f99ba77e823aee5c2fc4918f6c65",
-          "spec_material_hash": "d2cdeec900fa79248b2cb143b9bd1a794a908c47e8cbeb05e34b2535750d0f5e"
+          "reason": "Post-e6bd90b #170 architecture review: preserves PR #257 lifecycle/MCP/completeness prose and documents ScopedContextPackRequest, build_scoped_context_pack, #169 IBC inbox, #176 commitment settlement, #177 aliases, #178 non-scanning index diagnostics, #243 limit-1 presentation ordering, restricted supersessor uncertainty, and three-fact reliance recovery.",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
+          "spec_material_hash": "cdfbecea76716182a4ed246ec8f8bf3f55f57523c907800e6799fc93bcd910a7"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documents ScopedContextPackRequest, MemoriaEngine::{build_scoped_context_pack,continuity,ibc_inbox}, CLI context-pack, recall applicability metadata, and native MCP memoria_context_pack/memoria_review_dependencies/memoria_recall while preserving PR #254 and PR #255 interfaces.",
-          "reviewed_code_fingerprint": "b00407469775850bb8243d53be1cb468d740a2eaaad426a121df81a54f31b48a",
-          "reviewed_diff_fingerprint": "d5c0a343daf2639b7a5b5e5762318db91781f99ba77e823aee5c2fc4918f6c65",
-          "spec_material_hash": "9c0e38be0fd9fdd9a577f6ea8c9830084126cb31535f8676132db5c6797762c6"
+          "reason": "Post-e6bd90b #170 interfaces review: preserves PR #257 MCP tools/timeout/strict-arg allowlists and documents ScopedContextPackRequest, MemoriaEngine::{build_scoped_context_pack,continuity,ibc_inbox}, CLI context-pack, recall applicability metadata, and native MCP memoria_context_pack/memoria_review_dependencies/memoria_recall.",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
+          "spec_material_hash": "1017994a02ab3251775d1caf3d08e0672056e577f18b689bf44eb0ca3811b56e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No new services, daemons, runtime dependencies, or deployment topology changes; offline Git/Podman operations remain unchanged.",
-          "reviewed_code_fingerprint": "b00407469775850bb8243d53be1cb468d740a2eaaad426a121df81a54f31b48a",
-          "reviewed_diff_fingerprint": "d5c0a343daf2639b7a5b5e5762318db91781f99ba77e823aee5c2fc4918f6c65",
+          "reason": "Post-e6bd90b #170 operations review: no new services, daemons, runtime dependencies, or deployment topology changes; offline Git/Podman operations remain unchanged.",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserves existing fail-closed security invariants (scope-before-ranking, zero cross-project/cross-role/cross-recipient/revoked leakage, routing_hint_not_acl=true, grants_authority=false, explicit confidentiality_boundary, #![forbid(unsafe_code)]).",
-          "reviewed_code_fingerprint": "b00407469775850bb8243d53be1cb468d740a2eaaad426a121df81a54f31b48a",
-          "reviewed_diff_fingerprint": "d5c0a343daf2639b7a5b5e5762318db91781f99ba77e823aee5c2fc4918f6c65",
-          "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
+          "reason": "Post-e6bd90b #170 security review: preserves existing fail-closed security invariants (scope-before-ranking, strict MCP argument allowlists, zero cross-project/cross-role/cross-recipient/revoked leakage, routing_hint_not_acl=true, grants_authority=false, explicit confidentiality_boundary, #![forbid(unsafe_code)]).",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
+          "spec_material_hash": "dcb9e36142e18f57e531af2355d59827cd2c72ed5aac89b6154618505c2905d1"
         }
       ],
       "state": "APPROVED",
@@ -233,7 +238,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798270876Z"
+      "updated_at": "1798273584Z"
     },
     "trajectory": {
       "active_boundaries": [
