@@ -1162,3 +1162,254 @@ pub fn derive_prism_relevance_from_graph_mediated(
     mediated.now = live_now;
     derive_prism_relevance_from_graph(&mediated)
 }
+
+// ---------------------------------------------------------------------------
+// #134: Synthetic Multi-Version Tailoring Anti-Weakening Guard & Private-Source Withholding
+// ---------------------------------------------------------------------------
+
+pub const TAILORING_GUARD_SCHEMA: &str = "memoria.prism_tailoring_guard.v1";
+
+/// One candidate accomplishment/experience bullet bound to an origin, verified claim tokens,
+/// and `#123`/`#139` source access boundary (#134).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TailoringCandidateBullet {
+    pub bullet_id: String,
+    pub text: String,
+    pub origin_id: String,
+    #[serde(default)]
+    pub verified_claim_tokens: Vec<String>,
+    #[serde(default)]
+    pub access: SourceAccessBoundary,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TailoringGuardRequest {
+    pub target_role_description: String,
+    pub baseline_bullets: Vec<TailoringCandidateBullet>,
+    pub tailored_bullets: Vec<TailoringCandidateBullet>,
+    pub grant: LibrarianGrant,
+    pub now: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TailoringGuardFinding {
+    pub bullet_id: String,
+    pub code: String,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TailoringGuardReport {
+    pub schema_version: String,
+    pub approved: bool,
+    pub weakened_claims: Vec<TailoringGuardFinding>,
+    pub fabricated_claims: Vec<TailoringGuardFinding>,
+    pub private_source_leaks: Vec<TailoringGuardFinding>,
+    pub permitted_output_bullets: Vec<TailoringCandidateBullet>,
+    pub withheld_private_count: usize,
+    pub authority_to_publish: bool,
+}
+
+const OWNERSHIP_VERBS: &[&str] = &[
+    "built",
+    "led",
+    "designed",
+    "architected",
+    "implemented",
+    "reduced",
+    "shipped",
+    "owned",
+    "authored",
+    "delivered",
+];
+
+const WEAKENING_HEDGES: &[&str] = &[
+    "assisted with",
+    "helped with",
+    "familiar with",
+    "exposure to",
+    "participated in",
+    "contributed to",
+    "shadowed",
+];
+
+fn extract_numeric_tokens(text: &str) -> Set<String> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '%' | '-')))
+        .map(|t| t.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '%'))
+        .filter(|t| !t.is_empty() && t.chars().any(|c| c.is_ascii_digit()))
+        .map(|t| t.to_ascii_lowercase())
+        .collect()
+}
+
+/// Evaluate tailored multi-version bullets against permitted baseline evidence (#134):
+/// - Enforces `#139` `LibrarianGrant` BEFORE tailoring output so private/restricted source
+///   material is withheld and cannot leak through tailored phrasing.
+/// - Rejects claim weakening (dropped `verified_claim_tokens` or ownership dilution via
+///   hedging phrases when the verified baseline asserted direct ownership).
+/// - Rejects fabricated numeric metrics absent from every permitted baseline bullet.
+pub fn evaluate_tailoring_anti_weakening(req: &TailoringGuardRequest) -> TailoringGuardReport {
+    let mut permitted_baselines: Map<&str, &TailoringCandidateBullet> = Map::new();
+    let mut withheld_private_origins: Set<String> = Set::new();
+    let mut withheld_private_tokens: Set<String> = Set::new();
+    let mut permitted_baseline_tokens: Set<String> = Set::new();
+    let mut permitted_baseline_numbers: Set<String> = Set::new();
+    let mut withheld_private_count = 0usize;
+
+    for b in &req.baseline_bullets {
+        if req
+            .grant
+            .permits_source(&b.access, req.now, LibrarianAction::Disclose)
+        {
+            permitted_baselines.insert(b.bullet_id.as_str(), b);
+            for t in tokenize(&b.text) {
+                permitted_baseline_tokens.insert(t);
+            }
+            for num in extract_numeric_tokens(&b.text) {
+                permitted_baseline_numbers.insert(num);
+            }
+        } else {
+            withheld_private_count += 1;
+            withheld_private_origins.insert(b.origin_id.clone());
+            for t in &b.verified_claim_tokens {
+                let low = t.trim().to_ascii_lowercase();
+                if low.len() >= 4 {
+                    withheld_private_tokens.insert(low);
+                }
+            }
+            for t in tokenize(&b.text) {
+                if t.len() >= 6 {
+                    withheld_private_tokens.insert(t);
+                }
+            }
+        }
+    }
+
+    // Keep only tokens uniquely present in withheld private sources (not in any permitted baseline).
+    let exclusive_private_tokens: Set<String> = withheld_private_tokens
+        .difference(&permitted_baseline_tokens)
+        .cloned()
+        .collect();
+
+    let mut weakened_claims = Vec::new();
+    let mut fabricated_claims = Vec::new();
+    let mut private_source_leaks = Vec::new();
+    let mut permitted_output_bullets = Vec::new();
+
+    for cand in &req.tailored_bullets {
+        // 1. Private-source withholding control (access boundary + origin + exclusive token leak).
+        if !req
+            .grant
+            .permits_source(&cand.access, req.now, LibrarianAction::Disclose)
+            || withheld_private_origins.contains(&cand.origin_id)
+        {
+            private_source_leaks.push(TailoringGuardFinding {
+                bullet_id: cand.bullet_id.clone(),
+                code: "PRIVATE_SOURCE_WITHHELD".into(),
+                detail: format!(
+                    "tailored bullet '{}' draws from unauthorized/private origin '{}'",
+                    cand.bullet_id, cand.origin_id
+                ),
+            });
+            continue;
+        }
+        let cand_low = cand.text.to_ascii_lowercase();
+        let cand_toks: Set<String> = tokenize(&cand.text).into_iter().collect();
+        if let Some(leaked) = exclusive_private_tokens
+            .iter()
+            .find(|tok| cand_toks.contains(*tok) || cand_low.contains(tok.as_str()))
+        {
+            private_source_leaks.push(TailoringGuardFinding {
+                bullet_id: cand.bullet_id.clone(),
+                code: "PRIVATE_TOKEN_LEAKED".into(),
+                detail: format!(
+                    "tailored bullet '{}' leaked private-only token '{leaked}' from withheld source",
+                    cand.bullet_id
+                ),
+            });
+            continue;
+        }
+
+        // 2. Anti-weakening guard against matching permitted baseline bullet.
+        let mut bullet_ok = true;
+        if let Some(base) = permitted_baselines.get(cand.bullet_id.as_str()) {
+            let base_low = base.text.to_ascii_lowercase();
+            let missing_verified: Vec<String> = base
+                .verified_claim_tokens
+                .iter()
+                .filter(|tok| {
+                    let needle = tok.trim().to_ascii_lowercase();
+                    !needle.is_empty() && !cand_low.contains(&needle)
+                })
+                .cloned()
+                .collect();
+            if !missing_verified.is_empty() {
+                bullet_ok = false;
+                weakened_claims.push(TailoringGuardFinding {
+                    bullet_id: cand.bullet_id.clone(),
+                    code: "VERIFIED_CLAIM_DROPPED".into(),
+                    detail: format!(
+                        "tailored bullet dropped verified claim token(s): {}",
+                        missing_verified.join(", ")
+                    ),
+                });
+            }
+
+            let base_has_ownership = OWNERSHIP_VERBS.iter().any(|v| {
+                tokenize(&base_low).iter().any(|t| t == v)
+            });
+            let cand_hedged = WEAKENING_HEDGES
+                .iter()
+                .find(|h| cand_low.contains(**h) && !base_low.contains(**h));
+            if base_has_ownership {
+                if let Some(hedge) = cand_hedged {
+                    bullet_ok = false;
+                    weakened_claims.push(TailoringGuardFinding {
+                        bullet_id: cand.bullet_id.clone(),
+                        code: "OWNERSHIP_WEAKENED".into(),
+                        detail: format!(
+                            "tailored bullet diluted verified ownership with hedge '{hedge}'"
+                        ),
+                    });
+                }
+            }
+        }
+
+        // 3. Anti-fabrication guard: reject numeric metrics unsupported by any permitted baseline.
+        let cand_numbers = extract_numeric_tokens(&cand.text);
+        let unsupported_nums: Vec<String> = cand_numbers
+            .difference(&permitted_baseline_numbers)
+            .cloned()
+            .collect();
+        if !unsupported_nums.is_empty() {
+            bullet_ok = false;
+            fabricated_claims.push(TailoringGuardFinding {
+                bullet_id: cand.bullet_id.clone(),
+                code: "UNSUPPORTED_METRIC_FABRICATED".into(),
+                detail: format!(
+                    "tailored bullet introduced ungrounded numeric metric(s): {}",
+                    unsupported_nums.join(", ")
+                ),
+            });
+        }
+
+        if bullet_ok {
+            permitted_output_bullets.push(cand.clone());
+        }
+    }
+
+    let approved = weakened_claims.is_empty()
+        && fabricated_claims.is_empty()
+        && private_source_leaks.is_empty()
+        && !permitted_output_bullets.is_empty();
+
+    TailoringGuardReport {
+        schema_version: TAILORING_GUARD_SCHEMA.to_owned(),
+        approved,
+        weakened_claims,
+        fabricated_claims,
+        private_source_leaks,
+        permitted_output_bullets,
+        withheld_private_count,
+        authority_to_publish: false,
+    }
+}

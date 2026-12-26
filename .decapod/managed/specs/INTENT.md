@@ -22,6 +22,10 @@ Let a fresh reader verify a note at remote `main` or a previously trusted offlin
 
 Protect narrowly scoped `remember`, `revise`, and `withdraw` operations from stale readers, silent preference/profile drift, overly broad retraction, and unsafe pre-publication inputs while keeping 100% offline local-first operation intact across `memoria-core`, the `memoria` CLI, and native stdio MCP (`memoria mcp serve`). Expected version and store pins safely rebase across unrelated additions and return deterministic structured conflicts on changed targets rather than silently overwriting newer values; near matches remain review candidates (`auto_update_permitted: false`) rather than permission to update; agent suggestions and imported messages cannot silently promote facts into owner-approved preferences or profile settings without explicit owner authorization; withdrawal targets exactly one logical assertion including all of its `derived_from` chunks and derived views while preserving unrelated assertions and cleanly distinguishing withdrawal from revision/supersession and hard redaction; sensitive inputs and untrusted instructions are rejected before durable publication without echoing secrets or payloads; and client paths unable to enforce write-time edit policy are explicitly reported.
 
+## Inter-Bot Communications (IBC) Discovery, Replies, Exact-Revision Acknowledgments & Isolation (`#169`)
+
+Enable independent clients and read-only readers to ask "Did anyone leave me something?" by recipient (stable entity reference or scoped temporal alias) and authorized project since a checkpoint or per-reader local cursor—without needing a branch name, filename, note ID, pasted context, messaging daemon, or external gateway. Build directly on Memoria's existing Git-native graph, recall, `#167` inclusion provenance, `#168` dependency advisories, and `#171` safety/preference gates: keep directed IBC messages explicitly distinct from durable knowledge (`record_class: "directed_message"`, `durable_knowledge: false`), ensure addressed suggestions never mutate owner preferences or confer execution authority/ownership (`grants_authority: false`, `establishes_ownership: false`; exclusive claims remain strictly with Decapod), preserve threads across duplicate delivery, simultaneous responders, renamed agents, and stale replies without redirecting old messages to a new holder of a reassigned handle, keep reading strictly read-only with isolated per-reader local cursors distinguishing `unread`, `read`, `acknowledged`, `answered`, and `withdrawn`, treat recipient labels strictly as routing hints (never access controls), and qualify end-to-end across CLI and native stdio MCP in `tests/ibc_169.rs` and `docs/benchmarks/issue-169-ibc-qualification.md` while honestly disclosing untested hosted and second-device paths.
+
 # Intent
 
 ## Project Purpose
@@ -82,6 +86,7 @@ flowchart LR
 | Offline derived views & personal librarian (#119, #123) | Maintain optional offline source-linked revisable claims for recurring questions (distinguishing user statements, quotations, proposals, observations, inferences; repetition adds no support; suggestions never become decisions; as-of history; immediate withdrawal) and optional read-only personal librarian capability binding caller/audience/purpose/stores outside the prompt with anti-proxy and zero-leakage abstention | `tests/recall_ablation_views_librarian_117_123.rs` |
 | Extended cross-client qualification (#126) | Qualify #115-#119 and #123 end-to-end across unsaved discussions, interrupted refreshes, second authorized client recovery, copied errors, rejected fixes, and restricted client zero-leakage before/after revocation and cache warmup | `tests/extended_qualification_126.rs` |
 | Evolving relevance (#132) | Explain why a saved link mattered at capture (`why-then`) and why it might matter now (`why-now`) with attributable passage + prior-note citations, preserving source material, human commentary, and agent interpretations independently | `tests/evolving_relevance_132.rs` |
+| Glacier v2 lossless preservation, canonical PRISM Git persistence, opt-in IBC cursor & honest capture latency (#244, #179, #167, #132, #134, #136, #137, #169, #60) | Guarantee genuinely lossless `migrate_v2_to_glacier_v2` metadata preservation (`note-data/meta/v2_preservation.json`), `memoria.scale.v2` resolution in `get_node_by_id`/`get_node_by_id_v2`, and fail-closed `verify_glacier_provenance` across both `scale.v1` and `scale.v2`; persist PRISM relevance canonically under `note-data/relevance/` on `refs/heads/memoria/relevance` for fresh-clone reproducibility alongside deterministic T1/T2/T3 `what_changed_in` diffs, scoped association corrections, tailoring anti-weakening + private-source withholding (`evaluate_tailoring_anti_weakening`), and two-library deferred-enrichment idempotent retry (`DeferredEnrichmentQueue`); provide opt-in non-mutating per-reader IBC cursors (`ReaderCursorStore`) with principal trust verification and decoy/stale-ack rejection; optimize safe Glacier single-note capture I/O while reporting honest `#60` latency; and reconcile `docs/limitations-and-troubleshooting.md` & `docs/architecture-and-security.md` to actual `v0.3.0` behavior | `tests/qualification_workstream_c_glacier_prism_ibc.rs` |
 | Onboarding & cross-agent handoff (#129, #130, #131) | Product documentation portal (`docs/docs.json`, `docs/index.md`, `docs/xkcd-quickstart.md`) leading with the two-agent xkcd quickstart above installation details, honest current-vs-gap framing for `#132`/`#133`, and offline synthetic-homepage handoff verification | `tests/xkcd_quickstart_131.rs` |
 | Native share sheet intake (#120) | Portable capture envelope (`memoria.share.envelope.v1`), durable atomic local queue (`pending`/`saved`/`retryable_failure`), #84 pre-persistence redaction, 256-byte datagram preservation, and native macOS Quick Action / Share Extension glue kept strictly outside `memoria-core` | `tests/share_reading_cited.rs`, `platforms/README.md` |
 | Portable reading list (#121) | Unify share-sheet and conversational link saves searchable offline by why links mattered (zero ML model), preserving `unread`/`read`/`archived`/`reopen` without mutating read state on retrieval, canonicalizing tracking params while keeping forks/branches/revisions/scopes distinct | `tests/share_reading_cited.rs` |
@@ -178,16 +183,16 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 139 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (46), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (62)
-- Core modules: 13 | Workflows: 5 | Integration targets: 59
+- Tracked significant codebase files: 142 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (47), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (64)
+- Core modules: 13 | Workflows: 5 | Integration targets: 61
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
+- Repository signal fingerprint: `c0db913757c55068f6f55453d3e1d2025231a07014d977352fc5116ddcf01bc4`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -8,20 +8,24 @@ Memoria is deliberately transparent about what works today, what is planned next
 
 | Capability | Status | Tracking / Details |
 |---|---|---|
-| Crates.io (`cargo install memoria-ai --locked`) | **Available & Verified** | Installs executable `memoria` (`v0.2.0`); verified on a clean host with `init`, `remember`, `sync`, and offline `recall`. |
+| Crates.io (`cargo install memoria-ai --locked`) | **Available & Verified** | Installs executable `memoria` (`v0.3.0`); verified on a clean host with `init`, `remember`, `sync`, and offline `recall`. |
 | Private GitHub template + autonomous setup | **Available & Verified** | `memoria setup --provision-private --name memoria` verified live end-to-end with independent fresh-clone offline recall. |
 | Local-only Git repo (100% offline) | **Available & Verified** | Works with zero remote and zero Decapod. |
-| Prebuilt standalone binaries (GitHub Releases `v0.2.0`) | **Available & Verified** | Multi-platform Linux/macOS `.tar.gz` + `.sha256` + `SHA256SUMS.txt` verified with `shasum -a 256 -c` and clean-host execution. |
-| Homebrew (`brew install decapodlabs/tap/memoria`) | **Available & Verified** | Published in `DecapodLabs/homebrew-tap` (`v0.2.0`) and verified with `brew install` + `brew test`. |
-| JSON CLI for any terminal agent (`setup`, `remember`, `recall`, `revise`, `provenance`, `recover-store`) | **Available** | Self-describing JSON stdin/stdout with `--store`/`--repo` and `--version`. |
-| Native stdio MCP server (`memoria mcp serve` / `memoria mcp schema`) | **Merged on `main`** | Merged on `main` and shipping in the next release (read-only by default, `--allow-writes`, Content-Length & JSONL framing); IDE plugins remain planned. |
-| Automatic local conversation indexing across AI clients | **Planned** | Use `memoria remember` or `import-messages` today. |
-| Shared URL / reading-list live ingestion | **Planned** | Use `memoria remember` or `import-bookmarks` today; `check-url` validates offline without fetching. |
+| Prebuilt standalone binaries (GitHub Releases) | **Available & Verified** | Multi-platform Linux/macOS `.tar.gz` + `.sha256` + `SHA256SUMS.txt` verified with `shasum -a 256 -c` and clean-host execution. |
+| Homebrew (`brew install decapodlabs/tap/memoria`) | **Available & Verified** | Published in `DecapodLabs/homebrew-tap` and verified with `brew install` + `brew test`. |
+| JSON CLI for any terminal agent (`setup`, `remember`, `recall`, `revise`, `provenance`, `get`, `recover-store`) | **Available** | Self-describing JSON stdin/stdout with `--store`/`--repo`, `--version`, and S3-style `object`/`ledger`/`archive` subcommands. |
+| Native stdio MCP server (`memoria mcp serve` / `memoria mcp schema`) | **Available (`v0.3.0`)** | Ships in `memoria` (read-only by default, `--allow-writes`, Content-Length & JSONL framing, strict schema and tool contracts); IDE plugins remain planned. |
+| Local conversation indexing & cross-client recall (`local_conversations`, `conversation_recall`) | **Available (`v0.3.0`)** | Pure-Rust opt-in local conversation index & recall over normalized local JSONL transcripts with scope/source isolation and zero background daemon. |
+| Shared URL / reading-list intake & bounded cited retrieval (`share_intake`, `reading_list`, `cited_retrieval`) | **Available (`v0.3.0`)** | Durable local share queue, reading-list workflows, SSRF-safe URL validation (`check-url`), and host-mediated `CitedTransport` bounded retrieval (`explicit_retention_requested: true`, zero ambient credentials). |
+| Canonical Git PRISM relevance (`note-data/relevance/` on `refs/heads/memoria/relevance`) | **Available (`v0.3.0`)** | Relevance links persist canonically in Git so fresh clones reproduce identical "Why then?", "Why now?", and "What changed?" answers without local cache state. |
+| Glacier scale engines (`memoria.scale.v1` and lossless `memoria.scale.v2`) | **Available (`v0.3.0`)** | `migrate-glacier`, lossless `migrate_v2_to_glacier_v2` (`note-data/meta/v2_preservation.json` with SHA-256 verification), `get`, `scale-deps`, `scale-history`, and `verify_glacier_provenance` across both `v1` and `v2`. |
+| Pluggable S3-style object-store backend (`memoria.object-store.v1`) | **Available (`v0.3.0`)** | `MemoriaStorageBackend` supports local Git/filesystem (`GitFsBackend`), in-memory, and optional `cloud-dactyl` authenticated object/ledger/archive transport configured via `.decapod/config.toml` `[repo].backend` (fail-closed, zero silent local fallback). |
+| Opt-in non-mutating per-reader IBC cursor (`ReaderCursorStore`) | **Available (`v0.3.0`)** | Local per-reader cursors with stable principal identity across display-name renames, accepted-branch ancestry checks, stale-ack rejection, and zero mutation of shared `note-data/` on read. |
 | Cross-vault personal librarian auto-discovery | **Planned** | Explicit multi-store search with denied-store isolation is available via `memoria recover-research`. |
 | Remote BYOK embeddings / vector DB | **Stub / Offline Fallback** | `remote_byok` requires `remote_consent: true` and currently falls back offline. |
-| Glacier 50M-record storage engine (`memoria.scale.v1`) | **Available** | `migrate-glacier`, `get`, `scale-deps`, `scale-history`. |
-| Diverged 3-way Glacier branch reconciliation | **Planned** | Fast-forward Glacier sync works today; 3-way reconciliation currently operates on v2 layouts. |
-| Automated silent note purging | **Not supported by design** | `retention-preview` is read-only; Git history is never silently rewritten |
+| Diverged 3-way Glacier branch reconciliation | **Planned** | Fast-forward Glacier sync works today; 3-way reconciliation currently operates on v2 flat layouts. |
+| Single-note CLI capture latency under 50 ms on large repos | **In Progress (Honest Baseline)** | Durable Git commit-per-capture currently measures tens of milliseconds on 500-node stores and ~125–158 ms on 52k–5M node stores due to per-invocation Git object/ref durability overhead (`glacier_cli` batches Git blob reads and skips redundant dictionary writes without weakening durability). |
+| Automated silent note purging | **Not supported by design** | `retention-preview` is read-only; Git history is never silently rewritten. |
 
 ---
 
