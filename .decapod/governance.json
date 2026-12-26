@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "accepted_commit": "b4828d0c624586ae0dea96b5e41feb06e3fe1f1f",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -46,6 +46,15 @@
       "claim:issue-229-derived-replay": {
         "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
         "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
+        "status": "open"
+      },
+      "claim:memoria-cloud-git-object-store": {
+        "falsifier": "Any OID mismatch, chunk reassembly corruption, non-fast-forward silent overwrite, CAS conflict data loss, failed git fsck --strict, or violation of memoria-core 2-dep default invariant.",
+        "proof_refs": [
+          "memoria-cloud-dactyl-e2e",
+          "memoria-journey-fixture"
+        ],
+        "statement": "Memoria pushes, fetches, syncs (with semantic 3-way graph merge on divergence), clones with byte-identical Git OIDs and git fsck --strict, verifies, and speaks gitremote-helpers(7) over S3-style binary object stores (CloudObjectStoreBackend<DactylCloudTransport>, InMemoryBackend, GitFsBackend) using dactyl-db =0.30.0 with zero new crates and preserving 2-dep default memoria-core.",
         "status": "open"
       },
       "claim:parity191": {
@@ -110,113 +119,65 @@
     }
   },
   "change": {
-    "id": "change_01MAQPWRBPX6PD7EBAJDSFC302",
-    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "id": "pr-handoff-170-b4828d0",
+    "base_commit": "b4828d0c624586ae0dea96b5e41feb06e3fe1f1f",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-qual-243-244": {
-      "statement": "Memoria core, CLI, and native MCP enforce recursive anti-contamination lineage, single-origin withdrawal preserving independent support, revision/scope-pinned delivery deduplication and bounded prefetch, fail-closed capture exclusions, granular non-leaking retrieval completeness, derived-index compatibility identity, strict MCP unknown-argument refusal with bounded timeouts, and content-keyed per-record intake receipts with bounded transient retries.",
-      "falsifier": "Any adversarial negative control in cargo test --locked --test qualification_243_244_lifecycle_and_mcp fails or leaks unauthorized counts/echo corroboration/stale index results/unknown MCP arguments.",
-      "status": "open"
+    "handoff-170-closure": {
+      "statement": "Bounded role-scoped handoff (build_scoped_context_pack, CLI context-pack, native MCP memoria_context_pack/memoria_recall/memoria_review_dependencies) integrates #169 IBC, #176 commitments, #171 withdrawals/preferences, #177 temporal aliases, #178 non-scanning index diagnostics, #243 limit-one correction control (107ms current vs 101ms historical replay without mutating #230 MemoriaEngine::rank), three-fact non-transferable reliance recovery, DerivationKind::Unknown->unknown_derivation, portable walkthrough/investigation references (NodeKind::Reference, zero new record kinds), and zero cross-project/cross-role/cross-recipient/revoked leakage across Embedded API, CLI, and native MCP.",
+      "falsifier": "Any failure in tests/handoff_170.rs, tests/qualification_170_bounded_handoff.rs, tests/qualification_230_outcome_recall.rs, tests/qualification_230_remedy_recall.rs, or containerized Linux Podman decapod validate (cargo test --locked + cloud-dactyl E2E), or any cross-scope/revoked leak or new memoria-core dependency.",
+      "status": "supported",
+      "proof_refs": [
+        "docs/benchmarks/issue-170-handoff-qualification.md",
+        "tests/handoff_170.rs",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_outcome_recall.rs",
+        "tests/qualification_230_remedy_recall.rs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-qual-243-244",
-      "summary": "Implemented and locally verified #243/#182/#99/#122/#244 anti-contamination lineage, delivery dedup, bounded prefetch, capture exclusions, non-leaking completeness, derived-index identity, strict MCP validation, and content-keyed intake receipts",
-      "input_digest": "sha256:02fd13a7f4ec6d70a655cd2a312bcfef57a9b6153998268dff025a71a2739d92"
+      "id": "cp-handoff-170-impl-b4828d0",
+      "summary": "Implemented #170 bounded role-scoped handoff, #243 limit-1 control, three-fact reliance recovery, MCP/CLI/Embedded parity, tests/handoff_170.rs, benchmark docs, and living specs on origin/main b4828d0",
+      "input_digest": "sha256:fbaa3d03be5d0b7fd49465b16885b668428c3eb20aa8ec35ea162290151d6110"
     },
     {
-      "id": "cp-memoria-qual-243-244-8079515584",
-      "summary": "Add recall superseded labeling, native MCP memoria_context_pack, scope-safe context-pack uncertainty, 1 MiB cloud chunk batching, and Scenarios 11-14 qualification (#243 #170 #167 #244)",
-      "input_digest": "sha256:7261588afbc1df2f55c0cf2efa36e2a3a56933ecc95ef1116350e2d9c7e1ed01"
+      "id": "cp-handoff-170-reviews-b4828d0",
+      "summary": "Bound all four canonical publication spec reviews onto linear b4828d0 diff for containerized Podman validation",
+      "input_digest": "sha256:35eab023682e560a3ef63f9a8e0d47e3f95c4e979abedd79e54f13d96e63f928"
     },
     {
-      "id": "cp-memoria-qual-243-244-8079515584-v2",
-      "summary": "Add #243 recall supersession labels, #170 MCP context-pack & scoped uncertainty, #167 independent destination controls, and #244 1 MiB cloud archive batch cap",
-      "input_digest": "sha256:2adefe32e65b51f320a5aafd9aae348e6135f4104351938117057c7069cd89e9"
+      "id": "cp-handoff-170-merge-e6bd90b",
+      "summary": "Merged origin/main e6bd90b (PR #257) into PR #258 preserving all #243/#244 lifecycle/MCP strict-arg/timeout contracts alongside #170 scoped handoff, reliance recovery, and refreshed specs; 27/27 tests passed across handoff_170, qualification_170_bounded_handoff, qualification_243_244_lifecycle_and_mcp, and mcp_qualification_182",
+      "input_digest": "sha256:d1933392aaac841bfbda6720a216abef0cc9b98f5cbad8f34d78f062e835b9d4"
     },
     {
-      "id": "cp-memoria-qual-243-244-sync-44b0fb3",
-      "summary": "Sync #243/#182/#99/#122/#170/#167/#244 convergence cleanly onto origin/main 44b0fb3 (PR #245 #171)",
-      "input_digest": "sha256:d68a3287a7167259c7c372e5e9e1fddcdb6c6920ecd2469786173cd72ff554af"
-    },
-    {
-      "id": "ckpt-243-spec-rebind-44b0fb3",
-      "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:bad6e0909d3882500d79863ca4ab14ba43734525cf13bbfbebf27476856f4b56"
-    },
-    {
-      "id": "ckpt-wt243-merge-4fe9149d",
-      "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into #243/#170/#167/#244 lifecycle & MCP convergence and deduplicate memoria_verify_provenance",
-      "input_digest": "sha256:09abe25d79230b41988e6378db222b810ce4628a7b1f3efd259462e06ddaf974"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-4fe9149d",
-      "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:cb1d6de73fa1d95c8d846d946b3c9b68696df5f8efb845d70b1b1a3877cc6c6d"
-    },
-    {
-      "id": "ckpt-wt243-merge-b8837065",
-      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:bd087b733cf5b49be09a0596682d586d6c5be1a1e5119db12093c74afaa59a51"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-b8837065",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:f5c15014c9590ff33e001f8b6740cedcde282a3b558cd5f078a201ef2cf3a351"
-    },
-    {
-      "id": "ckpt-wt243-merge-b1523887",
-      "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:b25da5d1cb053460482b4387e96bdfc2e70a6daa2258fd9127ede359a1cfd925"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-b1523887",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:cee1adc5c47921c6a3a7ef78988c62f7082c7f5e58356119413b2e044c06b404"
-    },
-    {
-      "id": "ckpt-wt243-reconcile-v040-digest",
-      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after v0.4.0 Cargo.toml/Cargo.lock release bump (b1523887)",
-      "input_digest": "sha256:7f16d6f538236bcd55bf4256e5c86c68e2a6bf9f4bf66072b88cfa2ec4507f05"
-    },
-    {
-      "id": "ckpt-wt243-ops-disposition-fix",
-      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:f210157645c37da54a49a2ac4df7251ea0b5c0ec8ad80e4054800af844baf5f1"
-    },
-    {
-      "id": "ckpt-wt243-merge-b4828d0c",
-      "summary": "Merge origin/main b4828d0c624586ae0dea96b5e41feb06e3fe1f1f (#254 unknown_derivation + #255 cloud-git) into #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:eb5614aabbbec0f3d93cad982e792d81900d26fb7fd8eea705408691d4451a6a"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-b4828d0c",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:5556f611a6ab0e1a38bc39f31c69e8f0aeff743a911151c84398f689607829ac"
+      "id": "cp-handoff-170-reviews-e6bd90b",
+      "summary": "Rebound all four canonical publication spec reviews onto post-e6bd90b merge diff for containerized Podman validation",
+      "input_digest": "sha256:1da0dddc8d9901c4b1a06cbd83a803ef402b0e817d1926e1a3ae5d87d4d2bcd3"
     }
   ],
   "intents": {
-    "intent:change_01MAQPWRBPX6PD7EBAJDSFC302": {
+    "intent:run_handoff_170_b4828d0": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero Decapod coupling inside memoria-core; 2-dep constraint preserved; zero cross-scope/cross-project/revoked leakage; #230 MemoriaEngine::rank unchanged; containerized Linux Podman validation required."
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
+      "id": "intent:run_handoff_170_b4828d0",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
-      "refined_intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
+      "raw_intent": "Execute and deliver DecapodLabs/memoria#170 (bounded role-scoped handoff integrating #169 IBC, #176 commitments, #171 withdrawals/corrections, #243 limit-1 control, reliance recovery, portable walkthrough/investigation references, and qualification comparison) end-to-end under strict Decapod governance.",
+      "refined_intent": "Extend build_scoped_context_pack, retrieval uncertainty, recall applicability metadata, CLI context-pack, and native MCP tools on top of origin/main b4828d0 (PR #255) with zero new record kinds, zero new memoria-core dependencies, #230 ranking preserved, and full Embedded/CLI/MCP qualification.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -229,7 +190,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
+      "intent": "Deliver DecapodLabs/memoria#170: bounded role-scoped handoff integrating #169 IBC, #176 commitments, #171 withdrawals/corrections, #243 limit-1 control, reliance recovery, portable walkthrough/investigation refs & qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -239,89 +200,191 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound architecture spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
-          "spec_material_hash": "523664c46a29084889ef92c29dbd2a29e72c81aac2933018f5cf404e893239a9"
+          "reason": "Post-e6bd90b #170 architecture review: preserves PR #257 lifecycle/MCP/completeness prose and documents ScopedContextPackRequest, build_scoped_context_pack, #169 IBC inbox, #176 commitment settlement, #177 aliases, #178 non-scanning index diagnostics, #243 limit-1 presentation ordering, restricted supersessor uncertainty, and three-fact reliance recovery.",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
+          "spec_material_hash": "cdfbecea76716182a4ed246ec8f8bf3f55f57523c907800e6799fc93bcd910a7"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound interface spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
-          "spec_material_hash": "8ce860f72df5b07b1c3958eaaaf9161b7b55885575f9b7baeeb59508e68ad5b1"
+          "reason": "Post-e6bd90b #170 interfaces review: preserves PR #257 MCP tools/timeout/strict-arg allowlists and documents ScopedContextPackRequest, MemoriaEngine::{build_scoped_context_pack,continuity,ibc_inbox}, CLI context-pack, recall applicability metadata, and native MCP memoria_context_pack/memoria_review_dependencies/memoria_recall.",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
+          "spec_material_hash": "1017994a02ab3251775d1caf3d08e0672056e577f18b689bf44eb0ca3811b56e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after #254+#255 sync: authored operational prose unchanged; only generated attestation refreshed.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "reason": "Post-e6bd90b #170 operations review: no new services, daemons, runtime dependencies, or deployment topology changes; offline Git/Podman operations remain unchanged.",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound security spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "reason": "Post-e6bd90b #170 security review: preserves existing fail-closed security invariants (scope-before-ranking, strict MCP argument allowlists, zero cross-project/cross-role/cross-recipient/revoked leakage, routing_hint_not_acl=true, grants_authority=false, explicit confidentiality_boundary, #![forbid(unsafe_code)]).",
+          "reviewed_code_fingerprint": "7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946",
+          "reviewed_diff_fingerprint": "889b6be1c63b89baac3b27c410e6a06c5a32ed0977c46d3c813d3a7e4c02f0b6",
           "spec_material_hash": "dcb9e36142e18f57e531af2355d59827cd2c72ed5aac89b6154618505c2905d1"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
+      "title": "Deliver DecapodLabs/memoria#170: bounded role-scoped handoff integrating #169 IBC, #176 commitments, #171 withdrawals/corrections, #243 limit-1 control, reliance recovery, portable walkthrough/investigation refs & qualification",
       "todo_ids": [
-        "bugs_01maqptk2rjm107r"
+        "code_01mardrdrcn5314p"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798270791Z"
+      "updated_at": "1798273584Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Zero Decapod coupling inside memoria-core; 2-dep constraint preserved; zero cross-scope/cross-project/revoked leakage; #230 MemoriaEngine::rank unchanged; containerized Linux Podman validation required."
       ],
-      "artifact_hash": "sha256:6ed61c856219afae3b7b7439fc0755e255b2acc37cd8fd01fade34f9443422b7",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:7d6690bcb8c041bd7e26dc288e15d0e879d2b74b05581c6c8404df0d3cbd7f3e",
+      "checks": [
+        {
+          "name": "handoff_170",
+          "status": "passed"
+        },
+        {
+          "name": "ibc_169_and_scoped_edits_171_and_mcp_182",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_170_bounded_handoff",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_230_outcome_and_remedy_recall",
+          "status": "passed"
+        }
+      ],
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
+            "intent_id": "intent:run_handoff_170_b4828d0",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
+            "intent_id": "intent:run_handoff_170_b4828d0",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:run_handoff_170_b4828d0",
+            "event_id": "event:4",
+            "intent_id": "intent:run_handoff_170_b4828d0",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "run_handoff_170_b4828d0": {
+            "evidence_only": true,
+            "id": "run_handoff_170_b4828d0",
+            "intent_id": "intent:run_handoff_170_b4828d0",
+            "steps": [
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/ibc.rs",
+                  "crates/memoria-core/src/scoped_edits.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "src/ops.rs",
+                  "src/main.rs",
+                  "src/mcp.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "docs/benchmarks/issue-170-handoff-qualification.md",
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "src/ops.rs",
+                  "src/main.rs",
+                  "src/mcp.rs",
+                  "tests/handoff_170.rs",
+                  "docs/benchmarks/issue-170-handoff-qualification.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "tests/handoff_170.rs (5/5 passed across Embedded API, compiled CLI, and native stdio MCP)",
+                  "tests/qualification_170_bounded_handoff.rs (6/6 passed incl. PR #254 dead-session test)",
+                  "tests/qualification_230_outcome_recall.rs & qualification_230_remedy_recall.rs (2/2 passed; #230 ranking unchanged)",
+                  "docs/benchmarks/issue-170-handoff-qualification.md (4-arm + runbook + #243 + reliance + dead-session measured receipts)"
+                ],
+                "proof_refs": [
+                  "handoff_170",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_and_remedy_recall",
+                  "ibc_169_and_scoped_edits_171_and_mcp_182"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
-      "modified_files": [],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+      "evidence": [
+        "docs/benchmarks/issue-170-handoff-qualification.md (4-arm + runbook + #243 + reliance + dead-session measured receipts)",
+        "tests/handoff_170.rs (5/5 passed across Embedded API, compiled CLI, and native stdio MCP)",
+        "tests/qualification_170_bounded_handoff.rs (6/6 passed incl. PR #254 dead-session test)",
+        "tests/qualification_230_outcome_recall.rs & qualification_230_remedy_recall.rs (2/2 passed; #230 ranking unchanged)"
+      ],
+      "inspected_files": [
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/ibc.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/review.rs",
+        "crates/memoria-core/src/scoped_edits.rs",
+        "crates/memoria-core/src/views.rs",
+        "docs/benchmarks/issue-170-handoff-qualification.md",
+        "src/main.rs",
+        "src/mcp.rs",
+        "src/ops.rs",
+        "tests/qualification_170_bounded_handoff.rs"
+      ],
+      "intent_id": "intent:run_handoff_170_b4828d0",
+      "modified_files": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/views.rs",
+        "docs/benchmarks/issue-170-handoff-qualification.md",
+        "src/main.rs",
+        "src/mcp.rs",
+        "src/ops.rs",
+        "tests/handoff_170.rs"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQPWRJNXX48WW4VRXHRFMVH",
+      "run_id": "run_handoff_170_b4828d0",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maqptk2rjm107r",
+      "task_id": "code_01mardrdrcn5314p",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

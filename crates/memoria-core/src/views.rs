@@ -14,7 +14,7 @@
 #![forbid(unsafe_code)]
 
 use crate::{
-    archive::memoria_derived_dir,
+    archive::{inspect_index, memoria_derived_dir},
     bitemporal::{is_withdrawn_current, GuidanceStatus},
     codec::sha256_hex,
     edges::EdgeKind,
@@ -22,16 +22,19 @@ use crate::{
         list_disputes_in_snapshot, node_labels_lower, node_source_str, node_timestamp_i64,
         verify_accepted_ancestry, DisputeQuery,
     },
+    ibc::{ibc_inbox, resolve_project_aliases, IbcInboxRequest, IntendedRecipient, ResolvedIdentity},
     librarian::{LibrarianAction, LibrarianGrant, SourceAccessBoundary},
     provenance::load_all_auxiliary,
     reading_list::load_all_reading_entries,
     retrieval::{
         fuzzy_token_similarity, inspect_untrusted_text, parse_timestamp_str, record_digest,
-        stem_token, tokenize,
+        stem_token, store_binding_from_git, tokenize,
     },
     schema::{field_from_name, metadata_logical_map, reject_duplicate_json_keys},
+    scoped_edits::store_binding_matches,
+    shared_domain::read_local_store_binding_context,
     store::{git, revision, Attention, Snapshot},
-    Confidence, DerivationKind, Field, MaintenanceState,
+    Confidence, DerivationKind, Field, MaintenanceState, NodeKind,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map as JsonMap, Value as JsonValue};
@@ -1714,6 +1717,155 @@ impl Default for ContextPackRequest {
     }
 }
 
+/// Caller-supplied or handoff-emitted record of what bounded evidence was delivered
+/// at a pinned accepted revision (`(a) what was delivered`, strictly distinct from
+/// decision reliance and later verification, #170).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeliveredEvidenceRecord {
+    #[serde(default)]
+    pub store: Option<String>,
+    pub revision: String,
+    pub node_id: u32,
+    pub record_sha256: String,
+    #[serde(default)]
+    pub selection_digest: Option<String>,
+    #[serde(default)]
+    pub recipient: Option<String>,
+    #[serde(default)]
+    pub budget_items: Option<usize>,
+}
+
+/// Independently checkable later verification record bound strictly to one exact
+/// `(store, revision, node_id, record_sha256)` tuple (`(c) what a later verification
+/// established`; credit NEVER transfers across revisions, stores, or digests, #170/#243).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VerificationClaimRecord {
+    pub check_id: String,
+    #[serde(default)]
+    pub store: Option<String>,
+    pub revision: String,
+    pub node_id: u32,
+    pub record_sha256: String,
+    pub outcome: String,
+    #[serde(default)]
+    pub verified_at: Option<u64>,
+}
+
+/// Strictly-additive role-scoped handoff request extending `ContextPackRequest` with
+/// role scoping, `#169` IBC inbox projection, `#176` commitment delta citations,
+/// `#177` temporal alias lookup, `#178` derived index diagnostics, portable walkthrough
+/// and investigation references, and three-fact `#170` reliance recovery while
+/// preserving 100% struct-literal compatibility for `ContextPackRequest`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScopedContextPackRequest {
+    #[serde(default = "default_head")]
+    pub revision: String,
+    #[serde(default)]
+    pub accepted_tip: Option<String>,
+    #[serde(default)]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub query: Option<String>,
+    #[serde(default)]
+    pub max_sensitivity: Option<u8>,
+    #[serde(default)]
+    pub grant: Option<LibrarianGrant>,
+    #[serde(default)]
+    pub now_unix: Option<i64>,
+    #[serde(default = "default_pack_bytes")]
+    pub max_bytes: usize,
+    #[serde(default = "default_pack_items")]
+    pub max_items: usize,
+    #[serde(default)]
+    pub redact_omitted_counts: bool,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub cursor: Option<String>,
+    #[serde(default)]
+    pub as_of: Option<String>,
+    #[serde(default)]
+    pub excerpt_max_bytes: Option<usize>,
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub recipient: Option<String>,
+    #[serde(default)]
+    pub recipient_ref: Option<String>,
+    #[serde(default)]
+    pub reader_id: Option<String>,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub authorized_projects: Option<Vec<String>>,
+    #[serde(default)]
+    pub host_authority_revoked: bool,
+    #[serde(default)]
+    pub check_index: bool,
+    #[serde(default)]
+    pub include_ibc: bool,
+    #[serde(default)]
+    pub include_reliance: bool,
+    #[serde(default)]
+    pub include_references: bool,
+    #[serde(default)]
+    pub delivered_evidence: Vec<DeliveredEvidenceRecord>,
+    #[serde(default)]
+    pub verification_claims: Vec<VerificationClaimRecord>,
+}
+
+impl Default for ScopedContextPackRequest {
+    fn default() -> Self {
+        Self::from(&ContextPackRequest::default())
+    }
+}
+
+impl From<&ContextPackRequest> for ScopedContextPackRequest {
+    fn from(r: &ContextPackRequest) -> Self {
+        Self {
+            revision: r.revision.clone(),
+            accepted_tip: r.accepted_tip.clone(),
+            project: r.project.clone(),
+            query: r.query.clone(),
+            max_sensitivity: r.max_sensitivity,
+            grant: r.grant.clone(),
+            now_unix: r.now_unix,
+            max_bytes: r.max_bytes,
+            max_items: r.max_items,
+            redact_omitted_counts: r.redact_omitted_counts,
+            since: r.since.clone(),
+            cursor: r.cursor.clone(),
+            as_of: r.as_of.clone(),
+            excerpt_max_bytes: r.excerpt_max_bytes,
+            role: None,
+            recipient: None,
+            recipient_ref: None,
+            reader_id: None,
+            alias: None,
+            expected_store_id: None,
+            authorized_projects: None,
+            host_authority_revoked: false,
+            check_index: false,
+            include_ibc: false,
+            include_reliance: false,
+            include_references: false,
+            delivered_evidence: Vec::new(),
+            verification_claims: Vec::new(),
+        }
+    }
+}
+
+impl From<ContextPackRequest> for ScopedContextPackRequest {
+    fn from(r: ContextPackRequest) -> Self {
+        Self::from(&r)
+    }
+}
+
 fn default_pack_bytes() -> usize {
     16 * 1024
 }
@@ -1764,25 +1916,132 @@ fn truncate_utf8_bytes(s: &str, max_bytes: usize) -> (&str, bool) {
     (&s[..end], true)
 }
 
+fn node_single_label_field(labels: &Set<String>, prefix: &str) -> Option<String> {
+    let mut it = labels.iter().filter_map(|l| l.strip_prefix(prefix));
+    let first = it.next()?;
+    if it.next().is_none() && !first.is_empty() {
+        Some(first.to_owned())
+    } else {
+        None
+    }
+}
+
+fn node_belongs_to_conflicting_project(snap: &Snapshot, id: u32, project: Option<&str>) -> bool {
+    let Some(proj) = project.map(|p| p.trim().to_ascii_lowercase()) else {
+        return false;
+    };
+    let labels = node_labels_lower(snap, id);
+    let node_projs: Vec<&str> = labels
+        .iter()
+        .filter_map(|l| l.strip_prefix("project:"))
+        .collect();
+    !node_projs.is_empty() && !node_projs.contains(&proj.as_str())
+}
+
+#[allow(clippy::too_many_arguments)]
 fn collect_permitted_scope(
     snap: &Snapshot,
+    commit: &str,
     max_sensitivity: Option<u8>,
     grant: Option<&LibrarianGrant>,
     now: i64,
     project: Option<&str>,
     as_of_unix: Option<i64>,
-) -> (Set<u32>, usize, Map<u32, Vec<u32>>, Set<u32>) {
+    role: Option<&str>,
+    recipient: Option<&str>,
+    recipient_ref: Option<&str>,
+    enforce_recipient_isolation: bool,
+) -> (Set<u32>, usize, Map<u32, Vec<u32>>, Set<u32>, Set<u32>, Set<u32>) {
+    let norm_role = role.map(|r| r.trim().to_ascii_lowercase());
+    let alias_dir = if recipient.is_some() {
+        project.map(|p| {
+            let as_of_u64 = as_of_unix
+                .and_then(|v| u64::try_from(v).ok())
+                .or_else(|| u64::try_from(now).ok().filter(|&n| n > 0))
+                .unwrap_or(u64::MAX / 2);
+            resolve_project_aliases(snap, commit, p, as_of_u64)
+        })
+    } else {
+        None
+    };
+    let reader_identity = match (recipient, alias_dir.as_ref()) {
+        (Some(rec), Some(dir)) => {
+            let as_of_u64 = as_of_unix
+                .and_then(|v| u64::try_from(v).ok())
+                .or_else(|| u64::try_from(now).ok().filter(|&n| n > 0))
+                .unwrap_or(u64::MAX / 2);
+            Some(dir.resolve_reader_identity(rec, recipient_ref, as_of_u64))
+        }
+        (Some(rec), None) => Some(ResolvedIdentity::LiteralHandle(
+            rec.trim().to_ascii_lowercase(),
+        )),
+        (None, _) => None,
+    };
+
     let mut permitted = Set::new();
     let mut denied_or_redacted = 0usize;
 
     for &id in snap.records.keys() {
         let (ok, is_redacted) =
             node_permitted_fail_closed(snap, id, max_sensitivity, grant, now, project, as_of_unix);
-        if ok {
-            permitted.insert(id);
-        } else if is_redacted {
-            denied_or_redacted += 1;
+        if !ok {
+            if is_redacted {
+                denied_or_redacted += 1;
+            }
+            continue;
         }
+        let labels = node_labels_lower(snap, id);
+        // Role-scoped pre-filter before ranking, counting, or delta (#170).
+        if labels.iter().any(|l| l.starts_with("role:")) {
+            let matches_role = norm_role
+                .as_deref()
+                .is_some_and(|r| node_single_label_field(&labels, "role:").as_deref() == Some(r));
+            if !matches_role {
+                continue;
+            }
+        }
+        // Directed message (`to:*`) routing-hint pre-filter when role/recipient isolation is active.
+        if labels.iter().any(|l| l.starts_with("to:")) {
+            if enforce_recipient_isolation || recipient.is_some() {
+                let Some(ref r_id) = reader_identity else {
+                    continue;
+                };
+                let to_raw = node_single_label_field(&labels, "to:");
+                let ref_raw = node_single_label_field(&labels, "recipient-ref:");
+                let msg_ok = if let Some(ref dir) = alias_dir {
+                    let intended = if let Some(rr) = ref_raw {
+                        let clean = rr.strip_prefix("entity:").unwrap_or(&rr).to_owned();
+                        Some(IntendedRecipient::Entity(clean))
+                    } else if let Some(tr) = to_raw {
+                        let t_u64 = node_timestamp_i64(snap, id)
+                            .and_then(|v| u64::try_from(v).ok())
+                            .unwrap_or(0);
+                        match dir.resolve_reader_identity(&tr, None, t_u64) {
+                            ResolvedIdentity::Entity(e) => Some(IntendedRecipient::Entity(e)),
+                            ResolvedIdentity::LiteralHandle(h) => {
+                                Some(IntendedRecipient::Literal(h))
+                            }
+                            ResolvedIdentity::Ambiguous(c) => {
+                                Some(IntendedRecipient::AmbiguousAtSendTime(c))
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                    intended.is_some_and(|int| dir.matches_reader(&int, r_id))
+                } else {
+                    match (to_raw.as_deref(), r_id) {
+                        (Some(t), ResolvedIdentity::LiteralHandle(h)) => t == h,
+                        (Some(t), ResolvedIdentity::Entity(e)) => t == e,
+                        _ => false,
+                    }
+                };
+                if !msg_ok {
+                    continue;
+                }
+            }
+        }
+        permitted.insert(id);
     }
 
     // Apply live `EdgeKind::Withdraws` edges (from non-quarantined, known-at-as_of records) fail-closed.
@@ -1830,23 +2089,64 @@ fn collect_permitted_scope(
 
     // Detect live `EdgeKind::Supersedes` and bitemporal `GuidanceStatus::Superseded` strictly within
     // the permitted set so hidden-scope notes never leak through `superseded_by` or scoring.
+    // Simultaneously detect same-scope inaccessible/revoked supersessors (`restricted_superseded_ids`)
+    // WITHOUT leaking their IDs, payloads, or cross-project existence (#170 / #243 revoked control).
     let mut superseded_by_map: Map<u32, Vec<u32>> = Map::new();
-    for &src_id in &permitted {
-        if let Some(ctx) = snap.graph.nodes.get(&src_id) {
-            for e in &ctx.edges {
-                if EdgeKind::classify(&e.kind).is_supersession()
-                    && e.target != src_id
-                    && permitted.contains(&e.target)
-                {
+    let mut restricted_superseded_ids: Set<u32> = Set::new();
+
+    for (&src_id, ctx) in &snap.graph.nodes {
+        let Some(src_rec) = snap.records.get(&src_id) else {
+            continue;
+        };
+        if is_withdrawn_current(&snap.graph, src_id) || withdrawn_by_edge.contains(&src_id) {
+            continue;
+        }
+        let src_opt = snap.graph.sources.get(&src_rec.source).map(String::as_str);
+        if inspect_untrusted_text(&src_rec.payload, None, src_opt, Some(&ctx.provenance))
+            ["quarantined"]
+            .as_bool()
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        if let Some(as_of) = as_of_unix {
+            let known_ts = snap
+                .graph
+                .bitemporal
+                .get(&src_id)
+                .and_then(|b| b.temporal.known_at.as_ref().and_then(|p| p.timestamp))
+                .or_else(|| node_timestamp_i64(snap, src_id));
+            if known_ts.is_some_and(|k| k > as_of) {
+                continue;
+            }
+        }
+        let src_is_permitted = permitted.contains(&src_id);
+        let src_conflicting_project = node_belongs_to_conflicting_project(snap, src_id, project);
+        for e in &ctx.edges {
+            if EdgeKind::classify(&e.kind).is_supersession()
+                && e.target != src_id
+                && permitted.contains(&e.target)
+            {
+                if src_is_permitted {
                     superseded_by_map.entry(e.target).or_default().push(src_id);
+                } else if !src_conflicting_project {
+                    // Same-scope (or unscoped) correction exists whose access was revoked/restricted/redacted.
+                    // Never leak `src_id`; mark `e.target` as applicability-uncertain!
+                    restricted_superseded_ids.insert(e.target);
                 }
             }
         }
+    }
+    for &id in &permitted {
         if let Some(GuidanceStatus::Superseded { by, .. }) =
-            snap.graph.bitemporal.get(&src_id).map(|b| &b.status)
+            snap.graph.bitemporal.get(&id).map(|b| &b.status)
         {
-            if *by != src_id && permitted.contains(by) {
-                superseded_by_map.entry(src_id).or_default().push(*by);
+            if *by != id {
+                if permitted.contains(by) {
+                    superseded_by_map.entry(id).or_default().push(*by);
+                } else if !node_belongs_to_conflicting_project(snap, *by, project) {
+                    restricted_superseded_ids.insert(id);
+                }
             }
         }
     }
@@ -1854,6 +2154,8 @@ fn collect_permitted_scope(
         v.sort_unstable();
         v.dedup();
     }
+    // If a permitted supersessor already makes supersession visible, remove from restricted-only set.
+    restricted_superseded_ids.retain(|id| !superseded_by_map.contains_key(id));
 
     let mut active_supersessors = Set::new();
     for sups in superseded_by_map.values() {
@@ -1864,7 +2166,14 @@ fn collect_permitted_scope(
         }
     }
 
-    (permitted, denied_or_redacted, superseded_by_map, active_supersessors)
+    (
+        permitted,
+        denied_or_redacted,
+        superseded_by_map,
+        active_supersessors,
+        restricted_superseded_ids,
+        withdrawn_by_edge,
+    )
 }
 
 fn is_node_superseded(
@@ -1885,12 +2194,660 @@ fn is_node_superseded(
         )
 }
 
+fn commitment_state_in_snapshot(
+    snap: &Snapshot,
+    permitted_ids: &Set<u32>,
+    superseded_by_map: &Map<u32, Vec<u32>>,
+    id: u32,
+    as_of_u64: u64,
+) -> (&'static str, Vec<u32>, Option<u32>) {
+    // Only explicit live `EdgeKind::Contradicts` edges dispute a commitment or its settlement
+    // event (never an unlinked semantic heuristic matching opposite words like "provision" vs "cancelled").
+    let mut explicitly_disputed: Set<u32> = Set::new();
+    for &src_id in permitted_ids {
+        if is_node_superseded(snap, src_id, superseded_by_map) {
+            continue;
+        }
+        if let Some(ctx) = snap.graph.nodes.get(&src_id) {
+            for e in &ctx.edges {
+                if permitted_ids.contains(&e.target) && EdgeKind::classify(&e.kind).is_contradiction()
+                {
+                    explicitly_disputed.insert(src_id);
+                    explicitly_disputed.insert(e.target);
+                }
+            }
+        }
+    }
+    let labels = node_labels_lower(snap, id);
+    let due = node_single_label_field(&labels, "due:").and_then(|s| s.parse::<u64>().ok());
+    let mut state = "waiting";
+    let mut evidence = Vec::new();
+    let mut events: Vec<(i64, u32, &str)> = Vec::new();
+    for &src_id in permitted_ids {
+        if src_id == id || is_node_superseded(snap, src_id, superseded_by_map) {
+            continue;
+        }
+        if let Some(ctx) = snap.graph.nodes.get(&src_id) {
+            let ts = node_timestamp_i64(snap, src_id).unwrap_or(0);
+            for e in &ctx.edges {
+                if e.target == id
+                    && matches!(e.kind.as_str(), "fulfills" | "cancels" | "reschedules")
+                {
+                    events.push((ts, src_id, e.kind.as_str()));
+                }
+            }
+        }
+    }
+    events.sort_by_key(|(ts, sid, _)| (*ts, *sid));
+    let mut eff_due = due;
+    for (_, child, kind) in events {
+        if explicitly_disputed.contains(&child) {
+            continue;
+        }
+        match kind {
+            "fulfills" => {
+                state = "fulfilled";
+                evidence.push(child);
+            }
+            "cancels" => {
+                state = "cancelled";
+                evidence.push(child);
+            }
+            "reschedules" if state == "waiting" => {
+                let child_lbls = node_labels_lower(snap, child);
+                if let Some(d) =
+                    node_single_label_field(&child_lbls, "due:").and_then(|s| s.parse::<u64>().ok())
+                {
+                    eff_due = Some(d);
+                }
+                evidence.push(child);
+            }
+            _ => {}
+        }
+    }
+    if state == "waiting" && eff_due.is_some_and(|d| as_of_u64 > 0 && d < as_of_u64) {
+        state = "overdue";
+    }
+    if explicitly_disputed.contains(&id) {
+        state = "disputed";
+    }
+    // Originating request citation: explicit outgoing `derived_from` / `supported_by` / `informed_by`
+    // pointing to a permitted request node if present.
+    let originating_node = snap.graph.nodes.get(&id).and_then(|ctx| {
+        ctx.edges
+            .iter()
+            .find(|e| {
+                permitted_ids.contains(&e.target)
+                    && matches!(
+                        EdgeKind::classify(&e.kind),
+                        EdgeKind::DerivedFrom | EdgeKind::SupportedBy | EdgeKind::InformedBy
+                    )
+            })
+            .map(|e| e.target)
+    });
+    (state, evidence, originating_node)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_reliance_recovery(
+    snap: &Snapshot,
+    commit: &str,
+    store_hash: Option<&str>,
+    raw_store_id: Option<&str>,
+    selection_digest: &str,
+    permitted_ids: &Set<u32>,
+    superseded_by_map: &Map<u32, Vec<u32>>,
+    restricted_superseded_ids: &Set<u32>,
+    withdrawn_by_edge: &Set<u32>,
+    disputed_node_ids: &Set<u32>,
+    prior_snap_opt: Option<(&str, &Snapshot, &Set<u32>, &Map<u32, Vec<u32>>)>,
+    delivered_items_snapshot: &[(u32, String)],
+    req: &ScopedContextPackRequest,
+) -> Result<JsonValue> {
+    // (a) What was delivered — strictly descriptive of delivery/exposure, NEVER proves reliance or truth!
+    let mut delivered_facts: Vec<JsonValue> = Vec::new();
+    for d in &req.delivered_evidence {
+        let store_matches = match d.store.as_deref() {
+            Some(s) => store_binding_matches(s, store_hash, raw_store_id),
+            None => true,
+        };
+        delivered_facts.push(json!({
+            "store": d.store.clone().or_else(|| store_hash.map(str::to_owned)),
+            "store_matches_current": store_matches,
+            "pinned_revision": d.revision,
+            "node_id": d.node_id,
+            "record_sha256": d.record_sha256,
+            "selection_digest": d.selection_digest,
+            "recipient": d.recipient,
+            "budget_items": d.budget_items,
+            "source": "caller_delivery_receipt",
+            "proves_reliance": false,
+            "proves_truth": false,
+            "grants_authority": false,
+        }));
+    }
+    for (nid, digest) in delivered_items_snapshot {
+        delivered_facts.push(json!({
+            "store": store_hash,
+            "store_matches_current": true,
+            "pinned_revision": commit,
+            "node_id": nid,
+            "record_sha256": digest,
+            "selection_digest": selection_digest,
+            "budget_items": req.max_items,
+            "source": "current_handoff_delivery",
+            "proves_reliance": false,
+            "proves_truth": false,
+            "grants_authority": false,
+        }));
+    }
+
+    // (b) What each decision actually required — strictly from explicit typed edges; unknown stays unknown!
+    let mut decision_requirements: Vec<JsonValue> = Vec::new();
+    let mut review_candidates: Vec<JsonValue> = Vec::new();
+    let mut unchanged_citation_decisions: Vec<JsonValue> = Vec::new();
+    let mut unknown_reliance_decisions: Vec<JsonValue> = Vec::new();
+
+    for &id in permitted_ids {
+        let rec = &snap.records[&id];
+        let ctx = &snap.graph.nodes[&id];
+        let labels = node_labels_lower(snap, id);
+        let is_decision = rec.metadata.get(Field::NodeKind) == Some(NodeKind::Decision.into())
+            || labels.contains("decision");
+        if !is_decision || is_node_superseded(snap, id, superseded_by_map) {
+            continue;
+        }
+
+        let mut explicit_deps: Vec<JsonValue> = Vec::new();
+        let mut advisory_cites: Vec<JsonValue> = Vec::new();
+        let mut restricted_dep_count = 0usize;
+        let mut changed_dep_candidates: Vec<JsonValue> = Vec::new();
+        let mut cited_changed_premise = false;
+
+        for e in &ctx.edges {
+            let kind = EdgeKind::classify(&e.kind);
+            if kind.propagates_dependency() {
+                if permitted_ids.contains(&e.target) {
+                    let target_digest = record_digest(snap, e.target)?;
+                    let target_sup = is_node_superseded(snap, e.target, superseded_by_map);
+                    let target_restricted_sup = restricted_superseded_ids.contains(&e.target);
+                    let target_disputed = disputed_node_ids.contains(&e.target);
+                    let target_sups = superseded_by_map
+                        .get(&e.target)
+                        .cloned()
+                        .unwrap_or_default();
+
+                    explicit_deps.push(json!({
+                        "reliance_kind": "explicit_dependency",
+                        "target_node_id": e.target,
+                        "target_record_sha256": target_digest,
+                        "edge_kind": e.kind,
+                        "canonical_kind": kind.canonical_name(),
+                        "reason": e.reason,
+                        "asserted_by": e.asserted_by,
+                        "evidence_ref": e.evidence_ref,
+                        "source_revision": e.source_revision,
+                    }));
+
+                    let changed_since = match prior_snap_opt {
+                        Some((_, prior_snap, prior_perm, prior_sup)) => {
+                            let was_sup = prior_perm.contains(&e.target)
+                                && is_node_superseded(prior_snap, e.target, prior_sup);
+                            (!was_sup && target_sup)
+                                || target_restricted_sup
+                                || target_disputed
+                                || (prior_perm.contains(&e.target)
+                                    && record_digest(prior_snap, e.target).ok()
+                                        != Some(target_digest.clone()))
+                        }
+                        None => target_sup || target_restricted_sup || target_disputed,
+                    };
+
+                    if changed_since {
+                        let current_disposition = if target_restricted_sup {
+                            "uncertain_revoked_evidence"
+                        } else if target_sup {
+                            "superseded"
+                        } else if target_disputed {
+                            "disputed"
+                        } else {
+                            "changed"
+                        };
+                        let orig_premise = match prior_snap_opt {
+                            Some((p_rev, p_snap, p_perm, _)) if p_perm.contains(&e.target) => json!({
+                                "revision": p_rev,
+                                "node_id": e.target,
+                                "record_sha256": record_digest(p_snap, e.target).ok(),
+                                "payload": p_snap.records.get(&e.target).map(|r| r.payload.as_str()),
+                                "source": node_source_str(p_snap, e.target),
+                            }),
+                            _ => json!({
+                                "revision": e.source_revision.as_deref().unwrap_or(commit),
+                                "node_id": e.target,
+                                "record_sha256": target_digest,
+                                "payload": snap.records.get(&e.target).map(|r| r.payload.as_str()),
+                                "source": node_source_str(snap, e.target),
+                            }),
+                        };
+                        let current_premise_payload = target_sups
+                            .first()
+                            .and_then(|sid| snap.records.get(sid))
+                            .map(|r| r.payload.as_str());
+                        changed_dep_candidates.push(json!({
+                            "candidate_id": id,
+                            "candidate_record_sha256": record_digest(snap, id)?,
+                            "candidate_payload": rec.payload,
+                            "reliance_kind": "explicit_dependency",
+                            "premise_node_id": e.target,
+                            "original_premise": orig_premise,
+                            "current_disposition": current_disposition,
+                            "superseded_by": target_sups,
+                            "current_premise_payload": current_premise_payload,
+                            "evidence_revoked": target_restricted_sup,
+                            "witness_path": [{
+                                "from": id,
+                                "to": e.target,
+                                "edge_kind": e.kind,
+                                "canonical_kind": kind.canonical_name(),
+                                "reason": e.reason,
+                                "asserted_by": e.asserted_by,
+                                "evidence_ref": e.evidence_ref,
+                                "source_revision": e.source_revision,
+                            }],
+                            "decision_reversed": false,
+                            "authority_changed": false,
+                        }));
+                    }
+                } else {
+                    // Target was withdrawn, redacted, or access-revoked: fail closed without
+                    // leaking restricted target text/source; surface review candidate honestly!
+                    let target_withdrawn = withdrawn_by_edge.contains(&e.target)
+                        || is_withdrawn_current(&snap.graph, e.target);
+                    let target_conflicting_proj =
+                        node_belongs_to_conflicting_project(snap, e.target, req.project.as_deref());
+                    if !target_conflicting_proj {
+                        restricted_dep_count += 1;
+                        let disposition = if target_withdrawn {
+                            "withdrawn"
+                        } else {
+                            "uncertain_revoked_evidence"
+                        };
+                        changed_dep_candidates.push(json!({
+                            "candidate_id": id,
+                            "candidate_record_sha256": record_digest(snap, id)?,
+                            "candidate_payload": rec.payload,
+                            "reliance_kind": "explicit_dependency",
+                            "premise_node_id": if target_withdrawn { json!(e.target) } else { JsonValue::Null },
+                            "original_premise": {
+                                "revision": e.source_revision.as_deref().unwrap_or(commit),
+                                "redacted_or_revoked": !target_withdrawn,
+                                "withdrawn": target_withdrawn,
+                            },
+                            "current_disposition": disposition,
+                            "superseded_by": [],
+                            "current_premise_payload": JsonValue::Null,
+                            "evidence_revoked": !target_withdrawn,
+                            "witness_path": [{
+                                "from": id,
+                                "to": if target_withdrawn { json!(e.target) } else { JsonValue::Null },
+                                "edge_kind": e.kind,
+                                "canonical_kind": kind.canonical_name(),
+                                "target_withheld": !target_withdrawn,
+                            }],
+                            "decision_reversed": false,
+                            "authority_changed": false,
+                        }));
+                    }
+                }
+            } else if kind == EdgeKind::InformedBy {
+                if permitted_ids.contains(&e.target) {
+                    let target_changed = is_node_superseded(snap, e.target, superseded_by_map)
+                        || restricted_superseded_ids.contains(&e.target)
+                        || disputed_node_ids.contains(&e.target);
+                    if target_changed {
+                        cited_changed_premise = true;
+                    }
+                    advisory_cites.push(json!({
+                        "reliance_kind": "advisory_citation",
+                        "target_node_id": e.target,
+                        "edge_kind": e.kind,
+                        "canonical_kind": kind.canonical_name(),
+                        "triggers_review": false,
+                    }));
+                } else if !node_belongs_to_conflicting_project(snap, e.target, req.project.as_deref()) {
+                    cited_changed_premise = true;
+                }
+            }
+        }
+
+        let reliance_classification = if !explicit_deps.is_empty() || restricted_dep_count > 0 {
+            "explicit_dependency"
+        } else if !advisory_cites.is_empty() {
+            "advisory_citation"
+        } else {
+            "unknown"
+        };
+
+        decision_requirements.push(json!({
+            "decision_node_id": id,
+            "decision_record_sha256": record_digest(snap, id)?,
+            "reliance_kind": reliance_classification,
+            "explicit_dependencies": explicit_deps,
+            "advisory_citations": advisory_cites,
+            "restricted_dependency_count": restricted_dep_count,
+            "unknown_stays_unknown": true,
+            "inferred_from_delivery": false,
+        }));
+
+        if !changed_dep_candidates.is_empty() {
+            review_candidates.extend(changed_dep_candidates);
+        } else if reliance_classification == "advisory_citation" {
+            unchanged_citation_decisions.push(json!({
+                "decision_node_id": id,
+                "reliance_kind": "advisory_citation",
+                "status": "unchanged",
+                "requires_review": false,
+                "cited_premise_changed": cited_changed_premise,
+                "decision_reversed": false,
+            }));
+        } else if reliance_classification == "unknown" {
+            unknown_reliance_decisions.push(json!({
+                "decision_node_id": id,
+                "reliance_kind": "unknown",
+                "status": "unknown",
+                "requires_review": false,
+                "inferred_from_delivery": false,
+            }));
+        }
+    }
+
+    // (c) What a later verification established — non-transferable proof credit!
+    // Credit applies ONLY when ALL FOUR (store, revision, node_id, record_sha256) match!
+    let mut verification_records: Vec<JsonValue> = Vec::new();
+    for vc in &req.verification_claims {
+        let mut mismatch_reasons: Vec<&'static str> = Vec::new();
+        let store_ok = match vc.store.as_deref() {
+            Some(s) => store_binding_matches(s, store_hash, raw_store_id),
+            None => store_hash.is_none(),
+        };
+        if !store_ok {
+            mismatch_reasons.push("store_mismatch");
+        }
+        let rev_ok = vc.revision == commit;
+        if !rev_ok {
+            mismatch_reasons.push("revision_mismatch");
+        }
+        let target_permitted = permitted_ids.contains(&vc.node_id);
+        let actual_digest = if target_permitted {
+            record_digest(snap, vc.node_id).ok()
+        } else {
+            None
+        };
+        if !target_permitted {
+            mismatch_reasons.push("node_unavailable_or_revoked");
+        } else if actual_digest.as_deref() != Some(vc.record_sha256.as_str()) {
+            mismatch_reasons.push("record_digest_mismatch");
+        }
+        let applies = mismatch_reasons.is_empty();
+        let credit_granted = applies && vc.outcome.eq_ignore_ascii_case("passed");
+        verification_records.push(json!({
+            "check_id": vc.check_id,
+            "claimed_store": vc.store,
+            "claimed_revision": vc.revision,
+            "inspected_revision": commit,
+            "node_id": if target_permitted { json!(vc.node_id) } else { JsonValue::Null },
+            "claimed_record_sha256": vc.record_sha256,
+            "outcome": vc.outcome,
+            "verified_at": vc.verified_at,
+            "applies_to_inspected_revision": applies,
+            "credit_granted": credit_granted,
+            "credit_transferred": false,
+            "credit_transferable": false,
+            "status": if credit_granted {
+                "verified_for_exact_revision"
+            } else if applies {
+                "checked_not_passed"
+            } else {
+                "unverified_at_inspected_revision"
+            },
+            "mismatch_reasons": mismatch_reasons,
+        }));
+    }
+
+    Ok(json!({
+        "store": store_hash,
+        "inspected_revision": commit,
+        "facts_strictly_separated": true,
+        "credit_transferable": false,
+        "delivered_facts": delivered_facts,
+        "decision_requirements": decision_requirements,
+        "verification_status": verification_records,
+        "review_candidates": review_candidates,
+        "unchanged_citation_decisions": unchanged_citation_decisions,
+        "unknown_reliance_decisions": unknown_reliance_decisions,
+    }))
+}
+
+fn build_portable_references_summary(
+    snap: &Snapshot,
+    commit: &str,
+    all_aux: &Map<u32, crate::engine::AuxiliaryRecord>,
+    permitted_ids: &Set<u32>,
+    superseded_by_map: &Map<u32, Vec<u32>>,
+    restricted_superseded_ids: &Set<u32>,
+    withdrawn_by_edge: &Set<u32>,
+    project: Option<&str>,
+    now: i64,
+) -> (Vec<JsonValue>, Vec<JsonValue>) {
+    let mut walkthroughs = Vec::new();
+    let mut investigations = Vec::new();
+
+    for (&id, rec) in &snap.records {
+        let is_ref_kind = rec.metadata.get(Field::NodeKind) == Some(NodeKind::Reference.into());
+        if !is_ref_kind {
+            continue;
+        }
+        let labels = node_labels_lower(snap, id);
+        if node_belongs_to_conflicting_project(snap, id, project) {
+            continue;
+        }
+        let is_walkthrough = labels.contains("walkthrough")
+            || labels.contains("guided-walkthrough")
+            || all_aux
+                .get(&id)
+                .is_some_and(|a| a.metadata.contains_key("walkthrough_version"));
+        let is_investigation = labels.contains("investigation")
+            || labels.contains("incident-investigation")
+            || all_aux
+                .get(&id)
+                .is_some_and(|a| a.metadata.contains_key("query_version"));
+        if !is_walkthrough && !is_investigation {
+            continue;
+        }
+
+        let is_permitted = permitted_ids.contains(&id);
+        let is_withdrawn = withdrawn_by_edge.contains(&id) || is_withdrawn_current(&snap.graph, id);
+        let is_expired = now > 0
+            && snap
+                .graph
+                .bitemporal
+                .get(&id)
+                .and_then(|b| b.retention_until)
+                .is_some_and(|ret| now >= ret);
+        if !is_permitted && !is_withdrawn && !is_expired {
+            // Do not leak restricted/different-owner references!
+            continue;
+        }
+
+        let aux = all_aux.get(&id);
+        let avail = aux
+            .and_then(|a| a.metadata.get("locator_availability").and_then(JsonValue::as_str))
+            .unwrap_or("available");
+        let is_sup = is_permitted && is_node_superseded(snap, id, superseded_by_map);
+        let is_uncertain = is_permitted && restricted_superseded_ids.contains(&id);
+        let ref_status = if is_withdrawn {
+            "withdrawn"
+        } else if is_expired {
+            "expired"
+        } else if avail.contains("missing") {
+            "missing"
+        } else if avail.contains("unavailable") || avail.contains("deleted") {
+            "unavailable"
+        } else if is_uncertain {
+            "uncertain"
+        } else if is_sup {
+            "corrected"
+        } else {
+            "current"
+        };
+
+        let mut linked_sources: Vec<JsonValue> = Vec::new();
+        let mut restricted_links_omitted = false;
+        if is_permitted {
+            if let Some(ctx) = snap.graph.nodes.get(&id) {
+                for e in &ctx.edges {
+                    if permitted_ids.contains(&e.target) {
+                        let t_sup = is_node_superseded(snap, e.target, superseded_by_map);
+                        linked_sources.push(json!({
+                            "node_id": e.target,
+                            "edge_kind": e.kind,
+                            "status": if t_sup { "corrected" } else { "current" },
+                            "superseded_by": superseded_by_map.get(&e.target).cloned().unwrap_or_default(),
+                        }));
+                    } else if withdrawn_by_edge.contains(&e.target)
+                        || is_withdrawn_current(&snap.graph, e.target)
+                    {
+                        if !node_belongs_to_conflicting_project(snap, e.target, project) {
+                            linked_sources.push(json!({
+                                "node_id": e.target,
+                                "edge_kind": e.kind,
+                                "status": "withdrawn",
+                            }));
+                        }
+                    } else {
+                        // Never leak restricted target ID or payload!
+                        restricted_links_omitted = true;
+                    }
+                }
+            }
+        }
+
+        let pinned_version = aux
+            .and_then(|a| {
+                a.metadata
+                    .get("walkthrough_version")
+                    .or_else(|| a.metadata.get("query_version"))
+                    .or_else(|| a.metadata.get("route_version"))
+                    .and_then(JsonValue::as_str)
+            })
+            .map(str::to_owned);
+        let entry = json!({
+            "node_id": id,
+            "revision": commit,
+            "node_kind": 6,
+            "reference_status": ref_status,
+            "pinned_version": pinned_version,
+            "superseded_by": if is_permitted {
+                superseded_by_map.get(&id).cloned().unwrap_or_default()
+            } else {
+                Vec::<u32>::new()
+            },
+            "payload": if is_permitted { Some(rec.payload.as_str()) } else { None },
+            "has_outline": is_permitted && aux.and_then(|a| a.long_body.as_ref()).is_some(),
+            "outline_locator": if is_permitted && aux.is_some() {
+                Some(format!("note-data/aux/{id}.json"))
+            } else {
+                None
+            },
+            "linked_sources": linked_sources,
+            "restricted_links_omitted": restricted_links_omitted,
+            "canonical_knowledge": false,
+            "grants_access": false,
+            "requires_gui": false,
+            "raw_telemetry_copied": false,
+            "private_exported_by_default": false,
+        });
+        if is_walkthrough {
+            walkthroughs.push(entry.clone());
+        }
+        if is_investigation {
+            investigations.push(entry);
+        }
+    }
+
+    (walkthroughs, investigations)
+}
+
 /// Build a compact, revision-pinned, budget-bounded session-start Context Pack (#170).
-/// Prioritizes evidence-backed relevance (query match, verified decisions, active disputes,
-/// commitments, and dependencies) over recency alone, separates stable facts from session
-/// summaries, works across v2 flat & Glacier stores, and accounts exact delivered bytes/tokens.
+/// Delegates directly to `build_scoped_context_pack` while preserving 100% struct-literal
+/// compatibility for `ContextPackRequest`.
 pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
+    build_scoped_context_pack(&ScopedContextPackRequest::from(req))
+}
+
+/// Build a full bounded, role-scoped handoff view from one accepted snapshot (#170),
+/// integrating `#169` IBC messages, `#176` commitments, `#171` withdrawals/corrections,
+/// `#177` temporal aliases, `#178` derived index diagnostics, `#243` limit-one controls,
+/// portable walkthrough/investigation references, and three-fact reliance recovery.
+pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonValue> {
     let started = Instant::now();
+    let binding_ctx = read_local_store_binding_context(store_binding_from_git(None));
+    let store_hash = binding_ctx.configured_store_binding_hash.clone();
+    let raw_store_id = binding_ctx.configured_store_id_raw.clone();
+
+    // Fail-closed revocation gate before reading any repository records.
+    if req.host_authority_revoked {
+        return Ok(json!({
+            "schema_version": CONTEXT_PACK_SCHEMA_VERSION,
+            "status": "denied_revoked",
+            "access_denied": true,
+            "store": store_hash,
+            "revision": JsonValue::Null,
+            "accepted_ancestry_verified": false,
+            "truncated": false,
+            "applicability_uncertain": true,
+            "stable_facts": [],
+            "open_disputes": [],
+            "commitments": [],
+            "session_summaries": [],
+            "addressed_messages": [],
+            "untrusted_data": true,
+            "authority_to_act": false,
+            "llm_invoked": false,
+            "measured_cost_ms": started.elapsed().as_millis() as u64,
+        }));
+    }
+
+    // Fail-closed store binding check (#169/#171).
+    if let Some(ref exp_store) = req.expected_store_id {
+        if !store_binding_matches(exp_store, store_hash.as_deref(), raw_store_id.as_deref()) {
+            return Err(format!(
+                "WRONG_STORE_ID: expected_store_id '{}' does not match active store binding",
+                exp_store
+            ));
+        }
+    }
+
+    // Fail-closed authorized project boundary check (#169/#170).
+    if let Some(ref auth_projs) = req.authorized_projects {
+        let allowed: Set<String> = auth_projs
+            .iter()
+            .map(|p| p.trim().to_ascii_lowercase())
+            .filter(|p| !p.is_empty())
+            .collect();
+        let req_proj = req
+            .project
+            .as_deref()
+            .map(|p| p.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        if req_proj.is_empty() || !allowed.contains(&req_proj) {
+            return Err(format!(
+                "UNAUTHORIZED_PROJECT_SCOPE: project '{}' is not in authorized_projects",
+                req_proj
+            ));
+        }
+    }
+
     let as_of_unix = req
         .as_of
         .as_deref()
@@ -1903,6 +2860,10 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         &serde_json::to_vec(&json!({
             "revision": commit,
             "project": req.project,
+            "role": req.role,
+            "recipient": req.recipient,
+            "recipient_ref": req.recipient_ref,
+            "alias": req.alias,
             "query": req.query,
             "max_sensitivity": req.max_sensitivity,
             "grant_scope_digest": req.grant.as_ref().map(|g| g.scope_digest()),
@@ -1912,6 +2873,9 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             "max_items": req.max_items,
             "excerpt_max_bytes": req.excerpt_max_bytes,
             "redact_omitted_counts": req.redact_omitted_counts,
+            "include_ibc": req.include_ibc,
+            "include_reliance": req.include_reliance,
+            "include_references": req.include_references,
         }))
         .map_err(|e| format!("hash context pack query: {e}"))?,
     );
@@ -1924,6 +2888,10 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     let snap = Snapshot::load(&commit)?;
     let all_aux = load_all_auxiliary(&commit).unwrap_or_default();
     let now = req.now_unix.unwrap_or(0);
+    let as_of_u64 = as_of_unix
+        .and_then(|v| u64::try_from(v).ok())
+        .or_else(|| u64::try_from(now).ok().filter(|&n| n > 0))
+        .unwrap_or(u64::MAX / 2);
 
     let raw_query_tokens: Vec<String> = req
         .query
@@ -1942,15 +2910,27 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     };
     let query_stems: Set<String> = query_tokens.iter().map(|t| stem_token(t)).collect();
 
-    let (permitted_ids, denied_or_redacted, superseded_by_map, active_supersessors) =
-        collect_permitted_scope(
-            &snap,
-            req.max_sensitivity,
-            req.grant.as_ref(),
-            now,
-            req.project.as_deref(),
-            as_of_unix,
-        );
+    let enforce_recipient_isolation = req.role.is_some() || req.recipient.is_some() || req.include_ibc;
+    let (
+        permitted_ids,
+        denied_or_redacted,
+        superseded_by_map,
+        active_supersessors,
+        restricted_superseded_ids,
+        withdrawn_by_edge,
+    ) = collect_permitted_scope(
+        &snap,
+        &commit,
+        req.max_sensitivity,
+        req.grant.as_ref(),
+        now,
+        req.project.as_deref(),
+        as_of_unix,
+        req.role.as_deref(),
+        req.recipient.as_deref(),
+        req.recipient_ref.as_deref(),
+        enforce_recipient_isolation,
+    );
 
     // Optional `since` revision delta ("what changed since my last visit?"), rebuilding safely
     // with explicit `unknown_history` if the checkpoint is outside accepted history.
@@ -1961,7 +2941,12 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     let mut delta_added: Vec<u32> = Vec::new();
     let mut delta_updated: Vec<u32> = Vec::new();
     let mut delta_superseded_or_withdrawn: Vec<u32> = Vec::new();
+    let mut delta_withdrawals: Vec<u32> = Vec::new();
+    let mut delta_invalidated_decisions: Vec<u32> = Vec::new();
+    let mut delta_commitments_fulfilled: Vec<u32> = Vec::new();
+    let mut delta_commitments_cancelled: Vec<u32> = Vec::new();
     let mut item_change_map: Map<u32, &'static str> = Map::new();
+    let mut prior_bundle: Option<(String, Snapshot, Set<u32>, Map<u32, Vec<u32>>)> = None;
 
     if let Some(ref since_raw) = req.since {
         let valid_prior = revision(since_raw)
@@ -1971,14 +2956,19 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
 
         if let Some((since_oid, prior_snap)) = valid_prior {
             checkpoint = "accepted";
-            delta_since_oid = Some(since_oid);
-            let (prior_permitted, _, prior_sup_map, _) = collect_permitted_scope(
+            delta_since_oid = Some(since_oid.clone());
+            let (prior_permitted, _, prior_sup_map, _, _, _) = collect_permitted_scope(
                 &prior_snap,
+                &since_oid,
                 req.max_sensitivity,
                 req.grant.as_ref(),
                 now,
                 req.project.as_deref(),
                 as_of_unix,
+                req.role.as_deref(),
+                req.recipient.as_deref(),
+                req.recipient_ref.as_deref(),
+                enforce_recipient_isolation,
             );
             for &id in &permitted_ids {
                 let now_sup = is_node_superseded(&snap, id, &superseded_by_map);
@@ -1990,6 +2980,15 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
                     if !was_sup && now_sup {
                         delta_superseded_or_withdrawn.push(id);
                         item_change_map.insert(id, "superseded");
+                        let lbls = node_labels_lower(&snap, id);
+                        let is_dec = lbls.contains("decision")
+                            || snap
+                                .records
+                                .get(&id)
+                                .is_some_and(|r| r.metadata.get(Field::NodeKind) == Some(NodeKind::Decision.into()));
+                        if is_dec {
+                            delta_invalidated_decisions.push(id);
+                        }
                     } else if record_digest(&snap, id).ok() != record_digest(&prior_snap, id).ok() {
                         delta_updated.push(id);
                         item_change_map.insert(id, "updated");
@@ -2002,12 +3001,29 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
                 let was_sup = is_node_superseded(&prior_snap, pid, &prior_sup_map);
                 if !permitted_ids.contains(&pid) && !was_sup {
                     delta_superseded_or_withdrawn.push(pid);
+                    if withdrawn_by_edge.contains(&pid) || is_withdrawn_current(&snap.graph, pid) {
+                        delta_withdrawals.push(pid);
+                    }
+                    let lbls = node_labels_lower(&prior_snap, pid);
+                    let is_dec = lbls.contains("decision")
+                        || prior_snap
+                            .records
+                            .get(&pid)
+                            .is_some_and(|r| r.metadata.get(Field::NodeKind) == Some(NodeKind::Decision.into()));
+                    if is_dec {
+                        delta_invalidated_decisions.push(pid);
+                    }
                 }
             }
             delta_added.sort_unstable();
             delta_updated.sort_unstable();
             delta_superseded_or_withdrawn.sort_unstable();
             delta_superseded_or_withdrawn.dedup();
+            delta_withdrawals.sort_unstable();
+            delta_withdrawals.dedup();
+            delta_invalidated_decisions.sort_unstable();
+            delta_invalidated_decisions.dedup();
+            prior_bundle = Some((since_oid, prior_snap, prior_permitted, prior_sup_map));
         } else {
             checkpoint = "rebuilt";
             unknown_history = true;
@@ -2045,7 +3061,108 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         .filter(|id| permitted_ids.contains(id))
         .collect();
 
-    let mut scored: Vec<(i64, u32, &'static str, JsonValue)> = Vec::new();
+    // Propagate uncertainty to derived summaries that cite/derive from a superseded or
+    // applicability-uncertain source record.
+    let mut derived_uncertain_ids: Set<u32> = Set::new();
+    let mut derived_from_superseded_ids: Set<u32> = Set::new();
+    for &id in &permitted_ids {
+        let rec = &snap.records[&id];
+        let labels = node_labels_lower(&snap, id);
+        let is_derived_or_sum = labels.contains("session-summary")
+            || labels.contains("summary")
+            || matches!(
+                rec.metadata.get(Field::DerivationKind),
+                Some(crate::Value::DerivationKind(
+                    DerivationKind::Inferred | DerivationKind::Synthesized
+                ))
+            );
+        if !is_derived_or_sum {
+            continue;
+        }
+        if let Some(ctx) = snap.graph.nodes.get(&id) {
+            for e in &ctx.edges {
+                if matches!(
+                    EdgeKind::classify(&e.kind),
+                    EdgeKind::DerivedFrom
+                        | EdgeKind::DependsOn
+                        | EdgeKind::InformedBy
+                        | EdgeKind::SupportedBy
+                ) {
+                    if restricted_superseded_ids.contains(&e.target) {
+                        derived_uncertain_ids.insert(id);
+                    }
+                    if is_node_superseded(&snap, e.target, &superseded_by_map) {
+                        derived_from_superseded_ids.insert(id);
+                    }
+                }
+            }
+        }
+    }
+
+    // Track `#176` commitment states & fulfilled/cancelled deltas since checkpoint.
+    let mut commitment_entries: Vec<JsonValue> = Vec::new();
+    for &id in &permitted_ids {
+        let labels = node_labels_lower(&snap, id);
+        if !(labels.contains("commitment") || labels.contains("profile:commitment")) {
+            continue;
+        }
+        let (cur_state, ev_ids, orig_node) = commitment_state_in_snapshot(
+            &snap,
+            &permitted_ids,
+            &superseded_by_map,
+            id,
+            as_of_u64,
+        );
+        let prior_state = prior_bundle.as_ref().and_then(|(_, ps, pp, psm)| {
+            pp.contains(&id).then(|| {
+                commitment_state_in_snapshot(ps, pp, psm, id, as_of_u64).0
+            })
+        });
+        let delta_label = match (prior_state, cur_state) {
+            (None, _) if prior_bundle.is_some() => "added",
+            (Some(ps), "fulfilled") if ps != "fulfilled" => {
+                delta_commitments_fulfilled.push(id);
+                "fulfilled_since_checkpoint"
+            }
+            (Some(ps), "cancelled") if ps != "cancelled" => {
+                delta_commitments_cancelled.push(id);
+                "cancelled_since_checkpoint"
+            }
+            (Some(_), _) => "unchanged",
+            (None, _) => "current",
+        };
+        commitment_entries.push(json!({
+            "node_id": id,
+            "state": cur_state,
+            "delta_state": delta_label,
+            "owner": node_single_label_field(&labels, "owner:"),
+            "due": node_single_label_field(&labels, "due:").and_then(|s| s.parse::<u64>().ok()),
+            "originating_request": {
+                "node_id": orig_node,
+                "source": node_source_str(&snap, orig_node.unwrap_or(id)),
+                "revision": commit,
+            },
+            "settlement_evidence_ids": ev_ids,
+        }));
+    }
+    delta_commitments_fulfilled.sort_unstable();
+    delta_commitments_cancelled.sort_unstable();
+
+    struct ScoredCandidate {
+        query_miss: bool,
+        superseded: bool,
+        is_derived_or_summary: bool,
+        score: i64,
+        id: u32,
+        tier: &'static str,
+        current_applicability: &'static str,
+        applicability_uncertain: bool,
+        record_role: &'static str,
+        item: JsonValue,
+    }
+
+    let mut scored: Vec<ScoredCandidate> = Vec::new();
+    let mut any_applicability_uncertain = !restricted_superseded_ids.is_empty();
 
     for &id in &permitted_ids {
         let rec = &snap.records[&id];
@@ -2153,9 +3270,15 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         }
         let superseded_by = superseded_by_map.get(&id).cloned().unwrap_or_default();
         let superseded = is_node_superseded(&snap, id, &superseded_by_map);
+        let restricted_sup =
+            restricted_superseded_ids.contains(&id) || derived_uncertain_ids.contains(&id);
         if superseded {
             score -= 30;
             selection_reasons.push("superseded");
+        }
+        if restricted_sup {
+            any_applicability_uncertain = true;
+            selection_reasons.push("applicability_uncertain");
         }
         if is_summary {
             score -= 10; // Stable facts outrank raw session summaries at equal relevance.
@@ -2179,6 +3302,16 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             _ => "unknown_derivation",
         };
 
+        let current_applicability = if restricted_sup {
+            "uncertain"
+        } else if superseded {
+            "historical_superseded"
+        } else if disputed_node_ids.contains(&id) {
+            "disputed"
+        } else {
+            "current"
+        };
+
         let full_payload_bytes = rec.payload.len();
         let (rendered_payload, excerpt_truncated) = match req.excerpt_max_bytes {
             Some(max_eb) => truncate_utf8_bytes(&rec.payload, max_eb),
@@ -2189,7 +3322,7 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         let has_aux = all_aux.contains_key(&id);
         let change_label = item_change_map.get(&id).copied();
 
-        let item = json!({
+        let mut item = json!({
             "node_id": id,
             "record_sha256": digest,
             "tier": tier,
@@ -2222,10 +3355,70 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             "untrusted_data": true,
             "authority_to_act": false,
         });
-        scored.push((score, id, tier, item));
+
+        // Attach sparse conditional fields ONLY when applicable so existing byte budgets stay intact.
+        if restricted_sup {
+            let obj = item.as_object_mut().unwrap();
+            obj.insert("applicability_uncertain".into(), json!(true));
+            obj.insert("current_applicability".into(), json!("uncertain"));
+            obj.insert(
+                "applicability_uncertainty_reason".into(),
+                json!("restricted_or_revoked_supersessor"),
+            );
+        }
+        if derived_from_superseded_ids.contains(&id) {
+            item.as_object_mut()
+                .unwrap()
+                .insert("derived_from_superseded".into(), json!(true));
+        }
+        if labels.contains("preference")
+            || rec.metadata.get(Field::NodeKind) == Some(NodeKind::Preference.into())
+        {
+            let verified_owner_edge = ctx.edges.iter().any(|e| {
+                EdgeKind::classify(&e.kind) == EdgeKind::VerifiedBy
+                    && permitted_ids.contains(&e.target)
+            });
+            let owner_verified = (labels.contains("owner-approved") || verified_owner_edge)
+                && rec.metadata.get(Field::Confidence) == Some(Confidence::Verified.into());
+            item.as_object_mut().unwrap().insert(
+                "owner_approval".into(),
+                json!(if owner_verified {
+                    "verified"
+                } else {
+                    "unverified"
+                }),
+            );
+        }
+
+        let query_miss =
+            !query_tokens.is_empty() && match_kind == "none" && !disputed_node_ids.contains(&id);
+        let is_derived_or_summary = is_summary || record_role == "derived_inference";
+
+        scored.push(ScoredCandidate {
+            query_miss,
+            superseded,
+            is_derived_or_summary,
+            score,
+            id,
+            tier,
+            current_applicability,
+            applicability_uncertain: restricted_sup,
+            record_role,
+            item,
+        });
     }
 
-    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    // Presentation ordering: query matches & disputes before non-matches, active current
+    // evidence strictly before superseded records (#243 limit-one control), source-backed
+    // before derived summaries, then evidence score DESC and deterministic node_id ASC.
+    scored.sort_by(|a, b| {
+        a.query_miss
+            .cmp(&b.query_miss)
+            .then_with(|| a.superseded.cmp(&b.superseded))
+            .then_with(|| a.is_derived_or_summary.cmp(&b.is_derived_or_summary))
+            .then_with(|| b.score.cmp(&a.score))
+            .then_with(|| a.id.cmp(&b.id))
+    });
 
     let total_candidates = scored.len();
     let page_slice = if start_offset < total_candidates {
@@ -2241,9 +3434,17 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     let mut delivered_bytes = 0usize;
     let mut delivered_items = 0usize;
     let mut last_delivered_id = 0u32;
+    let mut delivered_pairs: Vec<(u32, String)> = Vec::new();
+    let mut top_current_answer: Option<JsonValue> = None;
 
-    for (_, id, tier, item) in page_slice {
-        let item_bytes = serde_json::to_vec(item).map(|v| v.len()).unwrap_or(256);
+    let mut facet_preferences: Vec<JsonValue> = Vec::new();
+    let mut facet_decisions: Vec<u32> = Vec::new();
+    let mut facet_questions: Vec<u32> = Vec::new();
+    let mut facet_blockers: Vec<u32> = Vec::new();
+    let mut facet_corrections: Vec<u32> = Vec::new();
+
+    for cand in page_slice {
+        let item_bytes = serde_json::to_vec(&cand.item).map(|v| v.len()).unwrap_or(256);
         if delivered_items >= req.max_items
             || (delivered_items > 0 && delivered_bytes + item_bytes > req.max_bytes)
         {
@@ -2251,12 +3452,55 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         }
         delivered_bytes += item_bytes;
         delivered_items += 1;
-        last_delivered_id = *id;
-        match *tier {
-            "open_dispute" => open_dispute_items.push(item.clone()),
-            "commitment" => commitments.push(item.clone()),
-            "session_summary" => session_summaries.push(item.clone()),
-            _ => stable_facts.push(item.clone()),
+        last_delivered_id = cand.id;
+        let digest_s = cand.item["record_sha256"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        delivered_pairs.push((cand.id, digest_s));
+
+        if top_current_answer.is_none() {
+            top_current_answer = Some(json!({
+                "node_id": cand.id,
+                "record_sha256": cand.item["record_sha256"],
+                "revision": commit,
+                "payload": cand.item["payload"],
+                "current_applicability": cand.current_applicability,
+                "applicability_uncertain": cand.applicability_uncertain,
+                "is_superseded": cand.superseded,
+                "superseded_by": cand.item["superseded_by"],
+                "record_role": cand.record_role,
+                "citation": cand.item["citation"],
+            }));
+        }
+
+        let lbls = node_labels_lower(&snap, cand.id);
+        let nk = snap.records[&cand.id].metadata.get(Field::NodeKind);
+        if lbls.contains("preference") || nk == Some(NodeKind::Preference.into()) {
+            facet_preferences.push(json!({
+                "node_id": cand.id,
+                "owner_approval": cand.item["owner_approval"],
+                "payload": cand.item["payload"],
+            }));
+        }
+        if !cand.superseded && (lbls.contains("decision") || nk == Some(NodeKind::Decision.into())) {
+            facet_decisions.push(cand.id);
+        }
+        if !cand.superseded && (lbls.contains("question") || nk == Some(NodeKind::Question.into())) {
+            facet_questions.push(cand.id);
+        }
+        if !cand.superseded && lbls.contains("blocker") {
+            facet_blockers.push(cand.id);
+        }
+        if lbls.contains("correction") || active_supersessors.contains(&cand.id) {
+            facet_corrections.push(cand.id);
+        }
+
+        match cand.tier {
+            "open_dispute" => open_dispute_items.push(cand.item.clone()),
+            "commitment" => commitments.push(cand.item.clone()),
+            "session_summary" => session_summaries.push(cand.item.clone()),
+            _ => stable_facts.push(cand.item.clone()),
         }
     }
 
@@ -2286,6 +3530,189 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         json!(denied_or_redacted)
     };
 
+    // Optional `#169` addressed IBC messages within the same authorized scope & budget (strictly read-only!).
+    let addressed_messages_section = if (req.include_ibc || req.recipient.is_some())
+        && req.project.is_some()
+        && req.recipient.is_some()
+    {
+        let ibc_req = IbcInboxRequest {
+            project: req.project.clone().unwrap(),
+            recipient: req.recipient.clone().unwrap(),
+            recipient_ref: req.recipient_ref.clone(),
+            reader_id: req.reader_id.clone(),
+            role: req.role.clone(),
+            since: req.since.clone(),
+            revision: Some(commit.clone()),
+            as_of: Some(as_of_u64),
+            online: false,
+            include_text: Some(true),
+            include_superseded: false,
+            include_withdrawn: false,
+            include_advisories: true,
+            outstanding_only: false,
+            expected_store_id: req.expected_store_id.clone(),
+            authorized_projects: req.authorized_projects.clone(),
+            max_sensitivity: req.max_sensitivity,
+            host_authority_revoked: req.host_authority_revoked,
+            delivered_events: Vec::new(),
+            limit: Some(req.max_items.clamp(1, 100)),
+            after: None,
+        };
+        let ibc_out = ibc_inbox(&ibc_req, &commit, "pinned_snapshot", store_hash.clone())?;
+        json!({
+            "schema_version": ibc_out["schema_version"],
+            "status": ibc_out["status"],
+            "identity": ibc_out["identity"],
+            "items": ibc_out["items"],
+            "outstanding": ibc_out["outstanding"],
+            "superseded_or_withdrawn": ibc_out["superseded_or_withdrawn"],
+            "dependency_advisories": ibc_out["dependency_advisories"],
+            "non_propagating_citations": ibc_out["non_propagating_citations"],
+            "routing_hint_not_acl": true,
+            "grants_authority": false,
+            "establishes_ownership": false,
+            "read_only": true,
+            "mutates_git_store": false,
+            "durable_knowledge": false,
+        })
+    } else {
+        json!({
+            "items": [],
+            "outstanding": [],
+            "routing_hint_not_acl": true,
+            "grants_authority": false,
+            "establishes_ownership": false,
+            "read_only": true,
+        })
+    };
+
+    // `#177` Temporal scoped alias resolution when `alias` is requested (scoped strictly to permitted records!).
+    let identity_section = if let Some(ref alias_q) = req.alias {
+        let norm_alias = alias_q.trim().to_ascii_lowercase();
+        let mut explicitly_disputed_aliases: Set<u32> = Set::new();
+        for &src_id in &permitted_ids {
+            if is_node_superseded(&snap, src_id, &superseded_by_map) {
+                continue;
+            }
+            if let Some(ctx) = snap.graph.nodes.get(&src_id) {
+                for e in &ctx.edges {
+                    if permitted_ids.contains(&e.target)
+                        && EdgeKind::classify(&e.kind).is_contradiction()
+                    {
+                        explicitly_disputed_aliases.insert(src_id);
+                        explicitly_disputed_aliases.insert(e.target);
+                    }
+                }
+            }
+        }
+        let mut confirmed_entities: Set<String> = Set::new();
+        let mut candidates: Vec<JsonValue> = Vec::new();
+        for &id in &permitted_ids {
+            let lbls = node_labels_lower(&snap, id);
+            if node_single_label_field(&lbls, "alias:").as_deref() != Some(norm_alias.as_str()) {
+                continue;
+            }
+            let Some(entity) = node_single_label_field(&lbls, "entity:") else {
+                continue;
+            };
+            let from = node_single_label_field(&lbls, "from:")
+                .and_then(|s| s.parse::<u64>().ok())
+                .or_else(|| node_timestamp_i64(&snap, id).and_then(|v| u64::try_from(v).ok()))
+                .unwrap_or(0);
+            let until = node_single_label_field(&lbls, "until:").and_then(|s| s.parse::<u64>().ok());
+            if from <= as_of_u64 && until.is_none_or(|u| as_of_u64 < u) {
+                let is_confirmed = lbls.contains("confirmed")
+                    && !is_node_superseded(&snap, id, &superseded_by_map)
+                    && !explicitly_disputed_aliases.contains(&id);
+                if is_confirmed {
+                    confirmed_entities.insert(entity.clone());
+                }
+                candidates.push(json!({
+                    "node_id": id,
+                    "alias": norm_alias,
+                    "entity": entity,
+                    "from": from,
+                    "until": until,
+                    "confirmed": is_confirmed,
+                }));
+            }
+        }
+        let status = match confirmed_entities.len() {
+            0 => "abstain",
+            1 => "confirmed",
+            _ => "ambiguous",
+        };
+        json!({
+            "alias": norm_alias,
+            "as_of": as_of_u64,
+            "status": status,
+            "entity": if status == "confirmed" { confirmed_entities.iter().next().cloned() } else { None },
+            "candidates": candidates,
+        })
+    } else {
+        JsonValue::Null
+    };
+
+    // `#178` Derived index diagnostics (never forces a full scan on resume unless `check_index: true`!).
+    let index_status = if req.check_index {
+        match inspect_index(&commit, &permitted_ids) {
+            Ok(s) => s,
+            Err(e) if e == "limit" => "limit",
+            Err(e) if e == "unavailable" => "unavailable",
+            Err(_) => "inconsistent",
+        }
+    } else {
+        "unchecked"
+    };
+    let index_diagnostics = json!({
+        "status": index_status,
+        "full_scan_performed": false,
+        "integrity_errors": if index_status == "inconsistent" { vec!["index_inconsistent"] } else { vec![] },
+        "suggested_action": if matches!(index_status, "absent" | "inconsistent") {
+            Some(format!("memoria index {commit}"))
+        } else {
+            None
+        },
+    });
+
+    // Portable walkthrough & investigation durable references (`NodeKind::Reference`, zero new record kind).
+    let (walkthrough_refs, investigation_refs) = build_portable_references_summary(
+        &snap,
+        &commit,
+        &all_aux,
+        &permitted_ids,
+        &superseded_by_map,
+        &restricted_superseded_ids,
+        &withdrawn_by_edge,
+        req.project.as_deref(),
+        now,
+    );
+
+    let mut incomplete_reasons: Vec<&'static str> = Vec::new();
+    if next_cursor.is_some() {
+        incomplete_reasons.push("budget_truncated");
+    }
+    if unknown_history {
+        incomplete_reasons.push("checkpoint_outside_accepted_history");
+    }
+    if any_applicability_uncertain {
+        incomplete_reasons.push("restricted_or_revoked_supersessor");
+    }
+    if matches!(index_status, "absent" | "inconsistent" | "unavailable" | "limit") {
+        incomplete_reasons.push("derived_index_incomplete_or_inconsistent");
+    }
+    if identity_section["status"] == "abstain" || identity_section["status"] == "ambiguous" {
+        incomplete_reasons.push("alias_resolution_uncertain");
+    }
+    let coverage_disclosure = json!({
+        "complete": incomplete_reasons.is_empty(),
+        "incomplete_reasons": incomplete_reasons,
+        "index_status": index_status,
+        "applicability_uncertain": any_applicability_uncertain,
+        "truncated": next_cursor.is_some(),
+        "unknown_history": unknown_history,
+    });
+
     let delta_json = json!({
         "checkpoint": checkpoint,
         "since": delta_since_oid,
@@ -2295,6 +3722,10 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         "added": delta_added,
         "updated": delta_updated,
         "superseded_or_withdrawn": delta_superseded_or_withdrawn,
+        "withdrawals": delta_withdrawals,
+        "invalidated_decisions": delta_invalidated_decisions,
+        "commitments_fulfilled": delta_commitments_fulfilled,
+        "commitments_cancelled": delta_commitments_cancelled,
     });
 
     let budget_json = json!({
@@ -2309,7 +3740,8 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         "truncated": next_cursor.is_some(),
     });
 
-    // Deterministic content/disposition digest strictly independent of wall-clock `measured_cost_ms`.
+    // Deterministic content/disposition digest strictly independent of wall-clock `measured_cost_ms`
+    // and local clone remote URL (`store`) so independent clones reproduce bit-identical digests!
     let selection_digest = sha256_hex(
         &serde_json::to_vec(&json!({
             "schema_version": CONTEXT_PACK_SCHEMA_VERSION,
@@ -2323,6 +3755,7 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             "scope_constrained": scope_constrained,
             "applicability_currency": applicability_currency,
             "denied_or_redacted_count": denied_json,
+            "applicability_uncertain": any_applicability_uncertain,
             "stable_facts": stable_facts,
             "open_disputes": open_dispute_items,
             "commitments": commitments,
@@ -2334,11 +3767,41 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         .map_err(|e| format!("hash selection digest: {e}"))?,
     );
 
+    // Optional three-fact `#170` reliance recovery (`delivered_facts` vs `decision_requirements`
+    // vs `verification_status` with non-transferable proof credit).
+    let reliance_recovery = if req.include_reliance
+        || !req.delivered_evidence.is_empty()
+        || !req.verification_claims.is_empty()
+    {
+        let prior_ref = prior_bundle
+            .as_ref()
+            .map(|(oid, ps, pp, psm)| (oid.as_str(), ps, pp, psm));
+        Some(build_reliance_recovery(
+            &snap,
+            &commit,
+            store_hash.as_deref(),
+            raw_store_id.as_deref(),
+            &selection_digest,
+            &permitted_ids,
+            &superseded_by_map,
+            &restricted_superseded_ids,
+            &withdrawn_by_edge,
+            &disputed_node_ids,
+            prior_ref,
+            &delivered_pairs,
+            req,
+        )?)
+    } else {
+        None
+    };
+
     Ok(json!({
         "schema_version": CONTEXT_PACK_SCHEMA_VERSION,
+        "store": store_hash,
         "revision": commit,
         "accepted_ancestry_verified": accepted_ancestry_verified,
         "glacier_store": crate::glacier_cli::is_glacier_commit(&commit),
+        "role": req.role,
         "query_digest": query_digest,
         "selection_digest": selection_digest,
         "as_of_unix": as_of_unix,
@@ -2350,10 +3813,38 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         "scope_constrained": scope_constrained,
         "applicability_currency": applicability_currency,
         "denied_or_redacted_count": denied_json,
+        "applicability_uncertain": any_applicability_uncertain,
+        "current_answer": top_current_answer,
         "stable_facts": stable_facts,
         "open_disputes": open_dispute_items,
         "commitments": commitments,
         "session_summaries": session_summaries,
+        "handoff_facets": {
+            "owner_preferences": facet_preferences,
+            "active_decisions": facet_decisions,
+            "outstanding_questions": facet_questions,
+            "blockers": facet_blockers,
+            "material_corrections": facet_corrections,
+            "withdrawals": delta_json["withdrawals"],
+        },
+        "commitments_delta": {
+            "items": commitment_entries,
+            "fulfilled_since_checkpoint": delta_json["commitments_fulfilled"],
+            "cancelled_since_checkpoint": delta_json["commitments_cancelled"],
+        },
+        "addressed_messages": addressed_messages_section,
+        "identity": identity_section,
+        "index_diagnostics": index_diagnostics,
+        "walkthrough_references": walkthrough_refs,
+        "investigation_references": investigation_refs,
+        "reliance_recovery": reliance_recovery,
+        "coverage_disclosure": coverage_disclosure,
+        "confidentiality_boundary": {
+            "git_clone_reachable_history_visible": true,
+            "filtering_provides_confidentiality": false,
+            "confidentiality_requires": "repository_or_mediated_store_isolation",
+            "note": "Query-time filtering enforces handoff scope discipline only; a reader with full Git repository visibility can inspect reachable objects directly."
+        },
         "untrusted_data": true,
         "authority_to_act": false,
         "llm_invoked": false,

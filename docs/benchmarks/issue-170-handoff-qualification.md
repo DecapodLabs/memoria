@@ -121,3 +121,70 @@ Verified in `issue_170_deterministic_reproducible_bounded_handoff` across two co
 - Mutating the query while reusing `next_cursor` fails closed with `STALE_OR_MISMATCHED_CURSOR`.
 - Prompt-injection notes captured in the same project are quarantined before ranking/counting (`0` leakage).
 - **Confidentiality Boundary Note:** As required by `#170`, when an agent or user has direct read access to the entire underlying Git repository, query-time filtering provides scope discipline rather than cryptographic confidentiality; confidentiality requires repository/store isolation (see `docs/shared-second-brains.md`).
+
+---
+
+## 6. Role-Scoped Handoff Closure (`tests/handoff_170.rs` — Embedded, CLI & Native MCP Parity)
+
+### Exact Replay Command
+
+```bash
+GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null cargo test --locked --test handoff_170 -- --nocapture
+```
+
+All 5 end-to-end qualification suites in `tests/handoff_170.rs` (`handoff_170_role_scoped_ibc_commitments_withdrawals_alias_index_and_isolation`, `handoff_170_243_limit_one_correction_control_across_cli_mcp_embedded`, `handoff_170_reliance_recovery_explicit_vs_citation_and_non_transferable_credit`, `handoff_170_unknown_derivation_dead_session_and_outcome_informed_handoff`, and `handoff_170_walkthrough_investigation_and_4arm_qualification_comparison`) execute offline with `llm_invoked == false`, zero private data, zero new record kinds, zero Decapod coupling inside `memoria-core`, and full parity across:
+- Embedded Rust API (`MemoriaEngine::{build_scoped_context_pack, build_context_pack, review_dependencies, continuity, ibc_inbox}`),
+- Compiled CLI (`memoria context-pack`, `memoria recall`, `memoria review-dependencies`, `memoria get`), and
+- Native stdio MCP (`memoria mcp serve`: `memoria_context_pack`, `memoria_recall` with optional `revision`/`filter`, `memoria_review_dependencies`, `memoria_continuity`, `memoria_ibc_inbox`).
+
+---
+
+## 7. `#243` Limit-One Correction Handoff Control (`101 ms` vs `107 ms`)
+
+Replays the exact `ORBITAL-451` fixture (`node 1 = 101 ms` superseded by `node 2 = 107 ms`, reason `"Rechecked timing source"`) at **one-item budget (`limit = 1` / `max_items = 1`)** across Embedded API, CLI, and Native MCP while preserving `#230` raw ranking (`MemoriaEngine::rank` unchanged):
+
+| Scenario (`limit = 1` / `max_items = 1`) | Bounded Handoff (`context-pack` / `memoria_context_pack`) | `recall` / `memoria_recall` `matches[0]` | `recall` `evidence.remembered_facts[0]` | Leaked Revoked Bytes |
+| --- | --- | --- | --- | ---: |
+| Prior revision (`rev1`, before correction) | `node 1` (`101 ms`, `current`, citation to `rev1`) | `node 1` (`applicability: "current"`, `superseded_by: []`) | `node 1` (`101 ms`, `current`) | `0` |
+| Corrected revision (`rev2`, after correction) | `node 2` (`107 ms`, `current`, citation to `rev2`) | `node 1` (`applicability: "historical_superseded"`, `is_superseded: true`, `superseded_by: [2]`) | `node 2` (`107 ms`, `current`, `superseded_from_node_ids: [1]`) | `0` |
+| Corrected revision + older derived summary (`node 3`, `101 ms`, `derived_inference`) | `node 2` (`107 ms`, `source_backed`; derived summary never overrides current fact) | `node 1` (`historical_superseded`) | `node 2` (`107 ms`, `current`) | `0` |
+| Access to correction `node 2` revoked (`max_sensitivity = 1`, `node 2` sensitivity `2`) | `node 1` (`101 ms`, `applicability_uncertain: true`, `current_applicability: "uncertain"`, `superseded_by: []`, reason `"restricted_or_revoked_supersessor"`) | `node 1` (`applicability: "uncertain"`, `applicability_uncertain: true`, `superseded_by: []`) | `status: "uncertain"`, `uncertainty: "high"`, reason `"restricted_or_revoked_successor"` | `0` |
+
+**First point of divergence recorded before adjustment:** In `origin/main` (`f84d7b7`), raw `recall` `matches[0]` emitted `node 1` (`101 ms`) without `applicability`, `is_superseded`, or `superseded_by`, `context-pack`'s `-30` supersession penalty could be outscored by extra metadata/tokens on `node 1` or an older derived summary, and revoked same-scope supersessors left `node 1` unlabeled as `"current"`. Preserving `#230` scoring while adding read-time applicability labels on `recall`, active-before-superseded / source-before-derived presentation ordering in `build_scoped_context_pack`, and scope-safe `restricted_or_revoked_supersessor` uncertainty closed all three gaps without cross-project leakage.
+
+---
+
+## 8. Three-Fact Reliance Recovery & Non-Transferable Proof Credit
+
+Verified in `handoff_170_reliance_recovery_explicit_vs_citation_and_non_transferable_credit` on a fresh `git clone` with zero prior session across Embedded, CLI, and Native MCP at `max_items = 1`:
+- **Three independently checkable facts strictly separated (`facts_strictly_separated: true`):**
+  1. `(a) delivered_facts`: binds `(store, pinned_revision, node_id, record_sha256, selection_digest)` with `proves_reliance: false`, `proves_truth: false`, `grants_authority: false`.
+  2. `(b) decision_requirements`: derives `explicit_dependency` (`D1 = node 10`, `depends_on -> 1`), `advisory_citation` (`D2 = node 11`, `informed_by -> 1`, `triggers_review: false`), and `unknown` (`D3 = node 12`, `unknown_stays_unknown: true`, `inferred_from_delivery: false`) strictly from explicit typed edges.
+  3. `(c) verification_status`: enforces `credit_transferable: false` against exact `(store, revision, node_id, record_sha256)`. A passing check on `rev2` (`chk-rev2-pass`) returns `applies_to_inspected_revision: false`, `credit_granted: false`, `mismatch_reasons: ["revision_mismatch"]` when replaying `rev1`; a passing check from a second store reusing `node_id: 2` fails with `store_mismatch`.
+- **Post-correction review recovery (`rev1 -> rev2`):** Fresh client identifies **exactly 1** review candidate (`D1 = node 10`), tracing original premise (`101 ms` @ `rev1`) + current disposition (`superseded`, `superseded_by: [2]`, `107 ms`), leaving `D2` in `unchanged_citation_decisions` (`requires_review: false`) and `D3` in `unknown_reliance_decisions`, with `decision_reversed: false` and `authority_changed: false`. Under revoked evidence, `0` restricted bytes leak and `D1` reports `current_disposition: "uncertain_revoked_evidence"`, `evidence_revoked: true`, `superseded_by: []`.
+
+---
+
+## 9. `DerivationKind::Unknown`, Dead-Session Experiential Cycle & Outcome-Informed Handoff (`#170` Comments 6–8)
+
+Verified in `handoff_170_unknown_derivation_dead_session_and_outcome_informed_handoff`:
+- **`DerivationKind::Unknown` negative control:** Records with `derivation_kind: "unknown"` (explicitly omitted bit and built-in `neutral` intake profile) report `record_role: "unknown_derivation"` in both `build_context_pack`/`build_scoped_context_pack` and `evaluate_view` (never `"source_backed"`, `"source_or_user_record"`, or `"derived_inference"`).
+- **Combined dead-session cross-client cycle:** Session A captures scoped observations, decisions, and counterexamples (`CaptureMode::ReferenceOnly`, URL credentials stripped, zero raw transcript) plus an unaccepted `provisional-draft` branch, then physically destroys its workspace and transcript directory (containing `DEAD_SESSION_TRANSCRIPT_CANARY_170`). Cold Session B enforces `PENDING_OR_UNACCEPTED_REVISION` against `provisional-draft`, recovers accepted `context-pack` + `assertions` (`authority_to_act: false`, `0` canary bytes), writes linked `Supersedes` + `#171` single-assertion `Withdraws` corrections, and verifies via `ground-draft` (`rewrote_draft: false`, `advisory_only: true`).
+- **Outcome-informed handoff comparison:** Distinguishes failure occurrence (`10`), failure family (`11`), proposed explanation (`12`), failed attempted remedy (`13`, preserved in history), conditional verified remedy (`14`, `kernel < 6.6`), unresolved obligation (`15`), and later applicability correction (`16`, `kernel >= 6.6 / cgroup v2`): bounded `context-pack` returns corrected remedy `node 16` at rank 1 (`4079 B / 1020 tok`, `0` missed obligations, failed attempt `13` preserved in history) vs full raw payload query (`683 B / 171 tok` unfiltered payloads without applicability/supersession disposition).
+
+---
+
+## 10. Reproducible 4-Arm Handoff Comparison & Runbook-Projection Parity
+
+Measured in `handoff_170_walkthrough_investigation_and_4arm_qualification_comparison` over a frozen 28-sprint synthetic corpus (`N = 5` tasks, equal source and budgets, explicitly including `T5_subtle_cross_cutting_full_replay_wins` where tight page-1 truncation drops cross-cutting clue `106` and `next_cursor` deterministically recovers it):
+
+| Arm | Tasks | Avg Serialized Bytes | Avg Est. Tokens (`B/4`) | First-Pass Correct | Stale Claims | Omitted Conflicts | Unauthorized Disclosures |
+| --- | ---: | ---: | ---: | :---: | ---: | ---: | ---: |
+| `full_replay` | `5` | `6142` | `1536` | `5/5` (**wins `T5`**) | `3` | `0` | `0` |
+| `markdown_handoff` | `5` | `160` | `40` | `1/5` | `3` | `1` | `0` |
+| `bounded_recall` (`context-pack`) | `5` | `3713` (`-39.5%`) | `928` | `4/5` (`5/5` w/ `next_cursor`) | `0` | `0` | `0` |
+| `walkthrough_assisted` (`NodeKind::Reference`) | `5` | `3752` (`-38.9%`) | `938` | `4/5` | `0` | `0` | `0` |
+
+- **Runbook-replay vs scoped projection (Embedded + CLI + Native MCP bit-identical `selection_digest`):** `6142 B -> 2731 B` (`-55.5%`), `authority_to_act: false`, `0` restricted or different-owner leaks.
+- **Portable Walkthrough & Investigation Durable References (`NodeKind::Reference = 6`, zero new record kind, zero Darkmatter dependency, zero GUI):** Verified `current`, `corrected`, `withdrawn`, `unavailable`, and `expired` statuses (`canonical_knowledge: false`, `grants_access: false`, `requires_gui: false`, `raw_telemetry_copied: false`, `restricted_links_omitted: true` with `0` leaked target IDs) plus `as_of` captured vs current investigation findings across Embedded, CLI, and Native MCP.
+- **Residual Limitations (Explicitly Disclosed):** Query-time filtering provides scope discipline only (not confidentiality against readers with direct full Git repository access; isolate stores for confidentiality). All measurements are deterministic offline synthetic-corpus fixtures (`llm_invoked == false`); multi-harness live human/agent dogfooding over external long-lived repositories remains outside offline CI.

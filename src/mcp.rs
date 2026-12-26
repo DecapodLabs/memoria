@@ -21,9 +21,9 @@ use crate::retrieval::{
     evidence_query_v2, scan_injection, EvidenceV2Request, RetrievalCompleteness,
     RetrievalCompletenessStatus, DEFAULT_STALE_AFTER_SECS,
 };
-use crate::review::ContinuityRequest;
+use crate::review::{review_dependencies, ContinuityRequest, ReviewRequest};
 use crate::store::status;
-use memoria_core::views::{build_context_pack, ContextPackRequest};
+use crate::views::{build_scoped_context_pack, ScopedContextPackRequest};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -64,6 +64,34 @@ const ALLOWED_CONTEXT_PACK_ARGS: &[&str] = &[
     "cursor",
     "as_of",
     "excerpt_max_bytes",
+    "role",
+    "recipient",
+    "recipient_ref",
+    "reader_id",
+    "alias",
+    "expected_store_id",
+    "authorized_projects",
+    "host_authority_revoked",
+    "check_index",
+    "include_ibc",
+    "include_reliance",
+    "include_references",
+    "delivered_evidence",
+    "verification_claims",
+    "timeout_ms",
+];
+const ALLOWED_REVIEW_DEPENDENCIES_ARGS: &[&str] = &[
+    "from_rev",
+    "to_rev",
+    "now",
+    "stale_after_secs",
+    "max_depth",
+    "max_visits",
+    "max_bytes",
+    "limit",
+    "after",
+    "max_sensitivity",
+    "evidence_observations",
     "timeout_ms",
 ];
 const ALLOWED_REMEMBER_ARGS: &[&str] = &[
@@ -160,7 +188,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
     let mut tools = vec![
         json!({
             "name": "memoria_recall",
-            "description": "Search accepted-main Memoria records in the configured store. Read-only; returns schema-validated records, attribution, completeness metadata, and explicit abstention when absent.",
+            "description": "Search accepted-main Memoria records in the configured store. Read-only; returns schema-validated records, attribution, read-time applicability labels, completeness metadata, and explicit abstention when absent.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -225,7 +253,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
         }),
         json!({
             "name": "memoria_context_pack",
-            "description": "Build a bounded, revision-pinned, scope-safe session handoff context pack (#170, #243) prioritizing current verified corrections over superseded records and session summaries.",
+            "description": "Build a bounded, role-scoped, revision-pinned, scope-safe session handoff context pack (#170, #243) prioritizing current verified corrections over superseded records and session summaries, with revision deltas, #169 IBC messages, #176 commitments, #177 aliases, #178 index diagnostics, portable walkthrough/investigation references, and three-fact reliance recovery.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -243,6 +271,20 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "cursor": { "type": "string" },
                     "as_of": { "type": "string" },
                     "excerpt_max_bytes": { "type": "integer", "minimum": 1 },
+                    "role": { "type": "string" },
+                    "recipient": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "reader_id": { "type": "string" },
+                    "alias": { "type": "string" },
+                    "expected_store_id": { "type": "string" },
+                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
+                    "host_authority_revoked": { "type": "boolean" },
+                    "check_index": { "type": "boolean" },
+                    "include_ibc": { "type": "boolean" },
+                    "include_reliance": { "type": "boolean" },
+                    "include_references": { "type": "boolean" },
+                    "delivered_evidence": { "type": "array", "items": { "type": "object" } },
+                    "verification_claims": { "type": "array", "items": { "type": "object" } },
                     "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
                 },
                 "additionalProperties": false
@@ -367,6 +409,29 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "expected_store_id": { "type": "string" }
                 },
                 "required": ["reader_id", "project"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_review_dependencies",
+            "description": "Read-only reverse-dependency review comparing two accepted Git revisions to identify decisions with explicit dependencies on changed, corrected, disputed, or withdrawn premises (#102, #170).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "from_rev": { "type": "string" },
+                    "to_rev": { "type": "string" },
+                    "now": { "type": "integer", "minimum": 0 },
+                    "stale_after_secs": { "type": "integer", "minimum": 0 },
+                    "max_depth": { "type": "integer", "minimum": 1 },
+                    "max_visits": { "type": "integer", "minimum": 1 },
+                    "max_bytes": { "type": "integer", "minimum": 512 },
+                    "limit": { "type": "integer", "minimum": 1 },
+                    "after": { "type": "integer", "minimum": 0 },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "evidence_observations": { "type": "array", "items": { "type": "object" } },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
+                "required": ["from_rev", "to_rev"],
                 "additionalProperties": false
             }
         }),
@@ -948,6 +1013,12 @@ fn tool_err_classified(default_code: &str, message: &str) -> Value {
         "revision_outside_accepted_history"
     } else if message.starts_with("CURSOR_COMMIT_INTERRUPTED:") {
         "cursor_commit_interrupted"
+    } else if message.starts_with("STALE_OR_MISMATCHED_CURSOR:") {
+        "stale_or_mismatched_cursor"
+    } else if message.starts_with("PENDING_OR_UNACCEPTED_REVISION:") {
+        "pending_or_unaccepted_revision"
+    } else if message.starts_with("INVALID_AS_OF_TIMESTAMP:") {
+        "invalid_as_of_timestamp"
     } else if message.starts_with("INVALID_IBC_SCOPE:") || message.starts_with("INVALID_READER_ID:") {
         "invalid_ibc_scope"
     } else {
@@ -1044,6 +1115,7 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                 "memoria_evidence_v2" => Some(ALLOWED_EVIDENCE_V2_ARGS),
                 "memoria_verify_provenance" => Some(ALLOWED_VERIFY_PROVENANCE_ARGS),
                 "memoria_context_pack" => Some(ALLOWED_CONTEXT_PACK_ARGS),
+                "memoria_review_dependencies" => Some(ALLOWED_REVIEW_DEPENDENCIES_ARGS),
                 "memoria_status" => Some(ALLOWED_STATUS_ARGS),
                 "memoria_scan_injection" => Some(ALLOWED_SCAN_INJECTION_ARGS),
                 "memoria_remember" => Some(ALLOWED_REMEMBER_ARGS),
@@ -1268,8 +1340,8 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             if let Some(obj) = cp_args.as_object_mut() {
                                 obj.remove("timeout_ms");
                             }
-                            match serde_json::from_value::<ContextPackRequest>(cp_args) {
-                                Ok(req) => match build_context_pack(&req) {
+                            match serde_json::from_value::<ScopedContextPackRequest>(cp_args) {
+                                Ok(req) => match build_scoped_context_pack(&req) {
                                     Ok(v) => finalize_bounded_tool_ok(
                                         name,
                                         v,
@@ -1282,7 +1354,7 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                                 },
                                 Err(e) => tool_err(
                                     "invalid_arguments",
-                                    &format!("invalid ContextPackRequest: {e}"),
+                                    &format!("invalid ScopedContextPackRequest: {e}"),
                                 ),
                             }
                         }
@@ -1365,6 +1437,38 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             "invalid_arguments",
                             &format!("invalid IbcCursorGetRequest: {e}"),
                         ),
+                    }
+                }
+                "memoria_review_dependencies" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.review_dependencies")
+                    {
+                        tool_err_classified("review_dependencies_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("to_rev").and_then(|v| v.as_str());
+                        timeout_partial_response(name, 0, 0, false, rev, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut rd_args = args.clone();
+                        if let Some(obj) = rd_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        match serde_json::from_value::<ReviewRequest>(rd_args) {
+                            Ok(req) => match review_dependencies(&req) {
+                                Ok(v) => finalize_bounded_tool_ok(
+                                    name, v, timeout_ms, started, false, false,
+                                ),
+                                Err(e) => tool_err_classified("review_dependencies_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ReviewRequest: {e}"),
+                            ),
+                        }
                     }
                 }
                 "memoria_remember" => {

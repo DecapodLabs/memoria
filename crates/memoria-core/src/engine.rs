@@ -36,6 +36,7 @@ use crate::{
         evaluate_maintenance_convergence, generate_maintenance_review, GraphAnalysisRequest,
         MaintenanceRecommendation, MaintenanceReviewRequest,
     },
+    ibc::{ibc_inbox, IbcInboxRequest},
     intake_profiles::{
         apply_profile_intake, export_intake_profile, import_intake_profile_json,
         list_intake_profiles, preview_profile_intake, select_intake_profile,
@@ -57,7 +58,7 @@ use crate::{
         ReadingSearchRequest, ReadingStateUpdate,
     },
     retrieval::{rank_search, RankRequest},
-    review::{review_dependencies, ReviewRequest},
+    review::{continuity, review_dependencies, ContinuityRequest, ReviewRequest},
     share_intake::{
         drain_share_queue, enqueue_anchored_share, enqueue_share, get_destination_preference,
         list_share_queue, set_destination_preference, AnchoredShareRequest, DestinationPreference,
@@ -72,8 +73,8 @@ use crate::{
         PortableHandoffRequest, UnifiedSearchRequest,
     },
     views::{
-        build_context_pack, evaluate_view, list_view_definitions, save_view_definition_json,
-        ContextPackRequest, ViewEvalRequest,
+        build_context_pack, build_scoped_context_pack, evaluate_view, list_view_definitions,
+        save_view_definition_json, ContextPackRequest, ScopedContextPackRequest, ViewEvalRequest,
     },
     Predicate, VERSION,
 };
@@ -769,6 +770,27 @@ impl MemoriaEngine {
 
     pub fn build_context_pack(&self, req: &ContextPackRequest) -> Result<Value, CoreError> {
         self.run(|| build_context_pack(req))
+    }
+
+    pub fn build_scoped_context_pack(
+        &self,
+        req: &ScopedContextPackRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| build_scoped_context_pack(req))
+    }
+
+    pub fn continuity(&self, req: &ContinuityRequest, tip: &str) -> Result<Value, CoreError> {
+        self.run(|| continuity(req, tip))
+    }
+
+    pub fn ibc_inbox(
+        &self,
+        req: &IbcInboxRequest,
+        tip: &str,
+        snapshot_source: &str,
+        store_binding_hash: Option<String>,
+    ) -> Result<Value, CoreError> {
+        self.run(|| ibc_inbox(req, tip, snapshot_source, store_binding_hash))
     }
 
     pub fn analyze_graph(&self, req: &GraphAnalysisRequest) -> Result<Value, CoreError> {
