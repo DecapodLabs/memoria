@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/DecapodLabs/memoria/compare/v0.4.0...v0.5.0) - 2026-12-26
+
+### Added
+
+- *(handoff)* deliver #170 bounded role-scoped handoff, #243 limit-1 control, reliance recovery & qualification ([#258](https://github.com/DecapodLabs/memoria/pull/258))
+- *(qual)* label superseded recall matches, add MCP context-pack, scope uncertainty, and 1 MiB cloud chunk cap (#243 #170 #167 #244)
+- *(qual)* enforce retrieval lifecycle boundaries, anti-contamination lineage, index identity, and strict MCP parity (#243 #182 #99 #122)
+- *(cloud)* add memoria.git-object-store.v1 Git-over-Object-Store sync, CLI, and remote helper
+
+### Fixed
+
+- *(ci,relevance)* install decapod on release-only PRs ([#256](https://github.com/DecapodLabs/memoria/pull/256)), close #137 PRISM incremental controls, and qualify #167 tamper matrix
+- *(cli)* drain bounded stdin before host-authority fail-closed check in librarian-mediated
+- *(views)* emit explicit unknown_derivation for absent DerivationKind and verify dead-session cross-client correction ([#170](https://github.com/DecapodLabs/memoria/pull/170))
+
+### Other
+
+- *(merge)* sync origin/main b4828d0c (#254 + #255) into #243/#170/#167/#244 convergence
+- *(merge)* sync origin/main 4fe9149d (#247 + #248) into memoria.git-object-store.v1
+- *(merge)* sync origin/main 4fe9149d (#247 + #248) into #243/#170/#167/#244 convergence
+- *(merge)* sync origin/main 44b0fb3 ([#245](https://github.com/DecapodLabs/memoria/pull/245)) into #243/#244 lifecycle and MCP convergence
+- *(merge)* sync origin/main 44b0fb3 ([#245](https://github.com/DecapodLabs/memoria/pull/245)) into memoria.git-object-store.v1
+- *(merge)* sync origin/main a038069a ([#254](https://github.com/DecapodLabs/memoria/pull/254)) into memoria.git-object-store.v1
+
 ## [0.4.0](https://github.com/DecapodLabs/memoria/compare/v0.3.0...v0.4.0) - 2026-12-26
 
 ### Added
