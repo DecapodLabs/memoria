@@ -183,6 +183,14 @@
       "proof_refs": [
         "tests/versioned_scoped_edits_171.rs"
       ]
+    },
+    {
+      "id": "chk_171_librarian_stdin_drain",
+      "summary": "Drain stdin before fail-closed MEMORIA_HOST_AUTHORITY_FILE check in librarian-mediated CLI handler to eliminate BrokenPipe race (#171)",
+      "input_digest": "sha256:1bc84d85b790907149707b606bb7d6b8707c8ab045c8a3c7e7960277ab23fff6",
+      "proof_refs": [
+        "tests/mcp_qualification_182.rs"
+      ]
     }
   ],
   "intents": {
@@ -226,33 +234,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Preserved exact 75fcef4 RememberRequest/ReviseRequest struct layouts via ScopedRememberRequest/ScopedReviseRequest so dual-root Pass-1 accepted-base verifiers compile unmodified (#171).",
-          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
-          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
+          "reason": "Re-verified after draining stdin before fail-closed host authority check in librarian-mediated CLI handler to eliminate BrokenPipe race (#171).",
+          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
+          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
           "spec_material_hash": "60b3be365c6a8646cfec01d9168a627bfc7fff26d2b02939354a6a3770fa69dc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented ScopedRememberRequest/ScopedReviseRequest compatibility and exact-content preview/approval policy+principal+destination+candidate_sha256 binding (#171).",
-          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
-          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
+          "reason": "Re-verified librarian-mediated stdin drain order preserves fail-closed MEMORIA_HOST_AUTHORITY_FILE boundary (#171).",
+          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
+          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
           "spec_material_hash": "f36e12a54493fe8c63b322a43106061adba5a3f1e559df16dab9477871b4ed05"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified zero edits to origin/main test files and added 6th test covering exact-content admission binding and source-specific vs assertion-wide withdrawal (#171).",
-          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
-          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
+          "reason": "Re-verified deterministic container execution after eliminating librarian-mediated SIGPIPE race (#171).",
+          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
+          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
           "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented unconditional pre-persistence secret rejection, scoped/MCP/revise/withdraw untrusted-instruction gate, exact-content approval binding, and source-specific vs assertion-wide withdrawal (#171).",
-          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
-          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
+          "reason": "Re-verified fail-closed host authority enforcement with zero store access prior to MEMORIA_HOST_AUTHORITY_FILE verification (#171).",
+          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
+          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
           "spec_material_hash": "90516cebb0189b1eea763f2cc3d0c6c776e153a25a9b55d572dad987e1ac096b"
         }
       ],
@@ -264,13 +272,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798243418Z"
+      "updated_at": "1798245496Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:ce16759b62ba7f86e426f7193d053a2527d5646b42dcbd5918e000c1f1336002",
+      "artifact_hash": "sha256:169a690ed827d6babfbb041344dd8fa64104f060d367f9be9b3db99dc0127a16",
       "checks": [
         {
           "name": "cargo-test-no-run",
@@ -287,6 +295,10 @@
         {
           "name": "full-workspace-sweep-pre-fix",
           "status": "partial"
+        },
+        {
+          "name": "linux-4lanes-ac13db03",
+          "status": "passed"
         },
         {
           "name": "regression_suites_sync_mcp_194_195_196_167_170_186_223_229",
@@ -354,10 +366,17 @@
             "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
             "kind": "trajectory_step_recorded",
             "sequence": 8
+          },
+          {
+            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
+            "event_id": "event:9",
+            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+            "kind": "trajectory_step_recorded",
+            "sequence": 9
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 8,
+        "next_sequence": 9,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAQA2CJA3YPG0NMMAW4BMX24": {
@@ -485,6 +504,22 @@
                 ],
                 "sequence": 8,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:9",
+                "observations": [
+                  "src/main.rs",
+                  "All 4 Linux proof lanes passed on ac13db03; fixed pre-existing SIGPIPE/BrokenPipe race in src/main.rs librarian-mediated handler by draining stdin before failing closed on missing MEMORIA_HOST_AUTHORITY_FILE."
+                ],
+                "proof_refs": [
+                  "linux-4lanes-ac13db03"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 9,
+                "validation_findings": []
               }
             ]
           }
@@ -493,6 +528,7 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "All 4 Linux proof lanes passed on ac13db03; fixed pre-existing SIGPIPE/BrokenPipe race in src/main.rs librarian-mediated handler by draining stdin before failing closed on missing MEMORIA_HOST_AUTHORITY_FILE.",
         "Derived Default on RememberRequest/ReviseRequest/WithdrawRequest and updated cloud_routing_and_object_cli.rs + dactyl_cloud_end_to_end.rs; full workspace tests compile with 0 errors and cloud-dactyl E2E passes 8/8.",
         "Full 59-suite cargo test --locked sweep passed 58/59 suites; fixed same-second identical initial commit SHA collision between store_a and store_b in init_store_repo by embedding store_id into README.md and commit message prior to full containerized decapod validate.",
         "Restored 100% backward-compatible RememberRequest/ReviseRequest struct layouts via ScopedRememberRequest/ScopedReviseRequest, reverted all edits to existing origin/main test files for dual-root Pass-1 compatibility, bound policy/principal/destination/candidate_sha256 into preview/approval digests, and proved source-specific vs assertion-wide withdrawal on independently supported #229 claims in Test #6."

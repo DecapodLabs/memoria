@@ -1226,6 +1226,9 @@ fn run() -> Result<Value, String> {
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "librarian-mediated" => {
+            // Drain stdin request before failing closed on missing host authority env
+            // so piped callers never observe a transient SIGPIPE/BrokenPipe race.
+            let req = input_from(&input_source, cmd_name)?;
             let policy_path = std::env::var("MEMORIA_HOST_AUTHORITY_FILE").map_err(|_| {
                 "MEMORIA_HOST_AUTHORITY_FILE must be set by the trusted host boundary (fail-closed)"
                     .to_string()
@@ -1233,7 +1236,7 @@ fn run() -> Result<Value, String> {
             let provider = FileBackedHostAuthority {
                 policy_path: std::path::PathBuf::from(policy_path),
             };
-            let resp = librarian_query_mediated(&provider, &input_from(&input_source, cmd_name)?, None)?;
+            let resp = librarian_query_mediated(&provider, &req, None)?;
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "librarian-boundaries" => Ok(os_isolation_boundaries()),
