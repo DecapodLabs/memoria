@@ -814,4 +814,105 @@ impl MemoriaEngine {
     pub fn check_draft_grounding(&self, req: &DraftGroundingRequest) -> Result<Value, CoreError> {
         self.run(|| check_draft_grounding(req))
     }
+
+    // --- #171 Versioned scoped edits, near-match review & single-assertion withdrawal ---
+
+    /// Return the exact sorted node IDs belonging to one logical assertion (root + all
+    /// `derived_from` chunks) at `rev`, preserving unrelated assertions strictly separate.
+    pub fn logical_assertion_members(
+        &self,
+        rev: &str,
+        node_id: u32,
+    ) -> Result<Vec<u32>, CoreError> {
+        self.run(|| {
+            let commit = revision(rev)?;
+            let snap = crate::store::Snapshot::load(&commit)?;
+            Ok(crate::bitemporal::logical_assertion_members(
+                &snap.graph,
+                node_id,
+            ))
+        })
+    }
+
+    /// Evaluate an optimistic-concurrency `ExpectedRecord` pin at `rev` without mutating Git.
+    /// Returns `Ok(json!({"status": "ok", "record_sha256": ...}))` or a structured conflict JSON.
+    pub fn check_expected_target(
+        &self,
+        rev: &str,
+        expected: &crate::scoped_edits::ExpectedRecord,
+        actual_target_id: Option<u32>,
+    ) -> Result<Value, CoreError> {
+        self.run(|| {
+            let commit = revision(rev)?;
+            let snap = crate::store::Snapshot::load(&commit)?;
+            let binding_ctx = crate::shared_domain::read_local_store_binding_context(
+                crate::retrieval::store_binding_from_git(None),
+            );
+            match crate::scoped_edits::evaluate_expected_target(
+                &commit,
+                &snap,
+                expected,
+                actual_target_id,
+                binding_ctx.configured_store_binding_hash.as_deref(),
+                binding_ctx.configured_store_id_raw.as_deref(),
+            ) {
+                Ok(digest) => Ok(json!({
+                    "status": "ok",
+                    "revision": commit,
+                    "node_id": expected.node_id,
+                    "record_sha256": digest,
+                })),
+                Err(conflict) => Ok(conflict),
+            }
+        })
+    }
+
+    /// Surface same-scope near-match review candidates at `rev` (`auto_update_permitted: false`).
+    pub fn find_near_match_candidates(
+        &self,
+        rev: &str,
+        candidate_text: &str,
+        candidate_labels: &std::collections::BTreeSet<String>,
+        max_sensitivity: Option<u8>,
+        limit: usize,
+    ) -> Result<Vec<Value>, CoreError> {
+        self.run(|| {
+            let commit = revision(rev)?;
+            let snap = crate::store::Snapshot::load(&commit)?;
+            let store = crate::retrieval::store_binding_from_git(None);
+            Ok(crate::scoped_edits::find_near_match_candidates(
+                &snap,
+                &commit,
+                store.as_deref(),
+                candidate_text,
+                candidate_labels,
+                max_sensitivity,
+                None,
+                limit,
+            ))
+        })
+    }
+
+    /// Withdraw exactly one logical assertion (including all of its chunks) on a pending
+    /// branch while preserving original Git bytes, history, and unrelated assertions (#171).
+    pub fn withdraw_logical_assertion(
+        &self,
+        req: &crate::scoped_edits::LocalWithdrawRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| {
+            let binding_ctx = crate::shared_domain::read_local_store_binding_context(
+                crate::retrieval::store_binding_from_git(None),
+            );
+            crate::scoped_edits::withdraw_logical_assertion_local(
+                req,
+                binding_ctx.configured_store_binding_hash.as_deref(),
+                binding_ctx.configured_store_id_raw.as_deref(),
+            )
+        })
+    }
+
+    /// Machine-readable report of client paths that enforce vs cannot enforce `#171` write-time policy.
+    pub fn edit_policy_enforcement(&self) -> Value {
+        crate::scoped_edits::edit_policy_enforcement_report()
+    }
 }

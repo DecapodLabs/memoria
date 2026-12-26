@@ -1047,6 +1047,7 @@ pub fn client_capabilities() -> Value {
                 "often_absent": ["source_url", "client_ref"],
                 "default_capture_mode": "offline_excerpt"
             }
-        ]
+        ],
+        "edit_policy_enforcement": crate::scoped_edits::edit_policy_enforcement_report()
     })
 }

@@ -10,7 +10,9 @@
 #![forbid(unsafe_code)]
 
 use crate::ops::{
-    provenance, recall, remember, revise, RecallRequest, RememberRequest, ReviseRequest,
+    provenance, recall, remember_scoped_with_client_context, revise_scoped_with_client_context,
+    withdraw_with_client_context, RecallRequest, ScopedRememberRequest, ScopedReviseRequest,
+    WithdrawRequest,
 };
 use crate::retrieval::scan_injection;
 use crate::store::status;
@@ -86,9 +88,31 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
     ];
 
     if allow_writes {
+        let expected_schema = json!({
+            "type": "object",
+            "properties": {
+                "store": { "type": "string" },
+                "revision": { "type": "string" },
+                "node_id": { "type": "integer", "minimum": 1 },
+                "record_sha256": { "type": "string" }
+            },
+            "required": ["store", "revision", "node_id", "record_sha256"],
+            "additionalProperties": false
+        });
+        let owner_auth_schema = json!({
+            "type": "object",
+            "properties": {
+                "approved": { "type": "boolean" },
+                "owner_id": { "type": "string" },
+                "approval_ref": { "type": "string" },
+                "store_id": { "type": "string" }
+            },
+            "required": ["approved", "owner_id"],
+            "additionalProperties": false
+        });
         tools.push(json!({
             "name": "memoria_remember",
-            "description": "Append a new schema-validated note (requires complete 14-field classification) to the configured store. Never overwrites existing history.",
+            "description": "Append a new schema-validated note (requires complete 14-field classification) to the configured store. Enforces pre-publication secret/injection checks, versioned expected pins, near-match review candidates, and explicit owner authorization for preference/profile promotion. Never overwrites existing history.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -97,8 +121,29 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "title": { "type": "string" },
                     "url": { "type": "string" },
                     "labels": { "type": "array", "items": { "type": "string" } },
+                    "time": { "type": "integer", "minimum": 0 },
                     "sync": { "type": "boolean" },
-                    "classification": { "type": "object" }
+                    "no_pr": { "type": "boolean" },
+                    "classification": { "type": "object" },
+                    "supersedes": { "type": "integer", "minimum": 1 },
+                    "supersedes_reason": { "type": "string" },
+                    "evidence_ref": { "type": "string" },
+                    "asserted_by": { "type": "string" },
+                    "source_revision": { "type": "string" },
+                    "links": { "type": "array", "items": { "type": "object" } },
+                    "expected": expected_schema,
+                    "expected_revision": { "type": "string" },
+                    "expected_version": { "type": "string" },
+                    "expected_store": { "type": "string" },
+                    "expected_store_id": { "type": "string" },
+                    "expected_record_sha256": { "type": "string" },
+                    "destination": { "type": "object" },
+                    "audience": { "type": "string" },
+                    "store_kind": { "type": "string" },
+                    "owner_authorized": { "type": "boolean" },
+                    "owner_authorization": owner_auth_schema,
+                    "preview": { "type": "boolean" },
+                    "approval": { "type": "string" }
                 },
                 "required": ["text", "classification"],
                 "additionalProperties": false
@@ -106,7 +151,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
         }));
         tools.push(json!({
             "name": "memoria_revise",
-            "description": "Record a linked superseding revision for an existing note in the configured store, preserving full temporal history.",
+            "description": "Record a linked superseding revision for an existing note in the configured store, enforcing expected version/store conflict detection, near-match review abstention, explicit owner authorization for preference promotion, and pre-publication safety checks while preserving full temporal history.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -114,10 +159,58 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "query": { "type": "string" },
                     "new_text": { "type": "string" },
                     "reason": { "type": "string" },
+                    "evidence_ref": { "type": "string" },
+                    "source": { "type": "string" },
+                    "labels": { "type": "array", "items": { "type": "string" } },
+                    "links": { "type": "array", "items": { "type": "object" } },
                     "classification": { "type": "object" },
-                    "sync": { "type": "boolean" }
+                    "expected": expected_schema,
+                    "expected_revision": { "type": "string" },
+                    "expected_version": { "type": "string" },
+                    "expected_store": { "type": "string" },
+                    "expected_store_id": { "type": "string" },
+                    "expected_record_sha256": { "type": "string" },
+                    "revision": { "type": "string" },
+                    "destination": { "type": "object" },
+                    "audience": { "type": "string" },
+                    "store_kind": { "type": "string" },
+                    "owner_authorized": { "type": "boolean" },
+                    "owner_authorization": owner_auth_schema,
+                    "sync": { "type": "boolean" },
+                    "no_pr": { "type": "boolean" }
                 },
                 "required": ["new_text"],
+                "additionalProperties": false
+            }
+        }));
+        tools.push(json!({
+            "name": "memoria_withdraw",
+            "description": "Withdraw exactly one logical assertion (including all of its derived_from chunks and derived views) while preserving unrelated assertions and original Git history. Distinct from revision/supersession and hard redaction.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target_id": { "type": "integer", "minimum": 1 },
+                    "reason": { "type": "string" },
+                    "source": { "type": "string" },
+                    "asserted_by": { "type": "string" },
+                    "evidence_ref": { "type": "string" },
+                    "expected": expected_schema,
+                    "expected_revision": { "type": "string" },
+                    "expected_version": { "type": "string" },
+                    "expected_store": { "type": "string" },
+                    "expected_store_id": { "type": "string" },
+                    "expected_record_sha256": { "type": "string" },
+                    "destination": { "type": "object" },
+                    "audience": { "type": "string" },
+                    "store_kind": { "type": "string" },
+                    "owner_authorized": { "type": "boolean" },
+                    "owner_authorization": owner_auth_schema,
+                    "derived_view_path": { "type": "string" },
+                    "time": { "type": "integer", "minimum": 0 },
+                    "sync": { "type": "boolean" },
+                    "no_pr": { "type": "boolean" }
+                },
+                "required": ["target_id", "reason"],
                 "additionalProperties": false
             }
         }));
@@ -131,6 +224,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
         "allow_writes": allow_writes,
         "destructive_overwrite_or_delete_supported": false,
         "store_override_via_tool_args_allowed": false,
+        "edit_policy_enforcement": crate::scoped_edits::edit_policy_enforcement_report(),
         "tools": tools
     })
 }
@@ -247,6 +341,27 @@ fn tool_err_classified(default_code: &str, message: &str) -> Value {
         "cloud_auth_required"
     } else if message.starts_with("CLOUD_TRANSPORT_UNAVAILABLE:") {
         "cloud_transport_unavailable"
+    } else if message.starts_with("PREFERENCE_PROMOTION_UNAUTHORIZED:") {
+        "preference_promotion_unauthorized"
+    } else if message.starts_with("SENSITIVE_INPUT_REJECTED:") {
+        "sensitive_input_rejected"
+    } else if message.starts_with("UNTRUSTED_INSTRUCTION_REJECTED:") {
+        "untrusted_instruction_rejected"
+    } else if message.starts_with("WRONG_STORE_ID:")
+        || message.starts_with("WRONG_STORE_KIND:")
+        || message.starts_with("AUDIENCE_MISMATCH:")
+        || message.starts_with("AMBIGUOUS_DESTINATION:")
+        || message.starts_with("CROSS_STORE_OR_UNRELATED_REVISION:")
+    {
+        "store_binding_denied"
+    } else if message.starts_with("READ_ONLY_ROLE_DENIED:") {
+        "read_only_role_denied"
+    } else if message.starts_with("AMBIGUOUS_TARGET:") {
+        "ambiguous_target"
+    } else if message.starts_with("CLASSIFICATION_") {
+        "classification_invalid"
+    } else if message.starts_with("EXPECTED_PIN_") {
+        "expected_pin_invalid"
     } else {
         default_code
     };
@@ -393,8 +508,8 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             "memoria_remember requires starting `memoria mcp serve --allow-writes`",
                         )
                     } else {
-                        match serde_json::from_value::<RememberRequest>(args) {
-                            Ok(req) => match remember(req) {
+                        match serde_json::from_value::<ScopedRememberRequest>(args) {
+                            Ok(req) => match remember_scoped_with_client_context(req, true) {
                                 Ok(v) => tool_ok(v),
                                 Err(e) => tool_err_classified("remember_failed", &e),
                             },
@@ -411,8 +526,8 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             "memoria_revise requires starting `memoria mcp serve --allow-writes`",
                         )
                     } else {
-                        match serde_json::from_value::<ReviseRequest>(args) {
-                            Ok(req) => match revise(req) {
+                        match serde_json::from_value::<ScopedReviseRequest>(args) {
+                            Ok(req) => match revise_scoped_with_client_context(req, true) {
                                 Ok(v) => tool_ok(v),
                                 Err(e) => tool_err_classified("revise_failed", &e),
                             },
@@ -422,9 +537,27 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         }
                     }
                 }
+                "memoria_withdraw" => {
+                    if !cfg.allow_writes {
+                        tool_err(
+                            "read_only_session_denied",
+                            "memoria_withdraw requires starting `memoria mcp serve --allow-writes`",
+                        )
+                    } else {
+                        match serde_json::from_value::<WithdrawRequest>(args) {
+                            Ok(req) => match withdraw_with_client_context(req, true) {
+                                Ok(v) => tool_ok(v),
+                                Err(e) => tool_err_classified("withdraw_failed", &e),
+                            },
+                            Err(e) => {
+                                tool_err("invalid_arguments", &format!("invalid WithdrawRequest: {e}"))
+                            }
+                        }
+                    }
+                }
                 "memory_write" | "memory_delete" => tool_err(
                     "destructive_mutation_unsupported",
-                    "Memoria is append-only Git-native; destructive path overwrite/delete is refused by design (use memoria_remember / memoria_revise)",
+                    "Memoria is append-only Git-native; destructive path overwrite/delete is refused by design (use memoria_remember / memoria_revise / memoria_withdraw)",
                 ),
                 other => tool_err("unknown_tool", &format!("unknown tool '{other}'")),
             };

@@ -248,12 +248,75 @@ pub struct BitemporalRecord {
     pub retention_until: Option<i64>,
 }
 
-/// Returns true iff `node_id` is currently withdrawn in `graph`.
+/// Resolve a node ID to its canonical logical-assertion root by walking single
+/// unpinned chunk links created by multi-chunk logical capture (`remember`):
+/// a node `c` is a chunk of `p` iff `c` has a single bare `derived_from -> p` edge,
+/// shares `p`'s provenance and labels, and `p` carries the canonical `long_body`
+/// overflow attachment. User-authored `derived_from` dependency decisions remain
+/// strictly separate logical assertions and are never conflated with chunks (#171).
+pub fn logical_assertion_root(graph: &Graph, node_id: u32) -> u32 {
+    let mut current = node_id;
+    let mut visited = Set::new();
+    visited.insert(current);
+    while let Some(ctx) = graph.nodes.get(&current) {
+        if ctx.edges.len() == 1
+            && ctx.edges[0].kind == "derived_from"
+            && ctx.edges[0].source_revision.is_none()
+            && ctx.edges[0].reason.is_none()
+            && ctx.edges[0].asserted_by.is_none()
+            && ctx.edges[0].evidence_ref.is_none()
+        {
+            let parent = ctx.edges[0].target;
+            let parent_has_long_body = graph
+                .attachments
+                .get(&parent)
+                .is_some_and(|atts| atts.iter().any(|a| a.kind == "long_body"));
+            if parent_has_long_body
+                && graph.nodes.get(&parent).is_some_and(|pctx| {
+                    pctx.provenance == ctx.provenance && pctx.labels == ctx.labels
+                })
+                && visited.insert(parent)
+            {
+                current = parent;
+                continue;
+            }
+        }
+        break;
+    }
+    current
+}
+
+/// Return the exact sorted node IDs comprising one logical assertion: its
+/// canonical root followed by every chunk node derived from that root (#171).
+/// Never includes unrelated assertions or independent downstream decisions.
+pub fn logical_assertion_members(graph: &Graph, node_id: u32) -> Vec<u32> {
+    if !graph.nodes.contains_key(&node_id) {
+        return Vec::new();
+    }
+    let root = logical_assertion_root(graph, node_id);
+    let mut members = vec![root];
+    for &id in graph.nodes.keys() {
+        if id != root && logical_assertion_root(graph, id) == root {
+            members.push(id);
+        }
+    }
+    members
+}
+
+/// Returns true iff `node_id` (or its logical-assertion chunk root) is currently withdrawn in `graph`.
 pub fn is_withdrawn_current(graph: &Graph, node_id: u32) -> bool {
-    matches!(
+    if matches!(
         graph.bitemporal.get(&node_id).map(|r| &r.status),
         Some(GuidanceStatus::Withdrawn { .. })
-    )
+    ) {
+        return true;
+    }
+    let root = logical_assertion_root(graph, node_id);
+    root != node_id
+        && matches!(
+            graph.bitemporal.get(&root).map(|r| &r.status),
+            Some(GuidanceStatus::Withdrawn { .. })
+        )
 }
 
 /// Query request for bitemporal, scope-aware recall (#110).
@@ -450,7 +513,12 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
     let mut withdrawn_or_invalidated_premises: Set<u32> = Set::new();
 
     for (&id, ctx) in &snap.graph.nodes {
-        let rec = snap.graph.bitemporal.get(&id);
+        let root_id = logical_assertion_root(&snap.graph, id);
+        let rec = snap
+            .graph
+            .bitemporal
+            .get(&id)
+            .or_else(|| (root_id != id).then(|| snap.graph.bitemporal.get(&root_id)).flatten());
         let is_known = match (req.as_of_known, rec.and_then(|r| r.temporal.known_at.as_ref()).and_then(|p| p.timestamp)) {
             (Some(k), Some(kt)) => kt <= k,
             _ => true,
@@ -493,7 +561,12 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
     let mut candidates: Vec<CandidateEval> = Vec::new();
 
     for (&id, datagram) in &snap.records {
-        let rec = snap.graph.bitemporal.get(&id);
+        let root_id = logical_assertion_root(&snap.graph, id);
+        let rec = snap
+            .graph
+            .bitemporal
+            .get(&id)
+            .or_else(|| (root_id != id).then(|| snap.graph.bitemporal.get(&root_id)).flatten());
         let att = snap.graph.attention.get(&id).copied();
 
         // 1. Unconditional redaction & sensitivity & retention gates (apply even to historical queries!).
