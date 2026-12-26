@@ -48,17 +48,22 @@ jobs:
           fi
           DATA_ONLY=true
           RELEASE_CANDIDATE=false
+          CASCADE_CANDIDATE=false
           if [ "${EVENT_NAME}" = "pull_request" ]; then
             case "${PR_HEAD_REF}" in
               release-plz-*|release-please--*)
                 RELEASE_CANDIDATE=true
                 ;;
+              cascade/deps-upgrade)
+                CASCADE_CANDIDATE=true
+                ;;
             esac
-            if [ "${RELEASE_CANDIDATE}" = "false" ] && printf '%s' "${PR_LABELS_JSON:-[]}" | jq -e 'type == "array" and index("release") != null' >/dev/null 2>&1; then
+            if [ "${RELEASE_CANDIDATE}" = "false" ] && [ "${CASCADE_CANDIDATE}" = "false" ] && printf '%s' "${PR_LABELS_JSON:-[]}" | jq -e 'type == "array" and index("release") != null' >/dev/null 2>&1; then
               RELEASE_CANDIDATE=true
             fi
           fi
           RELEASE_ONLY="${RELEASE_CANDIDATE}"
+          CASCADE_ONLY="${CASCADE_CANDIDATE}"
           while IFS= read -r line; do
             [ -z "$line" ] && continue
             meta="${line%%	*}"
@@ -93,7 +98,21 @@ jobs:
                 RELEASE_ONLY=false
               fi
             fi
+            if [ "${CASCADE_ONLY}" = "true" ]; then
+              case "$path" in
+                crates/memoria-core/Cargo.toml|Cargo.lock) ;;
+                *)
+                  CASCADE_ONLY=false
+                  ;;
+              esac
+              if [ "$mode" != "100644" ] || [ "$status" != "M" ]; then
+                CASCADE_ONLY=false
+              fi
+            fi
           done <<< "${DIFF_LINES}"
+          if [ "${CASCADE_ONLY}" = "true" ]; then
+            RELEASE_ONLY=true
+          fi
           echo "data_only=${DATA_ONLY}" >> "$GITHUB_OUTPUT"
           echo "release_only=${RELEASE_ONLY}" >> "$GITHUB_OUTPUT"
       - name: Fetch full history only for full governance validation

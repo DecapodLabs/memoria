@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "22c9c250e648314d6d1187460995c2ecc04d7d63",
+    "accepted_commit": "129f1055dbd910fc4233e10b0b49d16ccdd18834",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -46,6 +46,11 @@
       "claim:issue-229-derived-replay": {
         "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
         "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
+        "status": "open"
+      },
+      "claim:memoria-137-167-release-ci": {
+        "falsifier": "Any test in qualification_137_167_closure, evolving_relevance_132, qualification_workstream_c_glacier_prism_ibc, verifiable_recall_and_walkthrough_167_173, sync, or packaging fails, or canonical Linux container decapod validate rejects the candidate.",
+        "statement": "Release-only PRs install decapod before cargo test --locked; src/relevance.rs recovers from interrupted local mirror writes via canonical Git, excludes archived sources, and supports non-destructive reverted corrections with incremental-vs-clean parity (#137); verify-provenance fails closed on single-dimension accepted-revision, writer-binding, and record/edge-scope tampering with bounded #86 payload overhead (#167).",
         "status": "open"
       },
       "claim:memoria-cloud-git-object-store": {
@@ -119,47 +124,55 @@
     }
   },
   "change": {
-    "id": "change_01MARX86GV738Z2QMM0QY6SCSW",
-    "base_commit": "22c9c250e648314d6d1187460995c2ecc04d7d63",
+    "id": "change_01MAT8FVD17V86EGWAXK13CP4X",
+    "base_commit": "129f1055dbd910fc4233e10b0b49d16ccdd18834",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-137-167-release-ci": {
-      "statement": "Release-only PRs install decapod before cargo test --locked; src/relevance.rs recovers from interrupted local mirror writes via canonical Git, excludes archived sources, and supports non-destructive reverted corrections with incremental-vs-clean parity (#137); verify-provenance fails closed on single-dimension accepted-revision, writer-binding, and record/edge-scope tampering with bounded #86 payload overhead (#167).",
-      "falsifier": "Any test in qualification_137_167_closure, evolving_relevance_132, qualification_workstream_c_glacier_prism_ibc, verifiable_recall_and_walkthrough_167_173, sync, or packaging fails, or canonical Linux container decapod validate rejects the candidate.",
-      "status": "open"
+    "release-cascade-e2e": {
+      "statement": "dactyl -> memoria -> decapod release cascade installs cached decapod before full-feature tests in cascade-upgrade.yml, commits/titles upgrade PRs as fix(deps) matching .github/release.toml release_commits, admits verified cascade/deps-upgrade PRs touching only crates/memoria-core/Cargo.toml and/or Cargo.lock (100644 M) into decapod-validate.yml release_only fail-closed path, guards release.yml --expected-target to GITHUB_REF_TYPE==tag so workflow_call from release-cut.yml builds and promotes archives cleanly, mints per-target GitHub App tokens in emit-release-cascade failing only on DecapodLabs/decapod failure when credentials are configured, and preserves fail-closed epistemic dispute custody in src/decapod_kernel.rs under Decapod v0.204.0+ state backend.",
+      "falsifier": "Any packaging unit test, Rust epistemic reconciliation test, or positive/negative control fails, cascade-upgrade.yml omits decapod install before cargo test or uses chore(deps), decapod-validate.yml admits non-allowlisted paths/modes/statuses or spoofed branch names, release.yml passes --expected-target on branch push workflow_call or fails DecapodLabs/decapod dispatch when optional target token minting fails, or decapod validate fails.",
+      "status": "supported",
+      "proof_refs": [
+        "packaging/test_cascade_upgrade_deps.py::TestCascadeWorkflowInvariants::test_cascade_upgrade_workflow_invariants",
+        "packaging/test_release.py::ReleaseTests::test_decapod_validate_release_only_classifier_positive_and_negative_controls",
+        "packaging/test_release.py::ReleaseTests::test_emit_release_cascade_per_target_dispatch_and_optional_notices",
+        "packaging/test_release.py::ReleaseTests::test_release_plan_expected_target_guard_for_workflow_call_vs_tag_push",
+        "tests/epistemic_reconciliation_138_168.rs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-137-167-release-ci-final",
-      "summary": "Fixed decapod-validate.yml release_only Decapod tool availability (#256) with reconciled reviewed_sources_digest, fixed #137 PRISM interrupted-refresh recovery / archived source exclusion / non-destructive reverted corrections, and added #137/#167 closure suite (38/38 Rust tests pass).",
-      "input_digest": "sha256:dd434ca7a30d4439a9969904e8454a214f6bfa473b3c9b97b3df98a8bb397bf1"
+      "id": "cp-release-cascade-final",
+      "summary": "Fix dactyl -> memoria -> decapod release cascade end-to-end across cascade-upgrade.yml, decapod-validate.yml, release.yml, src/decapod_kernel.rs (v0.204.0 state-backend compatibility), packaging tests, packaging/README.md, living specs, and reviewed_sources_digest",
+      "input_digest": "sha256:26770e35b3d4acab2d2f3f4331c44f3718bf3d74b98826ff17651c758d73d392",
+      "proof_refs": [
+        "packaging/test_cascade_upgrade_deps.py",
+        "packaging/test_release.py",
+        "tests/epistemic_reconciliation_138_168.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MARX86GV738Z2QMM0QY6SCSW": {
+    "intent:change_01MAT8FVD17V86EGWAXK13CP4X": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        ".github/workflows/decapod-validate.yml",
-        "src/relevance.rs",
-        "tests/qualification_137_167_closure.rs",
-        ".decapod/managed/specs",
-        ".decapod/config.toml"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
+      "id": "intent:change_01MAT8FVD17V86EGWAXK13CP4X",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
-      "refined_intent": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
+      "raw_intent": "Fix dactyl -> memoria -> decapod release cascade end-to-end\n\nFix dactyl -> memoria -> decapod release cascade end-to-end across cascade-upgrade.yml, decapod-validate.yml, release.yml, src/decapod_kernel.rs (v0.204.0 state-backend obligation compatibility), packaging tests, packaging/README.md, and living specs",
+      "refined_intent": "Fix dactyl -> memoria -> decapod release cascade end-to-end\n\nFix dactyl -> memoria -> decapod release cascade end-to-end across cascade-upgrade.yml, decapod-validate.yml, release.yml, src/decapod_kernel.rs (v0.204.0 state-backend obligation compatibility), packaging tests, packaging/README.md, and living specs",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -172,103 +185,207 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
+      "intent": "Make the dactyl -> memoria -> decapod release cascade work 100% end-to-end: (1) install cached decapod via cargo-binstall before cargo test --locked --all-features and switch commit/PR title to fix(deps) in .github/workflows/cascade-upgrade.yml so release-plz cuts a new memoria release; (2) extend .github/workflows/decapod-validate.yml release_only classifier fail-closed for verified cascade/deps-upgrade PRs modifying only crates/memoria-core/Cargo.toml and/or Cargo.lock (mode 100644, status M); (3) fix .github/workflows/release.yml tag-push --expected-target guard for workflow_call and switch emit-release-cascade to per-target GitHub App token minting so DecapodLabs/decapod dispatch always succeeds even when optional targets lack App installation; (4) preserve fail-closed epistemic obligation custody in src/decapod_kernel.rs when Decapod v0.204.0+ Git-native Memoria sidecar returns STATE_OBLIGATION_SQLITE_UNSUPPORTED so tests/epistemic_reconciliation_138_168.rs passes under decapod 0.204.0; (5) cover all workflow and dispatch invariants in packaging unit tests, update living specs and packaging/README.md, and reconcile reviewed_sources_digest in .decapod/config.toml.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate"
+        "python3 -m unittest discover -s packaging -v",
+        "decapod validate --format json"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated canonical ARCHITECTURE.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
-          "spec_material_hash": "9bd04463dda0cee0d2698bca46e1a56b9dc50ae21adbce4999ea60177dad6758"
+          "reason": "Documented end-to-end dactyl -> memoria -> decapod release cascade topology, decapod CLI caching before cascade tests, cascade/deps-upgrade fail-closed release_only boundary, tag-push expected-target guard for workflow_call, per-target GitHub App token minting in emit-release-cascade, and src/decapod_kernel.rs v0.204.0 state-backend obligation compatibility.",
+          "reviewed_code_fingerprint": "6b483b499c95913298aaa79ac50447e26c7fc84672605433587108e87b2a7500",
+          "reviewed_diff_fingerprint": "2007e4b1b7114449d4f1ee0eece13fbd4a3ff5815e387c46c78b43566ac6f408",
+          "spec_material_hash": "b16860fa4b047b66d97dc379816d96c71394ae091558404932f70572b1ad6ebc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated canonical INTERFACES.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
-          "spec_material_hash": "b477694fc8ff715343cb6691fa3e5370493341256f6dab5d79332cf1306c233f"
+          "reason": "Documented cascade-upgrade.yml fix(deps) conventional-commit trigger interface, decapod-validate.yml cascade/deps-upgrade classify contract (100644 M on crates/memoria-core/Cargo.toml and/or Cargo.lock), release.yml GITHUB_REF_TYPE==tag expected-target contract, per-target upstream-release-published dispatch/exit/summary semantics, and epistemic CLI state-backend obligation binding.",
+          "reviewed_code_fingerprint": "6b483b499c95913298aaa79ac50447e26c7fc84672605433587108e87b2a7500",
+          "reviewed_diff_fingerprint": "2007e4b1b7114449d4f1ee0eece13fbd4a3ff5815e387c46c78b43566ac6f408",
+          "spec_material_hash": "f02a04fb2429b31d014ed1fe7de0d2a401c8e65bc581906cc766b6b886a00ad5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated canonical OPERATIONS.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
-          "spec_material_hash": "6ae3fa0047d763f5462f32d6dc99a4cac8901f759d99404dc887dfe518779d09"
+          "reason": "Updated automated release cuts, per-target release cascade emission, dactyl-db upgrade cadence (decapod binstall cache + fix(deps)), verified release_only & cascade PR validation, and hosted CI tool-caching operations.",
+          "reviewed_code_fingerprint": "6b483b499c95913298aaa79ac50447e26c7fc84672605433587108e87b2a7500",
+          "reviewed_diff_fingerprint": "2007e4b1b7114449d4f1ee0eece13fbd4a3ff5815e387c46c78b43566ac6f408",
+          "spec_material_hash": "fcd9b91df20d73f047e49392a49009fc433eac8f6aa28bb3af2c4d4f77148736"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated canonical SECURITY.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
+          "reason": "No security policy downgrade or trust boundary expansion; cascade/deps-upgrade release_only rule is strictly fail-closed (exact branch, 100644 M on crates/memoria-core/Cargo.toml and/or Cargo.lock), per-target App token minting narrows blast radius per repository, src/decapod_kernel.rs retains strict SQLite obligation checks and task-bound state-obligation checks on STATE_OBLIGATION_SQLITE_UNSUPPORTED only, and .decapod/config.toml updates only reviewed_sources_digest.",
+          "reviewed_code_fingerprint": "6b483b499c95913298aaa79ac50447e26c7fc84672605433587108e87b2a7500",
+          "reviewed_diff_fingerprint": "2007e4b1b7114449d4f1ee0eece13fbd4a3ff5815e387c46c78b43566ac6f408",
           "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
+      "title": "Fix dactyl -> memoria -> decapod release cascade end-to-end",
       "todo_ids": [
-        "bugs_01marx796vcn39qh"
+        "bugs_01mat8fskszp6m7s"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798279810Z"
+      "updated_at": "1798325139Z"
     },
     "trajectory": {
       "active_boundaries": [
+        "Canonical Debian Linux ARM64 proof container (Dockerfile.decapod, decapod 0.204.0)",
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:271b23ce667cd3a8633fd9ae84736e62732106401e3ccb79edcead10ff50f4d0",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:f5484ada8da8f8f6826e4c1ed9779d66883ab01c7a83daf9cb0d76c8c432ef0f",
+      "checks": [
+        {
+          "name": "epistemic-reconciliation-decapod-0.204.0",
+          "status": "passed"
+        },
+        {
+          "name": "packaging-unit-tests",
+          "status": "passed"
+        },
+        {
+          "name": "workflow-yaml-syntax",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
+            "intent_id": "intent:change_01MAT8FVD17V86EGWAXK13CP4X",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
+            "intent_id": "intent:change_01MAT8FVD17V86EGWAXK13CP4X",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MAT8FVDMJP0Y7S0J60BE168E",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MAT8FVD17V86EGWAXK13CP4X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MAT8FVDMJP0Y7S0J60BE168E": {
+            "evidence_only": true,
+            "id": "branch_01MAT8FVDMJP0Y7S0J60BE168E",
+            "intent_id": "intent:change_01MAT8FVD17V86EGWAXK13CP4X",
+            "steps": [
+              {
+                "action": "verification",
+                "command": "uv run --python 3.12 python3 -m unittest discover -s packaging -v",
+                "custody_event_id": "event:4",
+                "observations": [
+                  ".github/workflows/cascade-upgrade.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  ".github/workflows/release.yml",
+                  ".github/workflows/release-cut.yml",
+                  ".github/release.toml",
+                  "src/decapod_kernel.rs",
+                  "tests/epistemic_reconciliation_138_168.rs",
+                  "packaging/test_cascade_upgrade_deps.py",
+                  "packaging/test_release.py",
+                  "packaging/README.md",
+                  ".decapod/config.toml",
+                  ".github/workflows/cascade-upgrade.yml",
+                  ".github/workflows/decapod-validate.yml",
+                  ".github/workflows/release.yml",
+                  "src/decapod_kernel.rs",
+                  "packaging/test_cascade_upgrade_deps.py",
+                  "packaging/test_release.py",
+                  "packaging/README.md",
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  "uv run --python 3.12 python3 -m unittest discover -s packaging -v: Ran 49 tests, OK; cargo test --locked --test epistemic_reconciliation_138_168 under decapod 0.204.0: 5 passed, 0 failed; reviewed_sources_digest reconciled to sha256:0d25a45869731cc88d8a4ebc67fc971ddacf9dc127ca3d58c87c52b6c379fb81"
+                ],
+                "proof_refs": [
+                  "packaging-unit-tests",
+                  "workflow-yaml-syntax",
+                  "epistemic-reconciliation-decapod-0.204.0"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "actionlint .github/workflows/cascade-upgrade.yml .github/workflows/decapod-validate.yml .github/workflows/release.yml",
+        "cargo test --locked --test epistemic_reconciliation_138_168",
+        "uv run --python 3.12 python3 -m unittest discover -s packaging -v"
+      ],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
-      "modified_files": [],
+      "evidence": [
+        "uv run --python 3.12 python3 -m unittest discover -s packaging -v: Ran 49 tests, OK; cargo test --locked --test epistemic_reconciliation_138_168 under decapod 0.204.0: 5 passed, 0 failed; reviewed_sources_digest reconciled to sha256:0d25a45869731cc88d8a4ebc67fc971ddacf9dc127ca3d58c87c52b6c379fb81"
+      ],
+      "inspected_files": [
+        ".decapod/config.toml",
+        ".github/release.toml",
+        ".github/workflows/cascade-upgrade.yml",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/release-cut.yml",
+        ".github/workflows/release.yml",
+        "packaging/README.md",
+        "packaging/test_cascade_upgrade_deps.py",
+        "packaging/test_release.py",
+        "src/decapod_kernel.rs",
+        "tests/epistemic_reconciliation_138_168.rs"
+      ],
+      "intent_id": "intent:change_01MAT8FVD17V86EGWAXK13CP4X",
+      "modified_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".github/workflows/cascade-upgrade.yml",
+        ".github/workflows/decapod-validate.yml",
+        ".github/workflows/release.yml",
+        "packaging/README.md",
+        "packaging/test_cascade_upgrade_deps.py",
+        "packaging/test_release.py",
+        "src/decapod_kernel.rs"
+      ],
       "next_transitions": [
+        "Checkpoint staged candidate, commit, and run plain decapod validate --format json",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         ".decapod/config.toml",
-        ".decapod/managed/specs",
+        ".decapod/managed/specs/",
+        ".github/workflows/cascade-upgrade.yml",
         ".github/workflows/decapod-validate.yml",
-        "src/relevance.rs",
-        "tests/qualification_137_167_closure.rs"
+        ".github/workflows/release.yml",
+        "packaging/",
+        "root",
+        "src/decapod_kernel.rs"
       ],
-      "run_id": "branch_01MARX86MM3S0WG2TV6K4MB9Z6",
+      "run_id": "branch_01MAT8FVDMJP0Y7S0J60BE168E",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01marx796vcn39qh",
+      "task_id": "bugs_01mat8fskszp6m7s",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

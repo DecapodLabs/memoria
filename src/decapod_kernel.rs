@@ -310,20 +310,41 @@ pub fn epistemic_open_investigation(
     }
 
     let intent = format!("Adjudicate epistemic dispute {dispute_id}: {subject}");
-    let ob_raw = run_decapod_raw_in_dir(
+    let obligation_id = match run_decapod_raw_in_dir(
         &wt_dir,
         Some(agent_id),
         &["obligation", "add", "--intent", &intent, "--risk", "high"],
-    )?;
-    let obligation_id = ob_raw
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("Obligation added:"))
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| {
-            format!("KERNEL_UNSUPPORTED: could not parse obligation id from `{ob_raw}`")
-        })?
-        .to_string();
+    ) {
+        Ok(ob_raw) => ob_raw
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("Obligation added:"))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                format!("KERNEL_UNSUPPORTED: could not parse obligation id from `{ob_raw}`")
+            })?
+            .to_string(),
+        Err(err) if err.contains("STATE_OBLIGATION_SQLITE_UNSUPPORTED") => {
+            let state_ob_id = format!("state-obligation:{todo_id}");
+            let ob_comment = format!(
+                "[epistemic:obligation:opened] id={state_ob_id} risk=high dispute={dispute_id} intent={intent}"
+            );
+            let _ = run_decapod_raw_in_dir(
+                &wt_dir,
+                Some(agent_id),
+                &[
+                    "todo",
+                    "comment",
+                    "--id",
+                    &todo_id,
+                    "--comment",
+                    &ob_comment,
+                ],
+            )?;
+            state_ob_id
+        }
+        Err(err) => return Err(err),
+    };
 
     let policy_operation = format!("memoria epistemic-admit {dispute_id}");
     let grant = run_decapod_json_in_dir(
@@ -608,7 +629,7 @@ pub fn epistemic_admit_resolution(req: &EpistemicAdmitRequest) -> Result<KernelR
         ));
     }
 
-    let _ = run_decapod_raw_in_dir(
+    match run_decapod_raw_in_dir(
         &req.worktree_dir,
         Some(adjudicator),
         &[
@@ -619,7 +640,32 @@ pub fn epistemic_admit_resolution(req: &EpistemicAdmitRequest) -> Result<KernelR
             "--commit",
             &req.commit_sha,
         ],
-    )?;
+    ) {
+        Ok(_) => {}
+        Err(err)
+            if err.contains("STATE_OBLIGATION_SQLITE_UNSUPPORTED")
+                && req.decapod_obligation_id
+                    == format!("state-obligation:{}", req.decapod_todo_id) =>
+        {
+            let ob_comment = format!(
+                "[epistemic:obligation:completed] id={} commit={} adjudicator={adjudicator}",
+                req.decapod_obligation_id, req.commit_sha
+            );
+            let _ = run_decapod_raw_in_dir(
+                &req.worktree_dir,
+                Some(adjudicator),
+                &[
+                    "todo",
+                    "comment",
+                    "--id",
+                    &req.decapod_todo_id,
+                    "--comment",
+                    &ob_comment,
+                ],
+            )?;
+        }
+        Err(err) => return Err(err),
+    }
 
     let disposition = req.disposition.clone().unwrap_or_else(|| {
         if !req.partial_exception_node_ids.is_empty() {
