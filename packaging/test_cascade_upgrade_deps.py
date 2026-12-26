@@ -441,9 +441,17 @@ class TestCascadeWorkflowInvariants(unittest.TestCase):
             "packaging/cascade_upgrade_deps.py",
             'if [ "$rc" -eq 3 ]',
             "waiting_on_upstream",
+            "name: Cache cargo-binstall and Decapod",
+            "~/.cargo/bin/cargo-binstall",
+            "~/.cargo/bin/decapod",
+            "key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}",
+            "uses: cargo-bins/cargo-binstall@main",
+            "run: cargo binstall --no-confirm decapod",
             "cargo test --locked --all-features",
             "python3 -m unittest discover -s packaging -v",
             "cascade/deps-upgrade",
+            'git commit -m "fix(deps): upgrade dactyl-db to v${NEXT_VERSION}"',
+            'pr_title="fix(deps): upgrade dactyl-db to v${NEXT_VERSION}"',
             "CASCADE_APP_ID",
             "CASCADE_APP_PRIVATE_KEY",
             "GH_APP_ID",
@@ -454,6 +462,26 @@ class TestCascadeWorkflowInvariants(unittest.TestCase):
         ]
         for needle in required_snippets:
             self.assertIn(needle, text, msg=f"cascade-upgrade.yml missing required contract: {needle!r}")
+
+        # Must use fix(deps) (not chore(deps)) so release-plz cuts a new memoria release on merge.
+        self.assertNotIn("chore(deps): upgrade dactyl-db", text)
+
+        import tomllib
+
+        release_toml = tomllib.loads((REPO_ROOT / ".github" / "release.toml").read_text(encoding="utf-8"))
+        release_commits_re = release_toml["workspace"]["release_commits"]
+        self.assertRegex("fix(deps): upgrade dactyl-db to v0.31.0", release_commits_re)
+        self.assertNotRegex("chore(deps): upgrade dactyl-db to v0.31.0", release_commits_re)
+
+        # Decapod cache + binstall MUST run BEFORE cargo test --locked --all-features
+        # so tests/epistemic_reconciliation_138_168.rs finds decapod in PATH.
+        cache_pos = text.index("name: Cache cargo-binstall and Decapod")
+        binstall_pos = text.index("name: Install cargo-binstall")
+        install_pos = text.index("name: Install Decapod")
+        test_pos = text.index("name: Run Rust full-feature test suite")
+        self.assertLess(cache_pos, binstall_pos)
+        self.assertLess(binstall_pos, install_pos)
+        self.assertLess(install_pos, test_pos)
 
         # Security invariant: never interpolate untrusted inputs or event payloads directly inside run: blocks.
         for line in text.splitlines():

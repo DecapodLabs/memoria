@@ -958,8 +958,16 @@ Version needs section '.gnu.version_r' contains 1 entry:
             "workflow_call:",
             "allow_github_app_release:",
             "--allow-github-app-release",
+            'if [[ "$EVENT_NAME" == "push" && "${GITHUB_REF_TYPE:-}" == "tag" ]]; then',
             "emit-release-cascade:",
             "needs: [plan, release, crates]",
+            "id: token_decapod",
+            "id: token_darkmatter",
+            "id: token_homebrew_tap",
+            "continue-on-error: true",
+            "repositories: decapod",
+            "repositories: darkmatter",
+            "repositories: homebrew-tap",
             "DecapodLabs/decapod",
             "DecapodLabs/darkmatter",
             "DecapodLabs/homebrew-tap",
@@ -969,12 +977,21 @@ Version needs section '.gnu.version_r' contains 1 entry:
             "GH_APP_ID",
         ):
             self.assertIn(needle, release_yml, msg=f"release.yml missing {needle!r}")
+        # Must NOT batch all three targets into a single create-github-app-token call
+        # (a missing App installation on darkmatter/homebrew-tap would HTTP-422 decapod too).
+        self.assertNotIn(
+            "repositories: |\n            decapod\n            darkmatter\n            homebrew-tap",
+            release_yml,
+        )
+        self.assertNotIn('if [[ "$EVENT_NAME" == "push" ]]; then', release_yml)
 
         decapod_validate = Path(".github/workflows/decapod-validate.yml").read_text(encoding="utf-8")
         for needle in (
             "release_only=",
             "release-plz-*|release-please--*",
+            "cascade/deps-upgrade)",
             "Cargo.toml|crates/memoria-core/Cargo.toml|Cargo.lock|CHANGELOG.md",
+            "crates/memoria-core/Cargo.toml|Cargo.lock",
             "git diff --exit-code \"${CHANGE_BASE}\" \"${CHANGE_HEAD}\" -- .decapod AGENTS.md CLAUDE.md CODEX.md GEMINI.md",
             "cargo test --locked",
             "python3 -m unittest discover -s packaging -v",
@@ -1051,6 +1068,33 @@ Version needs section '.gnu.version_r' contains 1 entry:
             _git(repo, "commit", "-m", "add code change")
             mixed_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
 
+            # Branch from base for cascade/deps-upgrade fixtures
+            _git(repo, "checkout", "-b", "cascade-fixtures", base_sha)
+            # Commit 3: cascade touching ONLY crates/memoria-core/Cargo.toml (100644 M)
+            (repo / "crates" / "memoria-core" / "Cargo.toml").write_text('version = "0.3.0"\ndactyl-db = "=0.31.0"\n', encoding="utf-8")
+            _git(repo, "add", "crates/memoria-core/Cargo.toml")
+            _git(repo, "commit", "-m", "fix(deps): upgrade dactyl-db core manifest only")
+            cascade_manifest_only_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            # Commit 4: cascade touching crates/memoria-core/Cargo.toml AND Cargo.lock (both 100644 M)
+            (repo / "Cargo.lock").write_text("lock = 3\n", encoding="utf-8")
+            _git(repo, "add", "Cargo.lock")
+            _git(repo, "commit", "-m", "fix(deps): upgrade dactyl-db manifest and lock")
+            cascade_both_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            # Commit 5: cascade deleting Cargo.lock (status D -> MUST fail closed)
+            _git(repo, "rm", "Cargo.lock")
+            _git(repo, "commit", "-m", "delete lock")
+            cascade_delete_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            # Commit 6: cascade changing file mode to 100755 (MUST fail closed)
+            _git(repo, "checkout", "-b", "cascade-exec-fixture", base_sha)
+            (repo / "crates" / "memoria-core" / "Cargo.toml").write_text('version = "0.3.0"\ndactyl-db = "=0.31.0"\n', encoding="utf-8")
+            os.chmod(repo / "crates" / "memoria-core" / "Cargo.toml", 0o755)
+            _git(repo, "add", "crates/memoria-core/Cargo.toml")
+            _git(repo, "commit", "-m", "chmod manifest")
+            cascade_exec_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
             def run_classify(event_name, head_ref, labels_json, head_sha):
                 gh_out = Path(tmp) / "github_output.txt"
                 gh_out.write_text("", encoding="utf-8")
@@ -1078,7 +1122,7 @@ Version needs section '.gnu.version_r' contains 1 entry:
                     if "=" in item
                 )
 
-            # Positive controls
+            # Positive controls (release-plz / release-please / release label)
             self.assertEqual(
                 run_classify("pull_request", "release-plz-2026-12-25", "[]", release_only_sha),
                 {"data_only": "false", "release_only": "true"},
@@ -1092,7 +1136,17 @@ Version needs section '.gnu.version_r' contains 1 entry:
                 {"data_only": "false", "release_only": "true"},
             )
 
-            # Negative controls
+            # Positive controls (verified cascade/deps-upgrade PRs)
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade", "[]", cascade_manifest_only_sha),
+                {"data_only": "false", "release_only": "true"},
+            )
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade", "[]", cascade_both_sha),
+                {"data_only": "false", "release_only": "true"},
+            )
+
+            # Negative controls (release-plz & generic branches)
             self.assertEqual(
                 run_classify("pull_request", "release-plz-2026-12-25", '["release"]', mixed_sha),
                 {"data_only": "false", "release_only": "false"},
@@ -1105,3 +1159,255 @@ Version needs section '.gnu.version_r' contains 1 entry:
                 run_classify("push", "release-plz-2026-12-25", '["release"]', release_only_sha),
                 {"data_only": "false", "release_only": "false"},
             )
+
+            # Negative controls (cascade/deps-upgrade fail-closed invariants)
+            # Must NOT touch root Cargo.toml / CHANGELOG.md (even if release label is set)
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade", "[]", release_only_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade", '["release"]', release_only_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            # Must NOT touch source files, delete files, or alter mode away from 100644
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade", "[]", mixed_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade", "[]", cascade_delete_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade", "[]", cascade_exec_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            # Must NOT accept spoofed branch prefixes or push events
+            self.assertEqual(
+                run_classify("pull_request", "cascade/deps-upgrade-spoof", "[]", cascade_both_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+            self.assertEqual(
+                run_classify("push", "cascade/deps-upgrade", "[]", cascade_both_sha),
+                {"data_only": "false", "release_only": "false"},
+            )
+
+    def test_release_plan_expected_target_guard_for_workflow_call_vs_tag_push(self):
+        wf_lines = Path(".github/workflows/release.yml").read_text(encoding="utf-8").splitlines()
+        guard_line = next(
+            line.strip()
+            for line in wf_lines
+            if 'EVENT_NAME' in line and 'GITHUB_REF_TYPE' in line and 'if [[' in line
+        )
+        script = (
+            "set -euo pipefail\n"
+            "gate_args=(gate v0.5.0)\n"
+            f"{guard_line}\n"
+            '  gate_args+=(--expected-target "$GITHUB_SHA")\n'
+            "fi\n"
+            'printf "%s\\n" "${gate_args[@]}"\n'
+        )
+
+        # workflow_call from release-cut.yml inherits EVENT_NAME=push on branch main (GITHUB_REF_TYPE=branch):
+        # MUST NOT bind --expected-target to the merge commit SHA.
+        proc_branch = subprocess.run(
+            ["bash", "-c", script],
+            env=dict(os.environ, EVENT_NAME="push", GITHUB_REF_TYPE="branch", GITHUB_SHA="a" * 40),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertNotIn("--expected-target", proc_branch.stdout)
+
+        # Direct tag push (EVENT_NAME=push, GITHUB_REF_TYPE=tag):
+        # MUST bind --expected-target to GITHUB_SHA.
+        proc_tag = subprocess.run(
+            ["bash", "-c", script],
+            env=dict(os.environ, EVENT_NAME="push", GITHUB_REF_TYPE="tag", GITHUB_SHA="b" * 40),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("--expected-target", proc_tag.stdout)
+        self.assertIn("b" * 40, proc_tag.stdout)
+
+    def test_emit_release_cascade_per_target_dispatch_and_optional_notices(self):
+        import http.server
+        import threading
+
+        wf_lines = Path(".github/workflows/release.yml").read_text(encoding="utf-8").splitlines()
+        dispatch_idx = next(i for i, line in enumerate(wf_lines) if "id: dispatch" in line)
+        run_idx = next(i for i in range(dispatch_idx, len(wf_lines)) if wf_lines[i].strip() == "run: |")
+        script_lines = []
+        for line in wf_lines[run_idx + 1:]:
+            if line.startswith("          "):
+                script_lines.append(line[10:])
+            elif line.strip() == "":
+                script_lines.append("")
+            else:
+                break
+        dispatch_script = "\n".join(script_lines) + "\n"
+
+        received = []
+        status_by_path = {}
+
+        class MockGitHubApi(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length).decode("utf-8")
+                received.append(
+                    {
+                        "path": self.path,
+                        "auth": self.headers.get("Authorization"),
+                        "payload": json.loads(raw),
+                    }
+                )
+                code = status_by_path.get(self.path, 204)
+                self.send_response(code)
+                self.end_headers()
+                if code >= 400:
+                    self.wfile.write(f"error {code}".encode("utf-8"))
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), MockGitHubApi)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        api_base = f"http://127.0.0.1:{server.server_port}"
+
+        def run_dispatch(**extra_env):
+            with tempfile.TemporaryDirectory() as tmp:
+                summary = Path(tmp) / "summary.md"
+                summary.write_text("", encoding="utf-8")
+                env = dict(
+                    os.environ,
+                    GITHUB_API_URL=api_base,
+                    GITHUB_STEP_SUMMARY=str(summary),
+                    CRED_SOURCE="cascade_app",
+                    TOKEN_DECAPOD="",
+                    TOKEN_DECAPOD_OUTCOME="skipped",
+                    TOKEN_DARKMATTER="",
+                    TOKEN_DARKMATTER_OUTCOME="skipped",
+                    TOKEN_HOMEBREW_TAP="",
+                    TOKEN_HOMEBREW_TAP_OUTCOME="skipped",
+                    EVENT_NAME="push",
+                    RELEASE_TAG="v0.5.1",
+                    TARGET_COMMIT="c" * 40,
+                    RUN_ID="12345",
+                )
+                env.update(extra_env)
+                proc = subprocess.run(
+                    ["bash", "-c", dispatch_script],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                return proc.returncode, proc.stdout, proc.stderr, summary.read_text(encoding="utf-8")
+
+        try:
+            # 1. Unconfigured App credentials -> skipped_unconfigured, exit 0, zero requests.
+            received.clear()
+            status_by_path.clear()
+            rc, _, _, summary = run_dispatch(CRED_SOURCE="none")
+            self.assertEqual(rc, 0)
+            self.assertEqual(received, [])
+            self.assertIn("skipped_unconfigured", summary)
+
+            # 2. Required decapod token minted, darkmatter/homebrew-tap unavailable (HTTP 422 on mint) ->
+            #    dispatches to decapod cleanly, exits 0, writes optional notices in summary!
+            received.clear()
+            status_by_path.clear()
+            rc, stdout, stderr, summary = run_dispatch(
+                CRED_SOURCE="cascade_app",
+                TOKEN_DECAPOD="tok-decapod",
+                TOKEN_DECAPOD_OUTCOME="success",
+                TOKEN_DARKMATTER="",
+                TOKEN_DARKMATTER_OUTCOME="failure",
+                TOKEN_HOMEBREW_TAP="",
+                TOKEN_HOMEBREW_TAP_OUTCOME="failure",
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            self.assertEqual(len(received), 1)
+            self.assertEqual(received[0]["path"], "/repos/DecapodLabs/decapod/dispatches")
+            self.assertEqual(received[0]["auth"], "Bearer tok-decapod")
+            self.assertEqual(received[0]["payload"]["event_type"], "upstream-release-published")
+            self.assertEqual(received[0]["payload"]["client_payload"]["tag"], "v0.5.1")
+            self.assertEqual(received[0]["payload"]["client_payload"]["version"], "0.5.1")
+            self.assertIn("dispatched (HTTP 204)", summary)
+            self.assertIn("Optional Target Notices", summary)
+            self.assertIn("DecapodLabs/darkmatter", summary)
+            self.assertIn("DecapodLabs/homebrew-tap", summary)
+            self.assertIn("::notice::", stdout)
+
+            # 3. All 3 tokens minted -> dispatches to all 3 targets using each target's own token.
+            received.clear()
+            status_by_path.clear()
+            rc, _, stderr, summary = run_dispatch(
+                CRED_SOURCE="gh_app",
+                TOKEN_DECAPOD="tok-d",
+                TOKEN_DECAPOD_OUTCOME="success",
+                TOKEN_DARKMATTER="tok-m",
+                TOKEN_DARKMATTER_OUTCOME="success",
+                TOKEN_HOMEBREW_TAP="tok-h",
+                TOKEN_HOMEBREW_TAP_OUTCOME="success",
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            self.assertEqual(
+                [(r["path"], r["auth"]) for r in received],
+                [
+                    ("/repos/DecapodLabs/decapod/dispatches", "Bearer tok-d"),
+                    ("/repos/DecapodLabs/darkmatter/dispatches", "Bearer tok-m"),
+                    ("/repos/DecapodLabs/homebrew-tap/dispatches", "Bearer tok-h"),
+                ],
+            )
+            self.assertNotIn("Optional Target Notices", summary)
+
+            # 4. Required decapod token mint failed when App creds are configured -> job MUST fail (exit 1).
+            received.clear()
+            status_by_path.clear()
+            rc, _, stderr, summary = run_dispatch(
+                CRED_SOURCE="cascade_app",
+                TOKEN_DECAPOD="",
+                TOKEN_DECAPOD_OUTCOME="failure",
+                TOKEN_DARKMATTER="tok-m",
+                TOKEN_DARKMATTER_OUTCOME="success",
+            )
+            self.assertEqual(rc, 1)
+            self.assertIn("::error::", stderr)
+            self.assertIn("App token unavailable", summary)
+            self.assertEqual([r["path"] for r in received], ["/repos/DecapodLabs/darkmatter/dispatches"])
+
+            # 5. Required decapod HTTP 500 -> job MUST fail (exit 1).
+            received.clear()
+            status_by_path.clear()
+            status_by_path["/repos/DecapodLabs/decapod/dispatches"] = 500
+            rc, _, stderr, summary = run_dispatch(
+                CRED_SOURCE="cascade_app",
+                TOKEN_DECAPOD="tok-d",
+                TOKEN_DECAPOD_OUTCOME="success",
+            )
+            self.assertEqual(rc, 1)
+            self.assertIn("HTTP 500", stderr)
+            self.assertIn("failed (HTTP 500)", summary)
+
+            # 6. Required decapod succeeds (204), optional darkmatter returns HTTP 403 -> exit 0 with notice.
+            received.clear()
+            status_by_path.clear()
+            status_by_path["/repos/DecapodLabs/darkmatter/dispatches"] = 403
+            rc, _, stderr, summary = run_dispatch(
+                CRED_SOURCE="cascade_app",
+                TOKEN_DECAPOD="tok-d",
+                TOKEN_DECAPOD_OUTCOME="success",
+                TOKEN_DARKMATTER="tok-m",
+                TOKEN_DARKMATTER_OUTCOME="success",
+            )
+            self.assertEqual(rc, 0)
+            self.assertIn("::warning::", stderr)
+            self.assertIn("Optional Target Notices", summary)
+            self.assertIn("HTTP 403", summary)
+        finally:
+            server.shutdown()
+            server.server_close()

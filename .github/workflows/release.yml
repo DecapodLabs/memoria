@@ -87,7 +87,7 @@ jobs:
             git fetch --no-tags --force origin "refs/tags/$TAG:refs/tags/$TAG"
             evidence_file="$RUNNER_TEMP/release-plan-evidence.json"
             gate_args=(gate "$TAG" --policy-ref origin/main --evidence "$evidence_file" --json)
-            if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$EVENT_NAME" == "push" && "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
               gate_args+=(--expected-target "$GITHUB_SHA")
             fi
             if [[ "$ALLOW_GITHUB_APP_RELEASE" == "true" ]]; then
@@ -349,43 +349,56 @@ jobs:
             echo "source=none" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Mint GitHub App token for downstream repos (CASCADE_APP)
-        id: cascade_app_token
-        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+      - name: Mint GitHub App token for DecapodLabs/decapod
+        id: token_decapod
+        if: ${{ steps.creds.outputs.source != 'none' }}
+        continue-on-error: true
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ secrets.CASCADE_APP_ID }}
-          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          app-id: ${{ steps.creds.outputs.source == 'cascade_app' && secrets.CASCADE_APP_ID || secrets.GH_APP_ID }}
+          private-key: ${{ steps.creds.outputs.source == 'cascade_app' && secrets.CASCADE_APP_PRIVATE_KEY || secrets.GH_APP_PRIVATE_KEY }}
           owner: DecapodLabs
-          repositories: |
-            decapod
-            darkmatter
-            homebrew-tap
+          repositories: decapod
 
-      - name: Mint GitHub App token for downstream repos (GH_APP fallback)
-        id: gh_app_token
-        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+      - name: Mint GitHub App token for DecapodLabs/darkmatter
+        id: token_darkmatter
+        if: ${{ steps.creds.outputs.source != 'none' }}
+        continue-on-error: true
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ secrets.GH_APP_ID }}
-          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          app-id: ${{ steps.creds.outputs.source == 'cascade_app' && secrets.CASCADE_APP_ID || secrets.GH_APP_ID }}
+          private-key: ${{ steps.creds.outputs.source == 'cascade_app' && secrets.CASCADE_APP_PRIVATE_KEY || secrets.GH_APP_PRIVATE_KEY }}
           owner: DecapodLabs
-          repositories: |
-            decapod
-            darkmatter
-            homebrew-tap
+          repositories: darkmatter
+
+      - name: Mint GitHub App token for DecapodLabs/homebrew-tap
+        id: token_homebrew_tap
+        if: ${{ steps.creds.outputs.source != 'none' }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ steps.creds.outputs.source == 'cascade_app' && secrets.CASCADE_APP_ID || secrets.GH_APP_ID }}
+          private-key: ${{ steps.creds.outputs.source == 'cascade_app' && secrets.CASCADE_APP_PRIVATE_KEY || secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: homebrew-tap
 
       - name: Dispatch upstream-release-published to downstream repos
+        id: dispatch
         env:
           CRED_SOURCE: ${{ steps.creds.outputs.source }}
-          DISPATCH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token }}
+          TOKEN_DECAPOD: ${{ steps.token_decapod.outputs.token }}
+          TOKEN_DECAPOD_OUTCOME: ${{ steps.token_decapod.outcome }}
+          TOKEN_DARKMATTER: ${{ steps.token_darkmatter.outputs.token }}
+          TOKEN_DARKMATTER_OUTCOME: ${{ steps.token_darkmatter.outcome }}
+          TOKEN_HOMEBREW_TAP: ${{ steps.token_homebrew_tap.outputs.token }}
+          TOKEN_HOMEBREW_TAP_OUTCOME: ${{ steps.token_homebrew_tap.outcome }}
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ needs.plan.outputs.tag }}
           TARGET_COMMIT: ${{ needs.plan.outputs.sha }}
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          if [ -z "${DISPATCH_TOKEN:-}" ]; then
+          if [ "${CRED_SOURCE:-none}" = "none" ]; then
             echo "::notice::Cross-repo cascade App credentials (CASCADE_APP_ID/CASCADE_APP_PRIVATE_KEY or GH_APP_ID/GH_APP_PRIVATE_KEY) are not configured; skipping repository_dispatch to downstream repos."
             {
               echo "## Emit Release Cascade"
@@ -405,14 +418,15 @@ jobs:
           import urllib.error
           import urllib.request
 
-          token = os.environ["DISPATCH_TOKEN"]
+          cred_source = os.environ.get("CRED_SOURCE", "unknown")
+          api_base = (os.environ.get("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
           tag = os.environ.get("RELEASE_TAG", "")
           version = tag[1:] if tag.startswith("v") else tag
           event_type = "upstream-release-published"
           targets = [
-              "DecapodLabs/decapod",
-              "DecapodLabs/darkmatter",
-              "DecapodLabs/homebrew-tap",
+              ("DecapodLabs/decapod", "TOKEN_DECAPOD", "TOKEN_DECAPOD_OUTCOME", True),
+              ("DecapodLabs/darkmatter", "TOKEN_DARKMATTER", "TOKEN_DARKMATTER_OUTCOME", False),
+              ("DecapodLabs/homebrew-tap", "TOKEN_HOMEBREW_TAP", "TOKEN_HOMEBREW_TAP_OUTCOME", False),
           ]
           payload = {
               "event_type": event_type,
@@ -428,47 +442,97 @@ jobs:
               },
           }
           body = json.dumps(payload).encode("utf-8")
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {token}",
-              "Content-Type": "application/json",
-              "X-GitHub-Api-Version": "2022-11-28",
-              "User-Agent": "DecapodLabs-Memoria-Cascade/1.0",
-          }
 
           results = []
-          failures = []
-          for target_repo in targets:
+          notices = []
+          required_failures = []
+          for target_repo, token_env, outcome_env, required in targets:
+              token = os.environ.get(token_env, "").strip()
+              mint_outcome = os.environ.get(outcome_env, "").strip() or "unknown"
+              mode = "required" if required else "optional"
+              if not token:
+                  if required:
+                      msg = f"failed: App token unavailable (mint outcome: {mint_outcome})"
+                      results.append((target_repo, mode, msg))
+                      required_failures.append(f"{target_repo}: {msg}")
+                      print(
+                          f"::error::Failed to mint GitHub App token for required cascade target {target_repo} (mint outcome: {mint_outcome}) using {cred_source}",
+                          file=sys.stderr,
+                      )
+                  else:
+                      msg = f"notice: App installation unavailable (mint outcome: {mint_outcome}); skipped push dispatch"
+                      results.append((target_repo, mode, msg))
+                      notice = f"`{target_repo}` lacks an active cascade GitHub App installation (mint outcome: `{mint_outcome}`); relying on scheduled reconciliation until installed."
+                      notices.append(notice)
+                      print(f"::notice::Skipping {event_type} for {target_repo}: {msg}")
+                  continue
+
+              headers = {
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "Content-Type": "application/json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "DecapodLabs-Memoria-Cascade/1.0",
+              }
               req = urllib.request.Request(
-                  f"https://api.github.com/repos/{target_repo}/dispatches",
+                  f"{api_base}/repos/{target_repo}/dispatches",
                   data=body,
                   headers=headers,
                   method="POST",
               )
               try:
                   with urllib.request.urlopen(req, timeout=20) as resp:
-                      results.append((target_repo, f"dispatched (HTTP {resp.status})"))
-                      print(f"Dispatched {event_type} to {target_repo} (HTTP {resp.status}) using {os.environ.get('CRED_SOURCE')}")
+                      results.append((target_repo, mode, f"dispatched (HTTP {resp.status})"))
+                      print(f"Dispatched {event_type} to {target_repo} (HTTP {resp.status}) using {cred_source}")
               except urllib.error.HTTPError as exc:
                   detail = exc.read().decode("utf-8", errors="replace").strip()
                   msg = f"failed (HTTP {exc.code}): {detail}"
-                  results.append((target_repo, msg))
-                  failures.append(f"{target_repo}: {msg}")
-                  print(f"::error::Failed to emit {event_type} to {target_repo} (HTTP {exc.code}): {detail}", file=sys.stderr)
+                  results.append((target_repo, mode, msg))
+                  if required:
+                      required_failures.append(f"{target_repo}: {msg}")
+                      print(
+                          f"::error::Failed to emit {event_type} to required target {target_repo} (HTTP {exc.code}): {detail}",
+                          file=sys.stderr,
+                      )
+                  else:
+                      notices.append(f"`{target_repo}` optional dispatch returned HTTP {exc.code}: {detail}")
+                      print(
+                          f"::warning::Failed to emit {event_type} to optional target {target_repo} (HTTP {exc.code}): {detail}",
+                          file=sys.stderr,
+                      )
+              except urllib.error.URLError as exc:
+                  msg = f"failed (network error): {exc.reason}"
+                  results.append((target_repo, mode, msg))
+                  if required:
+                      required_failures.append(f"{target_repo}: {msg}")
+                      print(
+                          f"::error::Failed to emit {event_type} to required target {target_repo}: {exc.reason}",
+                          file=sys.stderr,
+                      )
+                  else:
+                      notices.append(f"`{target_repo}` optional dispatch hit network error: {exc.reason}")
+                      print(
+                          f"::warning::Failed to emit {event_type} to optional target {target_repo}: {exc.reason}",
+                          file=sys.stderr,
+                      )
 
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary_path:
               with open(summary_path, "a", encoding="utf-8") as handle:
                   handle.write("## Emit Release Cascade\n\n")
-                  handle.write(f"- **Credential Source:** `{os.environ.get('CRED_SOURCE')}`\n")
+                  handle.write(f"- **Credential Source:** `{cred_source}`\n")
                   handle.write(f"- **Event:** `{event_type}`\n")
                   handle.write(f"- **Tag:** `{tag}`\n\n")
-                  handle.write("| Target Repository | Result |\n")
-                  handle.write("| --- | --- |\n")
-                  for target_repo, outcome in results:
-                      handle.write(f"| `{target_repo}` | {outcome} |\n")
+                  handle.write("| Target Repository | Mode | Result |\n")
+                  handle.write("| --- | --- | --- |\n")
+                  for target_repo, mode, outcome in results:
+                      handle.write(f"| `{target_repo}` | `{mode}` | {outcome} |\n")
+                  if notices:
+                      handle.write("\n### Optional Target Notices\n\n")
+                      for notice in notices:
+                          handle.write(f"- {notice}\n")
                   handle.write("\n")
 
-          if failures:
+          if required_failures:
               sys.exit(1)
           PY

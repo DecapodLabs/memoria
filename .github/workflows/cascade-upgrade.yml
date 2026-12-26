@@ -119,6 +119,24 @@ jobs:
               handle.write(f"next_version={result.get('next_version', '')}\n")
           PY
 
+      - name: Cache cargo-binstall and Decapod
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        id: cache_decapod_tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-binstall
+            ~/.cargo/bin/decapod
+          key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}
+
+      - name: Install cargo-binstall
+        if: ${{ steps.upgrade.outputs.status == 'updated' && steps.cache_decapod_tools.outputs.cache-hit != 'true' }}
+        uses: cargo-bins/cargo-binstall@main
+
+      - name: Install Decapod
+        if: ${{ steps.upgrade.outputs.status == 'updated' && steps.cache_decapod_tools.outputs.cache-hit != 'true' }}
+        run: cargo binstall --no-confirm decapod
+
       - name: Run Rust full-feature test suite
         if: ${{ steps.upgrade.outputs.status == 'updated' }}
         run: |
@@ -182,14 +200,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "Branch ${branch} already carries the exact target dactyl-db pin; no commit needed."
           else
-            git commit -m "chore(deps): upgrade dactyl-db to v${NEXT_VERSION}"
+            git commit -m "fix(deps): upgrade dactyl-db to v${NEXT_VERSION}"
             if [ -z "$existing_pr" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
               git push origin --delete "$branch" || true
             fi
             git push -u origin "$branch"
           fi
 
-          pr_title="chore(deps): upgrade dactyl-db to v${NEXT_VERSION}"
+          pr_title="fix(deps): upgrade dactyl-db to v${NEXT_VERSION}"
           pr_body="${RUNNER_TEMP}/cascade-pr-body.md"
           python3 - "$RESULT_FILE" "$pr_body" <<'PY'
           import json
