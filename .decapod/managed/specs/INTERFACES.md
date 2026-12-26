@@ -244,7 +244,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448`
+- Repository signal fingerprint: `c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -287,3 +287,4 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
   - `.github/workflows/release.yml` accepts `workflow_call` (`tag`, `allow_github_app_release`) and emits `repository_dispatch` (`event_type: "upstream-release-published"`, `client_payload.package = "memoria"`, `crates = ["memoria-core", "memoria-ai"]`) to `DecapodLabs/decapod`, `DecapodLabs/darkmatter`, and `DecapodLabs/homebrew-tap` after both `release` and `crates` succeed.
   - `.github/workflows/cascade-upgrade.yml` listens on `repository_dispatch: [upstream-release-published]`, `schedule: '13 */2 * * *'`, and `workflow_dispatch (dry_run)` and manages PR branch `cascade/deps-upgrade`.
   - `.github/workflows/decapod-validate.yml` exposes `steps.classify.outputs.release_only` (`true`/`false`) strictly gated on PR branch prefix (`release-plz-*` / `release-please--*`) or `release` label plus the 4-path allowlist `{Cargo.toml, crates/memoria-core/Cargo.toml, Cargo.lock, CHANGELOG.md}`.
+- **View & Context-Pack `record_role` Derivation Contract (`crates/memoria-core/src/views.rs`, `#170`):** Saved views (`evaluate_view`) emit `"record_role"` in `{"source_or_user_record", "interpretation", "unknown_derivation"}`, and bounded context packs (`build_context_pack`) emit `"record_role"` in `{"source_backed", "derived_inference", "unknown_derivation"}`. Absent or unclassified `Field::DerivationKind` maps deterministically to `"unknown_derivation"` rather than `"source_backed"`.
