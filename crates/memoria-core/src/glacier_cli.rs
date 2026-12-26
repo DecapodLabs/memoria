@@ -512,22 +512,16 @@ pub fn load_glacier_selective_snapshot(
 pub fn is_glacier_commit(commit: &str) -> bool {
     git(
         &[
-            "cat-file",
-            "-e",
-            &format!("{commit}:note-data/active/segment.bin"),
+            "ls-tree",
+            "--name-only",
+            commit,
+            "note-data/active/segment.bin",
+            "note-data/routing/id_directory.bin",
         ],
         &[],
     )
-    .is_ok()
-        || git(
-            &[
-                "cat-file",
-                "-e",
-                &format!("{commit}:note-data/routing/id_directory.bin"),
-            ],
-            &[],
-        )
-        .is_ok()
+    .map(|b| !b.is_empty())
+    .unwrap_or(false)
 }
 
 fn read_git_blob_opt(commit: &str, rel: &str, stats: &mut IoStats) -> Option<Vec<u8>> {
@@ -716,19 +710,16 @@ pub fn glacier_status(commit: &str) -> Result<Value> {
     }))
 }
 
-/// Format-aware exact-ID lookup (`memoria get REV ID`) supporting both `v2_flat`
-/// and `memoria.scale.v1` Glacier revisions while failing closed on unknown/corrupt
-/// formats or Glacier v2 128-bit stores (#219, #92).
+/// Format-aware exact-ID lookup (`memoria get REV ID`) supporting `v2_flat`,
+/// `memoria.scale.v1`, and `memoria.scale.v2` Glacier revisions while failing closed
+/// on unknown/corrupt formats or tampered archive/preservation artifacts (#219, #92, #179, #167).
 pub fn get_node_by_id(rev: &str, id: u32) -> Result<Value> {
     let commit = revision(rev)?;
     if is_glacier_commit(&commit) {
         return glacier_get_by_id(&commit, id);
     }
     if is_glacier_v2_commit(&commit) {
-        return Err(
-            "UNSUPPORTED_STORAGE_FORMAT: revision uses memoria.scale.v2 (128-bit IDs); use MemoriaEngine::query_glacier_v2"
-                .into(),
-        );
+        return get_node_by_id_v2(&commit, crate::RecordId::from_u32(id));
     }
 
     let mut stats = IoStats::default();
@@ -1589,27 +1580,73 @@ pub fn glacier_trace_history(note_id: u32, revs: &[&str]) -> Result<Value> {
 }
 
 /// O(1) incremental Glacier capture onto `refs/heads/memoria/<branch>` via `git fast-import`.
-/// Enforces the 256-byte datagram payload limit, updates only active segment + touched edge shards
-/// (and seals a 4,096-record archive on rollover), never rewriting untouched sealed archives.
+/// Enforces the 256-byte datagram payload limit, batches all base blob reads (`active/segment.bin`,
+/// `meta/dictionaries.json`, and touched `.adj` shards) into a single `git cat-file --batch`
+/// call (#60), updates only active segment + touched shards (and seals a 4,096-record archive on
+/// rollover), and never rewrites untouched sealed archives.
 pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Value> {
     let mut stats = IoStats::default();
-    let mut active = load_active_git(base, &mut stats)?;
-    let mut dicts = load_dictionaries(base, &mut stats);
+
+    // Pre-collect all base blobs needed for this capture so we read them in ONE batch subprocess (#60).
+    let mut pre_adj_buckets: BTreeSet<usize> = BTreeSet::new();
+    for n in &request.nodes {
+        if n.payload == "[REDACTED]" {
+            pre_adj_buckets.insert(adj_bucket(n.id));
+        }
+        for e in &n.context.edges {
+            pre_adj_buckets.insert(adj_bucket(n.id));
+            pre_adj_buckets.insert(adj_bucket(e.target));
+        }
+    }
+    let mut batch_rels: Vec<String> = Vec::with_capacity(2 + pre_adj_buckets.len());
+    batch_rels.push("active/segment.bin".to_owned());
+    batch_rels.push("meta/dictionaries.json".to_owned());
+    let ordered_adj_buckets: Vec<usize> = pre_adj_buckets.iter().copied().collect();
+    for &b in &ordered_adj_buckets {
+        batch_rels.push(format!("edges/{:02x}/{b:03x}.adj", b >> 8));
+    }
+    let batch_blobs = read_git_blobs_batch_opt(base, &batch_rels, &mut stats)?;
+    let mut active = match batch_blobs[0].as_deref() {
+        Some(raw) if !raw.is_empty() => decode_records(raw)?,
+        _ => Vec::new(),
+    };
+    let mut dicts: GlacierDictionaries = match batch_blobs[1].as_deref() {
+        Some(raw) => serde_json::from_slice(raw).unwrap_or_default(),
+        None => GlacierDictionaries::default(),
+    };
+    let mut preloaded_adj: BTreeMap<usize, Option<Vec<u8>>> = BTreeMap::new();
+    for (idx, &b) in ordered_adj_buckets.iter().enumerate() {
+        preloaded_adj.insert(b, batch_blobs[2 + idx].clone());
+    }
+    let mut dicts_dirty = batch_blobs[1].is_none();
 
     for (k, v) in request.sources {
-        dicts.sources.entry(k).or_insert(v);
+        if let std::collections::btree_map::Entry::Vacant(e) = dicts.sources.entry(k) {
+            e.insert(v);
+            dicts_dirty = true;
+        }
     }
     for (k, v) in request.times {
-        dicts.times.entry(k).or_insert(v);
+        if let std::collections::btree_map::Entry::Vacant(e) = dicts.times.entry(k) {
+            e.insert(v);
+            dicts_dirty = true;
+        }
     }
     for (k, v) in request.labels {
-        dicts.labels.entry(k).or_insert(v);
+        if let std::collections::btree_map::Entry::Vacant(e) = dicts.labels.entry(k) {
+            e.insert(v);
+            dicts_dirty = true;
+        }
     }
     for (id, att) in request.attention {
-        dicts.attention.insert(id, att);
+        if dicts.attention.get(&id) != Some(&att) {
+            dicts.attention.insert(id, att);
+            dicts_dirty = true;
+        }
     }
     for (id, bt) in request.bitemporal {
         dicts.bitemporal.insert(id, bt);
+        dicts_dirty = true;
     }
 
     let mut touched_edges: BTreeMap<usize, Vec<EdgeRecord>> = BTreeMap::new();
@@ -1636,10 +1673,18 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
             dicts.node_provenance.insert(n.id, "[REDACTED]".to_owned());
             dicts.attention.insert(n.id, Attention::Dismissed);
             dicts.time_ids.remove(&n.id);
+            dicts_dirty = true;
             // Deactivate any existing outgoing edges from this redacted node in its `.adj` shard + target shards.
             let sb = adj_bucket(n.id);
-            let srel = format!("edges/{:02x}/{sb:03x}.adj", sb >> 8);
-            if let Some(raw) = read_git_blob_opt(base, &srel, &mut stats) {
+            let existing_raw = preloaded_adj
+                .get(&sb)
+                .and_then(|o| o.as_deref())
+                .map(|b| b.to_vec())
+                .or_else(|| {
+                    let srel = format!("edges/{:02x}/{sb:03x}.adj", sb >> 8);
+                    read_git_blob_opt(base, &srel, &mut stats)
+                });
+            if let Some(raw) = existing_raw {
                 if let Ok(existing_edges) = decode_adj_shard(&raw) {
                     for mut er in existing_edges {
                         if er.src == n.id && er.active {
@@ -1653,13 +1698,18 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
                 }
             }
         } else {
-            if !n.context.provenance.trim().is_empty() {
+            if !n.context.provenance.trim().is_empty()
+                && dicts.node_provenance.get(&n.id).map(String::as_str)
+                    != Some(n.context.provenance.as_str())
+            {
                 dicts
                     .node_provenance
                     .insert(n.id, n.context.provenance.clone());
+                dicts_dirty = true;
             }
-            if n.time != 0 {
+            if n.time != 0 && dicts.time_ids.get(&n.id) != Some(&n.time) {
                 dicts.time_ids.insert(n.id, n.time);
+                dicts_dirty = true;
             }
         }
         let rec = ScaleRecord {
@@ -1683,9 +1733,11 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
         for e in &n.context.edges {
             if let Some(reason) = &e.reason {
                 if !reason.trim().is_empty() {
-                    dicts
-                        .edge_reasons
-                        .insert(edge_reason_key(n.id, e.target, &e.kind), reason.clone());
+                    let key = edge_reason_key(n.id, e.target, &e.kind);
+                    if dicts.edge_reasons.get(&key) != Some(reason) {
+                        dicts.edge_reasons.insert(key, reason.clone());
+                        dicts_dirty = true;
+                    }
                 }
             }
             let er = EdgeRecord {
@@ -1728,14 +1780,18 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
         let dir = load_id_dir_git(base, &mut stats)?;
         let next_aid = dir.last().map(|e| e.archive_id + 1).unwrap_or(0);
         let (_, deltas) = store.seal_archive_collect_deltas(next_aid, &mut active, &mut stats)?;
-        // Copy touched existing routing shards from Git before merging deltas
-        for &b in deltas.keys() {
-            let rel = format!("routing/terms/{b:02x}.rtg");
-            if let Some(raw) = read_git_blob_opt(base, &rel, &mut stats) {
+        // Batch-read touched existing routing shards from Git before merging deltas
+        let touched_buckets: Vec<usize> = deltas.keys().copied().collect();
+        let rtg_rels: Vec<String> = touched_buckets
+            .iter()
+            .map(|&b| format!("routing/terms/{b:02x}.rtg"))
+            .collect();
+        let rtg_blobs = read_git_blobs_batch_opt(base, &rtg_rels, &mut stats)?;
+        for (&b, raw_opt) in touched_buckets.iter().zip(rtg_blobs.into_iter()) {
+            if let Some(raw) = raw_opt {
                 std::fs::write(store.routing_shard_path(b), raw).map_err(|e| e.to_string())?;
             }
         }
-        let touched_buckets: Vec<usize> = deltas.keys().copied().collect();
         store.apply_routing_deltas(deltas, &mut stats)?;
 
         let mba_rel = format!("archives/{:02x}/{next_aid:08}.mba", (next_aid >> 8) & 0xff);
@@ -1770,13 +1826,32 @@ pub fn glacier_capture(base: &str, branch: &str, request: Capture) -> Result<Val
         files_to_write.push(("active/segment.bin".into(), raw));
     }
 
-    let dict_bytes = serde_json::to_vec(&dicts).map_err(|_| "encode dicts")?;
-    files_to_write.push(("meta/dictionaries.json".into(), dict_bytes));
+    if dicts_dirty {
+        let dict_bytes = serde_json::to_vec(&dicts).map_err(|_| "encode dicts")?;
+        files_to_write.push(("meta/dictionaries.json".into(), dict_bytes));
+    }
+
+    // Batch-read any newly discovered edge buckets not in preloaded_adj (e.g., redaction targets).
+    let missing_adj: Vec<usize> = touched_edges
+        .keys()
+        .copied()
+        .filter(|b| !preloaded_adj.contains_key(b))
+        .collect();
+    if !missing_adj.is_empty() {
+        let rels: Vec<String> = missing_adj
+            .iter()
+            .map(|&b| format!("edges/{:02x}/{b:03x}.adj", b >> 8))
+            .collect();
+        let blobs = read_git_blobs_batch_opt(base, &rels, &mut stats)?;
+        for (b, blob) in missing_adj.into_iter().zip(blobs.into_iter()) {
+            preloaded_adj.insert(b, blob);
+        }
+    }
 
     for (b, new_edges) in touched_edges {
         let rel = format!("edges/{:02x}/{b:03x}.adj", b >> 8);
-        let mut existing = match read_git_blob_opt(base, &rel, &mut stats) {
-            Some(raw) => decode_adj_shard(&raw)?,
+        let mut existing = match preloaded_adj.get(&b).and_then(|o| o.as_deref()) {
+            Some(raw) => decode_adj_shard(raw)?,
             None => Vec::new(),
         };
         for er in new_edges {
@@ -2015,11 +2090,7 @@ fn migration_files(base: &str) -> Result<(Vec<(String, Vec<u8>)>, usize, usize)>
 }
 
 fn glacier_repo_lock() -> Result<crate::archive::ArchiveLock> {
-    let raw = git(&["rev-parse", "--git-common-dir"], &[])?;
-    let common = std::str::from_utf8(&raw)
-        .map_err(|_| "invalid git-common-dir")?
-        .trim();
-    let dir = PathBuf::from(common).join("memoria");
+    let dir = crate::archive::memoria_derived_dir()?;
     crate::archive::ArchiveLock::acquire(&dir)
 }
 
@@ -3125,8 +3196,12 @@ pub fn glacier_query_v2_git(
 }
 
 /// Strictly lossless v2 -> Glacier v2 (`memoria.scale.v2`) migration preserving ALL 14
-/// `Metadata` dimensions, `provenance`, `BitemporalRecord`, redactions, edges, and
-/// `note-data/aux/<id>.json` long bodies as verified content-addressed overflow blobs (#179).
+/// `Metadata` dimensions + descriptor/mask, full `AuxiliaryRecord.metadata`, rich
+/// `BitemporalRecord` fields (valid/tx windows, scopes, dimensions, status, retention),
+/// `Attention`, `attachments`, `provenance`, `edges` (including `reason`, `asserted_by`,
+/// `evidence_ref`, `source_revision`), full `GlacierDictionaries`, redaction tombstones,
+/// and `note-data/aux/<id>.json` long bodies as verified content-addressed overflow blobs,
+/// sealed with a SHA-256-verifiable `note-data/meta/v2_preservation.json` artifact (#179).
 pub fn migrate_v2_to_glacier_v2(base_rev: &str, branch_slug: &str) -> Result<Value> {
     let base = revision(base_rev)?;
     if is_glacier_v2_commit(&base) {
@@ -3143,7 +3218,33 @@ pub fn migrate_v2_to_glacier_v2(base_rev: &str, branch_slug: &str) -> Result<Val
 
     let mut all_v2: Vec<crate::scale_store::GlacierV2Record> =
         Vec::with_capacity(snap.records.len());
+    let mut preserved_nodes: BTreeMap<u32, crate::scale_store::GlacierV2NodePreservation> =
+        BTreeMap::new();
+    let mut node_provenance: BTreeMap<u32, String> = BTreeMap::new();
+    let mut edge_reasons: BTreeMap<String, String> = BTreeMap::new();
+    let mut time_ids: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut redacted_ids: BTreeSet<u32> = BTreeSet::new();
+
     let mut overflow_migrated = 0usize;
+    let mut auxiliary_records_preserved = 0usize;
+    let mut bitemporal_records_preserved = 0usize;
+    let mut attachments_preserved = 0usize;
+
+    // Batch-read all `note-data/aux/<id>.json` blobs in a single Git batch call.
+    let all_ids: Vec<u32> = snap.records.keys().copied().collect();
+    let aux_rels: Vec<String> = all_ids.iter().map(|id| format!("aux/{id}.json")).collect();
+    let mut io_stats = IoStats::default();
+    let aux_blobs = read_git_blobs_batch_opt(&base, &aux_rels, &mut io_stats)?;
+    let mut aux_by_id: BTreeMap<u32, crate::engine::AuxiliaryRecord> = BTreeMap::new();
+    for (&id, raw_opt) in all_ids.iter().zip(aux_blobs.into_iter()) {
+        if let Some(raw_aux) = raw_opt {
+            let aux: crate::engine::AuxiliaryRecord = serde_json::from_slice(&raw_aux)
+                .map_err(|e| format!("CORRUPT_AUX_RECORD: node {id}: {e}"))?;
+            aux.verify_integrity(id)?;
+            aux_by_id.insert(id, aux);
+        }
+    }
+
     for (&id, dg) in &snap.records {
         let time_unix = snap
             .graph
@@ -3151,12 +3252,22 @@ pub fn migrate_v2_to_glacier_v2(base_rev: &str, branch_slug: &str) -> Result<Val
             .get(&dg.time)
             .and_then(|s| parse_timestamp_str(s))
             .unwrap_or(0);
+        if dg.time != 0 {
+            time_ids.insert(id, dg.time);
+        }
         let ctx = snap.graph.nodes.get(&id);
-        let labels = ctx
+        let labels: Vec<u32> = ctx
             .map(|c| c.labels.iter().copied().collect())
             .unwrap_or_default();
         let provenance = ctx.map(|c| c.provenance.clone()).unwrap_or_default();
-        let bitemporal = snap.graph.bitemporal.get(&id).map(|bt| {
+        if !provenance.trim().is_empty() {
+            node_provenance.insert(id, provenance.clone());
+        }
+        let rich_bitemporal = snap.graph.bitemporal.get(&id).cloned();
+        if rich_bitemporal.is_some() {
+            bitemporal_records_preserved += 1;
+        }
+        let bitemporal = rich_bitemporal.as_ref().map(|bt| {
             let (status, superseded_by) = match &bt.status {
                 crate::bitemporal::GuidanceStatus::Withdrawn { .. } => {
                     (crate::scale_store::GlacierBitemporalStatus::Withdrawn, None)
@@ -3184,30 +3295,63 @@ pub fn migrate_v2_to_glacier_v2(base_rev: &str, branch_slug: &str) -> Result<Val
         });
         let redacted = dg.payload == "[REDACTED]"
             && snap.graph.attention.get(&id) == Some(&crate::store::Attention::Dismissed);
+        if redacted {
+            redacted_ids.insert(id);
+        }
 
         let mut overflow_sha256 = None;
         let mut overflow_len = 0u64;
-        if let Ok(raw_aux) = git(
-            &[
-                "cat-file",
-                "blob",
-                &format!("{base}:note-data/aux/{id}.json"),
-            ],
-            &[],
-        ) {
-            if let Ok(aux) = serde_json::from_slice::<crate::engine::AuxiliaryRecord>(&raw_aux) {
-                aux.verify_integrity(id)?;
-                if let Some(ref body) = aux.long_body {
-                    let (sha, len) = store.put_overflow_blob(body.as_bytes())?;
-                    overflow_sha256 = Some(sha);
-                    overflow_len = len;
-                    overflow_migrated += 1;
+        let aux_rec = aux_by_id.remove(&id);
+        if let Some(ref aux) = aux_rec {
+            auxiliary_records_preserved += 1;
+            if let Some(ref body) = aux.long_body {
+                let (sha, len) = store.put_overflow_blob(body.as_bytes())?;
+                overflow_sha256 = Some(sha);
+                overflow_len = len;
+                overflow_migrated += 1;
+            }
+        }
+        let attachments = snap.graph.attachments.get(&id).cloned().unwrap_or_default();
+        attachments_preserved += attachments.len();
+        let node_edges = ctx.map(|c| c.edges.clone()).unwrap_or_default();
+        for e in &node_edges {
+            if let Some(ref reason) = e.reason {
+                if !reason.trim().is_empty() {
+                    edge_reasons.insert(edge_reason_key(id, e.target, &e.kind), reason.clone());
                 }
             }
         }
+        let metadata_14d: BTreeMap<String, Value> = crate::schema::metadata_logical_map(dg.metadata)
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v))
+            .collect();
+
+        let record_id = crate::RecordId::from_u32(id);
+        preserved_nodes.insert(
+            id,
+            crate::scale_store::GlacierV2NodePreservation {
+                legacy_id: id,
+                record_id,
+                metadata_bits: dg.metadata.bits(),
+                metadata_present: dg.metadata.presence(),
+                metadata_14d,
+                source_id: dg.source,
+                time_id: dg.time,
+                provenance: provenance.clone(),
+                labels: labels.clone(),
+                attention: snap.graph.attention.get(&id).copied(),
+                bitemporal: rich_bitemporal,
+                attachments,
+                auxiliary: aux_rec,
+                edges: node_edges,
+                overflow_sha256: overflow_sha256.clone(),
+                overflow_len,
+                redacted,
+            },
+        );
 
         all_v2.push(crate::scale_store::GlacierV2Record {
-            record_id: crate::RecordId::from_u32(id),
+            record_id,
             legacy_id: Some(id),
             plane: crate::DatagramPlane::AdvisoryMemory,
             metadata_bits: dg.metadata.bits(),
@@ -3265,11 +3409,31 @@ pub fn migrate_v2_to_glacier_v2(base_rev: &str, branch_slug: &str) -> Result<Val
         times: snap.graph.times,
         labels: snap.graph.labels,
         aliases: snap.graph.aliases,
-        ..Default::default()
+        node_provenance,
+        bitemporal: snap.graph.bitemporal,
+        attention: snap.graph.attention,
+        edge_reasons,
+        time_ids,
+        redacted_ids,
     };
     let dict_bytes = serde_json::to_vec(&dicts).map_err(|_| "encode dicts")?;
+    let dictionaries_sha256 = sha256_hex(&dict_bytes);
+
+    let mut preservation = crate::scale_store::GlacierV2MetadataPreservation {
+        schema_version: crate::scale_store::GLACIER_V2_META_PRESERVATION_SCHEMA.to_owned(),
+        source_commit: base.clone(),
+        dictionaries_sha256: dictionaries_sha256.clone(),
+        nodes: preserved_nodes,
+        preservation_sha256: String::new(),
+    };
+    preservation.preservation_sha256 = preservation.compute_digest()?;
+    let preservation_bytes =
+        serde_json::to_vec(&preservation).map_err(|e| format!("encode v2 preservation: {e}"))?;
+
     std::fs::create_dir_all(stage.join("meta")).map_err(|e| e.to_string())?;
     std::fs::write(stage.join("meta/dictionaries.json"), &dict_bytes).map_err(|e| e.to_string())?;
+    std::fs::write(stage.join("meta/v2_preservation.json"), &preservation_bytes)
+        .map_err(|e| e.to_string())?;
 
     let mut files = Vec::new();
     let mut stack = vec![stage.clone()];
@@ -3306,8 +3470,529 @@ pub fn migrate_v2_to_glacier_v2(base_rev: &str, branch_slug: &str) -> Result<Val
         "records_migrated": all_v2.len(),
         "sealed_archives": sealed_archives,
         "overflow_blobs_migrated": overflow_migrated,
+        "auxiliary_records_preserved": auxiliary_records_preserved,
+        "bitemporal_records_preserved": bitemporal_records_preserved,
+        "attachments_preserved": attachments_preserved,
         "edges_migrated": edges_migrated,
+        "dictionaries_sha256": dictionaries_sha256,
+        "preservation_sha256": preservation.preservation_sha256,
         "lossless_metadata": true,
         "reversible": true
+    }))
+}
+
+/// Deterministically read back and SHA-256-verify the canonical `note-data/meta/v2_preservation.json`
+/// artifact for a `memoria.scale.v2` revision (#179).
+pub fn read_glacier_v2_preservation(
+    rev: &str,
+) -> Result<Option<crate::scale_store::GlacierV2MetadataPreservation>> {
+    let commit = revision(rev)?;
+    let mut stats = IoStats::default();
+    let blobs = read_git_blobs_batch_opt(
+        &commit,
+        &[
+            "meta/dictionaries.json".to_owned(),
+            "meta/v2_preservation.json".to_owned(),
+        ],
+        &mut stats,
+    )?;
+    let Some(pres_raw) = blobs[1].as_deref() else {
+        return Ok(None);
+    };
+    let dict_raw = blobs[0]
+        .as_deref()
+        .ok_or("MISSING_DICTIONARIES: meta/v2_preservation.json present without meta/dictionaries.json")?;
+    let pres: crate::scale_store::GlacierV2MetadataPreservation = serde_json::from_slice(pres_raw)
+        .map_err(|e| format!("CORRUPT_PRESERVATION_META: invalid JSON ({e})"))?;
+    pres.verify_integrity(dict_raw)?;
+    Ok(Some(pres))
+}
+
+fn load_v2_record_with_archive_verification(
+    commit: &str,
+    target: crate::RecordId,
+    stats: &mut IoStats,
+) -> Result<Option<(crate::scale_store::GlacierV2Record, &'static str, Option<u32>)>> {
+    let root = crate::store::current_repo_root()?;
+    let mut reader = crate::git_transport::GitBatchReader::open(&root)?;
+
+    // 1. Check sharded active writer segments first (updates/redactions shadow sealed archives).
+    let raw_ls = crate::git_transport::git_in_dir(
+        &root,
+        &[
+            "ls-tree",
+            "-r",
+            "--name-only",
+            commit,
+            "note-data/active/writers",
+        ],
+        &[],
+    )
+    .unwrap_or_default();
+    let ls_text = String::from_utf8_lossy(&raw_ls);
+    let mut seg_paths: Vec<&str> = ls_text.lines().filter(|p| p.ends_with(".seg")).collect();
+    seg_paths.sort();
+    let mut active_hit: Option<crate::scale_store::GlacierV2Record> = None;
+    for path in seg_paths {
+        if let Some(bytes) = reader.read_blob(commit, path)? {
+            stats.bytes_read += bytes.len() as u64;
+            for rec in crate::scale_store::decode_v2_records(&bytes)? {
+                if rec.record_id == target {
+                    match &active_hit {
+                        Some(prev) if prev.redacted && !rec.redacted => {}
+                        _ => active_hit = Some(rec),
+                    }
+                }
+            }
+        }
+    }
+    if let Some(rec) = active_hit {
+        return Ok(Some((rec, "active_writer_segment", None)));
+    }
+
+    // 2. Consult sealed `note-data/routing/v2_directory.bin` with fail-closed SHA-256 verification.
+    let Some(dir_bytes) = reader.read_blob(commit, "note-data/routing/v2_directory.bin")? else {
+        return Ok(None);
+    };
+    stats.bytes_read += dir_bytes.len() as u64;
+    if dir_bytes.len() % crate::scale_store::V2_DIR_ROW != 0 {
+        return Err("CORRUPT_DIRECTORY: invalid routing/v2_directory.bin length".into());
+    }
+    for chunk in dir_bytes.chunks_exact(crate::scale_store::V2_DIR_ROW) {
+        let aid = u32::from_le_bytes(chunk[0..4].try_into().unwrap());
+        let min_rec = crate::RecordId::from_le_bytes(chunk[4..20].try_into().unwrap());
+        let max_rec = crate::RecordId::from_le_bytes(chunk[20..36].try_into().unwrap());
+        let mut expected_sha = [0u8; 32];
+        expected_sha.copy_from_slice(&chunk[40..72]);
+        if target < min_rec || target > max_rec {
+            stats.archives_skipped += 1;
+            continue;
+        }
+        let mba_rel = format!(
+            "note-data/archives_v2/{:02x}/{aid:08}.mba",
+            (aid >> 8) & 0xff
+        );
+        let led_rel = format!(
+            "note-data/archives_v2/{:02x}/{aid:08}.led",
+            (aid >> 8) & 0xff
+        );
+        let mba = reader
+            .read_blob(commit, &mba_rel)?
+            .ok_or_else(|| format!("MISSING_ARCHIVE_OBJECT: missing {mba_rel} at {commit}"))?;
+        let led_opt = reader.read_blob(commit, &led_rel)?;
+        stats.bytes_read += mba.len() as u64;
+        if let Some(ref led) = led_opt {
+            stats.ledgers_opened += 1;
+            stats.bytes_read += led.len() as u64;
+        }
+        crate::scale_store::verify_v2_archive_integrity(&mba, &expected_sha, led_opt.as_deref())?;
+
+        let block_count = u32::from_le_bytes(mba[16..20].try_into().unwrap()) as usize;
+        for bidx in 0..block_count {
+            let row = &mba[20 + bidx * 12..20 + (bidx + 1) * 12];
+            let off = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
+            let clen = u32::from_le_bytes(row[4..8].try_into().unwrap()) as usize;
+            let comp = mba
+                .get(off..off.saturating_add(clen))
+                .ok_or("CORRUPT_ARCHIVE: truncated MMBA0002 block")?;
+            let raw = gzip_decompress(comp)?;
+            stats.blocks_inflated += 1;
+            let recs = crate::scale_store::decode_v2_records(&raw)?;
+            stats.payloads_decoded += recs.len();
+            if let Some(found) = recs.into_iter().find(|r| r.record_id == target) {
+                return Ok(Some((found, "sealed_archive_v2", Some(aid))));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Exact 128-bit `RecordId` lookup on a `memoria.scale.v2` revision (`#179`, `#167`).
+/// Verifies archive SHA-256 and `note-data/meta/v2_preservation.json` fail-closed,
+/// returning full lossless 14D metadata, dictionaries, auxiliary metadata, rich bitemporal
+/// record, attention, attachments, edges, and overflow digest.
+pub fn get_node_by_id_v2(rev: &str, record_id: crate::RecordId) -> Result<Value> {
+    let commit = revision(rev)?;
+    if !is_glacier_v2_commit(&commit) {
+        return Err(format!(
+            "UNSUPPORTED_STORAGE_FORMAT: revision {commit} is not memoria.scale.v2"
+        ));
+    }
+    let mut stats = IoStats::default();
+    let dicts = load_dictionaries(&commit, &mut stats);
+    let preservation = read_glacier_v2_preservation(&commit)?;
+    let preservation_verified = preservation.is_some();
+
+    let found = load_v2_record_with_archive_verification(&commit, record_id, &mut stats)?;
+    let Some((rec, tier, _archive_id)) = found else {
+        return Ok(json!({
+            "version": VERSION,
+            "storage_format": "memoria.scale.v2",
+            "commit": commit,
+            "found": false,
+            "record_id": record_id,
+            "preservation_verified": preservation_verified,
+            "io_stats": stats
+        }));
+    };
+
+    if rec.redacted {
+        return Ok(json!({
+            "version": VERSION,
+            "storage_format": "memoria.scale.v2",
+            "commit": commit,
+            "found": true,
+            "redacted": true,
+            "storage_tier": "redacted_tombstone",
+            "preservation_verified": preservation_verified,
+            "node": {
+                "id": rec.legacy_id,
+                "record_id": rec.record_id,
+                "plane": rec.plane,
+                "payload": "[REDACTED]",
+                "source_id": 0,
+                "source": Value::Null,
+                "time_unix": 0,
+                "labels": [],
+                "provenance": "[REDACTED]",
+                "metadata": {},
+                "metadata_bits": 0,
+                "metadata_present": 0
+            },
+            "io_stats": stats
+        }));
+    }
+
+    let preserved_node = rec
+        .legacy_id
+        .and_then(|lid| preservation.as_ref().and_then(|p| p.nodes.get(&lid)));
+    let meta = rec.metadata()?;
+    let meta_map: BTreeMap<&'static str, Value> = crate::Field::ALL
+        .iter()
+        .map(|&f| match meta.get(f) {
+            Some(v) => (
+                crate::schema::field_name(f),
+                json!(crate::schema::wire_to_logical(f, v.code())),
+            ),
+            None => (crate::schema::field_name(f), json!("unknown")),
+        })
+        .collect();
+    let labels: Vec<&str> = rec
+        .labels
+        .iter()
+        .filter_map(|lid| dicts.labels.get(lid).map(String::as_str))
+        .collect();
+    let time_id = preserved_node
+        .map(|p| p.time_id)
+        .or_else(|| rec.legacy_id.and_then(|lid| dicts.time_ids.get(&lid).copied()))
+        .unwrap_or(0);
+    let time_str = dicts.times.get(&time_id);
+
+    Ok(json!({
+        "version": VERSION,
+        "storage_format": "memoria.scale.v2",
+        "commit": commit,
+        "found": true,
+        "redacted": false,
+        "storage_tier": tier,
+        "preservation_verified": preservation_verified,
+        "preservation_sha256": preservation.as_ref().map(|p| p.preservation_sha256.as_str()),
+        "node": {
+            "id": rec.legacy_id,
+            "record_id": rec.record_id,
+            "plane": rec.plane,
+            "payload": rec.payload,
+            "source_id": rec.source_id,
+            "source": dicts.sources.get(&rec.source_id),
+            "time_id": time_id,
+            "time": time_str,
+            "time_unix": rec.time_unix,
+            "labels": labels,
+            "provenance": rec.provenance,
+            "metadata": meta_map,
+            "metadata_bits": rec.metadata_bits,
+            "metadata_present": rec.metadata_present,
+            "bitemporal": preserved_node
+                .and_then(|p| p.bitemporal.as_ref())
+                .map(|bt| json!(bt))
+                .or_else(|| rec.bitemporal.as_ref().map(|bt| json!(bt)))
+                .unwrap_or(Value::Null),
+            "attention": preserved_node
+                .and_then(|p| p.attention)
+                .or_else(|| rec.legacy_id.and_then(|lid| dicts.attention.get(&lid).copied())),
+            "attachments": preserved_node.map(|p| json!(p.attachments)).unwrap_or_else(|| json!([])),
+            "auxiliary": preserved_node.and_then(|p| p.auxiliary.as_ref()),
+            "edges": preserved_node.map(|p| json!(p.edges)).unwrap_or_else(|| json!([])),
+            "overflow_sha256": rec.overflow_sha256,
+            "overflow_len": rec.overflow_len
+        },
+        "io_stats": stats
+    }))
+}
+
+/// Check optional local disposable derived index cache (`<git-common-dir>/memoria/index/<tree>`)
+/// fail-closed so a corrupted local cache can NEVER pass provenance verification (#167).
+fn check_local_derived_cache_for_provenance(commit: &str) -> Result<&'static str> {
+    let Ok(derived_dir) = crate::archive::memoria_derived_dir() else {
+        return Ok("absent");
+    };
+    let Ok(note_tree) = oid(
+        &["rev-parse", "--verify", &format!("{commit}:note-data")],
+        &[],
+    ) else {
+        return Ok("absent");
+    };
+    let idx_dir = derived_dir.join("index").join(&note_tree);
+    if !idx_dir.exists() {
+        return Ok("absent");
+    }
+    let manifest_raw = std::fs::read(idx_dir.join("manifest.json"))
+        .map_err(|_| "CORRUPT_DERIVED_CACHE: index directory present without manifest.json")?;
+    let manifest: Value = serde_json::from_slice(&manifest_raw)
+        .map_err(|_| "CORRUPT_DERIVED_CACHE: invalid index manifest.json")?;
+    if manifest.get("note_data_tree").and_then(Value::as_str) != Some(note_tree.as_str()) {
+        return Err("CORRUPT_DERIVED_CACHE: index manifest note_data_tree mismatch".into());
+    }
+    let rank_raw = std::fs::read(idx_dir.join("rank.bin"))
+        .map_err(|_| "CORRUPT_DERIVED_CACHE: missing rank.bin in index cache")?;
+    let rank_sha = std::fs::read_to_string(idx_dir.join("rank.sha256"))
+        .map_err(|_| "CORRUPT_DERIVED_CACHE: missing rank.sha256 in index cache")?;
+    if sha256_hex(&rank_raw) != rank_sha.trim() {
+        return Err("CORRUPT_DERIVED_CACHE: rank.bin sha256 mismatch".into());
+    }
+    Ok("verified")
+}
+
+/// Fail-closed Glacier provenance verification supporting BOTH `memoria.scale.v1` and
+/// `memoria.scale.v2` revisions (#167, #179).
+///
+/// Independently verifies:
+/// - Commit & tree bindings (`revision`, `tree`, `note_data_tree`)
+/// - Directory integrity & archive `mba_sha256` + ledger binding (`TAMPERED_ARCHIVE_BYTES` / `MISSING_ARCHIVE_OBJECT`)
+/// - For `memoria.scale.v2`: canonical `meta/v2_preservation.json` digest + `meta/dictionaries.json` binding + overflow blob SHA-256
+/// - Local disposable cache integrity when present (`CORRUPT_DERIVED_CACHE`)
+/// - Deterministic `record_sha256` binding (and optional caller `expected_record_sha256` match)
+pub fn verify_glacier_provenance(
+    rev: &str,
+    id: u32,
+    expected_record_sha256: Option<&str>,
+) -> Result<Value> {
+    let commit = revision(rev)?;
+    if is_glacier_v2_commit(&commit) {
+        return verify_glacier_provenance_v2(
+            &commit,
+            crate::RecordId::from_u32(id),
+            expected_record_sha256,
+        );
+    }
+    if !is_glacier_commit(&commit) {
+        return Err(format!(
+            "UNSUPPORTED_STORAGE_FORMAT: revision {commit} is not a Glacier (scale.v1 or scale.v2) store"
+        ));
+    }
+
+    let cache_status = check_local_derived_cache_for_provenance(&commit)?;
+    let tree = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
+    let note_data_tree = oid(
+        &["rev-parse", "--verify", &format!("{commit}:note-data")],
+        &[],
+    )?;
+
+    let mut stats = IoStats::default();
+    let dicts = load_dictionaries(&commit, &mut stats);
+    let active = load_active_git(&commit, &mut stats)?;
+    let mut found_rec: Option<(ScaleRecord, &'static str, Option<u32>, bool)> = active
+        .into_iter()
+        .find(|r| r.id == id)
+        .map(|r| (r, "active_segment", None, false));
+
+    if found_rec.is_none() {
+        let dir = load_id_dir_git(&commit, &mut stats)?;
+        for entry in &dir {
+            if id < entry.min_id || id > entry.max_id {
+                stats.archives_skipped += 1;
+                continue;
+            }
+            let mba_rel = format!(
+                "archives/{:02x}/{:08}.mba",
+                (entry.archive_id >> 8) & 0xff,
+                entry.archive_id
+            );
+            let led_rel = format!(
+                "archives/{:02x}/{:08}.led",
+                (entry.archive_id >> 8) & 0xff,
+                entry.archive_id
+            );
+            let mba = read_git_blob_opt(&commit, &mba_rel, &mut stats)
+                .ok_or_else(|| format!("MISSING_ARCHIVE_OBJECT: missing note-data/{mba_rel}"))?;
+            let led = read_git_blob_opt(&commit, &led_rel, &mut stats)
+                .ok_or_else(|| format!("MISSING_ARCHIVE_OBJECT: missing note-data/{led_rel}"))?;
+            stats.ledgers_opened += 1;
+            crate::scale_store::verify_v1_archive_integrity(&mba, &entry.mba_sha256, Some(&led))?;
+            if let Some(slot) = ledger_find_id_slot(&led, id)? {
+                let block_idx = slot / BLOCK_SIZE;
+                let row = &mba[20 + block_idx * BLOCK_DIR_ROW..20 + (block_idx + 1) * BLOCK_DIR_ROW];
+                let off = u32::from_le_bytes(row[8..12].try_into().unwrap()) as usize;
+                let clen = u32::from_le_bytes(row[12..16].try_into().unwrap()) as usize;
+                let raw = gzip_decompress(&mba[off..off + clen])?;
+                stats.blocks_inflated += 1;
+                let recs = decode_records(&raw)?;
+                stats.payloads_decoded += recs.len();
+                if let Some(rec) = recs.into_iter().find(|r| r.id == id) {
+                    found_rec = Some((rec, "sealed_archive", Some(entry.archive_id), true));
+                    break;
+                }
+            }
+        }
+    }
+
+    let Some((rec, tier, archive_id, archive_verified)) = found_rec else {
+        return Err(format!("MISSING_RECORD_OBJECT: node {id} not found at {commit}"));
+    };
+    let meta = rec.metadata()?;
+    let canonical = json!({
+        "schema": "memoria.glacier_record_digest.v1",
+        "storage_format": "memoria.scale.v1",
+        "id": rec.id,
+        "payload": rec.payload,
+        "metadata_bits": rec.metadata_bits,
+        "metadata_present": rec.metadata_present,
+        "source_id": rec.source_id,
+        "source": dicts.sources.get(&rec.source_id),
+        "time_unix": rec.time_unix,
+        "labels": rec.labels,
+        "provenance": dicts.node_provenance.get(&rec.id),
+    });
+    let record_sha256 = sha256_hex(
+        &serde_json::to_vec(&canonical).map_err(|_| "encode glacier record digest")?,
+    );
+    if let Some(expected) = expected_record_sha256 {
+        if expected != record_sha256 {
+            return Err(format!(
+                "RECORD_DIGEST_MISMATCH: expected {expected}, computed {record_sha256}"
+            ));
+        }
+    }
+
+    Ok(json!({
+        "schema": "memoria.glacier_provenance.v1",
+        "verified": true,
+        "storage_format": "memoria.scale.v1",
+        "revision": commit,
+        "tree": tree,
+        "note_data_tree": note_data_tree,
+        "node_id": rec.id,
+        "storage_tier": tier,
+        "archive_id": archive_id,
+        "archive_verified": archive_verified,
+        "preservation_verified": false,
+        "overflow_verified": Value::Null,
+        "cache_status": cache_status,
+        "record_sha256": record_sha256,
+        "classification": crate::schema::metadata_logical_map(meta),
+        "io_stats": stats
+    }))
+}
+
+/// Fail-closed Glacier v2 (`memoria.scale.v2`) provenance verification for any 128-bit
+/// `RecordId` (#167, #179).
+pub fn verify_glacier_provenance_v2(
+    rev: &str,
+    record_id: crate::RecordId,
+    expected_record_sha256: Option<&str>,
+) -> Result<Value> {
+    let commit = revision(rev)?;
+    if !is_glacier_v2_commit(&commit) {
+        return Err(format!(
+            "UNSUPPORTED_STORAGE_FORMAT: revision {commit} is not memoria.scale.v2"
+        ));
+    }
+    let cache_status = check_local_derived_cache_for_provenance(&commit)?;
+    let tree = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
+    let note_data_tree = oid(
+        &["rev-parse", "--verify", &format!("{commit}:note-data")],
+        &[],
+    )?;
+
+    let mut stats = IoStats::default();
+    let dicts = load_dictionaries(&commit, &mut stats);
+    let preservation = read_glacier_v2_preservation(&commit)?;
+
+    let found = load_v2_record_with_archive_verification(&commit, record_id, &mut stats)?;
+    let Some((rec, tier, archive_id)) = found else {
+        return Err(format!(
+            "MISSING_RECORD_OBJECT: record {record_id} not found at {commit}"
+        ));
+    };
+    let meta = rec.metadata()?;
+
+    // Verify overflow blob if attached (fail closed on missing or tampered bytes!).
+    let overflow_verified = if let Some(ref osha) = rec.overflow_sha256 {
+        let bytes = glacier_read_overflow_git(&commit, osha)?;
+        if bytes.len() as u64 != rec.overflow_len {
+            return Err(format!(
+                "TAMPERED_OVERFLOW_BYTES: overflow len {} != declared {}",
+                bytes.len(),
+                rec.overflow_len
+            ));
+        }
+        Some(true)
+    } else {
+        None
+    };
+
+    let preserved_node = rec
+        .legacy_id
+        .and_then(|lid| preservation.as_ref().and_then(|p| p.nodes.get(&lid)));
+    let canonical = json!({
+        "schema": "memoria.glacier_record_digest.v2",
+        "storage_format": "memoria.scale.v2",
+        "record_id": rec.record_id,
+        "legacy_id": rec.legacy_id,
+        "plane": rec.plane,
+        "payload": rec.payload,
+        "metadata_bits": rec.metadata_bits,
+        "metadata_present": rec.metadata_present,
+        "source_id": rec.source_id,
+        "source": dicts.sources.get(&rec.source_id),
+        "time_unix": rec.time_unix,
+        "labels": rec.labels,
+        "provenance": rec.provenance,
+        "overflow_sha256": rec.overflow_sha256,
+        "overflow_len": rec.overflow_len,
+        "bitemporal": preserved_node.and_then(|p| p.bitemporal.as_ref()),
+        "auxiliary": preserved_node.and_then(|p| p.auxiliary.as_ref()),
+    });
+    let record_sha256 = sha256_hex(
+        &serde_json::to_vec(&canonical).map_err(|_| "encode glacier v2 record digest")?,
+    );
+    if let Some(expected) = expected_record_sha256 {
+        if expected != record_sha256 {
+            return Err(format!(
+                "RECORD_DIGEST_MISMATCH: expected {expected}, computed {record_sha256}"
+            ));
+        }
+    }
+
+    Ok(json!({
+        "schema": "memoria.glacier_provenance.v1",
+        "verified": true,
+        "storage_format": "memoria.scale.v2",
+        "revision": commit,
+        "tree": tree,
+        "note_data_tree": note_data_tree,
+        "record_id": rec.record_id,
+        "node_id": rec.legacy_id,
+        "plane": rec.plane,
+        "storage_tier": tier,
+        "archive_id": archive_id,
+        "archive_verified": archive_id.is_some(),
+        "preservation_verified": preservation.is_some(),
+        "preservation_sha256": preservation.as_ref().map(|p| p.preservation_sha256.as_str()),
+        "overflow_verified": overflow_verified,
+        "cache_status": cache_status,
+        "record_sha256": record_sha256,
+        "classification": crate::schema::metadata_logical_map(meta),
+        "io_stats": stats
     }))
 }

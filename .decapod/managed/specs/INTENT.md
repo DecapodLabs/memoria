@@ -74,6 +74,7 @@ flowchart LR
 | Offline derived views & personal librarian (#119, #123) | Maintain optional offline source-linked revisable claims for recurring questions (distinguishing user statements, quotations, proposals, observations, inferences; repetition adds no support; suggestions never become decisions; as-of history; immediate withdrawal) and optional read-only personal librarian capability binding caller/audience/purpose/stores outside the prompt with anti-proxy and zero-leakage abstention | `tests/recall_ablation_views_librarian_117_123.rs` |
 | Extended cross-client qualification (#126) | Qualify #115-#119 and #123 end-to-end across unsaved discussions, interrupted refreshes, second authorized client recovery, copied errors, rejected fixes, and restricted client zero-leakage before/after revocation and cache warmup | `tests/extended_qualification_126.rs` |
 | Evolving relevance (#132) | Explain why a saved link mattered at capture (`why-then`) and why it might matter now (`why-now`) with attributable passage + prior-note citations, preserving source material, human commentary, and agent interpretations independently | `tests/evolving_relevance_132.rs` |
+| Glacier v2 lossless preservation, canonical PRISM Git persistence, opt-in IBC cursor & honest capture latency (#244, #179, #167, #132, #134, #136, #137, #169, #60) | Guarantee genuinely lossless `migrate_v2_to_glacier_v2` metadata preservation (`note-data/meta/v2_preservation.json`), `memoria.scale.v2` resolution in `get_node_by_id`/`get_node_by_id_v2`, and fail-closed `verify_glacier_provenance` across both `scale.v1` and `scale.v2`; persist PRISM relevance canonically under `note-data/relevance/` on `refs/heads/memoria/relevance` for fresh-clone reproducibility alongside deterministic T1/T2/T3 `what_changed_in` diffs, scoped association corrections, tailoring anti-weakening + private-source withholding (`evaluate_tailoring_anti_weakening`), and two-library deferred-enrichment idempotent retry (`DeferredEnrichmentQueue`); provide opt-in non-mutating per-reader IBC cursors (`ReaderCursorStore`) with principal trust verification and decoy/stale-ack rejection; optimize safe Glacier single-note capture I/O while reporting honest `#60` latency; and reconcile `docs/limitations-and-troubleshooting.md` & `docs/architecture-and-security.md` to actual `v0.3.0` behavior | `tests/qualification_workstream_c_glacier_prism_ibc.rs` |
 | Onboarding & cross-agent handoff (#129, #130, #131) | Product documentation portal (`docs/docs.json`, `docs/index.md`, `docs/xkcd-quickstart.md`) leading with the two-agent xkcd quickstart above installation details, honest current-vs-gap framing for `#132`/`#133`, and offline synthetic-homepage handoff verification | `tests/xkcd_quickstart_131.rs` |
 | Native share sheet intake (#120) | Portable capture envelope (`memoria.share.envelope.v1`), durable atomic local queue (`pending`/`saved`/`retryable_failure`), #84 pre-persistence redaction, 256-byte datagram preservation, and native macOS Quick Action / Share Extension glue kept strictly outside `memoria-core` | `tests/share_reading_cited.rs`, `platforms/README.md` |
 | Portable reading list (#121) | Unify share-sheet and conversational link saves searchable offline by why links mattered (zero ML model), preserving `unread`/`read`/`archived`/`reopen` without mutating read state on retrieval, canonicalizing tracking params while keeping forks/branches/revisions/scopes distinct | `tests/share_reading_cited.rs` |
@@ -170,16 +171,16 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 136 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (44), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (61)
-- Core modules: 13 | Workflows: 5 | Integration targets: 58
+- Tracked significant codebase files: 137 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (44), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (62)
+- Core modules: 13 | Workflows: 5 | Integration targets: 59
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6de22b1f8b9a36f5309b9498b45d00c906aef07f649617a1027893b61b05436f`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `48883897a2516a80465b6f75931269bcff105a0b10a849f31dcda7d83f5a6d42`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
