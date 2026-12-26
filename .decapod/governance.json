@@ -155,6 +155,11 @@
       "id": "ckpt-wtmem-spec-rebind-4fe9149d",
       "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for memoria.git-object-store.v1",
       "input_digest": "sha256:9c3ebd4cbd9256a3b6c82b552117c40a3aa469c0ffc65a9e97f39ca623c9f6c9"
+    },
+    {
+      "id": "ckpt-wtmem-merge-b8837065",
+      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into memoria.git-object-store.v1",
+      "input_digest": "sha256:0c4df0c7d451a7f2b24a03f18730454a8d1ca0f12995eef9520108f3e4b867f6"
     }
   ],
   "intents": {

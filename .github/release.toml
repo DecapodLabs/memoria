@@ -1,0 +1,50 @@
+# release-plz configuration for DecapodLabs/memoria
+# https://release-plz.dev/docs/config
+
+[workspace]
+# Enable changelog generation
+changelog_update = true
+# Changelog path
+changelog_path = "CHANGELOG.md"
+# Publish only after a release PR is merged. Ordinary main-branch pushes may
+# prepare a release PR, but must not publish packages directly.
+release_always = false
+# Release commits are generated as `chore: release ...`; restricting release
+# preparation to version-bearing conventional commits prevents recursive PRs.
+release_commits = '^(feat|fix)(\([^)]*\))?!?:'
+# Single workspace tag format cut by memoria-ai while memoria-core versions in lockstep
+git_tag_name = "v{{ version }}"
+# Release PR labels
+pr_labels = ["release"]
+# Allow release-pr computation even if runtime-generated files make tree dirty
+allow_dirty = true
+
+# memoria-core and memoria-ai version together in lockstep via version_group = "memoria".
+# release-plz respects Cargo dependency order and publishes memoria-core before memoria-ai.
+# Only memoria-ai cuts the single workspace git tag v{{ version }} and draft GitHub Release
+# so release.yml can upload and verify all 4 platform archives before promoting to public.
+[[package]]
+name = "memoria-core"
+version_group = "memoria"
+publish = true
+git_tag_enable = false
+git_release_enable = false
+changelog_update = false
+
+[[package]]
+name = "memoria-ai"
+version_group = "memoria"
+publish = true
+git_tag_enable = true
+git_tag_name = "v{{ version }}"
+git_release_enable = true
+git_release_draft = true
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = ["memoria-core"]
+
+# Semantic versioning based on conventional commits:
+# - feat: minor version bump
+# - fix: patch version bump
+# - BREAKING CHANGE: major version bump
+# - chore/docs/style/refactor/perf/test: no version bump

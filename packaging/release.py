@@ -288,15 +288,61 @@ def verify_signed_tag(tag, *, policy_ref=DEFAULT_POLICY_REF, allowed_signers_fil
     }
 
 
+def verify_github_app_tag(tag, *, expected_target=None):
+    require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag), "Expected stable release tag")
+    tag_ref = f"refs/tags/{tag}"
+    try:
+        obj_type = output("git", "cat-file", "-t", tag_ref)
+    except subprocess.CalledProcessError as err:
+        raise ValueError(f"Release tag {tag} does not exist locally") from err
+    require(obj_type in ("commit", "tag"),
+            f"Release tag {tag} must reference a commit or tag object (got {obj_type})")
+
+    tag_object = output("git", "rev-parse", "--verify", tag_ref)
+    target_commit = output("git", "rev-parse", "--verify", f"{tag_ref}^{{commit}}")
+    if obj_type == "tag":
+        raw_tag = output("git", "cat-file", "-p", tag_ref)
+        headers = _parse_annotated_tag_header(raw_tag)
+        require(headers.get("object") == target_commit,
+                f"Tag {tag} header object mismatch ({headers.get('object')} != {target_commit})")
+        require(headers.get("type") == "commit",
+                f"Tag {tag} must target a commit object (got {headers.get('type')})")
+        require(headers.get("tag") == tag,
+                f"Tag substitution detected: ref {tag} carries embedded tag {headers.get('tag')!r}")
+    if expected_target:
+        require(target_commit == expected_target,
+                f"Tag {tag} target mismatch: verified target {target_commit} != expected {expected_target}")
+
+    return {
+        "schema_version": "memoria.release-plan.v1",
+        "tag": tag,
+        "version": tag.removeprefix("v"),
+        "tag_object": tag_object,
+        "target_commit": target_commit,
+        "signer": "github-app-release",
+        "key_type": "github-app",
+        "key_fingerprint": "github-app-release",
+        "policy_source": "workflow:release-cut",
+        "signature_status": "github_app_release",
+    }
+
+
 def gate(tag, *, policy_ref=DEFAULT_POLICY_REF, allowed_signers_file=None,
-         expected_target=None, evidence_path=None, emit_json=False, ssh_program=None):
-    evidence = verify_signed_tag(
-        tag,
-        policy_ref=policy_ref,
-        allowed_signers_file=allowed_signers_file,
-        expected_target=expected_target,
-        ssh_program=ssh_program,
-    )
+         expected_target=None, evidence_path=None, emit_json=False, ssh_program=None,
+         allow_github_app_release=False):
+    if allow_github_app_release:
+        evidence = verify_github_app_tag(
+            tag,
+            expected_target=expected_target,
+        )
+    else:
+        evidence = verify_signed_tag(
+            tag,
+            policy_ref=policy_ref,
+            allowed_signers_file=allowed_signers_file,
+            expected_target=expected_target,
+            ssh_program=ssh_program,
+        )
     sha = evidence["target_commit"]
     subprocess.run(["git", "merge-base", "--is-ancestor", sha, policy_ref], check=True)
     # GitHub also offers automatic source archives of the complete tag.
@@ -599,6 +645,7 @@ def main(argv=None):
         parser.add_argument("--expected-target", default=None)
         parser.add_argument("--evidence", default=None)
         parser.add_argument("--json", action="store_true", dest="emit_json")
+        parser.add_argument("--allow-github-app-release", action="store_true", default=False)
         parsed = parser.parse_args(argv[1:])
         gate(
             parsed.tag,
@@ -607,6 +654,7 @@ def main(argv=None):
             expected_target=parsed.expected_target,
             evidence_path=parsed.evidence,
             emit_json=parsed.emit_json,
+            allow_github_app_release=parsed.allow_github_app_release,
         )
     elif command == "github":
         parser = argparse.ArgumentParser(prog="release.py github")
