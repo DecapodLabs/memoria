@@ -191,6 +191,11 @@
       "id": "ckpt-wt243-merge-b4828d0c",
       "summary": "Merge origin/main b4828d0c624586ae0dea96b5e41feb06e3fe1f1f (#254 unknown_derivation + #255 cloud-git) into #243/#170/#167/#244 convergence",
       "input_digest": "sha256:eb5614aabbbec0f3d93cad982e792d81900d26fb7fd8eea705408691d4451a6a"
+    },
+    {
+      "id": "ckpt-wt243-spec-rebind-b4828d0c",
+      "summary": "Rebind 4 canonical living spec reviews onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:5556f611a6ab0e1a38bc39f31c69e8f0aeff743a911151c84398f689607829ac"
     }
   ],
   "intents": {
@@ -234,34 +239,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated architecture prose for #243/#170/#167/#244 convergence and reconciled v0.4.0 proof digest.",
-          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
-          "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
-          "spec_material_hash": "577193bd54ec1422d2a32a62ebf0f1b8c7d083c02917de7d5522c81f378bc575"
+          "reason": "Rebound architecture spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "spec_material_hash": "523664c46a29084889ef92c29dbd2a29e72c81aac2933018f5cf404e893239a9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated interface contracts for #243/#170/#167/#244 convergence and reconciled v0.4.0 proof digest.",
-          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
-          "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
-          "spec_material_hash": "8cc5159cc80ddce00472199d5dd4931bc6b5103474acdabb44bedb10a79e7074"
+          "reason": "Rebound interface spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "spec_material_hash": "8ce860f72df5b07b1c3958eaaaf9161b7b55885575f9b7baeeb59508e68ad5b1"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after v0.4.0 sync: authored operational runbooks remain accurate with no new operational procedures required for #243/#170/#167/#244; only generated attestation refreshed.",
-          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
-          "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
+          "reason": "Reviewed OPERATIONS.md after #254+#255 sync: authored operational prose unchanged; only generated attestation refreshed.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated security boundary prose for #243/#170/#167/#244 convergence and reconciled v0.4.0 proof digest.",
-          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
-          "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
-          "spec_material_hash": "8273f84231f13d3d8bef8aaa68531f7bbd860a37a12f1ccd0a2c40d7bf17d828"
+          "reason": "Rebound security spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "spec_material_hash": "dcb9e36142e18f57e531af2355d59827cd2c72ed5aac89b6154618505c2905d1"
         }
       ],
       "state": "APPROVED",
@@ -272,7 +277,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798267047Z"
+      "updated_at": "1798270791Z"
     },
     "trajectory": {
       "active_boundaries": [
