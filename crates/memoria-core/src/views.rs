@@ -1058,10 +1058,13 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
         }
 
         let source_or_interpretation = match rec.metadata.get(Field::DerivationKind) {
-            Some(crate::Value::DerivationKind(crate::DerivationKind::Inferred | crate::DerivationKind::Synthesized)) => {
-                "interpretation"
-            }
-            _ => "source_or_user_record",
+            Some(crate::Value::DerivationKind(
+                crate::DerivationKind::Inferred | crate::DerivationKind::Synthesized,
+            )) => "interpretation",
+            Some(crate::Value::DerivationKind(
+                crate::DerivationKind::Original | crate::DerivationKind::Extracted,
+            )) => "source_or_user_record",
+            _ => "unknown_derivation",
         };
         let temporal_status = match rec.metadata.get(Field::MaintenanceState) {
             Some(crate::Value::MaintenanceState(MaintenanceState::Superseded)) => "superseded",
@@ -2170,7 +2173,10 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             Some(crate::Value::DerivationKind(
                 DerivationKind::Inferred | DerivationKind::Synthesized,
             )) => "derived_inference",
-            _ => "source_backed",
+            Some(crate::Value::DerivationKind(
+                DerivationKind::Original | DerivationKind::Extracted,
+            )) => "source_backed",
+            _ => "unknown_derivation",
         };
 
         let full_payload_bytes = rec.payload.len();

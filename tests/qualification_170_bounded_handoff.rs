@@ -2737,3 +2737,248 @@ fn issue_170_deterministic_reproducible_bounded_handoff() {
         p2_a["selection_digest"].as_str().unwrap()
     );
 }
+
+#[test]
+fn issue_170_unknown_derivation_and_dead_session_cross_client_correction() {
+    let fx_a = init_repo("unknown-deriv-a");
+    let eng_a = MemoriaEngine::open(&fx_a.0).unwrap();
+    let base0 = run_git(&fx_a.0, &["rev-parse", "HEAD"]);
+
+    // Capture three records:
+    //  - 10: explicit Original derivation -> "source_backed" / "source_or_user_record"
+    //  - 11: explicit Inferred derivation -> "derived_inference" / "interpretation"
+    //  - 12: absent DerivationKind (neutral/unclassified) -> MUST be "unknown_derivation"
+    //  - 13: provisional Extracted lesson to be corrected after Session A destruction
+    let cap1 = eng_a
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "sess-a-v1".into(),
+            sources: Map::from([(1, "session://client-a/run-1".into())]),
+            times: Map::from([(1, "2026-12-25T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:alpha".into()),
+                (2, "decision".into()),
+                (3, "neutral".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::from([(10, Attention::Active), (13, Attention::Active)]),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    10,
+                    "Explicit original invariant: tenant keys must be lowercase ASCII slugs",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    11,
+                    "Inferred hypothesis: tenant cache eviction might prefer LRU over LFU",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 3)],
+                ),
+                // Neutral record omitting derivation_kind entirely!
+                input_node(
+                    12,
+                    "Unclassified tenant slug note lacking derivation metadata",
+                    1,
+                    1,
+                    &[1, 3],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 1)],
+                ),
+                input_node(
+                    13,
+                    "Provisional tenant slug limit: allow up to 128 characters",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 1)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx_a.0, &rev1);
+
+    // 1. Verify context-pack `record_role` distinguishes source_backed, derived_inference, and unknown_derivation.
+    let pack1 = eng_a
+        .build_context_pack(&ContextPackRequest {
+            revision: rev1.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("alpha".into()),
+            query: Some("tenant".into()),
+            max_sensitivity: Some(1),
+            now_unix: Some(1_766_660_000),
+            max_bytes: 16_384,
+            max_items: 16,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(find_pack_item(&pack1, 10).unwrap()["record_role"], "source_backed");
+    assert_eq!(find_pack_item(&pack1, 11).unwrap()["record_role"], "derived_inference");
+    assert_eq!(
+        find_pack_item(&pack1, 12).unwrap()["record_role"],
+        "unknown_derivation",
+        "Records with absent/unknown DerivationKind must NEVER silently fall back to source_backed"
+    );
+    assert_eq!(find_pack_item(&pack1, 13).unwrap()["record_role"], "source_backed");
+
+    // 2. Verify saved-view evaluation (`evaluate_view`) ALSO labels absent DerivationKind as "unknown_derivation".
+    let view_out = eng_a
+        .evaluate_view(&memoria::views::ViewEvalRequest {
+            revision: rev1.clone(),
+            accepted_tip: Some("main".into()),
+            descriptor: memoria::views::ViewDescriptor {
+                schema_version: memoria::views::VIEW_SCHEMA_VERSION.into(),
+                view_id: "derivation-audit".into(),
+                name: "derivation-audit".into(),
+                description: "Audit unknown derivation role".into(),
+                fields: vec!["node_id".into()],
+                filter: None,
+                as_of_valid: None,
+                as_of_known: None,
+                time_window_start: None,
+                time_window_end: None,
+                sort: vec![],
+                group_by: None,
+                aggregates: vec![],
+                computed_fields: vec![],
+                presentation: memoria::views::ViewPresentation::Table,
+                layout: Map::new(),
+                bounds: memoria::views::ViewBounds::default(),
+            },
+            cursor: None,
+            max_sensitivity: Some(1),
+            grant: None,
+            now_unix: Some(1_766_660_000),
+            project: Some("alpha".into()),
+            redact_omitted_counts: false,
+            format: memoria::views::ViewOutputFormat::Json,
+        })
+        .unwrap();
+    let view_rows = view_out["rows"].as_array().unwrap();
+    let role_for = |nid: u64| -> String {
+        view_rows
+            .iter()
+            .find(|r| r["node_id"].as_u64() == Some(nid))
+            .unwrap()["presentation_labels"]["record_role"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(role_for(10), "source_or_user_record");
+    assert_eq!(role_for(11), "interpretation");
+    assert_eq!(role_for(12), "unknown_derivation");
+
+    // 3. Dead-session cross-client continuity: clone to Client B, then DESTROY Client A's checkout completely!
+    let fx_b = clone_repo(&fx_a.0, "unknown-deriv-b");
+    let client_a_path = fx_a.0.clone();
+    drop(eng_a);
+    drop(fx_a);
+    assert!(
+        !client_a_path.exists(),
+        "Client A session checkout must be fully destroyed before Client B continues"
+    );
+
+    // Cold Client B recovers provisional node 13, discovers the 128-char bound is wrong, and supersedes it with node 14.
+    let eng_b = MemoriaEngine::open(&fx_b.0).unwrap();
+    let pack_b_before = eng_b
+        .build_context_pack(&ContextPackRequest {
+            revision: rev1.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("alpha".into()),
+            query: Some("tenant slug limit".into()),
+            max_sensitivity: Some(1),
+            now_unix: Some(1_766_660_100),
+            max_bytes: 8192,
+            max_items: 8,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(find_pack_item(&pack_b_before, 13).is_some());
+
+    let cap2 = eng_b
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "sess-b-correction".into(),
+            sources: Map::from([(2, "session://client-b/run-2".into())]),
+            times: Map::from([(2, "2026-12-25T10:15:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::from([(14, Attention::Active)]),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                14,
+                "Corrected tenant slug limit: enforce max 64 characters strict [a-z0-9-]",
+                2,
+                2,
+                &[1, 2],
+                vec![edge(
+                    "supersedes",
+                    13,
+                    Some("counterexample failed 65-char contract"),
+                    Some("client-b"),
+                    Some("test://slug-length-64"),
+                    Some(&rev1),
+                )],
+                &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx_b.0, &rev2);
+
+    // Cold Client C clones from Client B after Client B is also destroyed -> observes v2 correction cleanly!
+    let fx_c = clone_repo(&fx_b.0, "unknown-deriv-c");
+    drop(eng_b);
+    drop(fx_b);
+    let eng_c = MemoriaEngine::open(&fx_c.0).unwrap();
+    let pack_c = eng_c
+        .build_context_pack(&ContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("alpha".into()),
+            query: Some("tenant slug limit".into()),
+            max_sensitivity: Some(1),
+            since: Some(rev1.clone()),
+            now_unix: Some(1_766_660_200),
+            max_bytes: 8192,
+            max_items: 8,
+            ..Default::default()
+        })
+        .unwrap();
+    let item14 = find_pack_item(&pack_c, 14).expect("Client C must recover superseding correction 14");
+    assert_eq!(item14["record_role"], "source_backed");
+    assert_eq!(item14["authority_to_act"], false);
+    assert_eq!(item14["untrusted_data"], true);
+    let delta_sw = pack_c["delta"]["superseded_or_withdrawn"].as_array().unwrap();
+    assert!(
+        delta_sw.iter().any(|v| v == 13),
+        "Superseded provisional node 13 must appear in delta.superseded_or_withdrawn"
+    );
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "accepted_commit": "b1523887b892283b1c5a211ebc1d27e9a90b4f94",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,66 +110,30 @@
     }
   },
   "change": {
-    "id": "change_01MAQARRK3Z5R6442NRFVXN97B",
-    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "id": "change_01MARH8XYVT9FGQFXP71DKN8A6",
+    "base_commit": "b1523887b892283b1c5a211ebc1d27e9a90b4f94",
     "target_base": "origin/main"
   },
   "claims": {
-    "release-automation-and-cascade": {
-      "statement": "Automated lockstep release-plz cuts (.github/release.toml, .github/workflows/release-cut.yml), dual-mode release gate and downstream cascade emission (packaging/release.py, .github/workflows/release.yml), independent dactyl-db dependency cascade upgrader (packaging/cascade_upgrade_deps.py, .github/workflows/cascade-upgrade.yml), and verified release-only PR validation (.github/workflows/decapod-validate.yml) pass all 47 packaging tests (including all 33 preserved tests and Python 3.9 cascade tests), workflow YAML lint, and Rust test suite without weakening SSH manual tag verification or normal PR governance.",
-      "falsifier": "Any failing test in packaging/test_release.py, packaging/test_cascade_upgrade_deps.py, packaging/test_runner_recovery.py, or cargo test --locked; any invalid workflow YAML; any unsigned manual tag accepted without --allow-github-app-release; any non-release PR admitted by release_only; or any incomplete/downgrade dactyl-db upstream modifying crates/memoria-core/Cargo.toml.",
-      "status": "supported",
+    "memoria-170-unknown-derivation": {
+      "statement": "evaluate_view and build_context_pack map absent Field::DerivationKind to explicit unknown_derivation rather than source_backed, and dead-session cross-client correction continuity is verified across independent clients.",
+      "falsifier": "Fails if cargo test --locked --test qualification_170_bounded_handoff or any required Memoria proof command fails.",
+      "status": "open",
       "proof_refs": [
-        "/usr/bin/python3 -B -m unittest packaging/test_cascade_upgrade_deps.py -v (10/10 pass on Python 3.9.6)",
-        "python3.14 -B -m unittest discover -s packaging -v (47/47 pass)",
-        "ruby -ryaml workflow lint (7/7 workflows valid)"
+        "crates/memoria-core/src/views.rs",
+        "tests/qualification_170_bounded_handoff.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-release-cascade",
-      "summary": "Add automated release-plz lockstep cuts, GitHub App release gate & cascade emission, dactyl-db dependency cascade receiver, release-only PR validation, tests, config source coverage, and living specs",
-      "input_digest": "sha256:fd036b1785a0cf9552bcb9f8d2c00bb6d0955c2486af3a895d4470bad4e30971"
-    },
-    {
-      "id": "chk-release-cascade-v1",
-      "summary": "Add automated release-plz lockstep cuts, GitHub App release gate & cascade emission, dactyl-db dependency cascade receiver, release-only PR validation, tests, config source coverage, and living specs",
-      "input_digest": "sha256:a08e10343e1fb182896b7e3e032cc4e26f814c665a4280e77b43e9cfa1ccd904"
-    },
-    {
-      "id": "chk-release-cascade-merge-245",
-      "summary": "Merge origin/main PR #245 (44b0fb3), refresh living specs manifest, and rebind all 4 canonical spec reviews to merged tree",
-      "input_digest": "sha256:f59906b2c1feddf40e1eb9f0800f67d02b4c636350ebb5c1d1e60d99c3199b2a"
-    },
-    {
-      "id": "chk-release-cascade-rebind-245",
-      "summary": "Rebind canonical spec reviews (ARCHITECTURE, INTERFACES, OPERATIONS, SECURITY) to post-merge diff against origin/main 44b0fb3",
-      "input_digest": "sha256:81ed77ff8ae2e5af1fe05ba1448feaf020446d3e01da7bc3c074fcb9ff8e60cb"
-    },
-    {
-      "id": "chk-release-cascade-merge-247",
-      "summary": "Merged origin/main (f84d7b7, PR #247 IBC), reconciled .decapod/governance.json via reconcile-merge, and refreshed living specs + .manifest.json",
-      "input_digest": "sha256:00eff2bdc84bf54806793dc43dd6bcb428388d61ed0d6d373151c6d9fd8d8f0c"
-    },
-    {
-      "id": "chk-release-cascade-rebind-247",
-      "summary": "Rebound all 4 canonical spec reviews to post-merge diff against origin/main (f84d7b7, PR #247)",
-      "input_digest": "sha256:adcc2be5d6f24b4534d9d6ebbf6ecd2552b68601d3f1b330a2743d04d7cce27e"
-    },
-    {
-      "id": "chk-release-cascade-merge-248",
-      "summary": "Merged origin/main (4fe9149, PR #248), removed CHANGE_EVENT=push spoof in decapod-validate.yml (amnion#58 fix) with explicit .decapod/entrypoint untouched check, updated tests/docs/specs/digests, and refreshed specs",
-      "input_digest": "sha256:92f18305495a35010bc02cce44d930e0d4a255f457715e1b3b2b6900415c06a9"
-    },
-    {
-      "id": "chk-release-cascade-rebind-248",
-      "summary": "Rebound all 4 canonical spec reviews to post-merge diff against origin/main (4fe9149, PR #248) including decapod-validate.yml release_only fix",
-      "input_digest": "sha256:17a7e7a9d14248a83d918d6a935601b8b2a8be02ea5e4be3e259d8603737fa04"
+      "id": "cp-memoria-170-clean-v1",
+      "summary": "Emit explicit unknown_derivation role and qualify dead-session cross-client correction (#170)",
+      "input_digest": "sha256:c24b3523f66d6a4cf412704b7b137726c2bd5773ea6279c52f37f8353e8ed87b"
     }
   ],
   "intents": {
-    "intent:change_01MAQARRK3Z5R6442NRFVXN97B": {
+    "intent:change_01MARH8XYVT9FGQFXP71DKN8A6": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -179,14 +143,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
+      "id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement automated release cuts (release-plz), release cascade emission, and automated dactyl-db dependency cascade upgrades",
-      "refined_intent": "Implement automated release cuts (release-plz), release cascade emission, and automated dactyl-db dependency cascade upgrades",
+      "raw_intent": "Emit explicit unknown_derivation role for absent DerivationKind and verify dead-session cross-client correction (#170)",
+      "refined_intent": "Emit explicit unknown_derivation role for absent DerivationKind and verify dead-session cross-client correction (#170)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -199,257 +163,99 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Add release-plz lockstep workspace release automation (.github/release.toml, .github/workflows/release-cut.yml), GitHub App release gate & cascade emission in .github/workflows/release.yml and packaging/release.py (preserving strict SSH-signed manual tag verification), automated dactyl-db dependency cascade upgrades (packaging/cascade_upgrade_deps.py, packaging/test_cascade_upgrade_deps.py, .github/workflows/cascade-upgrade.yml), and verified release-only PR classification in .github/workflows/decapod-validate.yml.",
+      "intent": "Map absent Field::DerivationKind to explicit unknown_derivation instead of source_backed in evaluate_view and build_context_pack, qualify dead-session cross-client correction continuity, and reconcile v0.4.0 reviewed_sources_digest.",
       "phases": [],
       "proof_hooks": [
-        "cargo test --locked",
-        "python3 -m unittest discover -s packaging -v",
-        "decapod validate"
+        "tests/qualification_170_bounded_handoff.rs"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange prose and documents lockstep release-plz orchestration, dual-mode SSH/GitHub App release gate and emit-release-cascade flow, zero-trust dactyl-db cascade upgrader, and verified release_only PR fast path (exact CHANGE_EVENT without spoofing, explicit .decapod/entrypoint untouched guard).",
-          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
-          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
-          "spec_material_hash": "1b2f22099aaa14db8a70eee5fabd5a82d88faf119552cc95baec0b6e4e4d49d8"
+          "reason": "Documented explicit unknown_derivation classification and dead-session cross-client correction continuity (#170).",
+          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
+          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
+          "spec_material_hash": "ebb1a3b759f490b8ff59bd154c3d496b5423397de0f7769f873009f750f58796"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange contract prose and documents packaging/release.py gate --allow-github-app-release, packaging/cascade_upgrade_deps.py CLI/exit codes/schema, release.yml workflow_call and emit-release-cascade contracts, and decapod-validate.yml release_only classifier contract.",
-          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
-          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
-          "spec_material_hash": "35463360c4e213412db6e0d0dec2847e72d00897e0c38b49a20e568c99b4000e"
+          "reason": "Documented view and context-pack record_role contract for unknown_derivation (#170).",
+          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
+          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
+          "spec_material_hash": "0f1b594c501aee2f297a9924a55b6b190b216bd5fc8fdebb318192fea049b3f8"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange operational prose and documents automated release-plz lifecycle, draft-to-public multi-platform release verification, downstream cascade dispatch fallback, bi-hourly/dispatch dactyl-db PR cadence, and verified release-only PR validation (untouched .decapod/entrypoint check + exact CHANGE_EVENT).",
-          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
-          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
+          "reason": "Reconciled reviewed_sources_digest for accepted v0.4.0 inventory without changing proof commands.",
+          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
+          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange trust-boundary prose and documents dual-mode SSH/GitHub App release gate trust boundary, zero-trust dactyl-db cascade parity and downgrade refusal controls, workflow env-binding hygiene, and strict 4-file release_only PR classification with explicit .decapod/entrypoint untouched check and no CHANGE_EVENT spoofing.",
-          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
-          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
+          "reason": "Preserves Memoria security boundaries and prevents provenance inflation.",
+          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
+          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
           "spec_material_hash": "409ecc10ac16e99614d393e66c6ea4bd8cb72c7de371600c01ae3ed220c2410d"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement automated release cuts (release-plz), release cascade emission, automated dactyl-db dependency cascade upgrades, and verified release-only PR validation",
+      "title": "Emit explicit unknown_derivation role for absent DerivationKind and verify dead-session cross-client correction (#170)",
       "todo_ids": [
-        "feat_01maqag408m33cg0"
+        "cicd_01marh62b9bv3dq0"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798261764Z"
+      "updated_at": "1798267297Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:19484838eaf727ea81f769b5fe35710e7fb1454aee087d6add84c2eabd17168c",
-      "checks": [
-        {
-          "name": "live-dactyl-cascade-dry-run",
-          "status": "passed"
-        },
-        {
-          "name": "packaging-unittest-suite",
-          "status": "passed"
-        },
-        {
-          "name": "python39-cascade-tests",
-          "status": "passed"
-        },
-        {
-          "name": "workflow-yaml-lint",
-          "status": "passed"
-        }
-      ],
+      "artifact_hash": "sha256:f5e65b3903cfe52c1deb9291eb4ca9d809c05160737510f25efea7d2e8fc965a",
+      "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
+            "intent_id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
+            "intent_id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MAQARRTMMRGZ2YWGSE0HNJT7",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAQARRTMMRGZ2YWGSE0HNJT7",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAQARRTMMRGZ2YWGSE0HNJT7",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MAQARRTMMRGZ2YWGSE0HNJT7": {
-            "evidence_only": true,
-            "id": "branch_01MAQARRTMMRGZ2YWGSE0HNJT7",
-            "intent_id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
-            "steps": [
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "Cargo.toml",
-                  "crates/memoria-core/Cargo.toml",
-                  "packaging/release.py",
-                  "packaging/test_release.py",
-                  ".github/workflows/release.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  ".decapod/config.toml"
-                ],
-                "proof_refs": [],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  ".github/release.toml",
-                  ".github/workflows/release-cut.yml",
-                  ".github/workflows/release.yml",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  "packaging/release.py",
-                  "packaging/test_release.py",
-                  "packaging/cascade_upgrade_deps.py",
-                  "packaging/test_cascade_upgrade_deps.py",
-                  "packaging/README.md",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md"
-                ],
-                "proof_refs": [
-                  "packaging-unittest-suite",
-                  "python39-cascade-tests",
-                  "workflow-yaml-lint",
-                  "live-dactyl-cascade-dry-run"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  ".github/release.toml",
-                  ".github/workflows/release-cut.yml",
-                  ".github/workflows/release.yml",
-                  ".github/workflows/cascade-upgrade.yml",
-                  ".github/workflows/decapod-validate.yml",
-                  "packaging/release.py",
-                  "packaging/test_release.py",
-                  "packaging/cascade_upgrade_deps.py",
-                  "packaging/test_cascade_upgrade_deps.py",
-                  "packaging/README.md",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md"
-                ],
-                "proof_refs": [
-                  "packaging-unittest-suite",
-                  "python39-cascade-tests",
-                  "workflow-yaml-lint",
-                  "live-dactyl-cascade-dry-run"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
-      "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/release.yml",
-        "Cargo.toml",
-        "crates/memoria-core/Cargo.toml",
-        "packaging/release.py",
-        "packaging/test_release.py"
-      ],
-      "intent_id": "intent:change_01MAQARRK3Z5R6442NRFVXN97B",
-      "modified_files": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".github/release.toml",
-        ".github/workflows/cascade-upgrade.yml",
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/release-cut.yml",
-        ".github/workflows/release.yml",
-        "packaging/README.md",
-        "packaging/cascade_upgrade_deps.py",
-        "packaging/release.py",
-        "packaging/test_cascade_upgrade_deps.py",
-        "packaging/test_release.py"
-      ],
+      "inspected_files": [],
+      "intent_id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
+      "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQARRTMMRGZ2YWGSE0HNJT7",
+      "run_id": "branch_01MARH8Y71XH4BJZFVPFS25W87",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maqag408m33cg0",
+      "task_id": "cicd_01marh62b9bv3dq0",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
