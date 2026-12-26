@@ -459,6 +459,14 @@ pub fn target_changed_between(base: &str, tip: &str, target_id: u32) -> bool {
     base_digest.is_none() || base_digest != tip_digest
 }
 
+/// Labels indicating a directed Inter-Bot Communications (IBC) message or addressed suggestion (#169).
+pub fn is_directed_ibc_message_labels(labels: &Set<String>) -> bool {
+    labels.iter().any(|l| {
+        let low = l.trim().to_ascii_lowercase();
+        low.starts_with("to:") || low.starts_with("ibc:") || low == "ibc-message"
+    })
+}
+
 /// Labels indicating a preference or profile setting.
 pub fn is_preference_or_profile_label(label: &str) -> bool {
     let low = label.trim().to_ascii_lowercase();
@@ -687,6 +695,17 @@ pub fn evaluate_preference_promotion(check: &PreferencePromotionCheck<'_>) -> Re
     let old_is_owner_profile = check
         .old_labels
         .is_some_and(|l| is_owner_approved_or_profile_claim(l, check.old_confidence, check.old_node_kind));
+
+    // Directed IBC messages / addressed suggestions (`to:*`, `ibc:*`) NEVER create or mutate
+    // owner preferences or profile settings — even if the asserted source looks human (#169, #171).
+    if is_directed_ibc_message_labels(check.new_labels)
+        && (new_is_pref || new_is_owner_profile || old_is_pref || old_is_owner_profile)
+    {
+        return Err(
+            "PREFERENCE_PROMOTION_UNAUTHORIZED: directed IBC messages and addressed suggestions cannot create or mutate owner preferences or profile settings"
+                .into(),
+        );
+    }
 
     let imported = is_imported_origin(check.source, check.provenance, check.new_labels);
     let agent_or_imported = is_agent_or_imported_origin(

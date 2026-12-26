@@ -44,6 +44,16 @@ Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/
 - **Native stdio MCP parity (`src/mcp.rs`):** Advertises `memoria_withdraw` (gated by `--allow-writes`, denied in read-only mode with `read_only_session_denied`) alongside `#171` fields on `memoria_remember` and `memoria_revise`; classifies deterministic error codes (`preference_promotion_unauthorized`, `sensitive_input_rejected`, `untrusted_instruction_rejected`, `store_binding_denied`, `read_only_role_denied`, `ambiguous_target`, `expected_pin_invalid`).
 - **Client enforcement capability report (`memoria.edit_policy_enforcement.v1`):** Surfaced on `memoria discover`, `memoria client-capabilities`, `memoria mcp schema`, and `MemoriaEngine::edit_policy_enforcement()`, explicitly enumerating enforced paths (`memoria_cli_ops`, `memoria_mcp_stdio`, `memoria_core_scoped_edits`) and unenforced paths (`low_level_capture_cli`, `direct_git_push`, `unmediated_chat_clients`) together with residual mitigations.
 
+## Inter-Bot Communications (IBC) CLI & Native MCP Contract (`#169`)
+
+- **CLI surfaces (`src/main.rs`, `src/ops.rs`, advertised in `memoria discover`):**
+  - `memoria ibc send` (`IbcSendRequest`): Appends a directed IBC message (`record_class: "directed_message"`, `durable_knowledge: false`, `grants_authority: false`, `establishes_ownership: false`, `mutates_owner_preferences: false`, `proposed_claim_non_authoritative`) requiring mandatory 14D classification and enforcing `#171` secret/injection/preference gates and `#194` destination/read-only role binding; duplicate sends deduplicate idempotently.
+  - `memoria ibc reply` (`IbcReplyRequest`): Appends a threaded `replies` or `answers` record bound to `(target_node_id, target_revision, target_record_sha256)`, retrying safely across simultaneous concurrent responders, preserving stale replies targeting superseded revisions (`stale_target: true`, `settles_current_revision: false`), verifying renamed-entity continuity, and failing closed on withdrawn targets (`STALE_REPLY_TARGET_WITHDRAWN`) or reassigned-handle mismatches (`LINK_RECIPIENT_ENTITY_MISMATCH`).
+  - `memoria ibc ack` (`IbcAckRequest`): Appends an exact-revision `acknowledges` receipt (`means_receipt_only: true`, `implies_agreement: false`, `implies_action: false`, `grants_authority: false`) bound to `(target_node_id, target_revision, target_record_sha256)` via `evidence_ref: "ibc-ack:node:<id>:sha256:<sha>"`; fails closed with `STALE_ACK_TARGET_SUPERSEDED`, `STALE_ACK_TARGET_WITHDRAWN`, or `TARGET_DIGEST_MISMATCH`.
+  - `memoria ibc inbox` (`IbcInboxRequest`) & `memoria ibc thread` (`IbcThreadRequest`): Strictly read-only (`read_only: true`, `mutates_cursor: false`, `mutates_git_store: false`, `acknowledges_messages: false`, `claims_work: false`) discovery by `project` + `recipient`/`recipient_ref` since optional `since` or local `reader_id` cursor, distinguishing `unread`/`read`/`acknowledged`/`answered`/`withdrawn`, exposing `awaiting_revision`, `stale_acknowledgments`, `#167` `evidence`, `#168` `dependency_advisories` vs `non_propagating_citations`, `delivery_envelopes`, and `store_boundaries`.
+  - `memoria ibc cursor-get` (`IbcCursorGetRequest`) & `memoria ibc cursor-set` (`IbcCursorSetRequest`): Isolated per-reader local cursor management under `<git-dir>/memoria-ibc/cursors/<sha256(reader_id)>.json` (`memoria.ibc.cursor.v1`) with atomic commit (`CURSOR_COMMIT_INTERRUPTED` recovery support) and accepted-lineage verification (`REVISION_OUTSIDE_ACCEPTED_HISTORY`).
+- **Native stdio MCP parity (`src/mcp.rs`):** Exposes read-only tools `memoria_ibc_inbox`, `memoria_ibc_thread`, `memoria_ibc_cursor_get`, `memoria_continuity`, and `memoria_verify_provenance` by default, and gates `memoria_ibc_send`, `memoria_ibc_reply`, `memoria_ibc_ack`, and `memoria_ibc_cursor_set` strictly behind `--allow-writes` (`read_only_session_denied` otherwise), rejecting tool-argument store overrides (`store_override_denied`) and classifying all IBC error codes deterministically.
+
 # Interfaces
 
 ## Release delivery (#175, #185)
@@ -233,8 +243,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
+- Repository signal fingerprint: `14b6fc005302dc6244a0ac5c72898e59400447c5d3fd5e3370a155e606f11612`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
