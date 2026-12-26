@@ -37,8 +37,8 @@ use memoria::{
     },
     mascot::run_mascot_cmd,
     ops::{
-        help_info, init_store, provenance, recall, recover_store, remember, revise, setup_store,
-        version_info, RecallRequest,
+        help_info, init_store, provenance, recall, recover_store, setup_store,
+        version_info, withdraw, RecallRequest,
     },
     provenance::{capture_conversation_notes, client_capabilities},
     reading_list::{save_reading_item, search_reading_list, update_reading_state},
@@ -225,7 +225,17 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
                 "target_id": 1,
                 "new_text": "Corrected note",
                 "reason": "updated evidence",
+                "expected": {"store": "<store_binding>", "revision": "<sha>", "node_id": 1, "record_sha256": "<sha256>"},
                 "classification": {"schema_version": 2, "fields": {"sensitivity": "internal"}}
+            }),
+        ),
+        "withdraw" => (
+            "memoria [--store PATH] withdraw [--input JSON | --file PATH] < request.json",
+            true,
+            json!({
+                "target_id": 1,
+                "reason": "retracted assertion; original bytes preserved in Git history",
+                "expected": {"store": "<store_binding>", "revision": "<sha>", "node_id": 1, "record_sha256": "<sha256>"}
             }),
         ),
         "recall" => (
@@ -965,7 +975,7 @@ fn run() -> Result<Value, String> {
                 .map_err(|_| "CLASSIFICATION_ADMISSION_INVALID: malformed admission receipt")?;
             memoria::admission::verify_admission_with_receipt(base, candidate, &rcpt)
         }
-        [op] if op == "remember" => remember(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "remember" => memoria::ops::remember_scoped(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "recall" => recall(input_from(&input_source, cmd_name)?),
         [op, query @ ..] if op == "recall" && !query.is_empty() => recall(RecallRequest {
             query: query.join(" "),
@@ -973,7 +983,8 @@ fn run() -> Result<Value, String> {
             limit: None,
             filter: None,
         }),
-        [op] if op == "revise" => revise(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "revise" => memoria::ops::revise_scoped(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "withdraw" => withdraw(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "continuity" => memoria::ops::continuity(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "verify-provenance" => memoria::ops::verify_provenance(input_strict_from(&input_source, cmd_name)?),
         [op, target] if op == "provenance" => provenance(target, None),
@@ -1409,6 +1420,8 @@ fn run() -> Result<Value, String> {
             serde_json::to_value(resp).map_err(|e| e.to_string())
         }
         [op] if op == "librarian-mediated" => {
+            // Drain stdin request before failing closed on missing host authority env
+            // so piped callers never observe a transient SIGPIPE/BrokenPipe race.
             let req = input_from(&input_source, cmd_name)?;
             let policy_path = std::env::var("MEMORIA_HOST_AUTHORITY_FILE").map_err(|_| {
                 "MEMORIA_HOST_AUTHORITY_FILE must be set by the trusted host boundary (fail-closed)"

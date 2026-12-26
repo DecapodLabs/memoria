@@ -77,15 +77,15 @@ These files are the project-local contract for humans and agents.
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 137 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (45), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (61)
-- Core modules: 13 | Workflows: 5 | Integration targets: 58
+- Tracked significant codebase files: 139 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (46), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (62)
+- Core modules: 13 | Workflows: 5 | Integration targets: 59
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -135,6 +135,11 @@
       "id": "cp-memoria-git-cloud-v1-librarian-stdin",
       "summary": "Drain bounded stdin request before MEMORIA_HOST_AUTHORITY_FILE fail-closed error in librarian-mediated to prevent piped BrokenPipe race",
       "input_digest": "sha256:0e8c97bb1cea5bf03ad6812d5d828ac7ba43c5022f91ae266c1ae6448575584c"
+    },
+    {
+      "id": "cp-memoria-git-cloud-v1-sync-44b0fb3",
+      "summary": "Sync memoria.git-object-store.v1 cleanly onto origin/main 44b0fb3 (PR #245 #171)",
+      "input_digest": "sha256:22f86cf052c8144117816e48dea7a49384762e5e5b8abd851c000b03e2d793a9"
     }
   ],
   "intents": {
@@ -176,36 +181,36 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "CLI stdin-read ordering in librarian-mediated does not change architecture or fail-closed host authority semantics.",
-          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
-          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
-          "spec_material_hash": "8a15443e9b019dd08feed874611efba43eb9a235707027f39be9aecc1967984d"
+          "reason": "Synced PR #245 (#171) specs with memoria.git-object-store.v1 cloud Git sync architecture.",
+          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
+          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "spec_material_hash": "65e3d3adb31192bb26cf49f954fbdc487f968e44611c56bf2b2f6af88c451e7c"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "librarian-mediated stdin framing and fail-closed error behavior remain identical while preventing BrokenPipe races for piped callers.",
-          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
-          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
-          "spec_material_hash": "b7f4a4716c70f8ccecdd9a4e686947ecda3014e4470028b36b02df375a387f4b"
+          "reason": "Synced PR #245 (#171) interface contracts with cloud-git CLI and gitremote-helpers(7) surfaces.",
+          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
+          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "spec_material_hash": "d4782965ca2c839b29722dc4b3ec203ad8a75ca5a59bd2011551510717b2ba24"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No operational workflow change.",
-          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
-          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
-          "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
+          "reason": "Preserved PR #245 operational prose; cloud-git operations remain opt-in.",
+          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
+          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "MEMORIA_HOST_AUTHORITY_FILE fail-closed check still executes before store access or mediation.",
-          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
-          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
-          "spec_material_hash": "a05f6d94a378c42fa6f942accceacfa9bad7eaeefa7172828c7936e5cd33b7f5"
+          "reason": "Synced PR #245 security boundaries with memoria.git-object-store.v1 isolation.",
+          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
+          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "spec_material_hash": "99ff413fa44987c139214223348c40b59b00cd9375d435d6adb55e10498d1cd7"
         }
       ],
       "state": "APPROVED",
@@ -216,7 +221,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798245795Z"
+      "updated_at": "1798248975Z"
     },
     "trajectory": {
       "active_boundaries": [

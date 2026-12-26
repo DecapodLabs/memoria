@@ -621,6 +621,12 @@ fn project_assertions_from_snapshot(
                     superseded_by.entry(e.target).or_default().push(u);
                 }
                 EdgeKind::Withdraws => {
+                    for member in
+                        crate::bitemporal::logical_assertion_members(&snap.graph, e.target)
+                    {
+                        withdrawn_node_ids.insert(member);
+                        withdrawn_nodes.insert(format!("node:{member}"));
+                    }
                     withdrawn_node_ids.insert(e.target);
                     withdrawn_nodes.insert(format!("node:{}", e.target));
                 }

@@ -765,7 +765,11 @@ fn unique_merge_base(a: &str, b: &str) -> Result<String> {
     }
 }
 
-fn reconcile_with_remote(branch: &str, remote: &str) -> Result<bool> {
+fn reconcile_with_remote(
+    branch: &str,
+    remote: &str,
+    pinned_target: Option<u32>,
+) -> Result<bool> {
     let remote_ref = format!("refs/remotes/{remote}/{branch}");
     let Ok(remote_tip) = revision(&remote_ref) else {
         return Ok(false);
@@ -780,6 +784,11 @@ fn reconcile_with_remote(branch: &str, remote: &str) -> Result<bool> {
     }
     // Diverged: semantic 3-way reconcile on top of remote_tip.
     let base = unique_merge_base(&head, &remote_tip)?;
+    if let Some(tid) = pinned_target {
+        if crate::scoped_edits::target_changed_between(&base, &remote_tip, tid) {
+            return Err("conflict: pinned target changed on remote".into());
+        }
+    }
     let merged_tree = reconcile_commits(&base, &remote_tip, &head)?;
     let remote_tree = oid(
         &["rev-parse", "--verify", &format!("{remote_tip}^{{tree}}")],
@@ -922,6 +931,14 @@ pub fn sync_repo(overrides: &ConfigOverrides) -> Result<Value> {
 }
 
 pub(crate) fn sync_with_policy(overrides: &ConfigOverrides, allow_pr: bool) -> Result<Value> {
+    sync_with_policy_pinned(overrides, allow_pr, None)
+}
+
+pub(crate) fn sync_with_policy_pinned(
+    overrides: &ConfigOverrides,
+    allow_pr: bool,
+    pinned_target: Option<u32>,
+) -> Result<Value> {
     if !git(&["rev-parse", "--show-prefix"], &[])?
         .iter()
         .all(u8::is_ascii_whitespace)
@@ -985,7 +1002,7 @@ pub(crate) fn sync_with_policy(overrides: &ConfigOverrides, allow_pr: bool) -> R
     };
 
     if fetch_status == "fetched" {
-        reconcile_with_remote(&branch, &cfg.remote)?;
+        reconcile_with_remote(&branch, &cfg.remote, pinned_target)?;
     }
 
     let mut drained: Vec<String> = Vec::new();
@@ -1017,6 +1034,15 @@ pub(crate) fn sync_with_policy(overrides: &ConfigOverrides, allow_pr: bool) -> R
                 if let Err(e) = verify_data_only(&pending_base, &pending_sha) {
                     conflicts.push(json!({"branch": pending_ref, "error": e}));
                     continue;
+                }
+                if let Some(tid) = pinned_target {
+                    if crate::scoped_edits::target_changed_between(&pending_base, &head, tid) {
+                        conflicts.push(json!({
+                            "branch": pending_ref,
+                            "error": "conflict: pinned target changed"
+                        }));
+                        continue;
+                    }
                 }
                 match reconcile_commits(&pending_base, &head, &pending_sha) {
                     Ok(merged_tree) => {
@@ -1106,7 +1132,7 @@ pub(crate) fn sync_with_policy(overrides: &ConfigOverrides, allow_pr: bool) -> R
                 .is_ok()
             {
                 fetch_status = "fetched".to_string();
-                if reconcile_with_remote(&branch, &cfg.remote)? {
+                if reconcile_with_remote(&branch, &cfg.remote, pinned_target)? {
                     continue;
                 }
                 // A transport error alone does not authorize a proposal.
