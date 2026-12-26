@@ -219,14 +219,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (7): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release-cut.yml`, `.github/workflows/release.yml`
-- Integration test targets (63): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cloud_routing_and_object_cli.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/dactyl_cloud_end_to_end.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, (+47 more)
+- Integration test targets (64): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cloud_routing_and_object_cli.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/dactyl_cloud_end_to_end.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, `tests/evolving_relevance_132.rs`, (+48 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (66 files)
+- Repository signal fingerprint: `5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (67 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

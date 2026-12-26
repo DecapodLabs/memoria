@@ -227,6 +227,10 @@ pub struct AgentInterpretation {
     pub status_history: Vec<StatusTransition>,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// Complete persisted record for a saved link/document in a single isolated store.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -239,6 +243,8 @@ pub struct SavedLinkRecord {
     pub agent_interpretations: Vec<AgentInterpretation>,
     #[serde(default, skip_serializing_if = "Set::is_empty")]
     pub dismissed_association_nodes: Set<u32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub source_archived: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -782,6 +788,7 @@ fn build_store_index(
     let mut superseded_ids: Set<u32> = Set::new();
     let mut withdrawn_ids: Set<u32> = Set::new();
     let mut contradicted_ids: Set<u32> = Set::new();
+    let mut archived_ids: Set<u32> = Set::new();
 
     for (&id, node) in &records {
         if node.metadata.get(Field::MaintenanceState) == Some(MaintenanceState::Superseded.into()) {
@@ -789,6 +796,9 @@ fn build_store_index(
         }
         if matches!(graph.attention.get(&id), Some(Attention::Dismissed)) {
             withdrawn_ids.insert(id);
+        }
+        if matches!(graph.attention.get(&id), Some(Attention::Dormant)) {
+            archived_ids.insert(id);
         }
     }
 
@@ -798,6 +808,8 @@ fn build_store_index(
                 let low = name.trim().to_ascii_lowercase();
                 if low == "withdrawn" || low == "retracted" {
                     withdrawn_ids.insert(src_id);
+                } else if low == "archived" {
+                    archived_ids.insert(src_id);
                 }
             }
         }
@@ -865,6 +877,11 @@ fn build_store_index(
         if superseded_ids.contains(&id) {
             excluded_count += 1;
             *excluded_reasons.entry("superseded".into()).or_insert(0) += 1;
+            continue;
+        }
+        if archived_ids.contains(&id) {
+            excluded_count += 1;
+            *excluded_reasons.entry("archived".into()).or_insert(0) += 1;
             continue;
         }
 
@@ -1225,9 +1242,10 @@ fn persist_record_to_git_in(repo_dir: &Path, rec: &SavedLinkRecord, encoded: &[u
     Ok(String::from_utf8_lossy(&out).trim().to_owned())
 }
 
-/// Load a `SavedLinkRecord` strictly from canonical Git `note-data/relevance/<link_id>.json`
-/// (bypassing any local mirror under `<git-common-dir>/memoria/relevance/`) (#132).
-pub fn load_record_canonical_only_in(repo_dir: &Path, link_id: &str) -> Result<SavedLinkRecord> {
+fn try_load_record_canonical_only_in(
+    repo_dir: &Path,
+    link_id: &str,
+) -> Result<Option<SavedLinkRecord>> {
     validate_link_id(link_id)?;
     let rel = format!("{RELEVANCE_CANONICAL_PREFIX}/{link_id}.json");
     for candidate_ref in [RELEVANCE_CANONICAL_REF, RELEVANCE_REMOTE_REF, "HEAD"] {
@@ -1236,10 +1254,17 @@ pub fn load_record_canonical_only_in(repo_dir: &Path, link_id: &str) -> Result<S
             let rec: SavedLinkRecord = serde_json::from_slice(&bytes)
                 .map_err(|e| format!("corrupt canonical saved link record: {e}"))?;
             verify_record_invariants(&rec)?;
-            return Ok(rec);
+            return Ok(Some(rec));
         }
     }
-    Err(format!("unknown canonical saved link '{link_id}'"))
+    Ok(None)
+}
+
+/// Load a `SavedLinkRecord` strictly from canonical Git `note-data/relevance/<link_id>.json`
+/// (bypassing any local mirror under `<git-common-dir>/memoria/relevance/`) (#132).
+pub fn load_record_canonical_only_in(repo_dir: &Path, link_id: &str) -> Result<SavedLinkRecord> {
+    try_load_record_canonical_only_in(repo_dir, link_id)?
+        .ok_or_else(|| format!("unknown canonical saved link '{link_id}'"))
 }
 
 fn save_record_in(repo_dir: &Path, rec: &SavedLinkRecord) -> Result<PathBuf> {
@@ -1262,12 +1287,26 @@ fn load_record_in(repo_dir: &Path, link_id: &str) -> Result<SavedLinkRecord> {
     let path = record_path_in(repo_dir, link_id)?;
     if path.exists() {
         let bytes = fs::read(&path).map_err(|_| format!("unknown saved link '{link_id}'"))?;
-        let rec: SavedLinkRecord =
-            serde_json::from_slice(&bytes).map_err(|e| format!("corrupt saved link record: {e}"))?;
-        verify_record_invariants(&rec)?;
-        return Ok(rec);
+        match serde_json::from_slice::<SavedLinkRecord>(&bytes) {
+            Ok(rec) => {
+                // Preserve strict fail-closed detection of on-disk semantic/source tampering
+                // (e.g. SOURCE_INTEGRITY_VIOLATION).
+                verify_record_invariants(&rec)?;
+                return Ok(rec);
+            }
+            Err(parse_err) => {
+                // Interrupted/truncated local mirror write: recover deterministically from
+                // canonical Git `refs/heads/memoria/relevance` when present (#132, #137),
+                // while still failing closed if canonical Git itself is corrupt.
+                if let Some(canonical) = try_load_record_canonical_only_in(repo_dir, link_id)? {
+                    return Ok(canonical);
+                }
+                return Err(format!("corrupt saved link record: {parse_err}"));
+            }
+        }
     }
-    load_record_canonical_only_in(repo_dir, link_id)
+    try_load_record_canonical_only_in(repo_dir, link_id)?
+        .ok_or_else(|| format!("unknown saved link '{link_id}'"))
 }
 
 // ---------------------------------------------------------------------------
@@ -1409,6 +1448,7 @@ pub fn save_link_in(
         user_commentary: user_commentary.clone(),
         agent_interpretations: vec![capture_interpretation.clone()],
         dismissed_association_nodes: Set::new(),
+        source_archived: false,
     };
     let path = save_record_in(repo_dir, &record)?;
     let canonical_commit = canonical_relevance_commit_in(repo_dir)?;
@@ -1537,8 +1577,18 @@ pub fn why_now_in(
         filtered_index = clone_idx;
         &filtered_index
     };
-    let (reason_state, summary, highlighted_passages, supporting_evidence) =
-        evaluate_passages(&rec.source_material.passages, eval_index);
+    let (reason_state, summary, highlighted_passages, supporting_evidence) = if rec.source_archived
+    {
+        (
+            ReasonState::Unknown,
+            "unknown — saved source is archived (direct lookup and capture history remain preserved)"
+                .into(),
+            Vec::new(),
+            Vec::new(),
+        )
+    } else {
+        evaluate_passages(&rec.source_material.passages, eval_index)
+    };
 
     let new_id = format!("agt-{:04}", rec.agent_interpretations.len() + 1);
     let mut current = AgentInterpretation {
@@ -1824,6 +1874,9 @@ fn eval_link_at_commit(
         filtered_index = clone_idx;
         &filtered_index
     };
+    if rec.source_archived {
+        return Ok((ReasonState::Unknown, Set::new(), Set::new()));
+    }
     let (rs, _, hp, ev) = evaluate_passages(&rec.source_material.passages, eval_index);
     let pset: Set<usize> = hp.iter().map(|h| h.passage_index).collect();
     let nset: Set<u32> = ev.iter().map(|c| c.node_id).collect();
@@ -1935,6 +1988,94 @@ pub fn scoped_association_correction_in(
         "link_id": rec.link_id,
         "scope_label": scope_label.trim(),
         "suppressed_node_id": suppress_node_id,
+        "commentary_id": cid,
+        "revision": commit,
+        "canonical_ref": RELEVANCE_CANONICAL_REF,
+        "underlying_note_mutated": false,
+        "t0_preserved": true
+    }))
+}
+
+/// Non-destructively revert a prior scoped association dismissal in canonical
+/// `note-data/relevance/`, restoring eligibility for incremental and clean reconsideration
+/// while preserving both the earlier dismissal commentary and T0 capture history (#137).
+pub fn revert_association_correction_in(
+    repo_dir: &Path,
+    link_id: &str,
+    scope_label: &str,
+    restore_node_id: u32,
+    reason: &str,
+    now: u64,
+    revision: &str,
+) -> Result<Value> {
+    if scope_label.trim().is_empty() || reason.trim().is_empty() {
+        return Err("scope_label and reason must be non-empty".into());
+    }
+    let mut rec = load_record_in(repo_dir, link_id)?;
+    let commit = resolve_commit_in(repo_dir, revision)?;
+    let was_dismissed = rec.dismissed_association_nodes.remove(&restore_node_id);
+    let cid = format!("usr-{:04}", rec.user_commentary.len() + 1);
+    rec.user_commentary.push(UserCommentary {
+        commentary_id: cid.clone(),
+        author: UserAuthor::User,
+        kind: CommentaryKind::Correction,
+        recorded_at: now,
+        revision: commit.clone(),
+        is_capture_time: false,
+        text: format!(
+            "[revert:scope:{}] restored association with node:{restore_node_id}: {}",
+            scope_label.trim(),
+            reason.trim()
+        ),
+        target_interpretation_id: None,
+    });
+    save_record_in(repo_dir, &rec)?;
+    Ok(json!({
+        "schema_version": RELEVANCE_SCHEMA_VERSION,
+        "link_id": rec.link_id,
+        "scope_label": scope_label.trim(),
+        "reverted_node_id": restore_node_id,
+        "was_dismissed": was_dismissed,
+        "commentary_id": cid,
+        "revision": commit,
+        "canonical_ref": RELEVANCE_CANONICAL_REF,
+        "underlying_note_mutated": false,
+        "t0_preserved": true
+    }))
+}
+
+/// Archive a saved link source in canonical `note-data/relevance/` so unsolicited active
+/// suggestions stop while T0 capture history (`why_then_in`) and direct lookup (`inspect_link_in`)
+/// remain intact (#137).
+pub fn archive_link_source_in(
+    repo_dir: &Path,
+    link_id: &str,
+    reason: &str,
+    now: u64,
+    revision: &str,
+) -> Result<Value> {
+    if reason.trim().is_empty() {
+        return Err("reason must be non-empty".into());
+    }
+    let mut rec = load_record_in(repo_dir, link_id)?;
+    let commit = resolve_commit_in(repo_dir, revision)?;
+    rec.source_archived = true;
+    let cid = format!("usr-{:04}", rec.user_commentary.len() + 1);
+    rec.user_commentary.push(UserCommentary {
+        commentary_id: cid.clone(),
+        author: UserAuthor::User,
+        kind: CommentaryKind::Correction,
+        recorded_at: now,
+        revision: commit.clone(),
+        is_capture_time: false,
+        text: format!("[archived] {}", reason.trim()),
+        target_interpretation_id: None,
+    });
+    save_record_in(repo_dir, &rec)?;
+    Ok(json!({
+        "schema_version": RELEVANCE_SCHEMA_VERSION,
+        "link_id": rec.link_id,
+        "source_archived": true,
         "commentary_id": cid,
         "revision": commit,
         "canonical_ref": RELEVANCE_CANONICAL_REF,
