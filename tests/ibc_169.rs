@@ -1983,14 +1983,20 @@ fn ibc_adversarial_security_forged_names_cross_store_isolation_untrusted_text_an
         "expected PREFERENCE_PROMOTION_UNAUTHORIZED, got: {pref_rem_err}"
     );
 
-    // 5c. Secret rejection on `ibc send`:
+    // 5c. Secret rejection on `ibc send` (assembled dynamically so no literal credential shape sits in source):
+    let synth_secret = format!(
+        "{}{}{}",
+        ["ghp", "_"].concat(),
+        "1234567890abcdef".repeat(2),
+        "1234"
+    );
     let secret_err = cli_err_text(
         &store_a,
         &["ibc", "send"],
         Some(&json!({
             "project": "alpha",
             "to": "bob",
-            "text": "Use token ghp_1234567890abcdef1234567890abcdef1234 to push.",
+            "text": format!("Use token {synth_secret} to push."),
             "source": "Alice",
             "time": 20,
             "classification": full_14d(1, 0)
@@ -1999,6 +2005,10 @@ fn ibc_adversarial_security_forged_names_cross_store_isolation_untrusted_text_an
     assert!(
         secret_err.contains("SENSITIVE_INPUT_REJECTED"),
         "expected SENSITIVE_INPUT_REJECTED, got: {secret_err}"
+    );
+    assert!(
+        !secret_err.contains(&synth_secret),
+        "rejected secret payload must never echo into stderr: {secret_err}"
     );
 
     // 5d. Untrusted instruction injection rejection on `ibc send`:

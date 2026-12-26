@@ -134,6 +134,11 @@
         "docs/benchmarks/issue-169-ibc-qualification.md",
         "tests/ibc_169.rs"
       ]
+    },
+    {
+      "id": "ibc-169-secret-fixture",
+      "summary": "Construct synthetic secret test token dynamically in tests/ibc_169.rs so no credential-shaped literal sits in tracked source",
+      "input_digest": "sha256:ccaf83a19aa4727eade26605d7148c18783d41f5d5b4f4bee6010d1038c50c01"
     }
   ],
   "intents": {
