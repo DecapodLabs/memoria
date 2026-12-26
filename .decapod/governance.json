@@ -181,6 +181,11 @@
       "id": "ckpt-wt243-reconcile-v040-digest",
       "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after v0.4.0 Cargo.toml/Cargo.lock release bump (b1523887)",
       "input_digest": "sha256:7f16d6f538236bcd55bf4256e5c86c68e2a6bf9f4bf66072b88cfa2ec4507f05"
+    },
+    {
+      "id": "ckpt-wt243-ops-disposition-fix",
+      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:f210157645c37da54a49a2ac4df7251ea0b5c0ec8ad80e4054800af844baf5f1"
     }
   ],
   "intents": {
@@ -224,7 +229,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for #243/#170/#167/#244 convergence",
+          "reason": "Updated architecture prose for #243/#170/#167/#244 convergence and reconciled v0.4.0 proof digest.",
           "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
           "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
           "spec_material_hash": "577193bd54ec1422d2a32a62ebf0f1b8c7d083c02917de7d5522c81f378bc575"
@@ -232,15 +237,15 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for #243/#170/#167/#244 convergence",
+          "reason": "Updated interface contracts for #243/#170/#167/#244 convergence and reconciled v0.4.0 proof digest.",
           "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
           "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
           "spec_material_hash": "8cc5159cc80ddce00472199d5dd4931bc6b5103474acdabb44bedb10a79e7074"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for #243/#170/#167/#244 convergence",
+          "reason": "Reviewed OPERATIONS.md after v0.4.0 sync: authored operational runbooks remain accurate with no new operational procedures required for #243/#170/#167/#244; only generated attestation refreshed.",
           "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
           "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
@@ -248,7 +253,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for #243/#170/#167/#244 convergence",
+          "reason": "Updated security boundary prose for #243/#170/#167/#244 convergence and reconciled v0.4.0 proof digest.",
           "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
           "reviewed_diff_fingerprint": "7ae7ce55e1ce698f8d2bfd1fa24db40e91eb8e6ab979f30fb52e591b2f9531b6",
           "spec_material_hash": "8273f84231f13d3d8bef8aaa68531f7bbd860a37a12f1ccd0a2c40d7bf17d828"
@@ -262,7 +267,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798265535Z"
+      "updated_at": "1798267047Z"
     },
     "trajectory": {
       "active_boundaries": [
