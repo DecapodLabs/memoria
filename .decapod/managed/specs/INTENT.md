@@ -2,6 +2,10 @@
 
 An agent can inspect local search integrity and outstanding work without silently rebuilding or removing evidence.
 
+## Git-Structured Cloud Object-Store Sync & Migration (`memoria.git-object-store.v1`)
+
+Preserve Memoria's exact Git repository structure (`blob`, `tree`, `commit`, `tag` objects plus atomic CAS `refs/heads/*` and `refs/tags/*`) when operating against hosted S3-style binary object stores over `dactyl-db =0.30.0`, so any local Git or GitHub-backed Memoria repository can push, fetch, synchronize (with Memoria's semantic 3-way graph merge on concurrent divergence), hydrate/clone onto a fresh machine with byte-for-byte identical Git OIDs and `git fsck --strict` verification, verify remote graph integrity without a checkout, and interoperate with standard `gitremote-helpers(7)` workflows without changing Memoria's data model, adding Cargo dependencies, or weakening `memoria-core`'s 2-dep zero-network default build.
+
 ## Omission and identity replay
 
 Readers should be able to see the evidence behind an unanswered request or reassigned handle without relaying private context.
@@ -184,7 +188,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 147 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (47), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (65)
+- Tracked significant codebase files: 148 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (48), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (65)
 - Core modules: 13 | Workflows: 7 | Integration targets: 62
 <!-- decapod:codebase-contract:end -->
 
@@ -192,8 +196,8 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
+- Repository signal fingerprint: `a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

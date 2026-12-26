@@ -186,6 +186,11 @@
       "id": "ckpt-wt243-ops-disposition-fix",
       "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for #243/#170/#167/#244 convergence",
       "input_digest": "sha256:f210157645c37da54a49a2ac4df7251ea0b5c0ec8ad80e4054800af844baf5f1"
+    },
+    {
+      "id": "ckpt-wt243-merge-b4828d0c",
+      "summary": "Merge origin/main b4828d0c624586ae0dea96b5e41feb06e3fe1f1f (#254 unknown_derivation + #255 cloud-git) into #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:eb5614aabbbec0f3d93cad982e792d81900d26fb7fd8eea705408691d4451a6a"
     }
   ],
   "intents": {

@@ -28,6 +28,7 @@ pub mod engine;
 pub mod epistemic;
 pub mod exchange;
 pub mod follow;
+pub mod git_object_store;
 pub mod git_transport;
 pub mod glacier_cli;
 pub mod graph_analysis;

@@ -2,6 +2,17 @@
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
 
+## Git-Structured Cloud Object Store CLI & Protocol Interfaces (`memoria.git-object-store.v1`)
+
+Advertised in `memoria discover` (`src/store.rs`), exposed in `src/main.rs` and `src/ops.rs`, and implemented in `crates/memoria-core/src/git_object_store.rs` and `src/sync.rs`:
+- `memoria [--store PATH] cloud-git refs`: Lists Git-managed remote refs (`refs/heads/*`, `refs/tags/*`, excluding `refs/decapod/*`) and symbolic `git/HEAD` (`RemoteGitRefsSnapshot`).
+- `memoria [--store PATH] cloud-git push [--ref <REF>]... [--all] [--force-with-lease] [--no-ledger] [--actor <ACTOR>] [--head <REF>]`: Reachability-pruned delta upload of canonical Git objects (`git/objects/<2-hex>/<rest>` + `.chunks/<idx:04>` for objects `> 900_000` bytes) followed by atomic CAS ref update and optional `git/push-log` ledger append (`GitCloudPushReport`). Fails closed with `GIT_CLOUD_NON_FAST_FORWARD` on non-fast-forward remote divergence unless `--force-with-lease` is supplied.
+- `memoria [--store PATH] cloud-git fetch [--remote <NAME>] [--ref <REF>]... [--direct]`: Fail-closed graph fetch verifying transport SHA-256 and recomputed Git OID on every fetched object and chunk before updating tracking or direct refs (`GitCloudFetchReport`).
+- `memoria [--store PATH] cloud-git sync [--remote <NAME>] [--branch <BRANCH>] [--no-push] [--actor <ACTOR>]`: Bidirectional Git sync combining `fetch_git_refs`, fast-forward advancement, semantic 3-way graph merge (`reconcile_commits`) on concurrent divergence, and atomic CAS `push_git_refs`.
+- `memoria [--store PATH] cloud-git clone <TARGET_DIR> [--bare] [--remote <NAME>] [--branch <BRANCH>] [--no-fsck]`: Hydrates a fresh local Git repository directly from the configured storage backend with byte-identical Git OIDs and `git fsck --strict` verification (`GitCloudCloneReport`).
+- `memoria [--store PATH] cloud-git verify`: Independently walks and cryptographically verifies all reachable commits, trees, blobs, tags, and chunk manifests in the remote object store without a local checkout (`GitCloudVerifyReport`).
+- `memoria [--store PATH] git-remote-helper [REMOTE] [URL]`: Executes standard `gitremote-helpers(7)` stdio protocol (`capabilities`, `list`, `list for-push`, `fetch`, `push`) directly against the configured storage backend.
+
 ## Omission and identity replay
 
 continuity accepts outstanding_only. Obligation rows report searched responses. Identity candidates cite their own assertions and supporting records at the pinned revision.
@@ -252,8 +263,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
+- Repository signal fingerprint: `a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -295,3 +306,4 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
   - `.github/workflows/release.yml` accepts `workflow_call` (`tag`, `allow_github_app_release`) and emits `repository_dispatch` (`event_type: "upstream-release-published"`, `client_payload.package = "memoria"`, `crates = ["memoria-core", "memoria-ai"]`) to `DecapodLabs/decapod`, `DecapodLabs/darkmatter`, and `DecapodLabs/homebrew-tap` after both `release` and `crates` succeed.
   - `.github/workflows/cascade-upgrade.yml` listens on `repository_dispatch: [upstream-release-published]`, `schedule: '13 */2 * * *'`, and `workflow_dispatch (dry_run)` and manages PR branch `cascade/deps-upgrade`.
   - `.github/workflows/decapod-validate.yml` exposes `steps.classify.outputs.release_only` (`true`/`false`) strictly gated on PR branch prefix (`release-plz-*` / `release-please--*`) or `release` label plus the 4-path allowlist `{Cargo.toml, crates/memoria-core/Cargo.toml, Cargo.lock, CHANGELOG.md}`.
+- **View & Context-Pack `record_role` Derivation Contract (`crates/memoria-core/src/views.rs`, `#170`):** Saved views (`evaluate_view`) emit `"record_role"` in `{"source_or_user_record", "interpretation", "unknown_derivation"}`, and bounded context packs (`build_context_pack`) emit `"record_role"` in `{"source_backed", "derived_inference", "unknown_derivation"}`. Absent or unclassified `Field::DerivationKind` maps deterministically to `"unknown_derivation"` rather than `"source_backed"`.
