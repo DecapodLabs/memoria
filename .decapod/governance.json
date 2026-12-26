@@ -130,6 +130,11 @@
       "id": "cp-memoria-cloud-git-v1",
       "summary": "Implemented memoria.git-object-store.v1 pure-Rust Git-over-Object-Store protocol, cloud-git CLI, git-remote-helper, lossless v2 3-way cloud merge, living specs, and full E2E/parity/crypto tests",
       "input_digest": "sha256:c49e58bee1acd8b270f67edbbf4e027817e538d62bb50816c493e2b8f5a0b170"
+    },
+    {
+      "id": "cp-memoria-git-cloud-v1-librarian-stdin",
+      "summary": "Drain bounded stdin request before MEMORIA_HOST_AUTHORITY_FILE fail-closed error in librarian-mediated to prevent piped BrokenPipe race",
+      "input_digest": "sha256:0e8c97bb1cea5bf03ad6812d5d828ac7ba43c5022f91ae266c1ae6448575584c"
     }
   ],
   "intents": {
@@ -171,35 +176,35 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented memoria.git-object-store.v1 Git-over-Object-Store architecture, pure-Rust SHA-1/SHA-256 object framing, chunked large-object manifests, refs/heads and refs/tags namespace isolation, lossless v2 3-way cloud merge, and gitremote-helpers(7) bridge.",
-          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
-          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
+          "reason": "CLI stdin-read ordering in librarian-mediated does not change architecture or fail-closed host authority semantics.",
+          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
+          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
           "spec_material_hash": "8a15443e9b019dd08feed874611efba43eb9a235707027f39be9aecc1967984d"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented cloud-git CLI subcommands (refs, push, fetch, sync, clone, verify), git-remote-helper protocol, and memoria_core::git_object_store public API.",
-          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
-          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
+          "reason": "librarian-mediated stdin framing and fail-closed error behavior remain identical while preventing BrokenPipe races for piped callers.",
+          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
+          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
           "spec_material_hash": "b7f4a4716c70f8ccecdd9a4e686947ecda3014e4470028b36b02df375a387f4b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No changes to Decapod operational workflow or release pipeline; cloud-git commands run through existing storage and governance surfaces.",
-          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
-          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
+          "reason": "No operational workflow change.",
+          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
+          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
           "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented SHA-1/SHA-256 OID verification on push/fetch/clone/verify, chunk manifest integrity, atomic ref CAS fast-forward enforcement, strict refs/heads+refs/tags scoping, and fail-closed cloud routing invariants.",
-          "reviewed_code_fingerprint": "ec8d0d8373818b93531e794f1c617dbb5227448ebbfa5743007d10db849bffb8",
-          "reviewed_diff_fingerprint": "d47bdcf44c1bdbbb3ecf8eb05bcb7d73d26ac7711b19d8c2e0a0b52c7b572aee",
+          "reason": "MEMORIA_HOST_AUTHORITY_FILE fail-closed check still executes before store access or mediation.",
+          "reviewed_code_fingerprint": "f9aac18c6219b9d4d03804ec6db3d1301843f14fe4f3e3204e9f7829b7b7c4d9",
+          "reviewed_diff_fingerprint": "0479d754454cfcffbd425002f7b3bceaa64df9a9f897ea4f7da630d91a101168",
           "spec_material_hash": "a05f6d94a378c42fa6f942accceacfa9bad7eaeefa7172828c7936e5cd33b7f5"
         }
       ],
@@ -211,7 +216,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798238756Z"
+      "updated_at": "1798245795Z"
     },
     "trajectory": {
       "active_boundaries": [
