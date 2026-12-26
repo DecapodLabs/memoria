@@ -829,6 +829,19 @@ pub fn validate_safe_authored_inputs(
     source: Option<&str>,
     provenance: Option<&str>,
 ) -> Result<()> {
+    validate_safe_authored_inputs_with_mode(values, source, provenance, true)
+}
+
+/// Pre-publication safety gate where sensitive credentials/secrets are ALWAYS rejected
+/// unconditionally with zero echo, while untrusted-instruction rejection is controlled
+/// by `enforce_untrusted_instructions` (always true for scoped/shared/preference/MCP/revise/withdraw
+/// writes, preserving legacy unscoped local feed capture fixtures).
+pub fn validate_safe_authored_inputs_with_mode(
+    values: &[&str],
+    source: Option<&str>,
+    provenance: Option<&str>,
+    enforce_untrusted_instructions: bool,
+) -> Result<()> {
     for &val in values {
         if contains_sensitive_input(val) {
             return Err(
@@ -852,6 +865,10 @@ pub fn validate_safe_authored_inputs(
                     .into(),
             );
         }
+    }
+
+    if !enforce_untrusted_instructions {
+        return Ok(());
     }
 
     let mut categories: Set<String> = Set::new();
@@ -1386,7 +1403,8 @@ pub fn edit_policy_enforcement_report() -> Value {
                 "enforces_near_match_review_only": true,
                 "enforces_owner_preference_authorization": true,
                 "enforces_single_assertion_withdrawal": true,
-                "enforces_pre_publication_secret_and_injection_checks": true
+                "enforces_pre_publication_secret_and_injection_checks": true,
+                "notes": "Synthetic secrets are rejected unconditionally across all remember/revise/withdraw paths; untrusted instructions are rejected pre-publication on all revise, withdraw, MCP, scoped (project:/to:/role:/preference/profile), versioned, shared/public, linked, preview/approval, and imported/agent-sourced writes, while legacy unscoped personal-local feed remember remains read/follow-quarantined for backward compatibility."
             },
             {
                 "path": "memoria_mcp_stdio",

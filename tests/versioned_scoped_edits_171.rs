@@ -1890,3 +1890,329 @@ fn pre_publication_sensitive_input_untrusted_instruction_and_mcp_parity() {
         assert!(unenforced.contains(&"unmediated_chat_clients"), "{surface}: {unenforced:?}");
     }
 }
+
+#[test]
+fn exact_content_admission_binding_and_source_vs_assertion_withdrawal_171() {
+    let tmp = TempDir::new("admission-and-source-withdrawal-171");
+    let store = tmp.0.join("store");
+    init_store_repo(&store, "harbor-171-admission");
+
+    // 1. Exact-content admission binding to policy, principal, destination, base, and candidate digest;
+    //    stale approval MUST NOT authorize changed bytes, principal, destination, or policy (#171/#167/#200).
+    let base_req = json!({
+        "text": "Harbor pier 7 crane load limit verified at 42 metric tons.",
+        "source": "engineer:alex",
+        "asserted_by": "engineer:alex",
+        "labels": ["project:harbor", "to:ops"],
+        "time": 1_700_010_000,
+        "classification": fact_class(),
+        "preview": true,
+        "sync": true
+    });
+    let prev = cli(&store, &["remember"], Some(&base_req), true);
+    assert_eq!(prev["status"], "preview");
+    assert_eq!(prev["policy_bound"], true);
+    assert_eq!(prev["principal_bound"], true);
+    assert_eq!(prev["destination_bound"], true);
+    let approval = prev["approval"].as_str().unwrap().to_owned();
+    assert_eq!(approval.len(), 64);
+
+    let objects_before_neg = git(&store, &["rev-list", "--all", "--objects"]);
+    let head_before_neg = git(&store, &["rev-parse", "HEAD"]);
+
+    // 1a. Mutating 1 byte of candidate text with stale approval fails closed!
+    let mut changed_bytes = base_req.clone();
+    changed_bytes["preview"] = json!(false);
+    changed_bytes["approval"] = json!(approval);
+    changed_bytes["text"] = json!("Harbor pier 7 crane load limit verified at 43 metric tons.");
+    let (ok_bytes, _, err_bytes) = cli_raw(&store, &["remember"], Some(&changed_bytes));
+    assert!(!ok_bytes, "changed bytes must reject stale approval");
+    assert!(err_bytes.contains("outgoing projection changed"), "err={err_bytes}");
+
+    // 1b. Mutating principal (`source` / `asserted_by`) with stale approval fails closed!
+    let mut changed_principal = base_req.clone();
+    changed_principal["preview"] = json!(false);
+    changed_principal["approval"] = json!(approval);
+    changed_principal["asserted_by"] = json!("spoofed-principal");
+    let (ok_princ, _, err_princ) = cli_raw(&store, &["remember"], Some(&changed_principal));
+    assert!(!ok_princ, "changed principal must reject stale approval");
+    assert!(err_princ.contains("outgoing projection changed"), "err={err_princ}");
+
+    // 1c. Mutating policy/classification with stale approval fails closed!
+    let mut changed_policy = base_req.clone();
+    changed_policy["preview"] = json!(false);
+    changed_policy["approval"] = json!(approval);
+    changed_policy["classification"] = full_14d(0, 1, 3, 0, 0);
+    let (ok_pol, _, err_pol) = cli_raw(&store, &["remember"], Some(&changed_policy));
+    assert!(!ok_pol, "changed policy/classification must reject stale approval");
+    assert!(err_pol.contains("outgoing projection changed"), "err={err_pol}");
+
+    // 1d. Mutating destination/audience with stale approval fails closed!
+    let mut changed_dest = base_req.clone();
+    changed_dest["preview"] = json!(false);
+    changed_dest["approval"] = json!(approval);
+    changed_dest["audience"] = json!("external-public");
+    let (ok_dest, _, _err_dest) = cli_raw(&store, &["remember"], Some(&changed_dest));
+    assert!(!ok_dest, "changed audience/destination must reject stale approval");
+
+    // 1e. Synthetic secret rejected BEFORE Git persistence with ZERO bytes in Git object DB & ZERO echo!
+    let secret_canary = format!("{}{}", "ghp_", "ZeroPersistCanary171Secret999");
+    let (ok_sec, out_sec, err_sec) = cli_raw(
+        &store,
+        &["remember"],
+        Some(&json!({
+            "text": format!("Attempting to smuggle {secret_canary} into Git"),
+            "source": "engineer:alex",
+            "labels": ["project:harbor"],
+            "time": 1_700_010_005,
+            "classification": fact_class(),
+            "sync": true
+        })),
+    );
+    assert!(!ok_sec);
+    assert!(err_sec.contains("SENSITIVE_INPUT_REJECTED"));
+    assert!(!out_sec.contains(&secret_canary) && !err_sec.contains(&secret_canary));
+
+    assert_eq!(
+        git(&store, &["rev-parse", "HEAD"]),
+        head_before_neg,
+        "failed admission and secret rejections must never advance HEAD"
+    );
+    assert_eq!(
+        git(&store, &["rev-list", "--all", "--objects"]),
+        objects_before_neg,
+        "failed admission and secret rejections must write zero Git objects"
+    );
+    // Double-check every reachable Git blob contains zero secret bytes.
+    for line in git(&store, &["rev-list", "--all", "--objects"]).lines() {
+        let oid = line.split_whitespace().next().unwrap_or("");
+        if !oid.is_empty() && git(&store, &["cat-file", "-t", oid]) == "blob" {
+            let content = git(&store, &["cat-file", "-p", oid]);
+            assert!(
+                !content.contains(&secret_canary),
+                "synthetic secret leaked into Git blob {oid}"
+            );
+        }
+    }
+
+    // 1f. Advancing base makes the earlier approval STALE and un-replayable!
+    let unrelated = cli(
+        &store,
+        &["remember"],
+        Some(&json!({
+            "text": "Unrelated tugboat radio channel check on channel 14.",
+            "source": "ops:radio",
+            "labels": ["project:harbor", "comms"],
+            "time": 1_700_010_010,
+            "classification": fact_class(),
+            "sync": true
+        })),
+        true,
+    );
+    assert_eq!(unrelated["status"], "ok");
+    let mut stale_apply = base_req.clone();
+    stale_apply["preview"] = json!(false);
+    stale_apply["approval"] = json!(approval);
+    let (ok_stale, _, err_stale) = cli_raw(&store, &["remember"], Some(&stale_apply));
+    assert!(!ok_stale, "approval captured against older base must be rejected as stale");
+    assert!(err_stale.contains("outgoing projection changed"), "err={err_stale}");
+
+    // 1g. Fresh preview + exact matching bytes/policy/principal/destination SUCCEEDS with #167 admission_receipt!
+    let fresh_prev = cli(&store, &["remember"], Some(&base_req), true);
+    let mut exact_apply = base_req.clone();
+    exact_apply["preview"] = json!(false);
+    exact_apply["approval"] = fresh_prev["approval"].clone();
+    let admitted = cli(&store, &["remember"], Some(&exact_apply), true);
+    assert_eq!(admitted["status"], "ok");
+    assert_eq!(
+        admitted["capture"]["admission_receipt"]["schema"],
+        "memoria.admission-receipt.v1"
+    );
+
+    // 2. Source-specific withdrawal vs assertion-wide withdrawal & independently supported claims (#171/#167/#229)!
+    let s1 = cli(
+        &store,
+        &["remember"],
+        Some(&json!({
+            "text": "Primary telemetry sensor alpha confirms pier 7 load ceiling is 42t.",
+            "source": "sensor:harbor-alpha",
+            "labels": ["project:harbor"],
+            "time": 1_700_010_100,
+            "classification": full_14d(1, 1, 3, 2, 0),
+            "sync": true
+        })),
+        true,
+    );
+    let s1_id = s1["node_ids"][0].as_u64().unwrap() as u32;
+    let rev_s1 = git(&store, &["rev-parse", "HEAD"]);
+
+    let s2 = cli(
+        &store,
+        &["remember"],
+        Some(&json!({
+            "text": "Independent structural audit beta verifies pier 7 load ceiling is 42t.",
+            "source": "audit:harbor-beta",
+            "labels": ["project:harbor"],
+            "time": 1_700_010_200,
+            "classification": full_14d(1, 1, 3, 2, 0),
+            "sync": true
+        })),
+        true,
+    );
+    let s2_id = s2["node_ids"][0].as_u64().unwrap() as u32;
+    let rev_s2 = git(&store, &["rev-parse", "HEAD"]);
+
+    let claim = cli(
+        &store,
+        &["remember"],
+        Some(&json!({
+            "text": "QJVXWKZBMN operational budget stands at 42t.",
+            "source": "ops:harbor-lead",
+            "labels": ["project:harbor"],
+            "time": 1_700_010_300,
+            "classification": full_14d(1, 1, 3, 2, 1),
+            "links": [
+                {"kind": "supported_by", "target": s1_id, "source_revision": rev_s1},
+                {"kind": "supported_by", "target": s2_id, "source_revision": rev_s2}
+            ],
+            "sync": true
+        })),
+        true,
+    );
+    let claim_id = claim["node_ids"][0].as_u64().unwrap() as u32;
+    let rev_pre_src_withdraw = git(&store, &["rev-parse", "HEAD"]);
+
+    // Before withdrawal, #229 assertions projection shows 2 independent supporting origins on claim C.
+    let assert_before = cli(
+        &store,
+        &["assertions"],
+        Some(&json!({"revision": rev_pre_src_withdraw, "max_sensitivity": 1})),
+        true,
+    );
+    let claim_row_before = assert_before["assertions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["node_id"] == claim_id)
+        .expect("claim row present before withdrawal");
+    assert_eq!(claim_row_before["withdrawn"], false);
+    assert!(
+        claim_row_before["independent_support_count"].as_u64().unwrap() >= 2,
+        "expected >= 2 independent supporting origins on claim C: {claim_row_before}"
+    );
+    let support_before = claim_row_before["independent_support_count"].as_u64().unwrap();
+
+    // 2a. Source-specific withdrawal: retract ONLY S1 (`sensor:harbor-alpha`).
+    //     S2 (`audit:harbor-beta`) stays intact and claim C remains independently supported (count == 1)!
+    let s1_orig_oid = git(&store, &["rev-parse", &format!("{rev_pre_src_withdraw}:note-data/{s1_id}")]);
+    let wd_s1 = cli(
+        &store,
+        &["withdraw"],
+        Some(&json!({
+            "target_id": s1_id,
+            "reason": "sensor alpha calibration drift; retract source alpha only",
+            "source": "ops:harbor-lead",
+            "time": 1_700_010_400,
+            "sync": true
+        })),
+        true,
+    );
+    assert_eq!(wd_s1["status"], "ok");
+    assert_eq!(wd_s1["withdrawn_node_ids"], json!([s1_id]));
+    let rev_post_s1_withdraw = git(&store, &["rev-parse", "HEAD"]);
+
+    // Original S1 bytes remain preserved in Git & authorized historical provenance (#167) still inspects S1.
+    assert_eq!(
+        git(&store, &["rev-parse", &format!("{rev_post_s1_withdraw}:note-data/{s1_id}")]),
+        s1_orig_oid
+    );
+    let prov_s1 = cli(&store, &["provenance", &s1_id.to_string()], None, true);
+    assert_eq!(prov_s1["lifecycle_kind"], "withdrawn");
+    assert_eq!(prov_s1["withdrawal"]["original_bytes_preserved"], true);
+
+    // #229 assertions projection after source-specific withdrawal of S1:
+    //   - S1 is withdrawn
+    //   - S2 is NOT withdrawn
+    //   - Claim C is STILL active & independently supported via S2 (independent_support_count == 1)!
+    let assert_after_s1 = cli(
+        &store,
+        &["assertions"],
+        Some(&json!({"revision": rev_post_s1_withdraw, "max_sensitivity": 1})),
+        true,
+    );
+    let rows_after_s1 = assert_after_s1["assertions"].as_array().unwrap();
+    let s1_row = rows_after_s1.iter().find(|r| r["node_id"] == s1_id).unwrap();
+    let s2_row = rows_after_s1.iter().find(|r| r["node_id"] == s2_id).unwrap();
+    let claim_row_after_s1 = rows_after_s1.iter().find(|r| r["node_id"] == claim_id).unwrap();
+    assert_eq!(s1_row["withdrawn"], true);
+    assert_eq!(s2_row["withdrawn"], false);
+    assert_eq!(claim_row_after_s1["withdrawn"], false);
+    let support_after_s1 = claim_row_after_s1["independent_support_count"].as_u64().unwrap();
+    assert_eq!(
+        support_after_s1,
+        support_before - 1,
+        "source-specific withdrawal of S1 must decrement claim C independent support by 1 while preserving surviving S2 support: {claim_row_after_s1}"
+    );
+    assert!(support_after_s1 >= 1);
+    let recall_claim_after_s1 = cli(
+        &store,
+        &["recall"],
+        Some(&json!({"query": "QJVXWKZBMN"})),
+        true,
+    );
+    assert_eq!(recall_claim_after_s1["status"], "ok");
+    assert_eq!(recall_claim_after_s1["matches"][0]["node_id"], claim_id);
+
+    // 2b. Assertion-wide withdrawal: withdraw claim C itself.
+    //     Claim C is now withdrawn and excluded from current recall, while independent source S2 stays intact!
+    let wd_claim = cli(
+        &store,
+        &["withdraw"],
+        Some(&json!({
+            "target_id": claim_id,
+            "reason": "retract operational claim pending re-certification",
+            "source": "ops:harbor-lead",
+            "time": 1_700_010_500,
+            "sync": true
+        })),
+        true,
+    );
+    assert_eq!(wd_claim["status"], "ok");
+    assert_eq!(wd_claim["withdrawn_node_ids"], json!([claim_id]));
+    let rev_post_claim_withdraw = git(&store, &["rev-parse", "HEAD"]);
+
+    let assert_after_claim = cli(
+        &store,
+        &["assertions"],
+        Some(&json!({"revision": rev_post_claim_withdraw, "max_sensitivity": 1})),
+        true,
+    );
+    let rows_after_claim = assert_after_claim["assertions"].as_array().unwrap();
+    assert_eq!(
+        rows_after_claim.iter().find(|r| r["node_id"] == claim_id).unwrap()["withdrawn"],
+        true
+    );
+    assert_eq!(
+        rows_after_claim.iter().find(|r| r["node_id"] == s2_id).unwrap()["withdrawn"],
+        false,
+        "assertion-wide withdrawal of claim C must preserve independent source S2"
+    );
+    let recall_claim_after = cli(
+        &store,
+        &["recall"],
+        Some(&json!({"query": "QJVXWKZBMN"})),
+        true,
+    );
+    assert_eq!(
+        recall_claim_after["status"], "abstained",
+        "expected abstained after withdrawing claim C: {recall_claim_after}"
+    );
+    let recall_s2_after = cli(
+        &store,
+        &["recall"],
+        Some(&json!({"query": "Independent structural audit beta"})),
+        true,
+    );
+    assert_eq!(recall_s2_after["status"], "ok");
+    assert_eq!(recall_s2_after["matches"][0]["node_id"], s2_id);
+}

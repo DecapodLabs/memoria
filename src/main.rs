@@ -37,7 +37,7 @@ use memoria::{
     },
     mascot::run_mascot_cmd,
     ops::{
-        help_info, init_store, provenance, recall, recover_store, remember, revise, setup_store,
+        help_info, init_store, provenance, recall, recover_store, setup_store,
         version_info, withdraw, RecallRequest,
     },
     provenance::{capture_conversation_notes, client_capabilities},
@@ -781,7 +781,7 @@ fn run() -> Result<Value, String> {
                 .map_err(|_| "CLASSIFICATION_ADMISSION_INVALID: malformed admission receipt")?;
             memoria::admission::verify_admission_with_receipt(base, candidate, &rcpt)
         }
-        [op] if op == "remember" => remember(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "remember" => memoria::ops::remember_scoped(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "recall" => recall(input_from(&input_source, cmd_name)?),
         [op, query @ ..] if op == "recall" && !query.is_empty() => recall(RecallRequest {
             query: query.join(" "),
@@ -789,7 +789,7 @@ fn run() -> Result<Value, String> {
             limit: None,
             filter: None,
         }),
-        [op] if op == "revise" => revise(input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "revise" => memoria::ops::revise_scoped(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "withdraw" => withdraw(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "continuity" => memoria::ops::continuity(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "verify-provenance" => memoria::ops::verify_provenance(input_strict_from(&input_source, cmd_name)?),

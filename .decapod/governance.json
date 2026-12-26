@@ -175,6 +175,14 @@
       "proof_refs": [
         "tests/versioned_scoped_edits_171.rs"
       ]
+    },
+    {
+      "id": "chk_171_backward_compat_and_admission_binding",
+      "summary": "Preserve 75fcef4 struct/test compatibility for dual-root Pass-1, bind policy/principal/destination/candidate_sha256 into preview/approval, and qualify source-specific vs assertion-wide withdrawal (#171)",
+      "input_digest": "sha256:8c16aa9585644f507a80a3aab3132a17493259b4532be67c3ec8728574765922",
+      "proof_refs": [
+        "tests/versioned_scoped_edits_171.rs"
+      ]
     }
   ],
   "intents": {
@@ -218,34 +226,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-verified after ensuring distinct store_id root commits in tests/versioned_scoped_edits_171.rs (#171).",
-          "reviewed_code_fingerprint": "f1d4a8b7583fcbb45cf9962e8c7f927cfe027755e0b657a8e1a5ef8889cb20b8",
-          "reviewed_diff_fingerprint": "3baefe2ca2024a6dce8f50b5cb0b5c94718e2671345070f4c26e41e963f1f0da",
+          "reason": "Preserved exact 75fcef4 RememberRequest/ReviseRequest struct layouts via ScopedRememberRequest/ScopedReviseRequest so dual-root Pass-1 accepted-base verifiers compile unmodified (#171).",
+          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
+          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
           "spec_material_hash": "60b3be365c6a8646cfec01d9168a627bfc7fff26d2b02939354a6a3770fa69dc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-verified after eliminating same-second init commit SHA collision in cross-store negative-control fixture (#171).",
-          "reviewed_code_fingerprint": "f1d4a8b7583fcbb45cf9962e8c7f927cfe027755e0b657a8e1a5ef8889cb20b8",
-          "reviewed_diff_fingerprint": "3baefe2ca2024a6dce8f50b5cb0b5c94718e2671345070f4c26e41e963f1f0da",
-          "spec_material_hash": "e9ffb986e12e94e3801743e262855cf3bd3951080f614837d3b01e62a74adf0a"
+          "reason": "Documented ScopedRememberRequest/ScopedReviseRequest compatibility and exact-content preview/approval policy+principal+destination+candidate_sha256 binding (#171).",
+          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
+          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
+          "spec_material_hash": "f36e12a54493fe8c63b322a43106061adba5a3f1e559df16dab9477871b4ed05"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-verified after full 59-suite workspace test sweep confirmed 58/59 pass and pinpointed deterministic fixture fix (#171).",
-          "reviewed_code_fingerprint": "f1d4a8b7583fcbb45cf9962e8c7f927cfe027755e0b657a8e1a5ef8889cb20b8",
-          "reviewed_diff_fingerprint": "3baefe2ca2024a6dce8f50b5cb0b5c94718e2671345070f4c26e41e963f1f0da",
+          "reason": "Verified zero edits to origin/main test files and added 6th test covering exact-content admission binding and source-specific vs assertion-wide withdrawal (#171).",
+          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
+          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
           "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-verified cross-store unrelated_revision isolation test determinism (#171).",
-          "reviewed_code_fingerprint": "f1d4a8b7583fcbb45cf9962e8c7f927cfe027755e0b657a8e1a5ef8889cb20b8",
-          "reviewed_diff_fingerprint": "3baefe2ca2024a6dce8f50b5cb0b5c94718e2671345070f4c26e41e963f1f0da",
-          "spec_material_hash": "b39f1d725e37a1c18a8d67525e906d7c9f4da7d1c7a22744bda60fbf1077e3d6"
+          "reason": "Documented unconditional pre-persistence secret rejection, scoped/MCP/revise/withdraw untrusted-instruction gate, exact-content approval binding, and source-specific vs assertion-wide withdrawal (#171).",
+          "reviewed_code_fingerprint": "4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc",
+          "reviewed_diff_fingerprint": "08f1ab795bb0e187bf7e71c7dd86d5cf85a9c5296615106f43e4e315216f5670",
+          "spec_material_hash": "90516cebb0189b1eea763f2cc3d0c6c776e153a25a9b55d572dad987e1ac096b"
         }
       ],
       "state": "APPROVED",
@@ -256,13 +264,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798234875Z"
+      "updated_at": "1798243418Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a4716c67a0f1fcf371d90880fd8a6137ae45e670499c5ce1d57cd2d07e377f73",
+      "artifact_hash": "sha256:ce16759b62ba7f86e426f7193d053a2527d5646b42dcbd5918e000c1f1336002",
       "checks": [
         {
           "name": "cargo-test-no-run",
@@ -282,6 +290,14 @@
         },
         {
           "name": "regression_suites_sync_mcp_194_195_196_167_170_186_223_229",
+          "status": "passed"
+        },
+        {
+          "name": "selective_publish_and_follow_196_195",
+          "status": "passed"
+        },
+        {
+          "name": "sync",
           "status": "passed"
         },
         {
@@ -331,10 +347,17 @@
             "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
             "kind": "trajectory_step_recorded",
             "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MAQA2CJA3YPG0NMMAW4BMX24": {
@@ -437,6 +460,31 @@
                 ],
                 "sequence": 7,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "crates/memoria-core/src/scoped_edits.rs",
+                  "src/ops.rs",
+                  "src/main.rs",
+                  "src/mcp.rs",
+                  "tests/versioned_scoped_edits_171.rs",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  "Restored 100% backward-compatible RememberRequest/ReviseRequest struct layouts via ScopedRememberRequest/ScopedReviseRequest, reverted all edits to existing origin/main test files for dual-root Pass-1 compatibility, bound policy/principal/destination/candidate_sha256 into preview/approval digests, and proved source-specific vs assertion-wide withdrawal on independently supported #229 claims in Test #6."
+                ],
+                "proof_refs": [
+                  "versioned_scoped_edits_171",
+                  "selective_publish_and_follow_196_195",
+                  "cloud_routing_and_object_cli",
+                  "sync"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -446,7 +494,8 @@
       "destination": "pull request",
       "evidence": [
         "Derived Default on RememberRequest/ReviseRequest/WithdrawRequest and updated cloud_routing_and_object_cli.rs + dactyl_cloud_end_to_end.rs; full workspace tests compile with 0 errors and cloud-dactyl E2E passes 8/8.",
-        "Full 59-suite cargo test --locked sweep passed 58/59 suites; fixed same-second identical initial commit SHA collision between store_a and store_b in init_store_repo by embedding store_id into README.md and commit message prior to full containerized decapod validate."
+        "Full 59-suite cargo test --locked sweep passed 58/59 suites; fixed same-second identical initial commit SHA collision between store_a and store_b in init_store_repo by embedding store_id into README.md and commit message prior to full containerized decapod validate.",
+        "Restored 100% backward-compatible RememberRequest/ReviseRequest struct layouts via ScopedRememberRequest/ScopedReviseRequest, reverted all edits to existing origin/main test files for dual-root Pass-1 compatibility, bound policy/principal/destination/candidate_sha256 into preview/approval digests, and proved source-specific vs assertion-wide withdrawal on independently supported #229 claims in Test #6."
       ],
       "inspected_files": [
         "crates/memoria-core/src/bitemporal.rs",

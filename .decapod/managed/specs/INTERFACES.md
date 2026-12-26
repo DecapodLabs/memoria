@@ -37,7 +37,7 @@ Exposed on `memoria` (`src/main.rs`) and advertised by `memoria discover` (`src/
 ## Versioned Scoped Edits, Withdrawal & Client Policy Reporting Contract (`#171`)
 
 - **CLI & `ops` extensions (`src/ops.rs`, `src/main.rs`):**
-  - `memoria remember` and `memoria revise` accept nested `expected` (`{store, revision, node_id, record_sha256}` with aliases `expected_store`, `expected_revision`, `expected_version`, `expected_record_sha256`) or matching flat fields, optional linked evidence (`evidence_ref`, `links`), and explicit owner authorization (`owner_authorized`, structured `owner_authorization: {approved, owner_id, approval_ref?, store_id?}`).
+  - `memoria remember` (`ops::remember_scoped` / `ScopedRememberRequest`) and `memoria revise` (`ops::revise_scoped` / `ScopedReviseRequest`) preserve backward-compatible `RememberRequest` / `ReviseRequest` Rust struct layouts while accepting nested `expected` (`{store, revision, node_id, record_sha256}` with aliases `expected_store`, `expected_revision`, `expected_version`, `expected_record_sha256`) or matching flat fields, optional linked evidence (`evidence_ref`, `links`), and explicit owner authorization (`owner_authorized`, structured `owner_authorization: {approved, owner_id, approval_ref?, store_id?}`). Outgoing `preview` / `approval` projections bind `store`, `destination_spec`, `policy`, `principal`, `base`, and `candidate_sha256` so stale approvals fail closed on any byte, principal, destination, policy, or base drift.
   - Pinned conflicts return deterministic JSON (`status: "conflict"`, `conflict_code`: `store_mismatch | target_id_mismatch | unrelated_revision | target_missing | target_redacted | target_withdrawn | target_superseded | target_modified | record_digest_mismatch | edit_scope_changed`, `no_silent_overwrite: true`, `retry_safe: false`).
   - Near-match `revise` by `query` without an `expected` pin abstains with `abstention_reason: "confirm_target_version"`, `review_required: true`, `auto_update_permitted: false`, and `review_candidates` (each carrying an `expected_pin`). `remember` returns same-scope, sensitivity-bounded `near_match_candidates` with `auto_updated_existing: false`.
   - `memoria withdraw` (stdin JSON `WithdrawRequest`) withdraws exactly one logical assertion (`logical_root_id`, `withdrawn_node_ids`, `withdrawn_chunk_count`, `unrelated_assertions_preserved: true`, `derived_index_refreshed`, `derived_view_updated`) and returns an explicit `distinction` object separating withdrawal from revision/supersession, hard redaction, and historical erasure. `memoria provenance` emits `lifecycle_kind` and `withdrawal` metadata cleanly separating `withdrawn`, `superseded`, `redacted`, `disputed`, and `current`.
@@ -233,7 +233,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f1d4a8b7583fcbb45cf9962e8c7f927cfe027755e0b657a8e1a5ef8889cb20b8`
+- Repository signal fingerprint: `4be659037918afde4511356bb6d27f706ad14a642e7edacdc3c658087407eadc`
 - Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

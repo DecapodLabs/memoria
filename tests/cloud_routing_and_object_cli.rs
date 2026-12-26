@@ -376,7 +376,6 @@ fn ops_via_cloud_object_store_backend_end_to_end() {
             expected_store_id: None,
             audience: None,
             store_kind: None,
-            ..Default::default()
         },
     )
     .unwrap();
@@ -424,7 +423,6 @@ fn ops_via_cloud_object_store_backend_end_to_end() {
             expected_store_id: None,
             audience: None,
             store_kind: None,
-            ..Default::default()
         },
     )
     .unwrap();

@@ -439,6 +439,65 @@ pub struct RememberRequest {
     #[serde(default)]
     pub expected: Option<ExpectedRecord>,
     #[serde(default)]
+    pub no_pr: bool,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub supersedes_reason: Option<String>,
+    #[serde(default)]
+    pub asserted_by: Option<String>,
+    #[serde(default)]
+    pub source_revision: Option<String>,
+}
+
+/// Extended `remember` request carrying `#171` versioned scoped-edit pins, linked
+/// evidence references, and explicit owner preference-promotion authorization while
+/// preserving 100% struct-literal compatibility for `RememberRequest`.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScopedRememberRequest {
+    pub text: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub time: Option<u64>,
+    #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
+    pub importance: Option<u8>,
+    #[serde(default)]
+    pub confidence: Option<u8>,
+    #[serde(default)]
+    pub durability: Option<u8>,
+    #[serde(default)]
+    pub sensitivity: Option<u8>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub branch: Option<String>,
+    #[serde(default)]
+    pub supersedes: Option<u32>,
+    #[serde(default)]
+    pub links: Vec<Edge>,
+    #[serde(default)]
+    pub preview: bool,
+    #[serde(default)]
+    pub approval: Option<String>,
+    #[serde(default)]
+    pub expected: Option<ExpectedRecord>,
+    #[serde(default)]
     pub expected_revision: Option<String>,
     #[serde(default)]
     pub expected_version: Option<String>,
@@ -468,6 +527,79 @@ pub struct RememberRequest {
     pub owner_authorized: bool,
     #[serde(default)]
     pub owner_authorization: Option<OwnerAuthorization>,
+}
+
+impl From<RememberRequest> for ScopedRememberRequest {
+    fn from(r: RememberRequest) -> Self {
+        Self {
+            text: r.text,
+            title: r.title,
+            source: r.source,
+            url: r.url,
+            labels: r.labels,
+            time: r.time,
+            classification: r.classification,
+            importance: r.importance,
+            confidence: r.confidence,
+            durability: r.durability,
+            sensitivity: r.sensitivity,
+            sync: r.sync,
+            branch: r.branch,
+            supersedes: r.supersedes,
+            links: r.links,
+            preview: r.preview,
+            approval: r.approval,
+            expected: r.expected,
+            expected_revision: None,
+            expected_version: None,
+            expected_store: None,
+            expected_record_sha256: None,
+            no_pr: r.no_pr,
+            destination: r.destination,
+            expected_store_id: r.expected_store_id,
+            audience: r.audience,
+            store_kind: r.store_kind,
+            supersedes_reason: r.supersedes_reason,
+            evidence_ref: None,
+            asserted_by: r.asserted_by,
+            source_revision: r.source_revision,
+            owner_authorized: false,
+            owner_authorization: None,
+        }
+    }
+}
+
+impl ScopedRememberRequest {
+    fn to_base_request(&self) -> RememberRequest {
+        RememberRequest {
+            text: self.text.clone(),
+            title: self.title.clone(),
+            source: self.source.clone(),
+            url: self.url.clone(),
+            labels: self.labels.clone(),
+            time: self.time,
+            classification: self.classification.clone(),
+            importance: self.importance,
+            confidence: self.confidence,
+            durability: self.durability,
+            sensitivity: self.sensitivity,
+            sync: self.sync,
+            branch: self.branch.clone(),
+            supersedes: self.supersedes,
+            links: self.links.clone(),
+            preview: self.preview,
+            approval: self.approval.clone(),
+            expected: self.expected.clone(),
+            no_pr: self.no_pr,
+            destination: self.destination.clone(),
+            expected_store_id: self.expected_store_id.clone(),
+            audience: self.audience.clone(),
+            store_kind: self.store_kind,
+            supersedes_reason: self.supersedes_reason.clone(),
+            asserted_by: self.asserted_by.clone(),
+            source_revision: self.source_revision.clone(),
+        }
+    }
 }
 
 /// Shared UTF-8 chunker re-exported from `memoria-core::store`.
@@ -612,12 +744,19 @@ fn scope(labels: &BTreeSet<String>) -> BTreeSet<&str> {
 }
 
 pub fn remember(req: RememberRequest) -> Result<Value> {
-    remember_with_client_context(req, false)
+    remember_scoped(req.into())
 }
 
-pub(crate) fn remember_with_client_context(req: RememberRequest, via_mcp: bool) -> Result<Value> {
+pub fn remember_scoped(req: ScopedRememberRequest) -> Result<Value> {
+    remember_scoped_with_client_context(req, false)
+}
+
+pub(crate) fn remember_scoped_with_client_context(
+    req: ScopedRememberRequest,
+    via_mcp: bool,
+) -> Result<Value> {
     if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("remember")? {
-        return remember_via_backend(cloud.as_ref(), &req);
+        return remember_via_backend(cloud.as_ref(), &req.to_base_request());
     }
     remember_attempt(&req, 2, via_mcp)
 }
@@ -669,7 +808,7 @@ fn try_fast_forward_main_from_remote(sync_opt: Option<bool>) -> Result<()> {
     Ok(())
 }
 
-fn remember_attempt(req: &RememberRequest, retries: usize, via_mcp: bool) -> Result<Value> {
+fn remember_attempt(req: &ScopedRememberRequest, retries: usize, via_mcp: bool) -> Result<Value> {
     let body_text = req.text.trim();
     if body_text.is_empty() {
         return Err("cannot remember empty text; provide readable content or abstain".into());
@@ -752,10 +891,51 @@ fn remember_attempt(req: &RememberRequest, retries: usize, via_mcp: bool) -> Res
                 authored_values.push(aref);
             }
         }
-        crate::scoped_edits::validate_safe_authored_inputs(
+        let has_scoped_label = requested_labels.iter().any(|l| {
+            let lower = l.trim().to_ascii_lowercase();
+            lower.starts_with("project:")
+                || lower.starts_with("to:")
+                || lower.starts_with("role:")
+                || crate::scoped_edits::is_preference_or_profile_label(&lower)
+        });
+        let is_imported_or_agent_source = {
+            let lower_src = source_label.to_ascii_lowercase();
+            let lower_prov = provenance_str.to_ascii_lowercase();
+            [
+                "import", "agent", "mcp", "chat", "message", "email", "slack", "webhook", "bot",
+                "external",
+            ]
+            .iter()
+            .any(|k| lower_src.contains(k) || lower_prov.contains(k))
+        };
+        let repo_is_shared_or_public = git(&["config", "--get", "memoria.visibility"], &[])
+            .ok()
+            .map(|b| String::from_utf8_lossy(&b).trim().to_ascii_lowercase())
+            .is_some_and(|v| matches!(v.as_str(), "public" | "shared" | "restricted_group" | "team"));
+        let enforce_untrusted_instructions = via_mcp
+            || req.expected.is_some()
+            || req.expected_revision.is_some()
+            || req.expected_version.is_some()
+            || req.expected_store.is_some()
+            || req.expected_record_sha256.is_some()
+            || req.preview
+            || req.approval.is_some()
+            || !req.links.is_empty()
+            || req.supersedes.is_some()
+            || req.destination.is_some()
+            || req.expected_store_id.is_some()
+            || req.audience.is_some()
+            || req.store_kind.is_some()
+            || req.owner_authorized
+            || req.owner_authorization.is_some()
+            || has_scoped_label
+            || is_imported_or_agent_source
+            || repo_is_shared_or_public;
+        crate::scoped_edits::validate_safe_authored_inputs_with_mode(
             &authored_values,
             Some(&source_label),
             Some(&provenance_str),
+            enforce_untrusted_instructions,
         )?;
     }
 
@@ -993,9 +1173,41 @@ fn remember_attempt(req: &RememberRequest, retries: usize, via_mcp: bool) -> Res
     }
     if req.preview || req.approval.is_some() {
         let destination = store_binding()?.ok_or("configure a store identity before sharing")?;
-        let projection = json!({"store":destination,"attachments":[],"base":base,"source":source_label,"provenance":provenance_str,
-            "labels":requested_labels,"chunks":chunks,"classification":classification_form,"links":links,"time":ts,
-            "branch":req.branch,"sync":req.sync.unwrap_or(true),"no_pr":req.no_pr});
+        let candidate_sha256 = sha256_hex(combined.as_bytes());
+        let policy_binding = json!({
+            "store_kind": destination_binding.get("store_kind").cloned().unwrap_or(Value::Null),
+            "role": destination_binding.get("role").cloned().unwrap_or(Value::Null),
+            "audience": req.audience,
+            "owner_authorized": req.owner_authorized,
+            "owner_authorization_owner": req.owner_authorization.as_ref().map(|g| g.owner_id.as_str()),
+            "owner_authorization_ref": req.owner_authorization.as_ref().and_then(|g| g.approval_ref.as_deref()),
+            "owner_authorization_store": req.owner_authorization.as_ref().and_then(|g| g.store_id.as_deref()),
+            "classification_form_sha256": validated_classification.form_sha256,
+        });
+        let principal_binding = json!({
+            "source": source_label,
+            "provenance": provenance_str,
+            "asserted_by": req.asserted_by,
+        });
+        let projection = json!({
+            "store": destination,
+            "destination_spec": req.destination,
+            "policy": policy_binding,
+            "principal": principal_binding,
+            "candidate_sha256": candidate_sha256,
+            "attachments": [],
+            "base": base,
+            "source": source_label,
+            "provenance": provenance_str,
+            "labels": requested_labels,
+            "chunks": chunks,
+            "classification": classification_form,
+            "links": links,
+            "time": ts,
+            "branch": req.branch,
+            "sync": req.sync.unwrap_or(true),
+            "no_pr": req.no_pr
+        });
         let bytes = projection.to_string();
         if bytes.len() > 16384
             || req.time.is_none()
@@ -1011,7 +1223,15 @@ fn remember_attempt(req: &RememberRequest, retries: usize, via_mcp: bool) -> Res
         }
         let approval = sha256_hex(bytes.as_bytes());
         if req.preview {
-            return Ok(json!({"status":"preview","projection":projection,"approval":approval}));
+            return Ok(json!({
+                "status": "preview",
+                "projection": projection,
+                "approval": approval,
+                "candidate_sha256": candidate_sha256,
+                "policy_bound": true,
+                "principal_bound": true,
+                "destination_bound": true
+            }));
         }
         if req.approval.as_ref() != Some(&approval) {
             return Err("outgoing projection changed".into());
@@ -1748,6 +1968,43 @@ pub struct ReviseRequest {
     #[serde(default)]
     pub expected: Option<ExpectedRecord>,
     #[serde(default)]
+    pub target_id: Option<u32>,
+    #[serde(default)]
+    pub query: Option<String>,
+    pub new_text: String,
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub no_pr: bool,
+    #[serde(default)]
+    pub revision: Option<String>,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+}
+
+/// Extended `revise` request carrying `#171` versioned expected-pin aliases, `#168`
+/// linked evidence, and explicit owner preference-promotion authorization while
+/// preserving 100% struct-literal compatibility for `ReviseRequest`.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScopedReviseRequest {
+    #[serde(default)]
+    pub expected: Option<ExpectedRecord>,
+    #[serde(default)]
     pub expected_revision: Option<String>,
     #[serde(default)]
     pub expected_version: Option<String>,
@@ -1792,15 +2049,74 @@ pub struct ReviseRequest {
     pub owner_authorization: Option<OwnerAuthorization>,
 }
 
+impl From<ReviseRequest> for ScopedReviseRequest {
+    fn from(r: ReviseRequest) -> Self {
+        Self {
+            expected: r.expected,
+            expected_revision: None,
+            expected_version: None,
+            expected_store: None,
+            expected_record_sha256: None,
+            target_id: r.target_id,
+            query: r.query,
+            new_text: r.new_text,
+            reason: r.reason,
+            evidence_ref: None,
+            links: Vec::new(),
+            source: r.source,
+            labels: r.labels,
+            classification: r.classification,
+            sync: r.sync,
+            no_pr: r.no_pr,
+            revision: r.revision,
+            destination: r.destination,
+            expected_store_id: r.expected_store_id,
+            audience: r.audience,
+            store_kind: r.store_kind,
+            owner_authorized: false,
+            owner_authorization: None,
+        }
+    }
+}
+
+impl ScopedReviseRequest {
+    fn to_base_request(&self) -> ReviseRequest {
+        ReviseRequest {
+            expected: self.expected.clone(),
+            target_id: self.target_id,
+            query: self.query.clone(),
+            new_text: self.new_text.clone(),
+            reason: self.reason.clone(),
+            source: self.source.clone(),
+            labels: self.labels.clone(),
+            classification: self.classification.clone(),
+            sync: self.sync,
+            no_pr: self.no_pr,
+            revision: self.revision.clone(),
+            destination: self.destination.clone(),
+            expected_store_id: self.expected_store_id.clone(),
+            audience: self.audience.clone(),
+            store_kind: self.store_kind,
+        }
+    }
+}
+
 /// Handle "Actually that changed": resolve target note, record a superseding revision
 /// preserving full lineage and history.
 pub fn revise(req: ReviseRequest) -> Result<Value> {
-    revise_with_client_context(req, false)
+    revise_scoped(req.into())
 }
 
-pub(crate) fn revise_with_client_context(req: ReviseRequest, via_mcp: bool) -> Result<Value> {
+pub fn revise_scoped(req: ScopedReviseRequest) -> Result<Value> {
+    revise_scoped_with_client_context(req, false)
+}
+
+pub(crate) fn revise_scoped_with_client_context(
+    req: ScopedReviseRequest,
+    via_mcp: bool,
+) -> Result<Value> {
     if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("revise")? {
-        return revise_via_backend(cloud.as_ref(), &req);
+        return revise_via_backend(cloud.as_ref(), &req.to_base_request());
     }
 
     // Unconditional pre-publication sensitive-input & untrusted-instruction gate BEFORE
@@ -1998,8 +2314,8 @@ pub(crate) fn revise_with_client_context(req: ReviseRequest, via_mcp: bool) -> R
         .source
         .clone()
         .or_else(|| Some("user-revision".to_string()));
-    let saved = remember_with_client_context(
-        RememberRequest {
+    let saved = remember_scoped_with_client_context(
+        ScopedRememberRequest {
             text: combined,
             title: None,
             source: asserted_by.clone(),
@@ -3247,7 +3563,7 @@ pub fn remember_via_backend(
     crate::scoped_edits::validate_safe_authored_inputs(
         &authored_values,
         req.source.as_deref(),
-        req.evidence_ref.as_deref(),
+        None,
     )?;
     let mut meta = crate::Metadata::default();
     let sens = match req.sensitivity {
@@ -3372,7 +3688,7 @@ pub fn revise_via_backend(
     crate::scoped_edits::validate_safe_authored_inputs(
         &authored_values,
         req.source.as_deref(),
-        req.evidence_ref.as_deref(),
+        None,
     )?;
     let target_hex = req
         .query

@@ -10,8 +10,9 @@
 #![forbid(unsafe_code)]
 
 use crate::ops::{
-    provenance, recall, remember_with_client_context, revise_with_client_context,
-    withdraw_with_client_context, RecallRequest, RememberRequest, ReviseRequest, WithdrawRequest,
+    provenance, recall, remember_scoped_with_client_context, revise_scoped_with_client_context,
+    withdraw_with_client_context, RecallRequest, ScopedRememberRequest, ScopedReviseRequest,
+    WithdrawRequest,
 };
 use crate::retrieval::scan_injection;
 use crate::store::status;
@@ -507,8 +508,8 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             "memoria_remember requires starting `memoria mcp serve --allow-writes`",
                         )
                     } else {
-                        match serde_json::from_value::<RememberRequest>(args) {
-                            Ok(req) => match remember_with_client_context(req, true) {
+                        match serde_json::from_value::<ScopedRememberRequest>(args) {
+                            Ok(req) => match remember_scoped_with_client_context(req, true) {
                                 Ok(v) => tool_ok(v),
                                 Err(e) => tool_err_classified("remember_failed", &e),
                             },
@@ -525,8 +526,8 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             "memoria_revise requires starting `memoria mcp serve --allow-writes`",
                         )
                     } else {
-                        match serde_json::from_value::<ReviseRequest>(args) {
-                            Ok(req) => match revise_with_client_context(req, true) {
+                        match serde_json::from_value::<ScopedReviseRequest>(args) {
+                            Ok(req) => match revise_scoped_with_client_context(req, true) {
                                 Ok(v) => tool_ok(v),
                                 Err(e) => tool_err_classified("revise_failed", &e),
                             },

@@ -936,7 +936,6 @@ fn live_http_dpop_memoria_ops_typed_reconcile_and_custody_provider() {
             expected_store_id: None,
             audience: None,
             store_kind: None,
-            ..Default::default()
         },
     )
     .unwrap();
@@ -983,7 +982,6 @@ fn live_http_dpop_memoria_ops_typed_reconcile_and_custody_provider() {
             expected_store_id: None,
             audience: None,
             store_kind: None,
-            ..Default::default()
         },
     )
     .unwrap();
