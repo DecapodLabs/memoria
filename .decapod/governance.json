@@ -139,6 +139,11 @@
       "id": "ibc-169-secret-fixture",
       "summary": "Construct synthetic secret test token dynamically in tests/ibc_169.rs so no credential-shaped literal sits in tracked source",
       "input_digest": "sha256:ccaf83a19aa4727eade26605d7148c18783d41f5d5b4f4bee6010d1038c50c01"
+    },
+    {
+      "id": "ibc-169-spec-rebind",
+      "summary": "Rebind 4 canonical spec reviews to refreshed fingerprint 911ece44",
+      "input_digest": "sha256:3731f4f5fa5f5a2143f181c39997007b3891446341c9baedd9e8c3d3a7dd67b2"
     }
   ],
   "intents": {
@@ -182,33 +187,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented memoria-core::ibc, AliasDirectory, local per-reader cursors, simultaneous-responder sync retry, and CLI/MCP IBC architecture for #169",
-          "reviewed_code_fingerprint": "14b6fc005302dc6244a0ac5c72898e59400447c5d3fd5e3370a155e606f11612",
-          "reviewed_diff_fingerprint": "a49dc96d65278129b043e4a049d320093a0125afd7b07a5868a64e3b15274884",
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
           "spec_material_hash": "e1cd1b352331e16e35b28d8b86c31190bd6c4ccd2bcd45e42b661990fdcbf2a6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria ibc CLI subcommands and native stdio MCP parity tools (read-only and --allow-writes gated) for #169",
-          "reviewed_code_fingerprint": "14b6fc005302dc6244a0ac5c72898e59400447c5d3fd5e3370a155e606f11612",
-          "reviewed_diff_fingerprint": "a49dc96d65278129b043e4a049d320093a0125afd7b07a5868a64e3b15274884",
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
           "spec_material_hash": "875fc0f6745f86357e09fb712daf4da2c5e885e34b611c5da18b0128c4e9c4c0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented offline-pull-sufficient IBC operations, atomic per-reader cursor hygiene under .git/memoria-ibc/cursors/, and concurrent responder retry for #169",
-          "reviewed_code_fingerprint": "14b6fc005302dc6244a0ac5c72898e59400447c5d3fd5e3370a155e606f11612",
-          "reviewed_diff_fingerprint": "a49dc96d65278129b043e4a049d320093a0125afd7b07a5868a64e3b15274884",
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
           "spec_material_hash": "6be01a873ac9b6c954f12a79a3142362633d26ae2dc86ddf8b280e66986a8248"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented IBC routing-hint vs access-control boundary, alias reassignment/ambiguity controls, untrusted payload quarantine, and directed preference-promotion refusal for #169",
-          "reviewed_code_fingerprint": "14b6fc005302dc6244a0ac5c72898e59400447c5d3fd5e3370a155e606f11612",
-          "reviewed_diff_fingerprint": "a49dc96d65278129b043e4a049d320093a0125afd7b07a5868a64e3b15274884",
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
           "spec_material_hash": "a66fdc739926c65f46c9fcd68b7eab3d296e3d56e8d66fa95453f297bdde740f"
         }
       ],
@@ -220,7 +225,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798251857Z"
+      "updated_at": "1798257944Z"
     },
     "trajectory": {
       "active_boundaries": [
