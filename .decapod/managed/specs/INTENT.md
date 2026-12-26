@@ -26,6 +26,10 @@ Protect narrowly scoped `remember`, `revise`, and `withdraw` operations from sta
 
 Enable independent clients and read-only readers to ask "Did anyone leave me something?" by recipient (stable entity reference or scoped temporal alias) and authorized project since a checkpoint or per-reader local cursor—without needing a branch name, filename, note ID, pasted context, messaging daemon, or external gateway. Build directly on Memoria's existing Git-native graph, recall, `#167` inclusion provenance, `#168` dependency advisories, and `#171` safety/preference gates: keep directed IBC messages explicitly distinct from durable knowledge (`record_class: "directed_message"`, `durable_knowledge: false`), ensure addressed suggestions never mutate owner preferences or confer execution authority/ownership (`grants_authority: false`, `establishes_ownership: false`; exclusive claims remain strictly with Decapod), preserve threads across duplicate delivery, simultaneous responders, renamed agents, and stale replies without redirecting old messages to a new holder of a reassigned handle, keep reading strictly read-only with isolated per-reader local cursors distinguishing `unread`, `read`, `acknowledged`, `answered`, and `withdrawn`, treat recipient labels strictly as routing hints (never access controls), and qualify end-to-end across CLI and native stdio MCP in `tests/ibc_169.rs` and `docs/benchmarks/issue-169-ibc-qualification.md` while honestly disclosing untested hosted and second-device paths.
 
+## Bounded Role-Scoped Handoff, Reliance Recovery & `#243` Limit-One Controls (`#170`)
+
+Enable any fresh, authorized reader with no original session or pasted transcript to resume one project and role from a disposable, snapshot-pinned, budget-bounded handoff view integrating owner-approved preferences (`#171`), active decisions, outstanding questions, blockers, scoped `#176` commitments (with originating-request citations and fulfilled/cancelled deltas), addressed `#169` IBC messages (strictly read-only routing hints with `grants_authority: false`), material corrections, withdrawals, `#177` temporal aliases, `#178` derived index diagnostics, and durable walkthrough/investigation references (using ordinary `NodeKind::Reference` with zero new record kinds and zero external service dependency). Enforce scope-before-ranking with zero cross-project, cross-role, cross-recipient, or revoked-evidence leakage and explicit confidentiality-boundary disclosure when full Git history is visible. Guarantee the `#243` limit-one correction control (`107 ms` current vs `101 ms` historical replay, older derived-summary non-override, and scope-safe uncertainty on revoked corrections) across Embedded API, CLI, and native MCP while preserving the `#230` ranking decision; preserve `DerivationKind::Unknown` as `"unknown_derivation"`; and keep three independently checkable reliance facts strictly separated—what was delivered, what a decision explicitly required (`explicit_dependency` vs `advisory_citation` vs `unknown`), and what a later verification established (non-transferable proof credit bound strictly to exact store, revision, node ID, and canonical digest).
+
 # Intent
 
 ## Project Purpose
@@ -184,16 +188,16 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 146 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (47), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (64)
-- Core modules: 13 | Workflows: 7 | Integration targets: 61
+- Tracked significant codebase files: 147 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (47), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (65)
+- Core modules: 13 | Workflows: 7 | Integration targets: 62
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
+- Repository signal fingerprint: `b00407469775850bb8243d53be1cb468d740a2eaaad426a121df81a54f31b48a`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

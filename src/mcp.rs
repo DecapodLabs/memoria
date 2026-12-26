@@ -18,8 +18,9 @@ use crate::ops::{
     ScopedRememberRequest, ScopedReviseRequest, VerifyProvenance, WithdrawRequest,
 };
 use crate::retrieval::scan_injection;
-use crate::review::ContinuityRequest;
+use crate::review::{review_dependencies, ContinuityRequest, ReviewRequest};
 use crate::store::status;
+use crate::views::{build_scoped_context_pack, ScopedContextPackRequest};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 
@@ -42,12 +43,14 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
     let mut tools = vec![
         json!({
             "name": "memoria_recall",
-            "description": "Search accepted-main Memoria records in the configured store. Read-only; returns schema-validated records, attribution, and explicit abstention when absent.",
+            "description": "Search accepted-main Memoria records in the configured store. Read-only; returns schema-validated records, attribution, read-time applicability labels, and explicit abstention when absent.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "query": { "type": "string", "description": "Natural-language search query" },
-                    "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+                    "revision": { "type": "string", "description": "Optional pinned Git revision for historical replay" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+                    "filter": { "type": "object", "description": "Optional multidimensional classification filter predicate" }
                 },
                 "required": ["query"],
                 "additionalProperties": false
@@ -197,6 +200,66 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "expected_store_id": { "type": "string" }
                 },
                 "required": ["reader_id", "project"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_context_pack",
+            "description": "Read-only bounded, role-scoped handoff projection pinned to one accepted Git revision with revision deltas, #169 IBC messages, #176 commitments, #177 aliases, #178 index diagnostics, portable walkthrough/investigation references, and three-fact reliance recovery (#170).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "revision": { "type": "string" },
+                    "accepted_tip": { "type": "string" },
+                    "project": { "type": "string" },
+                    "query": { "type": "string" },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "grant": { "type": "object" },
+                    "now_unix": { "type": "integer" },
+                    "max_bytes": { "type": "integer", "minimum": 1 },
+                    "max_items": { "type": "integer", "minimum": 1 },
+                    "redact_omitted_counts": { "type": "boolean" },
+                    "since": { "type": "string" },
+                    "cursor": { "type": "string" },
+                    "as_of": { "type": "string" },
+                    "excerpt_max_bytes": { "type": "integer", "minimum": 1 },
+                    "role": { "type": "string" },
+                    "recipient": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "reader_id": { "type": "string" },
+                    "alias": { "type": "string" },
+                    "expected_store_id": { "type": "string" },
+                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
+                    "host_authority_revoked": { "type": "boolean" },
+                    "check_index": { "type": "boolean" },
+                    "include_ibc": { "type": "boolean" },
+                    "include_reliance": { "type": "boolean" },
+                    "include_references": { "type": "boolean" },
+                    "delivered_evidence": { "type": "array", "items": { "type": "object" } },
+                    "verification_claims": { "type": "array", "items": { "type": "object" } }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_review_dependencies",
+            "description": "Read-only reverse-dependency review comparing two accepted Git revisions to identify decisions with explicit dependencies on changed, corrected, disputed, or withdrawn premises (#102, #170).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "from_rev": { "type": "string" },
+                    "to_rev": { "type": "string" },
+                    "now": { "type": "integer", "minimum": 0 },
+                    "stale_after_secs": { "type": "integer", "minimum": 0 },
+                    "max_depth": { "type": "integer", "minimum": 1 },
+                    "max_visits": { "type": "integer", "minimum": 1 },
+                    "max_bytes": { "type": "integer", "minimum": 512 },
+                    "limit": { "type": "integer", "minimum": 1 },
+                    "after": { "type": "integer", "minimum": 0 },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "evidence_observations": { "type": "array", "items": { "type": "object" } }
+                },
+                "required": ["from_rev", "to_rev"],
                 "additionalProperties": false
             }
         }),
@@ -615,6 +678,12 @@ fn tool_err_classified(default_code: &str, message: &str) -> Value {
         "revision_outside_accepted_history"
     } else if message.starts_with("CURSOR_COMMIT_INTERRUPTED:") {
         "cursor_commit_interrupted"
+    } else if message.starts_with("STALE_OR_MISMATCHED_CURSOR:") {
+        "stale_or_mismatched_cursor"
+    } else if message.starts_with("PENDING_OR_UNACCEPTED_REVISION:") {
+        "pending_or_unaccepted_revision"
+    } else if message.starts_with("INVALID_AS_OF_TIMESTAMP:") {
+        "invalid_as_of_timestamp"
     } else if message.starts_with("INVALID_IBC_SCOPE:") || message.starts_with("INVALID_READER_ID:") {
         "invalid_ibc_scope"
     } else {
@@ -709,12 +778,17 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             ))
                         }
                     };
+                    let revision = args
+                        .get("revision")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned);
                     let limit = args.get("limit").and_then(|v| v.as_u64()).map(|n| n as usize);
+                    let filter = args.get("filter").cloned().filter(|v| !v.is_null());
                     let req = RecallRequest {
                         query,
-                        revision: None,
+                        revision,
                         limit,
-                        filter: None,
+                        filter,
                     };
                     match recall(req) {
                         Ok(v) => tool_ok(v),
@@ -805,6 +879,42 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             "invalid_arguments",
                             &format!("invalid IbcCursorGetRequest: {e}"),
                         ),
+                    }
+                }
+                "memoria_context_pack" => {
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.context_pack")
+                    {
+                        tool_err_classified("context_pack_failed", &e)
+                    } else {
+                        match serde_json::from_value::<ScopedContextPackRequest>(args) {
+                            Ok(req) => match build_scoped_context_pack(&req) {
+                                Ok(v) => tool_ok(v),
+                                Err(e) => tool_err_classified("context_pack_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ScopedContextPackRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_review_dependencies" => {
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.review_dependencies")
+                    {
+                        tool_err_classified("review_dependencies_failed", &e)
+                    } else {
+                        match serde_json::from_value::<ReviewRequest>(args) {
+                            Ok(req) => match review_dependencies(&req) {
+                                Ok(v) => tool_ok(v),
+                                Err(e) => tool_err_classified("review_dependencies_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ReviewRequest: {e}"),
+                            ),
+                        }
                     }
                 }
                 "memoria_remember" => {

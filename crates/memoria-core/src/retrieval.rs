@@ -2447,12 +2447,14 @@ pub fn evidence_query_filtered(
         superseded_from: Set<u32>,
         disputed_with: Set<u32>,
         chain_uncertain: bool,
+        is_derived_inference: bool,
     }
 
     let mut resolved_map: Map<u32, ResolvedEvidence> = Map::new();
     let mut any_cycle = false;
     let mut any_budget_exceeded = false;
     let mut any_broken_chain = false;
+    let mut any_restricted_terminal = false;
 
     for h in &raw_qualifying {
         let res = truth.resolve_claim(&snap, h.id);
@@ -2467,8 +2469,17 @@ pub fn evidence_query_filtered(
         }
         for &term_id in &res.terminals {
             if !node_permitted(term_id) {
+                any_restricted_terminal = true;
                 continue;
             }
+            let is_derived = snap.records.get(&term_id).is_some_and(|r| {
+                matches!(
+                    r.metadata.get(Field::DerivationKind),
+                    Some(crate::Value::DerivationKind(
+                        crate::DerivationKind::Inferred | crate::DerivationKind::Synthesized
+                    ))
+                )
+            });
             let entry = resolved_map
                 .entry(term_id)
                 .or_insert_with(|| ResolvedEvidence {
@@ -2478,6 +2489,7 @@ pub fn evidence_query_filtered(
                     superseded_from: Set::new(),
                     disputed_with: Set::new(),
                     chain_uncertain: false,
+                    is_derived_inference: is_derived,
                 });
             if h.score > entry.relevance_score {
                 entry.relevance_score = h.score;
@@ -2504,8 +2516,9 @@ pub fn evidence_query_filtered(
 
     let mut resolved_list: Vec<ResolvedEvidence> = resolved_map.into_values().collect();
     resolved_list.sort_by(|a, b| {
-        b.relevance_score
-            .total_cmp(&a.relevance_score)
+        a.is_derived_inference
+            .cmp(&b.is_derived_inference)
+            .then_with(|| b.relevance_score.total_cmp(&a.relevance_score))
             .then_with(|| a.id.cmp(&b.id))
     });
 
@@ -2516,6 +2529,9 @@ pub fn evidence_query_filtered(
         }
         if any_budget_exceeded {
             uncertainty_reasons.push("supersession_depth_exceeded");
+        }
+        if any_restricted_terminal {
+            uncertainty_reasons.push("restricted_or_revoked_successor");
         }
         if any_broken_chain {
             uncertainty_reasons.push("superseded_without_replacement");
@@ -2559,9 +2575,14 @@ pub fn evidence_query_filtered(
 
     let mut ordered_ids: Vec<u32> = all_by_id.keys().copied().collect();
     ordered_ids.sort_by(|a, b| {
-        all_by_id[b]
-            .relevance_score
-            .total_cmp(&all_by_id[a].relevance_score)
+        all_by_id[a]
+            .is_derived_inference
+            .cmp(&all_by_id[b].is_derived_inference)
+            .then_with(|| {
+                all_by_id[b]
+                    .relevance_score
+                    .total_cmp(&all_by_id[a].relevance_score)
+            })
             .then_with(|| a.cmp(b))
     });
 
@@ -2586,6 +2607,15 @@ pub fn evidence_query_filtered(
                         superseded_from: Set::new(),
                         disputed_with: [id].into_iter().collect(),
                         chain_uncertain: false,
+                        is_derived_inference: snap.records.get(&peer_id).is_some_and(|r| {
+                            matches!(
+                                r.metadata.get(Field::DerivationKind),
+                                Some(crate::Value::DerivationKind(
+                                    crate::DerivationKind::Inferred
+                                        | crate::DerivationKind::Synthesized
+                                ))
+                            )
+                        }),
                     });
                 selected_ids.push(peer_id);
                 selected_set.insert(peer_id);
@@ -2619,7 +2649,7 @@ pub fn evidence_query_filtered(
         supporting_ids.push(id);
         let factual_status = if !ev.disputed_with.is_empty() {
             "disputed"
-        } else if ev.chain_uncertain {
+        } else if ev.chain_uncertain || (any_restricted_terminal && ev.is_derived_inference) {
             "uncertain_chain"
         } else {
             "current"
@@ -2664,6 +2694,9 @@ pub fn evidence_query_filtered(
     if !disputes.is_empty() {
         uncertainty_reasons.push("unresolved_contradiction");
     }
+    if any_restricted_terminal {
+        uncertainty_reasons.push("restricted_or_revoked_successor");
+    }
     if any_cycle || any_selected_chain_uncertain {
         uncertainty_reasons.push("supersession_cycle");
     }
@@ -2684,7 +2717,7 @@ pub fn evidence_query_filtered(
 
     let status = if !disputes.is_empty() {
         "disputed"
-    } else if any_selected_chain_uncertain {
+    } else if any_selected_chain_uncertain || any_restricted_terminal {
         "uncertain"
     } else {
         "grounded"
@@ -2692,6 +2725,7 @@ pub fn evidence_query_filtered(
 
     let uncertainty = if !disputes.is_empty()
         || any_selected_chain_uncertain
+        || any_restricted_terminal
         || stale_count == selected_ids.len()
         || top_score < 0.35
     {

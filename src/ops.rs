@@ -2729,6 +2729,57 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             .as_ref()
             .and_then(|ev| ev.get("record_sha256").cloned())
             .unwrap_or(Value::Null);
+        // Label read-time applicability on raw matches without altering #230 ranking (#170 / #243).
+        let (match_applicability, match_is_superseded, match_superseded_by, match_disputed_with, match_app_uncertain) =
+            match (canonical_id, &snap) {
+                (Some(nid), Some(ref s)) => {
+                    let raw_app = crate::retrieval::record_applicability_at_snapshot(s, nid);
+                    let raw_sups: Vec<u32> = raw_app["superseded_by"]
+                        .as_array()
+                        .map(|arr| arr.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).collect())
+                        .unwrap_or_default();
+                    let raw_disps: Vec<u32> = raw_app["disputed_with"]
+                        .as_array()
+                        .map(|arr| arr.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).collect())
+                        .unwrap_or_default();
+                    let permitted_in_filter = |id: u32| -> bool {
+                        let Some(r) = s.records.get(&id) else {
+                            return false;
+                        };
+                        r.payload != "[REDACTED]"
+                            && !crate::bitemporal::is_withdrawn_current(&s.graph, id)
+                            && predicate.as_ref().is_none_or(|p| p.matches(r.metadata))
+                    };
+                    let permitted_sups: Vec<u32> =
+                        raw_sups.iter().copied().filter(|&x| permitted_in_filter(x)).collect();
+                    let hidden_sup = !raw_sups.is_empty() && permitted_sups.is_empty();
+                    let permitted_disps: Vec<u32> =
+                        raw_disps.iter().copied().filter(|&x| permitted_in_filter(x)).collect();
+                    let app_label = if hidden_sup {
+                        "uncertain"
+                    } else if !permitted_sups.is_empty() {
+                        "historical_superseded"
+                    } else if !permitted_disps.is_empty() {
+                        "disputed"
+                    } else {
+                        match raw_app["current_applicability"].as_str() {
+                            Some("superseded") => "historical_superseded",
+                            Some("withdrawn") => "withdrawn",
+                            Some("redacted") => "redacted",
+                            Some("disputed") => "disputed",
+                            _ => "current",
+                        }
+                    };
+                    (
+                        app_label,
+                        !permitted_sups.is_empty(),
+                        permitted_sups,
+                        permitted_disps,
+                        hidden_sup,
+                    )
+                }
+                _ => ("current", false, Vec::new(), Vec::new(), false),
+            };
         matches.push(json!({
             "node_id": canonical_id,
             "matched_chunk_id": if canonical_id != id { json!(id) } else { Value::Null },
@@ -2736,6 +2787,11 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "overflow_verified": overflow_sha.is_some(),
             "overflow_sha256": overflow_sha,
             "score": hit.get("score").cloned().unwrap_or(Value::Null),
+            "applicability": match_applicability,
+            "applicability_uncertain": match_app_uncertain,
+            "is_superseded": match_is_superseded,
+            "superseded_by": match_superseded_by,
+            "disputed_with": match_disputed_with,
             "source": source,
             "provenance": provenance,
             "time": time,
