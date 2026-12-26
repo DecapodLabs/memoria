@@ -150,6 +150,11 @@
       "id": "ckpt-wtmem-merge-4fe9149d",
       "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into memoria.git-object-store.v1; 32/32 default + 6/6 cloud-dactyl tests passing.",
       "input_digest": "sha256:35e7ef91e3e688f9f8ba993b15d176dedd0d67a8d4bde5a4b1a918047a63c6e8"
+    },
+    {
+      "id": "ckpt-wtmem-spec-rebind-4fe9149d",
+      "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:9c3ebd4cbd9256a3b6c82b552117c40a3aa469c0ffc65a9e97f39ca623c9f6c9"
     }
   ],
   "intents": {
@@ -193,34 +198,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
-          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
-          "spec_material_hash": "65e3d3adb31192bb26cf49f954fbdc487f968e44611c56bf2b2f6af88c451e7c"
+          "reason": "Rebound canonical living spec review onto post-4fe9149d (#247+#248) diff for memoria.git-object-store.v1",
+          "reviewed_code_fingerprint": "c0db913757c55068f6f55453d3e1d2025231a07014d977352fc5116ddcf01bc4",
+          "reviewed_diff_fingerprint": "8d8fabfe0d37953aef02496e82b9f0017ba634ad653133076ba9ebd8b3d7a172",
+          "spec_material_hash": "8e91abfd30862ecdfda75fa8b226a3b82db4a29ac9bbd74576580ec3c6706a58"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
-          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
-          "spec_material_hash": "d4782965ca2c839b29722dc4b3ec203ad8a75ca5a59bd2011551510717b2ba24"
+          "reason": "Rebound canonical living spec review onto post-4fe9149d (#247+#248) diff for memoria.git-object-store.v1",
+          "reviewed_code_fingerprint": "c0db913757c55068f6f55453d3e1d2025231a07014d977352fc5116ddcf01bc4",
+          "reviewed_diff_fingerprint": "8d8fabfe0d37953aef02496e82b9f0017ba634ad653133076ba9ebd8b3d7a172",
+          "spec_material_hash": "a0f6972667aad9aff5f9bef9081d57686eaa6278013deda86e5378259b9be175"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
-          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
-          "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
+          "reason": "Rebound canonical living spec review onto post-4fe9149d (#247+#248) diff for memoria.git-object-store.v1",
+          "reviewed_code_fingerprint": "c0db913757c55068f6f55453d3e1d2025231a07014d977352fc5116ddcf01bc4",
+          "reviewed_diff_fingerprint": "8d8fabfe0d37953aef02496e82b9f0017ba634ad653133076ba9ebd8b3d7a172",
+          "spec_material_hash": "6be01a873ac9b6c954f12a79a3142362633d26ae2dc86ddf8b280e66986a8248"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
-          "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
-          "spec_material_hash": "99ff413fa44987c139214223348c40b59b00cd9375d435d6adb55e10498d1cd7"
+          "reason": "Rebound canonical living spec review onto post-4fe9149d (#247+#248) diff for memoria.git-object-store.v1",
+          "reviewed_code_fingerprint": "c0db913757c55068f6f55453d3e1d2025231a07014d977352fc5116ddcf01bc4",
+          "reviewed_diff_fingerprint": "8d8fabfe0d37953aef02496e82b9f0017ba634ad653133076ba9ebd8b3d7a172",
+          "spec_material_hash": "2a8698ffc184a6c67574693cb699435fa0e641203415f5ded0fdaea66884cb62"
         }
       ],
       "state": "APPROVED",
@@ -231,7 +236,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798259101Z"
+      "updated_at": "1798260654Z"
     },
     "trajectory": {
       "active_boundaries": [
