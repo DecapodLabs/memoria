@@ -31,6 +31,7 @@ pub mod follow;
 pub mod git_transport;
 pub mod glacier_cli;
 pub mod graph_analysis;
+pub mod ibc;
 pub mod intake_profiles;
 pub mod librarian;
 pub mod lifecycle;

@@ -3173,3 +3173,226 @@ fn v2_ledger_match_slots(
     }
     Ok(slot_set.unwrap_or_default().into_iter().collect())
 }
+
+// ---------------------------------------------------------------------------
+// Glacier v2 Lossless Metadata Preservation & Archive Integrity Verification (#179, #167)
+// ---------------------------------------------------------------------------
+
+pub const GLACIER_V2_META_PRESERVATION_SCHEMA: &str = "memoria.glacier_v2_meta.v1";
+
+/// Complete lossless per-node metadata preserved alongside canonical Glacier v2
+/// `MMBA0002` archives (`note-data/meta/v2_preservation.json`) (#179).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GlacierV2NodePreservation {
+    pub legacy_id: u32,
+    pub record_id: RecordId,
+    pub metadata_bits: u32,
+    pub metadata_present: u16,
+    pub metadata_14d: BTreeMap<String, serde_json::Value>,
+    pub source_id: u32,
+    pub time_id: u32,
+    pub provenance: String,
+    pub labels: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attention: Option<crate::store::Attention>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bitemporal: Option<crate::bitemporal::BitemporalRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<crate::store::Attachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auxiliary: Option<crate::engine::AuxiliaryRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<crate::store::Edge>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overflow_sha256: Option<String>,
+    pub overflow_len: u64,
+    pub redacted: bool,
+}
+
+/// Tamper-evident canonical metadata preservation artifact stored under
+/// `note-data/meta/v2_preservation.json` by `migrate_v2_to_glacier_v2` (#179).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GlacierV2MetadataPreservation {
+    pub schema_version: String,
+    pub source_commit: String,
+    pub dictionaries_sha256: String,
+    pub nodes: BTreeMap<u32, GlacierV2NodePreservation>,
+    pub preservation_sha256: String,
+}
+
+impl GlacierV2MetadataPreservation {
+    /// Compute canonical deterministic SHA-256 over all preserved fields except `preservation_sha256`.
+    pub fn compute_digest(&self) -> Result<String> {
+        let canonical = serde_json::json!({
+            "schema_version": self.schema_version,
+            "source_commit": self.source_commit,
+            "dictionaries_sha256": self.dictionaries_sha256,
+            "nodes": self.nodes,
+        });
+        let bytes = serde_json::to_vec(&canonical)
+            .map_err(|e| format!("encode glacier v2 preservation digest: {e}"))?;
+        Ok(sha256_hex(&bytes))
+    }
+
+    /// Fail-closed verification of schema version, dictionaries SHA-256 binding, per-node
+    /// auxiliary/14D invariants, and top-level `preservation_sha256`.
+    pub fn verify_integrity(&self, dictionaries_bytes: &[u8]) -> Result<()> {
+        if self.schema_version != GLACIER_V2_META_PRESERVATION_SCHEMA {
+            return Err(format!(
+                "CORRUPT_PRESERVATION_META: unsupported schema '{}'",
+                self.schema_version
+            ));
+        }
+        let actual_dict_sha = sha256_hex(dictionaries_bytes);
+        if actual_dict_sha != self.dictionaries_sha256 {
+            return Err(format!(
+                "TAMPERED_DICTIONARIES: meta/dictionaries.json sha256 {actual_dict_sha} != expected {}",
+                self.dictionaries_sha256
+            ));
+        }
+        let expected_sha = self.compute_digest()?;
+        if expected_sha != self.preservation_sha256 {
+            return Err(format!(
+                "TAMPERED_PRESERVATION_META: preservation_sha256 mismatch (expected {}, computed {expected_sha})",
+                self.preservation_sha256
+            ));
+        }
+        for (&id, node) in &self.nodes {
+            if node.legacy_id != id {
+                return Err(format!(
+                    "CORRUPT_PRESERVATION_META: key {id} != legacy_id {}",
+                    node.legacy_id
+                ));
+            }
+            let mut raw = [0u8; 6];
+            raw[0..4].copy_from_slice(&node.metadata_bits.to_le_bytes());
+            raw[4..6].copy_from_slice(&node.metadata_present.to_le_bytes());
+            Metadata::decode(raw)
+                .map_err(|e| format!("CORRUPT_PRESERVATION_META: invalid 14D metadata on {id}: {e:?}"))?;
+            if let Some(ref aux) = node.auxiliary {
+                aux.verify_integrity(id)
+                    .map_err(|e| format!("CORRUPT_PRESERVATION_AUX: node {id}: {e}"))?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Cryptographically verify a Glacier v1 (`MMBA0001`) archive blob against its directory
+/// SHA-256, optional `MLED0001` ledger binding, and block CRCs/gzip decompression (#167).
+pub fn verify_v1_archive_integrity(
+    mba: &[u8],
+    expected_sha256: &[u8; 32],
+    led_opt: Option<&[u8]>,
+) -> Result<usize> {
+    let actual_sha = sha256_bytes32(mba);
+    if &actual_sha != expected_sha256 {
+        return Err("TAMPERED_ARCHIVE_BYTES: MMBA0001 archive sha256 mismatch".into());
+    }
+    if mba.len() < 20 || &mba[0..8] != MBA_MAGIC {
+        return Err("CORRUPT_ARCHIVE: invalid MMBA0001 magic or truncated header".into());
+    }
+    if let Some(led) = led_opt {
+        if led.len() < 56 || &led[0..8] != LED_MAGIC {
+            return Err("CORRUPT_LEDGER: invalid MLED0001 header".into());
+        }
+        if &led[16..48] != expected_sha256 {
+            return Err("TAMPERED_LEDGER_BINDING: MLED0001 mba_sha256 mismatch".into());
+        }
+    }
+    let block_count = u32::from_le_bytes(mba[16..20].try_into().unwrap()) as usize;
+    let dir_end = 20usize
+        .checked_add(block_count.checked_mul(BLOCK_DIR_ROW).ok_or("block_dir overflow")?)
+        .ok_or("block_dir overflow")?;
+    if dir_end > mba.len() {
+        return Err("CORRUPT_ARCHIVE: truncated MMBA0001 block directory".into());
+    }
+    let mut total_recs = 0usize;
+    for bidx in 0..block_count {
+        let row = &mba[20 + bidx * BLOCK_DIR_ROW..20 + (bidx + 1) * BLOCK_DIR_ROW];
+        let off = u32::from_le_bytes(row[8..12].try_into().unwrap()) as usize;
+        let clen = u32::from_le_bytes(row[12..16].try_into().unwrap()) as usize;
+        let expected_raw_len = u32::from_le_bytes(row[16..20].try_into().unwrap()) as usize;
+        let expected_cnt = u32::from_le_bytes(row[20..24].try_into().unwrap()) as usize;
+        let expected_hash_prefix = u32::from_le_bytes(row[24..28].try_into().unwrap());
+        let comp = mba
+            .get(off..off.saturating_add(clen))
+            .ok_or("CORRUPT_ARCHIVE: truncated MMBA0001 block slice")?;
+        let actual_hash_prefix = u32::from_le_bytes(sha256_bytes32(comp)[0..4].try_into().unwrap());
+        if actual_hash_prefix != expected_hash_prefix {
+            return Err(format!(
+                "TAMPERED_ARCHIVE_BYTES: MMBA0001 block {bidx} sha256 prefix mismatch"
+            ));
+        }
+        let raw = gzip_decompress(comp)
+            .map_err(|e| format!("CORRUPT_ARCHIVE: gzip block {bidx} failed: {e}"))?;
+        if raw.len() != expected_raw_len {
+            return Err(format!(
+                "TAMPERED_ARCHIVE_BYTES: MMBA0001 block {bidx} raw length mismatch"
+            ));
+        }
+        let recs = decode_records(&raw)?;
+        if recs.len() != expected_cnt {
+            return Err(format!(
+                "TAMPERED_ARCHIVE_BYTES: MMBA0001 block {bidx} record count mismatch"
+            ));
+        }
+        total_recs += recs.len();
+    }
+    Ok(total_recs)
+}
+
+/// Cryptographically verify a Glacier v2 (`MMBA0002`) archive blob against its directory
+/// SHA-256, optional `MLED0002` ledger binding, and block decodability (#167, #179).
+pub fn verify_v2_archive_integrity(
+    mba: &[u8],
+    expected_sha256: &[u8; 32],
+    led_opt: Option<&[u8]>,
+) -> Result<usize> {
+    const V2_BLOCK_ROW: usize = 12;
+    let actual_sha = sha256_bytes32(mba);
+    if &actual_sha != expected_sha256 {
+        return Err("TAMPERED_ARCHIVE_BYTES: MMBA0002 archive sha256 mismatch".into());
+    }
+    if mba.len() < 20 || &mba[0..8] != MBA_V2_MAGIC {
+        return Err("CORRUPT_ARCHIVE: invalid MMBA0002 magic or truncated header".into());
+    }
+    if let Some(led) = led_opt {
+        if led.len() < 80 + BLOOM_BYTES || &led[0..8] != LED_V2_MAGIC {
+            return Err("CORRUPT_LEDGER: invalid MLED0002 header".into());
+        }
+        if &led[16..48] != expected_sha256 {
+            return Err("TAMPERED_LEDGER_BINDING: MLED0002 mba_sha256 mismatch".into());
+        }
+    }
+    let block_count = u32::from_le_bytes(mba[16..20].try_into().unwrap()) as usize;
+    let dir_end = 20usize
+        .checked_add(block_count.checked_mul(V2_BLOCK_ROW).ok_or("block_dir overflow")?)
+        .ok_or("block_dir overflow")?;
+    if dir_end > mba.len() {
+        return Err("CORRUPT_ARCHIVE: truncated MMBA0002 block directory".into());
+    }
+    let mut total_recs = 0usize;
+    for bidx in 0..block_count {
+        let row = &mba[20 + bidx * V2_BLOCK_ROW..20 + (bidx + 1) * V2_BLOCK_ROW];
+        let off = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
+        let clen = u32::from_le_bytes(row[4..8].try_into().unwrap()) as usize;
+        let expected_cnt = u32::from_le_bytes(row[8..12].try_into().unwrap()) as usize;
+        let comp = mba
+            .get(off..off.saturating_add(clen))
+            .ok_or("CORRUPT_ARCHIVE: truncated MMBA0002 block slice")?;
+        let raw = gzip_decompress(comp)
+            .map_err(|e| format!("CORRUPT_ARCHIVE: gzip block {bidx} failed: {e}"))?;
+        let recs = decode_v2_records(&raw)?;
+        if recs.len() != expected_cnt {
+            return Err(format!(
+                "TAMPERED_ARCHIVE_BYTES: MMBA0002 block {bidx} record count mismatch"
+            ));
+        }
+        for r in &recs {
+            r.validate()?;
+        }
+        total_recs += recs.len();
+    }
+    Ok(total_recs)
+}

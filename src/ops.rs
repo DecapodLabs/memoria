@@ -707,7 +707,13 @@ fn matching_note(
 
 /// High-level, idempotent, agent-run capture with automatic 240-byte chunking,
 /// URL safety validation, optional sync, and explicit durability state.
-fn unchanged_target(base: &str, current: &Snapshot, pin: &str, id: u32) -> Result<String> {
+fn unchanged_target_with_opts(
+    base: &str,
+    current: &Snapshot,
+    pin: &str,
+    id: u32,
+    allow_superseded: bool,
+) -> Result<String> {
     if pin.len() != base.len()
         || !pin.bytes().all(|b| b.is_ascii_hexdigit())
         || git(&["merge-base", "--is-ancestor", pin, base], &[]).is_err()
@@ -716,19 +722,30 @@ fn unchanged_target(base: &str, current: &Snapshot, pin: &str, id: u32) -> Resul
     }
     let digest = crate::retrieval::record_digest(current, id)?;
     let root = crate::bitemporal::logical_assertion_root(&current.graph, id);
-    if (pin != base && crate::retrieval::record_digest(&Snapshot::load(pin)?, id)? != digest)
-        || crate::bitemporal::is_withdrawn_current(&current.graph, id)
+    let digest_changed =
+        pin != base && crate::retrieval::record_digest(&Snapshot::load(pin)?, id)? != digest;
+    let withdrawn = crate::bitemporal::is_withdrawn_current(&current.graph, id)
         || current.graph.nodes.values().any(|n| {
-            n.edges.iter().any(|e| {
-                (e.target == id || e.target == root)
-                    && (crate::edges::EdgeKind::classify(&e.kind).is_supersession()
-                        || e.kind == "withdraws")
-            })
+            n.edges
+                .iter()
+                .any(|e| (e.target == id || e.target == root) && e.kind == "withdraws")
+        });
+    let superseded = current.graph.nodes.values().any(|n| {
+        n.edges.iter().any(|e| {
+            (e.target == id || e.target == root)
+                && crate::edges::EdgeKind::classify(&e.kind).is_supersession()
         })
-    {
+    });
+    if digest_changed || withdrawn || (!allow_superseded && superseded) {
         return Err("target changed".into());
     }
     Ok(digest)
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct RememberLinkOpts {
+    allow_superseded_reply_target: bool,
+    allow_renamed_entity_link: bool,
 }
 
 fn scope(labels: &BTreeSet<String>) -> BTreeSet<&str> {
@@ -758,7 +775,7 @@ pub(crate) fn remember_scoped_with_client_context(
     if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("remember")? {
         return remember_via_backend(cloud.as_ref(), &req.to_base_request());
     }
-    remember_attempt(&req, 2, via_mcp)
+    remember_attempt_with_opts(&req, 2, via_mcp, RememberLinkOpts::default())
 }
 
 fn try_fast_forward_main_from_remote(sync_opt: Option<bool>) -> Result<()> {
@@ -808,7 +825,12 @@ fn try_fast_forward_main_from_remote(sync_opt: Option<bool>) -> Result<()> {
     Ok(())
 }
 
-fn remember_attempt(req: &ScopedRememberRequest, retries: usize, via_mcp: bool) -> Result<Value> {
+fn remember_attempt_with_opts(
+    req: &ScopedRememberRequest,
+    retries: usize,
+    via_mcp: bool,
+    link_opts: RememberLinkOpts,
+) -> Result<Value> {
     let body_text = req.text.trim();
     if body_text.is_empty() {
         return Err("cannot remember empty text; provide readable content or abstain".into());
@@ -1086,15 +1108,26 @@ fn remember_attempt(req: &ScopedRememberRequest, retries: usize, via_mcp: bool) 
             .source_revision
             .as_deref()
             .ok_or("link requires source_revision")?;
-        unchanged_target(&base, &base_snapshot, pin, edge.target)?;
+        let allow_superseded =
+            link_opts.allow_superseded_reply_target && edge.kind == "replies";
+        unchanged_target_with_opts(&base, &base_snapshot, pin, edge.target, allow_superseded)?;
         let target: BTreeSet<String> = base_snapshot.graph.nodes[&edge.target]
             .labels
             .iter()
             .map(|id| base_snapshot.graph.labels[id].trim().to_lowercase())
             .collect();
-        if scope(&target) != scope(&labels)
-            || target.contains("preference") != labels.contains("preference")
-        {
+        let scope_ok = if link_opts.allow_renamed_entity_link {
+            let proj = |ls: &BTreeSet<String>| {
+                ls.iter()
+                    .filter(|l| l.starts_with("project:") || l.starts_with("role:"))
+                    .cloned()
+                    .collect::<BTreeSet<_>>()
+            };
+            proj(&target) == proj(&labels)
+        } else {
+            scope(&target) == scope(&labels)
+        };
+        if !scope_ok || target.contains("preference") != labels.contains("preference") {
             return Err("link scope mismatch".into());
         }
     }
@@ -1431,18 +1464,40 @@ fn remember_attempt(req: &ScopedRememberRequest, retries: usize, via_mcp: bool) 
         }
 
         // Two independent writers can race on `origin/main`.
-        // - For unpinned appends or legacy explicit-ID revisions, replay safely when the
-        //   target is unchanged.
+        // - For unpinned appends, legacy explicit-ID revisions, or linked replies/acks
+        //   whose targets remain valid at `tip` (e.g. simultaneous IBC responders),
+        //   replay safely on `tip` with fresh node IDs so neither write is dropped.
         // - For versioned (`expected`) edits, cleanly reset to `tip` and re-evaluate
         //   `evaluate_expected_target`: unrelated remote additions rebase cleanly while
         //   changed/superseded/withdrawn targets return a structured conflict (#171, #194).
         let tip = revision(&format!("refs/remotes/{}/main", cfg.remote)).ok();
         if let Some(tip) = tip {
+            let links_safe_on_tip = if req.links.is_empty() || eff_expected.is_some() {
+                true
+            } else {
+                Snapshot::load(&tip).ok().is_some_and(|tip_snap| {
+                    req.links.iter().all(|edge| {
+                        let Some(pin) = edge.source_revision.as_deref() else {
+                            return false;
+                        };
+                        let allow_superseded =
+                            link_opts.allow_superseded_reply_target && edge.kind == "replies";
+                        unchanged_target_with_opts(
+                            &tip,
+                            &tip_snap,
+                            pin,
+                            edge.target,
+                            allow_superseded,
+                        )
+                        .is_ok()
+                    })
+                })
+            };
             if retries > 0
                 && shared
                 && !remote_verified
                 && req.approval.is_none()
-                && (req.links.is_empty() || eff_expected.is_some())
+                && links_safe_on_tip
                 && sync_out["pr"].is_null()
                 && (sync_out["conflicts"]
                     .as_array()
@@ -1491,7 +1546,7 @@ fn remember_attempt(req: &ScopedRememberRequest, retries: usize, via_mcp: bool) 
                     crate::sync::advance_branch("main", &head, &tip)?;
                 }
                 let _ = git(&["update-ref", "-d", &pending_ref, &pending_commit], &[]);
-                let result = remember_attempt(req, retries - 1, via_mcp)?;
+                let result = remember_attempt_with_opts(req, retries - 1, via_mcp, link_opts)?;
                 if result["remote_verified"] == true || result["status"] == "conflict" {
                     let _ = git(&["update-ref", "-d", &backup, &pending_commit], &[]);
                 }
@@ -1612,6 +1667,795 @@ pub fn continuity(req: crate::review::ContinuityRequest) -> Result<Value> {
     view["snapshot"] = json!(source);
     view["store"] = json!(store_binding()?);
     Ok(view)
+}
+
+// ============================================================================
+// Inter-Bot Communications (IBC) CLI & MCP Operations (#169)
+// ============================================================================
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IbcSendRequest {
+    pub project: String,
+    pub to: String,
+    #[serde(default)]
+    pub recipient_ref: Option<String>,
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub thread_id: Option<String>,
+    pub text: String,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
+    pub time: Option<u64>,
+    #[serde(default)]
+    pub ack_requested: bool,
+    #[serde(default)]
+    pub reply_requested: bool,
+    #[serde(default)]
+    pub proposed_claim: bool,
+    #[serde(default)]
+    pub links: Vec<Edge>,
+    #[serde(default)]
+    pub supersedes: Option<u32>,
+    #[serde(default)]
+    pub supersedes_reason: Option<String>,
+    #[serde(default)]
+    pub expected: Option<ExpectedRecord>,
+    #[serde(default)]
+    pub preview: bool,
+    #[serde(default)]
+    pub approval: Option<String>,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub no_pr: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IbcReplyRequest {
+    pub project: String,
+    pub to: String,
+    #[serde(default)]
+    pub recipient_ref: Option<String>,
+    #[serde(default)]
+    pub role: Option<String>,
+    pub target_node_id: u32,
+    pub target_revision: String,
+    #[serde(default)]
+    pub target_record_sha256: Option<String>,
+    pub text: String,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
+    pub time: Option<u64>,
+    /// When `true`, creates an `answers` edge (settling `reply-requested` on a non-superseded target);
+    /// otherwise creates a threaded `replies` edge.
+    #[serde(default)]
+    pub answers_request: bool,
+    /// Defaults to `true`: preserves stale replies targeting a superseded historical revision
+    /// on the original thread with `stale_target: true`, `settles_current_revision: false`.
+    #[serde(default)]
+    pub allow_stale_reply: Option<bool>,
+    #[serde(default)]
+    pub proposed_claim: bool,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub no_pr: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IbcAckRequest {
+    pub project: String,
+    pub to: String,
+    #[serde(default)]
+    pub recipient_ref: Option<String>,
+    #[serde(default)]
+    pub role: Option<String>,
+    pub target_node_id: u32,
+    pub target_revision: String,
+    pub target_record_sha256: String,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
+    pub time: Option<u64>,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub no_pr: bool,
+}
+
+fn resolve_ibc_snapshot(online: bool) -> Result<(String, &'static str)> {
+    if online {
+        lookup_snapshot(None)
+    } else if git(&["remote"], &[])?.is_empty() {
+        Ok((revision("refs/heads/main")?, "local_only"))
+    } else {
+        let cfg = crate::config::resolve(&ConfigOverrides::default())?;
+        Ok((
+            revision(&format!("refs/remotes/{}/main", cfg.remote))?,
+            "cached_unverified",
+        ))
+    }
+}
+
+fn normalize_ibc_token(raw: &str, field_name: &str) -> Result<String> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+        return Err(format!(
+            "INVALID_IBC_SCOPE: {field_name} must be a non-empty string without control characters"
+        ));
+    }
+    Ok(trimmed)
+}
+
+fn reject_ibc_preference_labels(labels: &[String], classification: Option<&Value>) -> Result<()> {
+    let label_set: BTreeSet<String> = labels
+        .iter()
+        .map(|l| l.trim().to_ascii_lowercase())
+        .filter(|l| !l.is_empty())
+        .collect();
+    let is_pref_kind = classification
+        .and_then(|c| c.get("fields"))
+        .and_then(|f| f.get("node_kind"))
+        .is_some_and(|v| {
+            v.as_u64() == Some(crate::NodeKind::Preference as u64)
+                || v.as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("preference"))
+        });
+    if is_pref_kind
+        || label_set
+            .iter()
+            .any(|l| crate::scoped_edits::is_preference_or_profile_label(l))
+    {
+        return Err(
+            "PREFERENCE_PROMOTION_UNAUTHORIZED: directed IBC messages and addressed suggestions cannot create or mutate owner preferences or profile settings"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+fn check_ibc_target_recipient_continuity(
+    snap: &Snapshot,
+    base: &str,
+    project: &str,
+    target_id: u32,
+    caller_to: &str,
+    caller_ref: Option<&str>,
+    as_of: u64,
+) -> Result<bool> {
+    let Some(target_ctx) = snap.graph.nodes.get(&target_id) else {
+        return Err(format!("TARGET_NOT_FOUND: target node {target_id} not found"));
+    };
+    let target_labels: BTreeSet<String> = target_ctx
+        .labels
+        .iter()
+        .filter_map(|lid| snap.graph.labels.get(lid))
+        .map(|s| s.trim().to_ascii_lowercase())
+        .collect();
+    if !target_labels.contains(&format!("project:{project}")) {
+        return Err(
+            "LINK_RECIPIENT_ENTITY_MISMATCH: target node belongs to a different project".into(),
+        );
+    }
+    if target_labels.contains(&format!("to:{caller_to}")) {
+        // Guard against handle reassignment: even if literal `to:` string matches, if an alias
+        // table resolves target and caller to DIFFERENT entities, fail closed!
+        let aliases = crate::ibc::resolve_project_aliases(snap, base, project, as_of);
+        if let Some(intended) =
+            crate::ibc::intended_recipient_of_node(snap, base, project, target_id, as_of)
+        {
+            let caller_id = aliases.resolve_reader_identity(caller_to, caller_ref, as_of);
+            if !aliases.matches_reader(&intended, &caller_id) {
+                return Err(
+                    "LINK_RECIPIENT_ENTITY_MISMATCH: handle was reassigned to a different entity; cannot attach response to prior holder's message"
+                        .into(),
+                );
+            }
+        }
+        return Ok(false);
+    }
+    // Literal `to:` differs (e.g. agent renamed `lee` -> `lee-ops`): permit ONLY if BOTH resolve
+    // to the exact same confirmed entity in `project`!
+    let aliases = crate::ibc::resolve_project_aliases(snap, base, project, as_of);
+    let Some(intended) =
+        crate::ibc::intended_recipient_of_node(snap, base, project, target_id, as_of)
+    else {
+        return Err("LINK_RECIPIENT_ENTITY_MISMATCH: target is not a directed message".into());
+    };
+    let caller_id = aliases.resolve_reader_identity(caller_to, caller_ref, as_of);
+    if aliases.matches_reader(&intended, &caller_id) {
+        Ok(true)
+    } else {
+        Err(
+            "LINK_RECIPIENT_ENTITY_MISMATCH: caller recipient does not match target message's intended entity"
+                .into(),
+        )
+    }
+}
+
+pub fn ibc_send(req: IbcSendRequest) -> Result<Value> {
+    ibc_send_with_client_context(req, false)
+}
+
+pub(crate) fn ibc_send_with_client_context(req: IbcSendRequest, via_mcp: bool) -> Result<Value> {
+    let project = normalize_ibc_token(&req.project, "project")?;
+    let to = normalize_ibc_token(&req.to, "to")?;
+    reject_ibc_preference_labels(&req.labels, req.classification.as_ref())?;
+
+    let mut labels = vec![
+        format!("project:{project}"),
+        format!("to:{to}"),
+        "ibc:message".to_string(),
+    ];
+    if let Some(ref rref) = req.recipient_ref {
+        let clean = normalize_ibc_token(rref, "recipient_ref")?;
+        let clean = clean.strip_prefix("entity:").unwrap_or(&clean);
+        labels.push(format!("recipient-ref:{clean}"));
+    }
+    if let Some(ref role) = req.role {
+        let clean = normalize_ibc_token(role, "role")?;
+        labels.push(format!("role:{clean}"));
+    }
+    if let Some(ref tid) = req.thread_id {
+        let clean = normalize_ibc_token(tid, "thread_id")?;
+        labels.push(format!("thread:{clean}"));
+    }
+    if req.ack_requested {
+        labels.push("ack-requested".to_string());
+    }
+    if req.reply_requested {
+        labels.push("reply-requested".to_string());
+    }
+    if req.proposed_claim {
+        labels.push("claim-proposal".to_string());
+    }
+    for extra in &req.labels {
+        let clean = extra.trim();
+        if !clean.is_empty() && !labels.iter().any(|l| l.eq_ignore_ascii_case(clean)) {
+            labels.push(clean.to_string());
+        }
+    }
+
+    let rem = ScopedRememberRequest {
+        text: req.text,
+        source: req.source,
+        labels,
+        time: req.time,
+        classification: req.classification,
+        links: req.links,
+        supersedes: req.supersedes,
+        supersedes_reason: req.supersedes_reason,
+        expected: req.expected,
+        preview: req.preview,
+        approval: req.approval,
+        destination: req.destination,
+        expected_store_id: req.expected_store_id,
+        audience: req.audience,
+        store_kind: req.store_kind,
+        sync: req.sync,
+        no_pr: req.no_pr,
+        ..Default::default()
+    };
+
+    let mut out = remember_scoped_with_client_context(rem, via_mcp)?;
+    if out["status"] == "preview" || out["status"] == "conflict" {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+            obj.insert("record_class".into(), json!("directed_message"));
+            obj.insert("durable_knowledge".into(), json!(false));
+            obj.insert("grants_authority".into(), json!(false));
+            obj.insert("establishes_ownership".into(), json!(false));
+        }
+        return Ok(out);
+    }
+
+    let node_id = out["node_ids"]
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(Value::as_u64)
+        .map(|n| n as u32);
+    let rev = out["accepted_revision"]
+        .as_str()
+        .or_else(|| out["head"].as_str())
+        .or_else(|| out["pending_commit"].as_str())
+        .map(str::to_owned);
+    let (record_sha256, evidence) = match (node_id, rev.as_deref()) {
+        (Some(nid), Some(r)) => match Snapshot::load(r) {
+            Ok(s) => (
+                crate::retrieval::record_digest(&s, nid).ok(),
+                publication_evidence(&s, r, nid).ok(),
+            ),
+            Err(_) => (None, None),
+        },
+        _ => (None, None),
+    };
+    let thread_id = req.thread_id.unwrap_or_else(|| {
+        node_id
+            .map(|id| format!("thread:node:{id}"))
+            .unwrap_or_else(|| "thread:unknown".to_string())
+    });
+
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+        obj.insert("project".into(), json!(project));
+        obj.insert("recipient".into(), json!(to));
+        obj.insert("thread_id".into(), json!(thread_id));
+        obj.insert("record_sha256".into(), json!(record_sha256));
+        obj.insert("evidence".into(), json!(evidence));
+        obj.insert("record_class".into(), json!("directed_message"));
+        obj.insert("durable_knowledge".into(), json!(false));
+        obj.insert("mutates_owner_preferences".into(), json!(false));
+        obj.insert("grants_authority".into(), json!(false));
+        obj.insert("establishes_ownership".into(), json!(false));
+        obj.insert("ownership_authority".into(), json!("external_governing_system"));
+        obj.insert("proposed_claim_non_authoritative".into(), json!(req.proposed_claim));
+        obj.insert("recipient_label_is_routing_hint_only".into(), json!(true));
+    }
+    Ok(out)
+}
+
+pub fn ibc_reply(req: IbcReplyRequest) -> Result<Value> {
+    ibc_reply_with_client_context(req, false)
+}
+
+pub(crate) fn ibc_reply_with_client_context(req: IbcReplyRequest, via_mcp: bool) -> Result<Value> {
+    let project = normalize_ibc_token(&req.project, "project")?;
+    let to = normalize_ibc_token(&req.to, "to")?;
+    reject_ibc_preference_labels(&req.labels, req.classification.as_ref())?;
+
+    // Fast-forward clean local `main` to remote `origin/main` first so we see latest corrections/aliases.
+    let _ = try_fast_forward_main_from_remote(req.sync);
+
+    let base = revision("HEAD")?;
+    let target_rev = revision(&req.target_revision)?;
+    if git(&["merge-base", "--is-ancestor", &target_rev, &base], &[]).is_err() {
+        return Err(
+            "CROSS_STORE_OR_UNRELATED_REVISION: target_revision is not on accepted history".into(),
+        );
+    }
+    let target_snap_at_pin = Snapshot::load(&target_rev)?;
+    let pin_digest = crate::retrieval::record_digest(&target_snap_at_pin, req.target_node_id)?;
+    if let Some(ref exp_sha) = req.target_record_sha256 {
+        if !exp_sha.trim().eq_ignore_ascii_case(&pin_digest) {
+            return Err(
+                "TARGET_DIGEST_MISMATCH: target_record_sha256 does not match target_node_id at target_revision"
+                    .into(),
+            );
+        }
+    }
+
+    let base_snap = Snapshot::load(&base)?;
+    let root = crate::bitemporal::logical_assertion_root(&base_snap.graph, req.target_node_id);
+    let target_withdrawn =
+        crate::bitemporal::is_withdrawn_current(&base_snap.graph, req.target_node_id)
+            || base_snap.graph.nodes.values().any(|n| {
+                n.edges.iter().any(|e| {
+                    (e.target == req.target_node_id || e.target == root) && e.kind == "withdraws"
+                })
+            });
+    if target_withdrawn {
+        return Err("STALE_REPLY_TARGET_WITHDRAWN: cannot reply to a withdrawn message".into());
+    }
+    let base_digest = crate::retrieval::record_digest(&base_snap, req.target_node_id)?;
+    if base_digest != pin_digest {
+        return Err(
+            "TARGET_DIGEST_MISMATCH: target record bytes changed since target_revision".into(),
+        );
+    }
+
+    let superseded_by: Vec<u32> = base_snap
+        .graph
+        .nodes
+        .iter()
+        .filter(|(_, ctx)| {
+            ctx.edges.iter().any(|e| {
+                (e.target == req.target_node_id || e.target == root)
+                    && crate::edges::EdgeKind::classify(&e.kind).is_supersession()
+            })
+        })
+        .map(|(&nid, _)| nid)
+        .collect();
+    let target_superseded = !superseded_by.is_empty();
+    let allow_stale = req.allow_stale_reply.unwrap_or(true);
+    if target_superseded && !allow_stale {
+        return Err(
+            "STALE_REPLY_TARGET_SUPERSEDED: target message revision was already superseded".into(),
+        );
+    }
+
+    let ts = req.time.unwrap_or_else(now_unix);
+    let renamed_entity_link = check_ibc_target_recipient_continuity(
+        &base_snap,
+        &base,
+        &project,
+        req.target_node_id,
+        &to,
+        req.recipient_ref.as_deref(),
+        ts,
+    )?;
+
+    // Never allow a stale reply to emit `answers` (which settles a request); keep it as a threaded `replies` edge.
+    let edge_kind = if req.answers_request && !target_superseded {
+        "answers"
+    } else {
+        "replies"
+    };
+
+    let mut labels = vec![
+        format!("project:{project}"),
+        format!("to:{to}"),
+        "ibc:reply".to_string(),
+    ];
+    if let Some(ref rref) = req.recipient_ref {
+        let clean = normalize_ibc_token(rref, "recipient_ref")?;
+        let clean = clean.strip_prefix("entity:").unwrap_or(&clean);
+        labels.push(format!("recipient-ref:{clean}"));
+    }
+    if let Some(ref role) = req.role {
+        let clean = normalize_ibc_token(role, "role")?;
+        labels.push(format!("role:{clean}"));
+    }
+    if req.proposed_claim {
+        labels.push("claim-proposal".to_string());
+    }
+    for extra in &req.labels {
+        let clean = extra.trim();
+        if !clean.is_empty() && !labels.iter().any(|l| l.eq_ignore_ascii_case(clean)) {
+            labels.push(clean.to_string());
+        }
+    }
+
+    let edge = Edge {
+        kind: edge_kind.to_string(),
+        target: req.target_node_id,
+        reason: if target_superseded {
+            Some("stale_reply_to_superseded_revision".to_string())
+        } else {
+            None
+        },
+        asserted_by: req.source.clone(),
+        evidence_ref: Some(format!(
+            "ibc-reply:node:{}:sha256:{}",
+            req.target_node_id, pin_digest
+        )),
+        source_revision: Some(target_rev.clone()),
+    };
+
+    let rem = ScopedRememberRequest {
+        text: req.text,
+        source: req.source,
+        labels,
+        time: Some(ts),
+        classification: req.classification,
+        links: vec![edge],
+        destination: req.destination,
+        expected_store_id: req.expected_store_id,
+        audience: req.audience,
+        store_kind: req.store_kind,
+        sync: req.sync,
+        no_pr: req.no_pr,
+        ..Default::default()
+    };
+
+    let mut out = remember_attempt_with_opts(
+        &rem,
+        3,
+        via_mcp,
+        RememberLinkOpts {
+            allow_superseded_reply_target: allow_stale,
+            allow_renamed_entity_link: renamed_entity_link,
+        },
+    )?;
+
+    let final_rev = out["accepted_revision"]
+        .as_str()
+        .or_else(|| out["head"].as_str())
+        .or_else(|| out["pending_commit"].as_str())
+        .map(str::to_owned);
+    let final_node_id = out["node_ids"]
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(Value::as_u64)
+        .map(|n| n as u32);
+    let (record_sha256, evidence, final_superseded_by) = match (final_node_id, final_rev.as_deref())
+    {
+        (Some(nid), Some(r)) => match Snapshot::load(r) {
+            Ok(s) => {
+                let sups: Vec<u32> = s
+                    .graph
+                    .nodes
+                    .iter()
+                    .filter(|(_, ctx)| {
+                        ctx.edges.iter().any(|e| {
+                            (e.target == req.target_node_id || e.target == root)
+                                && crate::edges::EdgeKind::classify(&e.kind).is_supersession()
+                        })
+                    })
+                    .map(|(&id, _)| id)
+                    .collect();
+                (
+                    crate::retrieval::record_digest(&s, nid).ok(),
+                    publication_evidence(&s, r, nid).ok(),
+                    sups,
+                )
+            }
+            Err(_) => (None, None, superseded_by),
+        },
+        _ => (None, None, superseded_by),
+    };
+    let final_stale = !final_superseded_by.is_empty();
+
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+        obj.insert("project".into(), json!(project));
+        obj.insert("recipient".into(), json!(to));
+        obj.insert("reply_kind".into(), json!(edge_kind));
+        obj.insert("reply_to_node_id".into(), json!(req.target_node_id));
+        obj.insert("reply_to_revision".into(), json!(target_rev));
+        obj.insert("reply_to_record_sha256".into(), json!(pin_digest));
+        obj.insert("stale_target".into(), json!(final_stale));
+        obj.insert("superseded_by".into(), json!(final_superseded_by));
+        obj.insert(
+            "settles_current_revision".into(),
+            json!(!final_stale && edge_kind == "answers"),
+        );
+        obj.insert("record_sha256".into(), json!(record_sha256));
+        obj.insert("evidence".into(), json!(evidence));
+        obj.insert("record_class".into(), json!("directed_message"));
+        obj.insert("durable_knowledge".into(), json!(false));
+        obj.insert("grants_authority".into(), json!(false));
+        obj.insert("establishes_ownership".into(), json!(false));
+        obj.insert("proposed_claim_non_authoritative".into(), json!(req.proposed_claim));
+    }
+    Ok(out)
+}
+
+pub fn ibc_ack(req: IbcAckRequest) -> Result<Value> {
+    ibc_ack_with_client_context(req, false)
+}
+
+pub(crate) fn ibc_ack_with_client_context(req: IbcAckRequest, via_mcp: bool) -> Result<Value> {
+    let project = normalize_ibc_token(&req.project, "project")?;
+    let to = normalize_ibc_token(&req.to, "to")?;
+    reject_ibc_preference_labels(&req.labels, req.classification.as_ref())?;
+
+    let exp_sha = req.target_record_sha256.trim().to_ascii_lowercase();
+    if exp_sha.len() != 64 || !exp_sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(
+            "TARGET_DIGEST_MISMATCH: ibc ack requires exact 64-hex target_record_sha256".into(),
+        );
+    }
+
+    let _ = try_fast_forward_main_from_remote(req.sync);
+
+    let base = revision("HEAD")?;
+    let target_rev = revision(&req.target_revision)?;
+    if git(&["merge-base", "--is-ancestor", &target_rev, &base], &[]).is_err() {
+        return Err(
+            "CROSS_STORE_OR_UNRELATED_REVISION: target_revision is not on accepted history".into(),
+        );
+    }
+    let target_snap_at_pin = Snapshot::load(&target_rev)?;
+    let pin_digest = crate::retrieval::record_digest(&target_snap_at_pin, req.target_node_id)?;
+    if pin_digest != exp_sha {
+        return Err(
+            "TARGET_DIGEST_MISMATCH: target_record_sha256 does not match target_node_id at target_revision"
+                .into(),
+        );
+    }
+
+    let base_snap = Snapshot::load(&base)?;
+    let root = crate::bitemporal::logical_assertion_root(&base_snap.graph, req.target_node_id);
+    if crate::bitemporal::is_withdrawn_current(&base_snap.graph, req.target_node_id)
+        || base_snap.graph.nodes.values().any(|n| {
+            n.edges.iter().any(|e| {
+                (e.target == req.target_node_id || e.target == root) && e.kind == "withdraws"
+            })
+        })
+    {
+        return Err(
+            "STALE_ACK_TARGET_WITHDRAWN: cannot acknowledge a withdrawn message revision".into(),
+        );
+    }
+    if base_snap.graph.nodes.values().any(|n| {
+        n.edges.iter().any(|e| {
+            (e.target == req.target_node_id || e.target == root)
+                && crate::edges::EdgeKind::classify(&e.kind).is_supersession()
+        })
+    }) {
+        return Err(
+            "STALE_ACK_TARGET_SUPERSEDED: target message revision was superseded; inspect and acknowledge the current revision instead"
+                .into(),
+        );
+    }
+    let base_digest = crate::retrieval::record_digest(&base_snap, req.target_node_id)?;
+    if base_digest != exp_sha {
+        return Err(
+            "TARGET_DIGEST_MISMATCH: target record bytes changed since target_revision".into(),
+        );
+    }
+
+    let ts = req.time.unwrap_or_else(now_unix);
+    let renamed_entity_link = check_ibc_target_recipient_continuity(
+        &base_snap,
+        &base,
+        &project,
+        req.target_node_id,
+        &to,
+        req.recipient_ref.as_deref(),
+        ts,
+    )?;
+
+    let mut labels = vec![
+        format!("project:{project}"),
+        format!("to:{to}"),
+        "ibc:ack".to_string(),
+    ];
+    if let Some(ref rref) = req.recipient_ref {
+        let clean = normalize_ibc_token(rref, "recipient_ref")?;
+        let clean = clean.strip_prefix("entity:").unwrap_or(&clean);
+        labels.push(format!("recipient-ref:{clean}"));
+    }
+    if let Some(ref role) = req.role {
+        let clean = normalize_ibc_token(role, "role")?;
+        labels.push(format!("role:{clean}"));
+    }
+    for extra in &req.labels {
+        let clean = extra.trim();
+        if !clean.is_empty() && !labels.iter().any(|l| l.eq_ignore_ascii_case(clean)) {
+            labels.push(clean.to_string());
+        }
+    }
+
+    let ack_text = req
+        .text
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            format!(
+                "Acknowledged receipt of node {} at revision {} (sha256 {}). Receipt only; no authority grant.",
+                req.target_node_id,
+                &target_rev[..12.min(target_rev.len())],
+                &exp_sha[..16]
+            )
+        });
+
+    let edge = Edge {
+        kind: "acknowledges".to_string(),
+        target: req.target_node_id,
+        reason: Some("exact_revision_receipt_acknowledgment".to_string()),
+        asserted_by: req.source.clone(),
+        evidence_ref: Some(format!(
+            "ibc-ack:node:{}:sha256:{}",
+            req.target_node_id, exp_sha
+        )),
+        source_revision: Some(target_rev.clone()),
+    };
+
+    let rem = ScopedRememberRequest {
+        text: ack_text,
+        source: req.source,
+        labels,
+        time: Some(ts),
+        classification: req.classification,
+        links: vec![edge],
+        destination: req.destination,
+        expected_store_id: req.expected_store_id,
+        audience: req.audience,
+        store_kind: req.store_kind,
+        sync: req.sync,
+        no_pr: req.no_pr,
+        ..Default::default()
+    };
+
+    let mut out = remember_attempt_with_opts(
+        &rem,
+        3,
+        via_mcp,
+        RememberLinkOpts {
+            allow_superseded_reply_target: false,
+            allow_renamed_entity_link: renamed_entity_link,
+        },
+    )?;
+
+    let final_rev = out["accepted_revision"]
+        .as_str()
+        .or_else(|| out["head"].as_str())
+        .or_else(|| out["pending_commit"].as_str())
+        .map(str::to_owned);
+    let final_node_id = out["node_ids"]
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(Value::as_u64)
+        .map(|n| n as u32);
+    let evidence = match (final_node_id, final_rev.as_deref()) {
+        (Some(nid), Some(r)) => Snapshot::load(r)
+            .ok()
+            .and_then(|s| publication_evidence(&s, r, nid).ok()),
+        _ => None,
+    };
+
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+        obj.insert("project".into(), json!(project));
+        obj.insert("recipient".into(), json!(to));
+        obj.insert("acknowledged_node_id".into(), json!(req.target_node_id));
+        obj.insert("acknowledged_revision".into(), json!(target_rev));
+        obj.insert("acknowledged_record_sha256".into(), json!(exp_sha));
+        obj.insert("exact_revision_bound".into(), json!(true));
+        obj.insert("means_receipt_only".into(), json!(true));
+        obj.insert("implies_agreement".into(), json!(false));
+        obj.insert("implies_action".into(), json!(false));
+        obj.insert("grants_authority".into(), json!(false));
+        obj.insert("establishes_ownership".into(), json!(false));
+        obj.insert("evidence".into(), json!(evidence));
+    }
+    Ok(out)
+}
+
+pub fn ibc_inbox(req: crate::ibc::IbcInboxRequest) -> Result<Value> {
+    let (tip, source) = resolve_ibc_snapshot(req.online)?;
+    crate::ibc::ibc_inbox(&req, &tip, source, store_binding()?)
+}
+
+pub fn ibc_thread(req: crate::ibc::IbcThreadRequest) -> Result<Value> {
+    let (tip, source) = resolve_ibc_snapshot(req.online)?;
+    crate::ibc::ibc_thread(&req, &tip, source, store_binding()?)
+}
+
+pub fn ibc_cursor_get(req: crate::ibc::IbcCursorGetRequest) -> Result<Value> {
+    crate::ibc::ibc_cursor_get(&req, store_binding()?)
+}
+
+pub fn ibc_cursor_set(req: crate::ibc::IbcCursorSetRequest) -> Result<Value> {
+    let (tip, _) = resolve_ibc_snapshot(false)?;
+    crate::ibc::ibc_cursor_set(&req, &tip, store_binding()?)
 }
 
 /// Resolve a hit or target node ID to its canonical logical root note and verify any

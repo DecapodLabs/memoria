@@ -1257,3 +1257,469 @@ pub fn verify_exchange_roundtrip(
         "target_commit": commit,
     }))
 }
+
+// ---------------------------------------------------------------------------
+// #169: Opt-In Non-Mutating Per-Reader IBC Cursor & Adversarial Multi-Client Controls
+// ---------------------------------------------------------------------------
+
+pub const READER_CURSOR_SCHEMA_VERSION: &str = "memoria.ibc_reader_cursor.v1";
+
+/// Stable reader identity separating cryptographic/canonical `principal_id` from mutable
+/// informational `display_name` (#169).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReaderPrincipal {
+    pub principal_id: String,
+    pub display_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_fingerprint: Option<String>,
+}
+
+/// Optional trust registry verifying principal key fingerprints, revocation state, and
+/// rejecting forged display-name impersonation across multi-client IBC readers (#169).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrincipalTrustRegistry {
+    /// Expected `principal_id -> key_fingerprint` bindings.
+    #[serde(default)]
+    pub bound_fingerprints: Map<String, String>,
+    /// Canonical `display_name (lowercased) -> owning principal_id` bindings to catch impersonation.
+    #[serde(default)]
+    pub display_name_owners: Map<String, String>,
+    /// Revoked principal IDs denied fail-closed BEFORE any Git snapshot dereference.
+    #[serde(default)]
+    pub revoked_principals: Set<String>,
+}
+
+impl PrincipalTrustRegistry {
+    pub fn bind_principal(
+        &mut self,
+        principal_id: impl Into<String>,
+        display_name: impl Into<String>,
+        key_fingerprint: impl Into<String>,
+    ) {
+        let pid = principal_id.into();
+        let dn = display_name.into().trim().to_ascii_lowercase();
+        self.bound_fingerprints
+            .insert(pid.clone(), key_fingerprint.into());
+        if !dn.is_empty() {
+            self.display_name_owners.insert(dn, pid);
+        }
+    }
+
+    /// Reassign a mutable display-name alias from one principal to another without
+    /// transferring immutable `principal_id` bindings or directed message access.
+    pub fn reassign_display_name(
+        &mut self,
+        display_name: impl Into<String>,
+        new_owner_principal_id: impl Into<String>,
+    ) {
+        let dn = display_name.into().trim().to_ascii_lowercase();
+        if !dn.is_empty() {
+            self.display_name_owners
+                .insert(dn, new_owner_principal_id.into());
+        }
+    }
+
+    /// Immediately revoke a principal so subsequent cursor reads/advances fail closed
+    /// BEFORE dereferencing canonical store objects.
+    pub fn revoke_principal(&mut self, principal_id: impl Into<String>) {
+        self.revoked_principals.insert(principal_id.into());
+    }
+
+    pub fn verify_principal(&self, principal: &ReaderPrincipal) -> Result<()> {
+        if principal.principal_id.trim().is_empty() {
+            return Err("INVALID_PRINCIPAL_ID: principal_id must be non-empty".into());
+        }
+        if self.revoked_principals.contains(&principal.principal_id) {
+            return Err(format!(
+                "PRINCIPAL_ACCESS_REVOKED: principal '{}' access has been revoked prior to dereference",
+                principal.principal_id
+            ));
+        }
+        if let Some(expected_fp) = self.bound_fingerprints.get(&principal.principal_id) {
+            if principal.key_fingerprint.as_deref() != Some(expected_fp.as_str()) {
+                return Err(format!(
+                    "FORGED_PRINCIPAL_KEY_MISMATCH: principal '{}' key fingerprint mismatch",
+                    principal.principal_id
+                ));
+            }
+        }
+        let dn_low = principal.display_name.trim().to_ascii_lowercase();
+        if let Some(owner_pid) = self.display_name_owners.get(&dn_low) {
+            if owner_pid != &principal.principal_id {
+                return Err(format!(
+                    "FORGED_DISPLAY_NAME_IMPERSONATION: display_name '{}' is bound to '{}', not '{}'",
+                    principal.display_name, owner_pid, principal.principal_id
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn extract_directed_recipient_principal(provenance: &str) -> Option<&str> {
+    for prefix in ["recipient_principal:", "to_principal:"] {
+        if let Some(idx) = provenance.find(prefix) {
+            let rest = &provenance[idx + prefix.len()..];
+            let pid = rest
+                .split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | ')' | ']'))
+                .next()
+                .unwrap_or("")
+                .trim();
+            if !pid.is_empty() {
+                return Some(pid);
+            }
+        }
+    }
+    None
+}
+
+/// Per-reader local cursor persisted strictly outside shared `note-data/` (#169).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReaderCursor {
+    pub schema_version: String,
+    pub principal_id: String,
+    pub display_name: String,
+    pub accepted_branch_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_acked_commit: Option<String>,
+    pub last_acked_node_id: u32,
+    pub cursor_generation: u64,
+    pub updated_at_unix: u64,
+    pub cursor_sha256: String,
+}
+
+impl ReaderCursor {
+    pub fn compute_digest(&self) -> Result<String> {
+        let canonical = json!({
+            "schema_version": self.schema_version,
+            "principal_id": self.principal_id,
+            "display_name": self.display_name,
+            "accepted_branch_ref": self.accepted_branch_ref,
+            "last_acked_commit": self.last_acked_commit,
+            "last_acked_node_id": self.last_acked_node_id,
+            "cursor_generation": self.cursor_generation,
+            "updated_at_unix": self.updated_at_unix,
+        });
+        let bytes =
+            serde_json::to_vec(&canonical).map_err(|e| format!("encode cursor digest: {e}"))?;
+        Ok(sha256_hex(&bytes))
+    }
+
+    pub fn verify_integrity(&self) -> Result<()> {
+        if self.schema_version != READER_CURSOR_SCHEMA_VERSION {
+            return Err(format!(
+                "CORRUPT_CURSOR: unsupported schema '{}'",
+                self.schema_version
+            ));
+        }
+        let expected = self.compute_digest()?;
+        if expected != self.cursor_sha256 {
+            return Err("CORRUPT_CURSOR: cursor_sha256 mismatch".into());
+        }
+        Ok(())
+    }
+}
+
+/// Non-mutating read receipt returned by `ReaderCursorStore::read_since_cursor` (#169).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CursorReadResult {
+    pub schema_version: String,
+    pub principal_id: String,
+    pub display_name: String,
+    pub accepted_branch_ref: String,
+    pub target_commit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_acked_commit: Option<String>,
+    pub previous_acked_node_id: u32,
+    pub cursor_generation: u64,
+    pub unread_node_ids: Vec<u32>,
+    pub unread_records: Vec<JsonValue>,
+    pub duplicate_or_stale_delivery: bool,
+    pub shared_store_mutated: bool,
+    pub cursor_mutated: bool,
+}
+
+/// Local per-reader cursor store strictly isolated from shared `note-data/` (#169).
+///
+/// Guarantees:
+/// - Refuses any storage path under `note-data/`.
+/// - `read_since_cursor` NEVER mutates shared `note-data/`, Git refs, or local cursor state
+///   (safe for read-only third readers).
+/// - `advance_cursor` requires explicit `opt_in == true`, verifies accepted-branch ancestry
+///   (rejecting decoy/pending branches), rejects stale generations or regressive acks, and
+///   preserves cursor continuity across display-name renames via stable `principal_id`.
+#[derive(Clone, Debug)]
+pub struct ReaderCursorStore {
+    local_dir: std::path::PathBuf,
+}
+
+impl ReaderCursorStore {
+    pub fn open(local_cursor_dir: impl AsRef<std::path::Path>) -> Result<Self> {
+        let dir = local_cursor_dir.as_ref().to_path_buf();
+        if dir
+            .components()
+            .any(|c| c.as_os_str().to_string_lossy() == "note-data")
+        {
+            return Err(
+                "CURSOR_PATH_INSIDE_SHARED_NOTE_DATA: per-reader cursors must never live under shared note-data/"
+                    .into(),
+            );
+        }
+        Ok(Self { local_dir: dir })
+    }
+
+    fn cursor_file_path(&self, principal_id: &str) -> Result<std::path::PathBuf> {
+        let trimmed = principal_id.trim();
+        if trimmed.is_empty() {
+            return Err("INVALID_PRINCIPAL_ID: principal_id must be non-empty".into());
+        }
+        let key = sha256_hex(trimmed.as_bytes());
+        Ok(self.local_dir.join(format!("cursor-{}.json", &key[..24])))
+    }
+
+    pub fn load_cursor(&self, principal_id: &str) -> Result<Option<ReaderCursor>> {
+        let path = self.cursor_file_path(principal_id)?;
+        if !path.exists() {
+            return Ok(None);
+        }
+        let bytes = std::fs::read(&path)
+            .map_err(|e| format!("read cursor '{}': {e}", path.display()))?;
+        let cursor: ReaderCursor = serde_json::from_slice(&bytes)
+            .map_err(|e| format!("CORRUPT_CURSOR: invalid JSON ({e})"))?;
+        cursor.verify_integrity()?;
+        if cursor.principal_id != principal_id.trim() {
+            return Err("CORRUPT_CURSOR: cursor principal_id mismatch".into());
+        }
+        Ok(Some(cursor))
+    }
+
+    fn verify_accepted_branch_ancestry(
+        repo_dir: &std::path::Path,
+        target_rev: &str,
+        accepted_branch_ref: &str,
+    ) -> Result<(String, String)> {
+        crate::store::with_repo_root(repo_dir, || {
+            let target_commit = revision(target_rev)?;
+            let accepted_tip = revision(accepted_branch_ref).map_err(|_| {
+                format!(
+                    "DECOY_OR_UNACCEPTED_BRANCH: accepted branch '{accepted_branch_ref}' not found"
+                )
+            })?;
+            if git(
+                &["merge-base", "--is-ancestor", &target_commit, &accepted_tip],
+                &[],
+            )
+            .is_err()
+            {
+                return Err(format!(
+                    "DECOY_OR_UNACCEPTED_BRANCH: commit {target_commit} is not an ancestor of accepted branch '{accepted_branch_ref}' ({accepted_tip})"
+                ));
+            }
+            Ok((target_commit, accepted_tip))
+        })
+    }
+
+    /// Pure, non-mutating read of all accepted records after `principal`'s local cursor (#169).
+    /// NEVER mutates shared `note-data/`, Git refs, or local cursor files.
+    pub fn read_since_cursor(
+        &self,
+        repo_dir: &std::path::Path,
+        principal: &ReaderPrincipal,
+        target_rev: &str,
+        accepted_branch_ref: &str,
+        trust: Option<&PrincipalTrustRegistry>,
+    ) -> Result<CursorReadResult> {
+        if principal.principal_id.trim().is_empty() {
+            return Err("INVALID_PRINCIPAL_ID: principal_id must be non-empty".into());
+        }
+        if let Some(reg) = trust {
+            reg.verify_principal(principal)?;
+        }
+        let (target_commit, _) =
+            Self::verify_accepted_branch_ancestry(repo_dir, target_rev, accepted_branch_ref)?;
+        let existing = self.load_cursor(&principal.principal_id)?;
+        let (prev_commit, prev_node_id, gen) = match existing {
+            Some(c) => (c.last_acked_commit, c.last_acked_node_id, c.cursor_generation),
+            None => (None, 0, 0),
+        };
+
+        // Detect out-of-order older delivery BEFORE scanning: if target_commit is strictly older
+        // than last_acked_commit, return an empty idempotent read (never re-delivering old state).
+        if let Some(ref pc) = prev_commit {
+            if pc != &target_commit {
+                let is_older = crate::store::with_repo_root(repo_dir, || {
+                    git(&["merge-base", "--is-ancestor", &target_commit, pc], &[]).is_ok()
+                });
+                if is_older {
+                    return Ok(CursorReadResult {
+                        schema_version: READER_CURSOR_SCHEMA_VERSION.to_owned(),
+                        principal_id: principal.principal_id.clone(),
+                        display_name: principal.display_name.clone(),
+                        accepted_branch_ref: accepted_branch_ref.to_owned(),
+                        target_commit,
+                        previous_acked_commit: prev_commit,
+                        previous_acked_node_id: prev_node_id,
+                        cursor_generation: gen,
+                        unread_node_ids: Vec::new(),
+                        unread_records: Vec::new(),
+                        duplicate_or_stale_delivery: true,
+                        shared_store_mutated: false,
+                        cursor_mutated: false,
+                    });
+                }
+            }
+        }
+
+        let (unread_node_ids, unread_records) = crate::store::with_repo_root(repo_dir, || {
+            let target_snap = Snapshot::load(&target_commit)?;
+            let prev_snap = match prev_commit.as_deref() {
+                Some(pc) => Some(Snapshot::load(pc)?),
+                None => None,
+            };
+            let mut ids = Vec::new();
+            let mut recs = Vec::new();
+            for (&id, dg) in &target_snap.records {
+                if dg.payload == "[REDACTED]" {
+                    continue;
+                }
+                let prov_str = target_snap
+                    .graph
+                    .nodes
+                    .get(&id)
+                    .map(|c| c.provenance.as_str())
+                    .unwrap_or("");
+                if let Some(directed_pid) = extract_directed_recipient_principal(prov_str) {
+                    if directed_pid != principal.principal_id {
+                        continue;
+                    }
+                }
+                let is_unread = match &prev_snap {
+                    Some(ps) => match ps.records.get(&id) {
+                        None => true,
+                        Some(old_dg) => {
+                            id > prev_node_id
+                                || old_dg.payload != dg.payload
+                                || old_dg.metadata != dg.metadata
+                        }
+                    },
+                    None => id > prev_node_id,
+                };
+                if is_unread {
+                    ids.push(id);
+                    recs.push(json!({
+                        "node_id": id,
+                        "payload": dg.payload,
+                        "source": target_snap.graph.sources.get(&dg.source),
+                        "time": target_snap.graph.times.get(&dg.time),
+                        "provenance": target_snap.graph.nodes.get(&id).map(|c| c.provenance.as_str()),
+                    }));
+                }
+            }
+            Ok::<(Vec<u32>, Vec<JsonValue>), String>((ids, recs))
+        })?;
+
+        let duplicate_or_stale_delivery =
+            prev_commit.as_deref() == Some(target_commit.as_str()) && unread_node_ids.is_empty();
+
+        Ok(CursorReadResult {
+            schema_version: READER_CURSOR_SCHEMA_VERSION.to_owned(),
+            principal_id: principal.principal_id.clone(),
+            display_name: principal.display_name.clone(),
+            accepted_branch_ref: accepted_branch_ref.to_owned(),
+            target_commit,
+            previous_acked_commit: prev_commit,
+            previous_acked_node_id: prev_node_id,
+            cursor_generation: gen,
+            unread_node_ids,
+            unread_records,
+            duplicate_or_stale_delivery,
+            shared_store_mutated: false,
+            cursor_mutated: false,
+        })
+    }
+
+    /// Explicitly advance a reader's local per-reader cursor (`opt_in == true` required) (#169).
+    /// Enforces accepted-branch ancestry, trust registry anti-impersonation, CAS generation
+    /// fencing, and monotonic ack progression (rejecting stale/regressive acks) while writing
+    /// strictly to the reader's local cursor directory.
+    #[allow(clippy::too_many_arguments)]
+    pub fn advance_cursor(
+        &self,
+        repo_dir: &std::path::Path,
+        principal: &ReaderPrincipal,
+        opt_in: bool,
+        expected_generation: u64,
+        ack_rev: &str,
+        ack_node_id: u32,
+        accepted_branch_ref: &str,
+        trust: Option<&PrincipalTrustRegistry>,
+        now_unix: u64,
+    ) -> Result<ReaderCursor> {
+        if !opt_in {
+            return Err(
+                "CURSOR_ADVANCE_OPT_IN_REQUIRED: advancing a per-reader cursor requires explicit opt_in=true"
+                    .into(),
+            );
+        }
+        if principal.principal_id.trim().is_empty() {
+            return Err("INVALID_PRINCIPAL_ID: principal_id must be non-empty".into());
+        }
+        if let Some(reg) = trust {
+            reg.verify_principal(principal)?;
+        }
+        let (ack_commit, _) =
+            Self::verify_accepted_branch_ancestry(repo_dir, ack_rev, accepted_branch_ref)?;
+
+        let existing = self.load_cursor(&principal.principal_id)?;
+        let current_gen = existing.as_ref().map_or(0, |c| c.cursor_generation);
+        if expected_generation != current_gen {
+            return Err(format!(
+                "STALE_CURSOR_GENERATION: expected generation {expected_generation}, current is {current_gen}"
+            ));
+        }
+
+        if let Some(ref prev) = existing {
+            if let Some(ref prev_commit) = prev.last_acked_commit {
+                if prev_commit == &ack_commit {
+                    if ack_node_id < prev.last_acked_node_id {
+                        return Err(format!(
+                            "STALE_ACK_NODE_REGRESSION: ack_node_id {ack_node_id} < last_acked_node_id {}",
+                            prev.last_acked_node_id
+                        ));
+                    }
+                } else {
+                    // Ensure monotonic commit progression: previous ack MUST be an ancestor of new ack!
+                    let monotonic = crate::store::with_repo_root(repo_dir, || {
+                        git(&["merge-base", "--is-ancestor", prev_commit, &ack_commit], &[]).is_ok()
+                    });
+                    if !monotonic {
+                        return Err(format!(
+                            "STALE_ACK_COMMIT_REGRESSION: previous ack {prev_commit} is not an ancestor of {ack_commit}"
+                        ));
+                    }
+                }
+            }
+        }
+
+        let mut next_cursor = ReaderCursor {
+            schema_version: READER_CURSOR_SCHEMA_VERSION.to_owned(),
+            principal_id: principal.principal_id.clone(),
+            display_name: principal.display_name.clone(),
+            accepted_branch_ref: accepted_branch_ref.to_owned(),
+            last_acked_commit: Some(ack_commit),
+            last_acked_node_id: ack_node_id,
+            cursor_generation: current_gen + 1,
+            updated_at_unix: now_unix,
+            cursor_sha256: String::new(),
+        };
+        next_cursor.cursor_sha256 = next_cursor.compute_digest()?;
+
+        let path = self.cursor_file_path(&principal.principal_id)?;
+        let bytes = serde_json::to_vec_pretty(&next_cursor)
+            .map_err(|e| format!("encode reader cursor: {e}"))?;
+        crate::scale_store::atomic_write_bytes(&path, &bytes)?;
+        Ok(next_cursor)
+    }
+}

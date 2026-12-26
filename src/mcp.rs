@@ -9,15 +9,19 @@
 //!   append-only non-destructive history (no destructive overwrite/delete tools).
 #![forbid(unsafe_code)]
 
+use crate::ibc::{IbcCursorGetRequest, IbcCursorSetRequest, IbcInboxRequest, IbcThreadRequest};
 use crate::ops::{
-    provenance, recall, remember_scoped_with_client_context, revise_scoped_with_client_context,
-    verify_provenance, withdraw_with_client_context, RecallRequest, ScopedRememberRequest,
-    ScopedReviseRequest, VerifyProvenance, WithdrawRequest,
+    continuity, ibc_ack_with_client_context, ibc_cursor_get, ibc_cursor_set, ibc_inbox,
+    ibc_reply_with_client_context, ibc_send_with_client_context, ibc_thread, provenance, recall,
+    remember_scoped_with_client_context, revise_scoped_with_client_context, verify_provenance,
+    withdraw_with_client_context, IbcAckRequest, IbcReplyRequest, IbcSendRequest, RecallRequest,
+    ScopedRememberRequest, ScopedReviseRequest, VerifyProvenance, WithdrawRequest,
 };
 use crate::retrieval::{
     evidence_query_v2, scan_injection, EvidenceV2Request, RetrievalCompleteness,
     RetrievalCompletenessStatus, DEFAULT_STALE_AFTER_SECS,
 };
+use crate::review::ContinuityRequest;
 use crate::store::status;
 use memoria_core::views::{build_context_pack, ContextPackRequest};
 use serde_json::{json, Value};
@@ -269,6 +273,103 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                 "additionalProperties": false
             }
         }),
+        json!({
+            "name": "memoria_continuity",
+            "description": "Read-only scoped continuity projection of commitments, replies, aliases, and disputes at accepted Git revisions.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "as_of": { "type": "integer", "minimum": 0 },
+                    "recipient": { "type": "string" },
+                    "role": { "type": "string" },
+                    "alias": { "type": "string" },
+                    "dispute": { "type": "string" },
+                    "revision": { "type": "string" },
+                    "since": { "type": "string" },
+                    "online": { "type": "boolean" },
+                    "outstanding_only": { "type": "boolean" },
+                    "check_index": { "type": "boolean" },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+                    "after": { "type": "integer", "minimum": 0 },
+                    "include_text": { "type": "boolean" }
+                },
+                "required": ["project", "as_of"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_ibc_inbox",
+            "description": "Strictly read-only Inter-Bot Communications (IBC) inbox query by recipient (stable ref or scoped alias) and authorized project since a checkpoint or local reader cursor. Never acknowledges messages, claims work, or mutates any cursor or Git state (#169).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "recipient": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "reader_id": { "type": "string" },
+                    "role": { "type": "string" },
+                    "since": { "type": "string" },
+                    "revision": { "type": "string" },
+                    "as_of": { "type": "integer", "minimum": 0 },
+                    "online": { "type": "boolean" },
+                    "include_text": { "type": "boolean" },
+                    "include_superseded": { "type": "boolean" },
+                    "include_withdrawn": { "type": "boolean" },
+                    "include_advisories": { "type": "boolean" },
+                    "outstanding_only": { "type": "boolean" },
+                    "expected_store_id": { "type": "string" },
+                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "host_authority_revoked": { "type": "boolean" },
+                    "delivered_events": { "type": "array", "items": { "type": "object" } },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+                    "after": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["project", "recipient"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_ibc_thread",
+            "description": "Strictly read-only IBC thread inspection returning message revisions, supersession chain, concurrent/stale replies, current/stale exact-revision acknowledgments, and #167 inclusion evidence (#169).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "recipient": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "reader_id": { "type": "string" },
+                    "node_id": { "type": "integer", "minimum": 1 },
+                    "thread_id": { "type": "string" },
+                    "revision": { "type": "string" },
+                    "as_of": { "type": "integer", "minimum": 0 },
+                    "online": { "type": "boolean" },
+                    "include_text": { "type": "boolean" },
+                    "expected_store_id": { "type": "string" },
+                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "host_authority_revoked": { "type": "boolean" }
+                },
+                "required": ["project"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_ibc_cursor_get",
+            "description": "Strictly read-only lookup of a reader's local IBC read cursor without mutating any state (#169).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "reader_id": { "type": "string" },
+                    "project": { "type": "string" },
+                    "expected_store_id": { "type": "string" }
+                },
+                "required": ["reader_id", "project"],
+                "additionalProperties": false
+            }
+        }),
     ];
 
     if allow_writes {
@@ -395,6 +496,124 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "no_pr": { "type": "boolean" }
                 },
                 "required": ["target_id", "reason"],
+                "additionalProperties": false
+            }
+        }));
+        tools.push(json!({
+            "name": "memoria_ibc_send",
+            "description": "Send a directed IBC message in the configured store. Distinct from durable knowledge; never mutates owner preferences, grants execution authority, or establishes exclusive ownership (#169).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "to": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "role": { "type": "string" },
+                    "thread_id": { "type": "string" },
+                    "text": { "type": "string" },
+                    "source": { "type": "string" },
+                    "labels": { "type": "array", "items": { "type": "string" } },
+                    "classification": { "type": "object" },
+                    "time": { "type": "integer", "minimum": 0 },
+                    "ack_requested": { "type": "boolean" },
+                    "reply_requested": { "type": "boolean" },
+                    "proposed_claim": { "type": "boolean" },
+                    "links": { "type": "array", "items": { "type": "object" } },
+                    "supersedes": { "type": "integer", "minimum": 1 },
+                    "supersedes_reason": { "type": "string" },
+                    "expected": expected_schema,
+                    "preview": { "type": "boolean" },
+                    "approval": { "type": "string" },
+                    "destination": { "type": "object" },
+                    "expected_store_id": { "type": "string" },
+                    "audience": { "type": "string" },
+                    "store_kind": { "type": "string" },
+                    "sync": { "type": "boolean" },
+                    "no_pr": { "type": "boolean" }
+                },
+                "required": ["project", "to", "text", "classification"],
+                "additionalProperties": false
+            }
+        }));
+        tools.push(json!({
+            "name": "memoria_ibc_reply",
+            "description": "Send a threaded IBC reply linked to an exact message revision, preserving simultaneous responders and stale replies without dropping threads (#169).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "to": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "role": { "type": "string" },
+                    "target_node_id": { "type": "integer", "minimum": 1 },
+                    "target_revision": { "type": "string" },
+                    "target_record_sha256": { "type": "string" },
+                    "text": { "type": "string" },
+                    "source": { "type": "string" },
+                    "labels": { "type": "array", "items": { "type": "string" } },
+                    "classification": { "type": "object" },
+                    "time": { "type": "integer", "minimum": 0 },
+                    "answers_request": { "type": "boolean" },
+                    "allow_stale_reply": { "type": "boolean" },
+                    "proposed_claim": { "type": "boolean" },
+                    "destination": { "type": "object" },
+                    "expected_store_id": { "type": "string" },
+                    "audience": { "type": "string" },
+                    "store_kind": { "type": "string" },
+                    "sync": { "type": "boolean" },
+                    "no_pr": { "type": "boolean" }
+                },
+                "required": ["project", "to", "target_node_id", "target_revision", "text", "classification"],
+                "additionalProperties": false
+            }
+        }));
+        tools.push(json!({
+            "name": "memoria_ibc_ack",
+            "description": "Record an explicit exact-revision receipt acknowledgment linked to target_node_id, target_revision, and target_record_sha256. Fails closed on stale/superseded/withdrawn targets; receipt only, never grants authority (#169).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "to": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "role": { "type": "string" },
+                    "target_node_id": { "type": "integer", "minimum": 1 },
+                    "target_revision": { "type": "string" },
+                    "target_record_sha256": { "type": "string" },
+                    "text": { "type": "string" },
+                    "source": { "type": "string" },
+                    "labels": { "type": "array", "items": { "type": "string" } },
+                    "classification": { "type": "object" },
+                    "time": { "type": "integer", "minimum": 0 },
+                    "destination": { "type": "object" },
+                    "expected_store_id": { "type": "string" },
+                    "audience": { "type": "string" },
+                    "store_kind": { "type": "string" },
+                    "sync": { "type": "boolean" },
+                    "no_pr": { "type": "boolean" }
+                },
+                "required": ["project", "to", "target_node_id", "target_revision", "target_record_sha256", "classification"],
+                "additionalProperties": false
+            }
+        }));
+        tools.push(json!({
+            "name": "memoria_ibc_cursor_set",
+            "description": "Advance only this reader's own local read cursor under .git/memoria-ibc/cursors/. Never acknowledges messages, claims work, or mutates Git refs/other readers (#169).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "reader_id": { "type": "string" },
+                    "project": { "type": "string" },
+                    "recipient": { "type": "string" },
+                    "last_read_revision": { "type": "string" },
+                    "read_node_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+                    "expected_store_id": { "type": "string" },
+                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
+                    "host_authority_revoked": { "type": "boolean" },
+                    "now": { "type": "integer", "minimum": 0 },
+                    "simulate_interrupted_commit": { "type": "boolean" }
+                },
+                "required": ["reader_id", "project", "last_read_revision"],
                 "additionalProperties": false
             }
         }));
@@ -709,6 +928,28 @@ fn tool_err_classified(default_code: &str, message: &str) -> Value {
         "classification_invalid"
     } else if message.starts_with("EXPECTED_PIN_") {
         "expected_pin_invalid"
+    } else if message.starts_with("STALE_ACK_TARGET_SUPERSEDED:") {
+        "stale_ack_target_superseded"
+    } else if message.starts_with("STALE_ACK_TARGET_WITHDRAWN:") {
+        "stale_ack_target_withdrawn"
+    } else if message.starts_with("STALE_REPLY_TARGET_SUPERSEDED:") {
+        "stale_reply_target_superseded"
+    } else if message.starts_with("STALE_REPLY_TARGET_WITHDRAWN:") {
+        "stale_reply_target_withdrawn"
+    } else if message.starts_with("TARGET_DIGEST_MISMATCH:") {
+        "target_digest_mismatch"
+    } else if message.starts_with("UNAUTHORIZED_PROJECT_SCOPE:") {
+        "unauthorized_project_scope"
+    } else if message.starts_with("ACCESS_REVOKED:") {
+        "access_revoked"
+    } else if message.starts_with("LINK_RECIPIENT_ENTITY_MISMATCH:") {
+        "link_recipient_entity_mismatch"
+    } else if message.starts_with("REVISION_OUTSIDE_ACCEPTED_HISTORY:") {
+        "revision_outside_accepted_history"
+    } else if message.starts_with("CURSOR_COMMIT_INTERRUPTED:") {
+        "cursor_commit_interrupted"
+    } else if message.starts_with("INVALID_IBC_SCOPE:") || message.starts_with("INVALID_READER_ID:") {
+        "invalid_ibc_scope"
     } else {
         default_code
     };
@@ -1087,6 +1328,45 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         }
                     }
                 }
+                "memoria_continuity" => match serde_json::from_value::<ContinuityRequest>(args) {
+                    Ok(req) => match continuity(req) {
+                        Ok(v) => tool_ok(v),
+                        Err(e) => tool_err_classified("continuity_failed", &e),
+                    },
+                    Err(e) => {
+                        tool_err("invalid_arguments", &format!("invalid ContinuityRequest: {e}"))
+                    }
+                },
+                "memoria_ibc_inbox" => match serde_json::from_value::<IbcInboxRequest>(args) {
+                    Ok(req) => match ibc_inbox(req) {
+                        Ok(v) => tool_ok(v),
+                        Err(e) => tool_err_classified("ibc_inbox_failed", &e),
+                    },
+                    Err(e) => {
+                        tool_err("invalid_arguments", &format!("invalid IbcInboxRequest: {e}"))
+                    }
+                },
+                "memoria_ibc_thread" => match serde_json::from_value::<IbcThreadRequest>(args) {
+                    Ok(req) => match ibc_thread(req) {
+                        Ok(v) => tool_ok(v),
+                        Err(e) => tool_err_classified("ibc_thread_failed", &e),
+                    },
+                    Err(e) => {
+                        tool_err("invalid_arguments", &format!("invalid IbcThreadRequest: {e}"))
+                    }
+                },
+                "memoria_ibc_cursor_get" => {
+                    match serde_json::from_value::<IbcCursorGetRequest>(args) {
+                        Ok(req) => match ibc_cursor_get(req) {
+                            Ok(v) => tool_ok(v),
+                            Err(e) => tool_err_classified("ibc_cursor_get_failed", &e),
+                        },
+                        Err(e) => tool_err(
+                            "invalid_arguments",
+                            &format!("invalid IbcCursorGetRequest: {e}"),
+                        ),
+                    }
+                }
                 "memoria_remember" => {
                     if !cfg.allow_writes {
                         tool_err(
@@ -1138,6 +1418,80 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             Err(e) => {
                                 tool_err("invalid_arguments", &format!("invalid WithdrawRequest: {e}"))
                             }
+                        }
+                    }
+                }
+                "memoria_ibc_send" => {
+                    if !cfg.allow_writes {
+                        tool_err(
+                            "read_only_session_denied",
+                            "memoria_ibc_send requires starting `memoria mcp serve --allow-writes`",
+                        )
+                    } else {
+                        match serde_json::from_value::<IbcSendRequest>(args) {
+                            Ok(req) => match ibc_send_with_client_context(req, true) {
+                                Ok(v) => tool_ok(v),
+                                Err(e) => tool_err_classified("ibc_send_failed", &e),
+                            },
+                            Err(e) => {
+                                tool_err("invalid_arguments", &format!("invalid IbcSendRequest: {e}"))
+                            }
+                        }
+                    }
+                }
+                "memoria_ibc_reply" => {
+                    if !cfg.allow_writes {
+                        tool_err(
+                            "read_only_session_denied",
+                            "memoria_ibc_reply requires starting `memoria mcp serve --allow-writes`",
+                        )
+                    } else {
+                        match serde_json::from_value::<IbcReplyRequest>(args) {
+                            Ok(req) => match ibc_reply_with_client_context(req, true) {
+                                Ok(v) => tool_ok(v),
+                                Err(e) => tool_err_classified("ibc_reply_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid IbcReplyRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_ibc_ack" => {
+                    if !cfg.allow_writes {
+                        tool_err(
+                            "read_only_session_denied",
+                            "memoria_ibc_ack requires starting `memoria mcp serve --allow-writes`",
+                        )
+                    } else {
+                        match serde_json::from_value::<IbcAckRequest>(args) {
+                            Ok(req) => match ibc_ack_with_client_context(req, true) {
+                                Ok(v) => tool_ok(v),
+                                Err(e) => tool_err_classified("ibc_ack_failed", &e),
+                            },
+                            Err(e) => {
+                                tool_err("invalid_arguments", &format!("invalid IbcAckRequest: {e}"))
+                            }
+                        }
+                    }
+                }
+                "memoria_ibc_cursor_set" => {
+                    if !cfg.allow_writes {
+                        tool_err(
+                            "read_only_session_denied",
+                            "memoria_ibc_cursor_set requires starting `memoria mcp serve --allow-writes`",
+                        )
+                    } else {
+                        match serde_json::from_value::<IbcCursorSetRequest>(args) {
+                            Ok(req) => match ibc_cursor_set(req) {
+                                Ok(v) => tool_ok(v),
+                                Err(e) => tool_err_classified("ibc_cursor_set_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid IbcCursorSetRequest: {e}"),
+                            ),
                         }
                     }
                 }

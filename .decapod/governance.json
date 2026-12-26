@@ -146,6 +146,11 @@
       "id": "ckpt-243-spec-rebind-44b0fb3",
       "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for #243/#170/#167/#244 convergence",
       "input_digest": "sha256:bad6e0909d3882500d79863ca4ab14ba43734525cf13bbfbebf27476856f4b56"
+    },
+    {
+      "id": "ckpt-wt243-merge-4fe9149d",
+      "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into #243/#170/#167/#244 lifecycle & MCP convergence and deduplicate memoria_verify_provenance",
+      "input_digest": "sha256:09abe25d79230b41988e6378db222b810ce4628a7b1f3efd259462e06ddaf974"
     }
   ],
   "intents": {
