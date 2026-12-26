@@ -1,3 +1,7 @@
+## Session correction delivery (#243)
+
+DeliveryCandidate.effective_content_sha256 and the emitted record digest describe the actual content bytes. A stale optional digest cannot hide a correction. An immediate retry with the same bytes and status remains suppressed.
+
 ## Read-only index checks
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
@@ -263,7 +267,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc`
+- Repository signal fingerprint: `63d90b8e228867df0743e42be0fb63056e9f027fa66d7d00f767c3e4c0e79b80`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

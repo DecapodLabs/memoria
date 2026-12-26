@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "accepted_commit": "e6bd90b5a028dfbaf9f9cdfd381a3f4b5b7e3704",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -46,6 +46,11 @@
       "claim:issue-229-derived-replay": {
         "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
         "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
+        "status": "open"
+      },
+      "claim:memoria-qual-243-244": {
+        "falsifier": "Any adversarial negative control in cargo test --locked --test qualification_243_244_lifecycle_and_mcp fails or leaks unauthorized counts/echo corroboration/stale index results/unknown MCP arguments.",
+        "statement": "Memoria core, CLI, and native MCP enforce recursive anti-contamination lineage, single-origin withdrawal preserving independent support, revision/scope-pinned delivery deduplication and bounded prefetch, fail-closed capture exclusions, granular non-leaking retrieval completeness, derived-index compatibility identity, strict MCP unknown-argument refusal with bounded timeouts, and content-keyed per-record intake receipts with bounded transient retries.",
         "status": "open"
       },
       "claim:parity191": {
@@ -110,96 +115,29 @@
     }
   },
   "change": {
-    "id": "change_01MAQPWRBPX6PD7EBAJDSFC302",
-    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "id": "change_01MARQ0STVWQ0NEA4E9GSFY5T8",
+    "base_commit": "e6bd90b5a028dfbaf9f9cdfd381a3f4b5b7e3704",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-qual-243-244": {
-      "statement": "Memoria core, CLI, and native MCP enforce recursive anti-contamination lineage, single-origin withdrawal preserving independent support, revision/scope-pinned delivery deduplication and bounded prefetch, fail-closed capture exclusions, granular non-leaking retrieval completeness, derived-index compatibility identity, strict MCP unknown-argument refusal with bounded timeouts, and content-keyed per-record intake receipts with bounded transient retries.",
-      "falsifier": "Any adversarial negative control in cargo test --locked --test qualification_243_244_lifecycle_and_mcp fails or leaks unauthorized counts/echo corroboration/stale index results/unknown MCP arguments.",
+    "delivery-243": {
+      "statement": "Suppress only unchanged deliveries in the current scope and context. Revisions returning to prior content and changed content with stale digests resurface immediately.",
+      "falsifier": "After A B A the restored A is missing, a stale digest hides changed bytes or an unchanged retry is delivered twice.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-qual-243-244",
-      "summary": "Implemented and locally verified #243/#182/#99/#122/#244 anti-contamination lineage, delivery dedup, bounded prefetch, capture exclusions, non-leaking completeness, derived-index identity, strict MCP validation, and content-keyed intake receipts",
-      "input_digest": "sha256:02fd13a7f4ec6d70a655cd2a312bcfef57a9b6153998268dff025a71a2739d92"
-    },
-    {
-      "id": "cp-memoria-qual-243-244-8079515584",
-      "summary": "Add recall superseded labeling, native MCP memoria_context_pack, scope-safe context-pack uncertainty, 1 MiB cloud chunk batching, and Scenarios 11-14 qualification (#243 #170 #167 #244)",
-      "input_digest": "sha256:7261588afbc1df2f55c0cf2efa36e2a3a56933ecc95ef1116350e2d9c7e1ed01"
-    },
-    {
-      "id": "cp-memoria-qual-243-244-8079515584-v2",
-      "summary": "Add #243 recall supersession labels, #170 MCP context-pack & scoped uncertainty, #167 independent destination controls, and #244 1 MiB cloud archive batch cap",
-      "input_digest": "sha256:2adefe32e65b51f320a5aafd9aae348e6135f4104351938117057c7069cd89e9"
-    },
-    {
-      "id": "cp-memoria-qual-243-244-sync-44b0fb3",
-      "summary": "Sync #243/#182/#99/#122/#170/#167/#244 convergence cleanly onto origin/main 44b0fb3 (PR #245 #171)",
-      "input_digest": "sha256:d68a3287a7167259c7c372e5e9e1fddcdb6c6920ecd2469786173cd72ff554af"
-    },
-    {
-      "id": "ckpt-243-spec-rebind-44b0fb3",
-      "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:bad6e0909d3882500d79863ca4ab14ba43734525cf13bbfbebf27476856f4b56"
-    },
-    {
-      "id": "ckpt-wt243-merge-4fe9149d",
-      "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into #243/#170/#167/#244 lifecycle & MCP convergence and deduplicate memoria_verify_provenance",
-      "input_digest": "sha256:09abe25d79230b41988e6378db222b810ce4628a7b1f3efd259462e06ddaf974"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-4fe9149d",
-      "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:cb1d6de73fa1d95c8d846d946b3c9b68696df5f8efb845d70b1b1a3877cc6c6d"
-    },
-    {
-      "id": "ckpt-wt243-merge-b8837065",
-      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:bd087b733cf5b49be09a0596682d586d6c5be1a1e5119db12093c74afaa59a51"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-b8837065",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:f5c15014c9590ff33e001f8b6740cedcde282a3b558cd5f078a201ef2cf3a351"
-    },
-    {
-      "id": "ckpt-wt243-merge-b1523887",
-      "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:b25da5d1cb053460482b4387e96bdfc2e70a6daa2258fd9127ede359a1cfd925"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-b1523887",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:cee1adc5c47921c6a3a7ef78988c62f7082c7f5e58356119413b2e044c06b404"
-    },
-    {
-      "id": "ckpt-wt243-reconcile-v040-digest",
-      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after v0.4.0 Cargo.toml/Cargo.lock release bump (b1523887)",
-      "input_digest": "sha256:7f16d6f538236bcd55bf4256e5c86c68e2a6bf9f4bf66072b88cfa2ec4507f05"
-    },
-    {
-      "id": "ckpt-wt243-ops-disposition-fix",
-      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:f210157645c37da54a49a2ac4df7251ea0b5c0ec8ad80e4054800af844baf5f1"
-    },
-    {
-      "id": "ckpt-wt243-merge-b4828d0c",
-      "summary": "Merge origin/main b4828d0c624586ae0dea96b5e41feb06e3fe1f1f (#254 unknown_derivation + #255 cloud-git) into #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:eb5614aabbbec0f3d93cad982e792d81900d26fb7fd8eea705408691d4451a6a"
-    },
-    {
-      "id": "ckpt-wt243-spec-rebind-b4828d0c",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence",
-      "input_digest": "sha256:5556f611a6ab0e1a38bc39f31c69e8f0aeff743a911151c84398f689607829ac"
+      "id": "delivery-243-current",
+      "summary": "Qualify the focused change and bind current accepted specifications and independent negative controls",
+      "input_digest": "sha256:0775c8f1e5b32c40411f46710efe5dbfd4553d75b2760ede5bb6c6b1e46717fe",
+      "proof_refs": [
+        "tests/qualification_243_244_lifecycle_and_mcp.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAQPWRBPX6PD7EBAJDSFC302": {
+    "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -209,14 +147,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
+      "id": "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
-      "refined_intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
+      "raw_intent": "Resurface restored and corrected session deliveries (#243)\n\nReproduce two independent failures on merged #257 and fix the session-local deduplicator. Preserve the handoff and limit-one retrieval work in #258, ranking, ACLs and transport.",
+      "refined_intent": "Resurface restored and corrected session deliveries (#243)\n\nReproduce two independent failures on merged #257 and fix the session-local deduplicator. Preserve the handoff and limit-one retrieval work in #258, ranking, ACLs and transport.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -229,99 +167,164 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
+      "intent": "Resurface restored and corrected session deliveries (#243)\n\nReproduce two independent failures on merged #257 and fix the session-local deduplicator. Preserve the handoff and limit-one retrieval work in #258, ranking, ACLs and transport.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:5418cb0160473ac57dec2ab55e231c2cd54b858f6a18c1032220eb24e643b920",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:1f12ed80f3867bb77209801bb3afea3c74ced07ba7392ca31ac891dce3a57bf3",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:85206f925d2522950a79784bf94dc10d20b96b1f1d6f00b2d3e2f12cb315094c",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:4b61bcc713455cc955e0a8ba5336b25cccfeca92c1c40584f34f360f57c04595"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "delivery-243-current",
+            "touched_paths": [
+              "crates/memoria-core/src/lifecycle_delivery.rs",
+              "tests/qualification_243_244_lifecycle_and_mcp.rs"
+            ]
+          }
+        ],
+        "task_id": "apis_01marpzy9xan13mv"
+      },
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound architecture spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
-          "spec_material_hash": "523664c46a29084889ef92c29dbd2a29e72c81aac2933018f5cf404e893239a9"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound interface spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
-          "spec_material_hash": "8ce860f72df5b07b1c3958eaaaf9161b7b55885575f9b7baeeb59508e68ad5b1"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after #254+#255 sync: authored operational prose unchanged; only generated attestation refreshed.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
-          "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound security spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
-          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
-          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
-          "spec_material_hash": "dcb9e36142e18f57e531af2355d59827cd2c72ed5aac89b6154618505c2905d1"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
+      "title": "Resurface restored and corrected session deliveries (#243)",
       "todo_ids": [
-        "bugs_01maqptk2rjm107r"
+        "apis_01marpzy9xan13mv"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798270791Z"
+      "updated_at": "1798273281Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:6ed61c856219afae3b7b7439fc0755e255b2acc37cd8fd01fade34f9443422b7",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:3e25c4b2707a37c6b553bbb18b45374802cf1e91723476731d2ba35ab6744329",
+      "checks": [
+        {
+          "name": "focused",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "implementation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
+            "intent_id": "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
+            "intent_id": "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MARQ0SZ7JJPEJ91V5FE1M8EP",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MARQ0SZ7JJPEJ91V5FE1M8EP",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MARQ0SZ7JJPEJ91V5FE1M8EP": {
+            "evidence_only": true,
+            "id": "branch_01MARQ0SZ7JJPEJ91V5FE1M8EP",
+            "intent_id": "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8",
+            "steps": [
+              {
+                "action": "implementation",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "crates/memoria-core/src/lifecycle_delivery.rs",
+                  "tests/qualification_243_244_lifecycle_and_mcp.rs"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/lifecycle_delivery.rs",
+                  "tests/qualification_243_244_lifecycle_and_mcp.rs",
+                  "Two regression tests failed on the accepted baseline. All 14 lifecycle cases and 3 separate restoration, stale digest and scope controls passed on this source."
+                ],
+                "proof_refs": [
+                  "focused"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
-      "modified_files": [],
+      "evidence": [
+        "Two regression tests failed on the accepted baseline. All 14 lifecycle cases and 3 separate restoration, stale digest and scope controls passed on this source."
+      ],
+      "inspected_files": [
+        "crates/memoria-core/src/lifecycle_delivery.rs",
+        "tests/qualification_243_244_lifecycle_and_mcp.rs"
+      ],
+      "intent_id": "intent:change_01MARQ0STVWQ0NEA4E9GSFY5T8",
+      "modified_files": [
+        "crates/memoria-core/src/lifecycle_delivery.rs",
+        "tests/qualification_243_244_lifecycle_and_mcp.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQPWRJNXX48WW4VRXHRFMVH",
+      "run_id": "branch_01MARQ0SZ7JJPEJ91V5FE1M8EP",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01maqptk2rjm107r",
+      "task_id": "apis_01marpzy9xan13mv",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

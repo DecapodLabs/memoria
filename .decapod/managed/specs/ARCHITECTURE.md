@@ -1,3 +1,7 @@
+## Session correction delivery (#243)
+
+SessionDeliveryLedger compares the current content and status with the last delivery for the same record, scope and context epoch. The historical delivery set still counts distinct keys. It cannot determine whether the next delivery is a duplicate. Ranking and access checks are unchanged.
+
 ## Read-only index checks
 
 Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.
@@ -279,7 +283,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc`
+- Repository signal fingerprint: `63d90b8e228867df0743e42be0fb63056e9f027fa66d7d00f767c3e4c0e79b80`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

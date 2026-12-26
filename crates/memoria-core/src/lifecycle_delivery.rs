@@ -77,9 +77,8 @@ impl DeliveryCandidate {
     }
 
     pub fn effective_content_sha256(&self) -> String {
-        self.record_content_sha256
-            .clone()
-            .unwrap_or_else(|| sha256_hex(self.content.as_bytes()))
+        // Callers may have revised the content since constructing this candidate.
+        sha256_hex(self.content.as_bytes())
     }
 }
 
@@ -148,37 +147,33 @@ impl SessionDeliveryLedger {
                 context_epoch,
             };
 
-            if self.delivered_keys.contains(&key) {
-                suppressed_record_ids.push(cand.record_id.clone());
-                metrics.suppressed_duplicate_count += 1;
-                metrics.saved_tokens += tokens;
-                continue;
-            }
-
             let state_key = (
                 cand.record_id.clone(),
                 scope_digest.to_owned(),
                 context_epoch,
             );
-            let prior_changed = self
-                .last_delivered_state
-                .get(&state_key)
-                .is_some_and(|(prev_sha, prev_status)| {
-                    prev_sha != &content_sha || prev_status != &cand.status_digest
-                });
-            if prior_changed || cand.is_status_or_correction_update {
+            // A previously seen state can become current again after a correction.
+            // Only the last delivery in this scope and epoch can be a duplicate.
+            let prior = self.last_delivered_state.get(&state_key);
+            if prior.is_some_and(|(sha, status)| {
+                sha == &content_sha && status == &cand.status_digest
+            }) {
+                suppressed_record_ids.push(cand.record_id.clone());
+                metrics.suppressed_duplicate_count += 1;
+                metrics.saved_tokens += tokens;
+                continue;
+            }
+            if prior.is_some() || cand.is_status_or_correction_update {
                 resurfaced_record_ids.push(cand.record_id.clone());
                 metrics.resurfaced_correction_count += 1;
             }
 
+            let mut emitted = cand.clone();
+            emitted.record_content_sha256 = Some(content_sha.clone());
             self.delivered_keys.insert(key);
             self.last_delivered_state
                 .insert(state_key, (content_sha, cand.status_digest.clone()));
 
-            let mut emitted = cand.clone();
-            if emitted.record_content_sha256.is_none() {
-                emitted.record_content_sha256 = Some(cand.effective_content_sha256());
-            }
             delivered.push(emitted);
             metrics.delivered_count += 1;
             metrics.delivered_tokens += tokens;

@@ -1,3 +1,7 @@
+## Session correction delivery (#243)
+
+When a record changes and later returns to an earlier value or status, the user needs the restoration once. Suppress only unchanged repeats for that record, scope and context epoch.
+
 ## Read-only index checks
 
 An agent can inspect local search integrity and outstanding work without silently rebuilding or removing evidence.
@@ -196,7 +200,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc`
+- Repository signal fingerprint: `63d90b8e228867df0743e42be0fb63056e9f027fa66d7d00f767c3e4c0e79b80`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

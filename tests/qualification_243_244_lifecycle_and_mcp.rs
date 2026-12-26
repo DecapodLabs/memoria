@@ -2727,3 +2727,40 @@ fn scenario_14_bounded_1_5mib_cloud_archive_chunking_and_lost_ack_recovery_244()
         "unsealed partial archive must NEVER be visible to readers"
     );
 }
+
+#[test]
+fn delivery_resurfaces_restored_state_once_per_transition() {
+    let mut ledger = SessionDeliveryLedger::new();
+    let current = DeliveryCandidate::new("n", "value", "current");
+    let withdrawn = DeliveryCandidate::new("n", "value", "withdrawn");
+    let corrected = DeliveryCandidate::new("n", "replacement", "current");
+    for item in [&current, &withdrawn, &current, &corrected, &current] {
+        let pass = ledger.filter_delivery("scope", 1, std::slice::from_ref(item));
+        assert_eq!(pass.delivered.as_slice(), std::slice::from_ref(item));
+        let retry = ledger.filter_delivery("scope", 1, std::slice::from_ref(item));
+        assert_eq!(retry.metrics.suppressed_duplicate_count, 1);
+        assert_eq!(retry.metrics.saved_tokens, pass.metrics.delivered_tokens);
+    }
+    assert_eq!(ledger.total_metrics().resurfaced_correction_count, 4);
+    assert_eq!(ledger.tracked_key_count(), 3);
+}
+
+#[test]
+fn delivery_recomputes_digest_after_content_changes() {
+    let mut ledger = SessionDeliveryLedger::new();
+    let mut note = DeliveryCandidate::new("n", "one", "current");
+    ledger.filter_delivery("scope", 1, std::slice::from_ref(&note));
+    note.content = "two".into();
+    note.is_status_or_correction_update = true;
+    let pass = ledger.filter_delivery("scope", 1, std::slice::from_ref(&note));
+    assert_eq!(pass.resurfaced_record_ids, ["n"]);
+    assert_eq!(
+        pass.delivered[0].record_content_sha256,
+        Some(sha256_hex(b"two"))
+    );
+    note.record_content_sha256 = None;
+    assert!(ledger
+        .filter_delivery("scope", 1, &[note])
+        .delivered
+        .is_empty());
+}
