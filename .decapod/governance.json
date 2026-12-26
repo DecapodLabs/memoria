@@ -129,6 +129,14 @@
       "proof_refs": [
         "tests/passage_fidelity.rs"
       ]
+    },
+    {
+      "id": "quote-134-current-review",
+      "summary": "Bind spec review and exact candidate evidence to the accepted target",
+      "input_digest": "sha256:458ae70856f83a13e5307d9ced99a12cd9459850d359e4038c772833731d5851",
+      "proof_refs": [
+        "tests/passage_fidelity.rs"
+      ]
     }
   ],
   "intents": {
@@ -199,11 +207,73 @@
               "crates/memoria-core/src/share_intake.rs",
               "tests/passage_fidelity.rs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:946665e6a9deca06b780871dad0545e91cecea72245bedb5fb9b29e6db5f8889",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:76f4c133d177353dc8bf2c6a5589cc0df1f30753e90cc845735c5c50a292aa4f",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:c68a7cd796fc73944bec0153a722e96a293b585600478b393870e6b3ff88b202"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "quote-134-current-reviewed",
+            "touched_paths": [
+              "crates/memoria-core/src/assertions.rs",
+              "crates/memoria-core/src/share_intake.rs",
+              "tests/passage_fidelity.rs"
+            ]
           }
         ],
         "task_id": "code_01marbcwgjb71fzf"
       },
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Grounding separates literal text from similarity and checks context before relocation, independently of the accepted exchange and PRISM changes.",
+          "reviewed_code_fingerprint": "3e4dcb1b21564ffa67eb3b39e242cde263651a97de2f37864c7fb9525348000b",
+          "reviewed_diff_fingerprint": "5cfc3996a6caa05715610e1ac0497f689bd26b061f554dc2563b7ccd0fd1c42c",
+          "spec_material_hash": "c32c6f4a57a4bf748fc68a8acf45cf4256223c2388e3d9a5e721d7208f0d00cd"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Direct quotation findings and context constraints apply to the existing assertion and selection APIs. Exchange and cursor contracts are unchanged.",
+          "reviewed_code_fingerprint": "3e4dcb1b21564ffa67eb3b39e242cde263651a97de2f37864c7fb9525348000b",
+          "reviewed_diff_fingerprint": "5cfc3996a6caa05715610e1ac0497f689bd26b061f554dc2563b7ccd0fd1c42c",
+          "spec_material_hash": "50c9043a58b1b83e1a6064c31504a58da98173376ad33b25056f0990be2aad81"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "The changes use existing selection and draft checks without modifying storage, migration, deployment or synchronization behavior.",
+          "reviewed_code_fingerprint": "3e4dcb1b21564ffa67eb3b39e242cde263651a97de2f37864c7fb9525348000b",
+          "reviewed_diff_fingerprint": "5cfc3996a6caa05715610e1ac0497f689bd26b061f554dc2563b7ccd0fd1c42c",
+          "spec_material_hash": "6be01a873ac9b6c954f12a79a3142362633d26ae2dc86ddf8b280e66986a8248"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Existing reader permissions filter assertions before matching. No new source, credential or broader access is required.",
+          "reviewed_code_fingerprint": "3e4dcb1b21564ffa67eb3b39e242cde263651a97de2f37864c7fb9525348000b",
+          "reviewed_diff_fingerprint": "5cfc3996a6caa05715610e1ac0497f689bd26b061f554dc2563b7ccd0fd1c42c",
+          "spec_material_hash": "b4d0c01b26b3b59a459f94d34478ff5bda0862f5b1c420b2bf606d2e5231bf03"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Qualify exact quotations and selection contexts after #248 (#134, #136)",
@@ -212,7 +282,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798261187Z"
+      "updated_at": "1798261369Z"
     },
     "trajectory": {
       "active_boundaries": [
