@@ -176,6 +176,11 @@
       "id": "cp-memoria-workstream-c-git-identity-fallback",
       "summary": "Add empty-HOME git identity fallback in migrate_v2_to_glacier_v2 and Workstream C fixture init",
       "input_digest": "sha256:8a8c8bab7e9fe3a8c950919305519d36d5864fdbd35c05d2aa7901568e08bf25"
+    },
+    {
+      "id": "ckpt-wtc-merge-247",
+      "summary": "Merge origin/main f84d7b7159e6bdf1aea08ff7225d13c598a0a989 (#247 IBC) into Workstream C and refresh living specs",
+      "input_digest": "sha256:07d679811108e6cf573e56fe2f476e37e5309df96a30ff342b85287222edeb93"
     }
   ],
   "intents": {
