@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "accepted_commit": "b4828d0c624586ae0dea96b5e41feb06e3fe1f1f",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -46,6 +46,15 @@
       "claim:issue-229-derived-replay": {
         "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
         "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
+        "status": "open"
+      },
+      "claim:memoria-cloud-git-object-store": {
+        "falsifier": "Any OID mismatch, chunk reassembly corruption, non-fast-forward silent overwrite, CAS conflict data loss, failed git fsck --strict, or violation of memoria-core 2-dep default invariant.",
+        "proof_refs": [
+          "memoria-cloud-dactyl-e2e",
+          "memoria-journey-fixture"
+        ],
+        "statement": "Memoria pushes, fetches, syncs (with semantic 3-way graph merge on divergence), clones with byte-identical Git OIDs and git fsck --strict, verifies, and speaks gitremote-helpers(7) over S3-style binary object stores (CloudObjectStoreBackend<DactylCloudTransport>, InMemoryBackend, GitFsBackend) using dactyl-db =0.30.0 with zero new crates and preserving 2-dep default memoria-core.",
         "status": "open"
       },
       "claim:parity191": {
@@ -110,95 +119,29 @@
     }
   },
   "change": {
-    "id": "change_01MAQMQCH9NVKCCXM03SHM4SDY",
-    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "id": "change_01MARMTBRFPH4NVM54EBWHQFB8",
+    "base_commit": "b4828d0c624586ae0dea96b5e41feb06e3fe1f1f",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-cloud-git-object-store": {
-      "statement": "Memoria pushes, fetches, syncs (with semantic 3-way graph merge on divergence), clones with byte-identical Git OIDs and git fsck --strict, verifies, and speaks gitremote-helpers(7) over S3-style binary object stores (CloudObjectStoreBackend<DactylCloudTransport>, InMemoryBackend, GitFsBackend) using dactyl-db =0.30.0 with zero new crates and preserving 2-dep default memoria-core.",
-      "falsifier": "Any OID mismatch, chunk reassembly corruption, non-fast-forward silent overwrite, CAS conflict data loss, failed git fsck --strict, or violation of memoria-core 2-dep default invariant.",
-      "status": "open",
-      "proof_refs": [
-        "memoria-cloud-dactyl-e2e",
-        "memoria-journey-fixture"
-      ]
+    "protect-244": {
+      "statement": "Cloud Git sync preserves pending checkout changes and fails visibly on blocked updates.",
+      "falsifier": "Sync discards changes, advances a locked checkout or reports success when checkout failed.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-cloud-git-v1",
-      "summary": "Implemented memoria.git-object-store.v1 pure-Rust Git-over-Object-Store protocol, cloud-git CLI, git-remote-helper, lossless v2 3-way cloud merge, living specs, and full E2E/parity/crypto tests",
-      "input_digest": "sha256:c49e58bee1acd8b270f67edbbf4e027817e538d62bb50816c493e2b8f5a0b170"
-    },
-    {
-      "id": "cp-memoria-git-cloud-v1-librarian-stdin",
-      "summary": "Drain bounded stdin request before MEMORIA_HOST_AUTHORITY_FILE fail-closed error in librarian-mediated to prevent piped BrokenPipe race",
-      "input_digest": "sha256:0e8c97bb1cea5bf03ad6812d5d828ac7ba43c5022f91ae266c1ae6448575584c"
-    },
-    {
-      "id": "cp-memoria-git-cloud-v1-sync-44b0fb3",
-      "summary": "Sync memoria.git-object-store.v1 cleanly onto origin/main 44b0fb3 (PR #245 #171)",
-      "input_digest": "sha256:22f86cf052c8144117816e48dea7a49384762e5e5b8abd851c000b03e2d793a9"
-    },
-    {
-      "id": "ckpt-mem-spec-rebind-44b0fb3",
-      "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:5333b4b66c22133d6b0cecd1dab55c618658a39ad5e95a3f14f1fb1b570f3f69"
-    },
-    {
-      "id": "ckpt-wtmem-merge-4fe9149d",
-      "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into memoria.git-object-store.v1; 32/32 default + 6/6 cloud-dactyl tests passing.",
-      "input_digest": "sha256:35e7ef91e3e688f9f8ba993b15d176dedd0d67a8d4bde5a4b1a918047a63c6e8"
-    },
-    {
-      "id": "ckpt-wtmem-spec-rebind-4fe9149d",
-      "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:9c3ebd4cbd9256a3b6c82b552117c40a3aa469c0ffc65a9e97f39ca623c9f6c9"
-    },
-    {
-      "id": "ckpt-wtmem-merge-b8837065",
-      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into memoria.git-object-store.v1",
-      "input_digest": "sha256:0c4df0c7d451a7f2b24a03f18730454a8d1ca0f12995eef9520108f3e4b867f6"
-    },
-    {
-      "id": "ckpt-wtmem-spec-rebind-b8837065",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b8837065 (#246) diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:a3745fd2826f3332c318baffb1fe5e16d04c55f7242505a506702c7eefc50d1c"
-    },
-    {
-      "id": "ckpt-wtmem-merge-b1523887",
-      "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into memoria.git-object-store.v1",
-      "input_digest": "sha256:1c8ee68f546bbd95773097c8b70a5ce36b2ae6c27ba29c9382c47eee9e93802f"
-    },
-    {
-      "id": "ckpt-wtmem-spec-rebind-b1523887",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b1523887 (v0.4.0) diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:dfbdc6d60914514595601611d8f1bbb3c52d03f9d687f7adc029a92557d5a785"
-    },
-    {
-      "id": "ckpt-wtmem-reconcile-v040-digest",
-      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after v0.4.0 Cargo.toml/Cargo.lock release bump (b1523887)",
-      "input_digest": "sha256:c23e89efe35d1de149aa4db7c7c7b667bde22baa483b58256af18b6eadbca84b"
-    },
-    {
-      "id": "ckpt-wtmem-ops-disposition-fix",
-      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for memoria.git-object-store.v1",
-      "input_digest": "sha256:c9009f283f3ce1cf50ff04da2fcce2d834020b8f515fd3acec65b08010d88a96"
-    },
-    {
-      "id": "ckpt-wtmem-merge-a038069a",
-      "summary": "Merge origin/main a038069a78dbc4202f5a4239fa3e37f46e275c50 (#254 unknown_derivation) into memoria.git-object-store.v1",
-      "input_digest": "sha256:f623695fcaf7fae194a5152d22d95c569dd796b34044088fa8454cc49fc7bd67"
-    },
-    {
-      "id": "ckpt-wtmem-spec-rebind-a038069a",
-      "summary": "Rebind 4 canonical living spec reviews onto post-a038069a (#254) diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:7e7195d7693ad4014bb6310fe99656f2514593fd82832c365b6c30141a4a902d"
+      "id": "protect-244-current",
+      "summary": "Qualify the focused change and bind current accepted specifications and independent negative controls",
+      "input_digest": "sha256:70a2a9c082dbe17797ae351f1864f752f22727ee5f3cdd592a0bad0916717604",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY": {
+    "intent:change_01MARMTBRFPH4NVM54EBWHQFB8": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -208,14 +151,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+      "id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
-      "refined_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
+      "raw_intent": "Preserve local changes on cloud Git integration (#244)\n\nAddress the reproduced destructive checkout in merged #255. Limit work to local sync branch integration and CLI regressions. Keep routing, storage, evidence ranking and peer work intact.",
+      "refined_intent": "Preserve local changes on cloud Git integration (#244)\n\nAddress the reproduced destructive checkout in merged #255. Limit work to local sync branch integration and CLI regressions. Keep routing, storage, evidence ranking and peer work intact.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -228,99 +171,164 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone, pure-Rust SHA-1/SHA-256 Git OID verification, >1 MiB chunking, semantic 3-way cloud sync, and standard Git remote helper over Dactyl (dactyl-db 0.30.0) while preserving exact Git commit/tree/blob structure and 2-dep zero-network default memoria-core.",
+      "intent": "Preserve local changes on cloud Git integration (#244)\n\nAddress the reproduced destructive checkout in merged #255. Limit work to local sync branch integration and CLI regressions. Keep routing, storage, evidence ranking and peer work intact.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:2a87fe844d9f09e2a7e98606fbac3a55f8946af380519cfb23c7730029380c50",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:71e6659dc690bd19be7f3e629fe797cf437047866b0ae4d55ab497e9fb983e43",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:3a280d98a51228f96e230ed7fb33655ca2df3855e07b3322c54279e0048a7b31",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:53e8e0853e4ef4c77ea2f83b7737f89f6deedbd834b4e7b4483d8ee4d8ef211d"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "protect-244-current",
+            "touched_paths": [
+              "src/sync.rs",
+              "tests/cloud_routing_and_object_cli.rs"
+            ]
+          }
+        ],
+        "task_id": "test_01marmsj086tfsac"
+      },
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound architecture spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
-          "spec_material_hash": "dfc3b4bb20abffd5e43b4274b23dbf2e375055a27b19bdd22fc5be089f1abbbf"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound interface spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
-          "spec_material_hash": "81568a77e3c5c5f5fe3a2079605dca91feedf7ef203ebb0047bcce0460c47844"
-        },
-        {
-          "disposition": "unchanged_with_reason",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after #254 sync: authored operational prose unchanged; only generated attestation refreshed.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
-          "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound security spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
-          "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
+      "title": "Preserve local changes on cloud Git integration (#244)",
       "todo_ids": [
-        "code_01maqmmh2s9wrma7"
+        "test_01marmsj086tfsac"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798269075Z"
+      "updated_at": "1798270982Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:77a8b726b5d10e79eb7328c4d64e8a24cf3a5baab5aab272267b3095ec3e534e",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:7d24f0012b3b8ec30a63f927ccd0837405bd56cebece2f3c618a2000873d94d7",
+      "checks": [
+        {
+          "name": "focused",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "implementation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+            "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+            "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MARMTBVN7GRD25EYNPCB9X6M",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MARMTBVN7GRD25EYNPCB9X6M",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MARMTBVN7GRD25EYNPCB9X6M": {
+            "evidence_only": true,
+            "id": "branch_01MARMTBVN7GRD25EYNPCB9X6M",
+            "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
+            "steps": [
+              {
+                "action": "implementation",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "src/sync.rs",
+                  "tests/cloud_routing_and_object_cli.rs"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/sync.rs",
+                  "tests/cloud_routing_and_object_cli.rs",
+                  "Eight routing and checkout tests passed. Independent clean, dirty, index-locked and competing writer replays checked HEAD, index and file contents. Nine object and state machine tests passed."
+                ],
+                "proof_refs": [
+                  "focused"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
       "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
-      "modified_files": [],
+      "evidence": [
+        "Eight routing and checkout tests passed. Independent clean, dirty, index-locked and competing writer replays checked HEAD, index and file contents. Nine object and state machine tests passed."
+      ],
+      "inspected_files": [
+        "src/sync.rs",
+        "tests/cloud_routing_and_object_cli.rs"
+      ],
+      "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
+      "modified_files": [
+        "src/sync.rs",
+        "tests/cloud_routing_and_object_cli.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQMQCSAESHTGZGW2J3XTCVZ",
+      "run_id": "branch_01MARMTBVN7GRD25EYNPCB9X6M",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01maqmmh2s9wrma7",
+      "task_id": "test_01marmsj086tfsac",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

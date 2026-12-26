@@ -1,3 +1,7 @@
+## Preserve local work during cloud Git sync (#244)
+
+When cloud-git sync would update the checkout, dirty tracked state, obstructed incoming paths (including ignored entries), a locked index or an unavailable expected HEAD must return failure. A fetch can already have populated tracking refs. Inspect local state on failure and retry after resolving the obstruction. No automatic reset or stash is permitted.
+
 ## Read-only index checks
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
@@ -255,7 +259,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de`
+- Repository signal fingerprint: `d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

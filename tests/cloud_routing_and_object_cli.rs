@@ -586,3 +586,146 @@ fn cli_cloud_git_push_fetch_sync_clone_verify_and_fail_closed_cloud_routing() {
     );
     let _ = fs::remove_dir_all(&base);
 }
+
+fn checkout_git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap().trim().to_owned()
+}
+
+// Publish two commits to a private GitFS backend, then return to the older tip.
+fn behind_checkout() -> (TempRepo, String, String) {
+    let repo = TempRepo::new("behind");
+    let dir = &repo.0;
+    let git = |args: &[&str]| checkout_git(dir, args);
+    let base = git(&["rev-parse", "HEAD"]);
+    git(&["branch", "base"]);
+    fs::write(dir.join("README.md"), "published\n").unwrap();
+    fs::write(dir.join("incoming"), "new\n").unwrap();
+    git(&["add", "README.md", "incoming"]);
+    git(&["commit", "-m", "published"]);
+    let tip = git(&["rev-parse", "HEAD"]);
+    let (ok, result) = run_memoria(dir, &["cloud-git", "push"], None, &[]);
+    assert!(ok, "{result}");
+    git(&["branch", "-m", "published"]);
+    git(&["switch", "base"]);
+    git(&["branch", "-m", "main"]);
+    (repo, base, tip)
+}
+
+#[test]
+fn checkout_preserves_local_edits_and_untracked_collisions() {
+    let (repo, base, _) = behind_checkout();
+    let dir = &repo.0;
+    let git = |args: &[&str]| checkout_git(dir, args);
+    fs::write(dir.join("README.md"), "staged").unwrap();
+    git(&["add", "README.md"]);
+    fs::write(dir.join("README.md"), "unstaged").unwrap();
+    fs::write(dir.join("incoming"), "private").unwrap();
+    let sync = ["cloud-git", "sync", "--no-push"];
+    let (ok, result) = run_memoria(dir, &sync, None, &[]);
+    assert!(!ok, "{result}");
+    assert!(result.to_string().contains("local changes"), "{result}");
+    assert_eq!(git(&["rev-parse", "HEAD"]), base);
+    assert_eq!(git(&["show", ":README.md"]), "staged");
+    assert_eq!(
+        fs::read_to_string(dir.join("README.md")).unwrap(),
+        "unstaged"
+    );
+    // Even files ignored by status must survive a path collision.
+    git(&[
+        "restore",
+        "--source=HEAD",
+        "--staged",
+        "--worktree",
+        "README.md",
+    ]);
+    fs::write(dir.join(".git/info/exclude"), "/incoming\n").unwrap();
+    let (ok, result) = run_memoria(dir, &sync, None, &[]);
+    assert!(!ok, "{result}");
+    assert_eq!(git(&["rev-parse", "HEAD"]), base);
+    assert_eq!(fs::read_to_string(dir.join("incoming")).unwrap(), "private");
+}
+
+#[test]
+fn checkout_locked_index_does_not_advance_and_can_retry() {
+    let (repo, base, tip) = behind_checkout();
+    let dir = &repo.0;
+    let git = |args: &[&str]| checkout_git(dir, args);
+    let lock = dir.join(".git/index.lock");
+    fs::write(&lock, "writer").unwrap();
+    let sync = ["cloud-git", "sync", "--no-push"];
+    let (ok, result) = run_memoria(dir, &sync, None, &[]);
+    assert!(!ok, "{result}");
+    assert!(result.to_string().contains("index.lock"), "{result}");
+    assert_eq!(git(&["rev-parse", "HEAD"]), base);
+    assert_eq!(git(&["show", ":README.md"]), "test store");
+    assert_eq!(
+        fs::read_to_string(dir.join("README.md")).unwrap(),
+        "test store\n"
+    );
+    assert_eq!(fs::read_to_string(&lock).unwrap(), "writer");
+    fs::remove_file(lock).unwrap();
+    let ref_lock = dir.join(".git/refs/heads/main.lock");
+    fs::write(&ref_lock, "writer").unwrap();
+    let (ok, result) = run_memoria(dir, &sync, None, &[]);
+    assert!(!ok, "{result}");
+    assert_eq!(result["error"], "cloud-git sync: could not lock expected HEAD");
+    assert_eq!(git(&["rev-parse", "HEAD"]), base);
+    assert_eq!(fs::read_to_string(&ref_lock).unwrap(), "writer");
+    fs::remove_file(ref_lock).unwrap();
+    assert_eq!(git(&["status", "--porcelain", "-uno"]), "");
+    let (ok, result) = run_memoria(dir, &sync, None, &[]);
+    assert!(ok, "{result}");
+    assert_eq!(result["sync_state"], "fast_forwarded_local");
+    assert_eq!(git(&["rev-parse", "HEAD"]), tip);
+    assert_eq!(git(&["status", "--porcelain", "-uno"]), "");
+    assert_eq!(fs::read_to_string(dir.join("incoming")).unwrap(), "new\n");
+}
+
+#[test]
+fn checkout_refuses_another_worktrees_branch() {
+    let (repo, base, _) = behind_checkout();
+    let dir = &repo.0;
+    checkout_git(dir, &["switch", "published"]);
+    checkout_git(dir, &["worktree", "add", "other", "main"]);
+    let (ok, result) = run_memoria(
+        dir,
+        &["cloud-git", "sync", "--branch", "main", "--no-push"],
+        None,
+        &[],
+    );
+    assert!(!ok, "{result}");
+    assert!(result.to_string().contains("another worktree"), "{result}");
+    assert_eq!(
+        checkout_git(&dir.join("other"), &["rev-parse", "HEAD"]),
+        base
+    );
+}
+
+#[test]
+fn checkout_unborn_branch_preserves_collisions_before_hydration() {
+    let (repo, _, tip) = behind_checkout();
+    let dir = &repo.0;
+    checkout_git(dir, &["branch", "-m", "retained"]);
+    checkout_git(dir, &["switch", "--orphan", "main"]);
+    fs::write(dir.join("incoming"), "private").unwrap();
+    let sync = ["cloud-git", "sync", "--no-push"];
+    let (ok, result) = run_memoria(dir, &sync, None, &[]);
+    assert!(!ok, "{result}");
+    assert_eq!(fs::read_to_string(dir.join("incoming")).unwrap(), "private");
+    fs::rename(dir.join("incoming"), dir.join("retained")).unwrap();
+    let (ok, result) = run_memoria(dir, &sync, None, &[]);
+    assert!(ok, "{result}");
+    assert_eq!(result["sync_state"], "hydrated_local");
+    assert_eq!(checkout_git(dir, &["rev-parse", "HEAD"]), tip);
+    assert_eq!(fs::read_to_string(dir.join("retained")).unwrap(), "private");
+}
