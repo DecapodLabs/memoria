@@ -134,6 +134,14 @@
       "proof_refs": [
         "tests/qualification_243_244_lifecycle_and_mcp.rs"
       ]
+    },
+    {
+      "id": "delivery-243-current-review",
+      "summary": "Bind spec review and exact candidate evidence to the accepted target",
+      "input_digest": "sha256:5832ab802b984926fdbf61c9b8b16ae95bbcbbbba99dc7a938d195882648f308",
+      "proof_refs": [
+        "tests/qualification_243_244_lifecycle_and_mcp.rs"
+      ]
     }
   ],
   "intents": {
@@ -201,11 +209,72 @@
               "crates/memoria-core/src/lifecycle_delivery.rs",
               "tests/qualification_243_244_lifecycle_and_mcp.rs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:6967c285982b8c6a62118ba80be777d746f54d9f46be6ada9d192739cc8a5b39",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:e4b8025c4aad53e6221289a3c3ecf764deca36ed59b799db7f873d3f128e67df",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:ca0ecf94791223860f7fd2f1875c5648d094f9375bbe1f3ab89eabc656d2c6fe"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "delivery-243-current-reviewed",
+            "touched_paths": [
+              "crates/memoria-core/src/lifecycle_delivery.rs",
+              "tests/qualification_243_244_lifecycle_and_mcp.rs"
+            ]
           }
         ],
         "task_id": "apis_01marpzy9xan13mv"
       },
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Session delivery compares the last delivered content and status per record, scope and context. Preserve existing history fields and token accounting.",
+          "reviewed_code_fingerprint": "63d90b8e228867df0743e42be0fb63056e9f027fa66d7d00f767c3e4c0e79b80",
+          "reviewed_diff_fingerprint": "25bec82525d96427bcb3bf54bd2c1261a3dea5744173c19b53d2a8f356b3269a",
+          "spec_material_hash": "f3508f44a73c1fe2f9a78d6b7a7c2dc72549b182be259903f4c15eabe11335c0"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Emitted digests describe the delivered bytes. A restored earlier state is delivered once and its immediate duplicate remains suppressed.",
+          "reviewed_code_fingerprint": "63d90b8e228867df0743e42be0fb63056e9f027fa66d7d00f767c3e4c0e79b80",
+          "reviewed_diff_fingerprint": "25bec82525d96427bcb3bf54bd2c1261a3dea5744173c19b53d2a8f356b3269a",
+          "spec_material_hash": "20a548675dc9f5d8e79158ccfe8303959d46cf58b77e11d5b16e7c650d19355d"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "There are no new storage, transport, process or deployment dependencies.",
+          "reviewed_code_fingerprint": "63d90b8e228867df0743e42be0fb63056e9f027fa66d7d00f767c3e4c0e79b80",
+          "reviewed_diff_fingerprint": "25bec82525d96427bcb3bf54bd2c1261a3dea5744173c19b53d2a8f356b3269a",
+          "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "The ledger is session-local. The candidate list already has its access checks and no knowledge is promoted to authority.",
+          "reviewed_code_fingerprint": "63d90b8e228867df0743e42be0fb63056e9f027fa66d7d00f767c3e4c0e79b80",
+          "reviewed_diff_fingerprint": "25bec82525d96427bcb3bf54bd2c1261a3dea5744173c19b53d2a8f356b3269a",
+          "spec_material_hash": "dcb9e36142e18f57e531af2355d59827cd2c72ed5aac89b6154618505c2905d1"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Resurface restored and corrected session deliveries (#243)",
@@ -214,7 +283,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798273281Z"
+      "updated_at": "1798273408Z"
     },
     "trajectory": {
       "active_boundaries": [
