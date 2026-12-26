@@ -171,6 +171,11 @@
       "id": "ckpt-wt243-merge-b1523887",
       "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into #243/#170/#167/#244 convergence",
       "input_digest": "sha256:b25da5d1cb053460482b4387e96bdfc2e70a6daa2258fd9127ede359a1cfd925"
+    },
+    {
+      "id": "ckpt-wt243-spec-rebind-b1523887",
+      "summary": "Rebind 4 canonical living spec reviews onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:cee1adc5c47921c6a3a7ef78988c62f7082c7f5e58356119413b2e044c06b404"
     }
   ],
   "intents": {
@@ -214,33 +219,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound canonical living spec review onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
-          "reviewed_code_fingerprint": "f36a911a55ea5bbc244e3d79c63a828bc4cb08f1734ccf74960ca04ffbbf73aa",
-          "reviewed_diff_fingerprint": "6cd3152206a675da41a7bf868efbe148433d0e25513baf1c81a613de066d1e59",
+          "reason": "Rebound canonical living spec review onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
+          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
+          "reviewed_diff_fingerprint": "90644e0f1b444e3b4d148634fe7b70e0a8ec89a0d92b4b6c36c2b163a4d32763",
           "spec_material_hash": "577193bd54ec1422d2a32a62ebf0f1b8c7d083c02917de7d5522c81f378bc575"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound canonical living spec review onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
-          "reviewed_code_fingerprint": "f36a911a55ea5bbc244e3d79c63a828bc4cb08f1734ccf74960ca04ffbbf73aa",
-          "reviewed_diff_fingerprint": "6cd3152206a675da41a7bf868efbe148433d0e25513baf1c81a613de066d1e59",
+          "reason": "Rebound canonical living spec review onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
+          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
+          "reviewed_diff_fingerprint": "90644e0f1b444e3b4d148634fe7b70e0a8ec89a0d92b4b6c36c2b163a4d32763",
           "spec_material_hash": "8cc5159cc80ddce00472199d5dd4931bc6b5103474acdabb44bedb10a79e7074"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound canonical living spec review onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
-          "reviewed_code_fingerprint": "f36a911a55ea5bbc244e3d79c63a828bc4cb08f1734ccf74960ca04ffbbf73aa",
-          "reviewed_diff_fingerprint": "6cd3152206a675da41a7bf868efbe148433d0e25513baf1c81a613de066d1e59",
+          "reason": "Rebound canonical living spec review onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
+          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
+          "reviewed_diff_fingerprint": "90644e0f1b444e3b4d148634fe7b70e0a8ec89a0d92b4b6c36c2b163a4d32763",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound canonical living spec review onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
-          "reviewed_code_fingerprint": "f36a911a55ea5bbc244e3d79c63a828bc4cb08f1734ccf74960ca04ffbbf73aa",
-          "reviewed_diff_fingerprint": "6cd3152206a675da41a7bf868efbe148433d0e25513baf1c81a613de066d1e59",
+          "reason": "Rebound canonical living spec review onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
+          "reviewed_code_fingerprint": "b70b1b534ae8c9ec51d6af769b362084a8ff3beac0c2023fd88d94810a8ae423",
+          "reviewed_diff_fingerprint": "90644e0f1b444e3b4d148634fe7b70e0a8ec89a0d92b4b6c36c2b163a4d32763",
           "spec_material_hash": "8273f84231f13d3d8bef8aaa68531f7bbd860a37a12f1ccd0a2c40d7bf17d828"
         }
       ],
@@ -252,7 +257,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798263321Z"
+      "updated_at": "1798264904Z"
     },
     "trajectory": {
       "active_boundaries": [
