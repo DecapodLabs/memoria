@@ -161,6 +161,11 @@
       "id": "chk-release-cascade-merge-248",
       "summary": "Merged origin/main (4fe9149, PR #248), removed CHANGE_EVENT=push spoof in decapod-validate.yml (amnion#58 fix) with explicit .decapod/entrypoint untouched check, updated tests/docs/specs/digests, and refreshed specs",
       "input_digest": "sha256:92f18305495a35010bc02cce44d930e0d4a255f457715e1b3b2b6900415c06a9"
+    },
+    {
+      "id": "chk-release-cascade-rebind-248",
+      "summary": "Rebound all 4 canonical spec reviews to post-merge diff against origin/main (4fe9149, PR #248) including decapod-validate.yml release_only fix",
+      "input_digest": "sha256:17a7e7a9d14248a83d918d6a935601b8b2a8be02ea5e4be3e259d8603737fa04"
     }
   ],
   "intents": {
@@ -206,34 +211,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC layer prose and documents lockstep release-plz orchestration, dual-mode SSH/GitHub App release gate and emit-release-cascade flow, zero-trust dactyl-db cascade upgrader, and verified release_only PR classifier.",
-          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
-          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
-          "spec_material_hash": "504ae2042948510ed3a69d9a35b67829003d10a2256d5858a98a5f6c751384af"
+          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange prose and documents lockstep release-plz orchestration, dual-mode SSH/GitHub App release gate and emit-release-cascade flow, zero-trust dactyl-db cascade upgrader, and verified release_only PR fast path (exact CHANGE_EVENT without spoofing, explicit .decapod/entrypoint untouched guard).",
+          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
+          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
+          "spec_material_hash": "1b2f22099aaa14db8a70eee5fabd5a82d88faf119552cc95baec0b6e4e4d49d8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC CLI/MCP contract prose and documents packaging/release.py gate --allow-github-app-release, packaging/cascade_upgrade_deps.py CLI/exit codes/schema, release.yml workflow_call and emit-release-cascade contracts, and decapod-validate.yml release_only classifier contract.",
-          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
-          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
-          "spec_material_hash": "58e4a1d98c12cd1d979044bf47b1271cdb8b16d7e42d76a4183936e1f6d38fca"
+          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange contract prose and documents packaging/release.py gate --allow-github-app-release, packaging/cascade_upgrade_deps.py CLI/exit codes/schema, release.yml workflow_call and emit-release-cascade contracts, and decapod-validate.yml release_only classifier contract.",
+          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
+          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
+          "spec_material_hash": "35463360c4e213412db6e0d0dec2847e72d00897e0c38b49a20e568c99b4000e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC operations/cursor prose and documents automated release-plz lifecycle, draft-to-public multi-platform release verification, downstream cascade dispatch fallback, bi-hourly/dispatch dactyl-db PR cadence, and verified release-only PR validation.",
-          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
-          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
-          "spec_material_hash": "741efc08a8e09fb3a783256993612c5f835e93a126ba2f1ec29778b5cdee26de"
+          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange operational prose and documents automated release-plz lifecycle, draft-to-public multi-platform release verification, downstream cascade dispatch fallback, bi-hourly/dispatch dactyl-db PR cadence, and verified release-only PR validation (untouched .decapod/entrypoint check + exact CHANGE_EVENT).",
+          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
+          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
+          "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC isolation/trust boundary prose and documents dual-mode SSH/GitHub App release gate trust boundary, zero-trust dactyl-db cascade parity and downgrade refusal controls, workflow env-binding hygiene, and strict 4-file release_only PR classification boundary.",
-          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
-          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
-          "spec_material_hash": "ed2288535491678220cc732329ff3238403de59be388b5c6d5594e14811166cc"
+          "reason": "Bound to post-merge diff against origin/main (4fe9149, PR #248): preserves PR #247 IBC and PR #248 Glacier/PRISM/exchange trust-boundary prose and documents dual-mode SSH/GitHub App release gate trust boundary, zero-trust dactyl-db cascade parity and downgrade refusal controls, workflow env-binding hygiene, and strict 4-file release_only PR classification with explicit .decapod/entrypoint untouched check and no CHANGE_EVENT spoofing.",
+          "reviewed_code_fingerprint": "37270666a1448e0b7848401173fed137d225ab3a43657e4eae3818f45e5da448",
+          "reviewed_diff_fingerprint": "0f6c84e5893726dde73a4335485112d2f79c61260126ff473fd140ad8e21c5d6",
+          "spec_material_hash": "409ecc10ac16e99614d393e66c6ea4bd8cb72c7de371600c01ae3ed220c2410d"
         }
       ],
       "state": "APPROVED",
@@ -244,7 +249,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798259451Z"
+      "updated_at": "1798261764Z"
     },
     "trajectory": {
       "active_boundaries": [
