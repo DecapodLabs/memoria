@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "22c9c250e648314d6d1187460995c2ecc04d7d63",
+    "accepted_commit": "e8fa6379ff3e58f0a114ec70da316a52e6991a74",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -46,6 +46,11 @@
       "claim:issue-229-derived-replay": {
         "falsifier": "Any authored inference certified as supported, any shared-lineage duplicate reading counted as >=2 independent origins, any unknown origin counted as independent support, any withdrawn/conflicting/withheld required dependency marked supported, any withheld node ID or payload leaked, any omitted-page dependent dropped by cursor pagination, any LLM invocation, or any failing test in cargo test --locked.",
         "statement": "Derived assertion replay and independent knowledge reconstruction controls (#229) enforce explicit edge classifications, collapse shared-lineage duplicate readings to one independent origin, mark unknown origins as unknown independence, prevent supported premises or retrieval/content matches from certifying authored inferences or unresolved/withdrawn/conflicting/withheld dependencies, preserve competing assertions and historical snapshots across divergent writers, and recover omitted-page dependents under partial budget without leaking withheld IDs.",
+        "status": "open"
+      },
+      "claim:memoria-137-167-release-ci": {
+        "falsifier": "Any test in qualification_137_167_closure, evolving_relevance_132, qualification_workstream_c_glacier_prism_ibc, verifiable_recall_and_walkthrough_167_173, sync, or packaging fails, or canonical Linux container decapod validate rejects the candidate.",
+        "statement": "Release-only PRs install decapod before cargo test --locked; src/relevance.rs recovers from interrupted local mirror writes via canonical Git, excludes archived sources, and supports non-destructive reverted corrections with incremental-vs-clean parity (#137); verify-provenance fails closed on single-dimension accepted-revision, writer-binding, and record/edge-scope tampering with bounded #86 payload overhead (#167).",
         "status": "open"
       },
       "claim:memoria-cloud-git-object-store": {
@@ -119,47 +124,46 @@
     }
   },
   "change": {
-    "id": "change_01MARX86GV738Z2QMM0QY6SCSW",
-    "base_commit": "22c9c250e648314d6d1187460995c2ecc04d7d63",
+    "id": "change_01MASRK6MQGCY64BRGSTBFSMF6",
+    "base_commit": "e8fa6379ff3e58f0a114ec70da316a52e6991a74",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-137-167-release-ci": {
-      "statement": "Release-only PRs install decapod before cargo test --locked; src/relevance.rs recovers from interrupted local mirror writes via canonical Git, excludes archived sources, and supports non-destructive reverted corrections with incremental-vs-clean parity (#137); verify-provenance fails closed on single-dimension accepted-revision, writer-binding, and record/edge-scope tampering with bounded #86 payload overhead (#167).",
-      "falsifier": "Any test in qualification_137_167_closure, evolving_relevance_132, qualification_workstream_c_glacier_prism_ibc, verifiable_recall_and_walkthrough_167_173, sync, or packaging fails, or canonical Linux container decapod validate rejects the candidate.",
+    "preserve-cloud-checkout": {
+      "statement": "Cloud sync refuses dirty, locked and linked worktree updates and verifies branch, index and worktree before reporting success. Interrupted checkouts require verified recovery.",
+      "falsifier": "An unsafe checkout loses content, moves the branch despite checkout failure, or reports success with inconsistent state.",
       "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-137-167-release-ci-final",
-      "summary": "Fixed decapod-validate.yml release_only Decapod tool availability (#256) with reconciled reviewed_sources_digest, fixed #137 PRISM interrupted-refresh recovery / archived source exclusion / non-destructive reverted corrections, and added #137/#167 closure suite (38/38 Rust tests pass).",
-      "input_digest": "sha256:dd434ca7a30d4439a9969904e8454a214f6bfa473b3c9b97b3df98a8bb397bf1"
+      "id": "sync-preservation",
+      "summary": "Protect local changes across cloud integration, locks and interrupted checkouts",
+      "input_digest": "sha256:e98d661b962c48d017af6d8e8f1b001855108c92a2b0a15260f0fbacad94880a",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MARX86GV738Z2QMM0QY6SCSW": {
+    "intent:change_01MASRK6MQGCY64BRGSTBFSMF6": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        ".github/workflows/decapod-validate.yml",
-        "src/relevance.rs",
-        "tests/qualification_137_167_closure.rs",
-        ".decapod/managed/specs",
-        ".decapod/config.toml"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
+      "id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
-      "refined_intent": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
+      "raw_intent": "Preserve local changes on cloud Git integration (#244)\n\nAddress the reproduced destructive checkout in merged #255. Limit work to local sync branch integration and CLI regressions. Keep routing, storage, evidence ranking and peer work intact.",
+      "refined_intent": "Preserve local changes on cloud Git integration (#244)\n\nAddress the reproduced destructive checkout in merged #255. Limit work to local sync branch integration and CLI regressions. Keep routing, storage, evidence ranking and peer work intact.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -172,7 +176,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
+      "intent": "Preserve local changes on cloud Git integration (#244)\n\nAddress the reproduced destructive checkout in merged #255. Limit work to local sync branch integration and CLI regressions. Keep routing, storage, evidence ranking and peer work intact.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -182,93 +186,137 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated canonical ARCHITECTURE.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
-          "spec_material_hash": "9bd04463dda0cee0d2698bca46e1a56b9dc50ae21adbce4999ea60177dad6758"
+          "reason": "Record expected-value ref lock and checked tree recovery.",
+          "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
+          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
+          "spec_material_hash": "3db382a55d89ead14485dfaaa08cfcb7f3079fe94e32d0d3e9bfdf78789adb9e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated canonical INTERFACES.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
-          "spec_material_hash": "b477694fc8ff715343cb6691fa3e5370493341256f6dab5d79332cf1306c233f"
+          "reason": "Describe sync errors, retries and success criteria.",
+          "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
+          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
+          "spec_material_hash": "74f56656cf6d0c69b62ee707d5c29348906f6d03f648069ec2c85d7411f63d1b"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated canonical OPERATIONS.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
+          "reason": "The existing local CLI workflow remains unchanged. Recovery instructions are carried by the sync interface.",
+          "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
+          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
           "spec_material_hash": "6ae3fa0047d763f5462f32d6dc99a4cac8901f759d99404dc887dfe518779d09"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated canonical SECURITY.md for release-only Decapod CI availability (#256) with reconciled reviewed_sources_digest, #137 PRISM canonical-first interrupted-refresh recovery/reverted-correction/archived-source contracts, and #167 single-dimension tamper matrix & overhead telemetry.",
-          "reviewed_code_fingerprint": "5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b",
-          "reviewed_diff_fingerprint": "c098385eccd1d51ac1a33ef96e4939ca8c34c3604f32815c17b10492e6efd5ce",
+          "reason": "No changes to authorization or routing. The pending intent cannot supply an object for publication.",
+          "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
+          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
           "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Fix release-only CI Decapod availability (#256), close #137 PRISM incremental-vs-clean controls (merge/revert/archive/interrupted), and qualify #167 single-dimension tamper & overhead matrix",
+      "title": "Preserve local changes on cloud Git integration (#244)",
       "todo_ids": [
-        "bugs_01marx796vcn39qh"
+        "test_01marmsj086tfsac"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798279810Z"
+      "updated_at": "1798309147Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:271b23ce667cd3a8633fd9ae84736e62732106401e3ccb79edcead10ff50f4d0",
-      "checks": [],
-      "current_phase": "intent",
+      "artifact_hash": "sha256:037aad64d74b486a7b2a21e6798ef658f06a6060b4da28565eb6b6bd437e4cd2",
+      "checks": [
+        {
+          "name": "cloud-routing",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
+            "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
+            "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MASRK6R5DA1N0BFE74PNKXKF",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MASRK6R5DA1N0BFE74PNKXKF": {
+            "evidence_only": true,
+            "id": "branch_01MASRK6R5DA1N0BFE74PNKXKF",
+            "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
+            "steps": [
+              {
+                "action": "verification",
+                "command": "cargo test --locked --offline --test cloud_routing_and_object_cli",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "crates/memoria-core/src/git_transport.rs",
+                  "src/sync.rs",
+                  "tests/cloud_routing_and_object_cli.rs",
+                  "All ten CLI cases passed including dirty paths, lock contention, interruption and post-commit acknowledgement loss. Full validation pending."
+                ],
+                "proof_refs": [
+                  "cloud-routing"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "cargo test --locked --offline --test cloud_routing_and_object_cli"
+      ],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:change_01MARX86GV738Z2QMM0QY6SCSW",
-      "modified_files": [],
+      "evidence": [
+        "All ten CLI cases passed including dirty paths, lock contention, interruption and post-commit acknowledgement loss. Full validation pending."
+      ],
+      "inspected_files": [
+        "crates/memoria-core/src/git_transport.rs"
+      ],
+      "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
+      "modified_files": [
+        "src/sync.rs",
+        "tests/cloud_routing_and_object_cli.rs"
+      ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs",
-        ".github/workflows/decapod-validate.yml",
-        "src/relevance.rs",
-        "tests/qualification_137_167_closure.rs"
+        "root"
       ],
-      "run_id": "branch_01MARX86MM3S0WG2TV6K4MB9Z6",
+      "run_id": "branch_01MASRK6R5DA1N0BFE74PNKXKF",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01marx796vcn39qh",
+      "task_id": "test_01marmsj086tfsac",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
