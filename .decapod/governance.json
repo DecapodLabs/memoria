@@ -185,6 +185,11 @@
       "id": "ckpt-wtmem-ops-disposition-fix",
       "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for memoria.git-object-store.v1",
       "input_digest": "sha256:c9009f283f3ce1cf50ff04da2fcce2d834020b8f515fd3acec65b08010d88a96"
+    },
+    {
+      "id": "ckpt-wtmem-merge-a038069a",
+      "summary": "Merge origin/main a038069a78dbc4202f5a4239fa3e37f46e275c50 (#254 unknown_derivation) into memoria.git-object-store.v1",
+      "input_digest": "sha256:f623695fcaf7fae194a5152d22d95c569dd796b34044088fa8454cc49fc7bd67"
     }
   ],
   "intents": {
