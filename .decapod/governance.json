@@ -145,6 +145,11 @@
       "proof_refs": [
         "tests/passage_fidelity.rs"
       ]
+    },
+    {
+      "id": "chk-reconcile-2a2eca9e8ae1",
+      "summary": "merge: reconcile origin/main (2a2eca9e8ae1) managed spec projections and governance journal",
+      "input_digest": "sha256:e6b4250ca059577c465a15df901513109d053337395634aa2b9170f64276af64"
     }
   ],
   "intents": {
