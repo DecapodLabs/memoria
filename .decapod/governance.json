@@ -180,6 +180,11 @@
       "id": "ckpt-wtmem-reconcile-v040-digest",
       "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after v0.4.0 Cargo.toml/Cargo.lock release bump (b1523887)",
       "input_digest": "sha256:c23e89efe35d1de149aa4db7c7c7b667bde22baa483b58256af18b6eadbca84b"
+    },
+    {
+      "id": "ckpt-wtmem-ops-disposition-fix",
+      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for memoria.git-object-store.v1",
+      "input_digest": "sha256:c9009f283f3ce1cf50ff04da2fcce2d834020b8f515fd3acec65b08010d88a96"
     }
   ],
   "intents": {
@@ -223,7 +228,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for memoria.git-object-store.v1",
+          "reason": "Updated architecture prose for memoria.git-object-store.v1 and reconciled v0.4.0 proof digest.",
           "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
           "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
           "spec_material_hash": "fd10a9a7be916fb824e034530ad2e9efc586e5dba18a343504f750f03840f73c"
@@ -231,15 +236,15 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for memoria.git-object-store.v1",
+          "reason": "Updated interface contracts for memoria.git-object-store.v1 and reconciled v0.4.0 proof digest.",
           "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
           "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
           "spec_material_hash": "ed8252bb17a4cb3f20735eebdf81df3456b070a4a00124b115bf1b1aec198d3e"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for memoria.git-object-store.v1",
+          "reason": "Reviewed OPERATIONS.md after v0.4.0 sync: authored operational runbooks remain accurate with no new operational procedures required for memoria.git-object-store.v1; only generated attestation refreshed.",
           "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
           "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
@@ -247,7 +252,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reconciled [proof.required_profile].reviewed_sources_digest for v0.4.0 Cargo.toml/Cargo.lock bump (b1523887) without altering obligations for memoria.git-object-store.v1",
+          "reason": "Updated security boundary prose for memoria.git-object-store.v1 and reconciled v0.4.0 proof digest.",
           "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
           "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
           "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
@@ -261,7 +266,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798265501Z"
+      "updated_at": "1798266981Z"
     },
     "trajectory": {
       "active_boundaries": [
