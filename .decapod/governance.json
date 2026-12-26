@@ -150,6 +150,14 @@
       "id": "chk-reconcile-2a2eca9e8ae1",
       "summary": "merge: reconcile origin/main (2a2eca9e8ae1) managed spec projections and governance journal",
       "input_digest": "sha256:e6b4250ca059577c465a15df901513109d053337395634aa2b9170f64276af64"
+    },
+    {
+      "id": "quote-134-after-release",
+      "summary": "Preserve review receipts after 0.4.0 metadata integration. Reflection is stale and historical task proof replay failed. No publication claim.",
+      "input_digest": "sha256:81233ffdbb98ad880b0eb8d957236b3b9dbcb2e3d8186f109494c02ce6a1be06",
+      "proof_refs": [
+        "tests/passage_fidelity.rs"
+      ]
     }
   ],
   "intents": {
@@ -286,32 +294,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Grounding separates literal text from similarity and checks context before relocation, independently of the accepted exchange and PRISM changes.",
-          "reviewed_code_fingerprint": "79c8036f729c01e6b080062e13031e853fd89967b9caf30cffbc2083d058c2cd",
-          "reviewed_diff_fingerprint": "b18b234d65f245751f7d2c51683801ccf7c3314db5c4f84a437a30f071205ec7",
+          "reviewed_code_fingerprint": "073d9877f464daf7a84589614503b46053a183a38039f11e9a2cffa651ecd3b8",
+          "reviewed_diff_fingerprint": "6d55dc884d91bf285b38928fc4e3098dca96db191fab1d6f473b48023b949da3",
           "spec_material_hash": "8164c04c7183ab4246b02926ea3c446c12446b94694b14ecf59c7b4673da385c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Direct quotation findings and context constraints apply to the existing assertion and selection APIs. Exchange and cursor contracts are unchanged.",
-          "reviewed_code_fingerprint": "79c8036f729c01e6b080062e13031e853fd89967b9caf30cffbc2083d058c2cd",
-          "reviewed_diff_fingerprint": "b18b234d65f245751f7d2c51683801ccf7c3314db5c4f84a437a30f071205ec7",
+          "reviewed_code_fingerprint": "073d9877f464daf7a84589614503b46053a183a38039f11e9a2cffa651ecd3b8",
+          "reviewed_diff_fingerprint": "6d55dc884d91bf285b38928fc4e3098dca96db191fab1d6f473b48023b949da3",
           "spec_material_hash": "f1e88651702de769f1e763b4a248bb9f60c1e423a7d462a32b3af52e881ea971"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "The changes use existing selection and draft checks without modifying storage, migration, deployment or synchronization behavior.",
-          "reviewed_code_fingerprint": "79c8036f729c01e6b080062e13031e853fd89967b9caf30cffbc2083d058c2cd",
-          "reviewed_diff_fingerprint": "b18b234d65f245751f7d2c51683801ccf7c3314db5c4f84a437a30f071205ec7",
+          "reviewed_code_fingerprint": "073d9877f464daf7a84589614503b46053a183a38039f11e9a2cffa651ecd3b8",
+          "reviewed_diff_fingerprint": "6d55dc884d91bf285b38928fc4e3098dca96db191fab1d6f473b48023b949da3",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Existing reader permissions filter assertions before matching. No new source, credential or broader access is required.",
-          "reviewed_code_fingerprint": "79c8036f729c01e6b080062e13031e853fd89967b9caf30cffbc2083d058c2cd",
-          "reviewed_diff_fingerprint": "b18b234d65f245751f7d2c51683801ccf7c3314db5c4f84a437a30f071205ec7",
+          "reviewed_code_fingerprint": "073d9877f464daf7a84589614503b46053a183a38039f11e9a2cffa651ecd3b8",
+          "reviewed_diff_fingerprint": "6d55dc884d91bf285b38928fc4e3098dca96db191fab1d6f473b48023b949da3",
           "spec_material_hash": "409ecc10ac16e99614d393e66c6ea4bd8cb72c7de371600c01ae3ed220c2410d"
         }
       ],
@@ -323,7 +331,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798263548Z"
+      "updated_at": "1798263914Z"
     },
     "trajectory": {
       "active_boundaries": [
