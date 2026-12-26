@@ -138,6 +138,14 @@
       "proof_refs": [
         "tests/cloud_routing_and_object_cli.rs"
       ]
+    },
+    {
+      "id": "protect-244-current-review",
+      "summary": "Bind spec review and exact candidate evidence to the accepted target",
+      "input_digest": "sha256:1893e4c483bfba55a81c4d52bff553bc68239c813c92b5c80c14af0fbe0a33e6",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs"
+      ]
     }
   ],
   "intents": {
@@ -205,11 +213,72 @@
               "src/sync.rs",
               "tests/cloud_routing_and_object_cli.rs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:2342917e824b66439e03347db66973b375e49490808d31eea34832a63e46435a",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:e5b2afb104bd12df7fefd7207e51c78c8d2c324ce9e41bc12da0fda41d5ac998",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:9e648ef9b5185c3ec7302616902c95862f9143d08f38ec3a6df0a412445eeaa2"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "protect-244-current-reviewed",
+            "touched_paths": [
+              "src/sync.rs",
+              "tests/cloud_routing_and_object_cli.rs"
+            ]
           }
         ],
         "task_id": "test_01marmsj086tfsac"
       },
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Separate checked worktree integration from ref-only updates. Preserve existing reconciliation and storage.",
+          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
+          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
+          "spec_material_hash": "db35b838e3bf1d12177629cad8a845b3c6f58b441b0d76b9515057ce7b87f730"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Sync returns an error on a dirty or locked checkout and rejects updating another checked-out branch.",
+          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
+          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
+          "spec_material_hash": "f5eb82107a9995baa98128425a72848f9d7cbea0fe2cc2fbf4a2f33ba69861b8"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Existing commands and routing are retained. No new storage, service or deployment changes.",
+          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
+          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
+          "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Existing backend access and storage permissions are unchanged. A checkout failure confers no new authority.",
+          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
+          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
+          "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Preserve local changes on cloud Git integration (#244)",
@@ -218,7 +287,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798270982Z"
+      "updated_at": "1798271358Z"
     },
     "trajectory": {
       "active_boundaries": [
