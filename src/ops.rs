@@ -2845,6 +2845,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         "status": "ok",
         "revision": commit,
         "query": query,
+        "current_answer_source": "evidence.remembered_facts",
         "matches": matches,
         "evidence": evidence,
         "offline": offline,
@@ -2858,7 +2859,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         "retry_safe": true,
         "missing_capability": Value::Null,
         "human_decision_required": false,
-        "next_action": "Answer strictly from returned matches and citations."
+        "next_action": "Use evidence.remembered_facts for current applicability; raw matches preserve historical relevance and label superseded records."
     }))
 }
 

@@ -2561,3 +2561,862 @@ pub fn extract_authorized_document(req: &AuthorizedExtractRequest) -> Result<Aut
         redaction_applied,
     })
 }
+
+// ---------------------------------------------------------------------------
+// Content-keyed per-record intake receipts & bounded transient retry (#122, #244)
+// ---------------------------------------------------------------------------
+
+/// Per-record intake receipt outcome distinguishing direct admission, content-keyed
+/// deduplication across resumed partial batches, recovery after bounded transient retries,
+/// permanent failures (never retried), and missing expected semantic relationships.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IntakeReceiptStatus {
+    Admitted,
+    Deduplicated,
+    RetriedTransient,
+    PermanentFailure,
+    MissingExpectedLink,
+}
+
+/// Content-keyed per-record intake receipt (#122, #244).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntakeRecordReceipt {
+    pub source_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_revision: Option<String>,
+    pub segment_index: usize,
+    pub content_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_id: Option<u32>,
+    pub status: IntakeReceiptStatus,
+    pub attempts: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+}
+
+enum AttemptFetchOutcome {
+    Succeeded(TransportResponse),
+    Transient {
+        fetch_status: FetchStatus,
+        health: SourceHealth,
+        error_code: String,
+        reason: String,
+    },
+    Permanent {
+        fetch_status: FetchStatus,
+        health: SourceHealth,
+        error_code: String,
+        reason: String,
+    },
+}
+
+fn execute_single_fetch_attempt(
+    initial_url: &str,
+    req: &RetainCitedRequest,
+    bookmark: &ReadingListEntry,
+    transport: &dyn CitedTransport,
+) -> AttemptFetchOutcome {
+    let mut current_url = initial_url.to_owned();
+    let mut total_elapsed_ms: u64 = 0;
+    let mut redirects_followed: u8 = 0;
+
+    loop {
+        let t_req = TransportRequest {
+            url: current_url.clone(),
+            resolved_revision: req
+                .requested_revision
+                .clone()
+                .or_else(|| bookmark.pinned_revision.clone()),
+            max_bytes: req.policy.max_bytes,
+            timeout_ms: req.policy.max_duration_ms.saturating_sub(total_elapsed_ms),
+            forward_ambient_credentials: false,
+        };
+        let resp = match transport.fetch(&t_req) {
+            Ok(r) => r,
+            Err(TransportError::Offline(reason)) => {
+                return AttemptFetchOutcome::Transient {
+                    fetch_status: FetchStatus::Offline,
+                    health: SourceHealth::Inaccessible {
+                        reason: "offline".into(),
+                    },
+                    error_code: "offline".into(),
+                    reason,
+                };
+            }
+            Err(TransportError::TimedOut(ms)) => {
+                return AttemptFetchOutcome::Transient {
+                    fetch_status: FetchStatus::TimedOut,
+                    health: SourceHealth::Inaccessible {
+                        reason: format!("timed_out_after_{ms}ms"),
+                    },
+                    error_code: "timed_out".into(),
+                    reason: format!("timed out after {ms}ms"),
+                };
+            }
+            Err(TransportError::Denied(reason)) => {
+                return AttemptFetchOutcome::Permanent {
+                    fetch_status: FetchStatus::Denied,
+                    health: SourceHealth::Inaccessible {
+                        reason: "access_denied".into(),
+                    },
+                    error_code: "denied".into(),
+                    reason,
+                };
+            }
+            Err(TransportError::TooLarge {
+                observed_bytes,
+                limit_bytes,
+            }) => {
+                return AttemptFetchOutcome::Permanent {
+                    fetch_status: FetchStatus::TooLarge,
+                    health: SourceHealth::Inaccessible {
+                        reason: format!("too_large_{observed_bytes}_over_{limit_bytes}"),
+                    },
+                    error_code: "too_large".into(),
+                    reason: format!("response {observed_bytes} bytes exceeds limit {limit_bytes}"),
+                };
+            }
+            Err(TransportError::NotFound(reason)) => {
+                return AttemptFetchOutcome::Permanent {
+                    fetch_status: FetchStatus::NotFound,
+                    health: SourceHealth::Deleted {
+                        detected_at: Some(req.retrieved_at.clone()),
+                    },
+                    error_code: "not_found".into(),
+                    reason,
+                };
+            }
+            Err(TransportError::Other(reason)) => {
+                return AttemptFetchOutcome::Permanent {
+                    fetch_status: FetchStatus::TransportError,
+                    health: SourceHealth::Inaccessible {
+                        reason: "transport_error".into(),
+                    },
+                    error_code: "transport_error".into(),
+                    reason,
+                };
+            }
+        };
+
+        total_elapsed_ms = total_elapsed_ms.saturating_add(resp.elapsed_ms);
+        if total_elapsed_ms > req.policy.max_duration_ms {
+            return AttemptFetchOutcome::Transient {
+                fetch_status: FetchStatus::TimedOut,
+                health: SourceHealth::Inaccessible {
+                    reason: "time_budget_exceeded".into(),
+                },
+                error_code: "timed_out".into(),
+                reason: format!("elapsed {total_elapsed_ms}ms exceeded budget"),
+            };
+        }
+
+        if matches!(resp.status_code, 301 | 302 | 303 | 307 | 308) {
+            if redirects_followed >= req.policy.max_redirects {
+                return AttemptFetchOutcome::Permanent {
+                    fetch_status: FetchStatus::RedirectBlocked,
+                    health: SourceHealth::Inaccessible {
+                        reason: "redirect_limit_exceeded".into(),
+                    },
+                    error_code: "redirect_blocked".into(),
+                    reason: "max_redirects exceeded".into(),
+                };
+            }
+            let Some(loc) = resp.redirect_location.as_deref() else {
+                return AttemptFetchOutcome::Permanent {
+                    fetch_status: FetchStatus::RedirectBlocked,
+                    health: SourceHealth::Inaccessible {
+                        reason: "redirect_missing_location".into(),
+                    },
+                    error_code: "redirect_blocked".into(),
+                    reason: "redirect missing location".into(),
+                };
+            };
+            match validate_retrieval_url(loc, req.policy.allowed_hosts.as_ref()) {
+                Ok(safe_loc) => {
+                    redirects_followed += 1;
+                    current_url = safe_loc;
+                    continue;
+                }
+                Err(reason) => {
+                    return AttemptFetchOutcome::Permanent {
+                        fetch_status: FetchStatus::RedirectBlocked,
+                        health: SourceHealth::Inaccessible {
+                            reason: format!("restricted_redirect:{reason}"),
+                        },
+                        error_code: "unsafe_url".into(),
+                        reason,
+                    };
+                }
+            }
+        }
+
+        if resp.status_code == 401 || resp.status_code == 403 {
+            return AttemptFetchOutcome::Permanent {
+                fetch_status: FetchStatus::Denied,
+                health: SourceHealth::Inaccessible {
+                    reason: format!("http_{}", resp.status_code),
+                },
+                error_code: "denied".into(),
+                reason: format!("http {}", resp.status_code),
+            };
+        }
+
+        if resp.status_code == 404 || resp.status_code == 410 {
+            return AttemptFetchOutcome::Permanent {
+                fetch_status: FetchStatus::NotFound,
+                health: SourceHealth::Deleted {
+                    detected_at: Some(req.retrieved_at.clone()),
+                },
+                error_code: "not_found".into(),
+                reason: format!("http {}", resp.status_code),
+            };
+        }
+
+        if resp.body.len() > req.policy.max_bytes {
+            return AttemptFetchOutcome::Permanent {
+                fetch_status: FetchStatus::TooLarge,
+                health: SourceHealth::Inaccessible {
+                    reason: "response_exceeds_max_bytes".into(),
+                },
+                error_code: "too_large".into(),
+                reason: format!(
+                    "response {} bytes exceeds max_bytes {}",
+                    resp.body.len(),
+                    req.policy.max_bytes
+                ),
+            };
+        }
+
+        return AttemptFetchOutcome::Succeeded(resp);
+    }
+}
+
+/// Bounded transient-retry cited intake emitting content-keyed per-record receipts,
+/// idempotent partial-batch continuation (zero duplicate already-admitted segments),
+/// permanent-error fail-fast (zero retries on Denied/TooLarge/Malformed/UnsafeUrl),
+/// and explicit reporting of `missing_relationships` (#122, #244).
+pub fn retain_cited_content_with_retries(
+    req: &RetainCitedRequest,
+    transport: &dyn CitedTransport,
+    max_retries: u8,
+    expected_relationships: &[String],
+) -> Result<Value> {
+    if req.policy.allow_ambient_credentials {
+        return Err("policy_violation: ambient credential forwarding is strictly forbidden".into());
+    }
+    if req.policy.max_depth > 1 {
+        return Err("policy_violation: max_depth exceeds bounded retrieval limit".into());
+    }
+
+    let base_commit = revision(&req.base)?;
+    let snap = Snapshot::load(&base_commit)?;
+    let all_bookmarks = load_all_reading_entries(&base_commit)?;
+    let bookmark = all_bookmarks
+        .get(&req.bookmark_node_id)
+        .ok_or_else(|| format!("unknown reading-list bookmark node {}", req.bookmark_node_id))?;
+
+    if !req.policy.explicit_retention_requested {
+        return Ok(json!({
+            "bookmark_node_id": req.bookmark_node_id,
+            "bookmark_preserved": true,
+            "canonical_source": bookmark.canonical_url,
+            "fetch_status": FetchStatus::SkippedNotRequested,
+            "extraction_status": ExtractionStatus::NotRun,
+            "searchable_coverage": bookmark.coverage,
+            "attempts": 0,
+            "max_retries": max_retries,
+            "passages_committed": 0,
+            "admitted_count": 0,
+            "deduplicated_count": 0,
+            "receipts": [],
+            "missing_relationships": expected_relationships,
+            "semantic_capture_complete": false,
+            "retryable": true,
+            "commit": base_commit,
+        }));
+    }
+
+    let initial_url = match validate_retrieval_url(
+        &bookmark.canonical_url,
+        req.policy.allowed_hosts.as_ref(),
+    ) {
+        Ok(u) => u,
+        Err(reason) => {
+            let new_commit = update_bookmark_status(
+                &base_commit,
+                &req.branch,
+                &snap,
+                req.bookmark_node_id,
+                SourceHealth::Inaccessible {
+                    reason: reason.clone(),
+                },
+                None,
+                req.retrieved_at_unix,
+            )?;
+            let receipt = IntakeRecordReceipt {
+                source_url: bookmark.canonical_url.clone(),
+                resolved_revision: req
+                    .requested_revision
+                    .clone()
+                    .or_else(|| bookmark.pinned_revision.clone()),
+                segment_index: 0,
+                content_sha256: sha256_hex(bookmark.canonical_url.as_bytes()),
+                record_id: None,
+                status: IntakeReceiptStatus::PermanentFailure,
+                attempts: 1,
+                error_code: Some("unsafe_url".into()),
+            };
+            return Ok(json!({
+                "bookmark_node_id": req.bookmark_node_id,
+                "bookmark_preserved": true,
+                "canonical_source": bookmark.canonical_url,
+                "fetch_status": FetchStatus::Denied,
+                "extraction_status": ExtractionStatus::NotRun,
+                "searchable_coverage": bookmark.coverage,
+                "attempts": 1,
+                "max_retries": max_retries,
+                "passages_committed": 0,
+                "admitted_count": 0,
+                "deduplicated_count": 0,
+                "receipts": [receipt],
+                "missing_relationships": expected_relationships,
+                "semantic_capture_complete": false,
+                "retryable": false,
+                "reason": reason,
+                "commit": new_commit,
+            }));
+        }
+    };
+
+    let max_attempts = 1u8.saturating_add(max_retries);
+    let mut attempts: u8 = 0;
+    let response = loop {
+        attempts = attempts.saturating_add(1);
+        match execute_single_fetch_attempt(&initial_url, req, bookmark, transport) {
+            AttemptFetchOutcome::Succeeded(resp) => break resp,
+            AttemptFetchOutcome::Transient {
+                fetch_status,
+                health,
+                error_code,
+                reason,
+            } => {
+                if attempts < max_attempts {
+                    continue;
+                }
+                let new_commit = update_bookmark_status(
+                    &base_commit,
+                    &req.branch,
+                    &snap,
+                    req.bookmark_node_id,
+                    health,
+                    None,
+                    req.retrieved_at_unix,
+                )?;
+                let receipt = IntakeRecordReceipt {
+                    source_url: bookmark.canonical_url.clone(),
+                    resolved_revision: req
+                        .requested_revision
+                        .clone()
+                        .or_else(|| bookmark.pinned_revision.clone()),
+                    segment_index: 0,
+                    content_sha256: sha256_hex(bookmark.canonical_url.as_bytes()),
+                    record_id: None,
+                    status: IntakeReceiptStatus::PermanentFailure,
+                    attempts,
+                    error_code: Some(format!("transient_retries_exhausted:{error_code}")),
+                };
+                return Ok(json!({
+                    "bookmark_node_id": req.bookmark_node_id,
+                    "bookmark_preserved": true,
+                    "canonical_source": bookmark.canonical_url,
+                    "fetch_status": fetch_status,
+                    "extraction_status": ExtractionStatus::NotRun,
+                    "searchable_coverage": bookmark.coverage,
+                    "attempts": attempts,
+                    "max_retries": max_retries,
+                    "passages_committed": 0,
+                    "admitted_count": 0,
+                    "deduplicated_count": 0,
+                    "receipts": [receipt],
+                    "missing_relationships": expected_relationships,
+                    "semantic_capture_complete": false,
+                    "retryable": true,
+                    "reason": reason,
+                    "commit": new_commit,
+                }));
+            }
+            AttemptFetchOutcome::Permanent {
+                fetch_status,
+                health,
+                error_code,
+                reason,
+            } => {
+                let new_commit = update_bookmark_status(
+                    &base_commit,
+                    &req.branch,
+                    &snap,
+                    req.bookmark_node_id,
+                    health,
+                    None,
+                    req.retrieved_at_unix,
+                )?;
+                let receipt = IntakeRecordReceipt {
+                    source_url: bookmark.canonical_url.clone(),
+                    resolved_revision: req
+                        .requested_revision
+                        .clone()
+                        .or_else(|| bookmark.pinned_revision.clone()),
+                    segment_index: 0,
+                    content_sha256: sha256_hex(bookmark.canonical_url.as_bytes()),
+                    record_id: None,
+                    status: IntakeReceiptStatus::PermanentFailure,
+                    attempts,
+                    error_code: Some(error_code),
+                };
+                return Ok(json!({
+                    "bookmark_node_id": req.bookmark_node_id,
+                    "bookmark_preserved": true,
+                    "canonical_source": bookmark.canonical_url,
+                    "fetch_status": fetch_status,
+                    "extraction_status": ExtractionStatus::NotRun,
+                    "searchable_coverage": bookmark.coverage,
+                    "attempts": attempts,
+                    "max_retries": max_retries,
+                    "passages_committed": 0,
+                    "admitted_count": 0,
+                    "deduplicated_count": 0,
+                    "receipts": [receipt],
+                    "missing_relationships": expected_relationships,
+                    "semantic_capture_complete": false,
+                    "retryable": false,
+                    "reason": reason,
+                    "commit": new_commit,
+                }));
+            }
+        }
+    };
+
+    let doc_content_sha256 = sha256_hex(&response.body);
+    let canonical_source = canonicalize_reading_url(
+        &bookmark.canonical_url,
+        Some(&bookmark.scope),
+        response
+            .resolved_revision
+            .as_deref()
+            .or(bookmark.pinned_revision.as_deref()),
+    )
+    .map(|i| i.canonical_url)
+    .unwrap_or_else(|_| bookmark.canonical_url.clone());
+
+    let (extraction_status, raw_chunks) =
+        parse_by_content_type(&response.content_type, &response.body, response.truncated);
+
+    if raw_chunks.is_empty() {
+        let new_commit = update_bookmark_status(
+            &base_commit,
+            &req.branch,
+            &snap,
+            req.bookmark_node_id,
+            SourceHealth::Inaccessible {
+                reason: "malformed_or_unparseable_content".into(),
+            },
+            None,
+            req.retrieved_at_unix,
+        )?;
+        let receipt = IntakeRecordReceipt {
+            source_url: canonical_source.clone(),
+            resolved_revision: response.resolved_revision.clone(),
+            segment_index: 0,
+            content_sha256: doc_content_sha256.clone(),
+            record_id: None,
+            status: IntakeReceiptStatus::PermanentFailure,
+            attempts,
+            error_code: Some("malformed".into()),
+        };
+        return Ok(json!({
+            "bookmark_node_id": req.bookmark_node_id,
+            "bookmark_preserved": true,
+            "canonical_source": canonical_source,
+            "resolved_revision": response.resolved_revision,
+            "content_sha256": doc_content_sha256,
+            "fetch_status": FetchStatus::Succeeded,
+            "extraction_status": extraction_status,
+            "searchable_coverage": bookmark.coverage,
+            "attempts": attempts,
+            "max_retries": max_retries,
+            "passages_committed": 0,
+            "admitted_count": 0,
+            "deduplicated_count": 0,
+            "receipts": [receipt],
+            "missing_relationships": expected_relationships,
+            "semantic_capture_complete": false,
+            "retryable": false,
+            "commit": new_commit,
+        }));
+    }
+
+    // Index already-admitted passages for `canonical_source` by content-keyed segment SHA-256
+    // so interrupted partial batches resume cleanly without duplicating committed segments!
+    let existing_passages = load_all_cited_passages(&base_commit)?;
+    let mut existing_by_seg_sha: Map<String, u32> = Map::new();
+    let mut previous_digest: Option<String> = None;
+    let mut latest_prev_ts = i64::MIN;
+    for (&nid, p) in &existing_passages {
+        if p.canonical_source == canonical_source && p.statement_kind == StatementKind::AuthorStatement
+        {
+            existing_by_seg_sha.insert(sha256_hex(p.text.as_bytes()), nid);
+            if p.content_sha256 != doc_content_sha256 && p.retrieved_at_unix >= latest_prev_ts {
+                latest_prev_ts = p.retrieved_at_unix;
+                previous_digest = Some(p.content_sha256.clone());
+            }
+        }
+    }
+
+    let searchable_coverage = match extraction_status {
+        ExtractionStatus::Complete => ContentCoverage::FullRetainedContent,
+        ExtractionStatus::Partial => ContentCoverage::PartialContent,
+        ExtractionStatus::Malformed | ExtractionStatus::NotRun => ContentCoverage::BookmarkOnly,
+    };
+    let new_health = if let Some(ref prev_dig) = previous_digest {
+        SourceHealth::Changed {
+            previous_digest: Some(prev_dig.clone()),
+            current_digest: Some(doc_content_sha256.clone()),
+        }
+    } else {
+        SourceHealth::Available
+    };
+
+    let mut next_node_id = snap.records.keys().next_back().copied().unwrap_or(0) + 1;
+    let source_label = format!("cited:{canonical_source}");
+    let (source_id, new_sources) = match snap.graph.sources.iter().find(|(_, v)| *v == &source_label)
+    {
+        Some((&id, _)) => (id, Map::new()),
+        None => {
+            let id = snap.graph.sources.keys().next_back().copied().unwrap_or(0) + 1;
+            let mut m = Map::new();
+            m.insert(id, source_label);
+            (id, m)
+        }
+    };
+    let (time_id, new_times) = match snap.graph.times.iter().find(|(_, v)| *v == &req.retrieved_at) {
+        Some((&id, _)) => (id, Map::new()),
+        None => {
+            let id = snap.graph.times.keys().next_back().copied().unwrap_or(0) + 1;
+            let mut m = Map::new();
+            m.insert(id, req.retrieved_at.clone());
+            (id, m)
+        }
+    };
+
+    let mut nodes_to_commit = Vec::new();
+    let mut auxiliary_map = Map::new();
+    let mut bitemporal_map = Map::new();
+    let mut passage_node_ids = Vec::new();
+    let mut receipts: Vec<IntakeRecordReceipt> = Vec::new();
+    let mut admitted_count = 0usize;
+    let mut deduplicated_count = 0usize;
+    let mut extracted_text_corpus = String::new();
+
+    for (seg_idx, chunk) in raw_chunks.iter().enumerate() {
+        let (clean_text, was_redacted) = redact_sensitive_text(&chunk.text);
+        extracted_text_corpus.push_str(&clean_text);
+        extracted_text_corpus.push('\n');
+        let seg_sha = sha256_hex(clean_text.as_bytes());
+
+        if let Some(&existing_nid) = existing_by_seg_sha.get(&seg_sha) {
+            deduplicated_count += 1;
+            receipts.push(IntakeRecordReceipt {
+                source_url: canonical_source.clone(),
+                resolved_revision: response.resolved_revision.clone(),
+                segment_index: seg_idx,
+                content_sha256: seg_sha,
+                record_id: Some(existing_nid),
+                status: IntakeReceiptStatus::Deduplicated,
+                attempts,
+                error_code: None,
+            });
+            continue;
+        }
+
+        let node_id = next_node_id;
+        next_node_id += 1;
+        existing_by_seg_sha.insert(seg_sha.clone(), node_id);
+
+        let scan = inspect_untrusted_text(
+            &clean_text,
+            chunk.section.as_deref(),
+            Some(&canonical_source),
+            None,
+        );
+        let mut findings = Vec::new();
+        if let Some(arr) = scan["findings"].as_array() {
+            for f in arr {
+                if let (Some(cat), Some(pat)) = (f["category"].as_str(), f["pattern"].as_str()) {
+                    findings.push(format!("{cat}:{pat}"));
+                }
+            }
+        }
+        let quarantined = !findings.is_empty();
+
+        let passage_id = sha256_hex(
+            format!(
+                "{}|{}|{}|{}|{}",
+                canonical_source,
+                response
+                    .resolved_revision
+                    .as_deref()
+                    .unwrap_or(&doc_content_sha256),
+                chunk.page.unwrap_or(0),
+                chunk.section.as_deref().unwrap_or(""),
+                clean_text
+            )
+            .as_bytes(),
+        );
+
+        let passage = CitedPassage {
+            schema_version: CITED_PASSAGE_SCHEMA_VERSION.to_owned(),
+            passage_id: passage_id.clone(),
+            bookmark_node_id: req.bookmark_node_id,
+            canonical_source: canonical_source.clone(),
+            resolved_revision: response.resolved_revision.clone(),
+            content_sha256: doc_content_sha256.clone(),
+            retrieved_at: req.retrieved_at.clone(),
+            retrieved_at_unix: req.retrieved_at_unix,
+            page: chunk.page,
+            section: chunk.section.clone(),
+            statement_kind: StatementKind::AuthorStatement,
+            text: clean_text.clone(),
+            supersedes_digest: previous_digest.clone(),
+            untrusted_data: true,
+            quarantined,
+            injection_findings: findings,
+            redaction_applied: was_redacted,
+        };
+
+        let wire_payload = truncate_utf8_bytes(&clean_text, MAX_WIRE_PAYLOAD_BYTES);
+        let mut aux = if clean_text.len() > MAX_WIRE_PAYLOAD_BYTES {
+            AuxiliaryRecord::with_long_body(node_id, Some(passage_id), clean_text)
+        } else {
+            AuxiliaryRecord {
+                node_id,
+                external_id: Some(passage_id),
+                ..Default::default()
+            }
+        };
+        aux.metadata.insert(
+            AUX_CITED_PASSAGE_KEY.into(),
+            serde_json::to_value(&passage).map_err(|e| format!("encode cited passage: {e}"))?,
+        );
+        auxiliary_map.insert(node_id, aux);
+
+        let mut metadata = Map::new();
+        metadata.insert("sensitivity".into(), req.policy.sensitivity);
+        metadata.insert("node_kind".into(), 6);
+        metadata.insert("source_kind".into(), 2);
+        metadata.insert("derivation_kind".into(), 1);
+
+        nodes_to_commit.push(Input {
+            id: node_id,
+            payload: wire_payload,
+            source: source_id,
+            time: time_id,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&metadata)
+                    .map_err(|e| e.to_string())?,
+            ),
+            context: Context {
+                provenance: format!("cited_passage:{}", &doc_content_sha256[..16]),
+                labels: Set::new(),
+                edges: vec![Edge {
+                    kind: "derived_from".into(),
+                    target: req.bookmark_node_id,
+                    reason: Some("bounded_cited_retrieval".into()),
+                    asserted_by: Some("memoria-cited-retrieval".into()),
+                    evidence_ref: Some(doc_content_sha256.clone()),
+                    source_revision: response.resolved_revision.clone(),
+                }],
+            },
+            replaces: false,
+        });
+
+        let mut bt = BitemporalRecord {
+            temporal: TemporalEnvelope {
+                known_at: Some(TemporalPoint::exact(req.retrieved_at_unix)),
+                observation_time: Some(TemporalPoint::exact(req.retrieved_at_unix)),
+                ..Default::default()
+            },
+            retention_until: req.policy.retention_until,
+            ..Default::default()
+        };
+        bt.dimensions.sensitivity = Some(req.policy.sensitivity);
+        bitemporal_map.insert(node_id, bt);
+        passage_node_ids.push(node_id);
+        admitted_count += 1;
+
+        receipts.push(IntakeRecordReceipt {
+            source_url: canonical_source.clone(),
+            resolved_revision: response.resolved_revision.clone(),
+            segment_index: seg_idx,
+            content_sha256: seg_sha,
+            record_id: Some(node_id),
+            status: if attempts > 1 {
+                IntakeReceiptStatus::RetriedTransient
+            } else {
+                IntakeReceiptStatus::Admitted
+            },
+            attempts,
+            error_code: None,
+        });
+    }
+
+    // Check expected semantic relationships explicitly (never infer complete semantic capture
+    // from fetch/extraction success alone!).
+    let mut extracted_links: Vec<String> = Vec::new();
+    if let Ok(body_str) = std::str::from_utf8(&response.body) {
+        if let Ok(ext) = extract_authorized_document(&AuthorizedExtractRequest {
+            content_type: response.content_type.clone(),
+            body: body_str.to_owned(),
+            source_url: Some(canonical_source.clone()),
+            truncated: response.truncated,
+            max_bytes: Some(req.policy.max_bytes),
+        }) {
+            for link in &ext.preserved_links {
+                if let Some(href) = link.get("href").and_then(Value::as_str) {
+                    extracted_links.push(href.to_ascii_lowercase());
+                }
+                if let Some(text) = link.get("text").and_then(Value::as_str) {
+                    extracted_links.push(text.to_ascii_lowercase());
+                }
+            }
+        }
+    }
+    let corpus_low = extracted_text_corpus.to_ascii_lowercase();
+    let mut missing_relationships: Vec<String> = Vec::new();
+    for (miss_offset, expected) in expected_relationships.iter().enumerate() {
+        let needle = expected.trim();
+        if needle.is_empty() {
+            continue;
+        }
+        let needle_low = needle.to_ascii_lowercase();
+        let found = corpus_low.contains(&needle_low)
+            || extracted_links.iter().any(|l| l.contains(&needle_low));
+        if !found {
+            missing_relationships.push(needle.to_owned());
+            receipts.push(IntakeRecordReceipt {
+                source_url: canonical_source.clone(),
+                resolved_revision: response.resolved_revision.clone(),
+                segment_index: raw_chunks.len() + miss_offset,
+                content_sha256: sha256_hex(needle.as_bytes()),
+                record_id: None,
+                status: IntakeReceiptStatus::MissingExpectedLink,
+                attempts,
+                error_code: Some("missing_expected_link".into()),
+            });
+        }
+    }
+
+    let final_commit = if !nodes_to_commit.is_empty() || bookmark.coverage != searchable_coverage {
+        let bm_node = &snap.records[&req.bookmark_node_id];
+        let bm_ctx = &snap.graph.nodes[&req.bookmark_node_id];
+        let bm_spec = format!("{base_commit}:note-data/aux/{}.json", req.bookmark_node_id);
+        let raw_bm_aux = git(&["cat-file", "blob", &bm_spec], &[])
+            .map_err(|_| format!("bookmark {} missing aux", req.bookmark_node_id))?;
+        let mut bm_aux: AuxiliaryRecord =
+            serde_json::from_slice(&raw_bm_aux).map_err(|e| format!("parse bm aux: {e}"))?;
+        let mut bm_entry: ReadingListEntry = serde_json::from_value(
+            bm_aux
+                .metadata
+                .get(AUX_READING_LIST_KEY)
+                .cloned()
+                .ok_or("bookmark missing reading_list_entry")?,
+        )
+        .map_err(|e| format!("decode bm reading entry: {e}"))?;
+        bm_entry.source_health = new_health.clone();
+        bm_entry.coverage = searchable_coverage;
+        bm_entry.state_updated_at_unix = req.retrieved_at_unix;
+        bm_aux.metadata.insert(
+            AUX_READING_LIST_KEY.into(),
+            serde_json::to_value(&bm_entry)
+                .map_err(|e| format!("encode bm reading entry: {e}"))?,
+        );
+        auxiliary_map.insert(req.bookmark_node_id, bm_aux);
+
+        let bm_meta: Map<String, u8> = Field::ALL
+            .into_iter()
+            .filter_map(|f| {
+                bm_node
+                    .metadata
+                    .get(f)
+                    .map(|v| (f.name().to_owned(), v.logical()))
+            })
+            .collect();
+        nodes_to_commit.push(Input {
+            id: req.bookmark_node_id,
+            payload: bm_node.payload.clone(),
+            source: bm_node.source,
+            time: bm_node.time,
+            metadata: Map::new(),
+            classification: Some(
+                crate::schema::explicit_form_from_logical_map(&bm_meta)
+                    .map_err(|e| e.to_string())?,
+            ),
+            context: bm_ctx.clone(),
+            replaces: true,
+        });
+
+        let res = capture_local(Capture {
+            version: VERSION,
+            base: base_commit,
+            branch: req.branch.clone(),
+            sources: new_sources,
+            times: new_times,
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: bitemporal_map,
+            auxiliary: auxiliary_map,
+            nodes: nodes_to_commit,
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })?;
+        res["commit"].as_str().unwrap_or("").to_owned()
+    } else {
+        base_commit
+    };
+
+    let semantic_capture_complete =
+        extraction_status == ExtractionStatus::Complete && missing_relationships.is_empty();
+
+    Ok(json!({
+        "bookmark_node_id": req.bookmark_node_id,
+        "bookmark_preserved": true,
+        "canonical_source": canonical_source,
+        "resolved_revision": response.resolved_revision,
+        "content_sha256": doc_content_sha256,
+        "previous_digest": previous_digest,
+        "fetch_status": FetchStatus::Succeeded,
+        "extraction_status": extraction_status,
+        "searchable_coverage": searchable_coverage,
+        "source_health": new_health,
+        "attempts": attempts,
+        "max_retries": max_retries,
+        "passages_committed": admitted_count,
+        "admitted_count": admitted_count,
+        "deduplicated_count": deduplicated_count,
+        "passage_node_ids": passage_node_ids,
+        "receipts": receipts,
+        "missing_relationships": missing_relationships,
+        "semantic_capture_complete": semantic_capture_complete,
+        "duplicate_import": admitted_count == 0 && deduplicated_count > 0,
+        "retryable": extraction_status == ExtractionStatus::Partial,
+        "commit": final_commit,
+        "branch": req.branch,
+    }))
+}

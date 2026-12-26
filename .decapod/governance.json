@@ -147,6 +147,11 @@
       "id": "cp-handoff-170-reviews-b4828d0",
       "summary": "Bound all four canonical publication spec reviews onto linear b4828d0 diff for containerized Podman validation",
       "input_digest": "sha256:35eab023682e560a3ef63f9a8e0d47e3f95c4e979abedd79e54f13d96e63f928"
+    },
+    {
+      "id": "cp-handoff-170-merge-e6bd90b",
+      "summary": "Merged origin/main e6bd90b (PR #257) into PR #258 preserving all #243/#244 lifecycle/MCP strict-arg/timeout contracts alongside #170 scoped handoff, reliance recovery, and refreshed specs; 27/27 tests passed across handoff_170, qualification_170_bounded_handoff, qualification_243_244_lifecycle_and_mcp, and mcp_qualification_182",
+      "input_digest": "sha256:d1933392aaac841bfbda6720a216abef0cc9b98f5cbad8f34d78f062e835b9d4"
     }
   ],
   "intents": {

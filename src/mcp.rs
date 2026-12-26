@@ -17,15 +17,160 @@ use crate::ops::{
     withdraw_with_client_context, IbcAckRequest, IbcReplyRequest, IbcSendRequest, RecallRequest,
     ScopedRememberRequest, ScopedReviseRequest, VerifyProvenance, WithdrawRequest,
 };
-use crate::retrieval::scan_injection;
+use crate::retrieval::{
+    evidence_query_v2, scan_injection, EvidenceV2Request, RetrievalCompleteness,
+    RetrievalCompletenessStatus, DEFAULT_STALE_AFTER_SECS,
+};
 use crate::review::{review_dependencies, ContinuityRequest, ReviewRequest};
 use crate::store::status;
 use crate::views::{build_scoped_context_pack, ScopedContextPackRequest};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &["2025-03-26", "2024-11-05"];
 const MAX_FRAME_BYTES: usize = 1024 * 1024; // 1 MiB bounded frame cap
+const MAX_TIMEOUT_MS: u64 = 60_000;
+
+const ALLOWED_RECALL_ARGS: &[&str] = &["query", "limit", "revision", "filter", "timeout_ms"];
+const ALLOWED_PROVENANCE_ARGS: &[&str] = &["target", "revision", "timeout_ms"];
+const ALLOWED_STATUS_ARGS: &[&str] = &["revision", "timeout_ms"];
+const ALLOWED_SCAN_INJECTION_ARGS: &[&str] = &["revision", "node_id", "timeout_ms"];
+const ALLOWED_EVIDENCE_V2_ARGS: &[&str] = &[
+    "query",
+    "revision",
+    "now",
+    "limit",
+    "stale_after_secs",
+    "max_sensitivity",
+    "max_tokens",
+    "max_bytes",
+    "timeout_ms",
+];
+const ALLOWED_VERIFY_PROVENANCE_ARGS: &[&str] =
+    &["evidence", "trusted_revision", "receipt", "timeout_ms"];
+const ALLOWED_CONTEXT_PACK_ARGS: &[&str] = &[
+    "revision",
+    "accepted_tip",
+    "project",
+    "query",
+    "max_sensitivity",
+    "grant",
+    "now_unix",
+    "max_bytes",
+    "max_items",
+    "redact_omitted_counts",
+    "since",
+    "cursor",
+    "as_of",
+    "excerpt_max_bytes",
+    "role",
+    "recipient",
+    "recipient_ref",
+    "reader_id",
+    "alias",
+    "expected_store_id",
+    "authorized_projects",
+    "host_authority_revoked",
+    "check_index",
+    "include_ibc",
+    "include_reliance",
+    "include_references",
+    "delivered_evidence",
+    "verification_claims",
+    "timeout_ms",
+];
+const ALLOWED_REVIEW_DEPENDENCIES_ARGS: &[&str] = &[
+    "from_rev",
+    "to_rev",
+    "now",
+    "stale_after_secs",
+    "max_depth",
+    "max_visits",
+    "max_bytes",
+    "limit",
+    "after",
+    "max_sensitivity",
+    "evidence_observations",
+    "timeout_ms",
+];
+const ALLOWED_REMEMBER_ARGS: &[&str] = &[
+    "text",
+    "source",
+    "title",
+    "url",
+    "labels",
+    "time",
+    "sync",
+    "no_pr",
+    "classification",
+    "supersedes",
+    "supersedes_reason",
+    "evidence_ref",
+    "asserted_by",
+    "source_revision",
+    "links",
+    "expected",
+    "expected_revision",
+    "expected_version",
+    "expected_store",
+    "expected_store_id",
+    "expected_record_sha256",
+    "destination",
+    "audience",
+    "store_kind",
+    "owner_authorized",
+    "owner_authorization",
+    "preview",
+    "approval",
+];
+const ALLOWED_REVISE_ARGS: &[&str] = &[
+    "target_id",
+    "query",
+    "new_text",
+    "reason",
+    "evidence_ref",
+    "source",
+    "labels",
+    "links",
+    "classification",
+    "expected",
+    "expected_revision",
+    "expected_version",
+    "expected_store",
+    "expected_store_id",
+    "expected_record_sha256",
+    "revision",
+    "destination",
+    "audience",
+    "store_kind",
+    "owner_authorized",
+    "owner_authorization",
+    "sync",
+    "no_pr",
+];
+const ALLOWED_WITHDRAW_ARGS: &[&str] = &[
+    "target_id",
+    "reason",
+    "source",
+    "asserted_by",
+    "evidence_ref",
+    "expected",
+    "expected_revision",
+    "expected_version",
+    "expected_store",
+    "expected_store_id",
+    "expected_record_sha256",
+    "destination",
+    "audience",
+    "store_kind",
+    "owner_authorized",
+    "owner_authorization",
+    "derived_view_path",
+    "time",
+    "sync",
+    "no_pr",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Framing {
@@ -43,14 +188,15 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
     let mut tools = vec![
         json!({
             "name": "memoria_recall",
-            "description": "Search accepted-main Memoria records in the configured store. Read-only; returns schema-validated records, attribution, read-time applicability labels, and explicit abstention when absent.",
+            "description": "Search accepted-main Memoria records in the configured store. Read-only; returns schema-validated records, attribution, read-time applicability labels, completeness metadata, and explicit abstention when absent.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "query": { "type": "string", "description": "Natural-language search query" },
-                    "revision": { "type": "string", "description": "Optional pinned Git revision for historical replay" },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
-                    "filter": { "type": "object", "description": "Optional multidimensional classification filter predicate" }
+                    "revision": { "type": "string", "description": "Optional pinned Git revision (defaults to accepted main)" },
+                    "filter": { "type": "object", "description": "Optional multidimensional classification Predicate JSON filter" },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS, "description": "Optional bounded execution timeout in milliseconds" }
                 },
                 "required": ["query"],
                 "additionalProperties": false
@@ -63,9 +209,84 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                 "type": "object",
                 "properties": {
                     "target": { "type": "string", "description": "Node ID or query string" },
-                    "revision": { "type": "string", "description": "Optional Git revision (defaults to accepted main)" }
+                    "revision": { "type": "string", "description": "Optional Git revision (defaults to accepted main)" },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
                 },
                 "required": ["target"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_evidence_v2",
+            "description": "Resolve obsolete-statement-aware grounded evidence, supersession paths, forks, contrary evidence, and non-leaking completeness metadata at a pinned revision.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "Natural-language evidence query" },
+                    "revision": { "type": "string", "description": "Optional pinned Git revision (defaults to HEAD)" },
+                    "now": { "type": "integer", "minimum": 0, "description": "Optional evaluation Unix timestamp seconds" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+                    "stale_after_secs": { "type": "integer", "minimum": 1 },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "max_tokens": { "type": "integer", "minimum": 1 },
+                    "max_bytes": { "type": "integer", "minimum": 1 },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
+                "required": ["query"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_verify_provenance",
+            "description": "Independently recompute inclusion, record SHA-256 binding, and local writer signature policy for a memoria.inclusion.v1 evidence object.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "evidence": { "type": "object", "description": "memoria.inclusion.v1 evidence object" },
+                    "trusted_revision": { "type": "string", "description": "Full independently trusted commit OID" },
+                    "receipt": { "type": "object", "description": "Optional AdmissionReceipt" },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
+                "required": ["evidence"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_context_pack",
+            "description": "Build a bounded, role-scoped, revision-pinned, scope-safe session handoff context pack (#170, #243) prioritizing current verified corrections over superseded records and session summaries, with revision deltas, #169 IBC messages, #176 commitments, #177 aliases, #178 index diagnostics, portable walkthrough/investigation references, and three-fact reliance recovery.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "revision": { "type": "string", "description": "Optional pinned Git revision (defaults to HEAD)" },
+                    "accepted_tip": { "type": "string" },
+                    "project": { "type": "string" },
+                    "query": { "type": "string" },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "grant": { "type": "object" },
+                    "now_unix": { "type": "integer" },
+                    "max_bytes": { "type": "integer", "minimum": 1 },
+                    "max_items": { "type": "integer", "minimum": 1, "maximum": 200 },
+                    "redact_omitted_counts": { "type": "boolean" },
+                    "since": { "type": "string" },
+                    "cursor": { "type": "string" },
+                    "as_of": { "type": "string" },
+                    "excerpt_max_bytes": { "type": "integer", "minimum": 1 },
+                    "role": { "type": "string" },
+                    "recipient": { "type": "string" },
+                    "recipient_ref": { "type": "string" },
+                    "reader_id": { "type": "string" },
+                    "alias": { "type": "string" },
+                    "expected_store_id": { "type": "string" },
+                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
+                    "host_authority_revoked": { "type": "boolean" },
+                    "check_index": { "type": "boolean" },
+                    "include_ibc": { "type": "boolean" },
+                    "include_reliance": { "type": "boolean" },
+                    "include_references": { "type": "boolean" },
+                    "delivered_evidence": { "type": "array", "items": { "type": "object" } },
+                    "verification_claims": { "type": "array", "items": { "type": "object" } },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
                 "additionalProperties": false
             }
         }),
@@ -75,7 +296,8 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "revision": { "type": "string" }
+                    "revision": { "type": "string" },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
                 },
                 "additionalProperties": false
             }
@@ -87,7 +309,8 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                 "type": "object",
                 "properties": {
                     "revision": { "type": "string" },
-                    "node_id": { "type": "integer", "minimum": 1 }
+                    "node_id": { "type": "integer", "minimum": 1 },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
                 },
                 "additionalProperties": false
             }
@@ -115,20 +338,6 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "include_text": { "type": "boolean" }
                 },
                 "required": ["project", "as_of"],
-                "additionalProperties": false
-            }
-        }),
-        json!({
-            "name": "memoria_verify_provenance",
-            "description": "Independently verify inclusion evidence, accepted lineage membership, and out-of-tree SSH writer signature/agent binding policy (#167).",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "evidence": { "type": "object" },
-                    "trusted_revision": { "type": "string" },
-                    "receipt": { "type": "object" }
-                },
-                "required": ["evidence"],
                 "additionalProperties": false
             }
         }),
@@ -204,44 +413,6 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
             }
         }),
         json!({
-            "name": "memoria_context_pack",
-            "description": "Read-only bounded, role-scoped handoff projection pinned to one accepted Git revision with revision deltas, #169 IBC messages, #176 commitments, #177 aliases, #178 index diagnostics, portable walkthrough/investigation references, and three-fact reliance recovery (#170).",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "revision": { "type": "string" },
-                    "accepted_tip": { "type": "string" },
-                    "project": { "type": "string" },
-                    "query": { "type": "string" },
-                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
-                    "grant": { "type": "object" },
-                    "now_unix": { "type": "integer" },
-                    "max_bytes": { "type": "integer", "minimum": 1 },
-                    "max_items": { "type": "integer", "minimum": 1 },
-                    "redact_omitted_counts": { "type": "boolean" },
-                    "since": { "type": "string" },
-                    "cursor": { "type": "string" },
-                    "as_of": { "type": "string" },
-                    "excerpt_max_bytes": { "type": "integer", "minimum": 1 },
-                    "role": { "type": "string" },
-                    "recipient": { "type": "string" },
-                    "recipient_ref": { "type": "string" },
-                    "reader_id": { "type": "string" },
-                    "alias": { "type": "string" },
-                    "expected_store_id": { "type": "string" },
-                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
-                    "host_authority_revoked": { "type": "boolean" },
-                    "check_index": { "type": "boolean" },
-                    "include_ibc": { "type": "boolean" },
-                    "include_reliance": { "type": "boolean" },
-                    "include_references": { "type": "boolean" },
-                    "delivered_evidence": { "type": "array", "items": { "type": "object" } },
-                    "verification_claims": { "type": "array", "items": { "type": "object" } }
-                },
-                "additionalProperties": false
-            }
-        }),
-        json!({
             "name": "memoria_review_dependencies",
             "description": "Read-only reverse-dependency review comparing two accepted Git revisions to identify decisions with explicit dependencies on changed, corrected, disputed, or withdrawn premises (#102, #170).",
             "inputSchema": {
@@ -257,7 +428,8 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "limit": { "type": "integer", "minimum": 1 },
                     "after": { "type": "integer", "minimum": 0 },
                     "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
-                    "evidence_observations": { "type": "array", "items": { "type": "object" } }
+                    "evidence_observations": { "type": "array", "items": { "type": "object" } },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
                 },
                 "required": ["from_rev", "to_rev"],
                 "additionalProperties": false
@@ -613,6 +785,169 @@ fn rpc_err(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
+fn rpc_err_with_data(id: Value, code: i64, message: &str, data: Value) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": code, "message": message, "data": data }
+    })
+}
+
+/// Strictly enforce `"additionalProperties": false` at runtime on every MCP tool (#182, #212, #243).
+/// Returns JSON-RPC `-32602` with typed `code: "unknown_argument"` and sorted offending key names.
+pub fn validate_tool_arguments(
+    tool_name: &str,
+    args: &Value,
+    allowed_keys: &[&str],
+) -> Result<(), (i64, String, Value)> {
+    let Some(obj) = args.as_object() else {
+        return Err((
+            -32602,
+            format!("invalid_arguments: tool '{tool_name}' expects a JSON object"),
+            json!({
+                "code": "invalid_arguments",
+                "tool": tool_name
+            }),
+        ));
+    };
+    let mut unknown: Vec<String> = obj
+        .keys()
+        .filter(|k| !allowed_keys.iter().any(|allowed| *allowed == k.as_str()))
+        .cloned()
+        .collect();
+    if !unknown.is_empty() {
+        unknown.sort();
+        return Err((
+            -32602,
+            format!(
+                "unknown_argument: tool '{tool_name}' rejected unexpected argument(s): {}",
+                unknown.join(", ")
+            ),
+            json!({
+                "code": "unknown_argument",
+                "tool": tool_name,
+                "unknown_keys": unknown
+            }),
+        ));
+    }
+    Ok(())
+}
+
+fn parse_timeout_ms(tool_name: &str, args: &Value) -> Result<Option<u64>, (i64, String, Value)> {
+    match args.get("timeout_ms") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => match v.as_u64() {
+            Some(ms) if ms <= MAX_TIMEOUT_MS => Ok(Some(ms)),
+            _ => Err((
+                -32602,
+                format!(
+                    "invalid_arguments: tool '{tool_name}' timeout_ms must be an integer in 0..={MAX_TIMEOUT_MS}"
+                ),
+                json!({
+                    "code": "invalid_arguments",
+                    "tool": tool_name,
+                    "field": "timeout_ms"
+                }),
+            )),
+        },
+    }
+}
+
+fn timeout_partial_response(
+    tool_name: &str,
+    timeout_ms: u64,
+    elapsed_ms: u64,
+    scope_constrained: bool,
+    pinned_revision: Option<&str>,
+    partial_payload: Option<Value>,
+) -> Value {
+    let completeness = RetrievalCompleteness {
+        status: RetrievalCompletenessStatus::PartialExecution,
+        pinned_revision: pinned_revision.unwrap_or("unknown").to_owned(),
+        scope_constrained,
+        authorized_scanned: 0,
+        corpus_total: None,
+        index_status: "timeout_aborted".to_owned(),
+        invalidated_or_withdrawn_excluded: false,
+    };
+    let mut map = match partial_payload {
+        Some(Value::Object(m)) => m,
+        _ => serde_json::Map::new(),
+    };
+    map.insert("status".into(), json!("partial_timeout"));
+    map.insert("error_code".into(), json!("timeout_exceeded"));
+    map.insert("tool".into(), json!(tool_name));
+    map.insert("timed_out".into(), json!(true));
+    map.insert("partial_failure".into(), json!(true));
+    map.insert("timeout_ms".into(), json!(timeout_ms));
+    map.insert("elapsed_ms".into(), json!(elapsed_ms));
+    map.insert("completeness".into(), json!(completeness));
+    let payload = Value::Object(map);
+    let text = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_owned());
+    json!({
+        "content": [{ "type": "text", "text": text }],
+        "structuredContent": payload,
+        "isError": true
+    })
+}
+
+fn finalize_bounded_tool_ok(
+    tool_name: &str,
+    mut payload: Value,
+    timeout_ms: Option<u64>,
+    started: Instant,
+    scope_constrained: bool,
+    attach_recall_completeness: bool,
+) -> Value {
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    let pinned_rev = payload
+        .get("revision")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+
+    if let Some(budget_ms) = timeout_ms {
+        if elapsed_ms > budget_ms {
+            return timeout_partial_response(
+                tool_name,
+                budget_ms,
+                elapsed_ms,
+                scope_constrained,
+                pinned_rev.as_deref(),
+                Some(payload),
+            );
+        }
+    }
+
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("timed_out".into(), json!(false));
+        obj.insert("partial_failure".into(), json!(false));
+        if attach_recall_completeness && !obj.contains_key("completeness") {
+            let matches_len = obj
+                .get("matches")
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len);
+            let completeness = RetrievalCompleteness {
+                status: RetrievalCompletenessStatus::ExhaustiveWithinAuthorizedDomain,
+                pinned_revision: pinned_rev.unwrap_or_else(|| "HEAD".to_owned()),
+                scope_constrained,
+                authorized_scanned: matches_len,
+                corpus_total: None,
+                index_status: "canonical_or_indexed".to_owned(),
+                invalidated_or_withdrawn_excluded: false,
+            };
+            obj.insert("completeness".into(), json!(completeness));
+        }
+    }
+    tool_ok(payload)
+}
+
+fn current_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 fn tool_ok(payload: Value) -> Value {
     let text = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
     json!({
@@ -708,7 +1043,11 @@ fn reject_store_override(args: &Value) -> Result<(), Value> {
 
 pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
     if let Err(e) = memoria_core::schema::reject_duplicate_json_keys(raw) {
-        return Some(rpc_err(Value::Null, -32700, &format!("{}: {}", e.code(), e)));
+        return Some(rpc_err(
+            Value::Null,
+            -32700,
+            &format!("{}: {}", e.code(), e),
+        ));
     }
     let msg: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
@@ -763,12 +1102,38 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                 Some(n) => n,
                 None => return Some(rpc_err(id, -32602, "missing tool name")),
             };
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             if let Err(denied) = reject_store_override(&args) {
                 return Some(rpc_ok(id, denied));
             }
+            let allowed_keys: Option<&[&str]> = match name {
+                "memoria_recall" => Some(ALLOWED_RECALL_ARGS),
+                "memoria_provenance" => Some(ALLOWED_PROVENANCE_ARGS),
+                "memoria_evidence_v2" => Some(ALLOWED_EVIDENCE_V2_ARGS),
+                "memoria_verify_provenance" => Some(ALLOWED_VERIFY_PROVENANCE_ARGS),
+                "memoria_context_pack" => Some(ALLOWED_CONTEXT_PACK_ARGS),
+                "memoria_review_dependencies" => Some(ALLOWED_REVIEW_DEPENDENCIES_ARGS),
+                "memoria_status" => Some(ALLOWED_STATUS_ARGS),
+                "memoria_scan_injection" => Some(ALLOWED_SCAN_INJECTION_ARGS),
+                "memoria_remember" => Some(ALLOWED_REMEMBER_ARGS),
+                "memoria_revise" => Some(ALLOWED_REVISE_ARGS),
+                "memoria_withdraw" => Some(ALLOWED_WITHDRAW_ARGS),
+                _ => None,
+            };
+            if let Some(allowed) = allowed_keys {
+                if let Err((code, message, data)) = validate_tool_arguments(name, &args, allowed) {
+                    return Some(rpc_err_with_data(id, code, &message, data));
+                }
+            }
             let result = match name {
                 "memoria_recall" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
                     let query = match args.get("query").and_then(|q| q.as_str()) {
                         Some(q) if !q.trim().is_empty() => q.to_string(),
                         _ => {
@@ -778,24 +1143,48 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             ))
                         }
                     };
-                    let revision = args
+                    let limit = args.get("limit").and_then(|v| v.as_u64()).map(|n| n as usize);
+                    let rev = args
                         .get("revision")
                         .and_then(|v| v.as_str())
                         .map(str::to_owned);
-                    let limit = args.get("limit").and_then(|v| v.as_u64()).map(|n| n as usize);
-                    let filter = args.get("filter").cloned().filter(|v| !v.is_null());
-                    let req = RecallRequest {
-                        query,
-                        revision,
-                        limit,
-                        filter,
-                    };
-                    match recall(req) {
-                        Ok(v) => tool_ok(v),
-                        Err(e) => tool_err_classified("recall_failed", &e),
+                    let filter = args.get("filter").filter(|v| !v.is_null()).cloned();
+                    let scope_constrained = filter.is_some();
+                    if timeout_ms == Some(0) {
+                        timeout_partial_response(
+                            name,
+                            0,
+                            0,
+                            scope_constrained,
+                            rev.as_deref(),
+                            None,
+                        )
+                    } else {
+                        let started = Instant::now();
+                        let req = RecallRequest {
+                            query,
+                            revision: rev,
+                            limit,
+                            filter,
+                        };
+                        match recall(req) {
+                            Ok(v) => finalize_bounded_tool_ok(
+                                name,
+                                v,
+                                timeout_ms,
+                                started,
+                                scope_constrained,
+                                true,
+                            ),
+                            Err(e) => tool_err_classified("recall_failed", &e),
+                        }
                     }
                 }
                 "memoria_provenance" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
                     let target = match args.get("target").and_then(|q| q.as_str()) {
                         Some(q) if !q.trim().is_empty() => q,
                         _ => {
@@ -806,26 +1195,207 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         }
                     };
                     let rev = args.get("revision").and_then(|v| v.as_str());
-                    match provenance(target, rev) {
-                        Ok(v) => tool_ok(v),
-                        Err(e) => tool_err_classified("provenance_failed", &e),
+                    if timeout_ms == Some(0) {
+                        timeout_partial_response(name, 0, 0, false, rev, None)
+                    } else {
+                        let started = Instant::now();
+                        match provenance(target, rev) {
+                            Ok(v) => finalize_bounded_tool_ok(
+                                name, v, timeout_ms, started, false, false,
+                            ),
+                            Err(e) => tool_err_classified("provenance_failed", &e),
+                        }
+                    }
+                }
+                "memoria_evidence_v2" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    let query = match args.get("query").and_then(|q| q.as_str()) {
+                        Some(q) if !q.trim().is_empty() => q.to_owned(),
+                        _ => {
+                            return Some(rpc_ok(
+                                id,
+                                tool_err("invalid_arguments", "query must be a non-empty string"),
+                            ))
+                        }
+                    };
+                    let rev = args
+                        .get("revision")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("HEAD")
+                        .to_owned();
+                    let max_sensitivity = args
+                        .get("max_sensitivity")
+                        .and_then(|v| v.as_u64())
+                        .and_then(|n| u8::try_from(n).ok());
+                    let scope_constrained = max_sensitivity.is_some();
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.evidence_v2")
+                    {
+                        tool_err_classified("evidence_v2_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        timeout_partial_response(
+                            name,
+                            0,
+                            0,
+                            scope_constrained,
+                            Some(&rev),
+                            None,
+                        )
+                    } else {
+                        let started = Instant::now();
+                        let ev_req = EvidenceV2Request {
+                            revision: rev,
+                            query,
+                            now: args
+                                .get("now")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or_else(current_unix_secs),
+                            limit: args
+                                .get("limit")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize)
+                                .unwrap_or(5),
+                            stale_after_secs: args
+                                .get("stale_after_secs")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(DEFAULT_STALE_AFTER_SECS),
+                            max_sensitivity,
+                            max_tokens: args
+                                .get("max_tokens")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            max_bytes: args
+                                .get("max_bytes")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                        };
+                        match evidence_query_v2(&ev_req) {
+                            Ok(v) => finalize_bounded_tool_ok(
+                                name,
+                                v,
+                                timeout_ms,
+                                started,
+                                scope_constrained,
+                                false,
+                            ),
+                            Err(e) => tool_err_classified("evidence_v2_failed", &e),
+                        }
+                    }
+                }
+                "memoria_verify_provenance" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.verify_provenance")
+                    {
+                        tool_err_classified("verify_provenance_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("trusted_revision").and_then(|v| v.as_str());
+                        timeout_partial_response(name, 0, 0, false, rev, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut vp_args = args.clone();
+                        if let Some(obj) = vp_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        match serde_json::from_value::<VerifyProvenance>(vp_args) {
+                            Ok(req) => match verify_provenance(req) {
+                                Ok(v) => finalize_bounded_tool_ok(
+                                    name, v, timeout_ms, started, false, false,
+                                ),
+                                Err(e) => tool_err_classified("verify_provenance_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid VerifyProvenance: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_context_pack" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.context_pack")
+                    {
+                        tool_err_classified("context_pack_failed", &e)
+                    } else {
+                        let scope_constrained = args
+                            .get("max_sensitivity")
+                            .is_some_and(|v| !v.is_null())
+                            || args.get("grant").is_some_and(|v| !v.is_null());
+                        let rev = args.get("revision").and_then(|v| v.as_str());
+                        if timeout_ms == Some(0) {
+                            timeout_partial_response(name, 0, 0, scope_constrained, rev, None)
+                        } else {
+                            let started = Instant::now();
+                            let mut cp_args = args.clone();
+                            if let Some(obj) = cp_args.as_object_mut() {
+                                obj.remove("timeout_ms");
+                            }
+                            match serde_json::from_value::<ScopedContextPackRequest>(cp_args) {
+                                Ok(req) => match build_scoped_context_pack(&req) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name,
+                                        v,
+                                        timeout_ms,
+                                        started,
+                                        scope_constrained,
+                                        false,
+                                    ),
+                                    Err(e) => tool_err_classified("context_pack_failed", &e),
+                                },
+                                Err(e) => tool_err(
+                                    "invalid_arguments",
+                                    &format!("invalid ScopedContextPackRequest: {e}"),
+                                ),
+                            }
+                        }
                     }
                 }
                 "memoria_status" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
                     let rev = args.get("revision").and_then(|v| v.as_str()).unwrap_or("HEAD");
-                    match status(rev) {
-                        Ok(v) => tool_ok(v),
-                        Err(e) => tool_err_classified("status_failed", &e),
+                    if timeout_ms == Some(0) {
+                        timeout_partial_response(name, 0, 0, false, Some(rev), None)
+                    } else {
+                        let started = Instant::now();
+                        match status(rev) {
+                            Ok(v) => finalize_bounded_tool_ok(
+                                name, v, timeout_ms, started, false, false,
+                            ),
+                            Err(e) => tool_err_classified("status_failed", &e),
+                        }
                     }
                 }
                 "memoria_scan_injection" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
                     if let Err(e) = crate::config::ensure_local_or_fail_closed_cloud("mcp.scan_injection") {
                         tool_err_classified("scan_injection_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("revision").and_then(|v| v.as_str()).unwrap_or("HEAD");
+                        timeout_partial_response(name, 0, 0, false, Some(rev), None)
                     } else {
+                        let started = Instant::now();
                         let rev = args.get("revision").and_then(|v| v.as_str()).unwrap_or("HEAD");
                         let node_id = args.get("node_id").and_then(|v| v.as_u64()).map(|n| n as u32);
                         match scan_injection(rev, node_id) {
-                            Ok(v) => tool_ok(v),
+                            Ok(v) => finalize_bounded_tool_ok(
+                                name, v, timeout_ms, started, false, false,
+                            ),
                             Err(e) => tool_err_classified("scan_injection_failed", &e),
                         }
                     }
@@ -839,18 +1409,6 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         tool_err("invalid_arguments", &format!("invalid ContinuityRequest: {e}"))
                     }
                 },
-                "memoria_verify_provenance" => {
-                    match serde_json::from_value::<VerifyProvenance>(args) {
-                        Ok(req) => match verify_provenance(req) {
-                            Ok(v) => tool_ok(v),
-                            Err(e) => tool_err_classified("verify_provenance_failed", &e),
-                        },
-                        Err(e) => tool_err(
-                            "invalid_arguments",
-                            &format!("invalid VerifyProvenance: {e}"),
-                        ),
-                    }
-                }
                 "memoria_ibc_inbox" => match serde_json::from_value::<IbcInboxRequest>(args) {
                     Ok(req) => match ibc_inbox(req) {
                         Ok(v) => tool_ok(v),
@@ -881,33 +1439,29 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         ),
                     }
                 }
-                "memoria_context_pack" => {
-                    if let Err(e) =
-                        crate::config::ensure_local_or_fail_closed_cloud("mcp.context_pack")
-                    {
-                        tool_err_classified("context_pack_failed", &e)
-                    } else {
-                        match serde_json::from_value::<ScopedContextPackRequest>(args) {
-                            Ok(req) => match build_scoped_context_pack(&req) {
-                                Ok(v) => tool_ok(v),
-                                Err(e) => tool_err_classified("context_pack_failed", &e),
-                            },
-                            Err(e) => tool_err(
-                                "invalid_arguments",
-                                &format!("invalid ScopedContextPackRequest: {e}"),
-                            ),
-                        }
-                    }
-                }
                 "memoria_review_dependencies" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
                     if let Err(e) =
                         crate::config::ensure_local_or_fail_closed_cloud("mcp.review_dependencies")
                     {
                         tool_err_classified("review_dependencies_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("to_rev").and_then(|v| v.as_str());
+                        timeout_partial_response(name, 0, 0, false, rev, None)
                     } else {
-                        match serde_json::from_value::<ReviewRequest>(args) {
+                        let started = Instant::now();
+                        let mut rd_args = args.clone();
+                        if let Some(obj) = rd_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        match serde_json::from_value::<ReviewRequest>(rd_args) {
                             Ok(req) => match review_dependencies(&req) {
-                                Ok(v) => tool_ok(v),
+                                Ok(v) => finalize_bounded_tool_ok(
+                                    name, v, timeout_ms, started, false, false,
+                                ),
                                 Err(e) => tool_err_classified("review_dependencies_failed", &e),
                             },
                             Err(e) => tool_err(

@@ -3518,12 +3518,17 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     };
 
     let approx_tokens = delivered_bytes.div_ceil(4);
-    let denied_json =
-        if req.redact_omitted_counts && (req.max_sensitivity.is_some() || req.grant.is_some()) {
-            JsonValue::Null
-        } else {
-            json!(denied_or_redacted)
-        };
+    let scope_constrained = req.max_sensitivity.is_some() || req.grant.is_some();
+    let applicability_currency = if scope_constrained {
+        "unknown_under_scoped_view"
+    } else {
+        "current_at_revision"
+    };
+    let denied_json = if req.redact_omitted_counts && scope_constrained {
+        JsonValue::Null
+    } else {
+        json!(denied_or_redacted)
+    };
 
     // Optional `#169` addressed IBC messages within the same authorized scope & budget (strictly read-only!).
     let addressed_messages_section = if (req.include_ibc || req.recipient.is_some())
@@ -3747,6 +3752,8 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             "delta": delta_json,
             "budget": budget_json,
             "next_cursor": next_cursor,
+            "scope_constrained": scope_constrained,
+            "applicability_currency": applicability_currency,
             "denied_or_redacted_count": denied_json,
             "applicability_uncertain": any_applicability_uncertain,
             "stable_facts": stable_facts,
@@ -3803,6 +3810,8 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         "budget": budget_json,
         "next_cursor": next_cursor,
         "truncated": next_cursor.is_some(),
+        "scope_constrained": scope_constrained,
+        "applicability_currency": applicability_currency,
         "denied_or_redacted_count": denied_json,
         "applicability_uncertain": any_applicability_uncertain,
         "current_answer": top_current_answer,
