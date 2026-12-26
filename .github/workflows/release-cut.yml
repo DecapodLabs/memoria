@@ -1,0 +1,176 @@
+name: Release Cut
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release_pr_only:
+        description: Create or update the release PR without publishing packages
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-cut-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-cut:
+    name: Release Cut (release-plz)
+    if: github.repository == 'DecapodLabs/memoria' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      releases_created: ${{ steps.summary.outputs.releases_created }}
+      release_tag: ${{ steps.summary.outputs.release_tag }}
+    steps:
+      - name: Detect GitHub App credentials
+        id: creds
+        env:
+          HAS_CASCADE_APP_ID: ${{ secrets.CASCADE_APP_ID != '' }}
+          HAS_CASCADE_APP_KEY: ${{ secrets.CASCADE_APP_PRIVATE_KEY != '' }}
+          HAS_GH_APP_ID: ${{ secrets.GH_APP_ID != '' }}
+          HAS_GH_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_CASCADE_APP_ID" = "true" ] && [ "$HAS_CASCADE_APP_KEY" = "true" ]; then
+            echo "source=cascade_app" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_GH_APP_ID" = "true" ] && [ "$HAS_GH_APP_KEY" = "true" ]; then
+            echo "source=gh_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=github_token" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App token (CASCADE_APP)
+        id: cascade_app_token
+        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: memoria
+
+      - name: Mint GitHub App token (GH_APP fallback)
+        id: gh_app_token
+        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: memoria
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cut release (publish memoria-core -> memoria-ai, tag, and draft GitHub Release)
+        id: release_plz_release
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_pr_only) }}
+        uses: release-plz/action@v0.5
+        with:
+          command: release
+          config: .github/release.toml
+        env:
+          GITHUB_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+
+      - name: Create or update release PR
+        id: release_plz_pr
+        if: ${{ steps.release_plz_release.outputs.releases_created != 'true' }}
+        uses: release-plz/action@v0.5
+        with:
+          command: release-pr
+          config: .github/release.toml
+        env:
+          GITHUB_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+
+      - name: Summarize release-plz result
+        id: summary
+        env:
+          CRED_SOURCE: ${{ steps.creds.outputs.source }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_PR_ONLY: ${{ inputs.release_pr_only || false }}
+          RELEASES_CREATED: ${{ steps.release_plz_release.outputs.releases_created || 'false' }}
+          RELEASES_JSON: ${{ steps.release_plz_release.outputs.releases || '[]' }}
+          PRS_CREATED: ${{ steps.release_plz_pr.outputs.prs_created || 'false' }}
+        run: |
+          set -euo pipefail
+          python3 - "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          out_path = Path(sys.argv[1])
+          summary_path = Path(sys.argv[2])
+          releases_created = os.environ.get("RELEASES_CREATED", "false").strip().lower() == "true"
+          raw_releases = os.environ.get("RELEASES_JSON", "[]").strip() or "[]"
+          try:
+              releases = json.loads(raw_releases)
+          except json.JSONDecodeError as exc:
+              raise SystemExit(f"Invalid releases JSON from release-plz: {exc}") from exc
+
+          release_tag = ""
+          if releases_created and isinstance(releases, list):
+              preferred = next(
+                  (r for r in releases if isinstance(r, dict) and r.get("package_name") == "memoria-ai"),
+                  None,
+              )
+              entry = preferred or next((r for r in releases if isinstance(r, dict)), None)
+              if entry:
+                  tag = str(entry.get("tag") or "").strip()
+                  version = str(entry.get("version") or "").strip()
+                  if not tag and version:
+                      tag = f"v{version}"
+                  if tag:
+                      if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+                          raise SystemExit(f"Unexpected non-stable release tag from release-plz: {tag!r}")
+                      release_tag = tag
+
+          if releases_created and not release_tag:
+              raise SystemExit("release-plz reported releases_created=true but no stable tag could be resolved")
+
+          with out_path.open("a", encoding="utf-8") as handle:
+              handle.write(f"releases_created={'true' if releases_created else 'false'}\n")
+              handle.write(f"release_tag={release_tag}\n")
+
+          lines = [
+              "## Memoria Release Cut (`release-plz`)",
+              "",
+              f"- **Event:** `{os.environ.get('EVENT_NAME', '')}`",
+              f"- **Credential Source:** `{os.environ.get('CRED_SOURCE', '')}`",
+              f"- **Release PR Only:** `{os.environ.get('RELEASE_PR_ONLY', 'false')}`",
+              f"- **Releases Created:** `{'true' if releases_created else 'false'}`",
+              f"- **Release Tag:** `{release_tag or 'none'}`",
+              f"- **Release PR Updated/Created:** `{os.environ.get('PRS_CREATED', 'false')}`",
+              "",
+          ]
+          with summary_path.open("a", encoding="utf-8") as handle:
+              handle.write("\n".join(lines))
+          PY
+
+  distribute:
+    name: Build, verify, publish release assets, and emit cascade
+    needs: [release-cut]
+    if: needs.release-cut.outputs.releases_created == 'true' && needs.release-cut.outputs.release_tag != ''
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-cut.outputs.release_tag }}
+      allow_github_app_release: true
+    secrets: inherit
