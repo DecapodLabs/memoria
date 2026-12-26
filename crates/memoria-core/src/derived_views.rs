@@ -833,15 +833,37 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
 // #158 + #139: Canonical Origin Accounting, Pinned Coverage, CAS Refresh, Grant Gating
 // ---------------------------------------------------------------------------
 
+fn normalize_lineage_ref(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    for prefix in [
+        "derived_from:",
+        "recalled_from:",
+        "origin_lineage:",
+        "transcript_capture:",
+        "echo_of:",
+        "paraphrase_of:",
+    ] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            return rest.trim();
+        }
+    }
+    trimmed
+}
+
 fn origin_is_withdrawn(
     origin: &str,
     store_withdrawn: &Set<String>,
     index_withdrawn: &Set<String>,
 ) -> bool {
+    let norm = normalize_lineage_ref(origin);
     store_withdrawn.contains(origin)
         || index_withdrawn.contains(origin)
+        || store_withdrawn.contains(norm)
+        || index_withdrawn.contains(norm)
         || store_withdrawn.contains(&format!("thread::{origin}"))
         || index_withdrawn.contains(&format!("thread::{origin}"))
+        || store_withdrawn.contains(&format!("thread::{norm}"))
+        || index_withdrawn.contains(&format!("thread::{norm}"))
 }
 
 /// Resolve transitive canonical primary origins for a slice of evidence spans (#158, #135).
@@ -919,7 +941,8 @@ pub fn resolve_independent_origins(
                         roots.insert(cur);
                     }
                 } else {
-                    for parent in &rec.derived_from_origins {
+                    for raw_parent in &rec.derived_from_origins {
+                        let parent = normalize_lineage_ref(raw_parent);
                         if origin_is_withdrawn(parent, store_withdrawn, index_withdrawn) {
                             saw_withdrawn = true;
                             break;
@@ -927,7 +950,7 @@ pub fn resolve_independent_origins(
                         if visited.contains(parent) {
                             saw_cycle_only = true;
                         } else {
-                            stack.push(parent.clone());
+                            stack.push(parent.to_string());
                         }
                     }
                     if saw_withdrawn {
@@ -1471,4 +1494,621 @@ pub fn export_authorized_views(
         "authority_to_act": false,
         "authority_to_publish": false
     })
+}
+
+// ---------------------------------------------------------------------------
+// #243 + #244: Recursive Anti-Contamination Lineage, Model-Free Echo/Paraphrase
+// Detector, and Single-Origin Withdrawal Preserving Independent Support
+// ---------------------------------------------------------------------------
+
+pub const ECHO_TOKEN_JACCARD_THRESHOLD: f64 = 0.45;
+pub const ECHO_TOKEN_CONTAINMENT_THRESHOLD: f64 = 0.65;
+pub const ECHO_SHINGLE3_OVERLAP_THRESHOLD: f64 = 0.50;
+
+/// Deterministic, model-free echo/paraphrase similarity breakdown (#243, #244).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EchoSimilarity {
+    pub token_jaccard: f64,
+    pub token_containment: f64,
+    pub shingle3_overlap: f64,
+    pub echo_suspected: bool,
+}
+
+fn is_echo_stopword(w: &str) -> bool {
+    matches!(
+        w,
+        "a" | "an"
+            | "and"
+            | "are"
+            | "as"
+            | "at"
+            | "be"
+            | "by"
+            | "for"
+            | "from"
+            | "had"
+            | "has"
+            | "have"
+            | "in"
+            | "into"
+            | "is"
+            | "it"
+            | "its"
+            | "of"
+            | "on"
+            | "or"
+            | "our"
+            | "per"
+            | "that"
+            | "the"
+            | "their"
+            | "they"
+            | "this"
+            | "to"
+            | "us"
+            | "via"
+            | "was"
+            | "we"
+            | "were"
+            | "with"
+    )
+}
+
+fn normalized_content_stems(text: &str) -> Vec<String> {
+    crate::retrieval::tokenize(text)
+        .into_iter()
+        .filter(|t| !is_echo_stopword(t))
+        .map(|t| crate::retrieval::stem_token(&t))
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+fn normalized_char_shingles3(stems: &[String]) -> Set<String> {
+    let joined = stems.join(" ");
+    let chars: Vec<char> = joined.chars().collect();
+    let mut out = Set::new();
+    if chars.len() < 3 {
+        if !joined.is_empty() {
+            out.insert(joined);
+        }
+        return out;
+    }
+    for win in chars.windows(3) {
+        let mut s = String::with_capacity(6);
+        for &c in win {
+            s.push(c);
+        }
+        out.insert(s);
+    }
+    out
+}
+
+/// Returns `true` when `source` indicates an agent, assistant, transcript, recalled-memory,
+/// or derived secondary channel rather than an independent primary observation.
+pub fn is_secondary_or_transcript_source(source: &str) -> bool {
+    let low = source.trim().to_ascii_lowercase();
+    if low.is_empty() {
+        return false;
+    }
+    const SECONDARY_PREFIXES: &[&str] = &[
+        "agent:",
+        "agent-",
+        "assistant:",
+        "assistant-",
+        "transcript:",
+        "transcript-",
+        "recalled:",
+        "recalled-",
+        "recall:",
+        "session:",
+        "session-",
+        "chat-log:",
+        "chat_log:",
+        "summary:",
+        "echo:",
+        "paraphrase:",
+        "mcp-recall:",
+        "secondary:",
+        "derived:",
+    ];
+    if SECONDARY_PREFIXES.iter().any(|p| low.starts_with(p)) {
+        return true;
+    }
+    low.contains("transcript_capture")
+        || low.contains("recalled_from")
+        || low.contains("session-transcript")
+        || low.contains("chat-transcript")
+        || low.contains("agent-replay")
+        || low.contains("memory-recall")
+        || low.contains("paraphrase")
+}
+
+/// Pure, deterministic, model-free echo/paraphrase overlap detector using stemmed
+/// content-token Jaccard, containment, and normalized 3-shingle Dice overlap (#243, #244).
+pub fn compute_text_echo_similarity(primary_text: &str, candidate_text: &str) -> EchoSimilarity {
+    let norm_a = primary_text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    let norm_b = candidate_text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    if norm_a.is_empty() || norm_b.is_empty() {
+        return EchoSimilarity {
+            token_jaccard: 0.0,
+            token_containment: 0.0,
+            shingle3_overlap: 0.0,
+            echo_suspected: false,
+        };
+    }
+    if norm_a == norm_b {
+        return EchoSimilarity {
+            token_jaccard: 1.0,
+            token_containment: 1.0,
+            shingle3_overlap: 1.0,
+            echo_suspected: true,
+        };
+    }
+
+    let stems_a = normalized_content_stems(primary_text);
+    let stems_b = normalized_content_stems(candidate_text);
+    let set_a: Set<&str> = stems_a.iter().map(String::as_str).collect();
+    let set_b: Set<&str> = stems_b.iter().map(String::as_str).collect();
+    let inter = set_a.intersection(&set_b).count();
+    let union = set_a.union(&set_b).count();
+    let min_tok = set_a.len().min(set_b.len());
+
+    let token_jaccard = if union > 0 {
+        inter as f64 / union as f64
+    } else {
+        0.0
+    };
+    let token_containment = if min_tok > 0 {
+        inter as f64 / min_tok as f64
+    } else {
+        0.0
+    };
+
+    let sh_a = normalized_char_shingles3(&stems_a);
+    let sh_b = normalized_char_shingles3(&stems_b);
+    let sh_inter = sh_a.intersection(&sh_b).count();
+    let sh_denom = sh_a.len() + sh_b.len();
+    let shingle3_overlap = if sh_denom > 0 {
+        (2.0 * sh_inter as f64) / sh_denom as f64
+    } else {
+        0.0
+    };
+
+    let echo_suspected = min_tok >= 3
+        && (token_jaccard >= ECHO_TOKEN_JACCARD_THRESHOLD
+            || token_containment >= ECHO_TOKEN_CONTAINMENT_THRESHOLD
+            || shingle3_overlap >= ECHO_SHINGLE3_OVERLAP_THRESHOLD);
+
+    EchoSimilarity {
+        token_jaccard: (token_jaccard * 10_000.0).round() / 10_000.0,
+        token_containment: (token_containment * 10_000.0).round() / 10_000.0,
+        shingle3_overlap: (shingle3_overlap * 10_000.0).round() / 10_000.0,
+        echo_suspected,
+    }
+}
+
+/// Supporting evidence record evaluated for anti-contamination lineage & single-origin
+/// withdrawal (#243, #244).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SupportEvidenceNode {
+    pub record_id: String,
+    pub origin_id: String,
+    pub source: String,
+    pub statement: String,
+    #[serde(default)]
+    pub derived_from: Vec<String>,
+    #[serde(default)]
+    pub recalled_from: Vec<String>,
+    #[serde(default)]
+    pub origin_lineage: Vec<String>,
+    #[serde(default)]
+    pub transcript_capture: Vec<String>,
+    #[serde(default)]
+    pub is_secondary_source: bool,
+    #[serde(default)]
+    pub has_independent_primary_attestation: bool,
+    #[serde(default = "default_true")]
+    pub lineage_known: bool,
+    #[serde(default)]
+    pub timestamp: i64,
+}
+
+impl SupportEvidenceNode {
+    /// Construct an independent primary evidence record.
+    pub fn primary(
+        record_id: impl Into<String>,
+        origin_id: impl Into<String>,
+        source: impl Into<String>,
+        statement: impl Into<String>,
+        timestamp: i64,
+    ) -> Self {
+        Self {
+            record_id: record_id.into(),
+            origin_id: origin_id.into(),
+            source: source.into(),
+            statement: statement.into(),
+            derived_from: Vec::new(),
+            recalled_from: Vec::new(),
+            origin_lineage: Vec::new(),
+            transcript_capture: Vec::new(),
+            is_secondary_source: false,
+            has_independent_primary_attestation: true,
+            lineage_known: true,
+            timestamp,
+        }
+    }
+
+    /// Construct a secondary/agent/transcript evidence record without primary attestation.
+    pub fn secondary(
+        record_id: impl Into<String>,
+        origin_id: impl Into<String>,
+        source: impl Into<String>,
+        statement: impl Into<String>,
+        timestamp: i64,
+    ) -> Self {
+        Self {
+            record_id: record_id.into(),
+            origin_id: origin_id.into(),
+            source: source.into(),
+            statement: statement.into(),
+            derived_from: Vec::new(),
+            recalled_from: Vec::new(),
+            origin_lineage: Vec::new(),
+            transcript_capture: Vec::new(),
+            is_secondary_source: true,
+            has_independent_primary_attestation: false,
+            lineage_known: true,
+            timestamp,
+        }
+    }
+}
+
+/// Overall support disposition after lineage collapse, echo suppression, and withdrawal (#243, #244).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SupportLineageStatus {
+    IndependentlySupported,
+    WithdrawnAllOrigins,
+    UncertainLineageOnly,
+    NoSupport,
+}
+
+/// Per-record attribution and echo/withdrawal disposition in `SupportLineageReport`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SupportRecordDecision {
+    pub record_id: String,
+    pub origin_id: String,
+    pub counted_as_independent: bool,
+    pub resolved_roots: Vec<String>,
+    pub echo_suspected: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub echo_matched_origin: Option<String>,
+    pub token_jaccard: f64,
+    pub shingle3_overlap: f64,
+    pub withdrawn: bool,
+    pub reason: String,
+}
+
+/// Deterministic anti-contamination support lineage report (#243, #244).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SupportLineageReport {
+    pub status: SupportLineageStatus,
+    pub independent_origins: Set<String>,
+    pub independent_support_count: usize,
+    pub raw_record_count: usize,
+    pub collapsed_echo_count: usize,
+    pub collapsed_lineage_count: usize,
+    pub withdrawn_record_count: usize,
+    pub uncertain_origins: Set<String>,
+    pub records: Vec<SupportRecordDecision>,
+}
+
+/// Evaluate independent corroboration across supporting records with recursive provenance
+/// collapse (`derived_from`, `recalled_from`, `origin_lineage`, `transcript_capture`),
+/// exact-copy deduplication, deterministic model-free echo/paraphrase detection, and
+/// single-provenance-path withdrawal that preserves remaining independent origins (#243, #244).
+pub fn evaluate_independent_support_lineage(
+    records: &[SupportEvidenceNode],
+    withdrawn_origins: &Set<String>,
+) -> SupportLineageReport {
+    let empty_set = Set::new();
+
+    // Sort indices deterministically by (timestamp, record_id) so earliest primary anchors copies/echoes.
+    let mut order: Vec<usize> = (0..records.len()).collect();
+    order.sort_by(|&a, &b| {
+        records[a]
+            .timestamp
+            .cmp(&records[b].timestamp)
+            .then_with(|| records[a].record_id.cmp(&records[b].record_id))
+    });
+
+    // Map record_id -> origin_id so provenance links referencing record IDs resolve cleanly.
+    let mut record_to_origin: Map<String, String> = Map::new();
+    for r in records {
+        let oid = r.origin_id.trim();
+        if !oid.is_empty() {
+            record_to_origin.insert(r.record_id.clone(), oid.to_owned());
+        }
+    }
+
+    // Collect explicit lineage graph AND identify primary anchor statements (including withdrawn
+    // primaries so echoes of a withdrawn primary are transitively withdrawn too!).
+    let mut lineage_map: Map<String, OriginLineageRecord> = Map::new();
+    let mut first_by_norm_text: Map<String, String> = Map::new();
+    let mut primary_anchors: Vec<(String, String, String)> = Vec::new(); // (origin_id, source, statement)
+    let mut echo_matches: Map<usize, (String, EchoSimilarity)> = Map::new();
+    let mut exact_copy_parent: Map<usize, String> = Map::new();
+
+    for &idx in &order {
+        let r = &records[idx];
+        let oid = r.origin_id.trim().to_owned();
+        let src_norm = r.source.trim().to_ascii_lowercase();
+        let norm_text = r
+            .statement
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_ascii_lowercase();
+
+        let mut explicit_parents: Vec<String> = Vec::new();
+        for raw in r
+            .derived_from
+            .iter()
+            .chain(r.recalled_from.iter())
+            .chain(r.origin_lineage.iter())
+            .chain(r.transcript_capture.iter())
+        {
+            let norm = normalize_lineage_ref(raw);
+            if norm.is_empty() {
+                continue;
+            }
+            let mapped = record_to_origin
+                .get(norm)
+                .cloned()
+                .unwrap_or_else(|| norm.to_owned());
+            if mapped != oid && !explicit_parents.contains(&mapped) {
+                explicit_parents.push(mapped);
+            }
+        }
+
+        let is_secondary = r.is_secondary_source || is_secondary_or_transcript_source(&r.source);
+        let has_explicit_lineage = !explicit_parents.is_empty();
+
+        // Exact normalized text copy from another record collapses to the earliest origin
+        // unless this record carries explicit independent primary attestation from a distinct
+        // non-secondary primary source.
+        if !norm_text.is_empty() && !has_explicit_lineage {
+            if let Some(first_oid) = first_by_norm_text.get(&norm_text) {
+                let distinct_primary_attested =
+                    r.has_independent_primary_attestation && !is_secondary && first_oid != &oid;
+                if !distinct_primary_attested && first_oid != &oid {
+                    exact_copy_parent.insert(idx, first_oid.clone());
+                    explicit_parents.push(first_oid.clone());
+                }
+            } else if !oid.is_empty() {
+                first_by_norm_text.insert(norm_text.clone(), oid.clone());
+            }
+        }
+
+        // Echo/paraphrase detection for secondary/agent/transcript/recalled sources lacking
+        // independent primary source attestation.
+        if !has_explicit_lineage
+            && !exact_copy_parent.contains_key(&idx)
+            && is_secondary
+            && !r.has_independent_primary_attestation
+        {
+            let mut best: Option<(String, EchoSimilarity)> = None;
+            for (anchor_oid, _anchor_src, anchor_stmt) in &primary_anchors {
+                if anchor_oid == &oid {
+                    continue;
+                }
+                let sim = compute_text_echo_similarity(anchor_stmt, &r.statement);
+                if sim.echo_suspected {
+                    let score = sim
+                        .token_jaccard
+                        .max(sim.token_containment)
+                        .max(sim.shingle3_overlap);
+                    let better = best.as_ref().is_none_or(|(_, prev)| {
+                        let prev_score = prev
+                            .token_jaccard
+                            .max(prev.token_containment)
+                            .max(prev.shingle3_overlap);
+                        score > prev_score
+                    });
+                    if better {
+                        best = Some((anchor_oid.clone(), sim));
+                    }
+                }
+            }
+            if let Some((matched_origin, sim)) = best {
+                explicit_parents.push(matched_origin.clone());
+                echo_matches.insert(idx, (matched_origin, sim));
+            }
+        }
+
+        if !has_explicit_lineage
+            && !exact_copy_parent.contains_key(&idx)
+            && !echo_matches.contains_key(&idx)
+            && (!is_secondary || r.has_independent_primary_attestation)
+            && !oid.is_empty()
+            && !oid.eq_ignore_ascii_case("unknown")
+            && !oid.starts_with("unknown:")
+        {
+            primary_anchors.push((oid.clone(), src_norm, r.statement.clone()));
+        }
+
+        if !oid.is_empty() {
+            lineage_map
+                .entry(oid.clone())
+                .and_modify(|existing| {
+                    for p in &explicit_parents {
+                        if !existing.derived_from_origins.contains(p) {
+                            existing.derived_from_origins.push(p.clone());
+                        }
+                    }
+                    existing.is_generated_summary |= is_secondary && !r.has_independent_primary_attestation;
+                    existing.lineage_known &= r.lineage_known;
+                })
+                .or_insert(OriginLineageRecord {
+                    origin_id: oid,
+                    derived_from_origins: explicit_parents,
+                    is_generated_summary: is_secondary && !r.has_independent_primary_attestation,
+                    lineage_known: r.lineage_known,
+                });
+        }
+    }
+
+    let mut independent_origins: Set<String> = Set::new();
+    let mut uncertain_origins: Set<String> = Set::new();
+    let mut collapsed_echo_count = 0usize;
+    let mut collapsed_lineage_count = 0usize;
+    let mut withdrawn_record_count = 0usize;
+    let mut decisions: Vec<SupportRecordDecision> = Vec::with_capacity(records.len());
+
+    for (idx, r) in records.iter().enumerate() {
+        let span = ClaimSourceSpan {
+            origin_id: r.origin_id.clone(),
+            source_id: r.source.clone(),
+            revision: 1,
+            turn_id: r.record_id.clone(),
+            char_start: 0,
+            char_end: r.statement.len(),
+            timestamp: r.timestamp,
+            root_id: None,
+        };
+        let acct = resolve_independent_origins(
+            std::slice::from_ref(&span),
+            &lineage_map,
+            withdrawn_origins,
+            &empty_set,
+        );
+        let echo_info = echo_matches.get(&idx);
+        let is_exact_copy = exact_copy_parent.contains_key(&idx);
+        let has_explicit = !r.derived_from.is_empty()
+            || !r.recalled_from.is_empty()
+            || !r.origin_lineage.is_empty()
+            || !r.transcript_capture.is_empty();
+
+        if acct.withdrawn_transitive_count > 0 {
+            withdrawn_record_count += 1;
+            decisions.push(SupportRecordDecision {
+                record_id: r.record_id.clone(),
+                origin_id: r.origin_id.clone(),
+                counted_as_independent: false,
+                resolved_roots: Vec::new(),
+                echo_suspected: echo_info.is_some(),
+                echo_matched_origin: echo_info.map(|(o, _)| o.clone()),
+                token_jaccard: echo_info.map(|(_, s)| s.token_jaccard).unwrap_or(0.0),
+                shingle3_overlap: echo_info.map(|(_, s)| s.shingle3_overlap).unwrap_or(0.0),
+                withdrawn: true,
+                reason: if echo_info.is_some() {
+                    "withdrawn_via_matched_echo_origin".to_owned()
+                } else {
+                    "withdrawn_origin_or_ancestor".to_owned()
+                },
+            });
+            continue;
+        }
+
+        if let Some((matched_origin, sim)) = echo_info {
+            collapsed_echo_count += 1;
+            let roots: Vec<String> = acct.independent_origins.iter().cloned().collect();
+            decisions.push(SupportRecordDecision {
+                record_id: r.record_id.clone(),
+                origin_id: r.origin_id.clone(),
+                counted_as_independent: false,
+                resolved_roots: roots,
+                echo_suspected: true,
+                echo_matched_origin: Some(matched_origin.clone()),
+                token_jaccard: sim.token_jaccard,
+                shingle3_overlap: sim.shingle3_overlap,
+                withdrawn: false,
+                reason: format!(
+                    "echo_suspected_collapsed_to:{matched_origin}"
+                ),
+            });
+            continue;
+        }
+
+        if !acct.independent_origins.is_empty() {
+            let mut added_new_origin = false;
+            for root in &acct.independent_origins {
+                if independent_origins.insert(root.clone()) {
+                    added_new_origin = true;
+                }
+            }
+            let collapsed = !added_new_origin || is_exact_copy || has_explicit;
+            if collapsed && !added_new_origin {
+                collapsed_lineage_count += 1;
+            }
+            let reason = if is_exact_copy {
+                "exact_copy_collapsed".to_owned()
+            } else if has_explicit && !added_new_origin {
+                "provenance_lineage_collapsed".to_owned()
+            } else if !added_new_origin {
+                "shared_origin_deduplicated".to_owned()
+            } else {
+                "independent_primary_origin".to_owned()
+            };
+            decisions.push(SupportRecordDecision {
+                record_id: r.record_id.clone(),
+                origin_id: r.origin_id.clone(),
+                counted_as_independent: added_new_origin && !is_exact_copy,
+                resolved_roots: acct.independent_origins.into_iter().collect(),
+                echo_suspected: false,
+                echo_matched_origin: None,
+                token_jaccard: if is_exact_copy { 1.0 } else { 0.0 },
+                shingle3_overlap: if is_exact_copy { 1.0 } else { 0.0 },
+                withdrawn: false,
+                reason,
+            });
+        } else {
+            for u in &acct.uncertain_independence_origins {
+                uncertain_origins.insert(u.clone());
+            }
+            decisions.push(SupportRecordDecision {
+                record_id: r.record_id.clone(),
+                origin_id: r.origin_id.clone(),
+                counted_as_independent: false,
+                resolved_roots: Vec::new(),
+                echo_suspected: false,
+                echo_matched_origin: None,
+                token_jaccard: 0.0,
+                shingle3_overlap: 0.0,
+                withdrawn: false,
+                reason: "uncertain_or_unattested_secondary_lineage".to_owned(),
+            });
+        }
+    }
+
+    let independent_support_count = independent_origins.len();
+    let status = if independent_support_count > 0 {
+        SupportLineageStatus::IndependentlySupported
+    } else if withdrawn_record_count > 0 {
+        SupportLineageStatus::WithdrawnAllOrigins
+    } else if !uncertain_origins.is_empty() {
+        SupportLineageStatus::UncertainLineageOnly
+    } else {
+        SupportLineageStatus::NoSupport
+    };
+
+    SupportLineageReport {
+        status,
+        independent_origins,
+        independent_support_count,
+        raw_record_count: records.len(),
+        collapsed_echo_count,
+        collapsed_lineage_count,
+        withdrawn_record_count,
+        uncertain_origins,
+        records: decisions,
+    }
 }

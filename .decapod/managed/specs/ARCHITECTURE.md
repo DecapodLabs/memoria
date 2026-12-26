@@ -2,6 +2,15 @@
 
 Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.
 
+## Retrieval Lifecycle Boundaries, Derived-Index Identity, Anti-Contamination & Intake Receipts (`#243`, `#182`, `#99`, `#122`, `#244`)
+
+- **Derived-Index Compatibility Identity (`crates/memoria-core/src/archive.rs`, `graph_analysis.rs`):** Pins `INDEX_PREPROCESSING_VERSION` (`"memoria.preprocess.v2.cjk_stem_v1"`), `schema_version`, `model_revision`, and `embedding_dims` into `IndexManifest` and `MEMR0002` `rank.bin` headers (embedding the 32-byte `IndexCompatibilityIdentity` SHA-256). `inspect_index` and `try_indexed_rank_checked` reject incompatible or legacy-unversioned derived indexes fail-closed (`"incompatible_index_identity"`) without silently serving stale postings, while `rank_search` triggers deterministic canonical Git reconstruction (`"index_incompatible_rebuilt"`) or explicit fallback (`"index_unavailable_fallback"`).
+- **Non-Leaking Granular Completeness (`crates/memoria-core/src/retrieval.rs`):** Emits `RetrievalCompleteness` (`status` distinguishing `exhaustive_within_authorized_domain`, `candidate_ceiling_reached`, `budget_truncated`, `index_unavailable_fallback`, `partial_execution`, and `invalidated_evidence_filtered`; `pinned_revision`; `scope_constrained`; `authorized_scanned`; `corpus_total` omitted whenever `scope_constrained == true`; `index_status`; `invalidated_or_withdrawn_excluded`) additively alongside `coverage` across `rank_search` and `evidence_query_v2`.
+- **Anti-Contamination Lineage & Single-Origin Withdrawal (`crates/memoria-core/src/derived_views.rs`, `epistemic.rs`):** Collapses `derived_from:` / `recalled_from:` / `origin_lineage:` / `transcript_capture:` / `echo_of:` / `paraphrase_of:` links and runs pure-Rust deterministic stemmed-token Jaccard / containment / 3-shingle echo detection (`evaluate_independent_support_lineage`, `evaluate_node_support_lineage`) so recalled or paraphrased secondary echoes never inflate `independent_support_count`. Withdrawing one origin of a multi-origin assertion preserves independent surviving origins (`2 -> 1`), while withdrawing the sole primary origin of an assertion supported only by echoes drops support to `0` (`withdrawn_all_origins`).
+- **Session Delivery Deduplication, Bounded Prefetch, Capture Exclusions & Atomic Host Registration (`crates/memoria-core/src/lifecycle_delivery.rs`):** Zero-dependency pure-Rust primitives providing `SessionDeliveryLedger` (keyed by `(record_id, content_sha256, status_digest, scope_digest, context_epoch)` with exact token savings and unconditional resurfacing on corrections, withdrawals, scope changes, or epoch resets), `BoundedPrefetchCache` (pinned to `(head_revision, scope_digest, query_digest, auth_generation)` with `allow_remote_transfer: false`), `CaptureExclusionPolicy` (logical + TOCTOU-checked `canonicalize`, symlink escapes, Git worktrees, derived metadata dirs, fail-closed malformed/unreadable policy, and explicit historical-import gate), and `HostIntegrationPatch` (atomic temp+fsync+rename, duplicate-safe, reversible, absolute-path resolution for restricted-`PATH` GUI environments).
+- **Content-Keyed Per-Record Intake Receipts (`crates/memoria-core/src/cited_retrieval.rs`):** `retain_cited_content_with_retries` retries bounded transient failures (`Offline`, `TimedOut`) up to `max_retries`, fails fast on permanent errors, deduplicates resumed partial batches by segment `content_sha256`, emits typed `IntakeRecordReceipt` rows, and reports `missing_relationships` (`semantic_capture_complete: false`) explicitly.
+- **Native MCP Runtime Strictness & Parity (`src/mcp.rs`):** Enforces `"additionalProperties": false` at runtime across all MCP tools (`-32602` / `unknown_argument`), adds optional `timeout_ms` budget checks and structured partial-failure envelopes, adds `revision`/`filter` on `memoria_recall`, and exposes `memoria_evidence_v2` and `memoria_verify_provenance`. Verified end-to-end across embedded Rust, CLI, and native MCP on independent clones by `tests/qualification_243_244_lifecycle_and_mcp.rs`.
+
 ## Pure-Rust Codec Cryptographic Conformance (`crates/memoria-core/src/codec.rs`)
 
 `crates/memoria-core/src/codec.rs` implements FIPS 180-4 SHA-1 (`sha1_bytes`, `sha1_hex`, `git_object_oid_sha1`), FIPS 180-4 SHA-256 (`sha256_hex`, `git_object_oid_sha256`), IEEE 802.3 CRC-32 (`crc32`), and strict RFC 4648 standard Base64 (`base64_encode`, `base64_decode`, rejecting invalid alphabets, stray padding, and non-canonical trailing bits) in pure zero-dependency Rust (`#![forbid(unsafe_code)]`) for content-addressed overflow blobs, canonical Git object OID self-verification, wire binary object transport, manifest verification, and RFC 1952 gzip archive checksums. `crates/memoria-core/tests/crypto_reference_vectors.rs` and `crates/memoria-core/tests/object_store_and_state_machine.rs` permanently pin these primitives inside `cargo test --locked`.
@@ -153,10 +162,13 @@ Document the actual component boundaries and source paths in this repository:
 - **Product Documentation Portal (`docs/` + `docs/docs.json`)**: Repository-owned user documentation published to `decapodlabs.ai/docs/memoria/`, leading with the `#129` opening screen (`docs/index.md`) and the `#130` canonical xkcd two-agent quickstart (`docs/xkcd-quickstart.md`) above local installation details, strictly separated from `.decapod/managed/specs/`.
 - **Verification & Qualification Suites (`tests/` + `crates/memoria-core/tests/`)**: Offline deterministic Rust integration tests including `tests/journey.rs`, `tests/protected_pr.rs`, `tests/retrieval.rs`, `tests/glacier_cli_qualification.rs`, `tests/xkcd_quickstart_131.rs`, `tests/evolving_relevance_132.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/ops_and_docs_142_144.rs`, `tests/lineage_and_edges.rs`, `tests/dependency_review.rs`, `tests/lineage_qualification.rs`, `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs`, and `tests/bitemporal_known_answer.rs`.
 
-## Data Flows
-Trace real inputs through the owning components to observable outcomes.
-Name each source path or symbol, state owner if any, and failure boundary;
-distinguish verified behavior from proposed changes and unresolved questions.
+### Provenance Capture & Symptom Recall (`#112`, `#113`, `#114`)
+`crates/memoria-core/src/conversation_recall.rs` preserves replay-deduplicated conversation provenance and symptom recall.
+
+### Bounded Cloud Chunking, Recall Applicability Labeling & Scoped Handoff Parity (`#243`, `#170`, `#167`, `#244`)
+- `crates/memoria-core/src/storage_backend.rs::MemoriaStorageBackend::seal_chunked_archive_with_chunk_size` bounds each write batch to `MAX_NATIVE_OBJECT_BYTES` (`1 MiB` raw, `~1.39 MiB` base64 JSON) when `self.backend_kind() == MemoriaBackendKind::CloudObjectStore` so `>2 MiB` archives succeed under live `1.5 MiB` HTTP request caps while keeping `2 MiB` local/in-memory batching and preserving atomic unsealed invisibility until final seal.
+- `src/ops.rs::recall` preserves raw relevance ranking and historical lookup while additively labeling superseded matches (`is_superseded`, `superseded_by`, `applicability: "historical_superseded" | "current"`) and pointing callers to `current_answer_source: "evidence.remembered_facts"`.
+- `crates/memoria-core/src/views.rs::build_context_pack` additively emits `scope_constrained` and `applicability_currency` (`"unknown_under_scoped_view"` vs `"current_at_revision"`) so scoped readers whose access to a later correction was revoked receive scope-safe uncertainty without leaking hidden node IDs or counts, and `src/mcp.rs` exposes read-only `memoria_context_pack` alongside `memoria_recall`, `memoria_evidence_v2`, and `memoria_verify_provenance` under strict runtime `additionalProperties: false` validation.
 
 ## Strongest Existing Primitives
 - Define the strongest existing primitives in the codebase (e.g., helper utilities, base controllers, data access layers).
@@ -224,7 +236,9 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Failure Containment
 - For each boundary, describe what can fail and which side effects remain.
-- Cite the code and tests for rejection, retry, rollback, or compensation claims.
+- Cite the code and tests for rejection, retry, rollback, or compensation claims:
+  - **Bounded hosted archive chunking (`crates/memoria-core/src/storage_backend.rs::seal_chunked_archive_with_chunk_size`):** `MemoriaBackendKind::CloudObjectStore` caps each wire batch at `MAX_NATIVE_OBJECT_BYTES` (`1 MiB` raw, `~1.39 MiB` base64 JSON) so multi-megabyte archives stay strictly inside the `1.5 MiB` hosted HTTP wire budget while local/in-memory backends keep `2 MiB` grouping. Interrupted writes before `seal_archive` never expose unsealed archives, and lost acknowledgements on `LedgerAppendRequest` with an identical `idempotency_key` deduplicate without duplicate ledger entries (`tests/qualification_243_244_lifecycle_and_mcp.rs::scenario_14_*`).
+  - **Recall applicability & scoped context-pack uncertainty (`src/ops.rs::recall`, `crates/memoria-core/src/views.rs::build_context_pack`, `src/mcp.rs`):** `recall` separates historical relevance (`matches[]`, now explicitly annotated with `is_superseded`, `superseded_by`, `applicability`) from current resolved answers (`current_answer_source: "evidence.remembered_facts"`). `build_context_pack` and native MCP `memoria_context_pack` prioritize active corrections over superseded records and older derived summaries while emitting explicit `scope_constrained: true` and `applicability_currency: "unknown_under_scoped_view"` whenever sensitivity or grant boundaries can hide a correction (`tests/qualification_243_244_lifecycle_and_mcp.rs::scenario_11_*`, `scenario_12_*`, `scenario_13_*`).
 - Record unsupported guarantees and unresolved recovery gaps explicitly.
 - Distinguish product runtime failures from delivery/proof failures in
   [VALIDATION.md](./VALIDATION.md).
@@ -265,8 +279,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
+- Repository signal fingerprint: `a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

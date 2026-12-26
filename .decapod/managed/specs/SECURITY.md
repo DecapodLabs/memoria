@@ -244,6 +244,13 @@ Describe the security primitives and security controls implemented in this repos
 - **Input Validation**: Strictly validate all inputs at trust boundaries.
 - **Secure Storage**: Encrypt sensitive data at rest and in transit.
 
+## Anti-Contamination, Fail-Closed Capture Exclusions, Non-Leaking Completeness & MCP Strictness (`#243`, `#182`, `#99`, `#122`, `#170`, `#167`, `#244`)
+
+- **Recursive contamination resistance (`derived_views.rs`, `epistemic.rs`):** Secondary agent/transcript paraphrases and recalled echoes never elevate into independent corroboration; withdrawing a sole primary origin removes echoed support while withdrawing one of two independent origins preserves the surviving independent origin.
+- **Zero unauthorized corpus count leakage (`retrieval.rs`, `views.rs`):** Whenever scope or classification constraints are active (`scope_constrained == true`), `RetrievalCompleteness.corpus_total` is omitted from serialized outputs, `invalidated_or_withdrawn_excluded` maintains canary non-interference, and `build_context_pack` reports `"applicability_currency": "unknown_under_scoped_view"` rather than leaking hidden correction IDs or counts.
+- **Fail-closed derived index & prefetch pinning (`archive.rs`, `lifecycle_delivery.rs`):** Incompatible preprocessing, schema, model revision, or embedding dimensions fail closed (`incompatible_index_identity`) rather than serving stale index postings; `BoundedPrefetchCache` refuses speculative remote transfers (`allow_remote_transfer: false`) and invalidates immediately on authorization-generation, revision, scope, or query drift.
+- **Fail-closed capture exclusions & MCP runtime validation (`lifecycle_delivery.rs`, `src/mcp.rs`):** `CaptureExclusionPolicy` evaluates logical and canonicalized real paths, symlink escapes, broken symlinks, Git worktrees, and derived metadata directories, denying capture on malformed/unreadable policy and gating historical imports behind explicit authorization; `src/mcp.rs` rejects any unexpected tool argument at runtime (`-32602` `unknown_argument`) and bounds tool execution with structured timeout/partial-failure diagnostics. Qualified by `tests/qualification_243_244_lifecycle_and_mcp.rs`.
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
@@ -255,7 +262,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
+- Repository signal fingerprint: `a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

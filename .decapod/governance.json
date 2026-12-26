@@ -110,95 +110,96 @@
     }
   },
   "change": {
-    "id": "change_01MAQMQCH9NVKCCXM03SHM4SDY",
+    "id": "change_01MAQPWRBPX6PD7EBAJDSFC302",
     "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-cloud-git-object-store": {
-      "statement": "Memoria pushes, fetches, syncs (with semantic 3-way graph merge on divergence), clones with byte-identical Git OIDs and git fsck --strict, verifies, and speaks gitremote-helpers(7) over S3-style binary object stores (CloudObjectStoreBackend<DactylCloudTransport>, InMemoryBackend, GitFsBackend) using dactyl-db =0.30.0 with zero new crates and preserving 2-dep default memoria-core.",
-      "falsifier": "Any OID mismatch, chunk reassembly corruption, non-fast-forward silent overwrite, CAS conflict data loss, failed git fsck --strict, or violation of memoria-core 2-dep default invariant.",
-      "status": "open",
-      "proof_refs": [
-        "memoria-cloud-dactyl-e2e",
-        "memoria-journey-fixture"
-      ]
+    "memoria-qual-243-244": {
+      "statement": "Memoria core, CLI, and native MCP enforce recursive anti-contamination lineage, single-origin withdrawal preserving independent support, revision/scope-pinned delivery deduplication and bounded prefetch, fail-closed capture exclusions, granular non-leaking retrieval completeness, derived-index compatibility identity, strict MCP unknown-argument refusal with bounded timeouts, and content-keyed per-record intake receipts with bounded transient retries.",
+      "falsifier": "Any adversarial negative control in cargo test --locked --test qualification_243_244_lifecycle_and_mcp fails or leaks unauthorized counts/echo corroboration/stale index results/unknown MCP arguments.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-cloud-git-v1",
-      "summary": "Implemented memoria.git-object-store.v1 pure-Rust Git-over-Object-Store protocol, cloud-git CLI, git-remote-helper, lossless v2 3-way cloud merge, living specs, and full E2E/parity/crypto tests",
-      "input_digest": "sha256:c49e58bee1acd8b270f67edbbf4e027817e538d62bb50816c493e2b8f5a0b170"
+      "id": "cp-memoria-qual-243-244",
+      "summary": "Implemented and locally verified #243/#182/#99/#122/#244 anti-contamination lineage, delivery dedup, bounded prefetch, capture exclusions, non-leaking completeness, derived-index identity, strict MCP validation, and content-keyed intake receipts",
+      "input_digest": "sha256:02fd13a7f4ec6d70a655cd2a312bcfef57a9b6153998268dff025a71a2739d92"
     },
     {
-      "id": "cp-memoria-git-cloud-v1-librarian-stdin",
-      "summary": "Drain bounded stdin request before MEMORIA_HOST_AUTHORITY_FILE fail-closed error in librarian-mediated to prevent piped BrokenPipe race",
-      "input_digest": "sha256:0e8c97bb1cea5bf03ad6812d5d828ac7ba43c5022f91ae266c1ae6448575584c"
+      "id": "cp-memoria-qual-243-244-8079515584",
+      "summary": "Add recall superseded labeling, native MCP memoria_context_pack, scope-safe context-pack uncertainty, 1 MiB cloud chunk batching, and Scenarios 11-14 qualification (#243 #170 #167 #244)",
+      "input_digest": "sha256:7261588afbc1df2f55c0cf2efa36e2a3a56933ecc95ef1116350e2d9c7e1ed01"
     },
     {
-      "id": "cp-memoria-git-cloud-v1-sync-44b0fb3",
-      "summary": "Sync memoria.git-object-store.v1 cleanly onto origin/main 44b0fb3 (PR #245 #171)",
-      "input_digest": "sha256:22f86cf052c8144117816e48dea7a49384762e5e5b8abd851c000b03e2d793a9"
+      "id": "cp-memoria-qual-243-244-8079515584-v2",
+      "summary": "Add #243 recall supersession labels, #170 MCP context-pack & scoped uncertainty, #167 independent destination controls, and #244 1 MiB cloud archive batch cap",
+      "input_digest": "sha256:2adefe32e65b51f320a5aafd9aae348e6135f4104351938117057c7069cd89e9"
     },
     {
-      "id": "ckpt-mem-spec-rebind-44b0fb3",
-      "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:5333b4b66c22133d6b0cecd1dab55c618658a39ad5e95a3f14f1fb1b570f3f69"
+      "id": "cp-memoria-qual-243-244-sync-44b0fb3",
+      "summary": "Sync #243/#182/#99/#122/#170/#167/#244 convergence cleanly onto origin/main 44b0fb3 (PR #245 #171)",
+      "input_digest": "sha256:d68a3287a7167259c7c372e5e9e1fddcdb6c6920ecd2469786173cd72ff554af"
     },
     {
-      "id": "ckpt-wtmem-merge-4fe9149d",
-      "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into memoria.git-object-store.v1; 32/32 default + 6/6 cloud-dactyl tests passing.",
-      "input_digest": "sha256:35e7ef91e3e688f9f8ba993b15d176dedd0d67a8d4bde5a4b1a918047a63c6e8"
+      "id": "ckpt-243-spec-rebind-44b0fb3",
+      "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:bad6e0909d3882500d79863ca4ab14ba43734525cf13bbfbebf27476856f4b56"
     },
     {
-      "id": "ckpt-wtmem-spec-rebind-4fe9149d",
-      "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:9c3ebd4cbd9256a3b6c82b552117c40a3aa469c0ffc65a9e97f39ca623c9f6c9"
+      "id": "ckpt-wt243-merge-4fe9149d",
+      "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into #243/#170/#167/#244 lifecycle & MCP convergence and deduplicate memoria_verify_provenance",
+      "input_digest": "sha256:09abe25d79230b41988e6378db222b810ce4628a7b1f3efd259462e06ddaf974"
     },
     {
-      "id": "ckpt-wtmem-merge-b8837065",
-      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into memoria.git-object-store.v1",
-      "input_digest": "sha256:0c4df0c7d451a7f2b24a03f18730454a8d1ca0f12995eef9520108f3e4b867f6"
+      "id": "ckpt-wt243-spec-rebind-4fe9149d",
+      "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:cb1d6de73fa1d95c8d846d946b3c9b68696df5f8efb845d70b1b1a3877cc6c6d"
     },
     {
-      "id": "ckpt-wtmem-spec-rebind-b8837065",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b8837065 (#246) diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:a3745fd2826f3332c318baffb1fe5e16d04c55f7242505a506702c7eefc50d1c"
+      "id": "ckpt-wt243-merge-b8837065",
+      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:bd087b733cf5b49be09a0596682d586d6c5be1a1e5119db12093c74afaa59a51"
     },
     {
-      "id": "ckpt-wtmem-merge-b1523887",
-      "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into memoria.git-object-store.v1",
-      "input_digest": "sha256:1c8ee68f546bbd95773097c8b70a5ce36b2ae6c27ba29c9382c47eee9e93802f"
+      "id": "ckpt-wt243-spec-rebind-b8837065",
+      "summary": "Rebind 4 canonical living spec reviews onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:f5c15014c9590ff33e001f8b6740cedcde282a3b558cd5f078a201ef2cf3a351"
     },
     {
-      "id": "ckpt-wtmem-spec-rebind-b1523887",
-      "summary": "Rebind 4 canonical living spec reviews onto post-b1523887 (v0.4.0) diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:dfbdc6d60914514595601611d8f1bbb3c52d03f9d687f7adc029a92557d5a785"
+      "id": "ckpt-wt243-merge-b1523887",
+      "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:b25da5d1cb053460482b4387e96bdfc2e70a6daa2258fd9127ede359a1cfd925"
     },
     {
-      "id": "ckpt-wtmem-reconcile-v040-digest",
+      "id": "ckpt-wt243-spec-rebind-b1523887",
+      "summary": "Rebind 4 canonical living spec reviews onto post-b1523887 (v0.4.0) diff for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:cee1adc5c47921c6a3a7ef78988c62f7082c7f5e58356119413b2e044c06b404"
+    },
+    {
+      "id": "ckpt-wt243-reconcile-v040-digest",
       "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after v0.4.0 Cargo.toml/Cargo.lock release bump (b1523887)",
-      "input_digest": "sha256:c23e89efe35d1de149aa4db7c7c7b667bde22baa483b58256af18b6eadbca84b"
+      "input_digest": "sha256:7f16d6f538236bcd55bf4256e5c86c68e2a6bf9f4bf66072b88cfa2ec4507f05"
     },
     {
-      "id": "ckpt-wtmem-ops-disposition-fix",
-      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for memoria.git-object-store.v1",
-      "input_digest": "sha256:c9009f283f3ce1cf50ff04da2fcce2d834020b8f515fd3acec65b08010d88a96"
+      "id": "ckpt-wt243-ops-disposition-fix",
+      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:f210157645c37da54a49a2ac4df7251ea0b5c0ec8ad80e4054800af844baf5f1"
     },
     {
-      "id": "ckpt-wtmem-merge-a038069a",
-      "summary": "Merge origin/main a038069a78dbc4202f5a4239fa3e37f46e275c50 (#254 unknown_derivation) into memoria.git-object-store.v1",
-      "input_digest": "sha256:f623695fcaf7fae194a5152d22d95c569dd796b34044088fa8454cc49fc7bd67"
+      "id": "ckpt-wt243-merge-b4828d0c",
+      "summary": "Merge origin/main b4828d0c624586ae0dea96b5e41feb06e3fe1f1f (#254 unknown_derivation + #255 cloud-git) into #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:eb5614aabbbec0f3d93cad982e792d81900d26fb7fd8eea705408691d4451a6a"
     },
     {
-      "id": "ckpt-wtmem-spec-rebind-a038069a",
-      "summary": "Rebind 4 canonical living spec reviews onto post-a038069a (#254) diff for memoria.git-object-store.v1",
-      "input_digest": "sha256:7e7195d7693ad4014bb6310fe99656f2514593fd82832c365b6c30141a4a902d"
+      "id": "ckpt-wt243-spec-rebind-b4828d0c",
+      "summary": "Rebind 4 canonical living spec reviews onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:5556f611a6ab0e1a38bc39f31c69e8f0aeff743a911151c84398f689607829ac"
     }
   ],
   "intents": {
-    "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY": {
+    "intent:change_01MAQPWRBPX6PD7EBAJDSFC302": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -208,14 +209,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+      "id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
-      "refined_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
+      "raw_intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
+      "refined_intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -228,7 +229,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone, pure-Rust SHA-1/SHA-256 Git OID verification, >1 MiB chunking, semantic 3-way cloud sync, and standard Git remote helper over Dactyl (dactyl-db 0.30.0) while preserving exact Git commit/tree/blob structure and 2-dep zero-network default memoria-core.",
+      "intent": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -238,64 +239,64 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound architecture spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
-          "spec_material_hash": "dfc3b4bb20abffd5e43b4274b23dbf2e375055a27b19bdd22fc5be089f1abbbf"
+          "reason": "Rebound architecture spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "spec_material_hash": "523664c46a29084889ef92c29dbd2a29e72c81aac2933018f5cf404e893239a9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound interface spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
-          "spec_material_hash": "81568a77e3c5c5f5fe3a2079605dca91feedf7ef203ebb0047bcce0460c47844"
+          "reason": "Rebound interface spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "spec_material_hash": "8ce860f72df5b07b1c3958eaaaf9161b7b55885575f9b7baeeb59508e68ad5b1"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after #254 sync: authored operational prose unchanged; only generated attestation refreshed.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
+          "reason": "Reviewed OPERATIONS.md after #254+#255 sync: authored operational prose unchanged; only generated attestation refreshed.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound security spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
-          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
-          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
-          "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
+          "reason": "Rebound security spec review onto post-b4828d0c (#254+#255) diff for #243/#170/#167/#244 convergence.",
+          "reviewed_code_fingerprint": "a0551ce590fac8dce66c7fc426bbd2aa3fb3721b135b2701e3e267e2fb3be7cc",
+          "reviewed_diff_fingerprint": "7be44bac16ec085de5846d7423adc2a990eb49382de340e4cfe942032baf6eb6",
+          "spec_material_hash": "dcb9e36142e18f57e531af2355d59827cd2c72ed5aac89b6154618505c2905d1"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
+      "title": "Execute Memoria #243/#182/#99/#122/#244 qualification convergence: anti-contamination lineage, session delivery dedup, bounded prefetch, capture exclusions, retrieval completeness, derived-index identity, and content-keyed intake receipts",
       "todo_ids": [
-        "code_01maqmmh2s9wrma7"
+        "bugs_01maqptk2rjm107r"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798269075Z"
+      "updated_at": "1798270791Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:77a8b726b5d10e79eb7328c4d64e8a24cf3a5baab5aab272267b3095ec3e534e",
+      "artifact_hash": "sha256:6ed61c856219afae3b7b7439fc0755e255b2acc37cd8fd01fade34f9443422b7",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+            "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+            "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
             "kind": "refined",
             "sequence": 3
           }
@@ -309,7 +310,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
+      "intent_id": "intent:change_01MAQPWRBPX6PD7EBAJDSFC302",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -317,10 +318,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQMQCSAESHTGZGW2J3XTCVZ",
+      "run_id": "branch_01MAQPWRJNXX48WW4VRXHRFMVH",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01maqmmh2s9wrma7",
+      "task_id": "bugs_01maqptk2rjm107r",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
