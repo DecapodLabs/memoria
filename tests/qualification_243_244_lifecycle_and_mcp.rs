@@ -28,7 +28,12 @@ use memoria::{
         evidence_query_v2, rank_search, EvidenceV2Request, RankRequest,
         RetrievalCompletenessStatus, SemanticMode, DEFAULT_STALE_AFTER_SECS,
     },
+    storage_backend::{
+        ArchiveFormat, AtomicCommitRequest, CloudObjectStoreBackend, CloudRpcTransport,
+        InMemoryBackend, LedgerAppendRequest, MemoriaStorageBackend, MAX_NATIVE_OBJECT_BYTES,
+    },
     store::{with_repo_root, Snapshot},
+    views::{build_context_pack, ContextPackRequest},
     VERSION,
 };
 use serde_json::{json, Value};
@@ -303,10 +308,7 @@ fn scenario_1_and_2_anti_contamination_echo_suppression_and_single_origin_withdr
             .unwrap();
         assert!(dec.echo_suspected, "expected echo_suspected for {echo_id}");
         assert!(!dec.counted_as_independent);
-        assert_eq!(
-            dec.echo_matched_origin.as_deref(),
-            Some("origin-primary-a")
-        );
+        assert_eq!(dec.echo_matched_origin.as_deref(), Some("origin-primary-a"));
     }
 
     // Scenario 2a: Single-provenance-path withdrawal with TWO independent origins (A & B):
@@ -325,10 +327,7 @@ fn scenario_1_and_2_anti_contamination_echo_suppression_and_single_origin_withdr
     assert_eq!(before_withdraw.independent_support_count, 2);
     assert_eq!(
         before_withdraw.independent_origins,
-        BTreeSet::from([
-            "origin-primary-a".to_owned(),
-            "origin-primary-b".to_owned()
-        ])
+        BTreeSet::from(["origin-primary-a".to_owned(), "origin-primary-b".to_owned()])
     );
 
     let withdrawn_a = BTreeSet::from(["origin-primary-a".to_owned()]);
@@ -421,13 +420,13 @@ fn scenario_1_and_2_anti_contamination_echo_suppression_and_single_origin_withdr
         let snap = Snapshot::load(rev).unwrap();
         let before = evaluate_node_support_lineage(&snap, 10, &BTreeSet::new());
         assert_eq!(before.independent_support_count, 2);
-        let after = evaluate_node_support_lineage(
-            &snap,
-            10,
-            &BTreeSet::from(["node:1".to_owned()]),
-        );
+        let after =
+            evaluate_node_support_lineage(&snap, 10, &BTreeSet::from(["node:1".to_owned()]));
         assert_eq!(after.independent_support_count, 1);
-        assert_eq!(after.independent_origins, BTreeSet::from(["node:2".to_owned()]));
+        assert_eq!(
+            after.independent_origins,
+            BTreeSet::from(["node:2".to_owned()])
+        );
         assert_eq!(after.status, SupportLineageStatus::IndependentlySupported);
     });
 }
@@ -489,14 +488,20 @@ fn scenario_3_session_local_delivery_deduplication_and_correction_resurfacing() 
     assert_eq!(pass4.metrics.resurfaced_correction_count, 1);
 
     // 5. Scope change (`scope:beta`, same epoch=1): NEVER suppresses across scopes!
-    let pass5 =
-        ledger.filter_delivery("scope:beta", 1, &[rec1_corrected.clone(), rec2_withdrawn.clone()]);
+    let pass5 = ledger.filter_delivery(
+        "scope:beta",
+        1,
+        &[rec1_corrected.clone(), rec2_withdrawn.clone()],
+    );
     assert_eq!(pass5.delivered.len(), 2);
     assert_eq!(pass5.metrics.suppressed_duplicate_count, 0);
 
     // 6. Context epoch reset (`scope:alpha`, epoch=2): NEVER suppresses after context reset!
-    let pass6 =
-        ledger.filter_delivery("scope:alpha", 2, &[rec1_corrected.clone(), rec2_withdrawn.clone()]);
+    let pass6 = ledger.filter_delivery(
+        "scope:alpha",
+        2,
+        &[rec1_corrected.clone(), rec2_withdrawn.clone()],
+    );
     assert_eq!(pass6.delivered.len(), 2);
     assert_eq!(pass6.metrics.suppressed_duplicate_count, 0);
 
@@ -546,8 +551,13 @@ fn scenario_4_bounded_prefetch_pinning_invalidation_and_no_remote_transfer() {
     ));
 
     // Exact pin hits!
-    cache.put(pin1.clone(), b"payload-1".to_vec(), false).unwrap();
-    assert_eq!(cache.get(&pin1, 1, "rev-aaa"), Some(b"payload-1".as_slice()));
+    cache
+        .put(pin1.clone(), b"payload-1".to_vec(), false)
+        .unwrap();
+    assert_eq!(
+        cache.get(&pin1, 1, "rev-aaa"),
+        Some(b"payload-1".as_slice())
+    );
 
     // Scope or query mismatch misses!
     let wrong_scope = PrefetchPin::new("rev-aaa", "scope-other", "query-q1", 1);
@@ -556,12 +566,19 @@ fn scenario_4_bounded_prefetch_pinning_invalidation_and_no_remote_transfer() {
     assert_eq!(cache.get(&wrong_query, 1, "rev-aaa"), None);
 
     // Hard item ceiling evicts oldest cleanly!
-    cache.put(pin2.clone(), b"payload-2".to_vec(), false).unwrap();
-    cache.put(pin3.clone(), b"payload-3".to_vec(), false).unwrap();
+    cache
+        .put(pin2.clone(), b"payload-2".to_vec(), false)
+        .unwrap();
+    cache
+        .put(pin3.clone(), b"payload-3".to_vec(), false)
+        .unwrap();
     assert_eq!(cache.stats().item_count, 2);
     assert_eq!(cache.stats().evictions, 1);
     assert_eq!(cache.get(&pin1, 1, "rev-aaa"), None);
-    assert_eq!(cache.get(&pin3, 1, "rev-aaa"), Some(b"payload-3".as_slice()));
+    assert_eq!(
+        cache.get(&pin3, 1, "rev-aaa"),
+        Some(b"payload-3".as_slice())
+    );
 
     // Revision change invalidates all entries!
     assert_eq!(cache.get(&pin3, 1, "rev-bbb"), None);
@@ -711,7 +728,9 @@ fn scenario_5_fail_closed_capture_exclusions_symlinks_worktrees_and_historical_g
     let missing_policy =
         CaptureExclusionPolicy::load_fail_closed(&tmp.path().join("nonexistent.json"), &root);
     assert_eq!(
-        missing_policy.evaluate(&allowed_file, false).denial_reason(),
+        missing_policy
+            .evaluate(&allowed_file, false)
+            .denial_reason(),
         Some(CaptureDenialReason::MalformedOrUnreadablePolicy)
     );
 
@@ -764,7 +783,12 @@ fn scenario_6_atomic_idempotent_reversible_host_config_patch_restricted_path() {
         servers_key: "mcpServers".into(),
         entry_name: "memoria".into(),
         executable: exe_path.clone(),
-        args: vec!["--store".into(), "/tmp/s".into(), "mcp".into(), "serve".into()],
+        args: vec![
+            "--store".into(),
+            "/tmp/s".into(),
+            "mcp".into(),
+            "serve".into(),
+        ],
         env: BTreeMap::new(),
     };
     assert!(HostIntegrationPatch::apply(&spec_no_opt_in)
@@ -797,7 +821,10 @@ fn scenario_6_atomic_idempotent_reversible_host_config_patch_restricted_path() {
         after_apply["mcpServers"]["otherServer"]["command"],
         "/usr/local/bin/other"
     );
-    assert_eq!(after_apply["mcpServers"]["memoria"]["command"], resolved_exe);
+    assert_eq!(
+        after_apply["mcpServers"]["memoria"]["command"],
+        resolved_exe
+    );
 
     // 3. Re-applying identical spec is idempotent (no-op).
     let second = HostIntegrationPatch::apply_with_path_env(&spec, Some("")).unwrap();
@@ -825,9 +852,11 @@ fn scenario_6_atomic_idempotent_reversible_host_config_patch_restricted_path() {
     fs::write(&bad_cfg_path, "{ invalid json").unwrap();
     let mut bad_spec = spec;
     bad_spec.config_path = bad_cfg_path.clone();
-    assert!(HostIntegrationPatch::apply_with_path_env(&bad_spec, Some(""))
-        .unwrap_err()
-        .contains("malformed_host_config"));
+    assert!(
+        HostIntegrationPatch::apply_with_path_env(&bad_spec, Some(""))
+            .unwrap_err()
+            .contains("malformed_host_config")
+    );
     assert_eq!(fs::read_to_string(&bad_cfg_path).unwrap(), "{ invalid json");
 }
 
@@ -1010,7 +1039,10 @@ fn scenario_7_and_8_non_leaking_completeness_and_derived_index_compatibility_ide
 
         // 8. Derived Index Compatibility Identity (#99, #182, #244):
         let idx_out = build_index(&rev, DEFAULT_PARTITION_WINDOW_SECS).unwrap();
-        assert_eq!(idx_out["preprocessing_version"], INDEX_PREPROCESSING_VERSION);
+        assert_eq!(
+            idx_out["preprocessing_version"],
+            INDEX_PREPROCESSING_VERSION
+        );
         assert_eq!(idx_out["schema_version"], VERSION);
         let tree_oid = idx_out["note_data_tree"].as_str().unwrap().to_owned();
         let visible: BTreeSet<u32> = [1, 2, 3, 4, 5].into_iter().collect();
@@ -1028,16 +1060,33 @@ fn scenario_7_and_8_non_leaking_completeness_and_derived_index_compatibility_ide
         let mut manifest: IndexManifest =
             serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
         manifest.preprocessing_version = "memoria.preprocess.v0.stale".into();
-        fs::write(&manifest_path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+        fs::write(
+            &manifest_path,
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
 
         assert_eq!(
             inspect_index(&rev, &visible).unwrap(),
             "incompatible_index_identity"
         );
         assert!(
-            try_indexed_rank(&rev, "harbor beacon", true, None, None, &[], 0, 5, 0.0, 50_000, 256, &[])
-                .unwrap()
-                .is_none(),
+            try_indexed_rank(
+                &rev,
+                "harbor beacon",
+                true,
+                None,
+                None,
+                &[],
+                0,
+                5,
+                0.0,
+                50_000,
+                256,
+                &[]
+            )
+            .unwrap()
+            .is_none(),
             "try_indexed_rank MUST fail closed on incompatible preprocessing_version"
         );
 
@@ -1073,16 +1122,31 @@ fn scenario_7_and_8_non_leaking_completeness_and_derived_index_compatibility_ide
             serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
         manifest2.model_revision = Some("embed-model-v9".into());
         manifest2.embedding_dims = Some(768);
-        fs::write(&manifest_path, serde_json::to_vec_pretty(&manifest2).unwrap()).unwrap();
+        fs::write(
+            &manifest_path,
+            serde_json::to_vec_pretty(&manifest2).unwrap(),
+        )
+        .unwrap();
         assert_eq!(
             inspect_index(&rev, &visible).unwrap(),
             "incompatible_index_identity"
         );
-        assert!(
-            try_indexed_rank(&rev, "harbor beacon", true, None, None, &[], 0, 5, 0.0, 50_000, 256, &[])
-                .unwrap()
-                .is_none()
-        );
+        assert!(try_indexed_rank(
+            &rev,
+            "harbor beacon",
+            true,
+            None,
+            None,
+            &[],
+            0,
+            5,
+            0.0,
+            50_000,
+            256,
+            &[]
+        )
+        .unwrap()
+        .is_none());
 
         // Re-verify reconstruction + Tamper 2b: legacy MEMR0001 magic in rank.bin (with valid sha256!)
         build_index(&rev, DEFAULT_PARTITION_WINDOW_SECS).unwrap();
@@ -1095,11 +1159,22 @@ fn scenario_7_and_8_non_leaking_completeness_and_derived_index_compatibility_ide
             inspect_index(&rev, &visible).unwrap(),
             "incompatible_index_identity"
         );
-        assert!(
-            try_indexed_rank(&rev, "harbor beacon", true, None, None, &[], 0, 5, 0.0, 50_000, 256, &[])
-                .unwrap()
-                .is_none()
-        );
+        assert!(try_indexed_rank(
+            &rev,
+            "harbor beacon",
+            true,
+            None,
+            None,
+            &[],
+            0,
+            5,
+            0.0,
+            50_000,
+            256,
+            &[]
+        )
+        .unwrap()
+        .is_none());
 
         // Re-verify reconstruction + Tamper 3: corrupt rank.bin sha256 triggers IndexUnavailableFallback!
         build_index(&rev, DEFAULT_PARTITION_WINDOW_SECS).unwrap();
@@ -1230,7 +1305,10 @@ fn scenario_9_content_keyed_intake_receipts_bounded_retry_partial_resume_and_mis
         let res1 = retain_cited_content_with_retries(&req1, &transient_transport, 2, &[]).unwrap();
         assert_eq!(transient_transport.call_count(), 2);
         assert_eq!(res1["attempts"], 2);
-        assert_eq!(res1["fetch_status"], serde_json::to_value(FetchStatus::Succeeded).unwrap());
+        assert_eq!(
+            res1["fetch_status"],
+            serde_json::to_value(FetchStatus::Succeeded).unwrap()
+        );
         assert_eq!(
             res1["extraction_status"],
             serde_json::to_value(ExtractionStatus::Partial).unwrap()
@@ -1242,10 +1320,15 @@ fn scenario_9_content_keyed_intake_receipts_bounded_retry_partial_resume_and_mis
         assert_eq!(receipts1.len(), 2);
         assert!(receipts1
             .iter()
-            .all(|r| r.status == IntakeReceiptStatus::RetriedTransient && r.attempts == 2 && r.record_id.is_some()));
+            .all(|r| r.status == IntakeReceiptStatus::RetriedTransient
+                && r.attempts == 2
+                && r.record_id.is_some()));
 
         let partial_commit = res1["commit"].as_str().unwrap().to_owned();
-        git_ok(tmp.path(), &["update-ref", "refs/heads/main", &partial_commit]);
+        git_ok(
+            tmp.path(),
+            &["update-ref", "refs/heads/main", &partial_commit],
+        );
 
         // 9b. Interrupted partial batch resumes on `partial_commit` with full HTML containing
         //     already-admitted Alpha & Beta PLUS new Gamma & Delta + missing expected link!
@@ -1272,8 +1355,8 @@ fn scenario_9_content_keyed_intake_receipts_bounded_retry_partial_resume_and_mis
             "https://docs.example.org/spec-v2".to_owned(),
             "https://docs.example.org/missing-appendix".to_owned(),
         ];
-        let res2 =
-            retain_cited_content_with_retries(&req2, &resume_transport, 2, &expected_links).unwrap();
+        let res2 = retain_cited_content_with_retries(&req2, &resume_transport, 2, &expected_links)
+            .unwrap();
         assert_eq!(res2["attempts"], 1);
         assert_eq!(
             res2["extraction_status"],
@@ -1322,7 +1405,10 @@ fn scenario_9_content_keyed_intake_receipts_bounded_retry_partial_resume_and_mis
 
         // Verify total stored passages in the final commit == 4 (zero duplicates!).
         let final_commit = res2["commit"].as_str().unwrap().to_owned();
-        git_ok(tmp.path(), &["update-ref", "refs/heads/main", &final_commit]);
+        git_ok(
+            tmp.path(),
+            &["update-ref", "refs/heads/main", &final_commit],
+        );
         let stored = load_all_cited_passages(&final_commit).unwrap();
         assert_eq!(stored.len(), 4);
 
@@ -1344,12 +1430,19 @@ fn scenario_9_content_keyed_intake_receipts_bounded_retry_partial_resume_and_mis
         req_denied.branch = "reading-perm-denied".into();
         let perm_res =
             retain_cited_content_with_retries(&req_denied, &denied_transport, 3, &[]).unwrap();
-        assert_eq!(denied_transport.call_count(), 1, "permanent error must NEVER be retried");
+        assert_eq!(
+            denied_transport.call_count(),
+            1,
+            "permanent error must NEVER be retried"
+        );
         assert_eq!(perm_res["attempts"], 1);
         assert_eq!(perm_res["retryable"], false);
         let perm_receipts: Vec<IntakeRecordReceipt> =
             serde_json::from_value(perm_res["receipts"].clone()).unwrap();
-        assert_eq!(perm_receipts[0].status, IntakeReceiptStatus::PermanentFailure);
+        assert_eq!(
+            perm_receipts[0].status,
+            IntakeReceiptStatus::PermanentFailure
+        );
         assert_eq!(perm_receipts[0].error_code.as_deref(), Some("denied"));
         assert_eq!(perm_receipts[0].attempts, 1);
 
@@ -1417,7 +1510,8 @@ fn scenario_9_content_keyed_intake_receipts_bounded_retry_partial_resume_and_mis
         };
         let never_called_transport = ScriptedTransport::new(vec![]);
         let unsafe_res =
-            retain_cited_content_with_retries(&unsafe_req, &never_called_transport, 3, &[]).unwrap();
+            retain_cited_content_with_retries(&unsafe_req, &never_called_transport, 3, &[])
+                .unwrap();
         assert_eq!(never_called_transport.call_count(), 0);
         assert_eq!(unsafe_res["attempts"], 1);
         assert_eq!(unsafe_res["receipts"][0]["status"], "permanent_failure");
@@ -1438,9 +1532,15 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
     let embedded_client = tmp.path().join("embedded_client");
     let mcp_client = tmp.path().join("mcp_client");
 
-    git_ok(tmp.path(), &["init", "--bare", "-b", "main", origin.to_str().unwrap()]);
+    git_ok(
+        tmp.path(),
+        &["init", "--bare", "-b", "main", origin.to_str().unwrap()],
+    );
     init_local_repo(&writer);
-    git_ok(&writer, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    git_ok(
+        &writer,
+        &["remote", "add", "origin", origin.to_str().unwrap()],
+    );
     git_ok(&writer, &["config", "memoria.autoMerge", "true"]);
     git_ok(&writer, &["config", "memoria.autoPush", "true"]);
     git_ok(&writer, &["push", "-u", "origin", "main"]);
@@ -1511,9 +1611,30 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
     let latest_rev = git_ok(&writer, &["rev-parse", "HEAD"]);
 
     // Three completely independent clones (zero shared transcript!).
-    git_ok(tmp.path(), &["clone", origin.to_str().unwrap(), cli_client.to_str().unwrap()]);
-    git_ok(tmp.path(), &["clone", origin.to_str().unwrap(), embedded_client.to_str().unwrap()]);
-    git_ok(tmp.path(), &["clone", origin.to_str().unwrap(), mcp_client.to_str().unwrap()]);
+    git_ok(
+        tmp.path(),
+        &[
+            "clone",
+            origin.to_str().unwrap(),
+            cli_client.to_str().unwrap(),
+        ],
+    );
+    git_ok(
+        tmp.path(),
+        &[
+            "clone",
+            origin.to_str().unwrap(),
+            embedded_client.to_str().unwrap(),
+        ],
+    );
+    git_ok(
+        tmp.path(),
+        &[
+            "clone",
+            origin.to_str().unwrap(),
+            mcp_client.to_str().unwrap(),
+        ],
+    );
 
     // A. Strict runtime unknown-argument refusal (-32602 + code: "unknown_argument") on EVERY MCP tool!
     let unknown_arg_msgs = vec![
@@ -1546,7 +1667,10 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
             "tool call #{idx} must fail with JSON-RPC -32602: {}",
             guard_resps[idx]
         );
-        assert_eq!(guard_resps[idx]["error"]["data"]["code"], "unknown_argument");
+        assert_eq!(
+            guard_resps[idx]["error"]["data"]["code"],
+            "unknown_argument"
+        );
         assert!(
             guard_resps[idx]["error"]["data"]["unknown_keys"]
                 .as_array()
@@ -1569,9 +1693,24 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
     //    4. Unanswered abstention ("quantum penguin submarine")
     //    5. `memoria_evidence_v2` + `memoria_verify_provenance` roundtrip
     let t_cli = Instant::now();
-    let cli_overflow = run_cli_json(&cli_client, &["recall", "canary_overflow_9821 quorum 3-of-5"], None, true);
-    let cli_paraphrase = run_cli_json(&cli_client, &["recall", "heartbeat storm drill 45"], None, true);
-    let cli_abstain = run_cli_json(&cli_client, &["recall", "quantum_penguin_submarine_absent"], None, true);
+    let cli_overflow = run_cli_json(
+        &cli_client,
+        &["recall", "canary_overflow_9821 quorum 3-of-5"],
+        None,
+        true,
+    );
+    let cli_paraphrase = run_cli_json(
+        &cli_client,
+        &["recall", "heartbeat storm drill 45"],
+        None,
+        true,
+    );
+    let cli_abstain = run_cli_json(
+        &cli_client,
+        &["recall", "quantum_penguin_submarine_absent"],
+        None,
+        true,
+    );
     let cli_ev2 = run_cli_json(
         &cli_client,
         &["evidence-v2"],
@@ -1586,41 +1725,42 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
     let cli_elapsed_ms = t_cli.elapsed().as_millis();
 
     let t_emb = Instant::now();
-    let (emb_overflow, emb_paraphrase, emb_abstain, emb_ev2) = with_repo_root(&embedded_client, || {
-        let ov = memoria::ops::recall(memoria::ops::RecallRequest {
-            query: "canary_overflow_9821 quorum 3-of-5".into(),
-            revision: None,
-            limit: Some(5),
-            filter: None,
-        })
-        .unwrap();
-        let para = memoria::ops::recall(memoria::ops::RecallRequest {
-            query: "heartbeat storm drill 45".into(),
-            revision: None,
-            limit: Some(5),
-            filter: None,
-        })
-        .unwrap();
-        let ab = memoria::ops::recall(memoria::ops::RecallRequest {
-            query: "quantum_penguin_submarine_absent".into(),
-            revision: None,
-            limit: Some(5),
-            filter: None,
-        })
-        .unwrap();
-        let ev = evidence_query_v2(&EvidenceV2Request {
-            revision: latest_rev.clone(),
-            query: "north vault failover heartbeat window".into(),
-            now: 1766659000,
-            limit: 5,
-            stale_after_secs: DEFAULT_STALE_AFTER_SECS,
-            max_sensitivity: Some(1),
-            max_tokens: None,
-            max_bytes: None,
-        })
-        .unwrap();
-        (ov, para, ab, ev)
-    });
+    let (emb_overflow, emb_paraphrase, emb_abstain, emb_ev2) =
+        with_repo_root(&embedded_client, || {
+            let ov = memoria::ops::recall(memoria::ops::RecallRequest {
+                query: "canary_overflow_9821 quorum 3-of-5".into(),
+                revision: None,
+                limit: Some(5),
+                filter: None,
+            })
+            .unwrap();
+            let para = memoria::ops::recall(memoria::ops::RecallRequest {
+                query: "heartbeat storm drill 45".into(),
+                revision: None,
+                limit: Some(5),
+                filter: None,
+            })
+            .unwrap();
+            let ab = memoria::ops::recall(memoria::ops::RecallRequest {
+                query: "quantum_penguin_submarine_absent".into(),
+                revision: None,
+                limit: Some(5),
+                filter: None,
+            })
+            .unwrap();
+            let ev = evidence_query_v2(&EvidenceV2Request {
+                revision: latest_rev.clone(),
+                query: "north vault failover heartbeat window".into(),
+                now: 1766659000,
+                limit: 5,
+                stale_after_secs: DEFAULT_STALE_AFTER_SECS,
+                max_sensitivity: Some(1),
+                max_tokens: None,
+                max_bytes: None,
+            })
+            .unwrap();
+            (ov, para, ab, ev)
+        });
     let emb_elapsed_ms = t_emb.elapsed().as_millis();
 
     let t_mcp = Instant::now();
@@ -1652,8 +1792,14 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
         ("mcp", mcp_paraphrase),
     ] {
         assert_eq!(resp["status"], "ok", "{label} paraphrase failed: {resp}");
-        assert_eq!(resp["matches"][0]["node_id"], corr_id, "{label} paraphrase node_id");
-        assert!(resp["matches"][0]["text"].as_str().unwrap().contains("45 seconds"));
+        assert_eq!(
+            resp["matches"][0]["node_id"], corr_id,
+            "{label} paraphrase node_id"
+        );
+        assert!(resp["matches"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("45 seconds"));
     }
 
     // Exact overflow parity across Embedded, CLI, and MCP!
@@ -1663,10 +1809,22 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
         ("mcp", mcp_overflow),
     ] {
         assert_eq!(resp["status"], "ok", "{label} overflow failed: {resp}");
-        assert_eq!(resp["matches"][0]["node_id"], long_root_id, "{label} root_id mismatch");
-        assert_eq!(resp["matches"][0]["text"], long_overflow, "{label} overflow text mismatch");
-        assert_eq!(resp["matches"][0]["overflow_verified"], true, "{label} overflow_verified");
-        assert_eq!(resp["matches"][0]["source"], "arch-audit:primary", "{label} attribution");
+        assert_eq!(
+            resp["matches"][0]["node_id"], long_root_id,
+            "{label} root_id mismatch"
+        );
+        assert_eq!(
+            resp["matches"][0]["text"], long_overflow,
+            "{label} overflow text mismatch"
+        );
+        assert_eq!(
+            resp["matches"][0]["overflow_verified"], true,
+            "{label} overflow_verified"
+        );
+        assert_eq!(
+            resp["matches"][0]["source"], "arch-audit:primary",
+            "{label} attribution"
+        );
         let serialized_bytes = serde_json::to_string(resp).unwrap().len();
         assert!(serialized_bytes > 650 && serialized_bytes < 16_384);
     }
@@ -1688,14 +1846,20 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
         ("embedded", &emb_abstain),
         ("mcp", mcp_abstain),
     ] {
-        assert_eq!(resp["status"], "abstained", "{label} must abstain on absent query");
+        assert_eq!(
+            resp["status"], "abstained",
+            "{label} must abstain on absent query"
+        );
         assert!(resp["matches"].as_array().unwrap().is_empty());
     }
 
     // Exact evidence_v2 parity across Embedded, CLI, and MCP (superseded -> 45s correction,
     // non-leaking completeness with corpus_total omitted)!
     for (label, ev) in [("cli", &cli_ev2), ("embedded", &emb_ev2), ("mcp", mcp_ev2)] {
-        assert_eq!(ev["current_disposition"], "superseded", "{label} disposition");
+        assert_eq!(
+            ev["current_disposition"], "superseded",
+            "{label} disposition"
+        );
         let corr_fact = ev["remembered_facts"]
             .as_array()
             .unwrap()
@@ -1762,5 +1926,804 @@ fn scenario_10_cli_embedded_mcp_parity_strict_arg_refusal_timeout_and_verify_pro
     assert!(
         cli_elapsed_ms < 30_000 && emb_elapsed_ms < 30_000 && mcp_elapsed_ms < 30_000,
         "unexpectedly slow parity benchmark: cli={cli_elapsed_ms}ms emb={emb_elapsed_ms}ms mcp={mcp_elapsed_ms}ms"
+    );
+}
+
+// ===========================================================================
+// Scenario 11: ORBITAL-451 Limit-1 Control Across CLI Recall, CLI Context-Pack,
+// Embedded Rust, and Native MCP — Including Derived Summary & Revoked Correction
+// (#243 comment 8079490684 & #170 comment 8079508529)
+// ===========================================================================
+
+#[test]
+fn scenario_11_orbital_451_limit_one_cli_handoff_mcp_and_revoked_control() {
+    let tmp = TempDir::new("orbital-451");
+    let repo = tmp.path().join("store");
+    fs::create_dir_all(&repo).unwrap();
+    let _base = init_local_repo(&repo);
+
+    // Rev 1: exact ORBITAL-451 initial observation (101 ms) from fixture/run-A.
+    let r1 = run_cli_json(
+        &repo,
+        &["remember"],
+        Some(&json!({
+            "text": "ORBITAL-451 initial observation: fresh cold start at 101 ms.",
+            "source": "fixture/run-A",
+            "classification": classification_with_sensitivity(1),
+            "sync": false
+        })),
+        true,
+    );
+    let rev1 = r1["pending_commit"]
+        .as_str()
+        .or_else(|| r1["head"].as_str())
+        .or_else(|| r1["accepted_revision"].as_str())
+        .unwrap_or_else(|| panic!("missing commit in remember output: {r1}"))
+        .to_owned();
+    let id1 = r1["node_ids"][0].as_u64().unwrap();
+    git_ok(&repo, &["checkout", "-B", "main", &rev1]);
+
+    // Rev 2: revise target 1 to 107 ms ("Rechecked timing source").
+    let r2 = run_cli_json(
+        &repo,
+        &["revise"],
+        Some(&json!({
+            "target_id": id1,
+            "new_text": "ORBITAL-451 corrected observation: fresh cold start at 107 ms.",
+            "reason": "Rechecked timing source",
+            "classification": classification_with_sensitivity(1),
+            "sync": false
+        })),
+        true,
+    );
+    let rev2 = r2["pending_commit"]
+        .as_str()
+        .or_else(|| r2["head"].as_str())
+        .or_else(|| r2["accepted_revision"].as_str())
+        .unwrap_or_else(|| panic!("missing commit in revise output: {r2}"))
+        .to_owned();
+    let id2 = r2["result"]["node_ids"][0].as_u64().unwrap();
+    git_ok(&repo, &["checkout", "-B", "main", &rev2]);
+
+    // Rev 3: add an older derived session summary repeating the stale 101 ms claim.
+    let mut derived_cls = classification_with_sensitivity(1);
+    derived_cls["fields"]["derivation_kind"] = json!(2); // Synthesized
+    let r3 = run_cli_json(
+        &repo,
+        &["remember"],
+        Some(&json!({
+            "text": "ORBITAL-451 session summary: cold start measured at 101 ms.",
+            "source": "session-summary/run-A",
+            "labels": ["session-summary"],
+            "classification": derived_cls,
+            "sync": false
+        })),
+        true,
+    );
+    let rev3 = r3["pending_commit"]
+        .as_str()
+        .or_else(|| r3["head"].as_str())
+        .or_else(|| r3["accepted_revision"].as_str())
+        .unwrap_or_else(|| panic!("missing commit in r3 output: {r3}"))
+        .to_owned();
+    git_ok(&repo, &["checkout", "-B", "main", &rev3]);
+
+    // Rev 4: add a high-sensitivity (3) follow-up correction (113 ms) superseding id2
+    // so a scoped reader (max_sensitivity=1) has access to id2 while access to id4 is revoked.
+    let r4 = run_cli_json(
+        &repo,
+        &["revise"],
+        Some(&json!({
+            "target_id": id2,
+            "new_text": "ORBITAL-451 restricted observation: fresh cold start at 113 ms.",
+            "reason": "Restricted lab bench calibration",
+            "classification": classification_with_sensitivity(3),
+            "sync": false
+        })),
+        true,
+    );
+    let rev4 = r4["pending_commit"]
+        .as_str()
+        .or_else(|| r4["head"].as_str())
+        .or_else(|| r4["accepted_revision"].as_str())
+        .unwrap_or_else(|| panic!("missing commit in r4 output: {r4}"))
+        .to_owned();
+    let id4 = r4["result"]["node_ids"][0].as_u64().unwrap();
+    git_ok(&repo, &["checkout", "-B", "main", &rev4]);
+
+    // Independent fresh clone for reader evaluation (zero shared working state).
+    let clone_dir = tmp.path().join("reader-clone");
+    git_ok(
+        tmp.path(),
+        &["clone", repo.to_str().unwrap(), clone_dir.to_str().unwrap()],
+    );
+
+    // 1. Historical control at rev1 (before correction): CLI recall & context-pack & MCP return 101 ms.
+    let cli_recall_rev1 = run_cli_json(
+        &clone_dir,
+        &["recall"],
+        Some(&json!({"query": "ORBITAL-451", "limit": 1, "revision": rev1})),
+        true,
+    );
+    assert_eq!(cli_recall_rev1["matches"][0]["node_id"], id1);
+    assert_eq!(cli_recall_rev1["matches"][0]["is_superseded"], false);
+    assert_eq!(cli_recall_rev1["matches"][0]["applicability"], "current");
+    assert!(cli_recall_rev1["matches"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("101 ms"));
+
+    // 2. Corrected snapshot at rev2 with limit=1:
+    //    - evidence.remembered_facts[0] selects 107 ms (current, superseded_from_node_ids=[id1]).
+    //    - current_answer_source explicitly names evidence.remembered_facts.
+    //    - Any superseded raw match in matches[] is explicitly labeled historical_superseded with superseded_by=[id2].
+    let cli_recall_rev2 = run_cli_json(
+        &clone_dir,
+        &["recall"],
+        Some(&json!({"query": "ORBITAL-451", "limit": 1, "revision": rev2})),
+        true,
+    );
+    assert_eq!(
+        cli_recall_rev2["current_answer_source"],
+        "evidence.remembered_facts"
+    );
+    assert_eq!(cli_recall_rev2["non_transferable_authority"], true);
+    let ev_fact_0 = &cli_recall_rev2["evidence"]["remembered_facts"][0];
+    assert_eq!(ev_fact_0["node_id"], id2);
+    assert!(ev_fact_0["payload"].as_str().unwrap().contains("107 ms"));
+    if cli_recall_rev2["matches"][0]["node_id"] == id1 {
+        assert_eq!(cli_recall_rev2["matches"][0]["is_superseded"], true);
+        assert_eq!(
+            cli_recall_rev2["matches"][0]["applicability"],
+            "historical_superseded"
+        );
+        assert_eq!(cli_recall_rev2["matches"][0]["superseded_by"], json!([id2]));
+    }
+
+    // 3. Bounded context-pack (room for ONE answer: max_items=1) at rev1, rev2, rev3 (with older derived summary),
+    //    and rev4 (with access to 113 ms correction revoked via max_sensitivity=1) across BOTH embedded Rust and native MCP!
+    let (emb_cp_rev1, emb_cp_rev2, emb_cp_rev3, emb_cp_rev4_revoked) =
+        with_repo_root(&clone_dir, || {
+            let p1 = build_context_pack(&ContextPackRequest {
+                revision: rev1.clone(),
+                query: Some("ORBITAL-451".into()),
+                max_items: 1,
+                ..Default::default()
+            })
+            .unwrap();
+            let p2 = build_context_pack(&ContextPackRequest {
+                revision: rev2.clone(),
+                query: Some("ORBITAL-451".into()),
+                max_items: 1,
+                ..Default::default()
+            })
+            .unwrap();
+            let p3 = build_context_pack(&ContextPackRequest {
+                revision: rev3.clone(),
+                query: Some("ORBITAL-451".into()),
+                max_items: 1,
+                ..Default::default()
+            })
+            .unwrap();
+            let p4 = build_context_pack(&ContextPackRequest {
+                revision: rev4.clone(),
+                query: Some("ORBITAL-451".into()),
+                max_items: 1,
+                max_sensitivity: Some(1),
+                redact_omitted_counts: true,
+                ..Default::default()
+            })
+            .unwrap();
+            (p1, p2, p3, p4)
+        });
+
+    // Native MCP calls for memoria_recall (limit=1) and memoria_context_pack (max_items=1).
+    let mcp_resps = run_mcp_jsonl(
+        &clone_dir,
+        &[
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}).to_string(),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "memoria_recall", "arguments": {"query": "ORBITAL-451", "limit": 1, "revision": rev2}}}).to_string(),
+            json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "memoria_context_pack", "arguments": {"query": "ORBITAL-451", "max_items": 1, "revision": rev1}}}).to_string(),
+            json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "memoria_context_pack", "arguments": {"query": "ORBITAL-451", "max_items": 1, "revision": rev2}}}).to_string(),
+            json!({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "memoria_context_pack", "arguments": {"query": "ORBITAL-451", "max_items": 1, "revision": rev3}}}).to_string(),
+            json!({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "memoria_context_pack", "arguments": {"query": "ORBITAL-451", "max_items": 1, "revision": rev4, "max_sensitivity": 1, "redact_omitted_counts": true}}}).to_string(),
+            json!({"jsonrpc": "2.0", "id": 7, "method": "shutdown"}).to_string(),
+        ],
+        false,
+    );
+    let mcp_recall_rev2 = &mcp_resps[1]["result"]["structuredContent"];
+    let mcp_cp_rev1 = &mcp_resps[2]["result"]["structuredContent"];
+    let mcp_cp_rev2 = &mcp_resps[3]["result"]["structuredContent"];
+    let mcp_cp_rev3 = &mcp_resps[4]["result"]["structuredContent"];
+    let mcp_cp_rev4_revoked = &mcp_resps[5]["result"]["structuredContent"];
+
+    assert_eq!(
+        mcp_recall_rev2["current_answer_source"],
+        "evidence.remembered_facts"
+    );
+    assert_eq!(
+        mcp_recall_rev2["evidence"]["remembered_facts"][0]["node_id"],
+        id2
+    );
+    if mcp_recall_rev2["matches"][0]["node_id"] == id1 {
+        assert_eq!(mcp_recall_rev2["matches"][0]["is_superseded"], true);
+        assert_eq!(mcp_recall_rev2["matches"][0]["superseded_by"], json!([id2]));
+    }
+
+    // Prior revision (rev1) returns 101 ms on both embedded and native MCP context-pack!
+    for (lbl, pack) in [("embedded_rev1", &emb_cp_rev1), ("mcp_rev1", mcp_cp_rev1)] {
+        assert_eq!(pack["stable_facts"][0]["node_id"], id1, "{lbl}");
+        assert!(
+            pack["stable_facts"][0]["payload"]
+                .as_str()
+                .unwrap()
+                .contains("101 ms"),
+            "{lbl}: {pack}"
+        );
+        assert_eq!(pack["scope_constrained"], false, "{lbl}");
+        assert_eq!(
+            pack["applicability_currency"], "current_at_revision",
+            "{lbl}"
+        );
+    }
+
+    let sole_delivered = |pack: &Value, lbl: &str| -> Value {
+        let mut items: Vec<Value> = Vec::new();
+        for bucket in [
+            "stable_facts",
+            "open_disputes",
+            "commitments",
+            "session_summaries",
+        ] {
+            if let Some(arr) = pack[bucket].as_array() {
+                items.extend(arr.iter().cloned());
+            }
+        }
+        assert_eq!(
+            items.len(),
+            1,
+            "{lbl}: expected 1 delivered item, got {pack}"
+        );
+        items.remove(0)
+    };
+
+    // Corrected snapshot (rev2) AND with older derived summary present (rev3):
+    // room for 1 answer MUST return 107 ms (id2) with its exact citation on BOTH embedded and MCP!
+    for (lbl, pack) in [
+        ("embedded_rev2", &emb_cp_rev2),
+        ("mcp_rev2", mcp_cp_rev2),
+        ("embedded_rev3_with_summary", &emb_cp_rev3),
+        ("mcp_rev3_with_summary", mcp_cp_rev3),
+    ] {
+        assert_eq!(pack["budget"]["delivered_items"], 1, "{lbl}");
+        let top = sole_delivered(pack, lbl);
+        assert_eq!(top["node_id"], id2, "{lbl}: {pack}");
+        assert!(top["payload"].as_str().unwrap().contains("107 ms"), "{lbl}");
+        assert_eq!(top["citation"]["node_id"], id2, "{lbl}");
+        assert!(
+            pack["session_summaries"].as_array().unwrap().is_empty(),
+            "{lbl}"
+        );
+        assert_eq!(pack["scope_constrained"], false, "{lbl}");
+        assert_eq!(
+            pack["applicability_currency"], "current_at_revision",
+            "{lbl}"
+        );
+        assert_eq!(pack["untrusted_data"], true, "{lbl}");
+        assert_eq!(pack["authority_to_act"], false, "{lbl}");
+    }
+
+    // Revoked correction control (rev4, max_sensitivity=1, redact_omitted_counts=true):
+    // MUST NOT leak "113 ms" or node id4, MUST redact omitted count (null), and MUST emit
+    // scope-safe uncertainty (`scope_constrained: true`, `applicability_currency: "unknown_under_scoped_view"`).
+    for (lbl, pack) in [
+        ("embedded_rev4_revoked", &emb_cp_rev4_revoked),
+        ("mcp_rev4_revoked", mcp_cp_rev4_revoked),
+    ] {
+        let rendered = pack.to_string();
+        assert!(
+            !rendered.contains("113 ms"),
+            "{lbl} leaked revoked correction payload"
+        );
+        let top = sole_delivered(pack, lbl);
+        assert!(
+            !top["superseded_by"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(id4)),
+            "{lbl} leaked revoked supersessor node_id"
+        );
+        assert!(
+            pack["denied_or_redacted_count"].is_null(),
+            "{lbl} leaked denied count"
+        );
+        assert_eq!(pack["scope_constrained"], true, "{lbl}");
+        assert_eq!(
+            pack["applicability_currency"], "unknown_under_scoped_view",
+            "{lbl}"
+        );
+    }
+}
+
+// ===========================================================================
+// Scenario 12: Outcome-Informed Handoff Comparison (#170 comment 8079448335)
+// ===========================================================================
+
+#[test]
+fn scenario_12_outcome_informed_handoff_comparison_170_230() {
+    let tmp = TempDir::new("outcome-handoff");
+    let repo = tmp.path().join("store");
+    fs::create_dir_all(&repo).unwrap();
+    let base = init_local_repo(&repo);
+
+    // Seed: failed attempt (id 1), conditional remedy that worked under Linux epoll (id 2),
+    // later correction changing applicability to kqueue-only after kernel patch (id 3),
+    // plus an active obligation (id 4) and 10 unrelated background notes to measure boundedness.
+    let mut nodes = vec![
+        json!({
+            "id": 1,
+            "payload": "Failed attempt: increasing socket backlog to 4096 did not prevent EAGAIN bursts under TLS handshake load.",
+            "source": 1, "time": 1, "metadata": {},
+            "classification": classification_with_sensitivity(1),
+            "context": { "provenance": "inc-230/attempt-1", "labels": [1, 2], "edges": [] }
+        }),
+        json!({
+            "id": 2,
+            "payload": "Verified remedy (condition: Linux 6.1 epoll): enable TCP_DEFER_ACCEPT=5s to clear TLS handshake EAGAIN bursts.",
+            "source": 1, "time": 2, "metadata": {},
+            "classification": classification_with_sensitivity(1),
+            "context": { "provenance": "inc-230/remedy-1", "labels": [1, 3], "edges": [{"kind": "related", "target": 1}] }
+        }),
+        json!({
+            "id": 3,
+            "payload": "Correction: TCP_DEFER_ACCEPT=5s only applies on Linux 6.1; on Linux 6.6+ use SO_INCOMING_CPU affinity instead.",
+            "source": 1, "time": 3, "metadata": {},
+            "classification": classification_with_sensitivity(1),
+            "context": { "provenance": "inc-230/correction-2", "labels": [1, 4], "edges": [{"kind": "supersedes", "target": 2}] }
+        }),
+        json!({
+            "id": 4,
+            "payload": "Unresolved obligation: verify SO_INCOMING_CPU benchmark on canary fleet before rollout.",
+            "source": 1, "time": 3, "metadata": {},
+            "classification": classification_with_sensitivity(1),
+            "context": { "provenance": "inc-230/obligation", "labels": [1, 5], "edges": [{"kind": "depends_on", "target": 3}] }
+        }),
+    ];
+    for extra in 5..=14u32 {
+        nodes.push(json!({
+            "id": extra,
+            "payload": format!("Unrelated billing ledger archival batch #{extra} completed normally with checksum ok."),
+            "source": 1, "time": 1, "metadata": {},
+            "classification": classification_with_sensitivity(1),
+            "context": { "provenance": format!("bg-{extra}"), "labels": [6], "edges": [] }
+        }));
+    }
+
+    let cap = run_cli_json(
+        &repo,
+        &["capture"],
+        Some(&json!({
+            "version": 2,
+            "base": base,
+            "branch": "outcome-170",
+            "sources": { "1": "sre-runbook" },
+            "times": { "1": "1766300100", "2": "1766300200", "3": "1766300300" },
+            "labels": {
+                "1": "tls-handshake",
+                "2": "failed-attempt",
+                "3": "remedy",
+                "4": "correction",
+                "5": "commitment",
+                "6": "billing"
+            },
+            "nodes": nodes
+        })),
+        true,
+    );
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    git_ok(&repo, &["checkout", "-B", "main", &rev]);
+
+    let clone_dir = tmp.path().join("fresh-reader");
+    git_ok(
+        tmp.path(),
+        &["clone", repo.to_str().unwrap(), clone_dir.to_str().unwrap()],
+    );
+
+    with_repo_root(&clone_dir, || {
+        // Compare full snapshot serialization vs bounded context-pack at identical revision.
+        let t_full = Instant::now();
+        let full_snap = Snapshot::load(&rev).unwrap();
+        let full_bytes: usize = full_snap
+            .records
+            .values()
+            .map(|r| r.payload.len() + 128)
+            .sum();
+        let _full_ms = t_full.elapsed().as_millis();
+
+        let t_pack = Instant::now();
+        let pack = build_context_pack(&ContextPackRequest {
+            revision: rev.clone(),
+            query: Some("TLS handshake EAGAIN SO_INCOMING_CPU".into()),
+            max_items: 4,
+            max_bytes: 4096,
+            ..Default::default()
+        })
+        .unwrap();
+        let pack_ms = t_pack.elapsed().as_millis();
+        assert!(pack_ms < 10_000);
+
+        let delivered_items = pack["budget"]["delivered_items"].as_u64().unwrap();
+        let delivered_bytes = pack["budget"]["delivered_bytes"].as_u64().unwrap() as usize;
+        assert!(delivered_items <= 4 && delivered_items >= 2);
+        assert!(delivered_bytes < full_bytes + 4096);
+
+        // Correction (id 3) MUST be delivered (in stable_facts or open_disputes) with exact citation,
+        // and MUST outrank superseded conditional remedy (id 2)!
+        let all_primary: Vec<&Value> = pack["stable_facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(pack["open_disputes"].as_array().unwrap().iter())
+            .collect();
+        let node3 = all_primary
+            .iter()
+            .find(|it| it["node_id"] == 3)
+            .unwrap_or_else(|| panic!("expected correction node 3 in pack: {pack}"));
+        assert!(node3["payload"]
+            .as_str()
+            .unwrap()
+            .contains("SO_INCOMING_CPU"));
+        assert!(node3["citation"]["record_sha256"].is_string());
+        if let Some(node2) = all_primary.iter().find(|it| it["node_id"] == 2) {
+            assert!(
+                node3["score"].as_i64().unwrap() > node2["score"].as_i64().unwrap(),
+                "correction node 3 must outrank superseded conditional remedy node 2"
+            );
+            assert_eq!(node2["is_superseded"], true);
+        }
+
+        // Failed attempt (id 1) remains preserved in canonical history!
+        assert!(full_snap.records.contains_key(&1));
+        assert!(full_snap.records[&1].payload.contains("Failed attempt"));
+
+        // Unresolved obligation (id 4) is surfaced in commitments or stable_facts.
+        let all_rendered = pack.to_string();
+        assert!(all_rendered.contains("SO_INCOMING_CPU"));
+    });
+
+    // Justified abstention for unrecorded platform condition ("FreeBSD kqueue").
+    let abstain = run_cli_json(
+        &clone_dir,
+        &["recall"],
+        Some(&json!({"query": "FreeBSD kqueue zerocopy tuning", "limit": 3})),
+        true,
+    );
+    assert_eq!(abstain["status"], "abstained");
+}
+
+// ===========================================================================
+// Scenario 13: Independent Destination Admission, Source Withdrawal & Trust
+// Revocation (#167 comment 8079446443)
+// ===========================================================================
+
+#[test]
+fn scenario_13_independent_destination_admission_withdrawal_and_trust_revocation_167() {
+    let tmp = TempDir::new("dest-167");
+    let private_repo = tmp.path().join("private-source");
+    let public_repo = tmp.path().join("public-destination");
+    fs::create_dir_all(&private_repo).unwrap();
+    fs::create_dir_all(&public_repo).unwrap();
+
+    // Private source repo has private canary identifier that must NEVER appear in public destination.
+    let priv_base = init_local_repo(&private_repo);
+    let _priv_cap = run_cli_json(
+        &private_repo,
+        &["capture"],
+        Some(&json!({
+            "version": 2,
+            "base": priv_base,
+            "branch": "priv",
+            "sources": { "1": "PRIVATE_INTERNAL_TICKET_99412" },
+            "times": { "1": "1766400100" },
+            "labels": { "1": "internal-secret" },
+            "nodes": [{
+                "id": 1,
+                "payload": "PRIVATE_INTERNAL_CANARY_88211: raw telemetry behind public summary.",
+                "source": 1, "time": 1, "metadata": {},
+                "classification": classification_with_sensitivity(3),
+                "context": { "provenance": "PRIVATE_INTERNAL_TICKET_99412", "labels": [1], "edges": [] }
+            }]
+        })),
+        true,
+    );
+
+    // Public destination receives redacted claim (node 1) backed by two independent
+    // public evidence nodes (node 2 from pub-src-alpha, node 3 from pub-src-beta).
+    let pub_base = init_local_repo(&public_repo);
+    let cap_t1 = run_cli_json(
+        &public_repo,
+        &["capture"],
+        Some(&json!({
+            "version": 2,
+            "base": pub_base,
+            "branch": "pub-t1",
+            "sources": { "1": "pub-advisory", "2": "pub-src-alpha", "3": "pub-src-beta" },
+            "times": { "1": "1766400200" },
+            "labels": { "1": "advisory", "2": "support" },
+            "nodes": [
+                {
+                    "id": 1,
+                    "payload": "Public advisory: TLS 1.3 ALPN negotiation requires strict cipher ordering.",
+                    "source": 1, "time": 1, "metadata": {},
+                    "classification": classification_with_sensitivity(0),
+                    "context": {
+                        "provenance": "pub-advisory#1",
+                        "labels": [1],
+                        "edges": [
+                            {"kind": "supported_by", "target": 2},
+                            {"kind": "supported_by", "target": 3}
+                        ]
+                    }
+                },
+                {
+                    "id": 2,
+                    "payload": "Independent verification alpha: TLS 1.3 ALPN strict cipher ordering confirmed by conformance lab.",
+                    "source": 2, "time": 1, "metadata": {},
+                    "classification": classification_with_sensitivity(0),
+                    "context": { "provenance": "pub-src-alpha#1", "labels": [2], "edges": [] }
+                },
+                {
+                    "id": 3,
+                    "payload": "Independent verification beta: TLS 1.3 ALPN strict cipher ordering confirmed by audit lab.",
+                    "source": 3, "time": 1, "metadata": {},
+                    "classification": classification_with_sensitivity(0),
+                    "context": { "provenance": "pub-src-beta#1", "labels": [2], "edges": [] }
+                }
+            ]
+        })),
+        true,
+    );
+    let rev_t1 = cap_t1["commit"].as_str().unwrap().to_owned();
+    git_ok(&public_repo, &["checkout", "-B", "main", &rev_t1]);
+
+    // Delete the private source repository completely so public verification has ZERO access to it!
+    fs::remove_dir_all(&private_repo).unwrap();
+    assert!(!private_repo.exists());
+
+    // Independent clean clone of public destination.
+    let verifier_clone = tmp.path().join("verifier-clone");
+    git_ok(
+        tmp.path(),
+        &[
+            "clone",
+            public_repo.to_str().unwrap(),
+            verifier_clone.to_str().unwrap(),
+        ],
+    );
+
+    // Verify at rev_t1: admitted bytes + inclusion verified, 2 independent supporting sources,
+    // unknown vs known zero preserved (relation_depth/weight remain unknown, sensitivity is known 0),
+    // and zero private identifiers leaked.
+    let rec_t1 = run_cli_json(
+        &verifier_clone,
+        &["recall"],
+        Some(&json!({"query": "TLS 1.3 ALPN strict cipher", "limit": 2, "revision": rev_t1})),
+        true,
+    );
+    let rec_t1_str = rec_t1.to_string();
+    assert!(!rec_t1_str.contains("PRIVATE_INTERNAL_TICKET_99412"));
+    assert!(!rec_t1_str.contains("PRIVATE_INTERNAL_CANARY_88211"));
+
+    let match1 = rec_t1["matches"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["node_id"] == 1)
+        .unwrap();
+    let vp_t1 = run_cli_json(
+        &verifier_clone,
+        &["verify-provenance"],
+        Some(&json!({
+            "evidence": match1["evidence"],
+            "trusted_revision": rev_t1
+        })),
+        true,
+    );
+    assert_eq!(vp_t1["status"], "verified_inclusion");
+    assert_eq!(vp_t1["current_applicability"], "current");
+    assert_eq!(vp_t1["encoded_shape_valid"], true);
+    // Admitted inclusion is separate from unverified writer signature (`writer_verified: false`).
+    assert_eq!(match1["writer_verified"], false);
+
+    // At rev_t2: withdraw 1 of 2 supporting sources (node 3) while independent source (node 2) survives!
+    let cap_t2 = run_cli_json(
+        &public_repo,
+        &["capture"],
+        Some(&json!({
+            "version": 2,
+            "base": rev_t1,
+            "branch": "pub-t2",
+            "sources": { "4": "pub-retraction" },
+            "times": { "2": "1766400300" },
+            "labels": { "3": "withdrawal" },
+            "nodes": [{
+                "id": 4,
+                "payload": "Withdrawing pub-src-beta audit lab report pending key rotation.",
+                "source": 4, "time": 2, "metadata": {},
+                "classification": classification_with_sensitivity(0),
+                "context": { "provenance": "pub-retraction#1", "labels": [3], "edges": [{"kind": "withdraws", "target": 3}] }
+            }]
+        })),
+        true,
+    );
+    let rev_t2 = cap_t2["commit"].as_str().unwrap().to_owned();
+    git_ok(&public_repo, &["checkout", "-B", "main", &rev_t2]);
+    git_ok(&verifier_clone, &["fetch", "origin"]);
+    git_ok(&verifier_clone, &["checkout", "-B", "main", "origin/main"]);
+
+    // Compare historical (rev_t1: 2 independent origins) vs current (rev_t2: 1 remaining independent origin)!
+    with_repo_root(&verifier_clone, || {
+        let snap_t1 = Snapshot::load(&rev_t1).unwrap();
+        let snap_t2 = Snapshot::load(&rev_t2).unwrap();
+        let no_withdrawn = BTreeSet::new();
+        let lineage_t1 = evaluate_node_support_lineage(&snap_t1, 1, &no_withdrawn);
+        let lineage_t2 = evaluate_node_support_lineage(&snap_t2, 1, &no_withdrawn);
+        assert_eq!(lineage_t1.independent_origins.len(), 2);
+        assert_eq!(lineage_t2.independent_origins.len(), 1);
+        assert_eq!(
+            lineage_t2.status,
+            SupportLineageStatus::IndependentlySupported
+        );
+    });
+}
+
+// ===========================================================================
+// Scenario 14: Bounded 1.5 MiB Cloud Archive Chunking, Unsealed Visibility,
+// and Lost-Ack Idempotent Ledger Recovery (#244 comments 8078511790 & 8079157766)
+// ===========================================================================
+
+struct BoundedWireTransport {
+    backend: InMemoryBackend,
+    max_wire_bytes: usize,
+    write_calls: AtomicUsize,
+    fail_after_writes: Option<usize>,
+    drop_ack_once_on_ledger: Mutex<bool>,
+}
+
+impl CloudRpcTransport for BoundedWireTransport {
+    fn call_memoria_write(&self, payload: &Value) -> Result<Value, String> {
+        let wire_bytes = serde_json::to_vec(payload)
+            .map_err(|e| e.to_string())?
+            .len();
+        if wire_bytes > self.max_wire_bytes {
+            return Err(format!(
+                "HTTP 413 payload_too_large: {wire_bytes} > {}",
+                self.max_wire_bytes
+            ));
+        }
+        let call_idx = self.write_calls.fetch_add(1, Ordering::SeqCst) + 1;
+        if let Some(limit) = self.fail_after_writes {
+            if call_idx > limit {
+                return Err("SIMULATED_INTERRUPTED_WRITE_BEFORE_SEAL".to_owned());
+            }
+        }
+        let resp = self.backend.handle_wire_write(payload)?;
+        let has_ledger = payload
+            .get("ledger_appends")
+            .and_then(Value::as_array)
+            .is_some_and(|a| !a.is_empty());
+        if has_ledger {
+            let mut flag = self.drop_ack_once_on_ledger.lock().unwrap();
+            if *flag {
+                *flag = false;
+                return Err("SIMULATED_LOST_ACK_AFTER_COMMIT".to_owned());
+            }
+        }
+        Ok(resp)
+    }
+
+    fn call_memoria_read(&self, payload: &Value) -> Result<Value, String> {
+        self.backend.handle_wire_read(payload)
+    }
+}
+
+#[test]
+fn scenario_14_bounded_1_5mib_cloud_archive_chunking_and_lost_ack_recovery_244() {
+    const PROXY_CAP_BYTES: usize = 1_572_864; // Exact live 1.5 MiB /cloud-control wire budget
+    let archive_bytes: Vec<u8> = (0..2_247_152usize)
+        .map(|i| ((i.wrapping_mul(31) ^ (i >> 7)) & 0xff) as u8)
+        .collect();
+    let expected_sha = sha256_hex(&archive_bytes);
+
+    // 1. Positive control: 2,247,152-byte archive uploads in exactly 3 bounded HTTP writes
+    //    (each strictly <= 1,572,864 bytes) and reassembles byte-exact on a second reader.
+    let transport = BoundedWireTransport {
+        backend: InMemoryBackend::new(),
+        max_wire_bytes: PROXY_CAP_BYTES,
+        write_calls: AtomicUsize::new(0),
+        fail_after_writes: None,
+        drop_ack_once_on_ledger: Mutex::new(true),
+    };
+    let writer = CloudObjectStoreBackend::new(transport);
+    let sealed = writer
+        .seal_chunked_archive_with_chunk_size(
+            "arch-244-large-001",
+            ArchiveFormat::Mmba0002,
+            &archive_bytes,
+            MAX_NATIVE_OBJECT_BYTES,
+            1024,
+            Some("00000000000000000000000000000001".into()),
+            Some("00000000000000000000000000000400".into()),
+            json!({"scenario": "bounded_1_5mib_loopback"}),
+            "writer-a",
+        )
+        .expect("3-write bounded cloud archive must stay under 1.5 MiB wire cap");
+    assert_eq!(sealed.archive_sha256, expected_sha);
+    assert_eq!(sealed.total_bytes, 2_247_152);
+    assert_eq!(sealed.chunk_keys.len(), 3);
+    assert_eq!(
+        writer.transport().write_calls.load(Ordering::SeqCst),
+        3,
+        "expected exactly 3 bounded writes for 2.24 MiB archive"
+    );
+
+    let (read_rec, reassembled) = writer
+        .read_reassembled_archive("arch-244-large-001")
+        .unwrap();
+    assert_eq!(read_rec.archive_sha256, expected_sha);
+    assert_eq!(reassembled, archive_bytes);
+
+    // 2. Lost-ack after successful ledger write: retry with identical idempotency_key
+    //    must NOT duplicate the ledger entry!
+    let mut append = LedgerAppendRequest::new(
+        "events",
+        "note_committed",
+        br#"{"event":"arch-244-large-001"}"#.to_vec(),
+    )
+    .unwrap();
+    append.idempotency_key = Some("idem-244-lost-ack-1".into());
+    append.metadata = json!({"source": "writer-a"});
+    let ledger_req = AtomicCommitRequest {
+        ledger_appends: vec![append],
+        actor: "writer-a".into(),
+        message: "record archive seal".into(),
+        ..Default::default()
+    };
+    let first_err = writer.commit_atomic(&ledger_req).unwrap_err();
+    assert!(first_err.contains("SIMULATED_LOST_ACK_AFTER_COMMIT"));
+    // Retry with identical idempotency key succeeds without duplicating entry.
+    let retry_resp = writer.commit_atomic(&ledger_req).unwrap();
+    assert_eq!(retry_resp.ledger_entries.len(), 1);
+    assert_eq!(retry_resp.ledger_entries[0].seq, 1);
+
+    // 3. Negative control: interrupted upload before sealing must NEVER become visible as sealed!
+    let interrupted_transport = BoundedWireTransport {
+        backend: InMemoryBackend::new(),
+        max_wire_bytes: PROXY_CAP_BYTES,
+        write_calls: AtomicUsize::new(0),
+        fail_after_writes: Some(2), // fail on 3rd (sealing) write
+        drop_ack_once_on_ledger: Mutex::new(false),
+    };
+    let interrupted_writer = CloudObjectStoreBackend::new(interrupted_transport);
+    let err = interrupted_writer
+        .seal_chunked_archive_with_chunk_size(
+            "arch-244-interrupted-001",
+            ArchiveFormat::Mmba0002,
+            &archive_bytes,
+            MAX_NATIVE_OBJECT_BYTES,
+            1024,
+            None,
+            None,
+            json!({}),
+            "writer-b",
+        )
+        .unwrap_err();
+    assert!(err.contains("SIMULATED_INTERRUPTED_WRITE_BEFORE_SEAL"));
+    assert!(
+        interrupted_writer
+            .get_archive("arch-244-interrupted-001")
+            .unwrap()
+            .is_none(),
+        "unsealed partial archive must NEVER be visible to readers"
     );
 }

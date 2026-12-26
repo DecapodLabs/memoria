@@ -1478,6 +1478,51 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             .as_ref()
             .and_then(|ev| ev.get("record_sha256").cloned())
             .unwrap_or(Value::Null);
+        let superseded_by: Vec<u32> = match (canonical_id, &snap) {
+            (Some(nid), Some(ref s)) => {
+                let mut sups = Vec::new();
+                for (&src_id, ctx) in &s.graph.nodes {
+                    if src_id == nid {
+                        continue;
+                    }
+                    if s.records
+                        .get(&src_id)
+                        .is_none_or(|r| r.payload == "[REDACTED]")
+                        || crate::bitemporal::is_withdrawn_current(&s.graph, src_id)
+                    {
+                        continue;
+                    }
+                    if ctx.edges.iter().any(|e| {
+                        e.target == nid
+                            && crate::edges::EdgeKind::classify(&e.kind).is_supersession()
+                    }) {
+                        sups.push(src_id);
+                    }
+                }
+                if let Some(crate::bitemporal::GuidanceStatus::Superseded { by, .. }) =
+                    s.graph.bitemporal.get(&nid).map(|b| &b.status)
+                {
+                    if *by != nid
+                        && s.records
+                            .get(by)
+                            .is_some_and(|r| r.payload != "[REDACTED]")
+                        && !crate::bitemporal::is_withdrawn_current(&s.graph, *by)
+                    {
+                        sups.push(*by);
+                    }
+                }
+                sups.sort_unstable();
+                sups.dedup();
+                sups
+            }
+            _ => Vec::new(),
+        };
+        let is_superseded = !superseded_by.is_empty();
+        let applicability = if is_superseded {
+            "historical_superseded"
+        } else {
+            "current"
+        };
         matches.push(json!({
             "node_id": canonical_id,
             "matched_chunk_id": if canonical_id != id { json!(id) } else { Value::Null },
@@ -1494,6 +1539,9 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "metadata_present": hit.get("metadata_present").cloned().unwrap_or(Value::Null),
             "record_sha256": record_sha256,
             "evidence": inclusion_evidence,
+            "is_superseded": is_superseded,
+            "superseded_by": superseded_by,
+            "applicability": applicability,
             "revision": commit,
             "snapshot": snapshot,
             "pending_proposal": pending_proposal,
@@ -1538,6 +1586,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         "status": "ok",
         "revision": commit,
         "query": query,
+        "current_answer_source": "evidence.remembered_facts",
         "matches": matches,
         "evidence": evidence,
         "offline": offline,
@@ -1551,7 +1600,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         "retry_safe": true,
         "missing_capability": Value::Null,
         "human_decision_required": false,
-        "next_action": "Answer strictly from returned matches and citations."
+        "next_action": "Use evidence.remembered_facts for current applicability; raw matches preserve historical relevance and label superseded records."
     }))
 }
 

@@ -126,6 +126,11 @@
       "id": "cp-memoria-qual-243-244",
       "summary": "Implemented and locally verified #243/#182/#99/#122/#244 anti-contamination lineage, delivery dedup, bounded prefetch, capture exclusions, non-leaking completeness, derived-index identity, strict MCP validation, and content-keyed intake receipts",
       "input_digest": "sha256:02fd13a7f4ec6d70a655cd2a312bcfef57a9b6153998268dff025a71a2739d92"
+    },
+    {
+      "id": "cp-memoria-qual-243-244-8079515584",
+      "summary": "Add recall superseded labeling, native MCP memoria_context_pack, scope-safe context-pack uncertainty, 1 MiB cloud chunk batching, and Scenarios 11-14 qualification (#243 #170 #167 #244)",
+      "input_digest": "sha256:7261588afbc1df2f55c0cf2efa36e2a3a56933ecc95ef1116350e2d9c7e1ed01"
     }
   ],
   "intents": {
@@ -169,33 +174,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #243/#182/#99/#122/#244 derived-index compatibility identity, non-leaking RetrievalCompleteness, recursive anti-contamination lineage, lifecycle_delivery primitives, content-keyed intake receipts, and strict MCP runtime validation.",
-          "reviewed_code_fingerprint": "44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588",
-          "reviewed_diff_fingerprint": "82c9ef4ac2e418ee9ad607b481b7a8773f6ccfa15bef116e35a94637d49209e9",
-          "spec_material_hash": "4831a3e89ea6019096f608c2baaca4d273cfac1b5b9aa66ab001fbcb9901b97e"
+          "reason": "Documented retrieval lifecycle, anti-contamination lineage, MEMR0002 index identity, bounded 1 MiB cloud chunking, and strict MCP/context-pack parity (#243, #170, #167, #244).",
+          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
+          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
+          "spec_material_hash": "11778c6fe6d442a5365ab4c650c84172971f9590e7b87dc2bc8e636fdf6fe1c0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented MCP additionalProperties runtime refusal, timeout_ms/partial_failure/completeness, memoria_evidence_v2/verify_provenance, IndexCompatibilityIdentity, lifecycle_delivery APIs, and retain_cited_content_with_retries.",
-          "reviewed_code_fingerprint": "44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588",
-          "reviewed_diff_fingerprint": "82c9ef4ac2e418ee9ad607b481b7a8773f6ccfa15bef116e35a94637d49209e9",
-          "spec_material_hash": "5622cdeb53490951b3b26d4d0d4f43aa5a3a60d4207c4b2e6bfe5eeac3e92281"
+          "reason": "Documented memoria_context_pack MCP tool, recall superseded labeling + current_answer_source, context-pack scope_constrained/applicability_currency, and 1 MiB cloud archive batching (#243, #170, #167, #244).",
+          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
+          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
+          "spec_material_hash": "339a1c6d081580188d8e2229531771efc944282a75b63c9e477f32c4b4c4669f"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No change to release or operational pipelines; new lifecycle and qualification surfaces execute within existing offline proof contracts.",
-          "reviewed_code_fingerprint": "44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588",
-          "reviewed_diff_fingerprint": "82c9ef4ac2e418ee9ad607b481b7a8773f6ccfa15bef116e35a94637d49209e9",
+          "reason": "Operational CLI/MCP workflows remain backward-compatible and offline-capable; bounded 1 MiB cloud chunking prevents 413 wire rejections (#244).",
+          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
+          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
           "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented echo/paraphrase anti-contamination, single-origin withdrawal preservation, zero unauthorized corpus_total leakage, fail-closed index/prefetch pinning, fail-closed capture exclusions, and strict MCP argument validation.",
-          "reviewed_code_fingerprint": "44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588",
-          "reviewed_diff_fingerprint": "82c9ef4ac2e418ee9ad607b481b7a8773f6ccfa15bef116e35a94637d49209e9",
+          "reason": "Documented scope-safe uncertainty under revoked corrections, zero private identifier/count leakage, strict additionalProperties enforcement, and unsealed archive invisibility (#167, #170, #243, #244).",
+          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
+          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
           "spec_material_hash": "2bd94f60b0fc2d8321df71eea56794b86f7dd65e07f29aad60ff1388e3d22658"
         }
       ],
@@ -207,7 +212,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798241907Z"
+      "updated_at": "1798245051Z"
     },
     "trajectory": {
       "active_boundaries": [

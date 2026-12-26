@@ -18,6 +18,7 @@ use crate::retrieval::{
     RetrievalCompletenessStatus, DEFAULT_STALE_AFTER_SECS,
 };
 use crate::store::status;
+use memoria_core::views::{build_context_pack, ContextPackRequest};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -43,6 +44,23 @@ const ALLOWED_EVIDENCE_V2_ARGS: &[&str] = &[
 ];
 const ALLOWED_VERIFY_PROVENANCE_ARGS: &[&str] =
     &["evidence", "trusted_revision", "receipt", "timeout_ms"];
+const ALLOWED_CONTEXT_PACK_ARGS: &[&str] = &[
+    "revision",
+    "accepted_tip",
+    "project",
+    "query",
+    "max_sensitivity",
+    "grant",
+    "now_unix",
+    "max_bytes",
+    "max_items",
+    "redact_omitted_counts",
+    "since",
+    "cursor",
+    "as_of",
+    "excerpt_max_bytes",
+    "timeout_ms",
+];
 const ALLOWED_REMEMBER_ARGS: &[&str] = &[
     "text",
     "source",
@@ -137,6 +155,31 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
                 },
                 "required": ["evidence"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_context_pack",
+            "description": "Build a bounded, revision-pinned, scope-safe session handoff context pack (#170, #243) prioritizing current verified corrections over superseded records and session summaries.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "revision": { "type": "string", "description": "Optional pinned Git revision (defaults to HEAD)" },
+                    "accepted_tip": { "type": "string" },
+                    "project": { "type": "string" },
+                    "query": { "type": "string" },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "grant": { "type": "object" },
+                    "now_unix": { "type": "integer" },
+                    "max_bytes": { "type": "integer", "minimum": 1 },
+                    "max_items": { "type": "integer", "minimum": 1, "maximum": 200 },
+                    "redact_omitted_counts": { "type": "boolean" },
+                    "since": { "type": "string" },
+                    "cursor": { "type": "string" },
+                    "as_of": { "type": "string" },
+                    "excerpt_max_bytes": { "type": "integer", "minimum": 1 },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
                 "additionalProperties": false
             }
         }),
@@ -514,7 +557,11 @@ fn reject_store_override(args: &Value) -> Result<(), Value> {
 
 pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
     if let Err(e) = memoria_core::schema::reject_duplicate_json_keys(raw) {
-        return Some(rpc_err(Value::Null, -32700, &format!("{}: {}", e.code(), e)));
+        return Some(rpc_err(
+            Value::Null,
+            -32700,
+            &format!("{}: {}", e.code(), e),
+        ));
     }
     let msg: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
@@ -569,7 +616,10 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                 Some(n) => n,
                 None => return Some(rpc_err(id, -32602, "missing tool name")),
             };
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             if let Err(denied) = reject_store_override(&args) {
                 return Some(rpc_ok(id, denied));
             }
@@ -578,6 +628,7 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                 "memoria_provenance" => Some(ALLOWED_PROVENANCE_ARGS),
                 "memoria_evidence_v2" => Some(ALLOWED_EVIDENCE_V2_ARGS),
                 "memoria_verify_provenance" => Some(ALLOWED_VERIFY_PROVENANCE_ARGS),
+                "memoria_context_pack" => Some(ALLOWED_CONTEXT_PACK_ARGS),
                 "memoria_status" => Some(ALLOWED_STATUS_ARGS),
                 "memoria_scan_injection" => Some(ALLOWED_SCAN_INJECTION_ARGS),
                 "memoria_remember" => Some(ALLOWED_REMEMBER_ARGS),
@@ -775,6 +826,49 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                                 "invalid_arguments",
                                 &format!("invalid VerifyProvenance: {e}"),
                             ),
+                        }
+                    }
+                }
+                "memoria_context_pack" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.context_pack")
+                    {
+                        tool_err_classified("context_pack_failed", &e)
+                    } else {
+                        let scope_constrained = args
+                            .get("max_sensitivity")
+                            .is_some_and(|v| !v.is_null())
+                            || args.get("grant").is_some_and(|v| !v.is_null());
+                        let rev = args.get("revision").and_then(|v| v.as_str());
+                        if timeout_ms == Some(0) {
+                            timeout_partial_response(name, 0, 0, scope_constrained, rev, None)
+                        } else {
+                            let started = Instant::now();
+                            let mut cp_args = args.clone();
+                            if let Some(obj) = cp_args.as_object_mut() {
+                                obj.remove("timeout_ms");
+                            }
+                            match serde_json::from_value::<ContextPackRequest>(cp_args) {
+                                Ok(req) => match build_context_pack(&req) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name,
+                                        v,
+                                        timeout_ms,
+                                        started,
+                                        scope_constrained,
+                                        false,
+                                    ),
+                                    Err(e) => tool_err_classified("context_pack_failed", &e),
+                                },
+                                Err(e) => tool_err(
+                                    "invalid_arguments",
+                                    &format!("invalid ContextPackRequest: {e}"),
+                                ),
+                            }
                         }
                     }
                 }

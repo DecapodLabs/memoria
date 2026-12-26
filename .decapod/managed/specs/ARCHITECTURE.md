@@ -138,10 +138,13 @@ Document the actual component boundaries and source paths in this repository:
 - **Product Documentation Portal (`docs/` + `docs/docs.json`)**: Repository-owned user documentation published to `decapodlabs.ai/docs/memoria/`, leading with the `#129` opening screen (`docs/index.md`) and the `#130` canonical xkcd two-agent quickstart (`docs/xkcd-quickstart.md`) above local installation details, strictly separated from `.decapod/managed/specs/`.
 - **Verification & Qualification Suites (`tests/` + `crates/memoria-core/tests/`)**: Offline deterministic Rust integration tests including `tests/journey.rs`, `tests/protected_pr.rs`, `tests/retrieval.rs`, `tests/glacier_cli_qualification.rs`, `tests/xkcd_quickstart_131.rs`, `tests/evolving_relevance_132.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/ops_and_docs_142_144.rs`, `tests/lineage_and_edges.rs`, `tests/dependency_review.rs`, `tests/lineage_qualification.rs`, `crates/memoria-core/tests/core_engine.rs`, `tests/embedded_cli_parity.rs`, and `tests/bitemporal_known_answer.rs`.
 
-## Data Flows
-Trace real inputs through the owning components to observable outcomes.
-Name each source path or symbol, state owner if any, and failure boundary;
-distinguish verified behavior from proposed changes and unresolved questions.
+### Provenance Capture & Symptom Recall (`#112`, `#113`, `#114`)
+`crates/memoria-core/src/conversation_recall.rs` preserves replay-deduplicated conversation provenance and symptom recall.
+
+### Bounded Cloud Chunking, Recall Applicability Labeling & Scoped Handoff Parity (`#243`, `#170`, `#167`, `#244`)
+- `crates/memoria-core/src/storage_backend.rs::MemoriaStorageBackend::seal_chunked_archive_with_chunk_size` bounds each write batch to `MAX_NATIVE_OBJECT_BYTES` (`1 MiB` raw, `~1.39 MiB` base64 JSON) when `self.backend_kind() == MemoriaBackendKind::CloudObjectStore` so `>2 MiB` archives succeed under live `1.5 MiB` HTTP request caps while keeping `2 MiB` local/in-memory batching and preserving atomic unsealed invisibility until final seal.
+- `src/ops.rs::recall` preserves raw relevance ranking and historical lookup while additively labeling superseded matches (`is_superseded`, `superseded_by`, `applicability: "historical_superseded" | "current"`) and pointing callers to `current_answer_source: "evidence.remembered_facts"`.
+- `crates/memoria-core/src/views.rs::build_context_pack` additively emits `scope_constrained` and `applicability_currency` (`"unknown_under_scoped_view"` vs `"current_at_revision"`) so scoped readers whose access to a later correction was revoked receive scope-safe uncertainty without leaking hidden node IDs or counts, and `src/mcp.rs` exposes read-only `memoria_context_pack` alongside `memoria_recall`, `memoria_evidence_v2`, and `memoria_verify_provenance` under strict runtime `additionalProperties: false` validation.
 
 ## Strongest Existing Primitives
 - Define the strongest existing primitives in the codebase (e.g., helper utilities, base controllers, data access layers).
@@ -209,7 +212,9 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Failure Containment
 - For each boundary, describe what can fail and which side effects remain.
-- Cite the code and tests for rejection, retry, rollback, or compensation claims.
+- Cite the code and tests for rejection, retry, rollback, or compensation claims:
+  - **Bounded hosted archive chunking (`crates/memoria-core/src/storage_backend.rs::seal_chunked_archive_with_chunk_size`):** `MemoriaBackendKind::CloudObjectStore` caps each wire batch at `MAX_NATIVE_OBJECT_BYTES` (`1 MiB` raw, `~1.39 MiB` base64 JSON) so multi-megabyte archives stay strictly inside the `1.5 MiB` hosted HTTP wire budget while local/in-memory backends keep `2 MiB` grouping. Interrupted writes before `seal_archive` never expose unsealed archives, and lost acknowledgements on `LedgerAppendRequest` with an identical `idempotency_key` deduplicate without duplicate ledger entries (`tests/qualification_243_244_lifecycle_and_mcp.rs::scenario_14_*`).
+  - **Recall applicability & scoped context-pack uncertainty (`src/ops.rs::recall`, `crates/memoria-core/src/views.rs::build_context_pack`, `src/mcp.rs`):** `recall` separates historical relevance (`matches[]`, now explicitly annotated with `is_superseded`, `superseded_by`, `applicability`) from current resolved answers (`current_answer_source: "evidence.remembered_facts"`). `build_context_pack` and native MCP `memoria_context_pack` prioritize active corrections over superseded records and older derived summaries while emitting explicit `scope_constrained: true` and `applicability_currency: "unknown_under_scoped_view"` whenever sensitivity or grant boundaries can hide a correction (`tests/qualification_243_244_lifecycle_and_mcp.rs::scenario_11_*`, `scenario_12_*`, `scenario_13_*`).
 - Record unsupported guarantees and unresolved recovery gaps explicitly.
 - Distinguish product runtime failures from delivery/proof failures in
   [VALIDATION.md](./VALIDATION.md).
@@ -250,7 +255,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `44bcef2167ab9798d4646c4e96f00bcb4e813405ed223cd657094f969efd7588`
+- Repository signal fingerprint: `1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2`
 - Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
