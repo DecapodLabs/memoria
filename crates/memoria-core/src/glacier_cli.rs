@@ -2887,7 +2887,13 @@ fn commit_glacier_v2_replace_note_data(
     if !expected.is_empty() {
         return Err("incomplete glacier v2 migration".into());
     }
-    let mut args = vec!["commit-tree", &tree, "-p", base, "-m", msg];
+    let has_identity = git(&["config", "--get", "user.name"], &[]).is_ok()
+        && git(&["config", "--get", "user.email"], &[]).is_ok();
+    let mut args: Vec<&str> = Vec::new();
+    if !has_identity {
+        args.extend(["-c", "user.name=Memoria", "-c", "user.email=memoria@local"]);
+    }
+    args.extend(["commit-tree", &tree, "-p", base, "-m", msg]);
     if git(&["config", "--bool", "--get", "commit.gpgsign"], &[]).as_deref() == Ok(b"true\n") {
         args.push("-S");
     }

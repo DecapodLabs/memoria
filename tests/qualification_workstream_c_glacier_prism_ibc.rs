@@ -133,6 +133,12 @@ fn git_str(dir: &Path, args: &[&str]) -> String {
 fn init_empty_repo(tag: &str) -> TempRepo {
     let repo = unique_dir(tag);
     git_run(&repo.0, &["init", "-q", "-b", "main"], &[]);
+    git_run(&repo.0, &["config", "user.name", "QualC"], &[]);
+    git_run(
+        &repo.0,
+        &["config", "user.email", "qual-c@example.invalid"],
+        &[],
+    );
     fs::write(repo.0.join("README.md"), "workstream-c qualification\n").unwrap();
     git_run(&repo.0, &["add", "README.md"], &[]);
     git_run(&repo.0, &["commit", "-qm", "init"], &[]);

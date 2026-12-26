@@ -171,6 +171,11 @@
       "id": "cp-memoria-workstream-c-reviews-44b0fb3",
       "summary": "Bind fresh canonical spec review digests on merged 44b0fb3 Workstream C tree",
       "input_digest": "sha256:c231488c8a654aebc94b3c73e550557753c94d6f207a926530f96a79f7c5971d"
+    },
+    {
+      "id": "cp-memoria-workstream-c-git-identity-fallback",
+      "summary": "Add empty-HOME git identity fallback in migrate_v2_to_glacier_v2 and Workstream C fixture init",
+      "input_digest": "sha256:8a8c8bab7e9fe3a8c950919305519d36d5864fdbd35c05d2aa7901568e08bf25"
     }
   ],
   "intents": {
@@ -214,33 +219,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Refreshed and verified ARCHITECTURE.md after merging #245 (44b0fb3) with Workstream C Glacier v2, PRISM Git canonicalization, and IBC reader cursor architecture.",
-          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
-          "reviewed_diff_fingerprint": "196512020d32cb289b34adcd723885a5c0e2038725345721afa7dd83cd9821d7",
+          "reason": "Refreshed ARCHITECTURE.md after adding empty-HOME git identity fallback for migrate_v2_to_glacier_v2 (#179).",
+          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
+          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
           "spec_material_hash": "d6baf93b27b294a4356ecd754a221537545f1a16323041f4c02b607c041ea163"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Refreshed and verified INTERFACES.md after merging #245 (44b0fb3) with Workstream C Glacier v2, PRISM, and IBC cursor contracts.",
-          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
-          "reviewed_diff_fingerprint": "196512020d32cb289b34adcd723885a5c0e2038725345721afa7dd83cd9821d7",
+          "reason": "Refreshed INTERFACES.md; migrate_v2_to_glacier_v2 preserves identical API while working under isolated empty global git config.",
+          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
+          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
           "spec_material_hash": "6f58b2826410ac66216771effaf0d928d60f2decb38483f28a57cf6e72b617db"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Refreshed and verified OPERATIONS.md fingerprints and #245 operations prose on 44b0fb3.",
-          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
-          "reviewed_diff_fingerprint": "196512020d32cb289b34adcd723885a5c0e2038725345721afa7dd83cd9821d7",
+          "reason": "Refreshed OPERATIONS.md; Glacier v2 migration operates cleanly in clean-room CI/container environments without global git config.",
+          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
+          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
           "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Refreshed and verified SECURITY.md after merging #245 (44b0fb3) with Workstream C Glacier tamper checks, private-source tailoring guard, and IBC anti-spoofing/revocation controls.",
-          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
-          "reviewed_diff_fingerprint": "196512020d32cb289b34adcd723885a5c0e2038725345721afa7dd83cd9821d7",
+          "reason": "Refreshed SECURITY.md; fallback commit identity is local-only and never alters signed or verified provenance guarantees.",
+          "reviewed_code_fingerprint": "4e72c0675c3388be5833b12e59492c46a99ebe486dba9d4faae826d6f8e08196",
+          "reviewed_diff_fingerprint": "141505fb3d14d19e3ed8b8d24b29fe46dd8e5e924157b93b24726d99b33cb7d1",
           "spec_material_hash": "c7b083290fa3dd9733e1852c58568b664583d0a69cc520f00a199abac7dfe9df"
         }
       ],
@@ -252,7 +257,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798248968Z"
+      "updated_at": "1798249280Z"
     },
     "trajectory": {
       "active_boundaries": [
