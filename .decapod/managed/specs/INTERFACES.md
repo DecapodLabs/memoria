@@ -2,6 +2,17 @@
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
 
+## Git-Structured Cloud Object Store CLI & Protocol Interfaces (`memoria.git-object-store.v1`)
+
+Advertised in `memoria discover` (`src/store.rs`), exposed in `src/main.rs` and `src/ops.rs`, and implemented in `crates/memoria-core/src/git_object_store.rs` and `src/sync.rs`:
+- `memoria [--store PATH] cloud-git refs`: Lists Git-managed remote refs (`refs/heads/*`, `refs/tags/*`, excluding `refs/decapod/*`) and symbolic `git/HEAD` (`RemoteGitRefsSnapshot`).
+- `memoria [--store PATH] cloud-git push [--ref <REF>]... [--all] [--force-with-lease] [--no-ledger] [--actor <ACTOR>] [--head <REF>]`: Reachability-pruned delta upload of canonical Git objects (`git/objects/<2-hex>/<rest>` + `.chunks/<idx:04>` for objects `> 900_000` bytes) followed by atomic CAS ref update and optional `git/push-log` ledger append (`GitCloudPushReport`). Fails closed with `GIT_CLOUD_NON_FAST_FORWARD` on non-fast-forward remote divergence unless `--force-with-lease` is supplied.
+- `memoria [--store PATH] cloud-git fetch [--remote <NAME>] [--ref <REF>]... [--direct]`: Fail-closed graph fetch verifying transport SHA-256 and recomputed Git OID on every fetched object and chunk before updating tracking or direct refs (`GitCloudFetchReport`).
+- `memoria [--store PATH] cloud-git sync [--remote <NAME>] [--branch <BRANCH>] [--no-push] [--actor <ACTOR>]`: Bidirectional Git sync combining `fetch_git_refs`, fast-forward advancement, semantic 3-way graph merge (`reconcile_commits`) on concurrent divergence, and atomic CAS `push_git_refs`.
+- `memoria [--store PATH] cloud-git clone <TARGET_DIR> [--bare] [--remote <NAME>] [--branch <BRANCH>] [--no-fsck]`: Hydrates a fresh local Git repository directly from the configured storage backend with byte-identical Git OIDs and `git fsck --strict` verification (`GitCloudCloneReport`).
+- `memoria [--store PATH] cloud-git verify`: Independently walks and cryptographically verifies all reachable commits, trees, blobs, tags, and chunk manifests in the remote object store without a local checkout (`GitCloudVerifyReport`).
+- `memoria [--store PATH] git-remote-helper [REMOTE] [URL]`: Executes standard `gitremote-helpers(7)` stdio protocol (`capabilities`, `list`, `list for-push`, `fetch`, `push`) directly against the configured storage backend.
+
 ## Omission and identity replay
 
 continuity accepts outstanding_only. Obligation rows report searched responses. Identity candidates cite their own assertions and supporting records at the pinned revision.
@@ -244,8 +255,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
+- Repository signal fingerprint: `c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

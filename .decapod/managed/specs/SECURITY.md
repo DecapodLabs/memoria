@@ -2,6 +2,12 @@
 
 Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.
 
+## Git-over-Object-Store Integrity, Isolation & Fail-Closed Boundaries (`memoria.git-object-store.v1`)
+
+- **End-to-end cryptographic OID self-verification (`crates/memoria-core/src/git_object_store.rs`, `codec.rs`):** Every fetched and remotely verified Git object is checked against BOTH its transport `content_sha256` (and per-chunk + full `framed_sha256` for chunked objects) AND its recomputed canonical Git OID (pure-Rust FIPS 180-4 SHA-1 or SHA-256 over `<type> <size>\0<body>`), and again against `git hash-object -w` when writing locally. Even a malicious remote that re-signs transport SHA-256 on tampered bytes fails closed with `GIT_OBJECT_OID_MISMATCH`.
+- **Bottom-up persistence, CAS fencing & ref namespace isolation:** Objects (and chunks before manifests) are always committed before atomic CAS ref advancement (`StorageRefCasOp`), preventing dangling refs. Non-fast-forward remote updates fail closed (`GIT_CLOUD_NON_FAST_FORWARD`) unless `--force-with-lease` is explicitly requested, and Git ref operations are strictly restricted to `refs/heads/*` and `refs/tags/*` so operational `refs/decapod/*` pointers are never touched or exposed.
+- **Zero silent local fallback:** When `.decapod/config.toml` sets `[repo].backend = "cloud" | "darkmatter"`, all `cloud-git` and `git-remote-helper` invocations fail closed (`CLOUD_AUTH_REQUIRED` / `CLOUD_TRANSPORT_UNAVAILABLE` / `CLOUD_BACKEND_FEATURE_REQUIRED`) without falling back to local filesystem storage.
+
 ## Omission and identity replay
 
 Never accept a cross-recipient event as completion or treat a disputed directory record as sufficient identity evidence. Partial verification requires abstention from single-entity resolution.
@@ -249,7 +255,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
+- Repository signal fingerprint: `c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

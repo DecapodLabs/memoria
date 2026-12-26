@@ -1084,3 +1084,195 @@ fn live_http_dpop_memoria_ops_typed_reconcile_and_custody_provider() {
     );
     let _ = fs::remove_dir_all(&base);
 }
+
+#[test]
+fn live_http_dpop_git_object_store_push_clone_semantic_3way_sync_and_tamper_refusal() {
+    use memoria::{
+        git_object_store::{
+            clone_from_cloud, git_object_key, list_remote_git_refs, push_git_refs,
+            verify_remote_git_store, GitCloudCloneOptions, GitCloudPushOptions,
+        },
+        git_transport::{git_in_dir, resolve_ref_opt},
+        sync::sync_git_with_cloud,
+    };
+    use std::process::Command;
+
+    let srv = LoopbackMemoriaServer::start();
+    let cloud = srv.cloud_backend();
+
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let base = std::env::temp_dir().join(format!(
+        "memoria-dpop-git-cloud-{}-{seq}",
+        std::process::id()
+    ));
+    let dev_a = base.join("device-a");
+    let dev_b = base.join("device-b");
+    fs::create_dir_all(&dev_a).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_memoria");
+    let run_mem = |dir: &std::path::Path, args: &[&str], stdin_json: Option<&str>| {
+        let mut cmd = Command::new(bin);
+        cmd.current_dir(dir)
+            .args(args)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "Memoria E2E")
+            .env("GIT_AUTHOR_EMAIL", "e2e@memoria.invalid")
+            .env("GIT_COMMITTER_NAME", "Memoria E2E")
+            .env("GIT_COMMITTER_EMAIL", "e2e@memoria.invalid");
+        if stdin_json.is_some() {
+            cmd.stdin(std::process::Stdio::piped());
+        }
+        cmd.stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = cmd.spawn().unwrap();
+        if let Some(body) = stdin_json {
+            child
+                .stdin
+                .as_mut()
+                .unwrap()
+                .write_all(body.as_bytes())
+                .unwrap();
+        }
+        let out = child.wait_with_output().unwrap();
+        assert!(
+            out.status.success(),
+            "memoria {args:?} failed: stdout={} stderr={}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+
+    let make_note = |text: &str, label: &str| {
+        json!({
+            "text": text,
+            "source": "agent",
+            "labels": [label],
+            "classification": {
+                "schema_version": 2,
+                "fields": {
+                    "importance": "essential", "priority": "p1",
+                    "relation_weight": "foundational", "relation_depth": "self_only",
+                    "source_value": "significant", "confidence": "verified",
+                    "durability": "enduring", "sensitivity": "internal",
+                    "node_kind": "decision", "source_kind": "system",
+                    "knowledge_kind": "conceptual", "temporal_kind": "current",
+                    "derivation_kind": "original", "maintenance_state": "unknown"
+                }
+            }
+        })
+        .to_string()
+    };
+
+    // 1. Device A initializes a real local Memoria Git store, saves Note 1, and pushes over live DPoP HTTP!
+    run_mem(&dev_a, &["init", dev_a.to_str().unwrap(), "--local-only"], None);
+    for args in [
+        ["config", "user.name", "Device A"],
+        ["config", "user.email", "a@memoria.invalid"],
+    ] {
+        git_in_dir(&dev_a, &args, &[]).unwrap();
+    }
+    run_mem(
+        &dev_a,
+        &["remember"],
+        Some(&make_note("Initial cloud architecture note from Device A.", "device:a")),
+    );
+    let head_a1 = resolve_ref_opt(&dev_a, "refs/heads/main").unwrap().unwrap();
+
+    let push1 = push_git_refs(
+        &dev_a,
+        &cloud,
+        &GitCloudPushOptions::for_current_branch("device-a"),
+    )
+    .unwrap();
+    assert_eq!(push1.refs[0].status, "created");
+    assert_eq!(push1.refs[0].generation, 1);
+    assert!(push1.objects_uploaded >= 3);
+
+    // Verify remote Git object store over live DPoP HTTP!
+    let verified = verify_remote_git_store(&cloud).unwrap();
+    assert_eq!(verified.status, "verified");
+    assert!(verified.commits_verified >= 1);
+
+    // 2. Device B hydrates directly from the DPoP cloud object store into an empty directory!
+    let cloned = clone_from_cloud(&cloud, &dev_b, &GitCloudCloneOptions::default()).unwrap();
+    assert!(cloned.fsck_verified);
+    assert_eq!(cloned.head_oid.as_deref(), Some(head_a1.as_str()));
+    for args in [
+        ["config", "user.name", "Device B"],
+        ["config", "user.email", "b@memoria.invalid"],
+    ] {
+        git_in_dir(&dev_b, &args, &[]).unwrap();
+    }
+    let recall_b1 = run_mem(&dev_b, &["recall", "architecture"], None);
+    assert!(
+        recall_b1.contains("Initial cloud architecture note from Device A."),
+        "Device B must recall Device A's note from hydrated Git store: {recall_b1}"
+    );
+
+    // 3. Concurrent divergence: Device A saves Note A locally, Device B saves Note B & pushes first!
+    run_mem(
+        &dev_a,
+        &["remember"],
+        Some(&make_note("Concurrent offline discovery from Device A.", "branch:a")),
+    );
+    run_mem(
+        &dev_b,
+        &["remember"],
+        Some(&make_note("Concurrent online milestone from Device B.", "branch:b")),
+    );
+    let push_b = push_git_refs(
+        &dev_b,
+        &cloud,
+        &GitCloudPushOptions::for_current_branch("device-b"),
+    )
+    .unwrap();
+    assert_eq!(push_b.refs[0].status, "fast_forward");
+    assert_eq!(push_b.refs[0].generation, 2);
+
+    // 4. Device A runs `sync_git_with_cloud` over live DPoP HTTP -> automatic semantic 3-way merge + CAS push!
+    let sync_a = sync_git_with_cloud(&dev_a, &cloud, "cloud", Some("main"), true, "device-a")
+        .unwrap();
+    assert_eq!(sync_a["sync_state"], "reconciled_and_pushed");
+    let merged_sha = sync_a["commit"].as_str().unwrap().to_owned();
+    assert!(sync_a["merged_revision"].as_str().is_some());
+
+    // 5. Device B syncs -> fast-forwards cleanly to merged_sha and sees BOTH Device A & Device B notes!
+    let sync_b = sync_git_with_cloud(&dev_b, &cloud, "cloud", Some("main"), true, "device-b")
+        .unwrap();
+    assert_eq!(sync_b["sync_state"], "fast_forwarded_local");
+    assert_eq!(sync_b["commit"], merged_sha);
+
+    let recall_both = run_mem(&dev_b, &["recall", "Concurrent"], None);
+    assert!(
+        recall_both.contains("Concurrent offline discovery from Device A.")
+            && recall_both.contains("Concurrent online milestone from Device B."),
+        "both concurrent notes must survive semantic 3-way cloud Git sync: {recall_both}"
+    );
+
+    // 6. Remote ref advanced monotonically to generation 3; DPoP headers verified on every request!
+    let final_refs = list_remote_git_refs(&cloud).unwrap();
+    assert_eq!(final_refs.refs[0].target_oid, merged_sha);
+    assert_eq!(final_refs.refs[0].generation, 3);
+    assert!(srv.verified_dpop_proofs.load(Ordering::SeqCst) >= 8);
+
+    // 7. Live DPoP tamper refusal: corrupt merged_sha commit object on server (even with valid transport SHA-256)
+    //    -> verify_remote_git_store fails closed with GIT_OBJECT_OID_MISMATCH!
+    let merged_key = git_object_key(&merged_sha).unwrap();
+    let mut bad_bytes = cloud.get_object(&merged_key).unwrap().unwrap().bytes;
+    let last = bad_bytes.len() - 1;
+    bad_bytes[last] ^= 0x01;
+    cloud
+        .put_object(
+            BinaryObjectRecord::new(merged_key, StoredObjectKind::Raw, bad_bytes).unwrap(),
+            "adversary",
+        )
+        .unwrap();
+    let tamper_err = verify_remote_git_store(&cloud).unwrap_err();
+    assert!(
+        tamper_err.contains("GIT_OBJECT_OID_MISMATCH"),
+        "expected OID mismatch on live DPoP tamper, got: {tamper_err}"
+    );
+
+    let _ = fs::remove_dir_all(&base);
+}

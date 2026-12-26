@@ -431,3 +431,158 @@ fn ops_via_cloud_object_store_backend_end_to_end() {
     let queried = query_via_backend(&cloud, Some("updated"), None, Some(10)).unwrap();
     assert_eq!(queried["nodes"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn cli_cloud_git_push_fetch_sync_clone_verify_and_fail_closed_cloud_routing() {
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let base = std::env::temp_dir().join(format!(
+        "memoria-cli-cloud-git-{}-{seq}-{nanos}",
+        std::process::id()
+    ));
+    let repo_dir = base.join("src-repo");
+    let clone_dir = base.join("hydrated-clone");
+    fs::create_dir_all(&repo_dir).unwrap();
+
+    // 1. Discover advertises cloud-git and git-remote-helper.
+    let (ok_disc, disc_json) = run_memoria(&repo_dir, &["discover"], None, &[]);
+    assert!(ok_disc, "discover failed: {disc_json}");
+    let cmds: Vec<&str> = disc_json["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(cmds.contains(&"cloud-git <refs|push|fetch|sync|clone|verify>"));
+    assert!(cmds.contains(&"git-remote-helper [REMOTE] [URL]"));
+
+    // 2. Initialize a real local Memoria Git repository and capture a note.
+    let (ok_init, init_json) = run_memoria(
+        &repo_dir,
+        &["init", repo_dir.to_str().unwrap(), "--local-only"],
+        None,
+        &[],
+    );
+    assert!(ok_init, "memoria init failed: {init_json}");
+
+    // Ensure git author identity exists inside this isolated test repo.
+    for args in [
+        ["config", "user.name", "Memoria Test"],
+        ["config", "user.email", "memoria-test@example.invalid"],
+    ] {
+        let st = Command::new("git")
+            .current_dir(&repo_dir)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(st.success());
+    }
+
+    let remember_req = json!({
+        "text": "Cloud Git object store preserves exact commit and tree structure.",
+        "source": "agent",
+        "labels": ["arch:cloud-git"],
+        "classification": {
+            "schema_version": 2,
+            "fields": {
+                "importance": "essential", "priority": "p1",
+                "relation_weight": "foundational", "relation_depth": "self_only",
+                "source_value": "significant", "confidence": "verified",
+                "durability": "enduring", "sensitivity": "internal",
+                "node_kind": "decision", "source_kind": "system",
+                "knowledge_kind": "conceptual", "temporal_kind": "current",
+                "derivation_kind": "original", "maintenance_state": "unknown"
+            }
+        }
+    });
+    let (ok_rem, rem_json) = run_memoria(
+        &repo_dir,
+        &["remember"],
+        Some(&remember_req.to_string()),
+        &[],
+    );
+    assert!(ok_rem, "remember failed: {rem_json}");
+
+    // 3. Push exact Git structure via `memoria cloud-git push` onto the local GitFsBackend.
+    let (ok_push, push_json) = run_memoria(&repo_dir, &["cloud-git", "push"], None, &[]);
+    assert!(ok_push, "cloud-git push failed: {push_json}");
+    assert_eq!(push_json["schema_version"], "memoria.git-object-store.v1");
+    assert!(push_json["objects_uploaded"].as_u64().unwrap() >= 3);
+    assert_eq!(push_json["refs"][0]["status"], "created");
+
+    // 4. List remote Git refs & independently verify remote Git graph integrity.
+    let (ok_refs, refs_json) = run_memoria(&repo_dir, &["cloud-git", "refs"], None, &[]);
+    assert!(ok_refs, "cloud-git refs failed: {refs_json}");
+    assert_eq!(refs_json["refs"].as_array().unwrap().len(), 1);
+
+    let (ok_ver, ver_json) = run_memoria(&repo_dir, &["cloud-git", "verify"], None, &[]);
+    assert!(ok_ver, "cloud-git verify failed: {ver_json}");
+    assert_eq!(ver_json["status"], "verified");
+    assert!(ver_json["commits_verified"].as_u64().unwrap() >= 1);
+    assert!(ver_json["trees_verified"].as_u64().unwrap() >= 1);
+    assert!(ver_json["blobs_verified"].as_u64().unwrap() >= 1);
+
+    // 5. Hydrate a brand-new local Git repository via `memoria cloud-git clone`!
+    let (ok_clone, clone_json) = run_memoria(
+        &repo_dir,
+        &["cloud-git", "clone", clone_dir.to_str().unwrap()],
+        None,
+        &[],
+    );
+    assert!(ok_clone, "cloud-git clone failed: {clone_json}");
+    assert_eq!(clone_json["fsck_verified"], true);
+    let src_head = String::from_utf8(
+        Command::new("git")
+            .current_dir(&repo_dir)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .to_owned();
+    let clone_head = String::from_utf8(
+        Command::new("git")
+            .current_dir(&clone_dir)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .to_owned();
+    assert_eq!(src_head, clone_head, "hydrated clone HEAD SHA must match source byte-for-byte");
+
+    // 6. Recall inside the freshly hydrated clone reads the exact note from Git!
+    let (ok_rec, rec_json) = run_memoria(&clone_dir, &["recall", "structure"], None, &[]);
+    assert!(ok_rec, "recall in clone failed: {rec_json}");
+    let rec_str = rec_json.to_string();
+    assert!(
+        rec_str.contains("Cloud Git object store preserves exact commit"),
+        "expected note in cloned repo recall: {rec_str}"
+    );
+
+    // 7. Fail-closed routing when `[repo].backend = "darkmatter"` lacks auth (zero silent local fallback).
+    let cloud_only = base.join("cloud-fail-closed");
+    fs::create_dir_all(cloud_only.join(".decapod")).unwrap();
+    fs::write(
+        cloud_only.join(".decapod/config.toml"),
+        "[repo]\nbackend = \"darkmatter\"\n",
+    )
+    .unwrap();
+    let (ok_fail, fail_json) = run_memoria(&cloud_only, &["cloud-git", "refs"], None, &[]);
+    assert!(!ok_fail, "darkmatter cloud-git refs without auth must fail closed");
+    let err_fail = fail_json.to_string();
+    assert!(
+        err_fail.contains("CLOUD_AUTH_REQUIRED")
+            || err_fail.contains("CLOUD_BACKEND_FEATURE_REQUIRED")
+            || err_fail.contains("CLOUD_TRANSPORT_UNAVAILABLE"),
+        "unexpected fail-closed error: {err_fail}"
+    );
+    let _ = fs::remove_dir_all(&base);
+}

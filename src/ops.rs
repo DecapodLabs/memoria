@@ -4654,3 +4654,56 @@ pub fn query_via_backend(
         "nodes": hits,
     }))
 }
+
+pub fn cloud_git_refs_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+) -> Result<Value> {
+    let snap = crate::git_object_store::list_remote_git_refs(backend)?;
+    serde_json::to_value(snap).map_err(|e| format!("serialize cloud-git refs failed: {e}"))
+}
+
+pub fn cloud_git_push_op(
+    repo_root: &std::path::Path,
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    opts: &crate::git_object_store::GitCloudPushOptions,
+) -> Result<Value> {
+    let report = crate::git_object_store::push_git_refs(repo_root, backend, opts)?;
+    serde_json::to_value(report).map_err(|e| format!("serialize cloud-git push report failed: {e}"))
+}
+
+pub fn cloud_git_fetch_op(
+    repo_root: &std::path::Path,
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    opts: &crate::git_object_store::GitCloudFetchOptions,
+) -> Result<Value> {
+    let report = crate::git_object_store::fetch_git_refs(repo_root, backend, opts)?;
+    serde_json::to_value(report).map_err(|e| format!("serialize cloud-git fetch report failed: {e}"))
+}
+
+pub fn cloud_git_sync_op(
+    repo_root: &std::path::Path,
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    remote_name: &str,
+    branch: Option<&str>,
+    auto_push: bool,
+    actor: &str,
+) -> Result<Value> {
+    crate::sync::sync_git_with_cloud(repo_root, backend, remote_name, branch, auto_push, actor)
+}
+
+pub fn cloud_git_clone_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+    target_dir: &std::path::Path,
+    opts: &crate::git_object_store::GitCloudCloneOptions,
+) -> Result<Value> {
+    let report = crate::git_object_store::clone_from_cloud(backend, target_dir, opts)?;
+    serde_json::to_value(report).map_err(|e| format!("serialize cloud-git clone report failed: {e}"))
+}
+
+pub fn cloud_git_verify_op(
+    backend: &dyn crate::storage_backend::MemoriaStorageBackend,
+) -> Result<Value> {
+    let report = crate::git_object_store::verify_remote_git_store(backend)?;
+    serde_json::to_value(report)
+        .map_err(|e| format!("serialize cloud-git verify report failed: {e}"))
+}

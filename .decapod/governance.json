@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b1523887b892283b1c5a211ebc1d27e9a90b4f94",
+    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,30 +110,95 @@
     }
   },
   "change": {
-    "id": "change_01MARH8XYVT9FGQFXP71DKN8A6",
-    "base_commit": "b1523887b892283b1c5a211ebc1d27e9a90b4f94",
+    "id": "change_01MAQMQCH9NVKCCXM03SHM4SDY",
+    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-170-unknown-derivation": {
-      "statement": "evaluate_view and build_context_pack map absent Field::DerivationKind to explicit unknown_derivation rather than source_backed, and dead-session cross-client correction continuity is verified across independent clients.",
-      "falsifier": "Fails if cargo test --locked --test qualification_170_bounded_handoff or any required Memoria proof command fails.",
+    "memoria-cloud-git-object-store": {
+      "statement": "Memoria pushes, fetches, syncs (with semantic 3-way graph merge on divergence), clones with byte-identical Git OIDs and git fsck --strict, verifies, and speaks gitremote-helpers(7) over S3-style binary object stores (CloudObjectStoreBackend<DactylCloudTransport>, InMemoryBackend, GitFsBackend) using dactyl-db =0.30.0 with zero new crates and preserving 2-dep default memoria-core.",
+      "falsifier": "Any OID mismatch, chunk reassembly corruption, non-fast-forward silent overwrite, CAS conflict data loss, failed git fsck --strict, or violation of memoria-core 2-dep default invariant.",
       "status": "open",
       "proof_refs": [
-        "crates/memoria-core/src/views.rs",
-        "tests/qualification_170_bounded_handoff.rs"
+        "memoria-cloud-dactyl-e2e",
+        "memoria-journey-fixture"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-170-clean-v1",
-      "summary": "Emit explicit unknown_derivation role and qualify dead-session cross-client correction (#170)",
-      "input_digest": "sha256:c24b3523f66d6a4cf412704b7b137726c2bd5773ea6279c52f37f8353e8ed87b"
+      "id": "cp-memoria-cloud-git-v1",
+      "summary": "Implemented memoria.git-object-store.v1 pure-Rust Git-over-Object-Store protocol, cloud-git CLI, git-remote-helper, lossless v2 3-way cloud merge, living specs, and full E2E/parity/crypto tests",
+      "input_digest": "sha256:c49e58bee1acd8b270f67edbbf4e027817e538d62bb50816c493e2b8f5a0b170"
+    },
+    {
+      "id": "cp-memoria-git-cloud-v1-librarian-stdin",
+      "summary": "Drain bounded stdin request before MEMORIA_HOST_AUTHORITY_FILE fail-closed error in librarian-mediated to prevent piped BrokenPipe race",
+      "input_digest": "sha256:0e8c97bb1cea5bf03ad6812d5d828ac7ba43c5022f91ae266c1ae6448575584c"
+    },
+    {
+      "id": "cp-memoria-git-cloud-v1-sync-44b0fb3",
+      "summary": "Sync memoria.git-object-store.v1 cleanly onto origin/main 44b0fb3 (PR #245 #171)",
+      "input_digest": "sha256:22f86cf052c8144117816e48dea7a49384762e5e5b8abd851c000b03e2d793a9"
+    },
+    {
+      "id": "ckpt-mem-spec-rebind-44b0fb3",
+      "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:5333b4b66c22133d6b0cecd1dab55c618658a39ad5e95a3f14f1fb1b570f3f69"
+    },
+    {
+      "id": "ckpt-wtmem-merge-4fe9149d",
+      "summary": "Merge origin/main 4fe9149dfd9174bcf3f54d041020462229439c26 (#247 IBC + #248 Workstream C) into memoria.git-object-store.v1; 32/32 default + 6/6 cloud-dactyl tests passing.",
+      "input_digest": "sha256:35e7ef91e3e688f9f8ba993b15d176dedd0d67a8d4bde5a4b1a918047a63c6e8"
+    },
+    {
+      "id": "ckpt-wtmem-spec-rebind-4fe9149d",
+      "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:9c3ebd4cbd9256a3b6c82b552117c40a3aa469c0ffc65a9e97f39ca623c9f6c9"
+    },
+    {
+      "id": "ckpt-wtmem-merge-b8837065",
+      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into memoria.git-object-store.v1",
+      "input_digest": "sha256:0c4df0c7d451a7f2b24a03f18730454a8d1ca0f12995eef9520108f3e4b867f6"
+    },
+    {
+      "id": "ckpt-wtmem-spec-rebind-b8837065",
+      "summary": "Rebind 4 canonical living spec reviews onto post-b8837065 (#246) diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:a3745fd2826f3332c318baffb1fe5e16d04c55f7242505a506702c7eefc50d1c"
+    },
+    {
+      "id": "ckpt-wtmem-merge-b1523887",
+      "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into memoria.git-object-store.v1",
+      "input_digest": "sha256:1c8ee68f546bbd95773097c8b70a5ce36b2ae6c27ba29c9382c47eee9e93802f"
+    },
+    {
+      "id": "ckpt-wtmem-spec-rebind-b1523887",
+      "summary": "Rebind 4 canonical living spec reviews onto post-b1523887 (v0.4.0) diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:dfbdc6d60914514595601611d8f1bbb3c52d03f9d687f7adc029a92557d5a785"
+    },
+    {
+      "id": "ckpt-wtmem-reconcile-v040-digest",
+      "summary": "Reconcile reviewed_sources_digest in .decapod/config.toml after v0.4.0 Cargo.toml/Cargo.lock release bump (b1523887)",
+      "input_digest": "sha256:c23e89efe35d1de149aa4db7c7c7b667bde22baa483b58256af18b6eadbca84b"
+    },
+    {
+      "id": "ckpt-wtmem-ops-disposition-fix",
+      "summary": "Set OPERATIONS.md spec review disposition to unchanged-with-reason (0 authored diff lines) for memoria.git-object-store.v1",
+      "input_digest": "sha256:c9009f283f3ce1cf50ff04da2fcce2d834020b8f515fd3acec65b08010d88a96"
+    },
+    {
+      "id": "ckpt-wtmem-merge-a038069a",
+      "summary": "Merge origin/main a038069a78dbc4202f5a4239fa3e37f46e275c50 (#254 unknown_derivation) into memoria.git-object-store.v1",
+      "input_digest": "sha256:f623695fcaf7fae194a5152d22d95c569dd796b34044088fa8454cc49fc7bd67"
+    },
+    {
+      "id": "ckpt-wtmem-spec-rebind-a038069a",
+      "summary": "Rebind 4 canonical living spec reviews onto post-a038069a (#254) diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:7e7195d7693ad4014bb6310fe99656f2514593fd82832c365b6c30141a4a902d"
     }
   ],
   "intents": {
-    "intent:change_01MARH8XYVT9FGQFXP71DKN8A6": {
+    "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -143,14 +208,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
+      "id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Emit explicit unknown_derivation role for absent DerivationKind and verify dead-session cross-client correction (#170)",
-      "refined_intent": "Emit explicit unknown_derivation role for absent DerivationKind and verify dead-session cross-client correction (#170)",
+      "raw_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
+      "refined_intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -163,74 +228,74 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Map absent Field::DerivationKind to explicit unknown_derivation instead of source_backed in evaluate_view and build_context_pack, qualify dead-session cross-client correction continuity, and reconcile v0.4.0 reviewed_sources_digest.",
+      "intent": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone, pure-Rust SHA-1/SHA-256 Git OID verification, >1 MiB chunking, semantic 3-way cloud sync, and standard Git remote helper over Dactyl (dactyl-db 0.30.0) while preserving exact Git commit/tree/blob structure and 2-dep zero-network default memoria-core.",
       "phases": [],
       "proof_hooks": [
-        "tests/qualification_170_bounded_handoff.rs"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented explicit unknown_derivation classification and dead-session cross-client correction continuity (#170).",
-          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
-          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
-          "spec_material_hash": "ebb1a3b759f490b8ff59bd154c3d496b5423397de0f7769f873009f750f58796"
+          "reason": "Rebound architecture spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
+          "spec_material_hash": "dfc3b4bb20abffd5e43b4274b23dbf2e375055a27b19bdd22fc5be089f1abbbf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented view and context-pack record_role contract for unknown_derivation (#170).",
-          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
-          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
-          "spec_material_hash": "0f1b594c501aee2f297a9924a55b6b190b216bd5fc8fdebb318192fea049b3f8"
+          "reason": "Rebound interface spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
+          "spec_material_hash": "81568a77e3c5c5f5fe3a2079605dca91feedf7ef203ebb0047bcce0460c47844"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reconciled reviewed_sources_digest for accepted v0.4.0 inventory without changing proof commands.",
-          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
-          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
+          "reason": "Reviewed OPERATIONS.md after #254 sync: authored operational prose unchanged; only generated attestation refreshed.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserves Memoria security boundaries and prevents provenance inflation.",
-          "reviewed_code_fingerprint": "c725c6eafdb837db7319393ab92388a82e228c1bee067c3eb481f47fecb5f783",
-          "reviewed_diff_fingerprint": "23da4e84f980526d16fc4db224a118b9224004ea8e9e9d96244cb169a4d086e0",
-          "spec_material_hash": "409ecc10ac16e99614d393e66c6ea4bd8cb72c7de371600c01ae3ed220c2410d"
+          "reason": "Rebound security spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
+          "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Emit explicit unknown_derivation role for absent DerivationKind and verify dead-session cross-client correction (#170)",
+      "title": "Extend Memoria with Git-structured S3-style cloud object store push/fetch/sync/clone and Git remote helper via Dactyl",
       "todo_ids": [
-        "cicd_01marh62b9bv3dq0"
+        "code_01maqmmh2s9wrma7"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798267297Z"
+      "updated_at": "1798269075Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f5e65b3903cfe52c1deb9291eb4ca9d809c05160737510f25efea7d2e8fc965a",
+      "artifact_hash": "sha256:77a8b726b5d10e79eb7328c4d64e8a24cf3a5baab5aab272267b3095ec3e534e",
       "checks": [],
       "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
+            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
+            "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
             "kind": "refined",
             "sequence": 3
           }
@@ -244,7 +309,7 @@
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [],
-      "intent_id": "intent:change_01MARH8XYVT9FGQFXP71DKN8A6",
+      "intent_id": "intent:change_01MAQMQCH9NVKCCXM03SHM4SDY",
       "modified_files": [],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -252,10 +317,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MARH8Y71XH4BJZFVPFS25W87",
+      "run_id": "branch_01MAQMQCSAESHTGZGW2J3XTCVZ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01marh62b9bv3dq0",
+      "task_id": "code_01maqmmh2s9wrma7",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
