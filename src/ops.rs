@@ -13,9 +13,10 @@ use crate::{
         evidence_query_filtered, rank_search, RankRequest, SemanticMode, DEFAULT_STALE_AFTER_SECS,
     },
     store::{capture, git, recover, revision, status, Capture, Context, Edge, Input, Snapshot},
-    sync::sync_with_policy,
+    sync::sync_with_policy_pinned,
     VERSION,
 };
+pub use crate::scoped_edits::{ExpectedRecord, OwnerAuthorization};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -85,9 +86,10 @@ pub fn help_info() -> Value {
             "memoria --version",
             "memoria init [PATH]",
             "memoria setup [--provision-private [--name REPO]]",
-            "memoria remember   (stdin JSON: {text, source?, url?, title?, labels?, sync?})",
+            "memoria remember   (stdin JSON: {text, source?, url?, title?, labels?, expected?, owner_authorization?, sync?})",
             "memoria recall <QUERY>",
-            "memoria revise     (stdin JSON: {target_id?|query?, new_text, reason?, sync?})",
+            "memoria revise     (stdin JSON: {target_id?|query?, new_text, reason?, expected?, links?, evidence_ref?, owner_authorization?, sync?})",
+            "memoria withdraw   (stdin JSON: {target_id, reason, expected?, owner_authorization?, derived_view_path?, sync?})",
             "memoria provenance <ID_OR_QUERY> [REV]",
             "memoria sync",
             "memoria recover-store [REV]",
@@ -398,7 +400,7 @@ pub fn setup_store(
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RememberRequest {
     pub text: String,
@@ -432,7 +434,9 @@ pub struct RememberRequest {
     pub links: Vec<Edge>,
     #[serde(default)]
     pub preview: bool,
+    #[serde(default)]
     pub approval: Option<String>,
+    #[serde(default)]
     pub expected: Option<ExpectedRecord>,
     #[serde(default)]
     pub no_pr: bool,
@@ -450,6 +454,152 @@ pub struct RememberRequest {
     pub asserted_by: Option<String>,
     #[serde(default)]
     pub source_revision: Option<String>,
+}
+
+/// Extended `remember` request carrying `#171` versioned scoped-edit pins, linked
+/// evidence references, and explicit owner preference-promotion authorization while
+/// preserving 100% struct-literal compatibility for `RememberRequest`.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScopedRememberRequest {
+    pub text: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub time: Option<u64>,
+    #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
+    pub importance: Option<u8>,
+    #[serde(default)]
+    pub confidence: Option<u8>,
+    #[serde(default)]
+    pub durability: Option<u8>,
+    #[serde(default)]
+    pub sensitivity: Option<u8>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub branch: Option<String>,
+    #[serde(default)]
+    pub supersedes: Option<u32>,
+    #[serde(default)]
+    pub links: Vec<Edge>,
+    #[serde(default)]
+    pub preview: bool,
+    #[serde(default)]
+    pub approval: Option<String>,
+    #[serde(default)]
+    pub expected: Option<ExpectedRecord>,
+    #[serde(default)]
+    pub expected_revision: Option<String>,
+    #[serde(default)]
+    pub expected_version: Option<String>,
+    #[serde(default)]
+    pub expected_store: Option<String>,
+    #[serde(default)]
+    pub expected_record_sha256: Option<String>,
+    #[serde(default)]
+    pub no_pr: bool,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub supersedes_reason: Option<String>,
+    #[serde(default)]
+    pub evidence_ref: Option<String>,
+    #[serde(default)]
+    pub asserted_by: Option<String>,
+    #[serde(default)]
+    pub source_revision: Option<String>,
+    #[serde(default)]
+    pub owner_authorized: bool,
+    #[serde(default)]
+    pub owner_authorization: Option<OwnerAuthorization>,
+}
+
+impl From<RememberRequest> for ScopedRememberRequest {
+    fn from(r: RememberRequest) -> Self {
+        Self {
+            text: r.text,
+            title: r.title,
+            source: r.source,
+            url: r.url,
+            labels: r.labels,
+            time: r.time,
+            classification: r.classification,
+            importance: r.importance,
+            confidence: r.confidence,
+            durability: r.durability,
+            sensitivity: r.sensitivity,
+            sync: r.sync,
+            branch: r.branch,
+            supersedes: r.supersedes,
+            links: r.links,
+            preview: r.preview,
+            approval: r.approval,
+            expected: r.expected,
+            expected_revision: None,
+            expected_version: None,
+            expected_store: None,
+            expected_record_sha256: None,
+            no_pr: r.no_pr,
+            destination: r.destination,
+            expected_store_id: r.expected_store_id,
+            audience: r.audience,
+            store_kind: r.store_kind,
+            supersedes_reason: r.supersedes_reason,
+            evidence_ref: None,
+            asserted_by: r.asserted_by,
+            source_revision: r.source_revision,
+            owner_authorized: false,
+            owner_authorization: None,
+        }
+    }
+}
+
+impl ScopedRememberRequest {
+    fn to_base_request(&self) -> RememberRequest {
+        RememberRequest {
+            text: self.text.clone(),
+            title: self.title.clone(),
+            source: self.source.clone(),
+            url: self.url.clone(),
+            labels: self.labels.clone(),
+            time: self.time,
+            classification: self.classification.clone(),
+            importance: self.importance,
+            confidence: self.confidence,
+            durability: self.durability,
+            sensitivity: self.sensitivity,
+            sync: self.sync,
+            branch: self.branch.clone(),
+            supersedes: self.supersedes,
+            links: self.links.clone(),
+            preview: self.preview,
+            approval: self.approval.clone(),
+            expected: self.expected.clone(),
+            no_pr: self.no_pr,
+            destination: self.destination.clone(),
+            expected_store_id: self.expected_store_id.clone(),
+            audience: self.audience.clone(),
+            store_kind: self.store_kind,
+            supersedes_reason: self.supersedes_reason.clone(),
+            asserted_by: self.asserted_by.clone(),
+            source_revision: self.source_revision.clone(),
+        }
+    }
 }
 
 /// Shared UTF-8 chunker re-exported from `memoria-core::store`.
@@ -557,27 +707,20 @@ fn matching_note(
 
 /// High-level, idempotent, agent-run capture with automatic 240-byte chunking,
 /// URL safety validation, optional sync, and explicit durability state.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ExpectedRecord {
-    store: String,
-    revision: String,
-    node_id: u32,
-    record_sha256: String,
-}
-
 fn unchanged_target(base: &str, current: &Snapshot, pin: &str, id: u32) -> Result<String> {
     if pin.len() != base.len()
         || !pin.bytes().all(|b| b.is_ascii_hexdigit())
         || git(&["merge-base", "--is-ancestor", pin, base], &[]).is_err()
     {
-        return Err("unrelated target revision".into());
+        return Err("CROSS_STORE_OR_UNRELATED_REVISION: unrelated target revision".into());
     }
     let digest = crate::retrieval::record_digest(current, id)?;
+    let root = crate::bitemporal::logical_assertion_root(&current.graph, id);
     if (pin != base && crate::retrieval::record_digest(&Snapshot::load(pin)?, id)? != digest)
+        || crate::bitemporal::is_withdrawn_current(&current.graph, id)
         || current.graph.nodes.values().any(|n| {
             n.edges.iter().any(|e| {
-                e.target == id
+                (e.target == id || e.target == root)
                     && (crate::edges::EdgeKind::classify(&e.kind).is_supersession()
                         || e.kind == "withdraws")
             })
@@ -601,13 +744,71 @@ fn scope(labels: &BTreeSet<String>) -> BTreeSet<&str> {
 }
 
 pub fn remember(req: RememberRequest) -> Result<Value> {
-    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("remember")? {
-        return remember_via_backend(cloud.as_ref(), &req);
-    }
-    remember_attempt(&req, 2)
+    remember_scoped(req.into())
 }
 
-fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
+pub fn remember_scoped(req: ScopedRememberRequest) -> Result<Value> {
+    remember_scoped_with_client_context(req, false)
+}
+
+pub(crate) fn remember_scoped_with_client_context(
+    req: ScopedRememberRequest,
+    via_mcp: bool,
+) -> Result<Value> {
+    if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("remember")? {
+        return remember_via_backend(cloud.as_ref(), &req.to_base_request());
+    }
+    remember_attempt(&req, 2, via_mcp)
+}
+
+fn try_fast_forward_main_from_remote(sync_opt: Option<bool>) -> Result<()> {
+    if sync_opt == Some(false) {
+        return Ok(());
+    }
+    if crate::sync::current_branch_name().as_deref() != Ok("main") {
+        return Ok(());
+    }
+    let overrides = match sync_opt {
+        Some(true) => ConfigOverrides {
+            auto_fetch: Some(true),
+            auto_merge: Some(true),
+            auto_push: Some(true),
+            remote: None,
+        },
+        _ => ConfigOverrides::default(),
+    };
+    let cfg = crate::config::resolve(&overrides)?;
+    if !cfg.auto_fetch || crate::config::remote_url(&cfg.remote)?.is_none() {
+        return Ok(());
+    }
+    if git(
+        &[
+            "fetch",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--",
+            &cfg.remote,
+            &format!("refs/heads/main:refs/remotes/{}/main", cfg.remote),
+        ],
+        &[],
+    )
+    .is_err()
+    {
+        return Ok(());
+    }
+    let head = revision("HEAD")?;
+    let Ok(remote_tip) = revision(&format!("refs/remotes/{}/main", cfg.remote)) else {
+        return Ok(());
+    };
+    if head != remote_tip
+        && git(&["merge-base", "--is-ancestor", &head, &remote_tip], &[]).is_ok()
+    {
+        crate::sync::advance_branch("main", &head, &remote_tip)?;
+    }
+    Ok(())
+}
+
+fn remember_attempt(req: &ScopedRememberRequest, retries: usize, via_mcp: bool) -> Result<Value> {
     let body_text = req.text.trim();
     if body_text.is_empty() {
         return Err("cannot remember empty text; provide readable content or abstain".into());
@@ -627,18 +828,6 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         }
     }
 
-    // Fail closed on destination, expected_store_id, audience, store_kind, or read_only role
-    // BEFORE any Git mutation (#194).
-    let binding_ctx = crate::shared_domain::read_local_store_binding_context(store_binding()?);
-    let destination_binding = crate::shared_domain::validate_destination_binding(
-        &binding_ctx,
-        req.destination.as_ref(),
-        req.store_kind,
-        req.expected_store_id.as_deref(),
-        req.audience.as_deref(),
-    )?;
-
-    let base = revision("HEAD")?;
     let combined = match req
         .title
         .as_deref()
@@ -648,12 +837,6 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         Some(title) if !body_text.starts_with(title) => format!("{title}: {body_text}"),
         _ => body_text.to_string(),
     };
-    let chunks = chunk_utf8(&combined, 232);
-    if chunks.is_empty() {
-        return Err("no readable content to save".into());
-    }
-
-    let ts = req.time.unwrap_or_else(now_unix);
     let source_label = match (req.source.as_deref(), req.url.as_deref()) {
         (Some(s), Some(u)) if !s.contains(u) => format!("{s} ({u})"),
         (Some(s), _) => s.to_string(),
@@ -665,6 +848,137 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         .clone()
         .or_else(|| req.source.clone())
         .unwrap_or_else(|| "direct-capture".to_string());
+    let requested_labels = if req.labels.is_empty() {
+        vec!["note".to_string()]
+    } else {
+        req.labels.clone()
+    };
+
+    // Unconditional pre-publication sensitive-input and untrusted-instruction gate (#171):
+    // applies BEFORE any Git mutation or pending ref creation, with zero secret/payload echo.
+    {
+        let mut authored_values: Vec<&str> = Vec::new();
+        authored_values.push(&combined);
+        if let Some(u) = req.url.as_deref() {
+            authored_values.push(u);
+        }
+        for lbl in &requested_labels {
+            authored_values.push(lbl.as_str());
+        }
+        if let Some(r) = req.supersedes_reason.as_deref() {
+            authored_values.push(r);
+        }
+        if let Some(ab) = req.asserted_by.as_deref() {
+            authored_values.push(ab);
+        }
+        if let Some(er) = req.evidence_ref.as_deref() {
+            authored_values.push(er);
+        }
+        for edge in &req.links {
+            if let Some(r) = edge.reason.as_deref() {
+                authored_values.push(r);
+            }
+            if let Some(ab) = edge.asserted_by.as_deref() {
+                authored_values.push(ab);
+            }
+            if let Some(er) = edge.evidence_ref.as_deref() {
+                authored_values.push(er);
+            }
+        }
+        if let Some(grant) = req.owner_authorization.as_ref() {
+            authored_values.push(grant.owner_id.as_str());
+            if let Some(aref) = grant.approval_ref.as_deref() {
+                authored_values.push(aref);
+            }
+        }
+        let has_scoped_label = requested_labels.iter().any(|l| {
+            let lower = l.trim().to_ascii_lowercase();
+            lower.starts_with("project:")
+                || lower.starts_with("to:")
+                || lower.starts_with("role:")
+                || crate::scoped_edits::is_preference_or_profile_label(&lower)
+        });
+        let is_imported_or_agent_source = {
+            let lower_src = source_label.to_ascii_lowercase();
+            let lower_prov = provenance_str.to_ascii_lowercase();
+            [
+                "import", "agent", "mcp", "chat", "message", "email", "slack", "webhook", "bot",
+                "external",
+            ]
+            .iter()
+            .any(|k| lower_src.contains(k) || lower_prov.contains(k))
+        };
+        let repo_is_shared_or_public = git(&["config", "--get", "memoria.visibility"], &[])
+            .ok()
+            .map(|b| String::from_utf8_lossy(&b).trim().to_ascii_lowercase())
+            .is_some_and(|v| matches!(v.as_str(), "public" | "shared" | "restricted_group" | "team"));
+        let enforce_untrusted_instructions = via_mcp
+            || req.expected.is_some()
+            || req.expected_revision.is_some()
+            || req.expected_version.is_some()
+            || req.expected_store.is_some()
+            || req.expected_record_sha256.is_some()
+            || req.preview
+            || req.approval.is_some()
+            || !req.links.is_empty()
+            || req.supersedes.is_some()
+            || req.destination.is_some()
+            || req.expected_store_id.is_some()
+            || req.audience.is_some()
+            || req.store_kind.is_some()
+            || req.owner_authorized
+            || req.owner_authorization.is_some()
+            || has_scoped_label
+            || is_imported_or_agent_source
+            || repo_is_shared_or_public;
+        crate::scoped_edits::validate_safe_authored_inputs_with_mode(
+            &authored_values,
+            Some(&source_label),
+            Some(&provenance_str),
+            enforce_untrusted_instructions,
+        )?;
+    }
+
+    // Fail closed on destination, expected_store_id, audience, store_kind, or read_only role
+    // BEFORE any Git mutation (#194, #171).
+    let bound_store = store_binding()?;
+    let binding_ctx = crate::shared_domain::read_local_store_binding_context(bound_store.clone());
+    let eff_expected_store_id = req
+        .expected_store_id
+        .as_deref()
+        .or(req.expected_store.as_deref());
+    let destination_binding = crate::shared_domain::validate_destination_binding(
+        &binding_ctx,
+        req.destination.as_ref(),
+        req.store_kind,
+        eff_expected_store_id,
+        req.audience.as_deref(),
+    )?;
+
+    let eff_expected = crate::scoped_edits::resolve_expected_record(
+        req.expected.as_ref(),
+        req.supersedes,
+        req.expected_revision.as_deref(),
+        req.expected_version.as_deref(),
+        req.expected_store.as_deref(),
+        req.expected_record_sha256.as_deref(),
+        bound_store.as_deref(),
+    )?;
+
+    // For versioned edits on connected stores, fast-forward clean local `main` to remote
+    // `origin/main` first so we immediately detect remote target changes or rebase cleanly
+    // over unrelated remote additions.
+    if eff_expected.is_some() && retries == 2 {
+        let _ = try_fast_forward_main_from_remote(req.sync);
+    }
+
+    let base = revision("HEAD")?;
+    let chunks = chunk_utf8(&combined, 232);
+    if chunks.is_empty() {
+        return Err("no readable content to save".into());
+    }
+
+    let ts = req.time.unwrap_or_else(now_unix);
 
     let base_snapshot = Snapshot::load(&base)?;
     let (
@@ -696,11 +1010,6 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
 
     let mut new_labels = BTreeMap::new();
     let mut label_ids = BTreeSet::new();
-    let requested_labels = if req.labels.is_empty() {
-        vec!["note".to_string()]
-    } else {
-        req.labels.clone()
-    };
     for raw_label in &requested_labels {
         let clean = raw_label.trim().to_string();
         if clean.is_empty() {
@@ -753,42 +1062,17 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         .map(|s| s.trim().to_lowercase())
         .filter(|s| !s.is_empty())
         .collect();
-    if let Some(expected) = &req.expected {
-        if req.supersedes != Some(expected.node_id)
-            || store_binding()?.as_ref() != Some(&expected.store)
-            || unchanged_target(&base, &base_snapshot, &expected.revision, expected.node_id)
-                .as_ref()
-                .ok()
-                != Some(&expected.record_sha256)
-        {
-            return Ok(
-                json!({"status":"conflict","reason":"store_or_target_changed","retry_safe":false}),
-            );
+    if let Some(expected) = eff_expected.as_ref() {
+        if let Err(conflict) = crate::scoped_edits::evaluate_expected_target(
+            &base,
+            &base_snapshot,
+            expected,
+            req.supersedes,
+            bound_store.as_deref(),
+            binding_ctx.configured_store_id_raw.as_deref(),
+        ) {
+            return Ok(conflict);
         }
-    }
-    if (req.expected.is_some() || req.preview || req.approval.is_some() || !req.links.is_empty())
-        && (crate::retrieval::inspect_untrusted_text(
-            &combined,
-            None,
-            Some(&source_label),
-            Some(&provenance_str),
-        )["quarantined"]
-            == true
-            || [&combined, &source_label, &provenance_str]
-                .into_iter()
-                .chain(requested_labels.iter())
-                .any(|value| crate::share_intake::redact_sensitive_text(value).1)
-            || req
-                .links
-                .iter()
-                .flat_map(|edge| {
-                    [&edge.reason, &edge.asserted_by, &edge.evidence_ref]
-                        .into_iter()
-                        .flatten()
-                })
-                .any(|value| crate::share_intake::redact_sensitive_text(value).1))
-    {
-        return Err("unsafe shared or edited content".into());
     }
     let mut links = req.links.clone();
     if links.len() > 32 {
@@ -803,7 +1087,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             .as_deref()
             .ok_or("link requires source_revision")?;
         unchanged_target(&base, &base_snapshot, pin, edge.target)?;
-        let target = base_snapshot.graph.nodes[&edge.target]
+        let target: BTreeSet<String> = base_snapshot.graph.nodes[&edge.target]
             .labels
             .iter()
             .map(|id| base_snapshot.graph.labels[id].trim().to_lowercase())
@@ -814,29 +1098,73 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             return Err("link scope mismatch".into());
         }
     }
-    if let Some(target) = req.supersedes {
-        if req.expected.is_some() {
-            let old = base_snapshot.graph.nodes[&target]
-                .labels
+    let old_target_labels: Option<BTreeSet<String>> = req.supersedes.and_then(|target| {
+        base_snapshot.graph.nodes.get(&target).map(|ctx| {
+            ctx.labels
                 .iter()
-                .map(|id| base_snapshot.graph.labels[id].trim().to_lowercase())
-                .collect();
-            if scope(&old) != scope(&labels)
-                || labels.contains("preference") != old.contains("preference")
-            {
-                return Ok(
-                    json!({"status":"conflict","reason":"edit_scope_changed","retry_safe":false}),
-                );
-            }
+                .filter_map(|id| base_snapshot.graph.labels.get(id))
+                .map(|l| l.trim().to_lowercase())
+                .filter(|l| !l.is_empty())
+                .collect()
+        })
+    });
+    let old_target_rec = req
+        .supersedes
+        .and_then(|target| base_snapshot.records.get(&target));
+
+    if let (Some(_target), Some(ref old)) = (req.supersedes, &old_target_labels) {
+        if eff_expected.is_some() && scope(old) != scope(&labels) {
+            let exp = eff_expected.as_ref().unwrap();
+            return Ok(json!({
+                "status": "conflict",
+                "conflict_code": crate::scoped_edits::ConflictCode::EditScopeChanged.as_str(),
+                "reason": "edit_scope_changed",
+                "target_node_id": exp.node_id,
+                "expected_revision": exp.revision,
+                "current_revision": base,
+                "store_matched": true,
+                "history_preserved": true,
+                "no_silent_overwrite": true,
+                "retry_safe": false
+            }));
         }
+    }
+
+    // Explicit owner authorization boundary for preference / profile writes & promotions (#171).
+    let owner_auth_summary = crate::scoped_edits::evaluate_preference_promotion(
+        &crate::scoped_edits::PreferencePromotionCheck {
+            new_labels: &labels,
+            new_node_kind: validated_classification.metadata.get(crate::Field::NodeKind),
+            new_confidence: validated_classification
+                .metadata
+                .get(crate::Field::Confidence),
+            new_source_kind: validated_classification
+                .metadata
+                .get(crate::Field::SourceKind),
+            new_derivation_kind: validated_classification
+                .metadata
+                .get(crate::Field::DerivationKind),
+            source: &source_label,
+            provenance: &provenance_str,
+            old_labels: old_target_labels.as_ref(),
+            old_node_kind: old_target_rec.and_then(|r| r.metadata.get(crate::Field::NodeKind)),
+            old_confidence: old_target_rec.and_then(|r| r.metadata.get(crate::Field::Confidence)),
+            owner_authorized: req.owner_authorized,
+            owner_authorization: req.owner_authorization.as_ref(),
+            via_mcp,
+            bound_store_hash: bound_store.as_deref(),
+            raw_store_id: binding_ctx.configured_store_id_raw.as_deref(),
+        },
+    )?;
+
+    if let Some(target) = req.supersedes {
         links.push(Edge {
             kind: "supersedes".into(),
             target,
             reason: req.supersedes_reason.clone(),
             asserted_by: req.asserted_by.clone().or_else(|| Some(source_label.clone())),
-            evidence_ref: None,
-            source_revision: req
-                .expected
+            evidence_ref: req.evidence_ref.clone(),
+            source_revision: eff_expected
                 .as_ref()
                 .map(|v| v.revision.clone())
                 .or_else(|| req.source_revision.clone())
@@ -845,9 +1173,41 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
     }
     if req.preview || req.approval.is_some() {
         let destination = store_binding()?.ok_or("configure a store identity before sharing")?;
-        let projection = json!({"store":destination,"attachments":[],"base":base,"source":source_label,"provenance":provenance_str,
-            "labels":requested_labels,"chunks":chunks,"classification":classification_form,"links":links,"time":ts,
-            "branch":req.branch,"sync":req.sync.unwrap_or(true),"no_pr":req.no_pr});
+        let candidate_sha256 = sha256_hex(combined.as_bytes());
+        let policy_binding = json!({
+            "store_kind": destination_binding.get("store_kind").cloned().unwrap_or(Value::Null),
+            "role": destination_binding.get("role").cloned().unwrap_or(Value::Null),
+            "audience": req.audience,
+            "owner_authorized": req.owner_authorized,
+            "owner_authorization_owner": req.owner_authorization.as_ref().map(|g| g.owner_id.as_str()),
+            "owner_authorization_ref": req.owner_authorization.as_ref().and_then(|g| g.approval_ref.as_deref()),
+            "owner_authorization_store": req.owner_authorization.as_ref().and_then(|g| g.store_id.as_deref()),
+            "classification_form_sha256": validated_classification.form_sha256,
+        });
+        let principal_binding = json!({
+            "source": source_label,
+            "provenance": provenance_str,
+            "asserted_by": req.asserted_by,
+        });
+        let projection = json!({
+            "store": destination,
+            "destination_spec": req.destination,
+            "policy": policy_binding,
+            "principal": principal_binding,
+            "candidate_sha256": candidate_sha256,
+            "attachments": [],
+            "base": base,
+            "source": source_label,
+            "provenance": provenance_str,
+            "labels": requested_labels,
+            "chunks": chunks,
+            "classification": classification_form,
+            "links": links,
+            "time": ts,
+            "branch": req.branch,
+            "sync": req.sync.unwrap_or(true),
+            "no_pr": req.no_pr
+        });
         let bytes = projection.to_string();
         if bytes.len() > 16384
             || req.time.is_none()
@@ -855,7 +1215,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
                 let mut values = labels.iter().filter_map(|l| l.strip_prefix(key));
                 values.next().is_none_or(|v| v.trim().is_empty()) || values.next().is_some()
             })
-            || crate::share_intake::redact_sensitive_text(&bytes).1
+            || crate::scoped_edits::contains_sensitive_input(&bytes)
             || crate::retrieval::inspect_untrusted_text(&bytes, None, None, None)["quarantined"]
                 == true
         {
@@ -863,12 +1223,38 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         }
         let approval = sha256_hex(bytes.as_bytes());
         if req.preview {
-            return Ok(json!({"status":"preview","projection":projection,"approval":approval}));
+            return Ok(json!({
+                "status": "preview",
+                "projection": projection,
+                "approval": approval,
+                "candidate_sha256": candidate_sha256,
+                "policy_bound": true,
+                "principal_bound": true,
+                "destination_bound": true
+            }));
         }
         if req.approval.as_ref() != Some(&approval) {
             return Err("outgoing projection changed".into());
         }
     }
+
+    // Surface same-scope, sensitivity-bounded near-match review candidates without ever
+    // silently updating an existing record (#171).
+    let req_sensitivity = validated_classification
+        .metadata
+        .get(crate::Field::Sensitivity)
+        .map(|v| v.code());
+    let near_match_candidates = crate::scoped_edits::find_near_match_candidates(
+        &base_snapshot,
+        &base,
+        bound_store.as_deref(),
+        &combined,
+        &labels,
+        req_sensitivity,
+        req.supersedes,
+        5,
+    );
+
     let digest = sha256_hex(
         &serde_json::to_vec(&(
             &chunks,
@@ -880,7 +1266,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         ))
         .map_err(|_| "invalid capture identity")?,
     );
-    let digest = if req.links.is_empty() && req.expected.is_none() {
+    let digest = if req.links.is_empty() && eff_expected.is_none() {
         digest
     } else {
         sha256_hex(&serde_json::to_vec(&(digest, &links)).map_err(|_| "invalid links")?)
@@ -1022,7 +1408,8 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             _ => ConfigOverrides::default(),
         };
         let cfg = crate::config::resolve(&overrides)?;
-        sync_out = sync_with_policy(&overrides, !req.no_pr)
+        let pinned_target = eff_expected.as_ref().map(|e| e.node_id);
+        sync_out = sync_with_policy_pinned(&overrides, !req.no_pr, pinned_target)
             .unwrap_or_else(|e| json!({"status":"deferred","reason":e}));
         head = revision("HEAD")?;
         let shared = cfg.auto_push && crate::config::remote_url(&cfg.remote)?.is_some();
@@ -1043,18 +1430,19 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
             durability_state = "local";
         }
 
-        // Two independent writers can allocate identical IDs. Replay only this
-        // exact append (or a `supersedes` addition whose target still exists and
-        // is unchanged at the remote tip), never rewriting history or detaching
-        // unrelated local edits (#194).
+        // Two independent writers can race on `origin/main`.
+        // - For unpinned appends or legacy explicit-ID revisions, replay safely when the
+        //   target is unchanged.
+        // - For versioned (`expected`) edits, cleanly reset to `tip` and re-evaluate
+        //   `evaluate_expected_target`: unrelated remote additions rebase cleanly while
+        //   changed/superseded/withdrawn targets return a structured conflict (#171, #194).
         let tip = revision(&format!("refs/remotes/{}/main", cfg.remote)).ok();
         if let Some(tip) = tip {
             if retries > 0
                 && shared
                 && !remote_verified
-                && req.links.is_empty()
                 && req.approval.is_none()
-                && req.expected.is_none()
+                && (req.links.is_empty() || eff_expected.is_some())
                 && sync_out["pr"].is_null()
                 && (sync_out["conflicts"]
                     .as_array()
@@ -1069,15 +1457,22 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
                 let parent = revision(&format!("{pending_commit}^1"))?;
                 let before = Snapshot::load(&parent)?;
                 let after = Snapshot::load(&pending_commit)?;
-                let supersedes_safe = match req.supersedes {
-                    None => true,
-                    Some(sup_id) => Snapshot::load(&tip).ok().is_some_and(|tip_snap| {
-                        before.records.contains_key(&sup_id)
-                            && tip_snap.records.get(&sup_id) == before.records.get(&sup_id)
-                            && tip_snap.graph.nodes.get(&sup_id) == before.graph.nodes.get(&sup_id)
-                    }),
+                let supersedes_safe = if eff_expected.is_some() {
+                    // For versioned edits, re-running on `tip` either rebases cleanly over
+                    // unrelated additions or returns a structured deterministic conflict!
+                    true
+                } else {
+                    match req.supersedes {
+                        None => true,
+                        Some(sup_id) => Snapshot::load(&tip).ok().is_some_and(|tip_snap| {
+                            before.records.contains_key(&sup_id)
+                                && tip_snap.records.get(&sup_id) == before.records.get(&sup_id)
+                                && tip_snap.graph.nodes.get(&sup_id)
+                                    == before.graph.nodes.get(&sup_id)
+                        }),
+                    }
                 };
-                // Never detach another local edit or auto-retry against a changed supersession target.
+                // Never detach another local edit or auto-retry against a changed unpinned target.
                 if !supersedes_safe
                     || git(&["merge-base", "--is-ancestor", &parent, &tip], &[]).is_err()
                     || crate::sync::verify_data_only(&parent, &pending_commit).is_err()
@@ -1096,14 +1491,19 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
                     crate::sync::advance_branch("main", &head, &tip)?;
                 }
                 let _ = git(&["update-ref", "-d", &pending_ref, &pending_commit], &[]);
-                let result = remember_attempt(req, retries - 1)?;
-                if result["remote_verified"] == true {
+                let result = remember_attempt(req, retries - 1, via_mcp)?;
+                if result["remote_verified"] == true || result["status"] == "conflict" {
                     let _ = git(&["update-ref", "-d", &backup, &pending_commit], &[]);
                 }
                 return Ok(result);
             }
         }
     }
+
+    let rebased_from_revision = eff_expected
+        .as_ref()
+        .filter(|e| e.revision != base)
+        .map(|e| e.revision.clone());
 
     Ok(json!({
         "status": "ok",
@@ -1116,6 +1516,7 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         "overflow_sha256": overflow_sha256,
         "overflow_len": if overflow_sha256.is_some() { json!(combined.len()) } else { Value::Null },
         "base": base,
+        "rebased_from_revision": rebased_from_revision,
         "head": head,
         "pending_commit": pending_commit,
         "branch": branch,
@@ -1124,6 +1525,9 @@ fn remember_attempt(req: &RememberRequest, retries: usize) -> Result<Value> {
         "time": ts,
         "classification": validated_classification.summary_json(),
         "destination_binding": destination_binding,
+        "owner_authorization": owner_auth_summary,
+        "near_match_candidates": near_match_candidates,
+        "auto_updated_existing": false,
         "non_transferable_authority": true,
         "capture": cap_out,
         "sync": sync_out,
@@ -1429,6 +1833,9 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         }
         let (canonical_id, payload, overflow_sha) = if let (Some(nid), Some(ref s)) = (id, &snap) {
             let (root_id, resolved_text, sha) = resolve_logical_note(s, &commit, nid)?;
+            if crate::bitemporal::is_withdrawn_current(&s.graph, root_id) {
+                continue;
+            }
             if !seen_logical_roots.insert(root_id) {
                 continue;
             }
@@ -1555,9 +1962,10 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReviseRequest {
+    #[serde(default)]
     pub expected: Option<ExpectedRecord>,
     #[serde(default)]
     pub target_id: Option<u32>,
@@ -1588,21 +1996,185 @@ pub struct ReviseRequest {
     pub store_kind: Option<crate::shared_domain::StoreKind>,
 }
 
+/// Extended `revise` request carrying `#171` versioned expected-pin aliases, `#168`
+/// linked evidence, and explicit owner preference-promotion authorization while
+/// preserving 100% struct-literal compatibility for `ReviseRequest`.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScopedReviseRequest {
+    #[serde(default)]
+    pub expected: Option<ExpectedRecord>,
+    #[serde(default)]
+    pub expected_revision: Option<String>,
+    #[serde(default)]
+    pub expected_version: Option<String>,
+    #[serde(default)]
+    pub expected_store: Option<String>,
+    #[serde(default)]
+    pub expected_record_sha256: Option<String>,
+    #[serde(default)]
+    pub target_id: Option<u32>,
+    #[serde(default)]
+    pub query: Option<String>,
+    pub new_text: String,
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub evidence_ref: Option<String>,
+    #[serde(default)]
+    pub links: Vec<Edge>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    #[serde(default)]
+    pub classification: Option<Value>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub no_pr: bool,
+    #[serde(default)]
+    pub revision: Option<String>,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub owner_authorized: bool,
+    #[serde(default)]
+    pub owner_authorization: Option<OwnerAuthorization>,
+}
+
+impl From<ReviseRequest> for ScopedReviseRequest {
+    fn from(r: ReviseRequest) -> Self {
+        Self {
+            expected: r.expected,
+            expected_revision: None,
+            expected_version: None,
+            expected_store: None,
+            expected_record_sha256: None,
+            target_id: r.target_id,
+            query: r.query,
+            new_text: r.new_text,
+            reason: r.reason,
+            evidence_ref: None,
+            links: Vec::new(),
+            source: r.source,
+            labels: r.labels,
+            classification: r.classification,
+            sync: r.sync,
+            no_pr: r.no_pr,
+            revision: r.revision,
+            destination: r.destination,
+            expected_store_id: r.expected_store_id,
+            audience: r.audience,
+            store_kind: r.store_kind,
+            owner_authorized: false,
+            owner_authorization: None,
+        }
+    }
+}
+
+impl ScopedReviseRequest {
+    fn to_base_request(&self) -> ReviseRequest {
+        ReviseRequest {
+            expected: self.expected.clone(),
+            target_id: self.target_id,
+            query: self.query.clone(),
+            new_text: self.new_text.clone(),
+            reason: self.reason.clone(),
+            source: self.source.clone(),
+            labels: self.labels.clone(),
+            classification: self.classification.clone(),
+            sync: self.sync,
+            no_pr: self.no_pr,
+            revision: self.revision.clone(),
+            destination: self.destination.clone(),
+            expected_store_id: self.expected_store_id.clone(),
+            audience: self.audience.clone(),
+            store_kind: self.store_kind,
+        }
+    }
+}
+
 /// Handle "Actually that changed": resolve target note, record a superseding revision
 /// preserving full lineage and history.
 pub fn revise(req: ReviseRequest) -> Result<Value> {
+    revise_scoped(req.into())
+}
+
+pub fn revise_scoped(req: ScopedReviseRequest) -> Result<Value> {
+    revise_scoped_with_client_context(req, false)
+}
+
+pub(crate) fn revise_scoped_with_client_context(
+    req: ScopedReviseRequest,
+    via_mcp: bool,
+) -> Result<Value> {
     if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("revise")? {
-        return revise_via_backend(cloud.as_ref(), &req);
+        return revise_via_backend(cloud.as_ref(), &req.to_base_request());
     }
+
+    // Unconditional pre-publication sensitive-input & untrusted-instruction gate BEFORE
+    // target resolution or any Git mutation (#171).
+    {
+        let mut authored_values: Vec<&str> = vec![req.new_text.as_str()];
+        if let Some(r) = req.reason.as_deref() {
+            authored_values.push(r);
+        }
+        if let Some(er) = req.evidence_ref.as_deref() {
+            authored_values.push(er);
+        }
+        for lbl in &req.labels {
+            authored_values.push(lbl.as_str());
+        }
+        for edge in &req.links {
+            if let Some(r) = edge.reason.as_deref() {
+                authored_values.push(r);
+            }
+            if let Some(ab) = edge.asserted_by.as_deref() {
+                authored_values.push(ab);
+            }
+            if let Some(er) = edge.evidence_ref.as_deref() {
+                authored_values.push(er);
+            }
+        }
+        if let Some(grant) = req.owner_authorization.as_ref() {
+            authored_values.push(grant.owner_id.as_str());
+            if let Some(aref) = grant.approval_ref.as_deref() {
+                authored_values.push(aref);
+            }
+        }
+        crate::scoped_edits::validate_safe_authored_inputs(
+            &authored_values,
+            req.source.as_deref(),
+            req.evidence_ref.as_deref(),
+        )?;
+    }
+
     // Fail closed on destination binding BEFORE resolving targets or mutating Git (#194).
-    let binding_ctx = crate::shared_domain::read_local_store_binding_context(store_binding()?);
+    let bound_store = store_binding()?;
+    let binding_ctx = crate::shared_domain::read_local_store_binding_context(bound_store.clone());
+    let eff_expected_store_id = req
+        .expected_store_id
+        .as_deref()
+        .or(req.expected_store.as_deref());
     crate::shared_domain::validate_destination_binding(
         &binding_ctx,
         req.destination.as_ref(),
         req.store_kind,
-        req.expected_store_id.as_deref(),
+        eff_expected_store_id,
         req.audience.as_deref(),
     )?;
+
+    let has_any_expected_pin = req.expected.is_some()
+        || req.expected_revision.is_some()
+        || req.expected_version.is_some()
+        || req.expected_record_sha256.is_some();
 
     let resolve_rev = if let Some(ref rev) = req.revision {
         Some(rev.clone())
@@ -1641,6 +2213,9 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
             return Ok(json!({
                 "status": "abstained",
                 "abstention_reason": "target_note_not_found",
+                "review_required": false,
+                "auto_update_permitted": false,
+                "review_candidates": [],
                 "retry_safe": true,
                 "human_decision_required": false,
                 "next_action": "Provide an explicit target_id or narrower query for the note to revise."
@@ -1657,21 +2232,56 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
                 candidate_ids
             ));
         }
-        if req.expected.is_none() {
-            return Ok(json!({"status":"abstained","abstention_reason":"confirm_target_version"}));
-        }
         let id = matches[0]
             .get("node_id")
             .and_then(Value::as_u64)
             .map(|n| n as u32)
             .ok_or_else(|| "matched note missing node_id".to_string())?;
+        if !has_any_expected_pin {
+            let record_sha256 = matches[0]
+                .get("record_sha256")
+                .cloned()
+                .unwrap_or(Value::Null);
+            let expected_pin = bound_store.as_deref().map(|s| {
+                json!({
+                    "store": s,
+                    "revision": resolved_rev,
+                    "node_id": id,
+                    "record_sha256": record_sha256,
+                })
+            });
+            return Ok(json!({
+                "status": "abstained",
+                "abstention_reason": "confirm_target_version",
+                "review_required": true,
+                "auto_update_permitted": false,
+                "match_kind": "near_match_review_candidate",
+                "review_candidates": [{
+                    "node_id": id,
+                    "revision": resolved_rev,
+                    "store": bound_store,
+                    "record_sha256": record_sha256,
+                    "score": matches[0].get("score").cloned().unwrap_or(Value::Null),
+                    "labels": matches[0].get("labels").cloned().unwrap_or_else(|| json!([])),
+                    "source": matches[0].get("source").cloned().unwrap_or(Value::Null),
+                    "text": matches[0].get("text").cloned().unwrap_or(Value::Null),
+                    "match_kind": "near_match_review_candidate",
+                    "auto_update_permitted": false,
+                    "expected_pin": expected_pin
+                }],
+                "retry_safe": true,
+                "human_decision_required": true,
+                "next_action": "A near match is a review candidate, not permission to update. Review the candidate and resubmit with explicit target_id and expected version pin."
+            }));
+        }
         (id, resolved_rev)
     } else {
         return Err("revise requires either target_id or query".into());
     };
 
-    // If connected and `source_rev` (e.g. remote_main) is a clean fast-forward ahead of HEAD
-    // containing `target_id` that HEAD does not yet have, advance local `main` before capture.
+    // If connected and `source_rev` (e.g. remote_main) is a clean fast-forward ahead of HEAD,
+    // advance local `main` when either HEAD does not yet have `target_id` OR this edit carries
+    // a versioned `expected` pin (so stale-reader conflict detection sees the live remote tip).
     if req.sync != Some(false) {
         if let Ok(head) = revision("HEAD") {
             if head != source_rev
@@ -1684,7 +2294,7 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
                 let target_at_source = Snapshot::load(&source_rev)
                     .ok()
                     .is_some_and(|s| s.records.contains_key(&target_id));
-                if !head_has_target && target_at_source {
+                if (has_any_expected_pin || !head_has_target) && target_at_source {
                     crate::sync::advance_branch("main", &head, &source_rev)?;
                 }
             }
@@ -1704,53 +2314,340 @@ pub fn revise(req: ReviseRequest) -> Result<Value> {
         .source
         .clone()
         .or_else(|| Some("user-revision".to_string()));
-    let saved = remember(RememberRequest {
-        text: combined,
-        title: None,
-        source: asserted_by.clone(),
-        url: None,
-        labels: req.labels,
-        time: None,
-        classification: req.classification,
-        importance: None,
-        confidence: None,
-        durability: None,
-        sensitivity: None,
-        sync: req.sync,
-        branch: None,
-        supersedes: Some(target_id),
-        links: vec![],
-        preview: false,
-        approval: None,
-        expected: req.expected,
-        no_pr: req.no_pr,
-        destination: req.destination,
-        expected_store_id: req.expected_store_id,
-        audience: req.audience,
-        store_kind: req.store_kind,
-        supersedes_reason: req.reason,
-        asserted_by,
-        source_revision: Some(source_rev),
-    })?;
+    let saved = remember_scoped_with_client_context(
+        ScopedRememberRequest {
+            text: combined,
+            title: None,
+            source: asserted_by.clone(),
+            url: None,
+            labels: req.labels,
+            time: None,
+            classification: req.classification,
+            importance: None,
+            confidence: None,
+            durability: None,
+            sensitivity: None,
+            sync: req.sync,
+            branch: None,
+            supersedes: Some(target_id),
+            links: req.links,
+            preview: false,
+            approval: None,
+            expected: req.expected,
+            expected_revision: req.expected_revision,
+            expected_version: req.expected_version,
+            expected_store: req.expected_store,
+            expected_record_sha256: req.expected_record_sha256,
+            no_pr: req.no_pr,
+            destination: req.destination,
+            expected_store_id: req.expected_store_id,
+            audience: req.audience,
+            store_kind: req.store_kind,
+            supersedes_reason: req.reason,
+            evidence_ref: req.evidence_ref,
+            asserted_by,
+            source_revision: Some(source_rev),
+            owner_authorized: req.owner_authorized,
+            owner_authorization: req.owner_authorization,
+        },
+        via_mcp,
+    )?;
 
     if saved["status"] == "conflict" {
         return Ok(saved);
     }
     Ok(json!({
         "status": "ok",
+        "lifecycle_operation": "revision_supersession",
         "superseded_node_id": target_id,
         "lineage_preserved": true,
         "durability_state": saved.get("durability_state").cloned().unwrap_or(Value::Null),
         "remote_verified": saved.get("remote_verified").cloned().unwrap_or(Value::Bool(false)),
         "head": saved.get("head").cloned().unwrap_or(Value::Null),
+        "rebased_from_revision": saved.get("rebased_from_revision").cloned().unwrap_or(Value::Null),
         "pending_commit": saved.get("pending_commit").cloned().unwrap_or(Value::Null),
         "branch": saved.get("branch").cloned().unwrap_or(Value::Null),
         "sync": saved.get("sync").cloned().unwrap_or(Value::Null),
         "accepted_revision": saved["accepted_revision"],
+        "owner_authorization": saved.get("owner_authorization").cloned().unwrap_or(Value::Null),
         "result": saved,
         "retry_safe": true,
         "human_decision_required": saved["human_decision_required"]
     }))
+}
+
+/// Request to withdraw exactly one logical assertion (including all of its chunks and
+/// derived views) while preserving unrelated assertions and Git history (#171).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithdrawRequest {
+    pub target_id: u32,
+    pub reason: String,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub asserted_by: Option<String>,
+    #[serde(default)]
+    pub evidence_ref: Option<String>,
+    #[serde(default)]
+    pub expected: Option<ExpectedRecord>,
+    #[serde(default)]
+    pub expected_revision: Option<String>,
+    #[serde(default)]
+    pub expected_version: Option<String>,
+    #[serde(default)]
+    pub expected_store: Option<String>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub expected_record_sha256: Option<String>,
+    #[serde(default)]
+    pub destination: Option<crate::shared_domain::DestinationSpec>,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub store_kind: Option<crate::shared_domain::StoreKind>,
+    #[serde(default)]
+    pub owner_authorized: bool,
+    #[serde(default)]
+    pub owner_authorization: Option<OwnerAuthorization>,
+    #[serde(default)]
+    pub derived_view_path: Option<String>,
+    #[serde(default)]
+    pub time: Option<u64>,
+    #[serde(default)]
+    pub sync: Option<bool>,
+    #[serde(default)]
+    pub no_pr: bool,
+}
+
+pub fn withdraw(req: WithdrawRequest) -> Result<Value> {
+    withdraw_with_client_context(req, false)
+}
+
+pub(crate) fn withdraw_with_client_context(req: WithdrawRequest, via_mcp: bool) -> Result<Value> {
+    withdraw_attempt(&req, 2, via_mcp)
+}
+
+fn withdraw_attempt(req: &WithdrawRequest, retries: usize, via_mcp: bool) -> Result<Value> {
+    // Refuse writes if remote is public DecapodLabs/memoria.
+    if let Ok(remote_bytes) = git(&["remote", "get-url", "origin"], &[]) {
+        let remote_url = String::from_utf8_lossy(&remote_bytes).trim().to_string();
+        if is_public_memoria_url(&remote_url) {
+            return Err(
+                "refusing to write withdrawal in a clone pointing at public DecapodLabs/memoria"
+                    .into(),
+            );
+        }
+    }
+
+    let bound_store = store_binding()?;
+    let binding_ctx = crate::shared_domain::read_local_store_binding_context(bound_store.clone());
+    let eff_expected_store_id = req
+        .expected_store_id
+        .as_deref()
+        .or(req.expected_store.as_deref());
+    let destination_binding = crate::shared_domain::validate_destination_binding(
+        &binding_ctx,
+        req.destination.as_ref(),
+        req.store_kind,
+        eff_expected_store_id,
+        req.audience.as_deref(),
+    )?;
+
+    let eff_expected = crate::scoped_edits::resolve_expected_record(
+        req.expected.as_ref(),
+        Some(req.target_id),
+        req.expected_revision.as_deref(),
+        req.expected_version.as_deref(),
+        req.expected_store.as_deref(),
+        req.expected_record_sha256.as_deref(),
+        bound_store.as_deref(),
+    )?;
+
+    if eff_expected.is_some() && retries == 2 {
+        let _ = try_fast_forward_main_from_remote(req.sync);
+    }
+
+    let base = revision("HEAD")?;
+    let actor = req
+        .asserted_by
+        .clone()
+        .or_else(|| req.source.clone())
+        .unwrap_or_else(|| "owner-withdrawal".to_string());
+    let ts = req.time.unwrap_or_else(now_unix);
+    let digest = sha256_hex(
+        format!(
+            "withdraw:{base}:{}:{}:{actor}",
+            req.target_id,
+            req.reason.trim()
+        )
+        .as_bytes(),
+    );
+    let branch = format!("withdraw-{}", &digest[..20]);
+    let pending_ref = format!("refs/heads/memoria/{branch}");
+
+    let local_req = crate::scoped_edits::LocalWithdrawRequest {
+        base: base.clone(),
+        branch: branch.clone(),
+        target_id: req.target_id,
+        reason: req.reason.clone(),
+        actor: Some(actor),
+        evidence_ref: req.evidence_ref.clone(),
+        expected: eff_expected.clone(),
+        owner_authorized: req.owner_authorized,
+        owner_authorization: req.owner_authorization.clone(),
+        via_mcp,
+        time_unix: Some(ts),
+    };
+
+    let mut local_out = crate::scoped_edits::withdraw_logical_assertion_local(
+        &local_req,
+        bound_store.as_deref(),
+        binding_ctx.configured_store_id_raw.as_deref(),
+    )?;
+    if local_out["status"] == "conflict" {
+        return Ok(local_out);
+    }
+
+    let root_id = local_out["logical_root_id"]
+        .as_u64()
+        .map(|v| v as u32)
+        .unwrap_or(req.target_id);
+    let withdrawn_ids: Vec<u32> = local_out["withdrawn_node_ids"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_u64().map(|n| n as u32))
+                .collect()
+        })
+        .unwrap_or_else(|| vec![root_id]);
+    let pending_commit = local_out["commit"]
+        .as_str()
+        .unwrap_or(&base)
+        .to_string();
+    let already_withdrawn = local_out["already_withdrawn"].as_bool().unwrap_or(false);
+
+    let do_sync = req.sync.unwrap_or(true);
+    let mut sync_out = Value::Null;
+    let mut durability_state = if already_withdrawn { "local" } else { "pending" };
+    let mut accepted_revision = None;
+    let mut remote_verified = false;
+    let mut head = revision("HEAD").unwrap_or_else(|_| base.clone());
+
+    if do_sync && !already_withdrawn {
+        let overrides = match req.sync {
+            Some(true) => ConfigOverrides {
+                auto_fetch: Some(true),
+                auto_merge: Some(true),
+                auto_push: Some(true),
+                remote: None,
+            },
+            _ => ConfigOverrides::default(),
+        };
+        let cfg = crate::config::resolve(&overrides)?;
+        let pinned_target = eff_expected.as_ref().map(|e| e.node_id).or(Some(root_id));
+        sync_out = sync_with_policy_pinned(&overrides, !req.no_pr, pinned_target)
+            .unwrap_or_else(|e| json!({"status":"deferred","reason":e}));
+        head = revision("HEAD")?;
+        let shared = cfg.auto_push && crate::config::remote_url(&cfg.remote)?.is_some();
+        durability_state = "pending";
+        if shared && sync_out["branch"] == "main" {
+            if let Some(tip) = sync_out["accepted_revision"]
+                .as_str()
+                .or_else(|| sync_out["merged_revision"].as_str())
+            {
+                if Snapshot::load(tip)
+                    .ok()
+                    .is_some_and(|s| crate::bitemporal::is_withdrawn_current(&s.graph, root_id))
+                {
+                    accepted_revision = Some(tip.to_owned());
+                    durability_state = "durable";
+                    remote_verified = true;
+                }
+            }
+        } else if !shared
+            && Snapshot::load(&head)
+                .ok()
+                .is_some_and(|s| crate::bitemporal::is_withdrawn_current(&s.graph, root_id))
+        {
+            durability_state = "local";
+        }
+
+        let tip = revision(&format!("refs/remotes/{}/main", cfg.remote)).ok();
+        if let Some(tip) = tip {
+            if retries > 0
+                && shared
+                && !remote_verified
+                && sync_out["pr"].is_null()
+                && (sync_out["conflicts"]
+                    .as_array()
+                    .is_some_and(|v| !v.is_empty())
+                    || sync_out["reason"]
+                        .as_str()
+                        .is_some_and(|e| e.contains("conflict") || e.contains("collision")))
+                && crate::sync::current_branch_name()? == "main"
+                && tip != pending_commit
+                && (head == pending_commit || head == tip)
+            {
+                let parent = revision(&format!("{pending_commit}^1"))?;
+                if git(&["merge-base", "--is-ancestor", &parent, &tip], &[]).is_ok()
+                    && crate::sync::verify_data_only(&parent, &pending_commit).is_ok()
+                {
+                    let backup = format!("refs/memoria-retry/{pending_commit}");
+                    git(&["update-ref", &backup, &pending_commit], &[])?;
+                    if head == pending_commit {
+                        crate::sync::advance_branch("main", &head, &tip)?;
+                    }
+                    let _ = git(&["update-ref", "-d", &pending_ref, &pending_commit], &[]);
+                    let result = withdraw_attempt(req, retries - 1, via_mcp)?;
+                    if result["remote_verified"] == true || result["status"] == "conflict" {
+                        let _ = git(&["update-ref", "-d", &backup, &pending_commit], &[]);
+                    }
+                    return Ok(result);
+                }
+            }
+        }
+    }
+
+    // Refresh disposable derived index automatically if one already exists in this store.
+    let derived_index_refreshed = if crate::archive::memoria_derived_dir()
+        .map(|d| d.join("index").is_dir() || d.join("state.json").exists())
+        .unwrap_or(false)
+    {
+        build_index(&head, DEFAULT_PARTITION_WINDOW_SECS).is_ok()
+    } else {
+        false
+    };
+
+    // Immediately revoke the withdrawn logical assertion + every chunk in any caller-supplied
+    // offline derived view store so cached answers cannot resurrect withdrawn assertions (#171).
+    let mut derived_view_updated = false;
+    if let Some(view_path) = req.derived_view_path.as_deref() {
+        for &mid in &withdrawn_ids {
+            crate::derived_views::handle_derived_view(
+                &crate::derived_views::DerivedViewRequest::RevokeSource {
+                    view_path: view_path.to_owned(),
+                    source_or_origin: format!("node:{mid}"),
+                },
+            )?;
+            derived_view_updated = true;
+        }
+    }
+
+    if let Some(obj) = local_out.as_object_mut() {
+        obj.insert("head".into(), json!(head));
+        obj.insert("pending_commit".into(), json!(pending_commit));
+        obj.insert("accepted_revision".into(), json!(accepted_revision));
+        obj.insert("durability_state".into(), json!(durability_state));
+        obj.insert("remote_verified".into(), json!(remote_verified));
+        obj.insert("destination_binding".into(), destination_binding);
+        obj.insert("derived_index_refreshed".into(), json!(derived_index_refreshed));
+        obj.insert("derived_view_updated".into(), json!(derived_view_updated));
+        obj.insert("sync".into(), sync_out);
+        obj.insert("retry_safe".into(), json!(true));
+    }
+    Ok(local_out)
 }
 
 /// Handle "Where did I see that?" and "Why did I save it?" with strict separation
@@ -1815,6 +2712,21 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
         .collect();
     let recorded_reason_present = !ctx.provenance.is_empty() && ctx.provenance != "direct-capture";
     let applicability = crate::retrieval::record_applicability_at_snapshot(&snap, canonical_id);
+    let withdrawal_detail = match snap.graph.bitemporal.get(&canonical_id).map(|b| &b.status) {
+        Some(crate::bitemporal::GuidanceStatus::Withdrawn {
+            withdrawn_at,
+            reason,
+            withdrawn_by,
+        }) => json!({
+            "withdrawn": true,
+            "withdrawn_at": withdrawn_at,
+            "reason": reason,
+            "withdrawn_by": withdrawn_by,
+            "original_bytes_preserved": d.payload != "[REDACTED]",
+            "is_hard_redaction": false
+        }),
+        _ => Value::Null,
+    };
 
     Ok(json!({
         "status": "ok",
@@ -1829,6 +2741,8 @@ pub fn provenance(target: &str, rev: Option<&str>) -> Result<Value> {
         "overflow_sha256": overflow_sha,
         "evidence": publication_evidence(&snap, &commit, canonical_id)?,
         "membership": if snapshot == "remote_main" { "remote_main" } else { "unverified" },
+        "lifecycle_kind": applicability["current_applicability"],
+        "withdrawal": withdrawal_detail,
         "current_applicability": applicability["current_applicability"],
         "epistemic_status": applicability["epistemic_status"],
         "superseded_by": applicability["superseded_by"],
@@ -2636,6 +3550,21 @@ pub fn remember_via_backend(
     if let Some(url) = req.url.as_deref() {
         validate_safe_url(url)?;
     }
+    let mut authored_values: Vec<&str> = vec![body_text];
+    if let Some(t) = req.title.as_deref() {
+        authored_values.push(t);
+    }
+    if let Some(u) = req.url.as_deref() {
+        authored_values.push(u);
+    }
+    for lbl in &req.labels {
+        authored_values.push(lbl.as_str());
+    }
+    crate::scoped_edits::validate_safe_authored_inputs(
+        &authored_values,
+        req.source.as_deref(),
+        None,
+    )?;
     let mut meta = crate::Metadata::default();
     let sens = match req.sensitivity {
         Some(0) => crate::Sensitivity::PublicSafe,
@@ -2749,6 +3678,18 @@ pub fn revise_via_backend(
     backend: &dyn crate::storage_backend::MemoriaStorageBackend,
     req: &ReviseRequest,
 ) -> Result<Value> {
+    let mut authored_values: Vec<&str> = vec![req.new_text.as_str()];
+    if let Some(r) = req.reason.as_deref() {
+        authored_values.push(r);
+    }
+    for lbl in &req.labels {
+        authored_values.push(lbl.as_str());
+    }
+    crate::scoped_edits::validate_safe_authored_inputs(
+        &authored_values,
+        req.source.as_deref(),
+        None,
+    )?;
     let target_hex = req
         .query
         .as_deref()

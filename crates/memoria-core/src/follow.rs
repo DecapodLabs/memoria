@@ -1524,7 +1524,7 @@ pub fn follow_import(req: &FollowImportRequest) -> Result<Value> {
     ];
     for lbl in &req.local_labels {
         let clean = lbl.trim();
-        if !clean.is_empty() && !clean.eq_ignore_ascii_case("preference") {
+        if !clean.is_empty() && !crate::scoped_edits::is_preference_or_profile_label(clean) {
             base_label_names.push(clean.to_string());
         }
     }

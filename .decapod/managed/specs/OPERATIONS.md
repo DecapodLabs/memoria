@@ -20,6 +20,12 @@ Retain the receipt outside the note history if admission rechecking is required.
 - **Isolated cloud build closure (`.decapod/managed/Dockerfile.decapod`):** `/opt/memoria-cloud-tools/bin` provides the measured Linux closure for `memoria-cloud-dactyl-e2e`, adding `ar` and `as` required by `ring` (via `dactyl-db =0.30.0` `supabase`) without altering `/opt/memoria-tools/bin` or `tests/container_tools.rs`.
 - **Fail-closed operational routing:** `.decapod/config.toml` `[repo].backend = "cloud" | "darkmatter"` activates `CloudObjectStoreBackend` with explicit credentials or machine-local custody (`DeviceKeySessionProvider`); default local/sidecar repositories remain completely offline and unaffected.
 
+## Scoped Edit Conflict Recovery & Single-Assertion Withdrawal Operations (`#171`)
+
+- **Conflict recovery workflow:** When `memoria revise` or `memoria withdraw` returns `status: "conflict"` with `conflict_code` (`target_superseded`, `target_withdrawn`, `target_modified`, `store_mismatch`, `unrelated_revision`, `edit_scope_changed`), operators and agents re-read the target at `current_revision` via `memoria recall` / `memoria provenance`, inspect `superseded_by` and `current_applicability`, and only resubmit with a freshly reviewed `expected` pin. Unrelated concurrent additions on `origin/main` rebase automatically without operator intervention.
+- **Derived index & cache hygiene on withdrawal:** `memoria withdraw` automatically rebuilds an existing disposable derived index (`archive::build_index`) at the new commit and revokes every withdrawn chunk key (`node:<id>`) in an explicit `derived_view_path` (`DerivedViewStore`), preventing stale index or cached summary resurrection without touching unrelated assertions or rewriting Git history.
+- **Qualification lane coverage:** `tests/versioned_scoped_edits_171.rs` runs offline and against disposable local bare Git remotes as part of the required `memoria-journey-fixture` (`cargo test --locked`) proof lane with zero external network or credential dependencies.
+
 # Operations
 
 ## Project Purpose
@@ -216,8 +222,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `142c3fa0686b4cb085224a5422a2e02d1f7b1e1d6c5d9272d43350a261e8477c`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (44 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (61 files)
+- Repository signal fingerprint: `424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
