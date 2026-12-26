@@ -18,6 +18,10 @@ Let a fresh reader verify a note at remote `main` or a previously trusted offlin
 
 Protect narrowly scoped `remember`, `revise`, and `withdraw` operations from stale readers, silent preference/profile drift, overly broad retraction, and unsafe pre-publication inputs while keeping 100% offline local-first operation intact across `memoria-core`, the `memoria` CLI, and native stdio MCP (`memoria mcp serve`). Expected version and store pins safely rebase across unrelated additions and return deterministic structured conflicts on changed targets rather than silently overwriting newer values; near matches remain review candidates (`auto_update_permitted: false`) rather than permission to update; agent suggestions and imported messages cannot silently promote facts into owner-approved preferences or profile settings without explicit owner authorization; withdrawal targets exactly one logical assertion including all of its `derived_from` chunks and derived views while preserving unrelated assertions and cleanly distinguishing withdrawal from revision/supersession and hard redaction; sensitive inputs and untrusted instructions are rejected before durable publication without echoing secrets or payloads; and client paths unable to enforce write-time edit policy are explicitly reported.
 
+## Inter-Bot Communications (IBC) Discovery, Replies, Exact-Revision Acknowledgments & Isolation (`#169`)
+
+Enable independent clients and read-only readers to ask "Did anyone leave me something?" by recipient (stable entity reference or scoped temporal alias) and authorized project since a checkpoint or per-reader local cursor—without needing a branch name, filename, note ID, pasted context, messaging daemon, or external gateway. Build directly on Memoria's existing Git-native graph, recall, `#167` inclusion provenance, `#168` dependency advisories, and `#171` safety/preference gates: keep directed IBC messages explicitly distinct from durable knowledge (`record_class: "directed_message"`, `durable_knowledge: false`), ensure addressed suggestions never mutate owner preferences or confer execution authority/ownership (`grants_authority: false`, `establishes_ownership: false`; exclusive claims remain strictly with Decapod), preserve threads across duplicate delivery, simultaneous responders, renamed agents, and stale replies without redirecting old messages to a new holder of a reassigned handle, keep reading strictly read-only with isolated per-reader local cursors distinguishing `unread`, `read`, `acknowledged`, `answered`, and `withdrawn`, treat recipient labels strictly as routing hints (never access controls), and qualify end-to-end across CLI and native stdio MCP in `tests/ibc_169.rs` and `docs/benchmarks/issue-169-ibc-qualification.md` while honestly disclosing untested hosted and second-device paths.
+
 # Intent
 
 ## Project Purpose
@@ -174,16 +178,16 @@ flowchart LR
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 138 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (45), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (62)
-- Core modules: 13 | Workflows: 5 | Integration targets: 59
+- Tracked significant codebase files: 140 across `.github/` (5), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (46), `docs/` (1), `packaging/` (6), `platforms/` (3), `src/` (13), `tests/` (63)
+- Core modules: 13 | Workflows: 5 | Integration targets: 60
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
+- Repository signal fingerprint: `911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

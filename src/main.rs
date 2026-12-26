@@ -268,6 +268,19 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
             true,
             json!({"project": "ops", "recipient": "lee", "as_of": 10, "include_text": true}),
         ),
+        "ibc" => (
+            "memoria [--store PATH] ibc <send|reply|ack|inbox|thread|cursor-get|cursor-set> [--input JSON | --file PATH] < request.json",
+            true,
+            json!({
+                "inbox": {"project": "ops", "recipient": "lee", "reader_id": "reader-lee", "include_text": true},
+                "send": {"project": "ops", "to": "lee", "text": "Message", "ack_requested": true, "classification": {"schema_version": 2, "fields": {"sensitivity": "internal"}}},
+                "reply": {"project": "ops", "to": "lee", "target_node_id": 1, "target_revision": "<sha>", "text": "Reply"},
+                "ack": {"project": "ops", "to": "lee", "target_node_id": 1, "target_revision": "<sha>", "target_record_sha256": "<sha256>"},
+                "thread": {"project": "ops", "recipient": "lee", "node_id": 1},
+                "cursor-get": {"reader_id": "reader-lee", "project": "ops"},
+                "cursor-set": {"reader_id": "reader-lee", "project": "ops", "last_read_revision": "<sha>", "read_node_ids": [1]}
+            }),
+        ),
         "prism-graph" | "prism-graph-mediated" => (
             "memoria [--store PATH] prism-graph [--input JSON | --file PATH] < request.json",
             true,
@@ -792,6 +805,27 @@ fn run() -> Result<Value, String> {
         [op] if op == "revise" => memoria::ops::revise_scoped(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "withdraw" => withdraw(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "continuity" => memoria::ops::continuity(input_strict_from(&input_source, cmd_name)?),
+        [op, sub] if op == "ibc" && sub == "send" => {
+            memoria::ops::ibc_send(input_strict_from(&input_source, "ibc send")?)
+        }
+        [op, sub] if op == "ibc" && sub == "reply" => {
+            memoria::ops::ibc_reply(input_strict_from(&input_source, "ibc reply")?)
+        }
+        [op, sub] if op == "ibc" && sub == "ack" => {
+            memoria::ops::ibc_ack(input_strict_from(&input_source, "ibc ack")?)
+        }
+        [op, sub] if op == "ibc" && sub == "inbox" => {
+            memoria::ops::ibc_inbox(input_strict_from(&input_source, "ibc inbox")?)
+        }
+        [op, sub] if op == "ibc" && sub == "thread" => {
+            memoria::ops::ibc_thread(input_strict_from(&input_source, "ibc thread")?)
+        }
+        [op, sub] if op == "ibc" && sub == "cursor-get" => {
+            memoria::ops::ibc_cursor_get(input_strict_from(&input_source, "ibc cursor-get")?)
+        }
+        [op, sub] if op == "ibc" && sub == "cursor-set" => {
+            memoria::ops::ibc_cursor_set(input_strict_from(&input_source, "ibc cursor-set")?)
+        }
         [op] if op == "verify-provenance" => memoria::ops::verify_provenance(input_strict_from(&input_source, cmd_name)?),
         [op, target] if op == "provenance" => provenance(target, None),
         [op, target, rev] if op == "provenance" => provenance(target, Some(rev)),

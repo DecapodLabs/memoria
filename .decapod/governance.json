@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "accepted_commit": "44b0fb380f81f7c52edeabed66a4eacabe85e3bf",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,91 +110,44 @@
     }
   },
   "change": {
-    "id": "change_01MAQA2CBZDP13A9AMN42RVA6E",
-    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "id": "change_01MAR2HQPVZJTSW3A8CQA3BJ7V",
+    "base_commit": "44b0fb380f81f7c52edeabed66a4eacabe85e3bf",
     "target_base": "origin/main"
   },
   "claims": {
-    "near-match-and-owner-preference-171": {
-      "statement": "Near matches are surfaced strictly as review candidates (auto_update_permitted=false) and agent suggestions or imported messages cannot silently promote a fact into an owner-approved preference or profile setting without explicit owner authorization.",
-      "falsifier": "A near match auto-updates without explicit target/version confirmation, or an unauthorized agent/import request sets or promotes a preference/owner-approved/profile setting.",
+    "ibc-169-delivery": {
+      "statement": "Inter-Bot Communications (#169) delivers directed messages distinct from durable knowledge, temporal scoped alias continuity without reassigned-handle leakage, threaded simultaneous & stale replies, exact-revision acknowledgments, strictly read-only inbox with isolated per-reader local cursors, fail-closed store/project/revocation/preference boundaries, and CLI+native stdio MCP parity verified across two independent clients and a fresh read-only reader over a real bare Git remote.",
+      "falsifier": "Any cross-store/cross-project/reassigned-handle/ambiguous-alias leak, any inbox read mutating cursors or Git state, any dropped simultaneous reply or stale ack settling a superseded revision, any directed preference promotion accepted, any read-only connector mutation permitted, any memoria-core dependency/Decapod string leak, or any failing test in cargo test --locked or decapod validate.",
       "status": "supported",
       "proof_refs": [
-        "tests/versioned_scoped_edits_171.rs::near_match_review_candidates_and_owner_preference_promotion_gate"
-      ]
-    },
-    "pre-pub-safety-and-client-policy-171": {
-      "statement": "Sensitive-input and untrusted-instruction checks reject synthetic secrets and malicious instructions before durable publication with zero secret/payload echo across CLI and MCP, and client paths unable to enforce write-time policy are explicitly reported.",
-      "falsifier": "Any synthetic secret or injection payload reaches durable Git storage or leaks into error/log output, or client capabilities fail to report unenforced paths.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/versioned_scoped_edits_171.rs::pre_publication_sensitive_input_untrusted_instruction_and_mcp_parity"
-      ]
-    },
-    "single-assertion-withdrawal-171": {
-      "statement": "Withdrawal targets exactly one logical assertion including all of its derived_from chunks and derived views while preserving unrelated assertions and cleanly distinguishing withdrawal from revision/supersession and hard redaction/historical erasure.",
-      "falsifier": "Any chunk or derived view/index retains a withdrawn assertion, any unrelated assertion is altered, or withdrawal overwrites original Git bytes instead of preserving authorized historical access.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/bitemporal_known_answer.rs::known_answer_set_full_bitemporal_scoped_and_withdrawn_verification",
-        "tests/versioned_scoped_edits_171.rs::exact_single_logical_assertion_withdrawal_chunks_derived_views_and_lifecycle_distinction"
-      ]
-    },
-    "versioned-scoped-edits-171": {
-      "statement": "Expected version/store verification rebases safely over unrelated additions and returns structured deterministic conflicts on changed targets across library, CLI, and native MCP without silent overwrites, appending linked evidence per #168.",
-      "falsifier": "Any stale-reader edit overwrites or silently forks a changed/superseded/withdrawn target, any cross-store reference is accepted, or a pinned edit fails to rebase over an unrelated addition.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/versioned_scoped_edits_171.rs::concurrent_remote_writers_rebase_unrelated_and_reject_competing_pinned_edit",
-        "tests/versioned_scoped_edits_171.rs::expected_version_rebase_over_unrelated_and_structured_conflict_on_stale_reader"
+        "docs/benchmarks/issue-169-ibc-qualification.md",
+        "tests/ibc_169.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk_171_scoped_edits",
-      "summary": "Implement DecapodLabs/memoria#171 versioned scoped edits, stale-reader conflict detection, near-match review candidates, explicit owner preference promotion authorization, exact single-logical-assertion withdrawal, pre-publication secret/injection gates, MCP parity, and client policy enforcement reporting",
-      "input_digest": "sha256:f0d77185c12f3f961288f2a0ccf9d5f32ef09089e5dce161d9f7f6304e2fad96",
+      "id": "ibc-169-impl",
+      "summary": "Implement Inter-Bot Communications (#169): memoria-core::ibc, CLI+MCP parity, simultaneous-responder retry, alias reassignment protection, per-reader local cursors, tests/ibc_169.rs, qualification report, and refreshed living specs",
+      "input_digest": "sha256:ca5132a1740ef63fb1e839ae735ab5767973cdbb073358b3b28499ee732bdf9d",
       "proof_refs": [
-        "tests/versioned_scoped_edits_171.rs"
+        "docs/benchmarks/issue-169-ibc-qualification.md",
+        "tests/ibc_169.rs"
       ]
     },
     {
-      "id": "chk_171_cloud_struct_defaults",
-      "summary": "Derive Default on RememberRequest/ReviseRequest/WithdrawRequest and update cloud-dactyl E2E struct literals for #171",
-      "input_digest": "sha256:5636469c21879e57e3b8f358005486b74f491e12fdea4906891d67e9b1829384",
-      "proof_refs": [
-        "tests/cloud_routing_and_object_cli.rs",
-        "tests/dactyl_cloud_end_to_end.rs"
-      ]
+      "id": "ibc-169-secret-fixture",
+      "summary": "Construct synthetic secret test token dynamically in tests/ibc_169.rs so no credential-shaped literal sits in tracked source",
+      "input_digest": "sha256:ccaf83a19aa4727eade26605d7148c18783d41f5d5b4f4bee6010d1038c50c01"
     },
     {
-      "id": "chk_171_distinct_store_init",
-      "summary": "Guarantee distinct store initial commits in tests/versioned_scoped_edits_171.rs cross-store revision test (#171)",
-      "input_digest": "sha256:06657491b3e2311e2c5bf8be556dd161ba7c43617065a2e03a236a35a97bc901",
-      "proof_refs": [
-        "tests/versioned_scoped_edits_171.rs"
-      ]
-    },
-    {
-      "id": "chk_171_backward_compat_and_admission_binding",
-      "summary": "Preserve 75fcef4 struct/test compatibility for dual-root Pass-1, bind policy/principal/destination/candidate_sha256 into preview/approval, and qualify source-specific vs assertion-wide withdrawal (#171)",
-      "input_digest": "sha256:8c16aa9585644f507a80a3aab3132a17493259b4532be67c3ec8728574765922",
-      "proof_refs": [
-        "tests/versioned_scoped_edits_171.rs"
-      ]
-    },
-    {
-      "id": "chk_171_librarian_stdin_drain",
-      "summary": "Drain stdin before fail-closed MEMORIA_HOST_AUTHORITY_FILE check in librarian-mediated CLI handler to eliminate BrokenPipe race (#171)",
-      "input_digest": "sha256:1bc84d85b790907149707b606bb7d6b8707c8ab045c8a3c7e7960277ab23fff6",
-      "proof_refs": [
-        "tests/mcp_qualification_182.rs"
-      ]
+      "id": "ibc-169-spec-rebind",
+      "summary": "Rebind 4 canonical spec reviews to refreshed fingerprint 911ece44",
+      "input_digest": "sha256:3731f4f5fa5f5a2143f181c39997007b3891446341c9baedd9e8c3d3a7dd67b2"
     }
   ],
   "intents": {
-    "intent:change_01MAQA2CBZDP13A9AMN42RVA6E": {
+    "intent:change_01MAR2HQPVZJTSW3A8CQA3BJ7V": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -204,14 +157,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+      "id": "intent:change_01MAR2HQPVZJTSW3A8CQA3BJ7V",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement DecapodLabs/memoria#171: versioned scoped memory edits, stale-reader conflict detection, explicit owner preference promotion, and precise logical-assertion withdrawal",
-      "refined_intent": "Implement DecapodLabs/memoria#171: versioned scoped memory edits, stale-reader conflict detection, explicit owner preference promotion, and precise logical-assertion withdrawal",
+      "raw_intent": "Deliver DecapodLabs/memoria#169: Inter-Bot Communications (IBC) discovery, replies, exact-revision acks, isolation & multi-client qualification",
+      "refined_intent": "Deliver DecapodLabs/memoria#169: Inter-Bot Communications (IBC) discovery, replies, exact-revision acks, isolation & multi-client qualification",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -224,7 +177,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement DecapodLabs/memoria#171: versioned scoped memory edits, stale-reader conflict detection, explicit owner preference promotion, and precise logical-assertion withdrawal",
+      "intent": "Deliver DecapodLabs/memoria#169: Inter-Bot Communications (IBC) discovery, replies, exact-revision acks, isolation & multi-client qualification",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -234,344 +187,167 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-verified after draining stdin before fail-closed host authority check in librarian-mediated CLI handler to eliminate BrokenPipe race (#171).",
-          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
-          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
-          "spec_material_hash": "60b3be365c6a8646cfec01d9168a627bfc7fff26d2b02939354a6a3770fa69dc"
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
+          "spec_material_hash": "e1cd1b352331e16e35b28d8b86c31190bd6c4ccd2bcd45e42b661990fdcbf2a6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-verified librarian-mediated stdin drain order preserves fail-closed MEMORIA_HOST_AUTHORITY_FILE boundary (#171).",
-          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
-          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
-          "spec_material_hash": "f36e12a54493fe8c63b322a43106061adba5a3f1e559df16dab9477871b4ed05"
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
+          "spec_material_hash": "875fc0f6745f86357e09fb712daf4da2c5e885e34b611c5da18b0128c4e9c4c0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-verified deterministic container execution after eliminating librarian-mediated SIGPIPE race (#171).",
-          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
-          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
-          "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
+          "spec_material_hash": "6be01a873ac9b6c954f12a79a3142362633d26ae2dc86ddf8b280e66986a8248"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-verified fail-closed host authority enforcement with zero store access prior to MEMORIA_HOST_AUTHORITY_FILE verification (#171).",
-          "reviewed_code_fingerprint": "e0d133f35e0a96b566ab93f2be74751f4287ae499e5581d007dd24f70f81e2c5",
-          "reviewed_diff_fingerprint": "472ad11138b4e31e5abc142929fa7e272d79d5bf53e73040d219c47422ade90c",
-          "spec_material_hash": "90516cebb0189b1eea763f2cc3d0c6c776e153a25a9b55d572dad987e1ac096b"
+          "reason": "Rebound after dynamic secret test fixture update in tests/ibc_169.rs (#169)",
+          "reviewed_code_fingerprint": "911ece4494a2d719c5de1c44b2479fcf8886695d45569edc08f1f89565a9d89a",
+          "reviewed_diff_fingerprint": "6b9ad938b571b2c87d211a8231c09d7d9ffbff68104c01bce97e521d44d95b7a",
+          "spec_material_hash": "a66fdc739926c65f46c9fcd68b7eab3d296e3d56e8d66fa95453f297bdde740f"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement DecapodLabs/memoria#171: versioned scoped memory edits, stale-reader conflict detection, explicit owner preference promotion, and precise logical-assertion withdrawal",
+      "title": "Deliver DecapodLabs/memoria#169: Inter-Bot Communications (IBC) discovery, replies, exact-revision acks, isolation & multi-client qualification",
       "todo_ids": [
-        "feat_01maqa0aa5ap5y2x"
+        "code_01mar2fxfezxz0ka"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798245496Z"
+      "updated_at": "1798257944Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:169a690ed827d6babfbb041344dd8fa64104f060d367f9be9b3db99dc0127a16",
+      "artifact_hash": "sha256:258a0e5e5cf4f980e83e122bea8699df2e7363d95a7bf81adb293b2bd6d65253",
       "checks": [
         {
-          "name": "cargo-test-no-run",
+          "name": "ibc_169_multi_client_and_adversarial_suite",
           "status": "passed"
         },
         {
-          "name": "cloud_routing_and_object_cli",
-          "status": "passed"
-        },
-        {
-          "name": "dactyl_cloud_end_to_end",
-          "status": "passed"
-        },
-        {
-          "name": "full-workspace-sweep-pre-fix",
-          "status": "partial"
-        },
-        {
-          "name": "linux-4lanes-ac13db03",
-          "status": "passed"
-        },
-        {
-          "name": "regression_suites_sync_mcp_194_195_196_167_170_186_223_229",
-          "status": "passed"
-        },
-        {
-          "name": "selective_publish_and_follow_196_195",
-          "status": "passed"
-        },
-        {
-          "name": "sync",
-          "status": "passed"
-        },
-        {
-          "name": "versioned_scoped_edits_171",
+          "name": "regression_suites_mcp_171_167_173_179_sync",
           "status": "passed"
         }
       ],
-      "current_phase": "verify",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+            "intent_id": "intent:change_01MAR2HQPVZJTSW3A8CQA3BJ7V",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+            "intent_id": "intent:change_01MAR2HQPVZJTSW3A8CQA3BJ7V",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
+            "detail": "trajectory:branch_01MAR2HQX837S0G5W1WQWEMXQP",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+            "intent_id": "intent:change_01MAR2HQPVZJTSW3A8CQA3BJ7V",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
-          },
-          {
-            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
-            "event_id": "event:8",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
-            "kind": "trajectory_step_recorded",
-            "sequence": 8
-          },
-          {
-            "detail": "trajectory:branch_01MAQA2CJA3YPG0NMMAW4BMX24",
-            "event_id": "event:9",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
-            "kind": "trajectory_step_recorded",
-            "sequence": 9
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 9,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQA2CJA3YPG0NMMAW4BMX24": {
+          "branch_01MAR2HQX837S0G5W1WQWEMXQP": {
             "evidence_only": true,
-            "id": "branch_01MAQA2CJA3YPG0NMMAW4BMX24",
-            "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+            "id": "branch_01MAR2HQX837S0G5W1WQWEMXQP",
+            "intent_id": "intent:change_01MAR2HQPVZJTSW3A8CQA3BJ7V",
             "steps": [
               {
-                "action": "implement",
+                "action": "validation",
+                "command": "CARGO_BUILD_JOBS=2 cargo test --locked --test ibc_169 --test mcp_qualification_182 --test versioned_scoped_edits_171 --test verifiable_recall_and_walkthrough_167_173 --test phase0_memoria_core_v02_179_180_181 --test sync",
                 "custody_event_id": "event:4",
                 "observations": [
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/scoped_edits.rs",
+                  "crates/memoria-core/src/shared_domain.rs",
+                  "crates/memoria-core/src/follow.rs",
+                  "crates/memoria-core/src/edges.rs",
+                  "crates/memoria-core/src/provenance.rs",
+                  "src/ops.rs",
+                  "src/mcp.rs",
+                  "src/main.rs",
+                  "src/sync.rs",
+                  "crates/memoria-core/src/ibc.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/scoped_edits.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "src/lib.rs",
                   "src/ops.rs",
                   "src/main.rs",
                   "src/mcp.rs",
-                  "src/sync.rs",
-                  "crates/memoria-core/src/bitemporal.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/provenance.rs",
-                  "crates/memoria-core/src/shared_domain.rs",
-                  "crates/memoria-core/src/share_intake.rs"
+                  "tests/ibc_169.rs",
+                  "docs/benchmarks/issue-169-ibc-qualification.md",
+                  "37/37 tests passed across ibc_169 (4/4), mcp_qualification_182 (4/4), phase0_memoria_core_v02_179_180_181 (3/3), sync (18/18), verifiable_recall_and_walkthrough_167_173 (2/2), versioned_scoped_edits_171 (6/6) with zero warnings"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "ibc_169_multi_client_and_adversarial_suite",
+                  "regression_suites_mcp_171_167_173_179_sync"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "verify",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "crates/memoria-core/src/scoped_edits.rs",
-                  "crates/memoria-core/src/bitemporal.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/assertions.rs",
-                  "crates/memoria-core/src/follow.rs",
-                  "crates/memoria-core/src/provenance.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "src/lib.rs",
-                  "src/ops.rs",
-                  "src/sync.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
-                  "docs/cli-reference.md",
-                  "tests/versioned_scoped_edits_171.rs",
-                  "tests/selective_publish_and_follow_196_195.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/SECURITY.md"
-                ],
-                "proof_refs": [
-                  "versioned_scoped_edits_171",
-                  "regression_suites_sync_mcp_194_195_196_167_170_186_223_229"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "src/ops.rs",
-                  "tests/cloud_routing_and_object_cli.rs",
-                  "tests/dactyl_cloud_end_to_end.rs",
-                  "Derived Default on RememberRequest/ReviseRequest/WithdrawRequest and updated cloud_routing_and_object_cli.rs + dactyl_cloud_end_to_end.rs; full workspace tests compile with 0 errors and cloud-dactyl E2E passes 8/8."
-                ],
-                "proof_refs": [
-                  "cargo-test-no-run",
-                  "cloud_routing_and_object_cli",
-                  "dactyl_cloud_end_to_end"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "tests/versioned_scoped_edits_171.rs",
-                  "Full 59-suite cargo test --locked sweep passed 58/59 suites; fixed same-second identical initial commit SHA collision between store_a and store_b in init_store_repo by embedding store_id into README.md and commit message prior to full containerized decapod validate."
-                ],
-                "proof_refs": [
-                  "full-workspace-sweep-pre-fix"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 7,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:8",
-                "observations": [
-                  "crates/memoria-core/src/scoped_edits.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
-                  "tests/versioned_scoped_edits_171.rs",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  "Restored 100% backward-compatible RememberRequest/ReviseRequest struct layouts via ScopedRememberRequest/ScopedReviseRequest, reverted all edits to existing origin/main test files for dual-root Pass-1 compatibility, bound policy/principal/destination/candidate_sha256 into preview/approval digests, and proved source-specific vs assertion-wide withdrawal on independently supported #229 claims in Test #6."
-                ],
-                "proof_refs": [
-                  "versioned_scoped_edits_171",
-                  "selective_publish_and_follow_196_195",
-                  "cloud_routing_and_object_cli",
-                  "sync"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 8,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:9",
-                "observations": [
-                  "src/main.rs",
-                  "All 4 Linux proof lanes passed on ac13db03; fixed pre-existing SIGPIPE/BrokenPipe race in src/main.rs librarian-mediated handler by draining stdin before failing closed on missing MEMORIA_HOST_AUTHORITY_FILE."
-                ],
-                "proof_refs": [
-                  "linux-4lanes-ac13db03"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 9,
-                "validation_findings": []
+                "validation_findings": [
+                  "Hosted connectors and second physical device transfer remain explicitly unsupported_not_run / not_run in docs/benchmarks/issue-169-ibc-qualification.md"
+                ]
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "CARGO_BUILD_JOBS=2 cargo test --locked --test ibc_169 --test mcp_qualification_182 --test versioned_scoped_edits_171 --test verifiable_recall_and_walkthrough_167_173 --test phase0_memoria_core_v02_179_180_181 --test sync"
+      ],
       "destination": "pull request",
       "evidence": [
-        "All 4 Linux proof lanes passed on ac13db03; fixed pre-existing SIGPIPE/BrokenPipe race in src/main.rs librarian-mediated handler by draining stdin before failing closed on missing MEMORIA_HOST_AUTHORITY_FILE.",
-        "Derived Default on RememberRequest/ReviseRequest/WithdrawRequest and updated cloud_routing_and_object_cli.rs + dactyl_cloud_end_to_end.rs; full workspace tests compile with 0 errors and cloud-dactyl E2E passes 8/8.",
-        "Full 59-suite cargo test --locked sweep passed 58/59 suites; fixed same-second identical initial commit SHA collision between store_a and store_b in init_store_repo by embedding store_id into README.md and commit message prior to full containerized decapod validate.",
-        "Restored 100% backward-compatible RememberRequest/ReviseRequest struct layouts via ScopedRememberRequest/ScopedReviseRequest, reverted all edits to existing origin/main test files for dual-root Pass-1 compatibility, bound policy/principal/destination/candidate_sha256 into preview/approval digests, and proved source-specific vs assertion-wide withdrawal on independently supported #229 claims in Test #6."
+        "37/37 tests passed across ibc_169 (4/4), mcp_qualification_182 (4/4), phase0_memoria_core_v02_179_180_181 (3/3), sync (18/18), verifiable_recall_and_walkthrough_167_173 (2/2), versioned_scoped_edits_171 (6/6) with zero warnings"
       ],
       "inspected_files": [
-        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/edges.rs",
+        "crates/memoria-core/src/follow.rs",
         "crates/memoria-core/src/provenance.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/share_intake.rs",
+        "crates/memoria-core/src/review.rs",
+        "crates/memoria-core/src/scoped_edits.rs",
         "crates/memoria-core/src/shared_domain.rs",
-        "crates/memoria-core/src/views.rs",
         "src/main.rs",
         "src/mcp.rs",
         "src/ops.rs",
         "src/sync.rs"
       ],
-      "intent_id": "intent:change_01MAQA2CBZDP13A9AMN42RVA6E",
+      "intent_id": "intent:change_01MAR2HQPVZJTSW3A8CQA3BJ7V",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/SECURITY.md",
-        "crates/memoria-core/src/assertions.rs",
-        "crates/memoria-core/src/bitemporal.rs",
-        "crates/memoria-core/src/engine.rs",
-        "crates/memoria-core/src/follow.rs",
+        "crates/memoria-core/src/ibc.rs",
         "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/provenance.rs",
-        "crates/memoria-core/src/retrieval.rs",
         "crates/memoria-core/src/scoped_edits.rs",
         "crates/memoria-core/src/store.rs",
-        "crates/memoria-core/src/views.rs",
-        "docs/cli-reference.md",
+        "docs/benchmarks/issue-169-ibc-qualification.md",
         "src/lib.rs",
         "src/main.rs",
         "src/mcp.rs",
         "src/ops.rs",
-        "src/sync.rs",
-        "tests/cloud_routing_and_object_cli.rs",
-        "tests/dactyl_cloud_end_to_end.rs",
-        "tests/selective_publish_and_follow_196_195.rs",
-        "tests/versioned_scoped_edits_171.rs"
+        "tests/ibc_169.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -579,12 +355,14 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAQA2CJA3YPG0NMMAW4BMX24",
+      "run_id": "branch_01MAR2HQX837S0G5W1WQWEMXQP",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01maqa0aa5ap5y2x",
+      "task_id": "code_01mar2fxfezxz0ka",
       "tool_calls": [],
-      "unresolved_assumptions": []
+      "unresolved_assumptions": [
+        "Hosted connectors and second physical device transfer remain explicitly unsupported_not_run / not_run in docs/benchmarks/issue-169-ibc-qualification.md"
+      ]
     }
   }
 }
