@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "accepted_commit": "4fe9149dfd9174bcf3f54d041020462229439c26",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -110,108 +110,48 @@
     }
   },
   "change": {
-    "id": "change_01MAQTPD5DK9JSB9WSZV8GK87Y",
-    "base_commit": "75fcef4a252db02ce3f84b1558cc2c35fc01b0f4",
+    "id": "change_01MARBF3J9AZXMREJ2NWVNR2CH",
+    "base_commit": "4fe9149dfd9174bcf3f54d041020462229439c26",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-workstream-c-glacier-v2-lossless-provenance": {
-      "statement": "migrate_v2_to_glacier_v2 preserves full 14D metadata, AuxiliaryRecord metadata and overflow blobs, rich BitemporalRecord windows/status, Attention, attachments, edges, and GlacierDictionaries in SHA-256-verified note-data/meta/v2_preservation.json; get_node_by_id/get_node_by_id_v2 and verify_glacier_provenance/verify_glacier_provenance_v2 verify both memoria.scale.v1 and memoria.scale.v2 fail-closed against corrupt caches, tampered archives, missing objects, tampered preservation metadata, and mismatched digests.",
-      "falsifier": "Any dropped 14D/aux/bitemporal/attachment/edge field, UNSUPPORTED_STORAGE_FORMAT on migrated scale.v2 lookup, or tampered/missing archive/cache/preservation artifact passing verification.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/phase0_memoria_core_v02_179_180_181.rs",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs::glacier_v2_lossless_migration_and_fail_closed_provenance_controls"
-      ]
-    },
-    "claim-workstream-c-ibc-cursor-and-docs": {
-      "statement": "ReaderCursorStore keeps per-reader cursors strictly outside note-data/, guarantees read-only third readers never mutate shared Git state, requires explicit opt_in=true to advance, preserves continuity across display-name renames via principal_id, isolates directed messages across alias reassignment, enforces fail-closed PrincipalTrustRegistry revocation/anti-spoofing, decoy-branch ancestry checks, duplicate/out-of-order idempotency, and stale-ack rejection; docs/limitations-and-troubleshooting.md and docs/architecture-and-security.md accurately reflect v0.3.0 capabilities and honest #60 single-note capture latency.",
-      "falsifier": "Any note-data mutation on read, opt-in bypass, forged display-name/key or decoy-branch acceptance, alias-reassignment message leakage, revoked-reader dereference, stale-ack acceptance, or docs gate regression.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/ops_and_docs_142_144.rs::docs_manifest_and_claims_gate",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs::ibc_two_reader_replay_interrupt_alias_reassignment_out_of_order_and_revocation",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs::opt_in_non_mutating_per_reader_ibc_cursor_and_adversarial_controls"
-      ]
-    },
-    "claim-workstream-c-prism-canonical-and-trials": {
-      "statement": "PRISM relevance records persist canonically under note-data/relevance/ on refs/heads/memoria/relevance so fresh clones reproduce identical why-then, why-now, and T1/T2/T3 what_changed_in diffs (incremental_matches_clean=true) without local cache state; scoped_association_correction_in preserves T0 and underlying notes; evaluate_tailoring_anti_weakening blocks private leaks, weakened claims, and fabricated metrics; DeferredEnrichmentQueue provides idempotent bounded-retry two-library enrichment.",
-      "falsifier": "Any fresh-clone divergence, T0 or canonical-note mutation, incremental-vs-clean diff mismatch, private-token or weakened-claim approval, or duplicate link/unbounded retry in deferred enrichment.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/evolving_relevance_132.rs",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs::prism_canonical_git_relevance_reproduces_on_fresh_clone_and_t1_t2_t3_diff",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs::prism_tailoring_anti_weakening_and_private_source_withholding",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs::two_library_deferred_enrichment_idempotent_retry_and_bounded_error"
-      ]
+    "quote-134": {
+      "statement": "Altered direct quotes cannot pass as literal evidence and contradictory context excludes the anchor.",
+      "falsifier": "A one-word substitution is supported, or a changed speaker can retain a contradictory anchor.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-workstream-c-244",
-      "summary": "Workstream C (#244): lossless Glacier v2 metadata preservation and v1/v2 fail-closed provenance (#179/#167), canonical Git note-data/relevance/ PRISM persistence, T1/T2/T3 diff, tailoring anti-weakening guard, two-library deferred enrichment (#132/#134/#136/#137), opt-in non-mutating per-reader IBC cursor (#169), Glacier single-note capture batching and honest latency profiling (#60), and v0.3.0 docs reconciliation.",
-      "input_digest": "sha256:239ca679a699bfff74eb49a75bb50a9a9b7bb8b909ad500667d69a37f9e83d5a",
+      "id": "quote-134-current",
+      "summary": "Qualify the focused change and bind current accepted specifications and independent negative controls",
+      "input_digest": "sha256:31a6a5a6139c0adc61ffab479ebb7dd04841dadb88f82f2c13713ecd34219a3b",
       "proof_refs": [
-        "tests/cold_prism.rs",
-        "tests/evolving_relevance_132.rs",
-        "tests/glacier_cli_qualification.rs",
-        "tests/ops_and_docs_142_144.rs",
-        "tests/phase0_memoria_core_v02_179_180_181.rs",
-        "tests/prism_and_audience_isolation_135_139.rs",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs",
-        "tests/verifiable_recall_and_walkthrough_167_173.rs"
+        "tests/passage_fidelity.rs"
       ]
-    },
-    {
-      "id": "cp-memoria-workstream-c-sync-44b0fb3",
-      "summary": "Sync Workstream C cleanly onto origin/main 44b0fb3 (PR #245 #171) with preserved specs and refreshed manifest",
-      "input_digest": "sha256:38c43bb462cb11139779838815fafd963fa0fe8e819f3bc7d480cdcdf753e9fb"
-    },
-    {
-      "id": "cp-memoria-workstream-c-reviews-44b0fb3",
-      "summary": "Bind fresh canonical spec review digests on merged 44b0fb3 Workstream C tree",
-      "input_digest": "sha256:c231488c8a654aebc94b3c73e550557753c94d6f207a926530f96a79f7c5971d"
-    },
-    {
-      "id": "cp-memoria-workstream-c-git-identity-fallback",
-      "summary": "Add empty-HOME git identity fallback in migrate_v2_to_glacier_v2 and Workstream C fixture init",
-      "input_digest": "sha256:8a8c8bab7e9fe3a8c950919305519d36d5864fdbd35c05d2aa7901568e08bf25"
-    },
-    {
-      "id": "ckpt-wtc-merge-247",
-      "summary": "Merge origin/main f84d7b7159e6bdf1aea08ff7225d13c598a0a989 (#247 IBC) into Workstream C and refresh living specs",
-      "input_digest": "sha256:07d679811108e6cf573e56fe2f476e37e5309df96a30ff342b85287222edeb93"
-    },
-    {
-      "id": "ckpt-wtc-spec-rebind-247",
-      "summary": "Rebind 4 canonical living spec reviews onto post-f84d7b71 (#247) diff for Workstream C",
-      "input_digest": "sha256:431233df5378f03e5cea9f0eaeeadacd8662b6444eca9f090cfaff86853510e6"
-    },
-    {
-      "id": "cp-memoria-workstream-c-sync-f84d7b7",
-      "summary": "Sync Workstream C (#248) cleanly onto origin/main f84d7b7 (#247)",
-      "input_digest": "sha256:bb3d9bff24feaeefa677428d36250e6a9414f36d6b81642b0f2e22d54c5d693a"
     }
   ],
   "intents": {
-    "intent:change_01MAQTPD5DK9JSB9WSZV8GK87Y": {
+    "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/share_intake.rs",
+        "tests/passage_fidelity.rs"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAQTPD5DK9JSB9WSZV8GK87Y",
+      "id": "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Workstream C: Glacier v2 lossless parity (#179/#167), PRISM Git canonicalization & trials (#132/#134/#136/#137), per-reader IBC cursor (#169), 52k capture latency (#60), and docs/config reconciliation (#244)",
-      "refined_intent": "Workstream C: Glacier v2 lossless parity (#179/#167), PRISM Git canonicalization & trials (#132/#134/#136/#137), per-reader IBC cursor (#169), 52k capture latency (#60), and docs/config reconciliation (#244)",
+      "raw_intent": "Qualify exact quotations and selection contexts after #248 (#134, #136)\n\nIndependently requalify authored changes from 4da9d21bd07f7336d19265ffb79390b139dd6570 after accepted main advanced and the previous reflection reached its terminal limit. Preserve concurrent work.",
+      "refined_intent": "Qualify exact quotations and selection contexts after #248 (#134, #136)\n\nIndependently requalify authored changes from 4da9d21bd07f7336d19265ffb79390b139dd6570 after accepted main advanced and the previous reflection reached its terminal limit. Preserve concurrent work.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -224,204 +164,173 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Workstream C: Glacier v2 lossless parity (#179/#167), PRISM Git canonicalization & trials (#132/#134/#136/#137), per-reader IBC cursor (#169), 52k capture latency (#60), and docs/config reconciliation (#244)",
+      "intent": "Qualify exact quotations and selection contexts after #248 (#134, #136)\n\nIndependently requalify authored changes from 4da9d21bd07f7336d19265ffb79390b139dd6570 after accepted main advanced and the previous reflection reached its terminal limit. Preserve concurrent work.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:41b446b48272c130547319206d87352d34e66d38fa4a154972ee20ea043aecf4",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:13c151623d11d22a208f507e15495e265779e0fda89914b1f5f763b890695587",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:3a7871840957c33ddcfbfe71adaede8f6ca6f6017a9facdc6dae8caca724aabb",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:a67d782ca26e3958557dd3038afb47eb90b5a80d9d499f90d2f536df79168f73"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "quote-134-current",
+            "touched_paths": [
+              "crates/memoria-core/src/assertions.rs",
+              "crates/memoria-core/src/share_intake.rs",
+              "tests/passage_fidelity.rs"
+            ]
+          }
+        ],
+        "task_id": "code_01marbcwgjb71fzf"
+      },
       "schema_version": "1.1.0",
-      "spec_reviews": [
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Merged #247 (f84d7b7) IBC architecture prose cleanly with Workstream C Glacier v2 preservation, PRISM Git canonicalization, and IBC reader cursor architecture.",
-          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
-          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
-          "spec_material_hash": "bc3ebc37ab0d499c2ec1d7be42121d035039540e1f8658ca1bff60c13851f866"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Merged #247 (f84d7b7) IBC CLI/MCP contracts cleanly with Workstream C Glacier v2, PRISM, and IBC cursor contracts.",
-          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
-          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
-          "spec_material_hash": "e98395d97860a122d0f98cc1e38f7f82c5371dc463c61445d005e52ec29da1e0"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Preserved #247 (f84d7b7) IBC operational prose and refreshed Workstream C manifests.",
-          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
-          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
-          "spec_material_hash": "6be01a873ac9b6c954f12a79a3142362633d26ae2dc86ddf8b280e66986a8248"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Merged #247 (f84d7b7) IBC security controls cleanly with Workstream C Glacier tamper checks, private-source tailoring guard, and IBC anti-spoofing/revocation controls.",
-          "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
-          "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
-          "spec_material_hash": "b4d0c01b26b3b59a459f94d34478ff5bda0862f5b1c420b2bf606d2e5231bf03"
-        }
-      ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Workstream C: Glacier v2 lossless parity (#179/#167), PRISM Git canonicalization & trials (#132/#134/#136/#137), per-reader IBC cursor (#169), 52k capture latency (#60), and docs/config reconciliation (#244)",
+      "title": "Qualify exact quotations and selection contexts after #248 (#134, #136)",
       "todo_ids": [
-        "docs_01maqtmvx8b4ezx0"
+        "code_01marbcwgjb71fzf"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798259324Z"
+      "updated_at": "1798261187Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:bbb5f3dca847bd13af3dd8259872b94acffd30d8f93433e251cd7034cc3571a1",
+      "artifact_hash": "sha256:fe8ff9294e43b0d54598d9df2ce6851fe6346f81f86f50fd9dc237aa4649930d",
       "checks": [
         {
-          "name": "cli_get_and_capture_latency",
-          "status": "passed"
-        },
-        {
-          "name": "memoria_core_lib_unit_tests",
-          "status": "passed"
-        },
-        {
-          "name": "rustfmt_new_test",
-          "status": "passed"
-        },
-        {
-          "name": "workstream_c_8_suites",
+          "name": "focused",
           "status": "passed"
         }
       ],
-      "completion_claim": "Workstream C implemented and locally verified across all required qualification suites; ready for container decapod validate by coordinator.",
-      "current_phase": "verification",
+      "current_phase": "implementation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAQTPD5DK9JSB9WSZV8GK87Y",
+            "intent_id": "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAQTPD5DK9JSB9WSZV8GK87Y",
+            "intent_id": "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAQTPD9J0T7ADT5AT2YXCN88",
+            "detail": "trajectory:branch_01MARBF3Z2789CARGZN5MY53CY",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAQTPD5DK9JSB9WSZV8GK87Y",
+            "intent_id": "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MARBF3Z2789CARGZN5MY53CY",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAQTPD9J0T7ADT5AT2YXCN88": {
+          "branch_01MARBF3Z2789CARGZN5MY53CY": {
             "evidence_only": true,
-            "id": "branch_01MAQTPD9J0T7ADT5AT2YXCN88",
-            "intent_id": "intent:change_01MAQTPD5DK9JSB9WSZV8GK87Y",
+            "id": "branch_01MARBF3Z2789CARGZN5MY53CY",
+            "intent_id": "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH",
             "steps": [
               {
-                "action": "verification",
-                "command": "CARGO_BUILD_JOBS=4 cargo test --locked --test qualification_workstream_c_glacier_prism_ibc --test glacier_cli_qualification --test phase0_memoria_core_v02_179_180_181 --test evolving_relevance_132 --test prism_and_audience_isolation_135_139 --test cold_prism --test verifiable_recall_and_walkthrough_167_173 --test ops_and_docs_142_144",
+                "action": "implementation",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/scale_store.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "crates/memoria-core/src/prism.rs",
-                  "crates/memoria-core/src/exchange.rs",
-                  "src/relevance.rs",
-                  "docs/limitations-and-troubleshooting.md",
-                  "docs/architecture-and-security.md",
-                  "tests/capture_latency.rs",
-                  "tests/ops_and_docs_142_144.rs",
-                  "crates/memoria-core/src/scale_store.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "crates/memoria-core/src/prism.rs",
-                  "crates/memoria-core/src/exchange.rs",
-                  "src/relevance.rs",
-                  "docs/limitations-and-troubleshooting.md",
-                  "docs/architecture-and-security.md",
-                  "tests/qualification_workstream_c_glacier_prism_ibc.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  "All 8 required Workstream C test suites passed (40 passed, 0 failed, 2 opt-in heavy ignored): cold_prism (4/4), evolving_relevance_132 (8/8), glacier_cli_qualification (9/9), ops_and_docs_142_144 (5/5), phase0_memoria_core_v02_179_180_181 (3/3), prism_and_audience_isolation_135_139 (2/2), qualification_workstream_c_glacier_prism_ibc (7/7), verifiable_recall_and_walkthrough_167_173 (2/2).",
-                  "Additional verification passed: cli_get_and_stdin_219_220 (2/2), capture_latency (1/1: LATENCY_REGRESSION nodes=500 samples=25 p50_us=338666 p95_us=471589), memoria-core --lib (11/11), solo GLACIER_CAPTURE_PROFILE seed_nodes=50 samples=15 p50_ms=368.02 p95_ms=570.89 (debug build)."
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/share_intake.rs"
                 ],
-                "proof_refs": [
-                  "workstream_c_8_suites",
-                  "cli_get_and_capture_latency",
-                  "memoria_core_lib_unit_tests",
-                  "rustfmt_new_test"
-                ],
+                "proof_refs": [],
                 "scope": [
-                  "root"
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/share_intake.rs",
+                  "tests/passage_fidelity.rs"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/share_intake.rs",
+                  "tests/passage_fidelity.rs",
+                  "The independently altered same-speaker direct quotation and contradictory speaker controls failed at baseline and passed on these source files. The original six integration tests passed."
+                ],
+                "proof_refs": [
+                  "focused"
+                ],
+                "scope": [
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/share_intake.rs",
+                  "tests/passage_fidelity.rs"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "CARGO_BUILD_JOBS=4 cargo test --locked --test cli_get_and_stdin_219_220 --test capture_latency -- --nocapture",
-        "CARGO_BUILD_JOBS=4 cargo test --locked --test qualification_workstream_c_glacier_prism_ibc --test glacier_cli_qualification --test phase0_memoria_core_v02_179_180_181 --test evolving_relevance_132 --test prism_and_audience_isolation_135_139 --test cold_prism --test verifiable_recall_and_walkthrough_167_173 --test ops_and_docs_142_144",
-        "CARGO_BUILD_JOBS=4 cargo test --locked -p memoria-core --lib"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Additional verification passed: cli_get_and_stdin_219_220 (2/2), capture_latency (1/1: LATENCY_REGRESSION nodes=500 samples=25 p50_us=338666 p95_us=471589), memoria-core --lib (11/11), solo GLACIER_CAPTURE_PROFILE seed_nodes=50 samples=15 p50_ms=368.02 p95_ms=570.89 (debug build).",
-        "All 8 required Workstream C test suites passed (40 passed, 0 failed, 2 opt-in heavy ignored): cold_prism (4/4), evolving_relevance_132 (8/8), glacier_cli_qualification (9/9), ops_and_docs_142_144 (5/5), phase0_memoria_core_v02_179_180_181 (3/3), prism_and_audience_isolation_135_139 (2/2), qualification_workstream_c_glacier_prism_ibc (7/7), verifiable_recall_and_walkthrough_167_173 (2/2)."
+        "The independently altered same-speaker direct quotation and contradictory speaker controls failed at baseline and passed on these source files. The original six integration tests passed."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/exchange.rs",
-        "crates/memoria-core/src/glacier_cli.rs",
-        "crates/memoria-core/src/prism.rs",
-        "crates/memoria-core/src/scale_store.rs",
-        "docs/architecture-and-security.md",
-        "docs/limitations-and-troubleshooting.md",
-        "src/relevance.rs",
-        "tests/capture_latency.rs",
-        "tests/ops_and_docs_142_144.rs"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/share_intake.rs"
       ],
-      "intent_id": "intent:change_01MAQTPD5DK9JSB9WSZV8GK87Y",
+      "intent_id": "intent:change_01MARBF3J9AZXMREJ2NWVNR2CH",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SECURITY.md",
-        "crates/memoria-core/src/exchange.rs",
-        "crates/memoria-core/src/glacier_cli.rs",
-        "crates/memoria-core/src/prism.rs",
-        "crates/memoria-core/src/scale_store.rs",
-        "docs/architecture-and-security.md",
-        "docs/limitations-and-troubleshooting.md",
-        "src/relevance.rs",
-        "tests/qualification_workstream_c_glacier_prism_ibc.rs"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/share_intake.rs",
+        "tests/passage_fidelity.rs"
       ],
       "next_transitions": [
-        "Refine plan and declare falsifiable checks",
-        "Stage authored work, checkpoint, commit, cargo clean, and hand off for container decapod validate"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/share_intake.rs",
+        "tests/passage_fidelity.rs"
       ],
-      "run_id": "branch_01MAQTPD9J0T7ADT5AT2YXCN88",
+      "run_id": "branch_01MARBF3Z2789CARGZN5MY53CY",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "docs_01maqtmvx8b4ezx0",
+      "task_id": "code_01marbcwgjb71fzf",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

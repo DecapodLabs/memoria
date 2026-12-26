@@ -170,11 +170,17 @@ pub fn reresolve_selection_anchor(
     let total_chars = char_to_byte.len().saturating_sub(1);
     let needle_chars = needle.chars().count();
 
-    // 1. Check exact original offset first.
+    // Context is an eligibility constraint even at the original offset.
+    // A correction can leave the same words under a different speaker.
+    let prefix = anchor.prefix_context.as_deref().unwrap_or("");
+    let suffix = anchor.suffix_context.as_deref().unwrap_or("");
+    let eligible = |start: usize, end: usize| {
+        src[..start].ends_with(prefix) && src[end..].starts_with(suffix)
+    };
     if anchor.char_start <= anchor.char_end && anchor.char_end <= total_chars {
         let bs = char_to_byte[anchor.char_start];
         let be = char_to_byte[anchor.char_end];
-        if &src[bs..be] == needle {
+        if &src[bs..be] == needle && eligible(bs, be) {
             return AnchorResolution::Resolved {
                 char_start: anchor.char_start,
                 char_end: anchor.char_end,
@@ -182,65 +188,25 @@ pub fn reresolve_selection_anchor(
         }
     }
 
-    // 2. Scan all exact occurrences in the revised source.
-    let mut all_matches: Vec<usize> = Vec::new();
-    let mut search_from = 0usize;
-    while let Some(rel) = src[search_from..].find(needle) {
-        let byte_pos = search_from + rel;
-        let char_pos = src[..byte_pos].chars().count();
-        all_matches.push(char_pos);
-        let step = src[byte_pos..]
-            .chars()
-            .next()
-            .map(char::len_utf8)
-            .unwrap_or(1);
-        search_from = byte_pos + step;
-    }
-
-    if all_matches.is_empty() {
-        return AnchorResolution::SourceUnavailable {
+    // Consider overlapping matches. Only expose offsets of eligible spans.
+    let offsets: Vec<_> = char_to_byte
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &start)| {
+            (src[start..].starts_with(needle) && eligible(start, start + needle.len())).then_some(i)
+        })
+        .collect();
+    match offsets.as_slice() {
+        [] => AnchorResolution::SourceUnavailable {
             reason: "anchored passage not found in revised source".into(),
-        };
-    }
-    if all_matches.len() == 1 {
-        let cs = all_matches[0];
-        return AnchorResolution::Moved {
-            char_start: cs,
-            char_end: cs + needle_chars,
-        };
-    }
-
-    // 3. Multiple matches: attempt strict prefix/suffix context disambiguation.
-    let prefix = anchor.prefix_context.as_deref().unwrap_or("");
-    let suffix = anchor.suffix_context.as_deref().unwrap_or("");
-    if !prefix.is_empty() || !suffix.is_empty() {
-        let ctx_matches: Vec<usize> = all_matches
-            .iter()
-            .copied()
-            .filter(|&cs| {
-                let bs = char_to_byte[cs];
-                let be = char_to_byte[(cs + needle_chars).min(total_chars)];
-                let pre_ok = prefix.is_empty() || src[..bs].ends_with(prefix);
-                let suf_ok = suffix.is_empty() || src[be..].starts_with(suffix);
-                pre_ok && suf_ok
-            })
-            .collect();
-        if ctx_matches.len() == 1 {
-            let cs = ctx_matches[0];
-            return AnchorResolution::Moved {
-                char_start: cs,
-                char_end: cs + needle_chars,
-            };
-        }
-        if ctx_matches.len() > 1 {
-            return AnchorResolution::Ambiguous {
-                candidate_offsets: ctx_matches,
-            };
-        }
-    }
-
-    AnchorResolution::Ambiguous {
-        candidate_offsets: all_matches,
+        },
+        &[start] => AnchorResolution::Moved {
+            char_start: start,
+            char_end: start + needle_chars,
+        },
+        _ => AnchorResolution::Ambiguous {
+            candidate_offsets: offsets,
+        },
     }
 }
 

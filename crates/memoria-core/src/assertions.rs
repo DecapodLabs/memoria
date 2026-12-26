@@ -951,6 +951,22 @@ fn split_draft_sentences(text: &str) -> Vec<CandidateClaimInput> {
         .collect()
 }
 
+// Topical similarity cannot establish a quotation. The candidate contains
+// the verbatim passage, with no case folding or Unicode normalization.
+fn quotation_finding(text: &str, payload: &str, cited: bool) -> Option<&'static str> {
+    if !cited || text.trim().is_empty() {
+        return Some("quotation_span_unavailable");
+    }
+    let Some(start) = payload.find(text) else {
+        return Some("quotation_mismatch");
+    };
+    // Advance just one scalar so overlapping occurrences remain ambiguous.
+    let next = start + text.chars().next()?.len_utf8();
+    payload[next..]
+        .contains(text)
+        .then_some("quotation_span_ambiguous")
+}
+
 /// Report-only candidate draft grounding checker (#227, #134).
 /// Evaluates candidate claims against eligible projected assertions without mutating state,
 /// rewriting the draft, invoking models, or leaking inaccessible private evidence.
@@ -1071,6 +1087,15 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
             }
         } else {
             let (best_overlap, best) = matched[0];
+
+            if claim.span_kind == CandidateSpanKind::DirectQuote {
+                if let Some(code) =
+                    quotation_finding(&claim.text, &best.payload, claim.cited_node_id.is_some())
+                {
+                    codes.push(code);
+                    details.push("direct quotation requires a unique verbatim passage in the cited assertion".into());
+                }
+            }
 
             // Active withdrawal / supersession / reversal check.
             if best.withdrawn
@@ -1327,4 +1352,27 @@ pub fn score_grounding_benchmark(
         "precision": (precision * 10_000.0).round() / 10_000.0,
         "recall": (recall * 10_000.0).round() / 10_000.0,
     })
+}
+
+#[cfg(test)]
+mod quotation_tests {
+    use super::quotation_finding;
+
+    #[test]
+    fn verbatim_requires_a_unique_cited_passage() {
+        let src = "Queue throughput reached 100 requests per day.";
+        assert_eq!(quotation_finding("reached 100", src, true), None);
+        assert_eq!(
+            quotation_finding("exceeded 100", src, true),
+            Some("quotation_mismatch")
+        );
+        assert_eq!(
+            quotation_finding("éé", "ééé", true),
+            Some("quotation_span_ambiguous")
+        );
+        assert_eq!(
+            quotation_finding("reached 100", src, false),
+            Some("quotation_span_unavailable")
+        );
+    }
 }

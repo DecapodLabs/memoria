@@ -1,3 +1,7 @@
+## Quotations and eligible passages (#134, #136)
+
+DirectQuote takes literal candidate text and a cited node ID. The text must occur exactly once in the eligible assertion. Preserve case, whitespace and Unicode spelling. Report quotation_mismatch, quotation_span_ambiguous or quotation_span_unavailable separately from attribution and currency findings. SelectionAnchor ranges count Unicode scalar values. Supplied prefix and suffix must match immediately around the selection. With no eligible occurrence the resolver returns SourceUnavailable.
+
 ## Read-only index checks
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
@@ -244,8 +248,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1`
-- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
+- Repository signal fingerprint: `3e4dcb1b21564ffa67eb3b39e242cde263651a97de2f37864c7fb9525348000b`
+- Significant implementation surfaces: `.github/` (5 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (6 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
