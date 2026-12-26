@@ -141,6 +141,11 @@
       "id": "chk-release-cascade-merge-245",
       "summary": "Merge origin/main PR #245 (44b0fb3), refresh living specs manifest, and rebind all 4 canonical spec reviews to merged tree",
       "input_digest": "sha256:f59906b2c1feddf40e1eb9f0800f67d02b4c636350ebb5c1d1e60d99c3199b2a"
+    },
+    {
+      "id": "chk-release-cascade-rebind-245",
+      "summary": "Rebind canonical spec reviews (ARCHITECTURE, INTERFACES, OPERATIONS, SECURITY) to post-merge diff against origin/main 44b0fb3",
+      "input_digest": "sha256:81ed77ff8ae2e5af1fe05ba1448feaf020446d3e01da7bc3c074fcb9ff8e60cb"
     }
   ],
   "intents": {
@@ -186,33 +191,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound after merging PR #245 (44b0fb3): preserves PR #245 architecture alongside lockstep release-plz orchestration, dual-mode SSH/GitHub App release gate and emit-release-cascade flow, zero-trust dactyl-db cascade upgrader, and verified release_only PR classifier.",
+          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents lockstep release-plz orchestration, dual-mode SSH/GitHub App release gate and emit-release-cascade flow, zero-trust dactyl-db cascade upgrader, and verified release_only PR classifier.",
           "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "d8986e8fbb28789bd88f902728de0a02c107a2fed63c2af06c51db0f2c3e66fa",
+          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
           "spec_material_hash": "7e69d4964f76fade2ff8b6a8fdbd2294aa863dd43339713a546c271d4fd877a8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound after merging PR #245 (44b0fb3): preserves PR #245 interfaces alongside packaging/release.py gate --allow-github-app-release, packaging/cascade_upgrade_deps.py CLI/exit codes/schema, release.yml workflow_call and emit-release-cascade contracts, and decapod-validate.yml release_only classifier contract.",
+          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents packaging/release.py gate --allow-github-app-release, packaging/cascade_upgrade_deps.py CLI/exit codes/schema, release.yml workflow_call and emit-release-cascade contracts, and decapod-validate.yml release_only classifier contract.",
           "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "d8986e8fbb28789bd88f902728de0a02c107a2fed63c2af06c51db0f2c3e66fa",
+          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
           "spec_material_hash": "d423d68798a9ad97911a92440af4ae575530dafe85fb28edd940b616c5f40b7b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound after merging PR #245 (44b0fb3): preserves PR #245 operations alongside automated release-plz lifecycle, draft-to-public multi-platform release verification, downstream cascade dispatch fallback, bi-hourly/dispatch dactyl-db PR cadence, and verified release-only PR validation.",
+          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents automated release-plz lifecycle, draft-to-public multi-platform release verification, downstream cascade dispatch fallback, bi-hourly/dispatch dactyl-db PR cadence, and verified release-only PR validation.",
           "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "d8986e8fbb28789bd88f902728de0a02c107a2fed63c2af06c51db0f2c3e66fa",
+          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
           "spec_material_hash": "654c5e9ba5093856174bec9791f7e73fb2f228846471eefa57d438230a32b547"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound after merging PR #245 (44b0fb3): preserves PR #245 security boundaries alongside dual-mode SSH/GitHub App release gate trust boundary, zero-trust dactyl-db cascade parity and downgrade refusal controls, workflow env-binding hygiene, and strict 4-file release_only PR classification boundary.",
+          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents dual-mode SSH/GitHub App release gate trust boundary, zero-trust dactyl-db cascade parity and downgrade refusal controls, workflow env-binding hygiene, and strict 4-file release_only PR classification boundary.",
           "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "d8986e8fbb28789bd88f902728de0a02c107a2fed63c2af06c51db0f2c3e66fa",
+          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
           "spec_material_hash": "d975b39c0b3ce02ea57f1180bf6c6b1f8d993607bf462cbc64bfe6be68931639"
         }
       ],
@@ -224,7 +229,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798249892Z"
+      "updated_at": "1798250720Z"
     },
     "trajectory": {
       "active_boundaries": [
