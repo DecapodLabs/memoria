@@ -146,6 +146,11 @@
       "id": "chk-release-cascade-rebind-245",
       "summary": "Rebind canonical spec reviews (ARCHITECTURE, INTERFACES, OPERATIONS, SECURITY) to post-merge diff against origin/main 44b0fb3",
       "input_digest": "sha256:81ed77ff8ae2e5af1fe05ba1448feaf020446d3e01da7bc3c074fcb9ff8e60cb"
+    },
+    {
+      "id": "chk-release-cascade-merge-247",
+      "summary": "Merged origin/main (f84d7b7, PR #247 IBC), reconciled .decapod/governance.json via reconcile-merge, and refreshed living specs + .manifest.json",
+      "input_digest": "sha256:00eff2bdc84bf54806793dc43dd6bcb428388d61ed0d6d373151c6d9fd8d8f0c"
     }
   ],
   "intents": {

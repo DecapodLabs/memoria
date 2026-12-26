@@ -26,6 +26,12 @@ Retain the receipt outside the note history if admission rechecking is required.
 - **Derived index & cache hygiene on withdrawal:** `memoria withdraw` automatically rebuilds an existing disposable derived index (`archive::build_index`) at the new commit and revokes every withdrawn chunk key (`node:<id>`) in an explicit `derived_view_path` (`DerivedViewStore`), preventing stale index or cached summary resurrection without touching unrelated assertions or rewriting Git history.
 - **Qualification lane coverage:** `tests/versioned_scoped_edits_171.rs` runs offline and against disposable local bare Git remotes as part of the required `memoria-journey-fixture` (`cargo test --locked`) proof lane with zero external network or credential dependencies.
 
+## Inter-Bot Communications (IBC) Operations & Per-Reader Cursor Hygiene (`#169`)
+
+- **Offline-pull-sufficient operation:** Clients synchronize with a private bare Git remote (`git pull --ff-only origin main` or `online: true` pinned readback) and run `memoria ibc inbox` / `memoria ibc thread` (or native stdio MCP `memoria_ibc_inbox` / `memoria_ibc_thread`) with zero external messaging daemon, broker, or gateway.
+- **Per-reader local cursors & interruption recovery:** Readers manage independent local read checkpoints via `memoria ibc cursor-set` (stored atomically via temp-file + `sync_all` + rename strictly under `<git-dir>/memoria-ibc/cursors/<sha256(reader_id)>.json`, never tracked in `note-data/` and never touching other readers' cursors). Interrupted cursor commits preserve the prior cursor and replay safely via `memoria ibc inbox`.
+- **Concurrent responder reconciliation & qualification:** Simultaneous responders racing on a shared bare remote automatically retry linked replies onto the remote `main` tip with distinct node IDs when target invariants remain intact. `tests/ibc_169.rs` executes end-to-end inside `memoria-journey-fixture` (`cargo test --locked`) and is documented in `docs/benchmarks/issue-169-ibc-qualification.md`.
+
 # Operations
 
 ## Project Purpose
@@ -222,8 +228,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (45 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (62 files)
+- Repository signal fingerprint: `61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (46 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (63 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
