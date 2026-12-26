@@ -975,12 +975,19 @@ Version needs section '.gnu.version_r' contains 1 entry:
             "release_only=",
             "release-plz-*|release-please--*",
             "Cargo.toml|crates/memoria-core/Cargo.toml|Cargo.lock|CHANGELOG.md",
+            "git diff --exit-code \"${CHANGE_BASE}\" \"${CHANGE_HEAD}\" -- .decapod AGENTS.md CLAUDE.md CODEX.md GEMINI.md",
             "cargo test --locked",
             "python3 -m unittest discover -s packaging -v",
-            "steps.classify.outputs.release_only == 'true' && 'push'",
-            "DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES",
+            "CHANGE_EVENT: ${{ github.event_name }}",
+            "if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'",
+            "DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ github.event_name == 'push' && '1' || '' }}",
         ):
             self.assertIn(needle, decapod_validate, msg=f"decapod-validate.yml missing {needle!r}")
+        self.assertNotIn(
+            "steps.classify.outputs.release_only == 'true' && 'push'",
+            decapod_validate,
+            msg="decapod-validate.yml must never spoof CHANGE_EVENT=push on a pull_request event",
+        )
 
         # Security invariant: never interpolate untrusted inputs or event payloads inside run: blocks.
         for wf_path in (

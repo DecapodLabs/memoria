@@ -156,6 +156,11 @@
       "id": "chk-release-cascade-rebind-247",
       "summary": "Rebound all 4 canonical spec reviews to post-merge diff against origin/main (f84d7b7, PR #247)",
       "input_digest": "sha256:adcc2be5d6f24b4534d9d6ebbf6ecd2552b68601d3f1b330a2743d04d7cce27e"
+    },
+    {
+      "id": "chk-release-cascade-merge-248",
+      "summary": "Merged origin/main (4fe9149, PR #248), removed CHANGE_EVENT=push spoof in decapod-validate.yml (amnion#58 fix) with explicit .decapod/entrypoint untouched check, updated tests/docs/specs/digests, and refreshed specs",
+      "input_digest": "sha256:92f18305495a35010bc02cce44d930e0d4a255f457715e1b3b2b6900415c06a9"
     }
   ],
   "intents": {

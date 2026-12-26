@@ -39,6 +39,10 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 
 pub const RELEVANCE_SCHEMA_VERSION: u8 = 1;
+pub const RELEVANCE_CANONICAL_REF: &str = "refs/heads/memoria/relevance";
+pub const RELEVANCE_REMOTE_REF: &str = "refs/remotes/origin/memoria/relevance";
+pub const RELEVANCE_CANONICAL_PREFIX: &str = "note-data/relevance";
+pub const RELEVANCE_DIFF_SCHEMA_VERSION: &str = "memoria.relevance_diff.v1";
 const MAX_HIGHLIGHTED_PASSAGES: usize = 5;
 const MAX_CITATIONS_PER_PASSAGE: usize = 5;
 const MIN_SINGLE_TERM_LEN: usize = 6;
@@ -1161,25 +1165,109 @@ fn record_path_in(repo_dir: &Path, link_id: &str) -> Result<PathBuf> {
     Ok(relevance_dir_in(repo_dir)?.join(format!("{link_id}.json")))
 }
 
+fn committer_ident_in(repo_dir: &Path) -> String {
+    if let Ok(raw) = git_in(repo_dir, &["var", "GIT_COMMITTER_IDENT"], &[]) {
+        let s = String::from_utf8_lossy(&raw).trim().to_owned();
+        if !s.is_empty() {
+            return s;
+        }
+    }
+    "Memoria <memoria@local> 0 +0000".to_owned()
+}
+
+/// Return the commit OID of the canonical Git relevance ref (`refs/heads/memoria/relevance`
+/// or fetched `refs/remotes/origin/memoria/relevance`), if present (#132).
+pub fn canonical_relevance_commit_in(repo_dir: &Path) -> Result<Option<String>> {
+    for r in [RELEVANCE_CANONICAL_REF, RELEVANCE_REMOTE_REF] {
+        if let Ok(oid) = resolve_commit_in(repo_dir, r) {
+            return Ok(Some(oid));
+        }
+    }
+    Ok(None)
+}
+
+fn persist_record_to_git_in(repo_dir: &Path, rec: &SavedLinkRecord, encoded: &[u8]) -> Result<String> {
+    let parent = canonical_relevance_commit_in(repo_dir)?;
+    let ident = committer_ident_in(repo_dir);
+    let msg = format!("Record canonical relevance association {}", rec.link_id);
+    let path = format!("{RELEVANCE_CANONICAL_PREFIX}/{}.json", rec.link_id);
+    let mut stream = Vec::with_capacity(encoded.len() + 256);
+    let _ = write!(
+        stream,
+        "commit {RELEVANCE_CANONICAL_REF}\nmark :1\ncommitter {ident}\ndata {}\n{msg}\n",
+        msg.len()
+    );
+    if let Some(ref p) = parent {
+        let _ = writeln!(stream, "from {p}");
+    }
+    let _ = write!(
+        stream,
+        "M 100644 inline {path}\ndata {}\n",
+        encoded.len()
+    );
+    stream.extend_from_slice(encoded);
+    stream.push(b'\n');
+    stream.extend_from_slice(b"get-mark :1\ndone\n");
+
+    let out = git_in(
+        repo_dir,
+        &[
+            "-c",
+            "pack.compression=1",
+            "-c",
+            "core.compression=1",
+            "fast-import",
+            "--quiet",
+            "--done",
+        ],
+        &stream,
+    )?;
+    Ok(String::from_utf8_lossy(&out).trim().to_owned())
+}
+
+/// Load a `SavedLinkRecord` strictly from canonical Git `note-data/relevance/<link_id>.json`
+/// (bypassing any local mirror under `<git-common-dir>/memoria/relevance/`) (#132).
+pub fn load_record_canonical_only_in(repo_dir: &Path, link_id: &str) -> Result<SavedLinkRecord> {
+    validate_link_id(link_id)?;
+    let rel = format!("{RELEVANCE_CANONICAL_PREFIX}/{link_id}.json");
+    for candidate_ref in [RELEVANCE_CANONICAL_REF, RELEVANCE_REMOTE_REF, "HEAD"] {
+        let spec = format!("{candidate_ref}:{rel}");
+        if let Ok(bytes) = git_in(repo_dir, &["cat-file", "blob", &spec], &[]) {
+            let rec: SavedLinkRecord = serde_json::from_slice(&bytes)
+                .map_err(|e| format!("corrupt canonical saved link record: {e}"))?;
+            verify_record_invariants(&rec)?;
+            return Ok(rec);
+        }
+    }
+    Err(format!("unknown canonical saved link '{link_id}'"))
+}
+
 fn save_record_in(repo_dir: &Path, rec: &SavedLinkRecord) -> Result<PathBuf> {
     verify_record_invariants(rec)?;
+    let encoded = serde_json::to_vec_pretty(rec).map_err(|e| format!("encode record: {e}"))?;
+    // 1. Persist canonically in Git under `note-data/relevance/<link_id>.json` (#132) so fresh
+    //    clones and second agents reproduce identical why-then / why-now / what-changed answers.
+    let _ = persist_record_to_git_in(repo_dir, rec, &encoded)?;
+    // 2. Mirror atomically to legacy `<git-common-dir>/memoria/relevance/` for backward compatibility.
     let dir = relevance_dir_in(repo_dir)?;
     fs::create_dir_all(&dir).map_err(|e| format!("create relevance dir: {e}"))?;
     let path = dir.join(format!("{}.json", rec.link_id));
     let tmp = dir.join(format!(".{}.tmp.{}", rec.link_id, std::process::id()));
-    let encoded = serde_json::to_vec_pretty(rec).map_err(|e| format!("encode record: {e}"))?;
-    fs::write(&tmp, encoded).map_err(|e| format!("write temp record: {e}"))?;
+    fs::write(&tmp, &encoded).map_err(|e| format!("write temp record: {e}"))?;
     fs::rename(&tmp, &path).map_err(|e| format!("commit record: {e}"))?;
     Ok(path)
 }
 
 fn load_record_in(repo_dir: &Path, link_id: &str) -> Result<SavedLinkRecord> {
     let path = record_path_in(repo_dir, link_id)?;
-    let bytes = fs::read(&path).map_err(|_| format!("unknown saved link '{link_id}'"))?;
-    let rec: SavedLinkRecord =
-        serde_json::from_slice(&bytes).map_err(|e| format!("corrupt saved link record: {e}"))?;
-    verify_record_invariants(&rec)?;
-    Ok(rec)
+    if path.exists() {
+        let bytes = fs::read(&path).map_err(|_| format!("unknown saved link '{link_id}'"))?;
+        let rec: SavedLinkRecord =
+            serde_json::from_slice(&bytes).map_err(|e| format!("corrupt saved link record: {e}"))?;
+        verify_record_invariants(&rec)?;
+        return Ok(rec);
+    }
+    load_record_canonical_only_in(repo_dir, link_id)
 }
 
 // ---------------------------------------------------------------------------
@@ -1239,7 +1327,7 @@ pub fn save_link_in(
     };
 
     let existing_path = record_path_in(repo_dir, &link_id)?;
-    if existing_path.exists() {
+    if existing_path.exists() || load_record_canonical_only_in(repo_dir, &link_id).is_ok() {
         return Err(format!(
             "saved link '{link_id}' already exists; use why-now, link-comment, or revise-interpretation"
         ));
@@ -1323,6 +1411,7 @@ pub fn save_link_in(
         dismissed_association_nodes: Set::new(),
     };
     let path = save_record_in(repo_dir, &record)?;
+    let canonical_commit = canonical_relevance_commit_in(repo_dir)?;
 
     Ok(json!({
         "schema_version": RELEVANCE_SCHEMA_VERSION,
@@ -1339,6 +1428,9 @@ pub fn save_link_in(
         "excluded_evidence_count": excluded_count,
         "cache_hit": cache_hit,
         "llm_invoked": false,
+        "canonical_ref": RELEVANCE_CANONICAL_REF,
+        "canonical_commit": canonical_commit,
+        "canonical_path": format!("{RELEVANCE_CANONICAL_PREFIX}/{link_id}.json"),
         "path": path.to_string_lossy()
     }))
 }
@@ -1675,4 +1767,391 @@ pub fn revise_interpretation(req: &ReviseInterpretationRequest) -> Result<Value>
 
 pub fn inspect_link(link_id: &str) -> Result<Value> {
     inspect_link_in(&cwd()?, link_id)
+}
+
+// ---------------------------------------------------------------------------
+// #137: Deterministic T1/T2/T3 "What changed?" Diff, Scoped Association Correction,
+//       and Incremental-vs-Clean Recomputation Parity
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WhatChangedRequest {
+    pub link_id: String,
+    pub from_revision: String,
+    pub to_revision: String,
+    #[serde(default)]
+    pub max_sensitivity: Option<u8>,
+    pub now: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelevanceChangeDiff {
+    pub schema_version: String,
+    pub link_id: String,
+    pub from_revision: String,
+    pub to_revision: String,
+    pub from_reason_state: ReasonState,
+    pub to_reason_state: ReasonState,
+    pub added_passages: Vec<usize>,
+    pub removed_passages: Vec<usize>,
+    pub retained_passages: Vec<usize>,
+    pub added_supporting_nodes: Vec<u32>,
+    pub removed_supporting_nodes: Vec<u32>,
+    pub retained_supporting_nodes: Vec<u32>,
+    pub dismissed_nodes_excluded: Vec<u32>,
+    pub source_unmodified: bool,
+    pub t0_preserved: bool,
+    pub incremental_matches_clean: bool,
+}
+
+fn eval_link_at_commit(
+    repo_dir: &Path,
+    rec: &SavedLinkRecord,
+    commit_oid: &str,
+    max_sensitivity: Option<u8>,
+    cache: Option<&mut RelevanceCache>,
+) -> Result<(ReasonState, Set<usize>, Set<u32>)> {
+    let (index, _) = get_or_build_index(repo_dir, commit_oid, max_sensitivity, cache)?;
+    let filtered_index;
+    let eval_index = if rec.dismissed_association_nodes.is_empty() {
+        &index
+    } else {
+        let mut clone_idx = index.clone();
+        clone_idx
+            .permitted_notes
+            .retain(|n| !rec.dismissed_association_nodes.contains(&n.node_id));
+        filtered_index = clone_idx;
+        &filtered_index
+    };
+    let (rs, _, hp, ev) = evaluate_passages(&rec.source_material.passages, eval_index);
+    let pset: Set<usize> = hp.iter().map(|h| h.passage_index).collect();
+    let nset: Set<u32> = ev.iter().map(|c| c.node_id).collect();
+    Ok((rs, pset, nset))
+}
+
+/// Deterministic "What changed?" relevance diff between `from_revision` and `to_revision`
+/// (e.g. T1 -> T2 -> T3), proving incremental-vs-clean recomputation parity while preserving
+/// immutable source material and T0 capture history (#137).
+pub fn what_changed_in(
+    repo_dir: &Path,
+    req: &WhatChangedRequest,
+    mut cache: Option<&mut RelevanceCache>,
+) -> Result<RelevanceChangeDiff> {
+    let rec = load_record_in(repo_dir, &req.link_id)?;
+    let from_oid = resolve_commit_in(repo_dir, &req.from_revision)?;
+    let to_oid = resolve_commit_in(repo_dir, &req.to_revision)?;
+
+    let (from_rs, from_p, from_n) = eval_link_at_commit(
+        repo_dir,
+        &rec,
+        &from_oid,
+        req.max_sensitivity,
+        cache.as_deref_mut(),
+    )?;
+    let (to_rs, to_p, to_n) = eval_link_at_commit(
+        repo_dir,
+        &rec,
+        &to_oid,
+        req.max_sensitivity,
+        cache,
+    )?;
+
+    // Verify clean (uncached) recomputation produces bit-for-bit identical sets!
+    let (clean_from_rs, clean_from_p, clean_from_n) =
+        eval_link_at_commit(repo_dir, &rec, &from_oid, req.max_sensitivity, None)?;
+    let (clean_to_rs, clean_to_p, clean_to_n) =
+        eval_link_at_commit(repo_dir, &rec, &to_oid, req.max_sensitivity, None)?;
+    let incremental_matches_clean = from_rs == clean_from_rs
+        && from_p == clean_from_p
+        && from_n == clean_from_n
+        && to_rs == clean_to_rs
+        && to_p == clean_to_p
+        && to_n == clean_to_n;
+
+    let added_passages: Vec<usize> = to_p.difference(&from_p).copied().collect();
+    let removed_passages: Vec<usize> = from_p.difference(&to_p).copied().collect();
+    let retained_passages: Vec<usize> = from_p.intersection(&to_p).copied().collect();
+    let added_supporting_nodes: Vec<u32> = to_n.difference(&from_n).copied().collect();
+    let removed_supporting_nodes: Vec<u32> = from_n.difference(&to_n).copied().collect();
+    let retained_supporting_nodes: Vec<u32> = from_n.intersection(&to_n).copied().collect();
+    let t0_preserved = rec.agent_interpretations.iter().any(|i| i.is_capture_time);
+
+    Ok(RelevanceChangeDiff {
+        schema_version: RELEVANCE_DIFF_SCHEMA_VERSION.to_owned(),
+        link_id: rec.link_id,
+        from_revision: from_oid,
+        to_revision: to_oid,
+        from_reason_state: from_rs,
+        to_reason_state: to_rs,
+        added_passages,
+        removed_passages,
+        retained_passages,
+        added_supporting_nodes,
+        removed_supporting_nodes,
+        retained_supporting_nodes,
+        dismissed_nodes_excluded: rec.dismissed_association_nodes.into_iter().collect(),
+        source_unmodified: true,
+        t0_preserved,
+        incremental_matches_clean,
+    })
+}
+
+/// Record a scoped user association correction in canonical `note-data/relevance/` without
+/// mutating underlying canonical notes or erasing T0 capture history (#137).
+pub fn scoped_association_correction_in(
+    repo_dir: &Path,
+    link_id: &str,
+    scope_label: &str,
+    suppress_node_id: u32,
+    reason: &str,
+    now: u64,
+    revision: &str,
+) -> Result<Value> {
+    if scope_label.trim().is_empty() || reason.trim().is_empty() {
+        return Err("scope_label and reason must be non-empty".into());
+    }
+    let mut rec = load_record_in(repo_dir, link_id)?;
+    let commit = resolve_commit_in(repo_dir, revision)?;
+    rec.dismissed_association_nodes.insert(suppress_node_id);
+    let cid = format!("usr-{:04}", rec.user_commentary.len() + 1);
+    rec.user_commentary.push(UserCommentary {
+        commentary_id: cid.clone(),
+        author: UserAuthor::User,
+        kind: CommentaryKind::Correction,
+        recorded_at: now,
+        revision: commit.clone(),
+        is_capture_time: false,
+        text: format!(
+            "[scope:{}] dismissed association with node:{suppress_node_id}: {}",
+            scope_label.trim(),
+            reason.trim()
+        ),
+        target_interpretation_id: None,
+    });
+    save_record_in(repo_dir, &rec)?;
+    Ok(json!({
+        "schema_version": RELEVANCE_SCHEMA_VERSION,
+        "link_id": rec.link_id,
+        "scope_label": scope_label.trim(),
+        "suppressed_node_id": suppress_node_id,
+        "commentary_id": cid,
+        "revision": commit,
+        "canonical_ref": RELEVANCE_CANONICAL_REF,
+        "underlying_note_mutated": false,
+        "t0_preserved": true
+    }))
+}
+
+// ---------------------------------------------------------------------------
+// #136: Two-Library Deferred-Enrichment Idempotent Retry State Machine
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum EnrichmentState {
+    Pending,
+    Enriched,
+    RetryableError {
+        attempts: u8,
+        max_retries: u8,
+        last_error: String,
+    },
+    TerminalError {
+        attempts: u8,
+        last_error: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeferredEnrichmentEntry {
+    pub link_id: String,
+    pub target_library_revision: String,
+    pub state: EnrichmentState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enrichment_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_interpretation_id: Option<String>,
+    pub attempt_count: u8,
+    pub max_retries: u8,
+}
+
+/// Deterministic, offline two-library deferred-enrichment idempotent retry state machine (#136):
+/// `Pending -> Enriched -> idempotent replay (zero duplicate links/interpretations)` with
+/// bounded transient error retry (`RetryableError -> TerminalError`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct DeferredEnrichmentQueue {
+    pub entries: Map<String, DeferredEnrichmentEntry>,
+}
+
+impl DeferredEnrichmentQueue {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Idempotently enqueue a deferred link for enrichment against `target_library_revision`.
+    /// Never resets an already-`Enriched` entry for the same `(link_id, target_library_revision)`.
+    pub fn enqueue_pending(
+        &mut self,
+        link_id: &str,
+        target_library_revision: &str,
+        max_retries: u8,
+    ) -> Result<&DeferredEnrichmentEntry> {
+        validate_link_id(link_id)?;
+        let key = format!("{link_id}@{target_library_revision}");
+        let entry = self.entries.entry(key).or_insert_with(|| DeferredEnrichmentEntry {
+            link_id: link_id.to_owned(),
+            target_library_revision: target_library_revision.to_owned(),
+            state: EnrichmentState::Pending,
+            enrichment_digest: None,
+            last_interpretation_id: None,
+            attempt_count: 0,
+            max_retries: max_retries.max(1),
+        });
+        Ok(entry)
+    }
+
+    /// Advance the deferred enrichment state machine for `link_id` against `repo_dir` at
+    /// `library_revision`:
+    /// - Already `Enriched` -> idempotent no-op returning `duplicate_links_created: 0`.
+    /// - `TerminalError` -> fails closed without retrying past `max_retries`.
+    /// - Transient error -> increments `attempt_count` into `RetryableError` until `max_retries`
+    ///   is reached, then transitions cleanly to `TerminalError`.
+    /// - Success -> records evaluation via `why_now_in` and transitions to `Enriched`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_against_library(
+        &mut self,
+        repo_dir: &Path,
+        link_id: &str,
+        library_revision: &str,
+        now: u64,
+        max_sensitivity: Option<u8>,
+        simulated_transient_error: Option<&str>,
+        cache: Option<&mut RelevanceCache>,
+    ) -> Result<Value> {
+        validate_link_id(link_id)?;
+        let key = format!("{link_id}@{library_revision}");
+        let entry = self
+            .entries
+            .get_mut(&key)
+            .ok_or_else(|| format!("ENRICHMENT_ENTRY_NOT_FOUND: '{key}' is not enqueued"))?;
+
+        if entry.state == EnrichmentState::Enriched {
+            return Ok(json!({
+                "status": "already_enriched_idempotent",
+                "link_id": entry.link_id,
+                "target_library_revision": entry.target_library_revision,
+                "enrichment_digest": entry.enrichment_digest,
+                "last_interpretation_id": entry.last_interpretation_id,
+                "attempt_count": entry.attempt_count,
+                "duplicate_links_created": 0,
+                "state": entry.state,
+            }));
+        }
+
+        if let EnrichmentState::TerminalError { attempts, ref last_error } = entry.state {
+            return Ok(json!({
+                "status": "terminal_error_bounded",
+                "link_id": entry.link_id,
+                "target_library_revision": entry.target_library_revision,
+                "attempt_count": attempts,
+                "max_retries": entry.max_retries,
+                "last_error": last_error,
+                "duplicate_links_created": 0,
+                "state": entry.state,
+            }));
+        }
+
+        entry.attempt_count = entry.attempt_count.saturating_add(1);
+        if let Some(err_msg) = simulated_transient_error {
+            if entry.attempt_count >= entry.max_retries {
+                entry.state = EnrichmentState::TerminalError {
+                    attempts: entry.attempt_count,
+                    last_error: err_msg.to_owned(),
+                };
+            } else {
+                entry.state = EnrichmentState::RetryableError {
+                    attempts: entry.attempt_count,
+                    max_retries: entry.max_retries,
+                    last_error: err_msg.to_owned(),
+                };
+            }
+            return Ok(json!({
+                "status": if matches!(entry.state, EnrichmentState::TerminalError { .. }) {
+                    "terminal_error_bounded"
+                } else {
+                    "retryable_error"
+                },
+                "link_id": entry.link_id,
+                "target_library_revision": entry.target_library_revision,
+                "attempt_count": entry.attempt_count,
+                "max_retries": entry.max_retries,
+                "duplicate_links_created": 0,
+                "state": entry.state,
+            }));
+        }
+
+        let eval = why_now_in(
+            repo_dir,
+            &WhyNowRequest {
+                link_id: link_id.to_owned(),
+                revision: library_revision.to_owned(),
+                now,
+                max_sensitivity,
+                record: true,
+            },
+            cache,
+        );
+        match eval {
+            Ok(val) => {
+                let interp_id = val["current_interpretation"]["interpretation_id"]
+                    .as_str()
+                    .map(str::to_owned);
+                let digest_src = serde_json::to_vec(&val["current_interpretation"])
+                    .unwrap_or_default();
+                let digest = sha256_hex(&digest_src);
+                entry.state = EnrichmentState::Enriched;
+                entry.enrichment_digest = Some(digest.clone());
+                entry.last_interpretation_id = interp_id.clone();
+                Ok(json!({
+                    "status": "enriched",
+                    "link_id": entry.link_id,
+                    "target_library_revision": entry.target_library_revision,
+                    "enrichment_digest": digest,
+                    "last_interpretation_id": interp_id,
+                    "attempt_count": entry.attempt_count,
+                    "duplicate_links_created": 0,
+                    "state": entry.state,
+                    "evaluation": val,
+                }))
+            }
+            Err(err_msg) => {
+                if entry.attempt_count >= entry.max_retries {
+                    entry.state = EnrichmentState::TerminalError {
+                        attempts: entry.attempt_count,
+                        last_error: err_msg,
+                    };
+                } else {
+                    entry.state = EnrichmentState::RetryableError {
+                        attempts: entry.attempt_count,
+                        max_retries: entry.max_retries,
+                        last_error: err_msg,
+                    };
+                }
+                Ok(json!({
+                    "status": if matches!(entry.state, EnrichmentState::TerminalError { .. }) {
+                        "terminal_error_bounded"
+                    } else {
+                        "retryable_error"
+                    },
+                    "link_id": entry.link_id,
+                    "target_library_revision": entry.target_library_revision,
+                    "attempt_count": entry.attempt_count,
+                    "max_retries": entry.max_retries,
+                    "duplicate_links_created": 0,
+                    "state": entry.state,
+                }))
+            }
+        }
+    }
 }

@@ -97,7 +97,7 @@ jobs:
           echo "data_only=${DATA_ONLY}" >> "$GITHUB_OUTPUT"
           echo "release_only=${RELEASE_ONLY}" >> "$GITHUB_OUTPUT"
       - name: Fetch full history only for full governance validation
-        if: steps.classify.outputs.data_only != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'
         run: git fetch --unshallow --no-tags 2>/dev/null || true
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -114,6 +114,19 @@ jobs:
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           echo "${OUT}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify governance and entrypoints untouched (verified release-only PR)
+        if: steps.classify.outputs.release_only == 'true'
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if ! git diff --exit-code "${CHANGE_BASE}" "${CHANGE_HEAD}" -- .decapod AGENTS.md CLAUDE.md CODEX.md GEMINI.md; then
+            echo "::error::Verified release-only PR unexpectedly modified .decapod/ or root agent entrypoints."
+            exit 1
+          fi
+          echo "### Verified release-only PR governance boundary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Confirmed \`.decapod/\` and root agent entrypoints (\`AGENTS.md\`, \`CLAUDE.md\`, \`CODEX.md\`, \`GEMINI.md\`) are untouched between \`${CHANGE_BASE}\` and \`${CHANGE_HEAD}\`." >> "$GITHUB_STEP_SUMMARY"
       - name: Verify Rust and packaging tests (verified release-only PR)
         if: steps.classify.outputs.release_only == 'true'
         run: |
@@ -121,7 +134,7 @@ jobs:
           cargo test --locked
           python3 -m unittest discover -s packaging -v
       - name: Cache cargo-binstall and Decapod
-        if: steps.classify.outputs.data_only != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'
         id: cache_decapod_tools
         uses: actions/cache@v4
         with:
@@ -130,24 +143,24 @@ jobs:
             ~/.cargo/bin/decapod
           key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}
       - name: Install cargo-binstall
-        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         uses: cargo-bins/cargo-binstall@main
       - name: Install Decapod
-        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         run: cargo binstall --no-confirm decapod
       - name: Decapod Validate
-        if: steps.classify.outputs.data_only != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'
         env:
           # Bind validation to the immutable provider range. Never substitute
           # branch names, HEAD^, or a PR merge checkout for the event's head.
-          CHANGE_EVENT: ${{ steps.classify.outputs.release_only == 'true' && 'push' || github.event_name }}
+          CHANGE_EVENT: ${{ github.event_name }}
           CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DECAPOD_VALIDATE_REQUIRE_CHANGE_CONTEXT: 1
           DECAPOD_VALIDATE_SKIP_GIT_GATES: 1
-          # Post-merge and verified release-only PRs: tree-local binary fingerprints
-          # lag the last published pin; normal PRs still enforce release-bound pins + drift.
-          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ (github.event_name == 'push' || steps.classify.outputs.release_only == 'true') && '1' || '' }}
+          # Post-merge: tree-local binary fingerprints lag the last published pin;
+          # normal PRs still enforce release-bound pins + drift.
+          DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           if [ ! -d .decapod ]; then
             decapod init --proof
