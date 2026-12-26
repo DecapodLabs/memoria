@@ -1559,7 +1559,7 @@ pub fn discover() -> Value {
             "retention-preview REV [UNIX_SECONDS]", "sync",
             "upgrade BASE UPSTREAM BRANCH", "upgrade-dry-run BASE UPSTREAM", "verify-upgrade BASE UPSTREAM CANDIDATE",
             "resurface REV LABEL UNIX_SECONDS", "snapshot REV NAME", "recover REV TREE",
-            "export REV FORMAT [OUT_PATH]", "privacy-audit REV", "redact BASE NODE_ID BRANCH",
+            "export REV FORMAT [OUT_PATH]", "privacy-audit REV", "redact BASE NODE_ID BRANCH", "withdraw",
             "dedupe REV", "contradictions REV",
             "inbox-list", "import-bookmarks PATH", "import-messages PATH", "check-url URL",
             "blob-put PATH", "blob-verify SHA256",
@@ -1584,6 +1584,7 @@ pub fn discover() -> Value {
             "archive REV UNIX_SECONDS CUTOFF_SECONDS", "archive-status REV UNIX_SECONDS CUTOFF_SECONDS", "index REV"],
         "classification_schema": crate::schema::schema_contract_json(),
         "store_boundaries": crate::shared_domain::store_boundaries_json(),
+        "edit_policy_enforcement": crate::scoped_edits::edit_policy_enforcement_report(),
         "config_precedence": ["defaults", "config.toml", "git_config", "env", "cli_flags"],
         "upgrade": {
             "upstream": "https://github.com/DecapodLabs/memoria.git",

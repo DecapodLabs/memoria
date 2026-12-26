@@ -1812,6 +1812,9 @@ fn collect_permitted_scope(
         }
         for e in &ctx.edges {
             if EdgeKind::classify(&e.kind) == EdgeKind::Withdraws && e.target != src_id {
+                for member in crate::bitemporal::logical_assertion_members(&snap.graph, e.target) {
+                    withdrawn_by_edge.insert(member);
+                }
                 withdrawn_by_edge.insert(e.target);
             }
         }

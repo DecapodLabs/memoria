@@ -161,6 +161,11 @@
         "tests/qualification_workstream_c_glacier_prism_ibc.rs",
         "tests/verifiable_recall_and_walkthrough_167_173.rs"
       ]
+    },
+    {
+      "id": "cp-memoria-workstream-c-sync-44b0fb3",
+      "summary": "Sync Workstream C cleanly onto origin/main 44b0fb3 (PR #245 #171) with preserved specs and refreshed manifest",
+      "input_digest": "sha256:38c43bb462cb11139779838815fafd963fa0fe8e819f3bc7d480cdcdf753e9fb"
     }
   ],
   "intents": {
@@ -204,34 +209,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented lossless Glacier v2 metadata preservation (note-data/meta/v2_preservation.json), v1/v2 provenance verification, canonical note-data/relevance/ persistence on refs/heads/memoria/relevance, tailoring anti-weakening guard, two-library deferred enrichment, opt-in per-reader IBC cursor, and Glacier single-note capture batching.",
-          "reviewed_code_fingerprint": "48883897a2516a80465b6f75931269bcff105a0b10a849f31dcda7d83f5a6d42",
-          "reviewed_diff_fingerprint": "d519fbef20275223b6d9dc9bdeeb8933fd72d4c1c21b65c84d10a11a724ccd18",
-          "spec_material_hash": "3b31fda3764366168e6b98afcdcc90fef4ebfebc675ef5a711589aa46d274790"
+          "reason": "Merged PR #245 (#171) architecture prose with Workstream C Glacier v2 lossless preservation, canonical PRISM relevance, and IBC per-reader cursors (#244).",
+          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
+          "reviewed_diff_fingerprint": "9a6c6bc695d1e6a1a107bf5050825abb93b3a86d59c6b8182b52f97c1033a55e",
+          "spec_material_hash": "d6baf93b27b294a4356ecd754a221537545f1a16323041f4c02b607c041ea163"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented public API and error contracts for get_node_by_id/get_node_by_id_v2, verify_glacier_provenance/verify_glacier_provenance_v2, canonical relevance diff/correction/deferred-enrichment, tailoring guard, and ReaderCursorStore/PrincipalTrustRegistry.",
-          "reviewed_code_fingerprint": "48883897a2516a80465b6f75931269bcff105a0b10a849f31dcda7d83f5a6d42",
-          "reviewed_diff_fingerprint": "d519fbef20275223b6d9dc9bdeeb8933fd72d4c1c21b65c84d10a11a724ccd18",
-          "spec_material_hash": "d8ab708e343f95ee74969cca06b07a8a41407df3bcdd77a9575d117b22f056cb"
+          "reason": "Merged PR #245 (#171) interface prose with Workstream C Glacier v2, PRISM, and IBC cursor contracts (#244).",
+          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
+          "reviewed_diff_fingerprint": "9a6c6bc695d1e6a1a107bf5050825abb93b3a86d59c6b8182b52f97c1033a55e",
+          "spec_material_hash": "6f58b2826410ac66216771effaf0d928d60f2decb38483f28a57cf6e72b617db"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Workstream C modifies only library/CLI logic, user docs, and tests; deployment, CI workflows, release packaging, and operational runbooks are unchanged.",
-          "reviewed_code_fingerprint": "48883897a2516a80465b6f75931269bcff105a0b10a849f31dcda7d83f5a6d42",
-          "reviewed_diff_fingerprint": "d519fbef20275223b6d9dc9bdeeb8933fd72d4c1c21b65c84d10a11a724ccd18",
-          "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
+          "reason": "Preserved PR #245 operational prose; Workstream C operational flows remain offline-first and backward compatible.",
+          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
+          "reviewed_diff_fingerprint": "9a6c6bc695d1e6a1a107bf5050825abb93b3a86d59c6b8182b52f97c1033a55e",
+          "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented fail-closed archive/cache/preservation provenance verification, private-source tailoring withholding, and IBC reader cursor isolation, revocation, alias-reassignment, and anti-spoofing guarantees.",
-          "reviewed_code_fingerprint": "48883897a2516a80465b6f75931269bcff105a0b10a849f31dcda7d83f5a6d42",
-          "reviewed_diff_fingerprint": "d519fbef20275223b6d9dc9bdeeb8933fd72d4c1c21b65c84d10a11a724ccd18",
-          "spec_material_hash": "5e1fabd37da164d35638df8587e632eb99b08fb6e509b594c12bd997d4e15d1b"
+          "reason": "Merged PR #245 (#171) security boundaries with Workstream C Glacier provenance verification, tailoring withholding, and IBC revocation controls (#167, #169, #134).",
+          "reviewed_code_fingerprint": "47bc488fa02343ce71d1cdfccf037fcc3230d30b13213745c327e2c01b962c89",
+          "reviewed_diff_fingerprint": "9a6c6bc695d1e6a1a107bf5050825abb93b3a86d59c6b8182b52f97c1033a55e",
+          "spec_material_hash": "c7b083290fa3dd9733e1852c58568b664583d0a69cc520f00a199abac7dfe9df"
         }
       ],
       "state": "APPROVED",
@@ -242,7 +247,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798245381Z"
+      "updated_at": "1798248873Z"
     },
     "trajectory": {
       "active_boundaries": [
