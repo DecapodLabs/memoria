@@ -1769,17 +1769,22 @@ pub trait MemoriaStorageBackend: Send + Sync {
             metadata,
         };
 
-        // Keep each single wire commit <= 2 MiB raw payload (~2.7 MiB base64 JSON) and
-        // <= MAX_OBJECTS_PER_COMMIT so chunked >1 MiB archives stay strictly inside bounded
-        // 4 MiB HTTP wire budgets.
-        const MAX_RAW_BYTES_PER_BATCH: usize = MAX_NATIVE_OBJECT_BYTES * 2;
+        // For hosted cloud HTTP transport (`CloudObjectStore`), bound each write batch to <= 1 MiB
+        // raw payload (~1.39 MiB base64 JSON) so every `/cloud-control` POST stays strictly inside
+        // the 1.5 MiB proxy/edge request cap (#244). Local/in-memory backends preserve 2 MiB batching.
+        let max_raw_bytes_per_batch = if self.backend_kind() == MemoriaBackendKind::CloudObjectStore
+        {
+            MAX_NATIVE_OBJECT_BYTES
+        } else {
+            MAX_NATIVE_OBJECT_BYTES * 2
+        };
         let mut batches: Vec<Vec<BinaryObjectRecord>> = Vec::new();
         let mut cur_batch: Vec<BinaryObjectRecord> = Vec::new();
         let mut cur_bytes: usize = 0;
         for obj in chunk_objs {
             if !cur_batch.is_empty()
                 && (cur_batch.len() >= MAX_OBJECTS_PER_COMMIT
-                    || cur_bytes.saturating_add(obj.byte_len) > MAX_RAW_BYTES_PER_BATCH)
+                    || cur_bytes.saturating_add(obj.byte_len) > max_raw_bytes_per_batch)
             {
                 batches.push(cur_batch);
                 cur_batch = Vec::new();

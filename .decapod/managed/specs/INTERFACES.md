@@ -247,11 +247,19 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
   dependency, and internal failures.
 - [ ] Backward compatibility or migration instructions are published.
 
+## Native MCP Strictness, Retrieval Completeness, Lifecycle Delivery & Intake Receipt Interfaces (`#243`, `#182`, `#99`, `#122`, `#170`, `#167`, `#244`)
+
+- **Native MCP (`src/mcp.rs`):** Enforces runtime `"additionalProperties": false` via `validate_tool_arguments` across tools (`memoria_recall`, `memoria_provenance`, `memoria_status`, `memoria_scan_injection`, `memoria_remember`, `memoria_revise`, `memoria_evidence_v2`, `memoria_verify_provenance`, `memoria_context_pack`), returning JSON-RPC `-32602` with `error.data.code = "unknown_argument"` and `unknown_keys` while preserving `"store_override_denied"` and `"destructive_mutation_unsupported"`. Supports optional `timeout_ms` bounded execution checks, structured `{ timed_out, partial_failure, completeness }` fields, and `revision` + `filter` on `memoria_recall`. `memoria_context_pack` exposes bounded `#170` handoff generation directly over native stdio MCP.
+- **Recall Applicability Labeling & Context-Pack Scope Uncertainty (`src/ops.rs`, `crates/memoria-core/src/views.rs`):** `ops::recall` emits `"current_answer_source": "evidence.remembered_facts"` and labels every item in `matches[]` with `"is_superseded"`, `"superseded_by"`, and `"applicability"` (`"current"` | `"historical_superseded"`) without altering historical retrieval or ranking. `views::build_context_pack` emits `"scope_constrained"` and `"applicability_currency"` (`"current_at_revision"` | `"unknown_under_scoped_view"`) so scoped readers whose access to a correction is revoked receive explicit scope-safe uncertainty without leaking hidden IDs or counts.
+- **Bounded Cloud Archive Chunk Batching (`crates/memoria-core/src/storage_backend.rs`):** `MemoriaStorageBackend::seal_chunked_archive_with_chunk_size` bounds `CloudObjectStore` write batches to `<= MAX_NATIVE_OBJECT_BYTES` (`1 MiB` raw, keeping base64 JSON strictly within a `1.5 MiB` proxy/edge request cap) while preserving `2 MiB` batching for local/in-memory backends and preserving unsealed-archive invisibility and idempotent lost-ack ledger retries.
+- **Retrieval Completeness & Index Identity (`crates/memoria-core/src/{retrieval.rs,archive.rs}`):** `rank_search` and `evidence_query_v2` emit additive `completeness` (`RetrievalCompleteness`) with `corpus_total` strictly omitted whenever `scope_constrained == true`. `IndexManifest` and `MEMR0002` `rank.bin` expose `IndexCompatibilityIdentity` (`preprocessing_version`, `schema_version`, `model_revision`, `embedding_dims`), and `inspect_index` / `try_indexed_rank_checked` report `"incompatible_index_identity"` fail-closed.
+- **Anti-Contamination, Lifecycle Delivery & Intake Receipts (`crates/memoria-core/src/{derived_views.rs,epistemic.rs,lifecycle_delivery.rs,cited_retrieval.rs}`):** Public Rust API exports `evaluate_independent_support_lineage`, `evaluate_node_support_lineage`, `SessionDeliveryLedger`, `BoundedPrefetchCache`, `CaptureExclusionPolicy`, `HostIntegrationPatch`, `IntakeRecordReceipt`, and `retain_cited_content_with_retries`. Qualified by `tests/qualification_243_244_lifecycle_and_mcp.rs` (Scenarios 1–14).
+
 <!-- decapod:codebase-contract:start -->
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (5): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`
+- CLI/RPC/protocol surfaces (6): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -259,8 +267,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (47 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (64 files)
+- Repository signal fingerprint: `1cb1e58d628ab86dda07ab3cd3ae2328c39031831a77d2c1e08535f0e96f488c`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (65 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

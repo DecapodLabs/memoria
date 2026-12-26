@@ -146,6 +146,14 @@
       "proof_refs": [
         "tests/cloud_routing_and_object_cli.rs"
       ]
+    },
+    {
+      "id": "protect-244-synced",
+      "summary": "Reconcile accepted source, reviewed specifications and existing ownership at the new baseline",
+      "input_digest": "sha256:89200bb54d54602b15b69c6d58bf0de2c38040bb7a41b07a3d314934c16b7539",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs"
+      ]
     }
   ],
   "intents": {
@@ -240,6 +248,33 @@
               "src/sync.rs",
               "tests/cloud_routing_and_object_cli.rs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:420478613fca8509b89e95595ea959a8ca24f5c36e44f716ed2b9b18f497ff01",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:3ab28d1538ac64e172054e5b1bd3a1525f141393f1a1e79dc2a72bd87546d0b7",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 0,
+              "round": 3,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:132cf25ac3e173f4208e04a81b85800732de6c5b4ea64037304172cbfc47b75b"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "protect-244-current-reviewed-synced",
+            "touched_paths": [
+              "src/sync.rs",
+              "tests/cloud_routing_and_object_cli.rs"
+            ]
           }
         ],
         "task_id": "test_01marmsj086tfsac"
@@ -250,33 +285,33 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Separate checked worktree integration from ref-only updates. Preserve existing reconciliation and storage.",
-          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
-          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
-          "spec_material_hash": "db35b838e3bf1d12177629cad8a845b3c6f58b441b0d76b9515057ce7b87f730"
+          "reviewed_code_fingerprint": "1cb1e58d628ab86dda07ab3cd3ae2328c39031831a77d2c1e08535f0e96f488c",
+          "reviewed_diff_fingerprint": "0ba060dfbfda08b3fe84012163761bba9b358813cfcf31168aed049c4084d205",
+          "spec_material_hash": "e1107d5b5bfa04e65914f60e2eec2038722e06d0e93a67c6aae7129b07d32d1e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Sync returns an error on a dirty or locked checkout and rejects updating another checked-out branch.",
-          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
-          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
-          "spec_material_hash": "f5eb82107a9995baa98128425a72848f9d7cbea0fe2cc2fbf4a2f33ba69861b8"
+          "reviewed_code_fingerprint": "1cb1e58d628ab86dda07ab3cd3ae2328c39031831a77d2c1e08535f0e96f488c",
+          "reviewed_diff_fingerprint": "0ba060dfbfda08b3fe84012163761bba9b358813cfcf31168aed049c4084d205",
+          "spec_material_hash": "9d9f9a850c0735ca9d43ffc92f5e82c262bbc0f581aed775e5217e2f14db746a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Existing commands and routing are retained. No new storage, service or deployment changes.",
-          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
-          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
+          "reviewed_code_fingerprint": "1cb1e58d628ab86dda07ab3cd3ae2328c39031831a77d2c1e08535f0e96f488c",
+          "reviewed_diff_fingerprint": "0ba060dfbfda08b3fe84012163761bba9b358813cfcf31168aed049c4084d205",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Existing backend access and storage permissions are unchanged. A checkout failure confers no new authority.",
-          "reviewed_code_fingerprint": "d38d426ed30233f4832ace4f34374e86f6340c3b44a7e16be32404481ba79aed",
-          "reviewed_diff_fingerprint": "5e9efc4796ef9c7600a57f8005ce7c3d031ef722935a7e0d34e55dbe962dc8fd",
-          "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
+          "reviewed_code_fingerprint": "1cb1e58d628ab86dda07ab3cd3ae2328c39031831a77d2c1e08535f0e96f488c",
+          "reviewed_diff_fingerprint": "0ba060dfbfda08b3fe84012163761bba9b358813cfcf31168aed049c4084d205",
+          "spec_material_hash": "dcb9e36142e18f57e531af2355d59827cd2c72ed5aac89b6154618505c2905d1"
         }
       ],
       "state": "APPROVED",
@@ -287,16 +322,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798271358Z"
+      "updated_at": "1798273327Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:7d24f0012b3b8ec30a63f927ccd0837405bd56cebece2f3c618a2000873d94d7",
+      "artifact_hash": "sha256:acf5e955ae2fc7b4bd2708229f432815f075a0be3890c867c832fe2f946077ab",
       "checks": [
         {
           "name": "focused",
+          "status": "passed"
+        },
+        {
+          "name": "integrated",
           "status": "passed"
         }
       ],
@@ -328,10 +367,17 @@
             "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MARMTBVN7GRD25EYNPCB9X6M",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MARMTBRFPH4NVM54EBWHQFB8",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MARMTBVN7GRD25EYNPCB9X6M": {
@@ -369,6 +415,21 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "Reconciled #257 through workspace reconcile. The eight CLI, nine object and state machine, six HTTP and twelve lifecycle checks passed on the combined source."
+                ],
+                "proof_refs": [
+                  "integrated"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -377,7 +438,8 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Eight routing and checkout tests passed. Independent clean, dirty, index-locked and competing writer replays checked HEAD, index and file contents. Nine object and state machine tests passed."
+        "Eight routing and checkout tests passed. Independent clean, dirty, index-locked and competing writer replays checked HEAD, index and file contents. Nine object and state machine tests passed.",
+        "Reconciled #257 through workspace reconcile. The eight CLI, nine object and state machine, six HTTP and twelve lifecycle checks passed on the combined source."
       ],
       "inspected_files": [
         "src/sync.rs",

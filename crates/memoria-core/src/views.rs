@@ -2274,12 +2274,17 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     };
 
     let approx_tokens = delivered_bytes.div_ceil(4);
-    let denied_json =
-        if req.redact_omitted_counts && (req.max_sensitivity.is_some() || req.grant.is_some()) {
-            JsonValue::Null
-        } else {
-            json!(denied_or_redacted)
-        };
+    let scope_constrained = req.max_sensitivity.is_some() || req.grant.is_some();
+    let applicability_currency = if scope_constrained {
+        "unknown_under_scoped_view"
+    } else {
+        "current_at_revision"
+    };
+    let denied_json = if req.redact_omitted_counts && scope_constrained {
+        JsonValue::Null
+    } else {
+        json!(denied_or_redacted)
+    };
 
     let delta_json = json!({
         "checkpoint": checkpoint,
@@ -2315,6 +2320,8 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
             "delta": delta_json,
             "budget": budget_json,
             "next_cursor": next_cursor,
+            "scope_constrained": scope_constrained,
+            "applicability_currency": applicability_currency,
             "denied_or_redacted_count": denied_json,
             "stable_facts": stable_facts,
             "open_disputes": open_dispute_items,
@@ -2340,6 +2347,8 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
         "budget": budget_json,
         "next_cursor": next_cursor,
         "truncated": next_cursor.is_some(),
+        "scope_constrained": scope_constrained,
+        "applicability_currency": applicability_currency,
         "denied_or_redacted_count": denied_json,
         "stable_facts": stable_facts,
         "open_disputes": open_dispute_items,

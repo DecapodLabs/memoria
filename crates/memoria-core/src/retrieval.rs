@@ -48,6 +48,36 @@ pub enum SearchCoverage {
     },
 }
 
+/// Granular, non-leaking retrieval completeness status (#182, #244).
+/// Distinguishes exhaustive authorized absence from candidate ceiling, budget truncation,
+/// unavailable-index fallback, partial execution, and invalidated/withdrawn evidence filtering.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalCompletenessStatus {
+    ExhaustiveWithinAuthorizedDomain,
+    CandidateCeilingReached,
+    BudgetTruncated,
+    IndexUnavailableFallback,
+    PartialExecution,
+    InvalidatedEvidenceFiltered,
+}
+
+/// Additive, non-leaking retrieval completeness metadata emitted alongside `coverage` (#182, #244).
+///
+/// Privacy invariant: `corpus_total` is ALWAYS `None` (omitted from JSON) whenever
+/// `scope_constrained == true` so unauthorized corpus totals or existence never leak.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct RetrievalCompleteness {
+    pub status: RetrievalCompletenessStatus,
+    pub pinned_revision: String,
+    pub scope_constrained: bool,
+    pub authorized_scanned: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corpus_total: Option<usize>,
+    pub index_status: String,
+    pub invalidated_or_withdrawn_excluded: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SemanticMode {
@@ -1320,12 +1350,16 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         .unwrap_or(DEFAULT_FUZZY_CANDIDATE_BUDGET)
         .max(1);
 
-    // Fast path (#99 + #133): when a SHA-256-verified revision-bound `rank.bin` inverted index
-    // exists under `<git-common-dir>/memoria/index/<tree>/`, score BM25 directly over matching
-    // posting lists (with bounded fuzzy candidate selection on zero-token-overlap queries) and
-    // read only top candidate blobs from Git (falling back transparently on any miss).
+    let scope_constrained = !req.denied_sources.is_empty() || predicate.is_some();
+
+    // Fast path (#99 + #133 + #182 + #244): when a SHA-256-verified, compatibility-checked
+    // revision-bound `rank.bin` inverted index exists under `<git-common-dir>/memoria/index/<tree>/`,
+    // score BM25 directly over matching posting lists. When an existing index fails compatibility
+    // identity checks, reject it fail-closed and trigger deterministic reconstruction from
+    // canonical Git records (falling back to canonical scan if reconstruction is unavailable).
+    let mut canonical_index_status = "canonical_scan";
     if predicate.is_none() {
-        if let Ok(Some(indexed)) = crate::archive::try_indexed_rank(
+        let first_attempt = crate::archive::try_indexed_rank_checked(
             &commit,
             &req.query,
             use_semantic,
@@ -1338,8 +1372,77 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
             fuzzy_vocab_budget,
             fuzzy_candidate_budget,
             &req.denied_sources,
-        ) {
+        );
+        let resolved_indexed: Option<(crate::archive::IndexedRankResult, &'static str)> =
+            match first_attempt {
+                Ok(crate::archive::IndexedRankOutcome::Hit(indexed)) => Some((indexed, "indexed")),
+                Ok(crate::archive::IndexedRankOutcome::IncompatibleIdentity(_)) => {
+                    // Fail closed on incompatible index, then deterministically rebuild from canonical Git.
+                    if crate::archive::build_index(
+                        &commit,
+                        crate::archive::DEFAULT_PARTITION_WINDOW_SECS,
+                    )
+                    .is_ok()
+                    {
+                        match crate::archive::try_indexed_rank_checked(
+                            &commit,
+                            &req.query,
+                            use_semantic,
+                            req.time_from,
+                            req.time_to,
+                            &req.labels,
+                            req.include_graph_hops,
+                            limit,
+                            min_score,
+                            fuzzy_vocab_budget,
+                            fuzzy_candidate_budget,
+                            &req.denied_sources,
+                        ) {
+                            Ok(crate::archive::IndexedRankOutcome::Hit(rebuilt)) => {
+                                Some((rebuilt, "index_incompatible_rebuilt"))
+                            }
+                            _ => {
+                                canonical_index_status = "index_unavailable_fallback";
+                                None
+                            }
+                        }
+                    } else {
+                        canonical_index_status = "index_unavailable_fallback";
+                        None
+                    }
+                }
+                Ok(crate::archive::IndexedRankOutcome::Unavailable(_)) | Err(_) => {
+                    canonical_index_status = "index_unavailable_fallback";
+                    None
+                }
+                Ok(
+                    crate::archive::IndexedRankOutcome::Absent
+                    | crate::archive::IndexedRankOutcome::BypassedForScopedScan,
+                ) => None,
+            };
+
+        if let Some((indexed, idx_status)) = resolved_indexed {
             let no_credible_match = indexed.items.is_empty();
+            let (authorized_scanned, raw_total, coverage_bounded) = match &indexed.coverage {
+                SearchCoverage::Complete { scanned, total } => (*scanned, *total, false),
+                SearchCoverage::Bounded { scanned, total, .. } => (*scanned, *total, true),
+            };
+            let completeness_status = if coverage_bounded || indexed.total_candidates > indexed.items.len() {
+                RetrievalCompletenessStatus::CandidateCeilingReached
+            } else if no_credible_match && indexed.invalidated_or_withdrawn_excluded {
+                RetrievalCompletenessStatus::InvalidatedEvidenceFiltered
+            } else {
+                RetrievalCompletenessStatus::ExhaustiveWithinAuthorizedDomain
+            };
+            let completeness = RetrievalCompleteness {
+                status: completeness_status,
+                pinned_revision: commit.clone(),
+                scope_constrained,
+                authorized_scanned,
+                corpus_total: if scope_constrained { None } else { Some(raw_total) },
+                index_status: idx_status.to_owned(),
+                invalidated_or_withdrawn_excluded: indexed.invalidated_or_withdrawn_excluded,
+            };
             return Ok(json!({
                 "version": VERSION,
                 "revision": commit,
@@ -1358,6 +1461,7 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
                 "total_candidates": indexed.total_candidates,
                 "candidates_fetched": indexed.candidates_fetched,
                 "coverage": indexed.coverage,
+                "completeness": completeness,
                 "no_credible_match": no_credible_match,
                 "hits": indexed.items,
             }));
@@ -1365,6 +1469,23 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
     }
 
     let snap = Snapshot::load(&commit)?;
+    let invalidated_or_withdrawn_excluded = snap.records.iter().any(|(&id, node)| {
+        // Non-interference: never let unauthorized/denied records flip this boolean.
+        if !req.denied_sources.is_empty()
+            && source_is_denied(
+                snap.graph.sources.get(&node.source).map(String::as_str),
+                &req.denied_sources,
+            )
+        {
+            return false;
+        }
+        if let Some(ref pred) = predicate {
+            if !pred.matches(node.metadata) {
+                return false;
+            }
+        }
+        node.payload == "[REDACTED]" || crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+    });
     let (hits, n_docs) = score_corpus_filtered(
         &snap,
         &req.query,
@@ -1442,6 +1563,28 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         scanned: n_docs,
         total: n_docs,
     };
+    let completeness_status = if canonical_index_status == "index_unavailable_fallback" {
+        RetrievalCompletenessStatus::IndexUnavailableFallback
+    } else if total_candidates > items.len() {
+        RetrievalCompletenessStatus::CandidateCeilingReached
+    } else if no_credible_match && invalidated_or_withdrawn_excluded {
+        RetrievalCompletenessStatus::InvalidatedEvidenceFiltered
+    } else {
+        RetrievalCompletenessStatus::ExhaustiveWithinAuthorizedDomain
+    };
+    let completeness = RetrievalCompleteness {
+        status: completeness_status,
+        pinned_revision: commit.clone(),
+        scope_constrained,
+        authorized_scanned: n_docs,
+        corpus_total: if scope_constrained {
+            None
+        } else {
+            Some(snap.records.len())
+        },
+        index_status: canonical_index_status.to_owned(),
+        invalidated_or_withdrawn_excluded,
+    };
 
     Ok(json!({
         "version": VERSION,
@@ -1461,6 +1604,7 @@ pub fn rank_search(req: &RankRequest) -> Result<Value> {
         "total_candidates": total_candidates,
         "candidates_fetched": n_docs,
         "coverage": coverage,
+        "completeness": completeness,
         "no_credible_match": no_credible_match,
         "hits": items,
     }))
@@ -2961,6 +3105,29 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
     let commit = revision(&req.revision)?;
     let snap = Snapshot::load(&commit)?;
     let truth = TruthIndex::from_snapshot(&snap);
+    let scope_constrained = req.max_sensitivity.is_some();
+    let mut authorized_scanned = 0usize;
+    let mut invalidated_or_withdrawn_excluded = false;
+    for (&id, rec) in &snap.records {
+        // Non-interference: check sensitivity boundary BEFORE inspecting withdrawn/redacted state.
+        if let Some(max_s) = req.max_sensitivity {
+            if !rec
+                .metadata
+                .get(Field::Sensitivity)
+                .is_some_and(|v| v.code() <= max_s)
+            {
+                continue;
+            }
+        }
+        let is_invalidated = rec.payload == "[REDACTED]"
+            || crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+            || truth.withdrawn.contains(&id);
+        if is_invalidated {
+            invalidated_or_withdrawn_excluded = true;
+        } else {
+            authorized_scanned += 1;
+        }
+    }
 
     let hits = score_corpus(&snap, &req.query, true);
     let min_threshold = 0.15_f64;
@@ -2983,6 +3150,23 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
     }
 
     if raw_qualifying.is_empty() {
+        let completeness = RetrievalCompleteness {
+            status: if invalidated_or_withdrawn_excluded {
+                RetrievalCompletenessStatus::InvalidatedEvidenceFiltered
+            } else {
+                RetrievalCompletenessStatus::ExhaustiveWithinAuthorizedDomain
+            },
+            pinned_revision: commit.clone(),
+            scope_constrained,
+            authorized_scanned,
+            corpus_total: if scope_constrained {
+                None
+            } else {
+                Some(snap.records.len())
+            },
+            index_status: "canonical_scan".to_owned(),
+            invalidated_or_withdrawn_excluded,
+        };
         return Ok(json!({
             "version": VERSION,
             "revision": commit,
@@ -2998,6 +3182,7 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
             "contrary_evidence": [],
             "missing_context": [],
             "remembered_facts": [],
+            "completeness": completeness,
             "budget": {
                 "max_tokens": req.max_tokens,
                 "max_bytes": req.max_bytes,
@@ -3189,6 +3374,33 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
     }
 
     let tokens_used = estimate_serialized_tokens(running_bytes);
+    let completeness_status = if truncated_by_budget {
+        RetrievalCompletenessStatus::BudgetTruncated
+    } else if facts.is_empty()
+        && (any_superseded || invalidated_or_withdrawn_excluded || !missing_context.is_empty())
+    {
+        RetrievalCompletenessStatus::InvalidatedEvidenceFiltered
+    } else if terminal_ids.len() > facts.len() {
+        RetrievalCompletenessStatus::CandidateCeilingReached
+    } else {
+        RetrievalCompletenessStatus::ExhaustiveWithinAuthorizedDomain
+    };
+    let completeness = RetrievalCompleteness {
+        status: completeness_status,
+        pinned_revision: commit.clone(),
+        scope_constrained,
+        authorized_scanned,
+        corpus_total: if scope_constrained {
+            None
+        } else {
+            Some(snap.records.len())
+        },
+        index_status: "canonical_scan".to_owned(),
+        invalidated_or_withdrawn_excluded: invalidated_or_withdrawn_excluded
+            || missing_context
+                .iter()
+                .any(|m| m.contains("suppressed") || m.contains("redacted")),
+    };
     Ok(json!({
         "version": VERSION,
         "revision": commit,
@@ -3204,6 +3416,7 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
         "contrary_evidence": contrary_evidence,
         "missing_context": missing_context,
         "remembered_facts": facts,
+        "completeness": completeness,
         "budget": {
             "max_tokens": req.max_tokens,
             "max_bytes": req.max_bytes,

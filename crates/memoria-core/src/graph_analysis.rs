@@ -978,7 +978,12 @@ pub fn audit_graph_integrity(rev: &str, check_derived_index: bool) -> Result<Jso
 
     if check_derived_index {
         match inspect_index(&commit, &valid_record_ids) {
-            Ok(status) if matches!(status, "corrupt" | "stale" | "unavailable") => {
+            Ok(status)
+                if matches!(
+                    status,
+                    "corrupt" | "stale" | "unavailable" | "incompatible_index_identity"
+                ) =>
+            {
                 integrity_errors.push(json!({
                     "code": "DERIVED_INDEX_CORRUPT_OR_STALE",
                     "detail": status,

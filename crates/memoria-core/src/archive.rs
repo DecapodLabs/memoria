@@ -27,7 +27,66 @@ type Result<T> = std::result::Result<T, String>;
 
 pub const ARCHIVE_SCHEMA_VERSION: u8 = 1;
 pub const INDEX_SCHEMA_VERSION: u8 = 1;
+pub const INDEX_PREPROCESSING_VERSION: &str = "memoria.preprocess.v2.cjk_stem_v1";
+pub const INDEX_MODEL_REVISION: Option<&str> = None;
+pub const INDEX_EMBEDDING_DIMS: Option<u32> = None;
 pub const DEFAULT_PARTITION_WINDOW_SECS: u64 = 86_400 * 30; // 30-day time partitions
+
+/// Explicit compatibility identity for derived search indexes (#99, #182, #244).
+/// Any mismatch in preprocessing, schema version, model revision, or embedding dimensions
+/// causes fail-closed rejection and deterministic reconstruction from canonical Git records.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IndexCompatibilityIdentity {
+    pub index_format_version: u8,
+    pub preprocessing_version: String,
+    pub schema_version: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedding_dims: Option<u32>,
+}
+
+impl IndexCompatibilityIdentity {
+    /// Expected runtime compatibility identity for the model-free canonical baseline.
+    pub fn expected_runtime() -> Self {
+        Self {
+            index_format_version: INDEX_SCHEMA_VERSION,
+            preprocessing_version: INDEX_PREPROCESSING_VERSION.to_owned(),
+            schema_version: VERSION,
+            model_revision: INDEX_MODEL_REVISION.map(str::to_owned),
+            embedding_dims: INDEX_EMBEDDING_DIMS,
+        }
+    }
+
+    /// Deterministic 32-byte digest embedded in `rank.bin` (`MEMR0002`) headers.
+    pub fn identity_digest_bytes(&self) -> [u8; 32] {
+        let model = self.model_revision.as_deref().unwrap_or("none");
+        let dims = self
+            .embedding_dims
+            .map(|d| d.to_string())
+            .unwrap_or_else(|| "none".to_owned());
+        let canonical = format!(
+            "memoria.index_identity.v1\n{}\n{}\n{}\n{}\n{}",
+            self.index_format_version, self.preprocessing_version, self.schema_version, model, dims
+        );
+        let hex = sha256_hex(canonical.as_bytes());
+        decode_hex_32(&hex).expect("sha256_hex always emits 64 hex chars")
+    }
+}
+
+fn decode_hex_32(hex: &str) -> Option<[u8; 32]> {
+    if hex.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    let b = hex.as_bytes();
+    for i in 0..32 {
+        let hi = (b[i * 2] as char).to_digit(16)?;
+        let lo = (b[i * 2 + 1] as char).to_digit(16)?;
+        out[i] = ((hi << 4) | lo) as u8;
+    }
+    Some(out)
+}
 
 /// Instrumented read counters proving selective payload reads vs full scans (#57).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,23 +138,71 @@ pub struct ArchiveManifest {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct IndexManifest {
-    version: u8,
-    commit: String,
-    note_data_tree: String,
-    graph_sha256: String,
-    partition_window_secs: u64,
-    partitions: Vec<PartitionMeta>,
+pub struct IndexManifest {
+    pub version: u8,
+    #[serde(default)]
+    pub preprocessing_version: String,
+    #[serde(default)]
+    pub schema_version: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedding_dims: Option<u32>,
+    pub commit: String,
+    pub note_data_tree: String,
+    pub graph_sha256: String,
+    pub partition_window_secs: u64,
+    pub partitions: Vec<PartitionMeta>,
+}
+
+impl IndexManifest {
+    /// Fail-closed compatibility check against the active runtime identity (#99, #182, #244).
+    /// Legacy manifests missing `preprocessing_version` or `schema_version` deserialize safely
+    /// via `#[serde(default)]` and are deterministically rejected here.
+    pub fn check_compatibility(&self) -> std::result::Result<(), String> {
+        let expected = IndexCompatibilityIdentity::expected_runtime();
+        if self.version != expected.index_format_version {
+            return Err(format!(
+                "index format version {} != expected {}",
+                self.version, expected.index_format_version
+            ));
+        }
+        if self.preprocessing_version != expected.preprocessing_version {
+            return Err(format!(
+                "preprocessing_version '{}' != expected '{}'",
+                self.preprocessing_version, expected.preprocessing_version
+            ));
+        }
+        if self.schema_version != expected.schema_version {
+            return Err(format!(
+                "schema_version {} != expected {}",
+                self.schema_version, expected.schema_version
+            ));
+        }
+        if self.model_revision != expected.model_revision {
+            return Err(format!(
+                "model_revision {:?} != expected {:?}",
+                self.model_revision, expected.model_revision
+            ));
+        }
+        if self.embedding_dims != expected.embedding_dims {
+            return Err(format!(
+                "embedding_dims {:?} != expected {:?}",
+                self.embedding_dims, expected.embedding_dims
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct PartitionMeta {
-    bucket: u64,
-    file: String,
-    min_ts: u64,
-    max_ts: u64,
-    node_count: usize,
-    sha256: String,
+pub struct PartitionMeta {
+    pub bucket: u64,
+    pub file: String,
+    pub min_ts: u64,
+    pub max_ts: u64,
+    pub node_count: usize,
+    pub sha256: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -732,8 +839,13 @@ pub fn build_index(rev: &str, partition_window_secs: u64) -> Result<Value> {
     atomic_write(&idx_dir.join("rank.sha256"), rank_sha.as_bytes())?;
     total_index_bytes += rank_bytes.len() + rank_sha.len();
 
+    let identity = IndexCompatibilityIdentity::expected_runtime();
     let manifest = IndexManifest {
-        version: INDEX_SCHEMA_VERSION,
+        version: identity.index_format_version,
+        preprocessing_version: identity.preprocessing_version.clone(),
+        schema_version: identity.schema_version,
+        model_revision: identity.model_revision.clone(),
+        embedding_dims: identity.embedding_dims,
         commit: commit.clone(),
         note_data_tree: tree_oid.clone(),
         graph_sha256,
@@ -749,6 +861,10 @@ pub fn build_index(rev: &str, partition_window_secs: u64) -> Result<Value> {
         "status": "indexed",
         "commit": commit,
         "note_data_tree": tree_oid,
+        "preprocessing_version": identity.preprocessing_version,
+        "schema_version": identity.schema_version,
+        "model_revision": identity.model_revision,
+        "embedding_dims": identity.embedding_dims,
         "partitions": manifest.partitions.len(),
         "nodes": ordered_ids.len(),
         "index_bytes": total_index_bytes
@@ -778,7 +894,7 @@ pub(crate) fn try_indexed_retrieve(
         Err(_) => return Ok(None),
     };
     let manifest: IndexManifest = match serde_json::from_slice::<IndexManifest>(&manifest_bytes) {
-        Ok(m) if m.version == INDEX_SCHEMA_VERSION && m.note_data_tree == tree_oid => m,
+        Ok(m) if m.check_compatibility().is_ok() && m.note_data_tree == tree_oid => m,
         _ => return Ok(None),
     };
 
@@ -1062,7 +1178,8 @@ pub fn verify_canonical_parity(commit: &str) -> Result<usize> {
     Ok(snap.records.len())
 }
 
-const RANK_BIN_MAGIC: &[u8; 8] = b"MEMR0001";
+pub const RANK_BIN_MAGIC: &[u8; 8] = b"MEMR0002";
+const RANK_BIN_HEADER_BYTES: usize = 60; // 8 magic + 32 identity sha256 + 4 n_docs + 8 dl_lex + 8 dl_stem
 const RANK_DOC_ROW_BYTES: usize = 37;
 const RANK_DIR_ROW_BYTES: usize = 14;
 
@@ -1127,8 +1244,11 @@ fn encode_rank_bin(
     stem_postings: &Map<String, Vec<(u32, u16)>>,
     lex_postings: &Map<String, Vec<(u32, u16)>>,
 ) -> Vec<u8> {
-    let mut out = Vec::with_capacity(28 + docs.len() * RANK_DOC_ROW_BYTES + 4096);
+    let identity_bytes = IndexCompatibilityIdentity::expected_runtime().identity_digest_bytes();
+    let mut out =
+        Vec::with_capacity(RANK_BIN_HEADER_BYTES + docs.len() * RANK_DOC_ROW_BYTES + 4096);
     out.extend_from_slice(RANK_BIN_MAGIC);
+    out.extend_from_slice(&identity_bytes);
     out.extend_from_slice(&(docs.len() as u32).to_le_bytes());
     out.extend_from_slice(&total_dl_lex.to_le_bytes());
     out.extend_from_slice(&total_dl_stem.to_le_bytes());
@@ -1195,19 +1315,31 @@ fn lookup_postings<'a>(
     None
 }
 
-pub(crate) struct IndexedRankResult {
+pub struct IndexedRankResult {
     pub total_candidates: usize,
     pub candidates_fetched: usize,
     pub coverage: crate::retrieval::SearchCoverage,
+    pub invalidated_or_withdrawn_excluded: bool,
     pub items: Vec<Value>,
 }
 
+/// Typed outcome of attempting indexed rank lookup so callers distinguish absent indexes,
+/// incompatible index identity (requiring deterministic rebuild), and unavailable/corrupt
+/// index fallback (#99, #182, #244).
+pub enum IndexedRankOutcome {
+    Hit(IndexedRankResult),
+    Absent,
+    BypassedForScopedScan,
+    IncompatibleIdentity(String),
+    Unavailable(String),
+}
+
 /// Selective indexed BM25 + bounded fuzzy candidate selection + hybrid trigram + bounded graph-hop
-/// ranking using `rank.bin` (#99 + #133).
-/// Returns `Ok(None)` whenever `rank.bin` is missing, stale, corrupt, or when intra-store denied
-/// sources require exact DF/IDF recomputation over permitted records.
+/// ranking using `rank.bin` (#99 + #133 + #182 + #244).
+/// Fails closed (returns `Ok(None)`) whenever `rank.bin` or `manifest.json` is missing, stale,
+/// corrupt, or fails runtime compatibility identity verification.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn try_indexed_rank(
+pub fn try_indexed_rank(
     commit: &str,
     query: &str,
     use_semantic: bool,
@@ -1221,38 +1353,91 @@ pub(crate) fn try_indexed_rank(
     fuzzy_candidate_budget: usize,
     denied_sources: &[String],
 ) -> Result<Option<IndexedRankResult>> {
+    match try_indexed_rank_checked(
+        commit,
+        query,
+        use_semantic,
+        time_from,
+        time_to,
+        filter_labels,
+        include_graph_hops,
+        limit,
+        min_score,
+        fuzzy_vocab_budget,
+        fuzzy_candidate_budget,
+        denied_sources,
+    )? {
+        IndexedRankOutcome::Hit(res) => Ok(Some(res)),
+        _ => Ok(None),
+    }
+}
+
+/// Detailed indexed rank lookup returning a typed outcome distinguishing absent,
+/// incompatible identity, and corrupt/unavailable fallback.
+#[allow(clippy::too_many_arguments)]
+pub fn try_indexed_rank_checked(
+    commit: &str,
+    query: &str,
+    use_semantic: bool,
+    time_from: Option<u64>,
+    time_to: Option<u64>,
+    filter_labels: &[String],
+    include_graph_hops: u8,
+    limit: usize,
+    min_score: f64,
+    fuzzy_vocab_budget: usize,
+    fuzzy_candidate_budget: usize,
+    denied_sources: &[String],
+) -> Result<IndexedRankOutcome> {
     // When intra-store denied_sources are specified, fall back to canonical permitted-only scan
     // so denied records never influence n_docs, avgdl, or DF/IDF statistics (#133).
     if !denied_sources.is_empty() {
-        return Ok(None);
+        return Ok(IndexedRankOutcome::BypassedForScopedScan);
     }
     let Some(tree_oid) = note_tree_oid(commit)? else {
-        return Ok(None);
+        return Ok(IndexedRankOutcome::Absent);
     };
     let dir = memoria_derived_dir()?;
     let idx_dir = dir.join("index").join(&tree_oid);
-    let rank_bytes = match fs::read(idx_dir.join("rank.bin")) {
-        Ok(b) => b,
-        Err(_) => return Ok(None),
-    };
-    let expected_sha = match fs::read_to_string(idx_dir.join("rank.sha256")) {
-        Ok(s) => s.trim().to_owned(),
-        Err(_) => return Ok(None),
-    };
-    if sha256_hex(&rank_bytes) != expected_sha || rank_bytes.len() < 28 {
-        return Ok(None);
-    }
-    if &rank_bytes[0..8] != RANK_BIN_MAGIC {
-        return Ok(None);
+    if !idx_dir.exists() {
+        return Ok(IndexedRankOutcome::Absent);
     }
     let manifest_bytes = match fs::read(idx_dir.join("manifest.json")) {
         Ok(b) => b,
-        Err(_) => return Ok(None),
+        Err(_) => return Ok(IndexedRankOutcome::Unavailable("missing_manifest".into())),
     };
     let manifest: IndexManifest = match serde_json::from_slice::<IndexManifest>(&manifest_bytes) {
-        Ok(m) if m.version == INDEX_SCHEMA_VERSION && m.note_data_tree == tree_oid => m,
-        _ => return Ok(None),
+        Ok(m) => m,
+        Err(_) => return Ok(IndexedRankOutcome::Unavailable("invalid_manifest".into())),
     };
+    if let Err(reason) = manifest.check_compatibility() {
+        return Ok(IndexedRankOutcome::IncompatibleIdentity(reason));
+    }
+    if manifest.note_data_tree != tree_oid {
+        return Ok(IndexedRankOutcome::Unavailable("tree_mismatch".into()));
+    }
+    let rank_bytes = match fs::read(idx_dir.join("rank.bin")) {
+        Ok(b) => b,
+        Err(_) => return Ok(IndexedRankOutcome::Unavailable("missing_rank_bin".into())),
+    };
+    let expected_sha = match fs::read_to_string(idx_dir.join("rank.sha256")) {
+        Ok(s) => s.trim().to_owned(),
+        Err(_) => return Ok(IndexedRankOutcome::Unavailable("missing_rank_sha256".into())),
+    };
+    if sha256_hex(&rank_bytes) != expected_sha {
+        return Ok(IndexedRankOutcome::Unavailable("rank_sha256_mismatch".into()));
+    }
+    if rank_bytes.len() < RANK_BIN_HEADER_BYTES || &rank_bytes[0..8] != RANK_BIN_MAGIC {
+        return Ok(IndexedRankOutcome::IncompatibleIdentity(
+            "rank_bin_magic_mismatch".into(),
+        ));
+    }
+    let expected_identity_bytes = IndexCompatibilityIdentity::expected_runtime().identity_digest_bytes();
+    if rank_bytes[8..40] != expected_identity_bytes {
+        return Ok(IndexedRankOutcome::IncompatibleIdentity(
+            "rank_bin_identity_digest_mismatch".into(),
+        ));
+    }
 
     // Load ONLY `note-data/graph` (1 Git object, skipping `ls-tree` on 50k+ entries!).
     let graph_bytes = match git(
@@ -1260,38 +1445,41 @@ pub(crate) fn try_indexed_rank(
         &[],
     ) {
         Ok(b) => b,
-        Err(_) => return Ok(None),
+        Err(_) => return Ok(IndexedRankOutcome::Unavailable("graph_blob_read_failed".into())),
     };
     if sha256_hex(&graph_bytes) != manifest.graph_sha256 {
-        return Ok(None);
+        return Ok(IndexedRankOutcome::Unavailable("graph_sha256_mismatch".into()));
     }
     let graph: Graph = match serde_json::from_slice(&graph_bytes) {
         Ok(g) => g,
-        Err(_) => return Ok(None),
+        Err(_) => return Ok(IndexedRankOutcome::Unavailable("invalid_graph_json".into())),
     };
 
-    let n_docs = u32::from_le_bytes(rank_bytes[8..12].try_into().unwrap()) as usize;
-    let total_dl_lex = u64::from_le_bytes(rank_bytes[12..20].try_into().unwrap());
-    let total_dl_stem = u64::from_le_bytes(rank_bytes[20..28].try_into().unwrap());
-    let doc_table_start = 28usize;
+    let n_docs = u32::from_le_bytes(rank_bytes[40..44].try_into().unwrap()) as usize;
+    let total_dl_lex = u64::from_le_bytes(rank_bytes[44..52].try_into().unwrap());
+    let total_dl_stem = u64::from_le_bytes(rank_bytes[52..60].try_into().unwrap());
+    let doc_table_start = RANK_BIN_HEADER_BYTES;
     let Some(doc_table_end) =
         doc_table_start.checked_add(n_docs.checked_mul(RANK_DOC_ROW_BYTES).unwrap_or(usize::MAX))
     else {
-        return Ok(None);
+        return Ok(IndexedRankOutcome::Unavailable("doc_table_overflow".into()));
     };
     if doc_table_end > rank_bytes.len() {
-        return Ok(None);
+        return Ok(IndexedRankOutcome::Unavailable("doc_table_truncated".into()));
     }
     let doc_table = &rank_bytes[doc_table_start..doc_table_end];
     let Some((stem_dir, stem_terms, stem_post, lex_off)) =
         parse_inverted_section(&rank_bytes, doc_table_end)
     else {
-        return Ok(None);
+        return Ok(IndexedRankOutcome::Unavailable("stem_section_corrupt".into()));
     };
     let Some((lex_dir, lex_terms, lex_post, _)) = parse_inverted_section(&rank_bytes, lex_off)
     else {
-        return Ok(None);
+        return Ok(IndexedRankOutcome::Unavailable("lex_section_corrupt".into()));
     };
+
+    let invalidated_or_withdrawn_excluded = graph.nodes.len() > n_docs
+        || (0..n_docs).any(|idx| doc_table[idx * RANK_DOC_ROW_BYTES + 16] != 0);
 
     let mut filter_label_ids: Set<u32> = Set::new();
     for raw in filter_labels {
@@ -1309,13 +1497,14 @@ pub(crate) fn try_indexed_rank(
         }
     }
     if !filter_labels.is_empty() && filter_label_ids.is_empty() {
-        return Ok(Some(IndexedRankResult {
+        return Ok(IndexedRankOutcome::Hit(IndexedRankResult {
             total_candidates: 0,
             candidates_fetched: 0,
             coverage: crate::retrieval::SearchCoverage::Complete {
                 scanned: n_docs,
                 total: n_docs,
             },
+            invalidated_or_withdrawn_excluded,
             items: Vec::new(),
         }));
     }
@@ -1323,13 +1512,14 @@ pub(crate) fn try_indexed_rank(
     let (q_terms, q_syns, content_query_str) =
         crate::retrieval::query_terms_and_synonyms(query, use_semantic);
     if q_terms.is_empty() && q_syns.is_empty() {
-        return Ok(Some(IndexedRankResult {
+        return Ok(IndexedRankOutcome::Hit(IndexedRankResult {
             total_candidates: 0,
             candidates_fetched: 0,
             coverage: crate::retrieval::SearchCoverage::Complete {
                 scanned: n_docs,
                 total: n_docs,
             },
+            invalidated_or_withdrawn_excluded,
             items: Vec::new(),
         }));
     }
@@ -1436,10 +1626,11 @@ pub(crate) fn try_indexed_rank(
 
     if scores.is_empty() {
         if !use_semantic {
-            return Ok(Some(IndexedRankResult {
+            return Ok(IndexedRankOutcome::Hit(IndexedRankResult {
                 total_candidates: 0,
                 candidates_fetched: 0,
                 coverage,
+                invalidated_or_withdrawn_excluded,
                 items: Vec::new(),
             }));
         }
@@ -1450,10 +1641,11 @@ pub(crate) fn try_indexed_rank(
         // coverage metadata whenever a hard budget is reached.
         let raw_q = crate::retrieval::content_query_tokens(query, true);
         if raw_q.is_empty() {
-            return Ok(Some(IndexedRankResult {
+            return Ok(IndexedRankOutcome::Hit(IndexedRankResult {
                 total_candidates: 0,
                 candidates_fetched: 0,
                 coverage,
+                invalidated_or_withdrawn_excluded,
                 items: Vec::new(),
             }));
         }
@@ -1565,10 +1757,11 @@ pub(crate) fn try_indexed_rank(
         }
 
         if scores.is_empty() {
-            return Ok(Some(IndexedRankResult {
+            return Ok(IndexedRankOutcome::Hit(IndexedRankResult {
                 total_candidates: 0,
                 candidates_fetched: 0,
                 coverage,
+                invalidated_or_withdrawn_excluded,
                 items: Vec::new(),
             }));
         }
@@ -1671,7 +1864,11 @@ pub(crate) fn try_indexed_rank(
     for ((id, _), raw) in fetch_ids.iter().zip(raw_blobs.iter()) {
         let dg = match Datagram::decode(raw, &graph) {
             Ok(d) => d,
-            Err(_) => return Ok(None),
+            Err(_) => {
+                return Ok(IndexedRankOutcome::Unavailable(
+                    "datagram_decode_failed".into(),
+                ))
+            }
         };
         decoded.insert(*id, dg);
     }
@@ -1820,16 +2017,17 @@ pub(crate) fn try_indexed_rank(
         })
         .collect();
 
-    Ok(Some(IndexedRankResult {
+    Ok(IndexedRankOutcome::Hit(IndexedRankResult {
         total_candidates,
         candidates_fetched,
         coverage,
+        invalidated_or_withdrawn_excluded,
         items,
     }))
 }
 /// Inspect disposable search artifacts without rebuilding them or following a
 /// manifest-supplied path. Expose neither storage paths nor excluded node IDs.
-pub(crate) fn inspect_index(commit: &str, visible: &Set<u32>) -> Result<&'static str> {
+pub fn inspect_index(commit: &str, visible: &Set<u32>) -> Result<&'static str> {
     use std::io::Read;
     let Some(tree) = note_tree_oid(commit)? else {
         return Ok("empty");
@@ -1866,8 +2064,10 @@ pub(crate) fn inspect_index(commit: &str, visible: &Set<u32>) -> Result<&'static
     };
     let manifest: IndexManifest =
         serde_json::from_slice(&read("manifest.json")?).map_err(|_| "invalid_index_manifest")?;
-    if manifest.version != INDEX_SCHEMA_VERSION
-        || manifest.note_data_tree != tree
+    if manifest.check_compatibility().is_err() {
+        return Ok("incompatible_index_identity");
+    }
+    if manifest.note_data_tree != tree
         || manifest.partition_window_secs == 0
         || manifest.graph_sha256
             != sha256_hex(&git(
@@ -1890,17 +2090,21 @@ pub(crate) fn inspect_index(commit: &str, visible: &Set<u32>) -> Result<&'static
         }
     }
     let rank = read("rank.bin")?;
-    if rank.len() < 28
+    if sha256_hex(&rank).as_bytes() != read("rank.sha256")?.trim_ascii() {
+        return Ok("inconsistent");
+    }
+    let expected_identity_bytes = IndexCompatibilityIdentity::expected_runtime().identity_digest_bytes();
+    if rank.len() < RANK_BIN_HEADER_BYTES
         || &rank[..8] != RANK_BIN_MAGIC
-        || sha256_hex(&rank).as_bytes() != read("rank.sha256")?.trim_ascii()
+        || rank[8..40] != expected_identity_bytes
     {
+        return Ok("incompatible_index_identity");
+    }
+    let count = u32::from_le_bytes(rank[40..44].try_into().unwrap()) as usize;
+    if count > (rank.len() - RANK_BIN_HEADER_BYTES) / RANK_DOC_ROW_BYTES {
         return Ok("inconsistent");
     }
-    let count = u32::from_le_bytes(rank[8..12].try_into().unwrap()) as usize;
-    if count > (rank.len() - 28) / RANK_DOC_ROW_BYTES {
-        return Ok("inconsistent");
-    }
-    let end = 28 + count * RANK_DOC_ROW_BYTES;
+    let end = RANK_BIN_HEADER_BYTES + count * RANK_DOC_ROW_BYTES;
     if parse_inverted_section(&rank, end)
         .and_then(|(_, _, _, off)| parse_inverted_section(&rank, off))
         .is_none_or(|(_, _, _, off)| off != rank.len())
@@ -1909,7 +2113,7 @@ pub(crate) fn inspect_index(commit: &str, visible: &Set<u32>) -> Result<&'static
     }
     let (_, blobs) = parse_note_tree(commit)?;
     let mut seen = Set::new();
-    for entry in rank[28..end].chunks_exact(RANK_DOC_ROW_BYTES) {
+    for entry in rank[RANK_BIN_HEADER_BYTES..end].chunks_exact(RANK_DOC_ROW_BYTES) {
         let id = u32::from_le_bytes(entry[..4].try_into().unwrap());
         if visible.contains(&id)
             && (!seen.insert(id)
