@@ -151,6 +151,11 @@
       "id": "chk-release-cascade-merge-247",
       "summary": "Merged origin/main (f84d7b7, PR #247 IBC), reconciled .decapod/governance.json via reconcile-merge, and refreshed living specs + .manifest.json",
       "input_digest": "sha256:00eff2bdc84bf54806793dc43dd6bcb428388d61ed0d6d373151c6d9fd8d8f0c"
+    },
+    {
+      "id": "chk-release-cascade-rebind-247",
+      "summary": "Rebound all 4 canonical spec reviews to post-merge diff against origin/main (f84d7b7, PR #247)",
+      "input_digest": "sha256:adcc2be5d6f24b4534d9d6ebbf6ecd2552b68601d3f1b330a2743d04d7cce27e"
     }
   ],
   "intents": {
@@ -196,34 +201,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents lockstep release-plz orchestration, dual-mode SSH/GitHub App release gate and emit-release-cascade flow, zero-trust dactyl-db cascade upgrader, and verified release_only PR classifier.",
-          "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
-          "spec_material_hash": "7e69d4964f76fade2ff8b6a8fdbd2294aa863dd43339713a546c271d4fd877a8"
+          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC layer prose and documents lockstep release-plz orchestration, dual-mode SSH/GitHub App release gate and emit-release-cascade flow, zero-trust dactyl-db cascade upgrader, and verified release_only PR classifier.",
+          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
+          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
+          "spec_material_hash": "504ae2042948510ed3a69d9a35b67829003d10a2256d5858a98a5f6c751384af"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents packaging/release.py gate --allow-github-app-release, packaging/cascade_upgrade_deps.py CLI/exit codes/schema, release.yml workflow_call and emit-release-cascade contracts, and decapod-validate.yml release_only classifier contract.",
-          "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
-          "spec_material_hash": "d423d68798a9ad97911a92440af4ae575530dafe85fb28edd940b616c5f40b7b"
+          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC CLI/MCP contract prose and documents packaging/release.py gate --allow-github-app-release, packaging/cascade_upgrade_deps.py CLI/exit codes/schema, release.yml workflow_call and emit-release-cascade contracts, and decapod-validate.yml release_only classifier contract.",
+          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
+          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
+          "spec_material_hash": "58e4a1d98c12cd1d979044bf47b1271cdb8b16d7e42d76a4183936e1f6d38fca"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents automated release-plz lifecycle, draft-to-public multi-platform release verification, downstream cascade dispatch fallback, bi-hourly/dispatch dactyl-db PR cadence, and verified release-only PR validation.",
-          "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
-          "spec_material_hash": "654c5e9ba5093856174bec9791f7e73fb2f228846471eefa57d438230a32b547"
+          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC operations/cursor prose and documents automated release-plz lifecycle, draft-to-public multi-platform release verification, downstream cascade dispatch fallback, bi-hourly/dispatch dactyl-db PR cadence, and verified release-only PR validation.",
+          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
+          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
+          "spec_material_hash": "741efc08a8e09fb3a783256993612c5f835e93a126ba2f1ec29778b5cdee26de"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Bound to post-merge diff against origin/main (44b0fb3, PR #245): documents dual-mode SSH/GitHub App release gate trust boundary, zero-trust dactyl-db cascade parity and downgrade refusal controls, workflow env-binding hygiene, and strict 4-file release_only PR classification boundary.",
-          "reviewed_code_fingerprint": "424019fd7c4a3fd5e6581cdb0888ed6d35dddfc5808d7a92a5f98f3ca28847ee",
-          "reviewed_diff_fingerprint": "b5ec26e8b589d8456c785c88b3881651ad3db970fa481434bbb7ba2ceb412f07",
-          "spec_material_hash": "d975b39c0b3ce02ea57f1180bf6c6b1f8d993607bf462cbc64bfe6be68931639"
+          "reason": "Bound to post-merge diff against origin/main (f84d7b7, PR #247): preserves PR #247 IBC isolation/trust boundary prose and documents dual-mode SSH/GitHub App release gate trust boundary, zero-trust dactyl-db cascade parity and downgrade refusal controls, workflow env-binding hygiene, and strict 4-file release_only PR classification boundary.",
+          "reviewed_code_fingerprint": "61b77276b8381f7ffa5043673887322780717a380484f95e64a10b4c36bd5ffc",
+          "reviewed_diff_fingerprint": "2d799ee3a75629c8ebf9a34a42f4182355f2c5d9d3df0c1b5aba97bcba075b0d",
+          "spec_material_hash": "ed2288535491678220cc732329ff3238403de59be388b5c6d5594e14811166cc"
         }
       ],
       "state": "APPROVED",
@@ -234,7 +239,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798250720Z"
+      "updated_at": "1798259451Z"
     },
     "trajectory": {
       "active_boundaries": [
