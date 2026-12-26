@@ -127,14 +127,8 @@ jobs:
           fi
           echo "### Verified release-only PR governance boundary" >> "$GITHUB_STEP_SUMMARY"
           echo "- Confirmed \`.decapod/\` and root agent entrypoints (\`AGENTS.md\`, \`CLAUDE.md\`, \`CODEX.md\`, \`GEMINI.md\`) are untouched between \`${CHANGE_BASE}\` and \`${CHANGE_HEAD}\`." >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify Rust and packaging tests (verified release-only PR)
-        if: steps.classify.outputs.release_only == 'true'
-        run: |
-          set -euo pipefail
-          cargo test --locked
-          python3 -m unittest discover -s packaging -v
       - name: Cache cargo-binstall and Decapod
-        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'
+        if: steps.classify.outputs.data_only != 'true'
         id: cache_decapod_tools
         uses: actions/cache@v4
         with:
@@ -143,11 +137,17 @@ jobs:
             ~/.cargo/bin/decapod
           key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}
       - name: Install cargo-binstall
-        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         uses: cargo-bins/cargo-binstall@main
       - name: Install Decapod
-        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
+        if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         run: cargo binstall --no-confirm decapod
+      - name: Verify Rust and packaging tests (verified release-only PR)
+        if: steps.classify.outputs.release_only == 'true'
+        run: |
+          set -euo pipefail
+          cargo test --locked
+          python3 -m unittest discover -s packaging -v
       - name: Decapod Validate
         if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'
         env:

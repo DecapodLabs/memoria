@@ -250,6 +250,7 @@ Describe the security primitives and security controls implemented in this repos
 - **Zero unauthorized corpus count leakage (`retrieval.rs`, `views.rs`):** Whenever scope or classification constraints are active (`scope_constrained == true`), `RetrievalCompleteness.corpus_total` is omitted from serialized outputs, `invalidated_or_withdrawn_excluded` maintains canary non-interference, and `build_context_pack` reports `"applicability_currency": "unknown_under_scoped_view"` rather than leaking hidden correction IDs or counts.
 - **Fail-closed derived index & prefetch pinning (`archive.rs`, `lifecycle_delivery.rs`):** Incompatible preprocessing, schema, model revision, or embedding dimensions fail closed (`incompatible_index_identity`) rather than serving stale index postings; `BoundedPrefetchCache` refuses speculative remote transfers (`allow_remote_transfer: false`) and invalidates immediately on authorization-generation, revision, scope, or query drift.
 - **Fail-closed capture exclusions & MCP runtime validation (`lifecycle_delivery.rs`, `src/mcp.rs`):** `CaptureExclusionPolicy` evaluates logical and canonicalized real paths, symlink escapes, broken symlinks, Git worktrees, and derived metadata directories, denying capture on malformed/unreadable policy and gating historical imports behind explicit authorization; `src/mcp.rs` rejects any unexpected tool argument at runtime (`-32602` `unknown_argument`) and bounds tool execution with structured timeout/partial-failure diagnostics. Qualified by `tests/qualification_243_244_lifecycle_and_mcp.rs`.
+- **Single-dimension provenance tamper matrix & evidence overhead (`src/ops.rs::verify_provenance`, `crates/memoria-core/src/retrieval.rs::build_inclusion_evidence`, `#167`):** Independent `verify_provenance` fails closed when varying only accepted revision, only record/edge scope (`graph` OID, `presence`, `classification`, `record_sha256`, or added `Supersedes`/`Withdraws` edges), or only writer binding (`memoria.writerAllowedSigners` revocation or non-dedicated `memoria.agentIdentityBindings`) while retaining identical displayed text and commit signatures; distinguishes `verified_inclusion`, `writer_verified`, `agent_identity`, `asserted_source_proves_writer: false`, and `current_applicability`, with bounded evidence payload overhead measured against `#86` (`tests/qualification_137_167_closure.rs`).
 
 <!-- decapod:codebase-contract:start -->
 
@@ -262,7 +263,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (66 files)
+- Repository signal fingerprint: `5d0586e6bc76aebc0b52bedcea4c41185d5fb4855cb921667df04b936097f52b`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (67 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
