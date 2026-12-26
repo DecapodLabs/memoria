@@ -1736,9 +1736,9 @@ pub struct DeliveredEvidenceRecord {
     pub budget_items: Option<usize>,
 }
 
-/// Independently checkable later verification record bound strictly to one exact
-/// `(store, revision, node_id, record_sha256)` tuple (`(c) what a later verification
-/// established`; credit NEVER transfers across revisions, stores, or digests, #170/#243).
+/// Caller-reported outcome for a specific store, revision, node and digest.
+/// A reader can check the subject locally. Only an independent verifier can
+/// establish that the reported check ran and produced this outcome.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VerificationClaimRecord {
@@ -2307,12 +2307,11 @@ fn build_reliance_recovery(
     // (a) What was delivered — strictly descriptive of delivery/exposure, NEVER proves reliance or truth!
     let mut delivered_facts: Vec<JsonValue> = Vec::new();
     for d in &req.delivered_evidence {
-        let store_matches = match d.store.as_deref() {
-            Some(s) => store_binding_matches(s, store_hash, raw_store_id),
-            None => true,
-        };
+        let store_matches = d.store.as_deref().is_some_and(|s| {
+            store_binding_matches(s, store_hash, raw_store_id)
+        });
         delivered_facts.push(json!({
-            "store": d.store.clone().or_else(|| store_hash.map(str::to_owned)),
+            "store": d.store,
             "store_matches_current": store_matches,
             "pinned_revision": d.revision,
             "node_id": d.node_id,
@@ -2561,15 +2560,14 @@ fn build_reliance_recovery(
         }
     }
 
-    // (c) What a later verification established — non-transferable proof credit!
-    // Credit applies ONLY when ALL FOUR (store, revision, node_id, record_sha256) match!
+    // (c) Check the subject of each caller report. Even a perfect match
+    // supplies no evidence of execution. Preserve contradictory reports.
     let mut verification_records: Vec<JsonValue> = Vec::new();
     for vc in &req.verification_claims {
         let mut mismatch_reasons: Vec<&'static str> = Vec::new();
-        let store_ok = match vc.store.as_deref() {
-            Some(s) => store_binding_matches(s, store_hash, raw_store_id),
-            None => store_hash.is_none(),
-        };
+        let store_ok = vc.store.as_deref().is_some_and(|s| {
+            store_binding_matches(s, store_hash, raw_store_id)
+        });
         if !store_ok {
             mismatch_reasons.push("store_mismatch");
         }
@@ -2589,9 +2587,9 @@ fn build_reliance_recovery(
             mismatch_reasons.push("record_digest_mismatch");
         }
         let applies = mismatch_reasons.is_empty();
-        let credit_granted = applies && vc.outcome.eq_ignore_ascii_case("passed");
         verification_records.push(json!({
             "check_id": vc.check_id,
+            "source": "caller_verification_claim",
             "claimed_store": vc.store,
             "claimed_revision": vc.revision,
             "inspected_revision": commit,
@@ -2600,13 +2598,11 @@ fn build_reliance_recovery(
             "outcome": vc.outcome,
             "verified_at": vc.verified_at,
             "applies_to_inspected_revision": applies,
-            "credit_granted": credit_granted,
+            "credit_granted": false,
             "credit_transferred": false,
             "credit_transferable": false,
-            "status": if credit_granted {
-                "verified_for_exact_revision"
-            } else if applies {
-                "checked_not_passed"
+            "status": if applies {
+                "reported_unverified"
             } else {
                 "unverified_at_inspected_revision"
             },
@@ -3768,7 +3764,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     );
 
     // Optional three-fact `#170` reliance recovery (`delivered_facts` vs `decision_requirements`
-    // vs `verification_status` with non-transferable proof credit).
+    // vs `verification_status` with attributed caller reports).
     let reliance_recovery = if req.include_reliance
         || !req.delivered_evidence.is_empty()
         || !req.verification_claims.is_empty()

@@ -9,7 +9,7 @@
 //! 2. Exact `#243` limit-one correction control (`101 ms` vs `107 ms`) with older derived summary
 //!    and revoked correction uncertainty across CLI, native MCP, and embedded reads (preserving `#230`).
 //! 3. Three-fact Reliance Recovery (`explicit_dependency` vs `advisory_citation`, `unknown` stays
-//!    `unknown`, non-transferable proof credit across revisions/stores, one-item budget & revoked evidence).
+//!    `unknown`, untrusted outcome reports across revisions/stores, one-item budget & revoked evidence).
 //! 4. `DerivationKind::Unknown -> "unknown_derivation"`, dead-session cross-client experiential cycle,
 //!    and outcome-informed handoff comparison (preserving failed attempts and applicability conditions).
 //! 5. Portable walkthrough & investigation durable references (`NodeKind::Reference`, zero new record
@@ -1476,11 +1476,11 @@ fn handoff_170_reliance_recovery_explicit_vs_citation_and_non_transferable_credi
     run_git(&fresh_clone.0, &["config", "memoria.storeId", "store-reliance-s1"]);
     let fresh_eng = MemoriaEngine::open(&fresh_clone.0).unwrap();
 
-    // Construct three verification claims:
+    // Caller reports identify a subject. No check has been independently replayed.
     // 1. Passing check on rev2 / node 2 -> valid ONLY on rev2 (NEVER transfers credit to rev1!)
     // 2. Passing check on rev1 / node 1 -> valid ONLY on rev1 (NEVER transfers credit to rev2!)
     // 3. Passing check from a DIFFERENT store ("store-other-reused-id") reusing node_id=2 -> rejected!
-    let claims = vec![
+    let mut claims = vec![
         VerificationClaimRecord {
             check_id: "chk-rev2-pass".into(),
             store: Some(store_s1.clone()),
@@ -1509,7 +1509,21 @@ fn handoff_170_reliance_recovery_explicit_vs_citation_and_non_transferable_credi
             verified_at: Some(1761000260),
         },
     ];
-    let delivered_receipts = vec![
+    // The same caller can assert conflicting outcomes, omit a store or supply
+    // a valid-looking digest for the wrong record. None is a verifier.
+    let mut conflicting = claims[0].clone();
+    conflicting.outcome = "failed".into();
+    claims.push(conflicting);
+    let mut wrong_digest = claims[0].clone();
+    wrong_digest.check_id = "wrong-digest".into();
+    wrong_digest.record_sha256 = node1_sha_r1.clone();
+    claims.push(wrong_digest);
+    let mut unbound = claims[0].clone();
+    unbound.check_id = "unbound".into();
+    unbound.store = None;
+    claims.push(unbound);
+
+    let mut delivered_receipts = vec![
         DeliveredEvidenceRecord {
             store: Some(store_s1.clone()),
             revision: rev1.clone(),
@@ -1529,6 +1543,11 @@ fn handoff_170_reliance_recovery_explicit_vs_citation_and_non_transferable_credi
             budget_items: Some(1),
         },
     ];
+
+    let mut unbound_delivery = delivered_receipts[0].clone();
+    unbound_delivery.store = None;
+    unbound_delivery.recipient = Some("unknown-origin".into());
+    delivered_receipts.push(unbound_delivery);
 
     // Query fresh client at rev2 with ONE-ITEM budget (`max_items = 1`) across Embedded, CLI, and Native MCP!
     let rel_req_r2 = ScopedContextPackRequest {
@@ -1608,13 +1627,34 @@ fn handoff_170_reliance_recovery_explicit_vs_citation_and_non_transferable_credi
         let unk = rr["unknown_reliance_decisions"].as_array().unwrap();
         assert!(unk.iter().any(|u| u["decision_node_id"] == 12 && u["reliance_kind"] == "unknown"));
 
-        // Fact (c): non-transferable proof credit on rev2!
+        let unbound = delivered.iter().find(|d| d["recipient"] == "unknown-origin").unwrap();
+        assert_eq!(unbound["store_matches_current"], false, "{surface}");
+        assert!(unbound["store"].is_null(), "{surface}");
+
+        // Fact (c): preserve both reports without certifying either one.
         let vstat = rr["verification_status"].as_array().unwrap();
         let c_r2 = vstat.iter().find(|v| v["check_id"] == "chk-rev2-pass").unwrap();
         let c_r1 = vstat.iter().find(|v| v["check_id"] == "chk-rev1-pass").unwrap();
         let c_other = vstat.iter().find(|v| v["check_id"] == "chk-other-store-reused-id").unwrap();
         assert_eq!(c_r2["applies_to_inspected_revision"], true, "{surface}");
-        assert_eq!(c_r2["credit_granted"], true, "{surface}");
+        assert_eq!(vstat.len(), claims.len(), "{surface}");
+        for row in vstat {
+            assert_eq!(row["credit_granted"], false, "{surface}");
+            assert_eq!(row["source"], "caller_verification_claim", "{surface}");
+        }
+        let matching: Vec<_> = vstat.iter().filter(|v| v["check_id"] == "chk-rev2-pass").collect();
+        assert_eq!(matching.len(), 2);
+        assert_eq!(matching[0]["outcome"], "passed");
+        assert_eq!(matching[1]["outcome"], "failed");
+        for row in matching {
+            assert_eq!(row["status"], "reported_unverified", "{surface}");
+            assert_eq!(row["applies_to_inspected_revision"], true);
+        }
+        for (id, reason) in [("wrong-digest", "record_digest_mismatch"), ("unbound", "store_mismatch")] {
+            let row = vstat.iter().find(|v| v["check_id"] == id).unwrap();
+            assert_eq!(row["applies_to_inspected_revision"], false);
+            assert!(row["mismatch_reasons"].as_array().unwrap().contains(&json!(reason)));
+        }
         assert_eq!(c_r2["credit_transferable"], false, "{surface}");
         assert_eq!(c_r1["applies_to_inspected_revision"], false, "rev1 check cannot credit rev2 ({surface})");
         assert_eq!(c_r1["credit_granted"], false, "{surface}");
@@ -1623,6 +1663,17 @@ fn handoff_170_reliance_recovery_explicit_vs_citation_and_non_transferable_credi
         assert_eq!(c_other["credit_granted"], false, "{surface}");
         assert!(c_other["mismatch_reasons"].as_array().unwrap().contains(&json!("store_mismatch")));
     }
+
+    // A lone matching assertion cannot certify itself either.
+    let mut lone = rel_req_r2.clone();
+    lone.verification_claims.truncate(1);
+    lone.delivered_evidence.clear();
+    let pack = fresh_eng.build_scoped_context_pack(&lone).unwrap();
+    let row = &pack["reliance_recovery"]["verification_status"][0];
+    assert_eq!(row["applies_to_inspected_revision"], true);
+    assert_eq!(row["credit_granted"], false);
+    assert_eq!(row["status"], "reported_unverified");
+    assert_eq!(pack["selection_digest"], emb_rel["selection_digest"]);
 
     // Also verify `review-dependencies` across Embedded, CLI, and Native MCP (`memoria_review_dependencies`)!
     let rev_dep_req = ReviewRequest {

@@ -1,3 +1,7 @@
+## Reliance recovery (#170, #243)
+
+A caller delivery with no store remains unbound. The reader never inserts the inspected store for it. Each `verification_status` row keeps the reported outcome and time with `source = caller_verification_claim`. Matching all four subject fields yields `applies_to_inspected_revision = true` and `status = reported_unverified`. Missing or mismatched bindings retain the mismatch reasons and `unverified_at_inspected_revision`. Callers that previously tested for `verified_for_exact_revision` must obtain independent evidence. Caller claims always have `credit_granted = false`.
+
 ## Read-only index checks
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
@@ -263,7 +267,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `7fa78f71b156daac325fa9de8cf885cbf1798669901c2681fae4c949694cd946`
+- Repository signal fingerprint: `0f59597d1b7475537c0fef45decd08dfeb3367f05adf72e420b8f07a56cc5f2d`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (66 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
