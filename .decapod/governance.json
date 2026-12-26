@@ -131,6 +131,11 @@
       "id": "cp-memoria-qual-243-244-8079515584",
       "summary": "Add recall superseded labeling, native MCP memoria_context_pack, scope-safe context-pack uncertainty, 1 MiB cloud chunk batching, and Scenarios 11-14 qualification (#243 #170 #167 #244)",
       "input_digest": "sha256:7261588afbc1df2f55c0cf2efa36e2a3a56933ecc95ef1116350e2d9c7e1ed01"
+    },
+    {
+      "id": "cp-memoria-qual-243-244-8079515584-v2",
+      "summary": "Add #243 recall supersession labels, #170 MCP context-pack & scoped uncertainty, #167 independent destination controls, and #244 1 MiB cloud archive batch cap",
+      "input_digest": "sha256:2adefe32e65b51f320a5aafd9aae348e6135f4104351938117057c7069cd89e9"
     }
   ],
   "intents": {
@@ -174,7 +179,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented retrieval lifecycle, anti-contamination lineage, MEMR0002 index identity, bounded 1 MiB cloud chunking, and strict MCP/context-pack parity (#243, #170, #167, #244).",
+          "reason": "Documented 1 MiB CloudObjectStore archive wire batching under 1.5 MiB HTTP cap, recall applicability labeling, and scoped context-pack uncertainty (#243, #170, #244).",
           "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
           "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
           "spec_material_hash": "11778c6fe6d442a5365ab4c650c84172971f9590e7b87dc2bc8e636fdf6fe1c0"
@@ -182,7 +187,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria_context_pack MCP tool, recall superseded labeling + current_answer_source, context-pack scope_constrained/applicability_currency, and 1 MiB cloud archive batching (#243, #170, #167, #244).",
+          "reason": "Documented memoria_context_pack native MCP tool, recall current_answer_source and per-match superseded labels, and build_context_pack applicability_currency (#243, #170, #182, #244).",
           "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
           "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
           "spec_material_hash": "339a1c6d081580188d8e2229531771efc944282a75b63c9e477f32c4b4c4669f"
@@ -190,15 +195,15 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational CLI/MCP workflows remain backward-compatible and offline-capable; bounded 1 MiB cloud chunking prevents 413 wire rejections (#244).",
+          "reason": "Operational workflows remain offline-first and backward compatible; additive fields preserve existing CLI/MCP consumers (#243, #244).",
           "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
           "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
           "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented scope-safe uncertainty under revoked corrections, zero private identifier/count leakage, strict additionalProperties enforcement, and unsealed archive invisibility (#167, #170, #243, #244).",
+          "reason": "No security weakening; revoked-correction scoped context-pack omits hidden IDs and redacted counts while surfacing explicit uncertainty (#167, #170, #243).",
           "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
           "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
           "spec_material_hash": "2bd94f60b0fc2d8321df71eea56794b86f7dd65e07f29aad60ff1388e3d22658"
@@ -212,7 +217,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798245051Z"
+      "updated_at": "1798245082Z"
     },
     "trajectory": {
       "active_boundaries": [
