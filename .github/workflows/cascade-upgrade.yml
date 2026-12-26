@@ -1,0 +1,246 @@
+name: Cascade dependency upgrade
+
+on:
+  repository_dispatch:
+    types: [upstream-release-published]
+  schedule:
+    - cron: '13 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Verify upstream dactyl-db crates.io and GitHub Releases parity without editing files or opening a PR'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: cascade-upgrade-deps
+  cancel-in-progress: false
+
+jobs:
+  cascade-upgrade:
+    if: github.repository == 'DecapodLabs/memoria'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect cascade GitHub App credentials
+        id: creds
+        env:
+          HAS_CASCADE_APP_ID: ${{ secrets.CASCADE_APP_ID != '' }}
+          HAS_CASCADE_APP_KEY: ${{ secrets.CASCADE_APP_PRIVATE_KEY != '' }}
+          HAS_GH_APP_ID: ${{ secrets.GH_APP_ID != '' }}
+          HAS_GH_APP_KEY: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_CASCADE_APP_ID" = "true" ] && [ "$HAS_CASCADE_APP_KEY" = "true" ]; then
+            echo "source=cascade_app" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_GH_APP_ID" = "true" ] && [ "$HAS_GH_APP_KEY" = "true" ]; then
+            echo "source=gh_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=github_token" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App token (CASCADE_APP)
+        id: cascade_app_token
+        if: ${{ steps.creds.outputs.source == 'cascade_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.CASCADE_APP_ID }}
+          private-key: ${{ secrets.CASCADE_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: memoria
+
+      - name: Mint GitHub App token (GH_APP fallback)
+        id: gh_app_token
+        if: ${{ steps.creds.outputs.source == 'gh_app' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: DecapodLabs
+          repositories: memoria
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Independently verify upstream dactyl-db release & update pin
+        id: upgrade
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run || false }}
+          GITHUB_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+        run: |
+          set -euo pipefail
+          result_file="${RUNNER_TEMP}/cascade-upgrade-result.json"
+          args=(packaging/cascade_upgrade_deps.py --json --summary-file "$GITHUB_STEP_SUMMARY")
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          else
+            args+=(--apply)
+          fi
+
+          set +e
+          python3 "${args[@]}" > "$result_file"
+          rc=$?
+          set -e
+
+          cat "$result_file"
+
+          if [ "$rc" -eq 3 ]; then
+            echo "::notice::Waiting on upstream dactyl-db release/crates.io publication parity (exit 3); no changes applied."
+            echo "status=waiting_on_upstream" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::packaging/cascade_upgrade_deps.py failed with exit code ${rc}"
+            exit "$rc"
+          fi
+
+          python3 - "$result_file" "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          result = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          out = Path(sys.argv[2])
+          with out.open("a", encoding="utf-8") as handle:
+              handle.write(f"status={result.get('status', 'unknown')}\n")
+              handle.write(f"previous_version={result.get('previous_version', '')}\n")
+              handle.write(f"next_version={result.get('next_version', '')}\n")
+          PY
+
+      - name: Run Rust full-feature test suite
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        run: |
+          set -euo pipefail
+          cargo test --locked --all-features
+
+      - name: Run packaging verification suite
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s packaging -v
+
+      - name: Open or update idempotent cascade upgrade PR
+        if: ${{ steps.upgrade.outputs.status == 'updated' }}
+        env:
+          GH_TOKEN: ${{ steps.cascade_app_token.outputs.token || steps.gh_app_token.outputs.token || github.token }}
+          CRED_SOURCE: ${{ steps.creds.outputs.source }}
+          NEXT_VERSION: ${{ steps.upgrade.outputs.next_version }}
+          PREVIOUS_VERSION: ${{ steps.upgrade.outputs.previous_version }}
+          RESULT_FILE: ${{ runner.temp }}/cascade-upgrade-result.json
+        run: |
+          set -euo pipefail
+          branch="cascade/deps-upgrade"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          existing_pr="$(gh pr list \
+            --repo DecapodLabs/memoria \
+            --head "$branch" \
+            --base main \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')"
+
+          staged_files=(crates/memoria-core/Cargo.toml)
+          if ! git diff --quiet -- Cargo.lock; then
+            staged_files+=(Cargo.lock)
+          fi
+
+          if [ -n "$existing_pr" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            tmp_backup="$(mktemp -d)"
+            trap 'rm -rf "$tmp_backup"' EXIT
+            for f in "${staged_files[@]}"; do
+              mkdir -p "${tmp_backup}/$(dirname "$f")"
+              cp "$f" "${tmp_backup}/$f"
+            done
+            git checkout -- "${staged_files[@]}"
+            git fetch origin "$branch"
+            git checkout -B "$branch" "origin/${branch}"
+            if ! git merge-base --is-ancestor origin/main HEAD; then
+              git merge --no-edit -X theirs origin/main
+            fi
+            for f in "${staged_files[@]}"; do
+              cp "${tmp_backup}/$f" "$f"
+            done
+          else
+            git checkout -B "$branch" origin/main
+          fi
+
+          git add -- "${staged_files[@]}"
+          if git diff --cached --quiet; then
+            echo "Branch ${branch} already carries the exact target dactyl-db pin; no commit needed."
+          else
+            git commit -m "chore(deps): upgrade dactyl-db to v${NEXT_VERSION}"
+            if [ -z "$existing_pr" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+              git push origin --delete "$branch" || true
+            fi
+            git push -u origin "$branch"
+          fi
+
+          pr_title="chore(deps): upgrade dactyl-db to v${NEXT_VERSION}"
+          pr_body="${RUNNER_TEMP}/cascade-pr-body.md"
+          python3 - "$RESULT_FILE" "$pr_body" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          doc = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          prev_ver = doc["previous_version"]
+          next_ver = doc["next_version"]
+          upstream = doc.get("upstream") or {}
+
+          lines = [
+              "## Automated Dependency Cascade Upgrade (`dactyl-db`)",
+              "",
+              f"Upgrades `memoria-core`'s optional `dactyl-db` pin from `={prev_ver}` to `={next_ver}` after independent verification of `crates.io` (`/api/v1/crates/dactyl-db`) and GitHub Releases (`DecapodLabs/dactyl`) parity.",
+              "",
+              "- **GitHub Release Tag:** `{}`".format(upstream.get("github_tag", f"v{next_ver}")),
+              "- **crates.io Version:** `{}`".format(upstream.get("crates_io_version", next_ver)),
+              "- **Verification Gates Passed:**",
+              "  - `cargo test --locked --all-features`",
+              "  - `python3 -m unittest discover -s packaging -v`",
+              "",
+              "| File | Change |",
+              "| --- | --- |",
+              f"| `crates/memoria-core/Cargo.toml` | `dactyl-db = {{ version = \"={next_ver}\", default-features = false, optional = true }}` |",
+              "| `Cargo.lock` | Refreshed via `cargo update -p dactyl-db` |",
+              "",
+          ]
+          Path(sys.argv[2]).write_text("\n".join(lines), encoding="utf-8")
+          PY
+
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" \
+              --repo DecapodLabs/memoria \
+              --title "$pr_title" \
+              --body-file "$pr_body"
+            pr_number="$existing_pr"
+          else
+            pr_url="$(gh pr create \
+              --repo DecapodLabs/memoria \
+              --base main \
+              --head "$branch" \
+              --title "$pr_title" \
+              --body-file "$pr_body")"
+            pr_number="$(gh pr view "$pr_url" --repo DecapodLabs/memoria --json number --jq '.number')"
+          fi
+
+          echo "Opened/updated PR #${pr_number} using credential source: ${CRED_SOURCE}"
+          if gh pr merge "$pr_number" --repo DecapodLabs/memoria --auto --squash; then
+            echo "Auto-merge enabled for PR #${pr_number}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::Auto-merge could not be enabled for PR #${pr_number}; PR remains ready for review/merge."
+            echo "Auto-merge was not enabled automatically for PR #${pr_number} (check repo auto-merge setting or App permissions)." >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -156,6 +156,11 @@
       "id": "ckpt-wt243-spec-rebind-4fe9149d",
       "summary": "Rebind 4 canonical living spec reviews onto post-4fe9149d diff for #243/#170/#167/#244 convergence",
       "input_digest": "sha256:cb1d6de73fa1d95c8d846d946b3c9b68696df5f8efb845d70b1b1a3877cc6c6d"
+    },
+    {
+      "id": "ckpt-wt243-merge-b8837065",
+      "summary": "Merge origin/main b88370652cf5bc448b709915832d90619df5a4eb (#246 release-plz cascade) into #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:bd087b733cf5b49be09a0596682d586d6c5be1a1e5119db12093c74afaa59a51"
     }
   ],
   "intents": {
