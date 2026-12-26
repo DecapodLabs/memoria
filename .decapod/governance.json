@@ -140,6 +140,11 @@
       "id": "cp-memoria-git-cloud-v1-sync-44b0fb3",
       "summary": "Sync memoria.git-object-store.v1 cleanly onto origin/main 44b0fb3 (PR #245 #171)",
       "input_digest": "sha256:22f86cf052c8144117816e48dea7a49384762e5e5b8abd851c000b03e2d793a9"
+    },
+    {
+      "id": "ckpt-mem-spec-rebind-44b0fb3",
+      "summary": "Rebind canonical living spec reviews onto post-44b0fb3 diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:5333b4b66c22133d6b0cecd1dab55c618658a39ad5e95a3f14f1fb1b570f3f69"
     }
   ],
   "intents": {
@@ -183,33 +188,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Synced PR #245 (#171) specs with memoria.git-object-store.v1 cloud Git sync architecture.",
+          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
           "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
           "spec_material_hash": "65e3d3adb31192bb26cf49f954fbdc487f968e44611c56bf2b2f6af88c451e7c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Synced PR #245 (#171) interface contracts with cloud-git CLI and gitremote-helpers(7) surfaces.",
+          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
           "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
           "spec_material_hash": "d4782965ca2c839b29722dc4b3ec203ad8a75ca5a59bd2011551510717b2ba24"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Preserved PR #245 operational prose; cloud-git operations remain opt-in.",
+          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
           "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
           "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Synced PR #245 security boundaries with memoria.git-object-store.v1 isolation.",
+          "reason": "Rebound canonical living spec review onto post-44b0fb3 diff for memoria.git-object-store.v1",
           "reviewed_code_fingerprint": "ef8c5cd990b281fb93d248f59be039abee4b801427839894f386cd57c8c21b6b",
-          "reviewed_diff_fingerprint": "c78ebfc17489e2d8416776e43b8830ccaa8c2b03226aaa66d05dd5940585a640",
+          "reviewed_diff_fingerprint": "50d710297af358a98ffc018afbc04bc970045814cb14a4b6275808d1763018d0",
           "spec_material_hash": "99ff413fa44987c139214223348c40b59b00cd9375d435d6adb55e10498d1cd7"
         }
       ],
@@ -221,7 +226,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798248975Z"
+      "updated_at": "1798259101Z"
     },
     "trajectory": {
       "active_boundaries": [
