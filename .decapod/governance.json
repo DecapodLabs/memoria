@@ -166,6 +166,11 @@
       "id": "ckpt-wt243-spec-rebind-b8837065",
       "summary": "Rebind 4 canonical living spec reviews onto post-b8837065 (#246) diff for #243/#170/#167/#244 convergence",
       "input_digest": "sha256:f5c15014c9590ff33e001f8b6740cedcde282a3b558cd5f078a201ef2cf3a351"
+    },
+    {
+      "id": "ckpt-wt243-merge-b1523887",
+      "summary": "Merge origin/main b1523887b892283b1c5a211ebc1d27e9a90b4f94 (v0.4.0 release + Homebrew sync) into #243/#170/#167/#244 convergence",
+      "input_digest": "sha256:b25da5d1cb053460482b4387e96bdfc2e70a6daa2258fd9127ede359a1cfd925"
     }
   ],
   "intents": {
