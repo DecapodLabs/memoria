@@ -186,6 +186,11 @@
       "id": "ckpt-wtc-spec-rebind-247",
       "summary": "Rebind 4 canonical living spec reviews onto post-f84d7b71 (#247) diff for Workstream C",
       "input_digest": "sha256:431233df5378f03e5cea9f0eaeeadacd8662b6444eca9f090cfaff86853510e6"
+    },
+    {
+      "id": "cp-memoria-workstream-c-sync-f84d7b7",
+      "summary": "Sync Workstream C (#248) cleanly onto origin/main f84d7b7 (#247)",
+      "input_digest": "sha256:bb3d9bff24feaeefa677428d36250e6a9414f36d6b81642b0f2e22d54c5d693a"
     }
   ],
   "intents": {
@@ -229,7 +234,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reason": "Merged #247 (f84d7b7) IBC architecture prose cleanly with Workstream C Glacier v2 preservation, PRISM Git canonicalization, and IBC reader cursor architecture.",
           "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
           "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
           "spec_material_hash": "bc3ebc37ab0d499c2ec1d7be42121d035039540e1f8658ca1bff60c13851f866"
@@ -237,7 +242,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reason": "Merged #247 (f84d7b7) IBC CLI/MCP contracts cleanly with Workstream C Glacier v2, PRISM, and IBC cursor contracts.",
           "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
           "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
           "spec_material_hash": "e98395d97860a122d0f98cc1e38f7f82c5371dc463c61445d005e52ec29da1e0"
@@ -245,7 +250,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reason": "Preserved #247 (f84d7b7) IBC operational prose and refreshed Workstream C manifests.",
           "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
           "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
           "spec_material_hash": "6be01a873ac9b6c954f12a79a3142362633d26ae2dc86ddf8b280e66986a8248"
@@ -253,7 +258,7 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound canonical living spec review onto post-f84d7b71 (#247) merge diff for Workstream C",
+          "reason": "Merged #247 (f84d7b7) IBC security controls cleanly with Workstream C Glacier tamper checks, private-source tailoring guard, and IBC anti-spoofing/revocation controls.",
           "reviewed_code_fingerprint": "079a7a720e337b4592dc5420d3d880d6f1779318ada00e6013cda47209bceba1",
           "reviewed_diff_fingerprint": "8e7218aaf97bac70e6093b9c79546b6d21174d92efecacd763bd4765886d7e88",
           "spec_material_hash": "b4d0c01b26b3b59a459f94d34478ff5bda0862f5b1c420b2bf606d2e5231bf03"
@@ -267,7 +272,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798259304Z"
+      "updated_at": "1798259324Z"
     },
     "trajectory": {
       "active_boundaries": [
