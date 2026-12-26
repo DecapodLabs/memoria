@@ -143,6 +143,14 @@
       "proof_refs": [
         "tests/cloud_routing_and_object_cli.rs"
       ]
+    },
+    {
+      "id": "checkout-release-review",
+      "summary": "Bind the actual reviewed 0.5.0 build inputs and generated controller surfaces",
+      "input_digest": "sha256:c3a846fa4b72d1f7157b3e6c9bece3d9b023abbc12388a391ce3fa2cf9de3d33",
+      "proof_refs": [
+        "tests/cloud_routing_and_object_cli.rs"
+      ]
     }
   ],
   "intents": {
@@ -188,7 +196,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Record expected-value ref lock and checked tree recovery.",
           "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
-          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
+          "reviewed_diff_fingerprint": "23ecce8fdbfb613e761693a82fa3771b097f05d7025c272b78ea7b47355976b9",
           "spec_material_hash": "3db382a55d89ead14485dfaaa08cfcb7f3079fe94e32d0d3e9bfdf78789adb9e"
         },
         {
@@ -196,7 +204,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Describe sync errors, retries and success criteria.",
           "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
-          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
+          "reviewed_diff_fingerprint": "23ecce8fdbfb613e761693a82fa3771b097f05d7025c272b78ea7b47355976b9",
           "spec_material_hash": "74f56656cf6d0c69b62ee707d5c29348906f6d03f648069ec2c85d7411f63d1b"
         },
         {
@@ -204,7 +212,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "The existing local CLI workflow remains unchanged. Recovery instructions are carried by the sync interface.",
           "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
-          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
+          "reviewed_diff_fingerprint": "23ecce8fdbfb613e761693a82fa3771b097f05d7025c272b78ea7b47355976b9",
           "spec_material_hash": "6ae3fa0047d763f5462f32d6dc99a4cac8901f759d99404dc887dfe518779d09"
         },
         {
@@ -212,7 +220,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "No changes to authorization or routing. The pending intent cannot supply an object for publication.",
           "reviewed_code_fingerprint": "f416e5fb61ee491f7590a20a3cbfd1f5ed80ed48bc919c43ef929664f87bbd64",
-          "reviewed_diff_fingerprint": "eca78236aac3993d29413abb142ced275334aa99c9fb7fb70c76716b9c9fd942",
+          "reviewed_diff_fingerprint": "23ecce8fdbfb613e761693a82fa3771b097f05d7025c272b78ea7b47355976b9",
           "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
         }
       ],
@@ -224,17 +232,21 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798309147Z"
+      "updated_at": "1798309945Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:037aad64d74b486a7b2a21e6798ef658f06a6060b4da28565eb6b6bd437e4cd2",
+      "artifact_hash": "sha256:24a413048dfcd933e1b677669bb6367f78687724d071b73a8e89b294ddcb2999",
       "checks": [
         {
           "name": "cloud-routing",
           "status": "passed"
+        },
+        {
+          "name": "validation",
+          "status": "failed"
         }
       ],
       "current_phase": "verification",
@@ -258,10 +270,17 @@
             "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MASRK6R5DA1N0BFE74PNKXKF",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MASRK6R5DA1N0BFE74PNKXKF": {
@@ -287,23 +306,47 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "verification",
+                "command": "decapod validate",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "Cargo.lock",
+                  "Cargo.toml",
+                  ".decapod/config.toml",
+                  "Full validation found historical proof conflicts for #169 and #170 plus an obsolete source digest. Independently reproduced the 12-source pre-release digest at 7a69246. Reviewed the version-only changes to Cargo.toml and Cargo.lock in 0.5.0. No CI coverage or proof commands changed. Refresh generated controller bindings and retry."
+                ],
+                "proof_refs": [
+                  "validation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
-        "cargo test --locked --offline --test cloud_routing_and_object_cli"
+        "cargo test --locked --offline --test cloud_routing_and_object_cli",
+        "decapod validate"
       ],
       "destination": "pull request",
       "evidence": [
-        "All ten CLI cases passed including dirty paths, lock contention, interruption and post-commit acknowledgement loss. Full validation pending."
+        "All ten CLI cases passed including dirty paths, lock contention, interruption and post-commit acknowledgement loss. Full validation pending.",
+        "Full validation found historical proof conflicts for #169 and #170 plus an obsolete source digest. Independently reproduced the 12-source pre-release digest at 7a69246. Reviewed the version-only changes to Cargo.toml and Cargo.lock in 0.5.0. No CI coverage or proof commands changed. Refresh generated controller bindings and retry."
       ],
       "inspected_files": [
+        "Cargo.lock",
+        "Cargo.toml",
         "crates/memoria-core/src/git_transport.rs"
       ],
       "intent_id": "intent:change_01MASRK6MQGCY64BRGSTBFSMF6",
       "modified_files": [
+        ".decapod/config.toml",
         "src/sync.rs",
         "tests/cloud_routing_and_object_cli.rs"
       ],
