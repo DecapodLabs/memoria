@@ -190,6 +190,11 @@
       "id": "ckpt-wtmem-merge-a038069a",
       "summary": "Merge origin/main a038069a78dbc4202f5a4239fa3e37f46e275c50 (#254 unknown_derivation) into memoria.git-object-store.v1",
       "input_digest": "sha256:f623695fcaf7fae194a5152d22d95c569dd796b34044088fa8454cc49fc7bd67"
+    },
+    {
+      "id": "ckpt-wtmem-spec-rebind-a038069a",
+      "summary": "Rebind 4 canonical living spec reviews onto post-a038069a (#254) diff for memoria.git-object-store.v1",
+      "input_digest": "sha256:7e7195d7693ad4014bb6310fe99656f2514593fd82832c365b6c30141a4a902d"
     }
   ],
   "intents": {
@@ -233,33 +238,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated architecture prose for memoria.git-object-store.v1 and reconciled v0.4.0 proof digest.",
-          "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
-          "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
-          "spec_material_hash": "fd10a9a7be916fb824e034530ad2e9efc586e5dba18a343504f750f03840f73c"
+          "reason": "Rebound architecture spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
+          "spec_material_hash": "dfc3b4bb20abffd5e43b4274b23dbf2e375055a27b19bdd22fc5be089f1abbbf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated interface contracts for memoria.git-object-store.v1 and reconciled v0.4.0 proof digest.",
-          "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
-          "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
-          "spec_material_hash": "ed8252bb17a4cb3f20735eebdf81df3456b070a4a00124b115bf1b1aec198d3e"
+          "reason": "Rebound interface spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
+          "spec_material_hash": "81568a77e3c5c5f5fe3a2079605dca91feedf7ef203ebb0047bcce0460c47844"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after v0.4.0 sync: authored operational runbooks remain accurate with no new operational procedures required for memoria.git-object-store.v1; only generated attestation refreshed.",
-          "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
-          "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
+          "reason": "Reviewed OPERATIONS.md after #254 sync: authored operational prose unchanged; only generated attestation refreshed.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
           "spec_material_hash": "dd815910e1c25a039442e59435254cbda41730425c9e909c790a57ce11204b5a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated security boundary prose for memoria.git-object-store.v1 and reconciled v0.4.0 proof digest.",
-          "reviewed_code_fingerprint": "acf4a74778462cc0cb7e32bb6bc393e70cfbd9284ee66eea051e9aa1e1f43cdc",
-          "reviewed_diff_fingerprint": "f7f4b51fd4728b5af25de85d10240c852d9e6482aa36008c152fa0f2d8cf5b83",
+          "reason": "Rebound security spec review onto post-a038069a (#254) diff for memoria.git-object-store.v1.",
+          "reviewed_code_fingerprint": "c92072355c3a914a92892c112ce0c45bed2df57a778c98f69c853f693a7841de",
+          "reviewed_diff_fingerprint": "a1bb837ac7e399f1d9602db08932d7eb51791a9259d7428bffa4a4d101e7ccc5",
           "spec_material_hash": "395ef6368a909b891c9eb22880f121f83c09d41be6cde5ca7bb483e512ad978c"
         }
       ],
@@ -271,7 +276,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798266981Z"
+      "updated_at": "1798269075Z"
     },
     "trajectory": {
       "active_boundaries": [
