@@ -1943,6 +1943,11 @@ impl TruthIndex {
             for edge in &ctx.edges {
                 if crate::edges::EdgeKind::classify(&edge.kind) == crate::edges::EdgeKind::Withdraws
                 {
+                    for member in
+                        crate::bitemporal::logical_assertion_members(&snap.graph, edge.target)
+                    {
+                        withdrawn.insert(member);
+                    }
                     withdrawn.insert(edge.target);
                 }
             }

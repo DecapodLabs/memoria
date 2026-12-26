@@ -136,6 +136,11 @@
       "id": "cp-memoria-qual-243-244-8079515584-v2",
       "summary": "Add #243 recall supersession labels, #170 MCP context-pack & scoped uncertainty, #167 independent destination controls, and #244 1 MiB cloud archive batch cap",
       "input_digest": "sha256:2adefe32e65b51f320a5aafd9aae348e6135f4104351938117057c7069cd89e9"
+    },
+    {
+      "id": "cp-memoria-qual-243-244-sync-44b0fb3",
+      "summary": "Sync #243/#182/#99/#122/#170/#167/#244 convergence cleanly onto origin/main 44b0fb3 (PR #245 #171)",
+      "input_digest": "sha256:d68a3287a7167259c7c372e5e9e1fddcdb6c6920ecd2469786173cd72ff554af"
     }
   ],
   "intents": {
@@ -179,34 +184,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented 1 MiB CloudObjectStore archive wire batching under 1.5 MiB HTTP cap, recall applicability labeling, and scoped context-pack uncertainty (#243, #170, #244).",
-          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
-          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
-          "spec_material_hash": "11778c6fe6d442a5365ab4c650c84172971f9590e7b87dc2bc8e636fdf6fe1c0"
+          "reason": "Synced PR #245 (#171) architecture with #243/#170/#167/#244 lifecycle, MCP context-pack, and 1 MiB cloud archive batching.",
+          "reviewed_code_fingerprint": "91d70d941905e33ca80b6ef954e2c1ff545b9571bf2ca7d3f4e69dac3069dcaf",
+          "reviewed_diff_fingerprint": "15f9ef15955a8f98aa98278cf9151c503a86c092d3b2159127d1eae64fe98a29",
+          "spec_material_hash": "6ce517b206f9a71d5d1ba6e4c6f4a5eeb3932b95cbe45b543dc28594c5732d34"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria_context_pack native MCP tool, recall current_answer_source and per-match superseded labels, and build_context_pack applicability_currency (#243, #170, #182, #244).",
-          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
-          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
-          "spec_material_hash": "339a1c6d081580188d8e2229531771efc944282a75b63c9e477f32c4b4c4669f"
+          "reason": "Synced PR #245 (#171) scoped-edit/withdrawal MCP contracts with strict runtime arg enforcement, memoria_context_pack, and recall supersession labels.",
+          "reviewed_code_fingerprint": "91d70d941905e33ca80b6ef954e2c1ff545b9571bf2ca7d3f4e69dac3069dcaf",
+          "reviewed_diff_fingerprint": "15f9ef15955a8f98aa98278cf9151c503a86c092d3b2159127d1eae64fe98a29",
+          "spec_material_hash": "8c72413b378f3ea855b2dbec704d0e1536e03417fbef6a9d39922a05d5f34304"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational workflows remain offline-first and backward compatible; additive fields preserve existing CLI/MCP consumers (#243, #244).",
-          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
-          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
-          "spec_material_hash": "da243fca3bacf0abeaab081b7138916f5ef8dbb867f47e558051bca7f17b20bb"
+          "reason": "Verified OPERATIONS.md on 44b0fb3 after syncing PR #245.",
+          "reviewed_code_fingerprint": "91d70d941905e33ca80b6ef954e2c1ff545b9571bf2ca7d3f4e69dac3069dcaf",
+          "reviewed_diff_fingerprint": "15f9ef15955a8f98aa98278cf9151c503a86c092d3b2159127d1eae64fe98a29",
+          "spec_material_hash": "4b9358f0927d1498db8b0993e952780c07e8891cdeb892351b7b770891a3cb57"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security weakening; revoked-correction scoped context-pack omits hidden IDs and redacted counts while surfacing explicit uncertainty (#167, #170, #243).",
-          "reviewed_code_fingerprint": "1052488803eac9dbc6fb7224c910776e165e340308f8fd1af192ea75bb3454c2",
-          "reviewed_diff_fingerprint": "7e19a474d0b590ac84f4311cbd230cdcc2ee7c61be350610ccffccc5f0ddd322",
-          "spec_material_hash": "2bd94f60b0fc2d8321df71eea56794b86f7dd65e07f29aad60ff1388e3d22658"
+          "reason": "Synced PR #245 safety boundaries with fail-closed exclusions, non-leaking RetrievalCompleteness, and revoked-correction uncertainty.",
+          "reviewed_code_fingerprint": "91d70d941905e33ca80b6ef954e2c1ff545b9571bf2ca7d3f4e69dac3069dcaf",
+          "reviewed_diff_fingerprint": "15f9ef15955a8f98aa98278cf9151c503a86c092d3b2159127d1eae64fe98a29",
+          "spec_material_hash": "42066c45a6e0a3a7a851ad353ccc16a416e0d215116657e8be039e55ec6ffc5a"
         }
       ],
       "state": "APPROVED",
@@ -217,7 +222,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798245082Z"
+      "updated_at": "1798249068Z"
     },
     "trajectory": {
       "active_boundaries": [
