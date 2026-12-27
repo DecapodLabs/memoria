@@ -1,26 +1,26 @@
 class Memoria < Formula
   desc "Git-native, agent-operated personal knowledge graph"
   homepage "https://decapodlabs.ai/docs/memoria/"
-  version "0.5.1"
+  version "0.5.2"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/DecapodLabs/memoria/releases/download/v#{version}/memoria-v#{version}-aarch64-apple-darwin.tar.gz"
-      sha256 "6bd7300ed400318b18e21f4f393c8a150f2d3a51ebfacdbce5a3ab62d45a7a40"
+      sha256 "cd048598a133b9936367013735afa1003a816ebd70a667922337035a4a95fb9d"
     else
       url "https://github.com/DecapodLabs/memoria/releases/download/v#{version}/memoria-v#{version}-x86_64-apple-darwin.tar.gz"
-      sha256 "a0208a66e5ccf54d12377a4c587a80280c03a2d0b15bedfa5a755aefce6d9e26"
+      sha256 "2325657462590d35616434c5f232a2220a101dee26f3c3ee272b44941a61fdb0"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/DecapodLabs/memoria/releases/download/v#{version}/memoria-v#{version}-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "13f287c67bbd3ade75453068350dd2a8dcc3248651ade5282d235d14c4bdd542"
+      sha256 "8dd0d94844593a7be83e6f352172e6b5084e6eb361caad10141ef9b69a2f5a23"
     else
       url "https://github.com/DecapodLabs/memoria/releases/download/v#{version}/memoria-v#{version}-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "2cfd1a4bf114f6345f380408fc7d42a6a530c6b1aa3f1a35dcd333783e05f1c4"
+      sha256 "acd087e05144fe789dec35ea088f7354013fdcc6be6ac32d12f2e737a257e753"
     end
   end
 
