@@ -141,6 +141,11 @@
       "id": "chk-readme-polish",
       "summary": "Polish public README.md for selective disclosure and v0.5.4 / Decapod v0.204.2 alignment, update docs/docs.json badge to v0.5.4, refresh release-bound entrypoints, and update INTENT.md and OPERATIONS.md.",
       "input_digest": "sha256:84eeb52c315ce01e25d70f288e07130ab760965e68fd70f86ca0a2d9cfe4d9c6"
+    },
+    {
+      "id": "chk-readme-polish-security",
+      "summary": "Record SECURITY.md spec review to complete all four canonical spec reviews before validation.",
+      "input_digest": "sha256:cfded19cd5b6e87289800a2200358f2d39cbed23421977953bb939699a854774"
     }
   ],
   "intents": {
@@ -204,6 +209,14 @@
           "reviewed_code_fingerprint": "de5e6d36536d6d6009cb78edb33a216e93921cc15307118c26b70263982097c6",
           "reviewed_diff_fingerprint": "30526b9e0fc2977ca61fa52a0fcbca017eb6eec49917cfd9aaa1fd47ac761e37",
           "spec_material_hash": "7728b4081c4a58907792526729b3a34fb13b7e1b7ec287bd3d634662671884af"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Documentation-only README.md and docs/docs.json alignment; no authentication, trust policy, redaction, or confinement boundaries changed.",
+          "reviewed_code_fingerprint": "de5e6d36536d6d6009cb78edb33a216e93921cc15307118c26b70263982097c6",
+          "reviewed_diff_fingerprint": "30526b9e0fc2977ca61fa52a0fcbca017eb6eec49917cfd9aaa1fd47ac761e37",
+          "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
         }
       ],
       "state": "APPROVED",
@@ -214,7 +227,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798411160Z"
+      "updated_at": "1798411178Z"
     },
     "trajectory": {
       "active_boundaries": [
