@@ -145,6 +145,15 @@
       "proof_refs": [
         "packaging/homebrew/memoria.rb"
       ]
+    },
+    {
+      "id": "code_01matswm3fvagc2p-1a6e465-reviews",
+      "summary": "Bind canonical reviews to the complete signed candidate on main 1a6e465.",
+      "input_digest": "sha256:c9d16ea4b42c9a6337cc6987ab5f851e2bc756a77e7744f5e158be197569b51a",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/OPERATIONS.md"
+      ]
     }
   ],
   "intents": {
@@ -188,33 +197,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Separate generated checks from the mandatory validation common to every code change.",
-          "reviewed_code_fingerprint": "79bec34266076438a0456a546138d6e5ddb635efb03fd7a8caeb70ba80bcd238",
-          "reviewed_diff_fingerprint": "9ade4f2226d2f971df2108a10981bbf2c395878c2f11b387f6e31b2441b5f3d9",
+          "reason": "Separate generated checks from the mandatory validation common to every code change. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "c0f38e90a23bcb807f5d573150ae7caf2864dbdbe69b2ee96012784059d176c1",
+          "reviewed_diff_fingerprint": "83c305b9aade81f154594fc17233d90573415124d8338ddebd6b660320182f68",
           "spec_material_hash": "b9ebd57f94084f804859604f43b48d2d65472b7572b2f837681e8b18c69c129c"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define the release_only output and its effect on the current SHA range and drift controls.",
-          "reviewed_code_fingerprint": "79bec34266076438a0456a546138d6e5ddb635efb03fd7a8caeb70ba80bcd238",
-          "reviewed_diff_fingerprint": "9ade4f2226d2f971df2108a10981bbf2c395878c2f11b387f6e31b2441b5f3d9",
+          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "c0f38e90a23bcb807f5d573150ae7caf2864dbdbe69b2ee96012784059d176c1",
+          "reviewed_diff_fingerprint": "83c305b9aade81f154594fc17233d90573415124d8338ddebd6b660320182f68",
           "spec_material_hash": "386749363ac9422a8d902fd7fa13c8060d745d6f627a79350f599c4ca1c53ce8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes.",
-          "reviewed_code_fingerprint": "79bec34266076438a0456a546138d6e5ddb635efb03fd7a8caeb70ba80bcd238",
-          "reviewed_diff_fingerprint": "9ade4f2226d2f971df2108a10981bbf2c395878c2f11b387f6e31b2441b5f3d9",
+          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "c0f38e90a23bcb807f5d573150ae7caf2864dbdbe69b2ee96012784059d176c1",
+          "reviewed_diff_fingerprint": "83c305b9aade81f154594fc17233d90573415124d8338ddebd6b660320182f68",
           "spec_material_hash": "c965c60a7a6bd73c36f435461cce86a68eb8224d823c48a7f2d9fb9952c9bc6a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels.",
-          "reviewed_code_fingerprint": "79bec34266076438a0456a546138d6e5ddb635efb03fd7a8caeb70ba80bcd238",
-          "reviewed_diff_fingerprint": "9ade4f2226d2f971df2108a10981bbf2c395878c2f11b387f6e31b2441b5f3d9",
+          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "c0f38e90a23bcb807f5d573150ae7caf2864dbdbe69b2ee96012784059d176c1",
+          "reviewed_diff_fingerprint": "83c305b9aade81f154594fc17233d90573415124d8338ddebd6b660320182f68",
           "spec_material_hash": "dc82b8c32da55251ffae91f0c1fa0cfbb2d177622cffa287f62d892627376a63"
         }
       ],
@@ -226,7 +235,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798343618Z"
+      "updated_at": "1798346311Z"
     },
     "trajectory": {
       "active_boundaries": [
