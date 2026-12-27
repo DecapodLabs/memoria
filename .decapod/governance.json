@@ -149,6 +149,14 @@
         "crates/memoria-core/tests/object_store_and_state_machine.rs",
         "tests/cloud_routing_and_object_cli.rs"
       ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-2",
+      "summary": "Bind the four review dispositions to the final formatted revision and refresh generated specs.",
+      "input_digest": "sha256:faf9b44e48ea3edc199ef440db6c0b935502742f63fd15eb31d57a3872cedd14",
+      "proof_refs": [
+        "crates/memoria-core/tests/object_store_and_state_machine.rs"
+      ]
     }
   ],
   "intents": {
@@ -193,32 +201,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Bind materialization, storage staging and repair to immutable Git ancestry.",
-          "reviewed_code_fingerprint": "6dd72669721bedb4076759a9e767124db5280b822aa8b257f80cf8259d062a7d",
-          "reviewed_diff_fingerprint": "46519ebbe0be4a4b53aa2accf4287d7c459c5fe62f80107ada9b6a5d91920893",
+          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
+          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
           "spec_material_hash": "a3431aa008e18677c40b0e30127c382e692f34c1bd0b7d805efc085df5a76725"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Define exact revision, record representation, ref receipt and checkout success contracts.",
-          "reviewed_code_fingerprint": "6dd72669721bedb4076759a9e767124db5280b822aa8b257f80cf8259d062a7d",
-          "reviewed_diff_fingerprint": "46519ebbe0be4a4b53aa2accf4287d7c459c5fe62f80107ada9b6a5d91920893",
+          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
+          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
           "spec_material_hash": "6aab1bfcc0e4f09fa9b57edd7d1a78d23bc0b7c61a691cadd9327034d9b8def0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery.",
-          "reviewed_code_fingerprint": "6dd72669721bedb4076759a9e767124db5280b822aa8b257f80cf8259d062a7d",
-          "reviewed_diff_fingerprint": "46519ebbe0be4a4b53aa2accf4287d7c459c5fe62f80107ada9b6a5d91920893",
+          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
+          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
           "spec_material_hash": "336393c6bddf186ae321653dfbcc7f295f35b061efcb23cd6fd72486128c3c05"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes.",
-          "reviewed_code_fingerprint": "6dd72669721bedb4076759a9e767124db5280b822aa8b257f80cf8259d062a7d",
-          "reviewed_diff_fingerprint": "46519ebbe0be4a4b53aa2accf4287d7c459c5fe62f80107ada9b6a5d91920893",
+          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
+          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
           "spec_material_hash": "67b21eb342c47541f408ffd93ad89ba572ce417580d4a2e62e750f500f508351"
         }
       ],
@@ -230,18 +238,22 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798344372Z"
+      "updated_at": "1798344661Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Verify canonical Git identity, enforce independent ref and checkout receipts and preserve user edits, lock ownership and accepted authority."
       ],
-      "artifact_hash": "sha256:8611ddfb75c3ff9a0d6fbdecc07d8ac3ead245b1680e2313a8fb16d7a050a8b9",
+      "artifact_hash": "sha256:d8458d1162e7932d8df4ca4bf5999742c41d5709f5bf08b157bb5e18e177568e",
       "checks": [
         {
           "name": "existing_files_format",
           "status": "partial"
+        },
+        {
+          "name": "first_material_review",
+          "status": "failed"
         },
         {
           "name": "new_files_formatted",
@@ -288,10 +300,17 @@
             "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATTKMDGNNMMET3DGZXB3WSX": {
@@ -374,12 +393,29 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern artifacts verify-checkpoints --publication-material",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized."
+                ],
+                "proof_refs": [
+                  "first_material_review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
+        "decapod govern artifacts verify-checkpoints --publication-material",
         "decapod govern plan check-execute",
         "decapod govern plan review-spec",
         "decapod infer orientation",
@@ -392,6 +428,7 @@
       "destination": "pull request",
       "evidence": [
         "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
+        "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized.",
         "The released object path needs a verified revision view. The preservation regressions are recorded in #279."
       ],
       "inspected_files": [
