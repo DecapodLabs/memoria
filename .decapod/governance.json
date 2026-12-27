@@ -151,6 +151,11 @@
       "id": "chk_288_approved_final",
       "summary": "Approved plan and verified Memoria #288 candidate",
       "input_digest": "sha256:0d7aceb1b0ed7e5ec1096520f2a6237c3c17bd0eb0e26135005a5abd43e21661"
+    },
+    {
+      "id": "chk_288_spec_reviewed",
+      "summary": "Recorded spec reviews for ARCHITECTURE, INTERFACES, SECURITY, and OPERATIONS for Memoria #288",
+      "input_digest": "sha256:cd10f0c94be05b8fb4affdd2d39269b01ffd34d20c2685a0a5031567f93fc223"
     }
   ],
   "intents": {
@@ -190,6 +195,40 @@
         "decapod validate"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Updated ARCHITECTURE.md with StoreKind::ReadOnlyCorpus, DecapodBackendMode::ReadOnlyCorpus, ReadOnlyCorpusEngine, and experiential intake/progressive recall architecture",
+          "reviewed_code_fingerprint": "12e16e81aeb184adac3352d7e9c3b9c5d16b61d74705dab66554c52c7c413c10",
+          "reviewed_diff_fingerprint": "617895d040b41060c8d172c28605e7fc91cb14f4f6b0c74dc41083bea7c8f131",
+          "spec_material_hash": "0767a3c26787b89ca92d2da48b016e9ed2c544e146522414d8c7ac662f2aa25f"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Updated INTERFACES.md with exported Rust APIs in read_only_corpus.rs, experiential.rs, engine.rs, shared_domain.rs, and config_routing.rs",
+          "reviewed_code_fingerprint": "12e16e81aeb184adac3352d7e9c3b9c5d16b61d74705dab66554c52c7c413c10",
+          "reviewed_diff_fingerprint": "617895d040b41060c8d172c28605e7fc91cb14f4f6b0c74dc41083bea7c8f131",
+          "spec_material_hash": "8971ce8282f320a6e139bda69fc54dfe8846f1edf45e3a3fb58959d1276e40f4"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Pure-Rust library additions introduce zero daemons, network services, or operational deployment changes",
+          "reviewed_code_fingerprint": "12e16e81aeb184adac3352d7e9c3b9c5d16b61d74705dab66554c52c7c413c10",
+          "reviewed_diff_fingerprint": "617895d040b41060c8d172c28605e7fc91cb14f4f6b0c74dc41083bea7c8f131",
+          "spec_material_hash": "f830de002cdc0cb8694d426a0b1372caeee4e5d38f8d7f0833f9a2fb1fec6333"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "ReadOnlyCorpusEngine and experiential recapture guards preserve all existing zero-Decapod, fail-closed, and non-transferable authority security invariants without relaxing any control",
+          "reviewed_code_fingerprint": "12e16e81aeb184adac3352d7e9c3b9c5d16b61d74705dab66554c52c7c413c10",
+          "reviewed_diff_fingerprint": "617895d040b41060c8d172c28605e7fc91cb14f4f6b0c74dc41083bea7c8f131",
+          "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Memoria #288: Unified 3-class storage architecture (read-only pinned corpus), experiential intake, and progressive hybrid recall",
@@ -198,7 +237,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798390063Z"
+      "updated_at": "1798390315Z"
     },
     "trajectory": {
       "active_boundaries": [
