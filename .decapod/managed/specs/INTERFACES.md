@@ -1,3 +1,7 @@
+## Revision and checkout results (#260, #270, #274, #277, #279)
+
+`verify_git_projection` accepts a backend and a commit OID. It verifies the revision manifest and checks each derived object against an independent reconstruction. `RevisionGraph::snapshot()` exposes classic records. `RevisionGraph::glacier_v2()` retains wide identifiers, archived data and overflow objects. Accessing the wrong representation returns an error. `rebuild_git_projection` regenerates disposable data without changing refs. `push_git_refs` requires the exact requested ref update receipts, including deletion. A cloud checkout additionally requires a matching branch tip, index and working tree.
+
 ## Read-only index checks
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
@@ -269,8 +273,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `6dd72669721bedb4076759a9e767124db5280b822aa8b257f80cf8259d062a7d`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
