@@ -4,6 +4,7 @@
 //! revision, provenance inspection, and isolated recovery into the Rust
 //! subsystem with consistent machine-readable envelopes.
 
+pub use crate::scoped_edits::{ExpectedRecord, OwnerAuthorization};
 use crate::{
     archive::{build_index, DEFAULT_PARTITION_WINDOW_SECS},
     codec::sha256_hex,
@@ -16,7 +17,6 @@ use crate::{
     sync::sync_with_policy_pinned,
     VERSION,
 };
-pub use crate::scoped_edits::{ExpectedRecord, OwnerAuthorization};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -28,6 +28,11 @@ use std::{
 
 pub const PRIVATE_TEMPLATE_URL: &str =
     "https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me";
+
+/// Direct URL for creating a clean blank private `<github-user>/memoria` repository
+/// (binary-first bare ref-native provisioning; zero template fork or `.decapod/` directory).
+pub const PRIVATE_BLANK_REPO_URL: &str =
+    "https://github.com/new?visibility=private&name=memoria&owner=%40me";
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -47,7 +52,7 @@ fn tool_available(bin: &str, args: &[&str]) -> bool {
 }
 
 fn git_in(dir: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
+    let out = Command::new(crate::git_transport::git_binary())
         .current_dir(dir)
         .args(args)
         .output()
@@ -61,6 +66,46 @@ fn git_in(dir: &Path, args: &[&str]) -> Result<String> {
         });
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn ensure_bare_initial_commit(dir: &Path) -> Result<bool> {
+    if git_in(dir, &["rev-parse", "--verify", "HEAD"]).is_ok() {
+        return Ok(false);
+    }
+    let head_ref = git_in(dir, &["symbolic-ref", "-q", "HEAD"])
+        .ok()
+        .filter(|s| s.starts_with("refs/heads/"))
+        .unwrap_or_else(|| "refs/heads/main".to_owned());
+    let tree_raw = crate::git_transport::git_in_dir(dir, &["mktree"], &[])?;
+    let empty_tree = String::from_utf8_lossy(&tree_raw).trim().to_owned();
+    let msg = "chore(memoria): initialize bare ref-native knowledge store";
+    let commit_raw =
+        if crate::git_transport::git_in_dir(dir, &["var", "GIT_COMMITTER_IDENT"], &[]).is_ok() {
+            crate::git_transport::git_in_dir(dir, &["commit-tree", &empty_tree, "-m", msg], &[])?
+        } else {
+            crate::git_transport::git_in_dir_with_env(
+                dir,
+                &["commit-tree", &empty_tree, "-m", msg],
+                &[],
+                &[
+                    ("GIT_AUTHOR_NAME", "Memoria"),
+                    ("GIT_AUTHOR_EMAIL", "memoria@local"),
+                    ("GIT_COMMITTER_NAME", "Memoria"),
+                    ("GIT_COMMITTER_EMAIL", "memoria@local"),
+                ],
+            )?
+        };
+    let commit_oid = String::from_utf8_lossy(&commit_raw).trim().to_owned();
+    crate::git_transport::atomic_update_refs_local(
+        dir,
+        &[crate::git_transport::RefCasOp::Update {
+            ref_name: head_ref.clone(),
+            new_oid: commit_oid,
+            expected_old_oid: None,
+        }],
+    )?;
+    let _ = git_in(dir, &["symbolic-ref", "HEAD", &head_ref]);
+    Ok(true)
 }
 
 pub fn version_info() -> Value {
@@ -84,8 +129,8 @@ pub fn help_info() -> Value {
         "usage": "memoria [--store <PATH>] <command> [args...]",
         "quickstart_commands": [
             "memoria --version",
-            "memoria init [PATH]",
-            "memoria setup [--provision-private [--name REPO]]",
+            "memoria init [PATH] [--bare]",
+            "memoria setup [--provision-private [--name REPO] [--owner OWNER]]",
             "memoria remember   (stdin JSON: {text, source?, url?, title?, labels?, expected?, owner_authorization?, sync?})",
             "memoria recall <QUERY>",
             "memoria revise     (stdin JSON: {target_id?|query?, new_text, reason?, expected?, links?, evidence_ref?, owner_authorization?, sync?})",
@@ -104,6 +149,17 @@ pub fn help_info() -> Value {
 
 /// Initialize or validate a local-only Memoria Git directory without clobbering existing files.
 pub fn init_store(target_path: Option<&str>) -> Result<Value> {
+    init_store_with_options(target_path, false)
+}
+
+/// Initialize or validate a bare ref-native Memoria Git store with `<store>/.local/`
+/// host-local state directory and zero `.decapod/` directory requirement (#273).
+pub fn init_store_bare(target_path: Option<&str>) -> Result<Value> {
+    init_store_with_options(target_path, true)
+}
+
+/// Initialize or validate a Memoria Git store (standard worktree or bare ref-native).
+pub fn init_store_with_options(target_path: Option<&str>, bare: bool) -> Result<Value> {
     let dir: PathBuf = match target_path {
         Some(p) => PathBuf::from(p),
         None => std::env::current_dir().map_err(|e| format!("cannot resolve cwd: {e}"))?,
@@ -114,17 +170,38 @@ pub fn init_store(target_path: Option<&str>) -> Result<Value> {
             .map_err(|e| format!("failed to create store directory {}: {e}", dir.display()))?;
     }
 
-    let is_git = git_in(&dir, &["rev-parse", "--is-inside-work-tree"])
-        .map(|s| s == "true")
-        .unwrap_or(false);
+    let already_bare = crate::git_transport::is_bare_git_repository(&dir)
+        || git_in(&dir, &["rev-parse", "--is-bare-repository"])
+            .map(|s| s == "true")
+            .unwrap_or(false);
+    let inside_worktree = !already_bare
+        && git_in(&dir, &["rev-parse", "--is-inside-work-tree"])
+            .map(|s| s == "true")
+            .unwrap_or(false);
+
+    if bare && inside_worktree {
+        return Err(format!(
+            "cannot initialize bare store inside existing non-bare Git worktree {}",
+            dir.display()
+        ));
+    }
+
     let mut created_repo = false;
-    if !is_git {
-        // Prefer `main` as initial branch; fall back gracefully on older git.
-        if git_in(&dir, &["init", "-b", "main"]).is_err() {
-            git_in(&dir, &["init"])?;
+    if !already_bare && !inside_worktree {
+        if bare {
+            if git_in(&dir, &["init", "--bare", "-b", "main"]).is_err() {
+                git_in(&dir, &["init", "--bare"])?;
+            }
+        } else {
+            // Prefer `main` as initial branch; fall back gracefully on older git.
+            if git_in(&dir, &["init", "-b", "main"]).is_err() {
+                git_in(&dir, &["init"])?;
+            }
         }
         created_repo = true;
     }
+
+    let is_bare = bare || already_bare || crate::git_transport::is_bare_git_repository(&dir);
 
     // Ensure local git identity exists for commits inside this store if global identity is unset.
     if git_in(&dir, &["config", "user.name"]).is_err() {
@@ -134,9 +211,16 @@ pub fn init_store(target_path: Option<&str>) -> Result<Value> {
         let _ = git_in(&dir, &["config", "user.email", "memoria@local"]);
     }
 
+    let host_local = if is_bare {
+        Some(crate::git_transport::ensure_host_local_dir(&dir)?)
+    } else {
+        None
+    };
+
     // Ensure HEAD exists with an initial empty commit so capture/recall work immediately.
-    let mut created_initial_commit = false;
-    if git_in(&dir, &["rev-parse", "--verify", "HEAD"]).is_err() {
+    let created_initial_commit = if is_bare {
+        ensure_bare_initial_commit(&dir)?
+    } else if git_in(&dir, &["rev-parse", "--verify", "HEAD"]).is_err() {
         git_in(
             &dir,
             &[
@@ -146,8 +230,10 @@ pub fn init_store(target_path: Option<&str>) -> Result<Value> {
                 "chore(memoria): initialize local knowledge store",
             ],
         )?;
-        created_initial_commit = true;
-    }
+        true
+    } else {
+        false
+    };
 
     let head = git_in(&dir, &["rev-parse", "HEAD"])?;
     let remote_url = git_in(&dir, &["remote", "get-url", "origin"]).ok();
@@ -158,10 +244,22 @@ pub fn init_store(target_path: Option<&str>) -> Result<Value> {
     };
 
     let canonical = std::fs::canonicalize(&dir).unwrap_or(dir);
+    let canonical_local = host_local
+        .as_ref()
+        .map(|p| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()));
+    let store_kind = match (is_bare, remote_url.is_some()) {
+        (true, true) => "bare_git_remote",
+        (true, false) => "bare_local",
+        (false, true) => "git_remote",
+        (false, false) => "local_only",
+    };
     Ok(json!({
         "status": "ok",
         "store": canonical.display().to_string(),
-        "store_kind": if remote_url.is_some() { "git_remote" } else { "local_only" },
+        "store_kind": store_kind,
+        "bare": is_bare,
+        "decapod_dir_required": false,
+        "host_local_dir": canonical_local.map(|p| p.display().to_string()),
         "directory_existed": existed,
         "created_git_repo": created_repo,
         "created_initial_commit": created_initial_commit,
@@ -177,14 +275,15 @@ pub fn init_store(target_path: Option<&str>) -> Result<Value> {
 }
 
 /// Inspect current/specified store, verify privacy and capabilities, and optionally
-/// provision a private GitHub template repository when explicitly requested.
+/// provision a clean blank private GitHub repository initialized as a bare ref-native
+/// store (zero template fork, zero `.decapod/` directory required).
 pub fn setup_store(
     provision_private: bool,
     repo_name: Option<&str>,
     owner: Option<&str>,
 ) -> Result<Value> {
     let cwd = std::env::current_dir().map_err(|e| format!("cannot resolve cwd: {e}"))?;
-    let has_git = tool_available("git", &["--version"]);
+    let has_git = tool_available(&crate::git_transport::git_binary(), &["--version"]);
     let has_gh = tool_available("gh", &["--version"]);
     let gh_authed = has_gh && tool_available("gh", &["auth", "status"]);
     let has_decapod = tool_available("decapod", &["--help"]);
@@ -207,25 +306,31 @@ pub fn setup_store(
                 "retry_safe": true,
                 "missing_capability": "gh_auth",
                 "human_decision_required": true,
+                "private_repo_url": PRIVATE_BLANK_REPO_URL,
                 "private_template_url": PRIVATE_TEMPLATE_URL,
-                "next_action": "Authenticate `gh auth login`, open the private template link, or run `memoria init <path>` for local-only use."
+                "decapod_dir_required": false,
+                "next_action": "Authenticate `gh auth login`, create a blank private repo at private_repo_url, or run `memoria init --bare <path>` for local-only use."
             }));
         }
         let target_name = repo_name.unwrap_or("memoria");
+        let local_store_dir = cwd.join(target_name);
+        if local_store_dir.exists() {
+            let non_empty = std::fs::read_dir(&local_store_dir)
+                .map(|mut it| it.next().is_some())
+                .unwrap_or(true);
+            if non_empty {
+                return Err(format!(
+                    "target store directory {} already exists and is not empty",
+                    local_store_dir.display()
+                ));
+            }
+        }
         let full_target = match owner {
             Some(o) if !o.trim().is_empty() => format!("{}/{target_name}", o.trim()),
             _ => target_name.to_string(),
         };
         let out = Command::new("gh")
-            .args([
-                "repo",
-                "create",
-                &full_target,
-                "--template",
-                "DecapodLabs/memoria",
-                "--private",
-                "--clone",
-            ])
+            .args(["repo", "create", &full_target, "--private"])
             .output()
             .map_err(|e| format!("failed to run gh repo create: {e}"))?;
         if !out.status.success() {
@@ -239,58 +344,144 @@ pub fn setup_store(
                 "missing_capability": "repo_create_permission",
                 "detail": stderr,
                 "human_decision_required": true,
+                "private_repo_url": PRIVATE_BLANK_REPO_URL,
                 "private_template_url": PRIVATE_TEMPLATE_URL,
-                "next_action": "Resolve repository name/permission conflict or create via private_template_url."
+                "decapod_dir_required": false,
+                "next_action": "Resolve repository name/permission conflict or create a blank private repo via private_repo_url."
             }));
         }
-        let cloned = cwd.join(target_name);
+        let stdout_url = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .rev()
+            .map(str::trim)
+            .find(|line| {
+                line.starts_with("https://")
+                    || line.starts_with("http://")
+                    || line.starts_with("ssh://")
+                    || line.starts_with("git@")
+                    || line.starts_with("file://")
+                    || line.starts_with('/')
+            })
+            .map(str::to_owned);
+        let remote_url = match stdout_url {
+            Some(u) => u,
+            None => {
+                let view = Command::new("gh")
+                    .args([
+                        "repo",
+                        "view",
+                        &full_target,
+                        "--json",
+                        "url",
+                        "--jq",
+                        ".url",
+                    ])
+                    .output()
+                    .map_err(|e| format!("failed to resolve created repository URL: {e}"))?;
+                if !view.status.success() {
+                    return Err(format!(
+                        "created private repository '{full_target}' but could not resolve remote URL: {}",
+                        String::from_utf8_lossy(&view.stderr).trim()
+                    ));
+                }
+                let u = String::from_utf8_lossy(&view.stdout).trim().to_owned();
+                if u.is_empty() {
+                    return Err(format!(
+                        "created private repository '{full_target}' returned empty remote URL"
+                    ));
+                }
+                u
+            }
+        };
+
+        let init_v = init_store_with_options(
+            Some(
+                local_store_dir
+                    .to_str()
+                    .ok_or("target store path contains non-UTF-8 characters")?,
+            ),
+            true,
+        )?;
+        git_in(&local_store_dir, &["remote", "add", "origin", &remote_url])?;
+        let head_ref = git_in(&local_store_dir, &["symbolic-ref", "-q", "HEAD"])
+            .ok()
+            .filter(|s| s.starts_with("refs/heads/"))
+            .unwrap_or_else(|| "refs/heads/main".to_owned());
+        let push_spec = format!("{head_ref}:{head_ref}");
+        let pushed = git_in(&local_store_dir, &["push", "-u", "origin", &push_spec]).is_ok();
+
+        let canonical = std::fs::canonicalize(&local_store_dir).unwrap_or(local_store_dir);
+        let local_host = crate::git_transport::host_local_dir(&canonical);
         return Ok(json!({
             "status": "ok",
             "provisioned": true,
-            "store": cloned.display().to_string(),
-            "store_kind": "private_github_template",
+            "store": canonical.display().to_string(),
+            "store_kind": "private_bare_git_remote",
+            "bare": true,
+            "template_fork": false,
+            "decapod_dir_required": false,
+            "remote_url": remote_url,
+            "host_local_dir": local_host.display().to_string(),
+            "head": init_v["head"],
             "privacy": "private",
             "authorized_scope": "private_owner",
             "capabilities": capabilities,
-            "durability_state": "durable",
+            "initial_push": if pushed { "pushed" } else { "deferred" },
+            "durability_state": if pushed { "durable" } else { "local" },
             "retry_safe": true,
             "missing_capability": Value::Null,
             "human_decision_required": false,
-            "next_action": format!("Run `memoria --store {} remember` to save your first note.", cloned.display())
+            "next_action": format!("Run `memoria --store {} remember` to save your first note.", canonical.display())
         }));
     }
 
-    let is_git = git_in(&cwd, &["rev-parse", "--is-inside-work-tree"])
-        .map(|s| s == "true")
-        .unwrap_or(false);
+    let is_bare = crate::git_transport::is_bare_git_repository(&cwd)
+        || git_in(&cwd, &["rev-parse", "--is-bare-repository"])
+            .map(|s| s == "true")
+            .unwrap_or(false);
+    let is_worktree = !is_bare
+        && git_in(&cwd, &["rev-parse", "--is-inside-work-tree"])
+            .map(|s| s == "true")
+            .unwrap_or(false);
+    let is_git = is_bare || is_worktree;
     if !is_git {
         return Ok(json!({
             "status": "needs_setup",
             "store": Value::Null,
             "store_kind": "none",
+            "bare": false,
+            "decapod_dir_required": false,
             "privacy": "none",
             "authorized_scope": "none",
             "capabilities": capabilities,
             "retry_safe": true,
             "missing_capability": "initialized_store",
             "human_decision_required": false,
+            "private_repo_url": PRIVATE_BLANK_REPO_URL,
             "private_template_url": PRIVATE_TEMPLATE_URL,
-            "local_init_command": "memoria init ./memoria",
+            "local_init_command": "memoria init --bare ./memoria",
             "next_action": if gh_authed {
-                "Run `memoria setup --provision-private` to create a private GitHub Memoria repo, or `memoria init ./memoria` for a local-only store."
+                "Run `memoria setup --provision-private` to create a clean blank private GitHub Memoria store, or `memoria init --bare ./memoria` for a local-only bare store."
             } else {
-                "Run `memoria init ./memoria` for a local-only store, or create a private repo at private_template_url."
+                "Run `memoria init --bare ./memoria` for a local-only bare store, or create a blank private repo at private_repo_url."
             }
         }));
     }
 
-    let root = git_in(&cwd, &["rev-parse", "--show-toplevel"])
-        .unwrap_or_else(|_| cwd.display().to_string());
+    let root = if is_bare {
+        std::fs::canonicalize(&cwd)
+            .unwrap_or_else(|_| cwd.clone())
+            .display()
+            .to_string()
+    } else {
+        git_in(&cwd, &["rev-parse", "--show-toplevel"])
+            .unwrap_or_else(|_| cwd.display().to_string())
+    };
     let head = git_in(&cwd, &["rev-parse", "HEAD"]).ok();
     let remote_url = git_in(&cwd, &["remote", "get-url", "origin"]).ok();
     let (store_kind, privacy, human_decision_required, next_action) = match remote_url.as_deref() {
         None => (
-            "local_only",
+            if is_bare { "bare_local" } else { "local_only" },
             "local_only",
             false,
             "Store is ready for offline local use. Run `memoria remember` or `memoria recall`.",
@@ -299,13 +490,17 @@ pub fn setup_store(
             "public_upstream_blocked",
             "public_blocked",
             true,
-            "Refusing to write personal notes to public DecapodLabs/memoria. Create a private template repo or remove `origin` for local-only use.",
+            "Refusing to write personal notes to public DecapodLabs/memoria. Create a clean blank private repo or remove `origin` for local-only use.",
         ),
-        Some(_) => {
+        Some(url) => {
             let gh_private = if gh_authed {
-                Command::new("gh")
-                    .args(["repo", "view", "--json", "isPrivate", "--jq", ".isPrivate"])
-                    .output()
+                let mut cmd = Command::new("gh");
+                if is_bare {
+                    cmd.args(["repo", "view", url, "--json", "isPrivate", "--jq", ".isPrivate"]);
+                } else {
+                    cmd.args(["repo", "view", "--json", "isPrivate", "--jq", ".isPrivate"]);
+                }
+                cmd.output()
                     .ok()
                     .filter(|o| o.status.success())
                     .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
@@ -314,7 +509,11 @@ pub fn setup_store(
             };
             match gh_private.as_deref() {
                 Some("true") => (
-                    "private_git_remote",
+                    if is_bare {
+                        "private_bare_git_remote"
+                    } else {
+                        "private_git_remote"
+                    },
                     "private",
                     false,
                     "Private Git-backed Memoria store is verified and ready.",
@@ -326,7 +525,11 @@ pub fn setup_store(
                     "Remote repository is public. Switch to a private repository before storing personal notes.",
                 ),
                 _ => (
-                    "git_remote",
+                    if is_bare {
+                        "bare_git_remote"
+                    } else {
+                        "git_remote"
+                    },
                     "privacy_unverified",
                     false,
                     "Local capture and recall are ready; authenticate `gh` or confirm remote privacy before syncing to a hosted remote.",
@@ -340,9 +543,8 @@ pub fn setup_store(
         .and_then(|h| status(h).ok())
         .and_then(|v| v.get("nodes").and_then(Value::as_u64))
         .unwrap_or(0);
-    let binding_ctx = crate::shared_domain::read_local_store_binding_context(
-        store_binding().ok().flatten(),
-    );
+    let binding_ctx =
+        crate::shared_domain::read_local_store_binding_context(store_binding().ok().flatten());
     let authorized_scope = if privacy == "public_blocked" {
         "denied_public"
     } else {
@@ -377,10 +579,23 @@ pub fn setup_store(
         remote_url.is_none(),
     );
 
+    let host_local = if is_bare {
+        Some(
+            crate::git_transport::host_local_dir(Path::new(&root))
+                .display()
+                .to_string(),
+        )
+    } else {
+        None
+    };
+
     Ok(json!({
         "status": if privacy == "public_blocked" { "blocked" } else { "ok" },
         "store": root,
         "store_kind": store_kind,
+        "bare": is_bare,
+        "decapod_dir_required": false,
+        "host_local_dir": host_local,
         "bound_store_kind": binding_ctx.configured_store_kind.map(|k| k.as_str()),
         "audience": binding_ctx.configured_audience,
         "participant_role": binding_ctx.configured_role.map(|r| r.as_str()),
@@ -395,6 +610,7 @@ pub fn setup_store(
         "retry_safe": true,
         "missing_capability": if privacy == "public_blocked" { json!("private_destination") } else { Value::Null },
         "human_decision_required": human_decision_required,
+        "private_repo_url": PRIVATE_BLANK_REPO_URL,
         "private_template_url": PRIVATE_TEMPLATE_URL,
         "next_action": next_action
     }))
@@ -817,8 +1033,7 @@ fn try_fast_forward_main_from_remote(sync_opt: Option<bool>) -> Result<()> {
     let Ok(remote_tip) = revision(&format!("refs/remotes/{}/main", cfg.remote)) else {
         return Ok(());
     };
-    if head != remote_tip
-        && git(&["merge-base", "--is-ancestor", &head, &remote_tip], &[]).is_ok()
+    if head != remote_tip && git(&["merge-base", "--is-ancestor", &head, &remote_tip], &[]).is_ok()
     {
         crate::sync::advance_branch("main", &head, &remote_tip)?;
     }
@@ -933,7 +1148,12 @@ fn remember_attempt_with_opts(
         let repo_is_shared_or_public = git(&["config", "--get", "memoria.visibility"], &[])
             .ok()
             .map(|b| String::from_utf8_lossy(&b).trim().to_ascii_lowercase())
-            .is_some_and(|v| matches!(v.as_str(), "public" | "shared" | "restricted_group" | "team"));
+            .is_some_and(|v| {
+                matches!(
+                    v.as_str(),
+                    "public" | "shared" | "restricted_group" | "team"
+                )
+            });
         let enforce_untrusted_instructions = via_mcp
             || req.expected.is_some()
             || req.expected_revision.is_some()
@@ -1108,8 +1328,7 @@ fn remember_attempt_with_opts(
             .source_revision
             .as_deref()
             .ok_or("link requires source_revision")?;
-        let allow_superseded =
-            link_opts.allow_superseded_reply_target && edge.kind == "replies";
+        let allow_superseded = link_opts.allow_superseded_reply_target && edge.kind == "replies";
         unchanged_target_with_opts(&base, &base_snapshot, pin, edge.target, allow_superseded)?;
         let target: BTreeSet<String> = base_snapshot.graph.nodes[&edge.target]
             .labels
@@ -1167,7 +1386,9 @@ fn remember_attempt_with_opts(
     let owner_auth_summary = crate::scoped_edits::evaluate_preference_promotion(
         &crate::scoped_edits::PreferencePromotionCheck {
             new_labels: &labels,
-            new_node_kind: validated_classification.metadata.get(crate::Field::NodeKind),
+            new_node_kind: validated_classification
+                .metadata
+                .get(crate::Field::NodeKind),
             new_confidence: validated_classification
                 .metadata
                 .get(crate::Field::Confidence),
@@ -1195,7 +1416,10 @@ fn remember_attempt_with_opts(
             kind: "supersedes".into(),
             target,
             reason: req.supersedes_reason.clone(),
-            asserted_by: req.asserted_by.clone().or_else(|| Some(source_label.clone())),
+            asserted_by: req
+                .asserted_by
+                .clone()
+                .or_else(|| Some(source_label.clone())),
             evidence_ref: req.evidence_ref.clone(),
             source_revision: eff_expected
                 .as_ref()
@@ -1868,7 +2092,9 @@ fn check_ibc_target_recipient_continuity(
     as_of: u64,
 ) -> Result<bool> {
     let Some(target_ctx) = snap.graph.nodes.get(&target_id) else {
-        return Err(format!("TARGET_NOT_FOUND: target node {target_id} not found"));
+        return Err(format!(
+            "TARGET_NOT_FOUND: target node {target_id} not found"
+        ));
     };
     let target_labels: BTreeSet<String> = target_ctx
         .labels
@@ -1984,7 +2210,10 @@ pub(crate) fn ibc_send_with_client_context(req: IbcSendRequest, via_mcp: bool) -
     let mut out = remember_scoped_with_client_context(rem, via_mcp)?;
     if out["status"] == "preview" || out["status"] == "conflict" {
         if let Some(obj) = out.as_object_mut() {
-            obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+            obj.insert(
+                "schema_version".into(),
+                json!(crate::ibc::IBC_SCHEMA_VERSION),
+            );
             obj.insert("record_class".into(), json!("directed_message"));
             obj.insert("durable_knowledge".into(), json!(false));
             obj.insert("grants_authority".into(), json!(false));
@@ -2020,7 +2249,10 @@ pub(crate) fn ibc_send_with_client_context(req: IbcSendRequest, via_mcp: bool) -
     });
 
     if let Some(obj) = out.as_object_mut() {
-        obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+        obj.insert(
+            "schema_version".into(),
+            json!(crate::ibc::IBC_SCHEMA_VERSION),
+        );
         obj.insert("project".into(), json!(project));
         obj.insert("recipient".into(), json!(to));
         obj.insert("thread_id".into(), json!(thread_id));
@@ -2031,8 +2263,14 @@ pub(crate) fn ibc_send_with_client_context(req: IbcSendRequest, via_mcp: bool) -
         obj.insert("mutates_owner_preferences".into(), json!(false));
         obj.insert("grants_authority".into(), json!(false));
         obj.insert("establishes_ownership".into(), json!(false));
-        obj.insert("ownership_authority".into(), json!("external_governing_system"));
-        obj.insert("proposed_claim_non_authoritative".into(), json!(req.proposed_claim));
+        obj.insert(
+            "ownership_authority".into(),
+            json!("external_governing_system"),
+        );
+        obj.insert(
+            "proposed_claim_non_authoritative".into(),
+            json!(req.proposed_claim),
+        );
         obj.insert("recipient_label_is_routing_hint_only".into(), json!(true));
     }
     Ok(out)
@@ -2230,7 +2468,10 @@ pub(crate) fn ibc_reply_with_client_context(req: IbcReplyRequest, via_mcp: bool)
     let final_stale = !final_superseded_by.is_empty();
 
     if let Some(obj) = out.as_object_mut() {
-        obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+        obj.insert(
+            "schema_version".into(),
+            json!(crate::ibc::IBC_SCHEMA_VERSION),
+        );
         obj.insert("project".into(), json!(project));
         obj.insert("recipient".into(), json!(to));
         obj.insert("reply_kind".into(), json!(edge_kind));
@@ -2249,7 +2490,10 @@ pub(crate) fn ibc_reply_with_client_context(req: IbcReplyRequest, via_mcp: bool)
         obj.insert("durable_knowledge".into(), json!(false));
         obj.insert("grants_authority".into(), json!(false));
         obj.insert("establishes_ownership".into(), json!(false));
-        obj.insert("proposed_claim_non_authoritative".into(), json!(req.proposed_claim));
+        obj.insert(
+            "proposed_claim_non_authoritative".into(),
+            json!(req.proposed_claim),
+        );
     }
     Ok(out)
 }
@@ -2422,7 +2666,10 @@ pub(crate) fn ibc_ack_with_client_context(req: IbcAckRequest, via_mcp: bool) -> 
     };
 
     if let Some(obj) = out.as_object_mut() {
-        obj.insert("schema_version".into(), json!(crate::ibc::IBC_SCHEMA_VERSION));
+        obj.insert(
+            "schema_version".into(),
+            json!(crate::ibc::IBC_SCHEMA_VERSION),
+        );
         obj.insert("project".into(), json!(project));
         obj.insert("recipient".into(), json!(to));
         obj.insert("acknowledged_node_id".into(), json!(req.target_node_id));
@@ -2486,7 +2733,10 @@ fn resolve_logical_note(
     if let Some(atts) = snap.graph.attachments.get(&root_id) {
         if let Some(att) = atts.iter().find(|a| a.kind == "long_body") {
             let content_ref = att.content_ref.trim();
-            if content_ref.is_empty() || content_ref.contains("..") || !content_ref.starts_with("note-data/") {
+            if content_ref.is_empty()
+                || content_ref.contains("..")
+                || !content_ref.starts_with("note-data/")
+            {
                 return Err(format!(
                     "CORRUPT_OVERFLOW_DATA: invalid overflow content_ref '{content_ref}' on node {root_id} at {commit}"
                 ));
@@ -2730,56 +2980,75 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             .and_then(|ev| ev.get("record_sha256").cloned())
             .unwrap_or(Value::Null);
         // Label read-time applicability on raw matches without altering #230 ranking (#170 / #243).
-        let (match_applicability, match_is_superseded, match_superseded_by, match_disputed_with, match_app_uncertain) =
-            match (canonical_id, &snap) {
-                (Some(nid), Some(ref s)) => {
-                    let raw_app = crate::retrieval::record_applicability_at_snapshot(s, nid);
-                    let raw_sups: Vec<u32> = raw_app["superseded_by"]
-                        .as_array()
-                        .map(|arr| arr.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).collect())
-                        .unwrap_or_default();
-                    let raw_disps: Vec<u32> = raw_app["disputed_with"]
-                        .as_array()
-                        .map(|arr| arr.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).collect())
-                        .unwrap_or_default();
-                    let permitted_in_filter = |id: u32| -> bool {
-                        let Some(r) = s.records.get(&id) else {
-                            return false;
-                        };
-                        r.payload != "[REDACTED]"
-                            && !crate::bitemporal::is_withdrawn_current(&s.graph, id)
-                            && predicate.as_ref().is_none_or(|p| p.matches(r.metadata))
+        let (
+            match_applicability,
+            match_is_superseded,
+            match_superseded_by,
+            match_disputed_with,
+            match_app_uncertain,
+        ) = match (canonical_id, &snap) {
+            (Some(nid), Some(ref s)) => {
+                let raw_app = crate::retrieval::record_applicability_at_snapshot(s, nid);
+                let raw_sups: Vec<u32> = raw_app["superseded_by"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|v| v.as_u64().map(|x| x as u32))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let raw_disps: Vec<u32> = raw_app["disputed_with"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|v| v.as_u64().map(|x| x as u32))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let permitted_in_filter = |id: u32| -> bool {
+                    let Some(r) = s.records.get(&id) else {
+                        return false;
                     };
-                    let permitted_sups: Vec<u32> =
-                        raw_sups.iter().copied().filter(|&x| permitted_in_filter(x)).collect();
-                    let hidden_sup = !raw_sups.is_empty() && permitted_sups.is_empty();
-                    let permitted_disps: Vec<u32> =
-                        raw_disps.iter().copied().filter(|&x| permitted_in_filter(x)).collect();
-                    let app_label = if hidden_sup {
-                        "uncertain"
-                    } else if !permitted_sups.is_empty() {
-                        "historical_superseded"
-                    } else if !permitted_disps.is_empty() {
-                        "disputed"
-                    } else {
-                        match raw_app["current_applicability"].as_str() {
-                            Some("superseded") => "historical_superseded",
-                            Some("withdrawn") => "withdrawn",
-                            Some("redacted") => "redacted",
-                            Some("disputed") => "disputed",
-                            _ => "current",
-                        }
-                    };
-                    (
-                        app_label,
-                        !permitted_sups.is_empty(),
-                        permitted_sups,
-                        permitted_disps,
-                        hidden_sup,
-                    )
-                }
-                _ => ("current", false, Vec::new(), Vec::new(), false),
-            };
+                    r.payload != "[REDACTED]"
+                        && !crate::bitemporal::is_withdrawn_current(&s.graph, id)
+                        && predicate.as_ref().is_none_or(|p| p.matches(r.metadata))
+                };
+                let permitted_sups: Vec<u32> = raw_sups
+                    .iter()
+                    .copied()
+                    .filter(|&x| permitted_in_filter(x))
+                    .collect();
+                let hidden_sup = !raw_sups.is_empty() && permitted_sups.is_empty();
+                let permitted_disps: Vec<u32> = raw_disps
+                    .iter()
+                    .copied()
+                    .filter(|&x| permitted_in_filter(x))
+                    .collect();
+                let app_label = if hidden_sup {
+                    "uncertain"
+                } else if !permitted_sups.is_empty() {
+                    "historical_superseded"
+                } else if !permitted_disps.is_empty() {
+                    "disputed"
+                } else {
+                    match raw_app["current_applicability"].as_str() {
+                        Some("superseded") => "historical_superseded",
+                        Some("withdrawn") => "withdrawn",
+                        Some("redacted") => "redacted",
+                        Some("disputed") => "disputed",
+                        _ => "current",
+                    }
+                };
+                (
+                    app_label,
+                    !permitted_sups.is_empty(),
+                    permitted_sups,
+                    permitted_disps,
+                    hidden_sup,
+                )
+            }
+            _ => ("current", false, Vec::new(), Vec::new(), false),
+        };
         matches.push(json!({
             "node_id": canonical_id,
             "matched_chunk_id": if canonical_id != id { json!(id) } else { Value::Null },
@@ -3423,15 +3692,16 @@ fn withdraw_attempt(req: &WithdrawRequest, retries: usize, via_mcp: bool) -> Res
                 .collect()
         })
         .unwrap_or_else(|| vec![root_id]);
-    let pending_commit = local_out["commit"]
-        .as_str()
-        .unwrap_or(&base)
-        .to_string();
+    let pending_commit = local_out["commit"].as_str().unwrap_or(&base).to_string();
     let already_withdrawn = local_out["already_withdrawn"].as_bool().unwrap_or(false);
 
     let do_sync = req.sync.unwrap_or(true);
     let mut sync_out = Value::Null;
-    let mut durability_state = if already_withdrawn { "local" } else { "pending" };
+    let mut durability_state = if already_withdrawn {
+        "local"
+    } else {
+        "pending"
+    };
     let mut accepted_revision = None;
     let mut remote_verified = false;
     let mut head = revision("HEAD").unwrap_or_else(|_| base.clone());
@@ -3543,7 +3813,10 @@ fn withdraw_attempt(req: &WithdrawRequest, retries: usize, via_mcp: bool) -> Res
         obj.insert("durability_state".into(), json!(durability_state));
         obj.insert("remote_verified".into(), json!(remote_verified));
         obj.insert("destination_binding".into(), destination_binding);
-        obj.insert("derived_index_refreshed".into(), json!(derived_index_refreshed));
+        obj.insert(
+            "derived_index_refreshed".into(),
+            json!(derived_index_refreshed),
+        );
         obj.insert("derived_view_updated".into(), json!(derived_view_updated));
         obj.insert("sync".into(), sync_out);
         obj.insert("retry_safe".into(), json!(true));
@@ -3787,14 +4060,12 @@ fn verify_introducing_signature(
     introduction: Option<&str>,
     unchanged: bool,
 ) -> Result<SignatureVerification> {
-    let allowed_signers_path =
-        crate::upgrade::local_signers_file("memoria.writerAllowedSigners")?;
+    let allowed_signers_path = crate::upgrade::local_signers_file("memoria.writerAllowedSigners")?;
     let allowed_signers_sha256 = allowed_signers_path
         .as_deref()
         .and_then(|p| std::fs::read(p).ok())
         .map(|bytes| sha256_hex(&bytes));
-    let agent_bindings_path =
-        crate::upgrade::local_signers_file("memoria.agentIdentityBindings")?;
+    let agent_bindings_path = crate::upgrade::local_signers_file("memoria.agentIdentityBindings")?;
     let agent_bindings_bytes = match agent_bindings_path.as_deref() {
         Some(p) => Some(
             std::fs::read(p)
@@ -4284,16 +4555,22 @@ pub fn ledger_append_op(
     let mut append = match (req.payload_b64.as_deref(), req.payload_json.as_ref()) {
         (Some(b64), None) => {
             let bytes = crate::codec::base64_decode(b64)?;
-            crate::storage_backend::LedgerAppendRequest::new(req.ledger_name, req.entry_kind, bytes)?
-        }
-        (None, Some(val)) => {
-            crate::storage_backend::LedgerAppendRequest::from_json(
+            crate::storage_backend::LedgerAppendRequest::new(
                 req.ledger_name,
                 req.entry_kind,
-                val,
+                bytes,
             )?
         }
-        _ => return Err("ledger append requires exactly one of 'payload_b64' or 'payload_json'".into()),
+        (None, Some(val)) => crate::storage_backend::LedgerAppendRequest::from_json(
+            req.ledger_name,
+            req.entry_kind,
+            val,
+        )?,
+        _ => {
+            return Err(
+                "ledger append requires exactly one of 'payload_b64' or 'payload_json'".into(),
+            )
+        }
     };
     if let Some(meta) = req.metadata {
         append = append.with_metadata(meta);
@@ -4477,19 +4754,28 @@ pub fn remember_via_backend(
     meta.set(sens);
     let ts = req.time.unwrap_or_else(now_unix);
     let writer_id = req.branch.as_deref().unwrap_or("cloud-writer");
-    let full_text = match req.title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let full_text = match req
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         Some(t) if !body_text.starts_with(t) => format!("{t}: {body_text}"),
         _ => body_text.to_owned(),
     };
-    let (inline_payload, overflow) = if full_text.len() > crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES {
-        let mut end = crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES;
-        while end > 0 && !full_text.is_char_boundary(end) {
-            end -= 1;
-        }
-        (full_text[..end].to_owned(), Some(full_text.as_bytes().to_vec()))
-    } else {
-        (full_text, None)
-    };
+    let (inline_payload, overflow) =
+        if full_text.len() > crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES {
+            let mut end = crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES;
+            while end > 0 && !full_text.is_char_boundary(end) {
+                end -= 1;
+            }
+            (
+                full_text[..end].to_owned(),
+                Some(full_text.as_bytes().to_vec()),
+            )
+        } else {
+            (full_text, None)
+        };
     let rec = crate::scale_store::GlacierV2Record {
         record_id: crate::RecordId::generate(writer_id),
         legacy_id: None,
@@ -4734,7 +5020,8 @@ pub fn cloud_git_fetch_op(
     opts: &crate::git_object_store::GitCloudFetchOptions,
 ) -> Result<Value> {
     let report = crate::git_object_store::fetch_git_refs(repo_root, backend, opts)?;
-    serde_json::to_value(report).map_err(|e| format!("serialize cloud-git fetch report failed: {e}"))
+    serde_json::to_value(report)
+        .map_err(|e| format!("serialize cloud-git fetch report failed: {e}"))
 }
 
 pub fn cloud_git_sync_op(
@@ -4754,7 +5041,8 @@ pub fn cloud_git_clone_op(
     opts: &crate::git_object_store::GitCloudCloneOptions,
 ) -> Result<Value> {
     let report = crate::git_object_store::clone_from_cloud(backend, target_dir, opts)?;
-    serde_json::to_value(report).map_err(|e| format!("serialize cloud-git clone report failed: {e}"))
+    serde_json::to_value(report)
+        .map_err(|e| format!("serialize cloud-git clone report failed: {e}"))
 }
 
 pub fn cloud_git_verify_op(

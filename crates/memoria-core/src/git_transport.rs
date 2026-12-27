@@ -7,12 +7,14 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
+    fs,
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::atomic::{AtomicU64, Ordering},
     thread,
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 type Result<T> = std::result::Result<T, String>;
@@ -661,4 +663,678 @@ pub fn rollup_writer_refs_two_parent(
         }],
     )?;
     Ok(merge_oid)
+}
+
+// ============================================================================
+// Host-Local State Convention (`<store>/.local/`) & Safe Staged Control Sync (#273)
+// ============================================================================
+
+/// Directory name inside a bare Memoria store reserved strictly for host-local state
+/// (`<store>/.local/`).
+///
+/// Bare-store invariant:
+/// - `<store>/.local/` is strictly host-local (debounce markers such as `last_fetch`,
+///   machine-local custody/witness databases, ephemeral caches, local locks).
+/// - It is NEVER packed, pushed, fetched, or pruned by `memoria-core` Git transport,
+///   `git gc`, or `git fsck`.
+/// - Enables consumers (e.g. Decapod sidecars `<project>.decapod/.local/` and personal
+///   bare stores `<store>/.local/`) to keep machine-local state cleanly co-located
+///   with the bare store without leaking host bytes to any remote repository.
+pub const HOST_LOCAL_DIR_NAME: &str = ".local";
+
+/// Cross-process fetch-debounce timestamp marker filename under `<store>/.local/`.
+pub const LAST_FETCH_MARKER_FILE: &str = "last_fetch";
+
+/// Return the canonical host-local state directory (`<repo_root>/.local`) for a bare
+/// Memoria store.
+///
+/// Bare-store invariant: `<store>/.local/` is strictly host-local and is NEVER packed,
+/// pushed, fetched, or pruned by Git transport, `git gc`, or `git fsck`.
+pub fn host_local_dir(repo_root: &Path) -> PathBuf {
+    repo_root.join(HOST_LOCAL_DIR_NAME)
+}
+
+/// Ensure `<repo_root>/.local` exists with owner-only permissions (`0700` on Unix)
+/// and return its path.
+///
+/// Bare-store invariant: `<store>/.local/` is strictly host-local and is NEVER packed,
+/// pushed, fetched, or pruned by Git transport, `git gc`, or `git fsck`.
+pub fn ensure_host_local_dir(repo_root: &Path) -> Result<PathBuf> {
+    let dir = host_local_dir(repo_root);
+    fs::create_dir_all(&dir)
+        .map_err(|e| format!("failed to create host-local dir {}: {e}", dir.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let perms = fs::Permissions::from_mode(0o700);
+        fs::set_permissions(&dir, perms).map_err(|e| {
+            format!(
+                "failed to set 0700 permissions on host-local dir {}: {e}",
+                dir.display()
+            )
+        })?;
+    }
+    Ok(dir)
+}
+
+/// Return `<repo_root>/.local/last_fetch`, the cross-process read-fetch debounce marker.
+pub fn last_fetch_marker_path(repo_root: &Path) -> PathBuf {
+    host_local_dir(repo_root).join(LAST_FETCH_MARKER_FILE)
+}
+
+/// Read the last successful fetch Unix timestamp (seconds) from `<repo_root>/.local/last_fetch`.
+/// Returns `None` if absent or unreadable/unparseable (fail-open for freshness).
+pub fn read_last_fetch_unix(repo_root: &Path) -> Option<u64> {
+    let raw = fs::read_to_string(last_fetch_marker_path(repo_root)).ok()?;
+    raw.trim().parse::<u64>().ok()
+}
+
+/// Atomically persist the last successful fetch Unix timestamp (seconds) to
+/// `<repo_root>/.local/last_fetch` via temp-file + rename so concurrent processes
+/// never observe truncated reads.
+pub fn write_last_fetch_unix(repo_root: &Path, unix_secs: u64) -> Result<PathBuf> {
+    let local_dir = ensure_host_local_dir(repo_root)?;
+    let target = local_dir.join(LAST_FETCH_MARKER_FILE);
+    let seq = STAGING_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = local_dir.join(format!(".last_fetch.{}.{seq}.tmp", std::process::id()));
+    let body = format!("{unix_secs}\n");
+    fs::write(&tmp, body.as_bytes()).map_err(|e| {
+        format!(
+            "failed to write temp last_fetch marker {}: {e}",
+            tmp.display()
+        )
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    }
+    fs::rename(&tmp, &target).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        format!(
+            "failed to atomically update last_fetch marker {}: {e}",
+            target.display()
+        )
+    })?;
+    Ok(target)
+}
+
+fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Returns `true` iff `url` refers to a network Git remote (`https://`, `http://`,
+/// `ssh://`, `git://`, `ftp://`, `ftps://`, or SCP-like `[user@]host:path`), and `false`
+/// for local filesystem paths or `file://` URLs.
+pub fn is_network_remote_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if let Some(idx) = trimmed.find("://") {
+        let scheme = trimmed[..idx].to_ascii_lowercase();
+        return matches!(
+            scheme.as_str(),
+            "http" | "https" | "ssh" | "git" | "ftp" | "ftps"
+        );
+    }
+    if trimmed.starts_with('/')
+        || trimmed.starts_with("./")
+        || trimmed.starts_with("../")
+        || trimmed.starts_with('~')
+        || trimmed.starts_with('\\')
+    {
+        return false;
+    }
+    if let Some(colon) = trimmed.find(':') {
+        let host_part = &trimmed[..colon];
+        let path_part = &trimmed[colon + 1..];
+        let is_windows_drive =
+            host_part.len() == 1 && host_part.as_bytes()[0].is_ascii_alphabetic();
+        if !host_part.is_empty()
+            && !path_part.is_empty()
+            && !is_windows_drive
+            && !host_part
+                .bytes()
+                .any(|b| b == b'/' || b == b'\\' || b.is_ascii_whitespace())
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn validate_remote_name(remote: &str) -> Result<()> {
+    if remote.is_empty()
+        || remote.starts_with('-')
+        || remote.contains("..")
+        || remote.contains('/')
+        || remote.contains('\\')
+        || remote
+            .bytes()
+            .any(|b| b <= 0x20 || b == 0x7f || b == b':' || b == b'*' || b == b'?')
+    {
+        return Err(format!("invalid git remote name '{remote}'"));
+    }
+    Ok(())
+}
+
+fn normalize_control_namespace(namespace: &str) -> Result<String> {
+    let trimmed = namespace
+        .trim()
+        .strip_prefix("refs/")
+        .unwrap_or(namespace.trim())
+        .trim_matches('/');
+    if trimmed.is_empty() {
+        return Err("control ref namespace must not be empty".into());
+    }
+    let probe = format!("refs/{trimmed}/probe");
+    validate_ref_name(&probe)?;
+    Ok(trimmed.to_owned())
+}
+
+/// Resolve the configured URL of `remote`, or `Ok(None)` if the remote is not configured.
+pub fn remote_url_opt(repo_root: &Path, remote: &str) -> Result<Option<String>> {
+    validate_remote_name(remote)?;
+    match git_in_dir(repo_root, &["remote", "get-url", "--", remote], &[]) {
+        Ok(out) => {
+            let s = String::from_utf8_lossy(&out).trim().to_owned();
+            if s.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(s))
+            }
+        }
+        Err(_) => Ok(None),
+    }
+}
+
+/// Return `true` iff `ancestor_oid` is an ancestor of (or identical to) `descendant_oid`
+/// using `git merge-base --is-ancestor`.
+///
+/// Returns `Ok(false)` when both are valid commits and `ancestor_oid` is NOT an ancestor
+/// of `descendant_oid`, and `Err(...)` if either OID is missing, malformed, or not a commit.
+pub fn is_commit_ancestor(
+    repo_root: &Path,
+    ancestor_oid: &str,
+    descendant_oid: &str,
+) -> Result<bool> {
+    validate_oid(ancestor_oid)?;
+    validate_oid(descendant_oid)?;
+    let out = Command::new(git_binary())
+        .current_dir(repo_root)
+        .arg("--no-replace-objects")
+        .args(["merge-base", "--is-ancestor", ancestor_oid, descendant_oid])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| format!("spawn git merge-base failed: {e}"))?;
+    match out.status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        other => {
+            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            let detail = if !stderr.is_empty() { stderr } else { stdout };
+            Err(format!(
+                "git merge-base --is-ancestor exited with {:?}: {}",
+                other, detail
+            ))
+        }
+    }
+}
+
+/// Evaluate whether a read-path fetch should be skipped based on `<store>/.local/last_fetch`,
+/// `sync_interval_secs`, `force`, and remote locality.
+///
+/// Debouncing is always bypassed when `force == true`, when `sync_interval_secs == 0`,
+/// or for local filesystem remotes unless `debounce_local_remotes == true`.
+pub fn should_skip_debounced_fetch(
+    repo_root: &Path,
+    remote_url: Option<&str>,
+    sync_interval_secs: u64,
+    force: bool,
+    debounce_local_remotes: bool,
+) -> bool {
+    should_skip_debounced_fetch_at(
+        repo_root,
+        remote_url,
+        sync_interval_secs,
+        force,
+        debounce_local_remotes,
+        now_unix_secs(),
+    )
+}
+
+/// Deterministic clock-injected variant of [`should_skip_debounced_fetch`].
+pub fn should_skip_debounced_fetch_at(
+    repo_root: &Path,
+    remote_url: Option<&str>,
+    sync_interval_secs: u64,
+    force: bool,
+    debounce_local_remotes: bool,
+    now_unix: u64,
+) -> bool {
+    if force || sync_interval_secs == 0 {
+        return false;
+    }
+    let is_network = remote_url.map(is_network_remote_url).unwrap_or(false);
+    if !is_network && !debounce_local_remotes {
+        return false;
+    }
+    let Some(last_ts) = read_last_fetch_unix(repo_root) else {
+        return false;
+    };
+    if now_unix < last_ts {
+        return false;
+    }
+    now_unix.saturating_sub(last_ts) < sync_interval_secs
+}
+
+/// Read-only diagnostic summary of SSH connection reuse (`ControlMaster` / `ControlPersist`)
+/// for multi-machine GitHub sidecar remotes (#273).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SshMultiplexDiagnostic {
+    pub remote: String,
+    pub remote_url: Option<String>,
+    pub uses_ssh: bool,
+    pub control_master_configured: bool,
+    pub control_persist_configured: bool,
+    pub git_ssh_command: Option<String>,
+    pub recommendation: Option<String>,
+}
+
+/// Inspect whether an SSH remote has `ControlMaster` and `ControlPersist` configured via
+/// `GIT_SSH_COMMAND` or `core.sshCommand`. Strictly read-only and daemonless.
+pub fn inspect_ssh_connection_reuse(
+    repo_root: &Path,
+    remote: &str,
+) -> Result<SshMultiplexDiagnostic> {
+    let remote_url = remote_url_opt(repo_root, remote)?;
+    let uses_ssh = remote_url.as_deref().is_some_and(|url| {
+        let trimmed = url.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        lower.starts_with("ssh://") || (is_network_remote_url(trimmed) && !trimmed.contains("://"))
+    });
+    let git_ssh_command = std::env::var("GIT_SSH_COMMAND")
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            git_in_dir(repo_root, &["config", "--get", "core.sshCommand"], &[])
+                .ok()
+                .map(|b| String::from_utf8_lossy(&b).trim().to_owned())
+                .filter(|s| !s.is_empty())
+        });
+    let lower_cmd = git_ssh_command
+        .as_deref()
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    let control_master_configured = lower_cmd.contains("controlmaster")
+        && !lower_cmd.contains("controlmaster=no")
+        && !lower_cmd.contains("controlmaster no");
+    let control_persist_configured = lower_cmd.contains("controlpersist")
+        && !lower_cmd.contains("controlpersist=no")
+        && !lower_cmd.contains("controlpersist no");
+    let recommendation = if uses_ssh && !(control_master_configured && control_persist_configured) {
+        Some(
+            "Configure SSH multiplexing (e.g. `GIT_SSH_COMMAND='ssh -o ControlMaster=auto -o ControlPersist=60 -o ControlPath=~/.ssh/cm-%r@%h:%p'`) to minimize connection setup overhead and stay well within remote rate limits."
+                .to_owned(),
+        )
+    } else {
+        None
+    };
+    Ok(SshMultiplexDiagnostic {
+        remote: remote.to_owned(),
+        remote_url,
+        uses_ssh,
+        control_master_configured,
+        control_persist_configured,
+        git_ssh_command,
+        recommendation,
+    })
+}
+
+/// Configuration for safe staged bare control-ref synchronization (#273).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StagedControlSyncConfig {
+    /// Git remote name to synchronize with (default: `"origin"`).
+    pub remote: String,
+    /// Control namespace under `refs/` (default: `"decapod"`, syncing `refs/decapod/*`
+    /// via staging namespace `refs/remotes/<remote>/decapod/*`).
+    pub namespace: String,
+    /// Durable sub-namespaces under `refs/<namespace>/` that are NEVER pruned if omitted
+    /// by remote (default: `meta`, `frontier`, `policy`, `governance`, `presence`).
+    pub durable_subpaths: Vec<String>,
+    /// Monotonic durable sub-namespaces whose refs enforce strict non-rewind AND fast-forward
+    /// ancestry checks (default: `meta`, `frontier`, `policy`, `governance`).
+    pub monotonic_subpaths: Vec<String>,
+    /// Explicit monotonic refs (relative to `refs/<namespace>/` or full `refs/...`) that
+    /// must never be rewound when local is strictly ahead (default: `["frontier/active"]`).
+    pub monotonic_refs: Vec<String>,
+    /// Ephemeral lock sub-namespaces eligible for pruning ONLY when the remote demonstrably
+    /// advertises all `required_seeded_refs` (default: `leases`, `resources`).
+    pub ephemeral_subpaths: Vec<String>,
+    /// Required root ref(s) that MUST exist in the fetched staging namespace before any
+    /// ephemeral lock ref may be pruned (default: `["frontier/active"]`).
+    pub required_seeded_refs: Vec<String>,
+    /// Read-path fetch debounce interval in seconds using `<store>/.local/last_fetch`
+    /// (`0` disables debouncing).
+    pub sync_interval_secs: u64,
+    /// Bypass read-path debouncing (required for CAS writes and contention retries).
+    pub force: bool,
+    /// By default local filesystem remotes bypass debouncing; set `true` to enforce
+    /// `sync_interval_secs` against local remotes (useful for deterministic tests).
+    pub debounce_local_remotes: bool,
+    /// Pass `--filter=blob:none` during staged `git fetch`.
+    pub filter_blobless: bool,
+}
+
+impl Default for StagedControlSyncConfig {
+    fn default() -> Self {
+        Self {
+            remote: "origin".to_owned(),
+            namespace: "decapod".to_owned(),
+            durable_subpaths: vec![
+                "meta".to_owned(),
+                "frontier".to_owned(),
+                "policy".to_owned(),
+                "governance".to_owned(),
+                "presence".to_owned(),
+            ],
+            monotonic_subpaths: vec![
+                "meta".to_owned(),
+                "frontier".to_owned(),
+                "policy".to_owned(),
+                "governance".to_owned(),
+            ],
+            monotonic_refs: vec!["frontier/active".to_owned()],
+            ephemeral_subpaths: vec!["leases".to_owned(), "resources".to_owned()],
+            required_seeded_refs: vec!["frontier/active".to_owned()],
+            sync_interval_secs: 0,
+            force: false,
+            debounce_local_remotes: false,
+            filter_blobless: false,
+        }
+    }
+}
+
+/// Auditable result of a [`sync_control_refs_staged`] invocation.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StagedControlSyncReport {
+    pub remote: String,
+    pub remote_url: Option<String>,
+    pub namespace: String,
+    pub is_network_remote: bool,
+    pub fetched: bool,
+    pub debounced: bool,
+    pub remote_seeded: bool,
+    pub staging_refs_seen: usize,
+    pub promoted_refs: Vec<String>,
+    pub unchanged_refs: Vec<String>,
+    pub pruned_refs: Vec<String>,
+    pub rewinds_refused: Vec<String>,
+    pub diverged_refs: Vec<String>,
+    pub last_fetch_unix: Option<u64>,
+}
+
+fn list_refs_under_prefix(
+    repo_root: &Path,
+    prefix_with_slash: &str,
+) -> Result<BTreeMap<String, String>> {
+    let prefix_trimmed = prefix_with_slash.trim_end_matches('/');
+    let out = git_in_dir(
+        repo_root,
+        &[
+            "for-each-ref",
+            "--format=%(refname) %(objectname)",
+            prefix_trimmed,
+        ],
+        &[],
+    )?;
+    let mut map = BTreeMap::new();
+    for line in String::from_utf8_lossy(&out).lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let Some(refname) = parts.next() else {
+            continue;
+        };
+        let Some(oid) = parts.next() else {
+            continue;
+        };
+        if let Some(rel) = refname.strip_prefix(prefix_with_slash) {
+            if !rel.is_empty() {
+                map.insert(rel.to_owned(), oid.to_owned());
+            }
+        }
+    }
+    Ok(map)
+}
+
+fn normalize_rel_control_ref(spec: &str, namespace: &str) -> String {
+    let trimmed = spec.trim().trim_matches('/');
+    let full_prefix = format!("refs/{namespace}/");
+    trimmed
+        .strip_prefix(&full_prefix)
+        .unwrap_or(trimmed)
+        .trim_end_matches("/*")
+        .trim_matches('/')
+        .to_owned()
+}
+
+fn matches_subpath(rel: &str, patterns: &[String], namespace: &str) -> bool {
+    patterns.iter().any(|raw| {
+        let pat = normalize_rel_control_ref(raw, namespace);
+        if pat.is_empty() {
+            return false;
+        }
+        rel == pat
+            || (rel.len() > pat.len() && rel.starts_with(&pat) && rel.as_bytes()[pat.len()] == b'/')
+    })
+}
+
+fn is_monotonic_control_ref(rel: &str, config: &StagedControlSyncConfig, namespace: &str) -> bool {
+    if matches_subpath(rel, &config.monotonic_subpaths, namespace) {
+        return true;
+    }
+    config
+        .monotonic_refs
+        .iter()
+        .any(|r| normalize_rel_control_ref(r, namespace) == rel)
+}
+
+fn is_durable_control_ref(rel: &str, config: &StagedControlSyncConfig, namespace: &str) -> bool {
+    is_monotonic_control_ref(rel, config, namespace)
+        || matches_subpath(rel, &config.durable_subpaths, namespace)
+}
+
+fn is_ephemeral_prunable_ref(rel: &str, config: &StagedControlSyncConfig, namespace: &str) -> bool {
+    // Safety invariant: durable/monotonic refs ALWAYS override ephemeral classification.
+    if is_durable_control_ref(rel, config, namespace) {
+        return false;
+    }
+    matches_subpath(rel, &config.ephemeral_subpaths, namespace)
+}
+
+fn object_is_commit(repo_root: &Path, oid: &str) -> bool {
+    git_in_dir(repo_root, &["cat-file", "-t", oid], &[])
+        .map(|b| String::from_utf8_lossy(&b).trim() == "commit")
+        .unwrap_or(false)
+}
+
+/// Safely synchronize bare Git control refs in two phases (#273):
+///
+/// 1. Stage remote control refs into private tracking namespace
+///    `refs/remotes/<remote>/<namespace>/*` in ONE `git fetch --no-tags --prune` call —
+///    NEVER directly pruning active `refs/<namespace>/*` refs.
+/// 2. Inspect staged vs local refs and apply ALL promotions and safe ephemeral prunes
+///    atomically in ONE `git update-ref --stdin` CAS transaction:
+///    - Durable namespaces (`meta/*`, `frontier/*`, `policy/*`, `governance/*`, `presence/*`, ...)
+///      are NEVER pruned if omitted by the remote.
+///    - Protected monotonic refs (e.g. `frontier/active`, `meta/*`, `policy/*`, `governance/*`)
+///      refuse rewind whenever local is strictly ahead of remote (`git merge-base --is-ancestor`)
+///      and refuse silent overwrite on divergent histories.
+///    - Ephemeral lock namespaces (`leases/*`, `resources/*`) are pruned ONLY when the remote
+///      demonstrably advertises all `required_seeded_refs` (e.g. `frontier/active`).
+/// 3. Honors cross-process read-fetch debouncing via `<store>/.local/last_fetch` when
+///    `sync_interval_secs > 0` and `force == false` (bypassed for local filesystem remotes
+///    unless `debounce_local_remotes == true`).
+pub fn sync_control_refs_staged(
+    repo_root: &Path,
+    config: &StagedControlSyncConfig,
+) -> Result<StagedControlSyncReport> {
+    if !is_git_repository(repo_root) {
+        return Err(format!(
+            "{} is neither a Git worktree nor a bare Git repository",
+            repo_root.display()
+        ));
+    }
+    validate_remote_name(&config.remote)?;
+    let ns = normalize_control_namespace(&config.namespace)?;
+    let remote_url = remote_url_opt(repo_root, &config.remote)?;
+    let is_network_remote = remote_url
+        .as_deref()
+        .map(is_network_remote_url)
+        .unwrap_or(false);
+
+    if should_skip_debounced_fetch(
+        repo_root,
+        remote_url.as_deref(),
+        config.sync_interval_secs,
+        config.force,
+        config.debounce_local_remotes,
+    ) {
+        return Ok(StagedControlSyncReport {
+            remote: config.remote.clone(),
+            remote_url,
+            namespace: ns,
+            is_network_remote,
+            fetched: false,
+            debounced: true,
+            last_fetch_unix: read_last_fetch_unix(repo_root),
+            ..Default::default()
+        });
+    }
+
+    let staging_prefix = format!("refs/remotes/{}/{ns}/", config.remote);
+    let active_prefix = format!("refs/{ns}/");
+    let refspec = format!("+{active_prefix}*:{staging_prefix}*");
+
+    let mut fetch_args: Vec<&str> = vec!["fetch", "--no-tags", "--prune"];
+    if config.filter_blobless {
+        fetch_args.push("--filter=blob:none");
+    }
+    fetch_args.push(config.remote.as_str());
+    fetch_args.push(refspec.as_str());
+    git_in_dir(repo_root, &fetch_args, &[])?;
+
+    let staging = list_refs_under_prefix(repo_root, &staging_prefix)?;
+    let local = list_refs_under_prefix(repo_root, &active_prefix)?;
+
+    let remote_seeded = if !config.required_seeded_refs.is_empty() {
+        config.required_seeded_refs.iter().all(|req| {
+            let rel = normalize_rel_control_ref(req, &ns);
+            !rel.is_empty() && staging.contains_key(&rel)
+        })
+    } else {
+        staging
+            .keys()
+            .any(|rel| is_durable_control_ref(rel, config, &ns))
+    };
+
+    let mut ops: Vec<RefCasOp> = Vec::new();
+    let mut promoted_refs: Vec<String> = Vec::new();
+    let mut unchanged_refs: Vec<String> = Vec::new();
+    let mut pruned_refs: Vec<String> = Vec::new();
+    let mut rewinds_refused: Vec<String> = Vec::new();
+    let mut diverged_refs: Vec<String> = Vec::new();
+
+    for (rel, remote_oid) in &staging {
+        let full_ref = format!("{active_prefix}{rel}");
+        match local.get(rel) {
+            None => {
+                ops.push(RefCasOp::Update {
+                    ref_name: full_ref.clone(),
+                    new_oid: remote_oid.clone(),
+                    expected_old_oid: None,
+                });
+                promoted_refs.push(full_ref);
+            }
+            Some(local_oid) if local_oid == remote_oid => {
+                unchanged_refs.push(full_ref);
+            }
+            Some(local_oid) => {
+                let monotonic = is_monotonic_control_ref(rel, config, &ns);
+                if monotonic {
+                    if is_commit_ancestor(repo_root, remote_oid, local_oid)? {
+                        rewinds_refused.push(full_ref);
+                    } else if is_commit_ancestor(repo_root, local_oid, remote_oid)? {
+                        ops.push(RefCasOp::Update {
+                            ref_name: full_ref.clone(),
+                            new_oid: remote_oid.clone(),
+                            expected_old_oid: Some(local_oid.clone()),
+                        });
+                        promoted_refs.push(full_ref);
+                    } else {
+                        diverged_refs.push(full_ref);
+                    }
+                } else {
+                    let both_commits = object_is_commit(repo_root, remote_oid)
+                        && object_is_commit(repo_root, local_oid);
+                    if both_commits && is_commit_ancestor(repo_root, remote_oid, local_oid)? {
+                        rewinds_refused.push(full_ref);
+                    } else {
+                        ops.push(RefCasOp::Update {
+                            ref_name: full_ref.clone(),
+                            new_oid: remote_oid.clone(),
+                            expected_old_oid: Some(local_oid.clone()),
+                        });
+                        promoted_refs.push(full_ref);
+                    }
+                }
+            }
+        }
+    }
+
+    if remote_seeded {
+        for (rel, local_oid) in &local {
+            if !staging.contains_key(rel) && is_ephemeral_prunable_ref(rel, config, &ns) {
+                let full_ref = format!("{active_prefix}{rel}");
+                ops.push(RefCasOp::Delete {
+                    ref_name: full_ref.clone(),
+                    expected_old_oid: local_oid.clone(),
+                });
+                pruned_refs.push(full_ref);
+            }
+        }
+    }
+
+    atomic_update_refs_local(repo_root, &ops)?;
+
+    let now_ts = now_unix_secs();
+    write_last_fetch_unix(repo_root, now_ts)?;
+
+    Ok(StagedControlSyncReport {
+        remote: config.remote.clone(),
+        remote_url,
+        namespace: ns,
+        is_network_remote,
+        fetched: true,
+        debounced: false,
+        remote_seeded,
+        staging_refs_seen: staging.len(),
+        promoted_refs,
+        unchanged_refs,
+        pruned_refs,
+        rewinds_refused,
+        diverged_refs,
+        last_fetch_unix: Some(now_ts),
+    })
 }
