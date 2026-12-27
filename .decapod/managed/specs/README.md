@@ -85,7 +85,7 @@ These files are the project-local contract for humans and agents.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4`
+- Repository signal fingerprint: `f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

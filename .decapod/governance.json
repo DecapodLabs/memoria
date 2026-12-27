@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a14d4335329ee05742aa6e91c025b7899b6e106d",
+    "accepted_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -124,61 +124,56 @@
     }
   },
   "change": {
-    "id": "change_01MATEEMZ8B3TV3WKH4FK1BK1A",
-    "base_commit": "a14d4335329ee05742aa6e91c025b7899b6e106d",
+    "id": "wave5b-memoria-sidecar-249-4a2fb7e",
+    "base_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
     "target_base": "origin/main"
   },
   "claims": {
-    "bare-sidecar-staged-sync-273": {
-      "statement": "memoria-core::git_transport provides pure-Rust #![forbid(unsafe_code)] daemonless staged control-ref synchronization (staging into refs/remotes/<remote>/<namespace>/*, monotonic non-rewind ancestry checks, seeded-remote gating before ephemeral lock pruning, atomic git update-ref --stdin application, cross-process .local/last_fetch read debouncing, SSH connection reuse diagnostics) and formalizes host-local <store>/.local/ (0700 on Unix, never packed/pushed/fetched/fsck-pruned); memoria init --bare and memoria setup --provision-private provision clean blank private bare stores without template forks or .decapod/ directories while preserving existing CLI contracts.",
-      "falsifier": "Any empty/manifest-only remote prunes local durable refs or leases, any stale/parent remote rewinds a strictly-ahead monotonic ref, any seeded remote fails to prune deleted ephemeral leases, any .local/ file leaks to remote objects/refs or is lost during git gc/fsck/push/fetch, any debounce ignores sync_interval_secs or fails to bypass on force=true, any --provision-private invocation passes --template DecapodLabs/memoria or requires .decapod/, any existing test regresses, or decapod validate fails.",
-      "status": "supported",
+    "claim-wave5b-memoria-sidecar-249": {
+      "statement": "DecapodLabs/memoria migrated all 37 SQLite tables (102,948 -> 25,078 rows; 77,870 broker-read rows / 34,830,924 est. bytes reclaimed; 60 Plane 4 witnesses isolated in witnesses.db; 56,176,640 B -> 3,075,564 B / 94.53% reduction) into private sibling sidecar DecapodLabs/memoria.decapod with 0 row-count or SHA-256 mismatches, backup_sha256_intact=true, zero active decapod.db recreated, and full Linux container decapod validate publication_ready=true.",
+      "falsifier": "Any table row-count or SHA-256 mismatch in decapod state verify, active decapod.db recreation, non-private sidecar remote, altered proof/workflow/Rust source, or any blocker in containerized decapod validate.",
+      "status": "open",
       "proof_refs": [
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-        "tests/bare_init_and_provision_private_273.rs",
-        "tests/ops_and_docs_142_144.rs",
-        "tests/phase0_memoria_core_v02_179_180_181.rs"
+        "decapod validate"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-273-bare-sidecar-sync",
-      "summary": "Implement #273 safe staged bare control-ref sync, <store>/.local/ host-local convention, blank private bare provisioning & bare init alignment, comprehensive regression tests, and living spec updates",
-      "input_digest": "sha256:c491b60ee862f846e85616c36c9cb0ed0a8898bd67e90fb050de616fccdaae0c",
-      "proof_refs": [
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-        "tests/bare_init_and_provision_private_273.rs",
-        "tests/ops_and_docs_142_144.rs",
-        "tests/phase0_memoria_core_v02_179_180_181.rs"
-      ]
+      "id": "cp-wave5b-memoria-sidecar-249-4a2fb7e",
+      "summary": "Atomic Wave 5B Memoria sidecar cutover (#249) on origin/main 4a2fb7e with task-bound trajectory, [state].backend = \"sidecar\" (private DecapodLabs/memoria.decapod), verified 37/37 table SHA-256 ETL receipt, material living-spec updates, reviewed_sources_digest reconciliation, and monotonic proof timeout headroom.",
+      "input_digest": "sha256:09dbb5e1e498fd3cc9d85409c3919240ae0ee2efbf163fec8033e2fe077fb777"
+    },
+    {
+      "id": "cp-wave5b-memoria-sidecar-249-1a6e465",
+      "summary": "Merge origin/main 1a6e465 (Sync Homebrew formula for v0.5.3) and refresh managed spec fingerprint f793e086 for PR #286 (#249).",
+      "input_digest": "sha256:d1d2e50c520ddd258f8758317b6c0d5b5e342b43d4b8a205824f57af3715c0ad"
+    },
+    {
+      "id": "cp-wave5b-memoria-sidecar-249-1a6e465-v2",
+      "summary": "Merge origin/main 1a6e465 (Sync Homebrew formula for v0.5.3), refresh managed spec fingerprint f793e086, and bind all 4 canonical spec reviews on exact merge diff for PR #286 (#249).",
+      "input_digest": "sha256:b4a97b8e666421ce87e943e507d1670f5ef83562051d435b61ec00ebe8d7de55"
     }
   ],
   "intents": {
-    "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A": {
+    "intent:wave5b-memoria-sidecar-249-4a2fb7e": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Isolated worktree only; preserve all Rust code, workflows, and accepted proof commands/args/toolchain closures unchanged."
       ],
       "constraints": [
-        ".decapod/config.toml",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/",
-        "src/ops.rs",
-        "src/main.rs",
-        "tests/",
-        ".decapod/managed/specs/"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+      "id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning\n\nImplement safe staged control-ref sync helpers and host-local .local directory convention in memoria-core::git_transport, verify/align memoria init and setup --provision-private for blank bare private repos without template forks, add comprehensive regression tests, and update managed specs.",
-      "refined_intent": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning\n\nImplement safe staged control-ref sync helpers and host-local .local directory convention in memoria-core::git_transport, verify/align memoria init and setup --provision-private for blank bare private repos without template forks, add comprehensive regression tests, and update managed specs.",
+      "raw_intent": "ops(decapod): lift-and-shift ETL cutover to [repo].backend = \"local\" Memoria sidecar (#249)",
+      "refined_intent": "Declare [state].backend = \"sidecar\" (private DecapodLabs/memoria.decapod) in .decapod/config.toml, reconcile reviewed_sources_digest after v0.5.3 (4a2fb7e), raise monotonic proof timeout headroom (1800s/1200s), and record verified 37/37 table ETL receipt in living specs.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -191,208 +186,207 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning\n\nImplement safe staged control-ref sync helpers and host-local .local directory convention in memoria-core::git_transport, verify/align memoria init and setup --provision-private for blank bare private repos without template forks, add comprehensive regression tests, and update managed specs.",
+      "intent": "Complete verified v0.204.0 lift-and-shift ETL cutover of DecapodLabs/memoria from legacy SQLite decapod.db (53.57 MiB) to private Memoria Git sidecar DecapodLabs/memoria.decapod (2.93 MiB, 94.53% reduction), declaring [state].backend = \"sidecar\" with private_only = true in .decapod/config.toml, reconciling reviewed_sources_digest after v0.5.3 (4a2fb7e), raising execution timeout headroom monotonically (600s->1800s journey, 600s->1200s cloud-dactyl-e2e), and updating living specs materially without altering Rust runtime, proof commands, or workflows.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate --format json",
-        "cargo test --locked",
-        "cargo test --locked --features cloud-dactyl --test dactyl_cloud_end_to_end --test cloud_routing_and_object_cli"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #273 two-phase staged bare control-ref sync (sync_control_refs_staged, is_commit_ancestor, seeded-remote ephemeral lock pruning, atomic CAS apply, cross-process .local/last_fetch debouncing, SSH connection reuse diagnostics), <store>/.local/ host-local invariant, and binary-first blank private bare provisioning.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
-          "spec_material_hash": "7ad1697383515fc8e92dbbe2590145ea24d00002a8e33a5a9919ef24a250186b"
+          "reason": "Documented DecapodLabs/memoria + private DecapodLabs/memoria.decapod sidecar control-plane persistence topology, Plane 4 host-local witnesses.db isolation, and retired legacy SQLite baseline (#249), synced with origin/main 1a6e465.",
+          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
+          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
+          "spec_material_hash": "19e29706f97e27091f389ba03c608be340ff14df50c0e5e3996dee02d626727a"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria init [PATH] [--local-only] [--bare], updated memoria setup --provision-private blank private bare repository contract (PRIVATE_BLANK_REPO_URL, zero template fork / zero .decapod/), bare store setup inspection, and exported memoria_core::git_transport staged sync and host-local APIs.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
+          "reason": "No CLI, MCP, library crate, or wire schema interfaces changed; synced origin/main 1a6e465 Homebrew formula update and refreshed spec fingerprint f793e086.",
+          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
+          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
           "spec_material_hash": "9434882e12fb154c58465bfc2fcac233eac788500eaceeee17f76de55dc51036"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated Deployment Model for binary-first bare private provisioning and added #273 Multi-Machine Bare-Sidecar Control Sync & <store>/.local/ Hygiene section covering staged fetch safety, cross-process rate-limit debouncing, SSH multiplexing diagnostics, and .local/ GC/fsck/push/fetch containment.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
-          "spec_material_hash": "2b6adea5ebbb6bcf77975b76a82f1d2fd108bc19a151ba27b48317f59ff1da1e"
+          "reason": "Recorded verified v0.204.0 ETL migration receipt (56,176,640 B -> 3,075,564 B, 37/37 tables SHA-256 verified, 0 mismatches, 77,870 broker-read rows reclaimed, 60 Plane 4 witnesses migrated), private sidecar sync, rollback operations, reviewed_sources_digest reconciliation, and monotonic timeout headroom, synced with origin/main 1a6e465 (#249).",
+          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
+          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
+          "spec_material_hash": "f830de002cdc0cb8694d426a0b1372caeee4e5d38f8d7f0833f9a2fb1fec6333"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary weakened; strengthened containment by enforcing 0700 host-local <store>/.local/ isolation (verified never packed/pushed/fetched), fail-closed non-rewind monotonic ancestry checks, seeded-remote gating before ephemeral lock pruning, and eliminating public-template fork provisioning.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
+          "reason": "No product security contract or trust boundary relaxed; private_only = true enforces private sidecar remote DecapodLabs/memoria.decapod and all 4 required proof commands remain unchanged.",
+          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
+          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
           "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning",
+      "title": "ops(decapod): lift-and-shift ETL cutover to [repo].backend = \"local\" Memoria sidecar (#249)",
       "todo_ids": [
-        "bugs_01mateektddjj4zk"
+        "bend_01matc7px6f9r3ny"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798331391Z"
+      "updated_at": "1798348278Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Canonical Debian Linux ARM64 proof container (Dockerfile.decapod, decapod 0.204.0)",
-        "Current claimed task and isolated work branch"
+        "Isolated worktree only; preserve all Rust code, workflows, and accepted proof commands/args/toolchain closures unchanged."
       ],
-      "artifact_hash": "sha256:92f93eadc173b182f4028fb6fd2258439ed1f8e6c489578b987937e7b9d1809e",
+      "artifact_hash": "sha256:f004bdececdab5003413469896b1691a7c398a3684162974d603a40cd12b14bb",
       "checks": [
         {
-          "name": "bare-init-and-provision-private",
+          "name": "merge-origin-main-1a6e465-and-refresh-fingerprint",
           "status": "passed"
         },
         {
-          "name": "ops-and-phase0-regressions",
+          "name": "monotonic-timeout-adjustment-1800s-1200s",
           "status": "passed"
         },
         {
-          "name": "rustfmt-and-clippy-touched",
+          "name": "private-sidecar-push-39-refs",
           "status": "passed"
         },
         {
-          "name": "staged-control-sync-and-host-local",
+          "name": "proof-inventory-reconciliation-v0.5.3",
+          "status": "passed"
+        },
+        {
+          "name": "state-migrate-dry-run",
+          "status": "passed"
+        },
+        {
+          "name": "state-migrate-live",
+          "status": "passed"
+        },
+        {
+          "name": "state-verify-sha256-37-tables",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MATEEN00743PJR8V62ZDJXH1",
+            "detail": "trajectory:wave5b-memoria-sidecar-249-4a2fb7e",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:wave5b-memoria-sidecar-249-4a2fb7e",
+            "event_id": "event:5",
+            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MATEEN00743PJR8V62ZDJXH1": {
+          "wave5b-memoria-sidecar-249-4a2fb7e": {
             "evidence_only": true,
-            "id": "branch_01MATEEN00743PJR8V62ZDJXH1",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "id": "wave5b-memoria-sidecar-249-4a2fb7e",
+            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
             "steps": [
               {
-                "action": "verification",
-                "command": "cargo test --locked -p memoria-core --test staged_control_sync_and_host_local",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/decapod_state.rs",
-                  "crates/memoria-core/src/storage_backend.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/sync.rs",
                   ".decapod/config.toml",
-                  ".decapod/config.toml",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "tests/bare_init_and_provision_private_273.rs",
+                  ".github/workflows/decapod-validate.yml",
+                  "Cargo.toml",
+                  "Cargo.lock",
                   ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
                   ".decapod/managed/specs/OPERATIONS.md",
-                  "7/7 staged_control_sync_and_host_local tests passed; 2/2 bare_init_and_provision_private_273 tests passed; 5/5 ops_and_docs_142_144 tests passed; 3/3 phase0_memoria_core_v02_179_180_181 tests passed; rustfmt and clippy clean on all touched files"
+                  ".decapod/config.toml",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/.manifest.json",
+                  "source_db_bytes=56176640 sha256=b25386966460806c8cae85b54484f69df3a6bdae5e685e517232fcce0ca91061 -> sidecar_disk_bytes=3075564 (94.53% reduction, 50.64 MiB saved); tables_migrated=37/37; row_count_mismatches=0; sha256_mismatches=0; backup_sha256_intact=true; reclaimed_broker_read_rows=77870; witnesses=60; remote=DecapodLabs/memoria.decapod (PRIVATE, 41 live refs/decapod/*); reviewed_sources_digest=sha256:6aef06f07bcf77a432be7cb50f835f13cff560c5eb865c2608cf2e79fb1f22bf; reviewed_commands_digest=sha256:59babbbfa034aa3fc4c7063af52227b685e3fac03f0dc3ba5fb6bd713d21f062"
                 ],
                 "proof_refs": [
-                  "staged-control-sync-and-host-local",
-                  "bare-init-and-provision-private",
-                  "ops-and-phase0-regressions",
-                  "rustfmt-and-clippy-touched"
+                  "state-migrate-dry-run",
+                  "state-migrate-live",
+                  "state-verify-sha256-37-tables",
+                  "private-sidecar-push-39-refs",
+                  "proof-inventory-reconciliation-v0.5.3",
+                  "monotonic-timeout-adjustment-1800s-1200s"
                 ],
                 "scope": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "tests/"
+                  "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "packaging/homebrew/memoria.rb",
+                  "Merged origin/main 1a6e465 (Sync Homebrew formula for v0.5.3) fast-forward-preserving onto PR #286 and refreshed repo_signal_fingerprint to f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad."
+                ],
+                "proof_refs": [
+                  "merge-origin-main-1a6e465-and-refresh-fingerprint"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "cargo test --locked --test bare_init_and_provision_private_273 --test ops_and_docs_142_144 --test phase0_memoria_core_v02_179_180_181",
-        "cargo test --locked -p memoria-core --test staged_control_sync_and_host_local",
-        "decapod validate --format json"
-      ],
-      "destination": "pull request",
+      "declared_commands": [],
       "evidence": [
-        "7/7 staged_control_sync_and_host_local tests passed; 2/2 bare_init_and_provision_private_273 tests passed; 5/5 ops_and_docs_142_144 tests passed; 3/3 phase0_memoria_core_v02_179_180_181 tests passed; rustfmt and clippy clean on all touched files"
+        "Merged origin/main 1a6e465 (Sync Homebrew formula for v0.5.3) fast-forward-preserving onto PR #286 and refreshed repo_signal_fingerprint to f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad.",
+        "source_db_bytes=56176640 sha256=b25386966460806c8cae85b54484f69df3a6bdae5e685e517232fcce0ca91061 -> sidecar_disk_bytes=3075564 (94.53% reduction, 50.64 MiB saved); tables_migrated=37/37; row_count_mismatches=0; sha256_mismatches=0; backup_sha256_intact=true; reclaimed_broker_read_rows=77870; witnesses=60; remote=DecapodLabs/memoria.decapod (PRIVATE, 41 live refs/decapod/*); reviewed_sources_digest=sha256:6aef06f07bcf77a432be7cb50f835f13cff560c5eb865c2608cf2e79fb1f22bf; reviewed_commands_digest=sha256:59babbbfa034aa3fc4c7063af52227b685e3fac03f0dc3ba5fb6bd713d21f062"
       ],
       "inspected_files": [
         ".decapod/config.toml",
-        "crates/memoria-core/src/decapod_state.rs",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/storage_backend.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/sync.rs"
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".github/workflows/decapod-validate.yml",
+        "Cargo.lock",
+        "Cargo.toml",
+        "packaging/homebrew/memoria.rb"
       ],
-      "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+      "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
       "modified_files": [
         ".decapod/config.toml",
+        ".decapod/managed/.manifest.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/bare_init_and_provision_private_273.rs"
-      ],
-      "next_transitions": [
-        "Checkpoint staged candidate, commit, and run plain decapod validate --format json",
-        "Refine plan and declare falsifiable checks"
+        ".decapod/managed/specs/OPERATIONS.md"
       ],
       "repo_scope": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/"
+        "root"
       ],
-      "run_id": "branch_01MATEEN00743PJR8V62ZDJXH1",
+      "run_id": "wave5b-memoria-sidecar-249-4a2fb7e",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mateektddjj4zk",
+      "task_id": "bend_01matc7px6f9r3ny",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
