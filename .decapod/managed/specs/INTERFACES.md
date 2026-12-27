@@ -1,3 +1,7 @@
+## Test selection (#268)
+
+Preserve all targets selected in the proof profile, CI and published benchmark commands. Each grouped test keeps its original function and gains its former target name as a module qualifier. For example, select retrieval cases with `cargo test --locked --test recall retrieval::`. New root integration targets still participate in automatic discovery.
+
 ## Read-only index checks
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
@@ -261,7 +265,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (6): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`
+- CLI/RPC/protocol surfaces (11): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/capture_and_lineage/main.rs`, `tests/cli_and_distribution/main.rs`, `tests/collaboration/main.rs`, `tests/knowledge_qualification/main.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`, `tests/recall/main.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -269,8 +273,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

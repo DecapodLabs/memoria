@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "a14d4335329ee05742aa6e91c025b7899b6e106d",
+    "accepted_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -124,61 +124,51 @@
     }
   },
   "change": {
-    "id": "change_01MATEEMZ8B3TV3WKH4FK1BK1A",
-    "base_commit": "a14d4335329ee05742aa6e91c025b7899b6e106d",
+    "id": "change_01MATVMAD2EYEV2WW9WXH8TED6",
+    "base_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
     "target_base": "origin/main"
   },
   "claims": {
-    "bare-sidecar-staged-sync-273": {
-      "statement": "memoria-core::git_transport provides pure-Rust #![forbid(unsafe_code)] daemonless staged control-ref synchronization (staging into refs/remotes/<remote>/<namespace>/*, monotonic non-rewind ancestry checks, seeded-remote gating before ephemeral lock pruning, atomic git update-ref --stdin application, cross-process .local/last_fetch read debouncing, SSH connection reuse diagnostics) and formalizes host-local <store>/.local/ (0700 on Unix, never packed/pushed/fetched/fsck-pruned); memoria init --bare and memoria setup --provision-private provision clean blank private bare stores without template forks or .decapod/ directories while preserving existing CLI contracts.",
-      "falsifier": "Any empty/manifest-only remote prunes local durable refs or leases, any stale/parent remote rewinds a strictly-ahead monotonic ref, any seeded remote fails to prune deleted ephemeral leases, any .local/ file leaks to remote objects/refs or is lost during git gc/fsck/push/fetch, any debounce ignores sync_interval_secs or fails to bypass on force=true, any --provision-private invocation passes --template DecapodLabs/memoria or requires .decapod/, any existing test regresses, or decapod validate fails.",
-      "status": "supported",
+    "test_01matvk72b4wga97": {
+      "statement": "Cargo discovers 28 integration binaries with all prior cases and selectors used by the required profile and published benchmarks.",
+      "falsifier": "Any lost or duplicated module, changed test body or failing named selector falsifies preservation.",
+      "status": "open",
       "proof_refs": [
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-        "tests/bare_init_and_provision_private_273.rs",
-        "tests/ops_and_docs_142_144.rs",
-        "tests/phase0_memoria_core_v02_179_180_181.rs"
+        ".decapod/config.toml",
+        "tests/recall/main.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-273-bare-sidecar-sync",
-      "summary": "Implement #273 safe staged bare control-ref sync, <store>/.local/ host-local convention, blank private bare provisioning & bare init alignment, comprehensive regression tests, and living spec updates",
-      "input_digest": "sha256:c491b60ee862f846e85616c36c9cb0ed0a8898bd67e90fb050de616fccdaae0c",
+      "id": "test_01matvk72b4wga97",
+      "summary": "Link related integration tests as discovery-based suites. Preserve fixture isolation, explicit targets and the accepted proof contract.",
+      "input_digest": "sha256:729d69a9ba379bc8cd98daaa9a9682fd12a5c9fec527304a583add040b64edc9",
       "proof_refs": [
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-        "tests/bare_init_and_provision_private_273.rs",
-        "tests/ops_and_docs_142_144.rs",
-        "tests/phase0_memoria_core_v02_179_180_181.rs"
+        "tests/capture_and_lineage/main.rs",
+        "tests/recall/main.rs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A": {
+    "intent:change_01MATVMAD2EYEV2WW9WXH8TED6": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        ".decapod/config.toml",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/",
-        "src/ops.rs",
-        "src/main.rs",
-        "tests/",
-        ".decapod/managed/specs/"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+      "id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning\n\nImplement safe staged control-ref sync helpers and host-local .local directory convention in memoria-core::git_transport, verify/align memoria init and setup --provision-private for blank bare private repos without template forks, add comprehensive regression tests, and update managed specs.",
-      "refined_intent": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning\n\nImplement safe staged control-ref sync helpers and host-local .local directory convention in memoria-core::git_transport, verify/align memoria init and setup --provision-private for blank bare private repos without template forks, add comprehensive regression tests, and update managed specs.",
+      "raw_intent": "Reduce cold integration link costs while preserving exact proof commands (#268)\n\nReduce measured cold Cargo test build and link cost by grouping related integration suites. Preserve individual test functions, assertions, discovery and every exact validation selector. Measure the before and after Linux ARM64 proof and fail closed on test loss.",
+      "refined_intent": "Reduce cold integration link costs while preserving exact proof commands (#268)\n\nReduce measured cold Cargo test build and link cost by grouping related integration suites. Preserve individual test functions, assertions, discovery and every exact validation selector. Measure the before and after Linux ARM64 proof and fail closed on test loss.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -191,154 +181,216 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning\n\nImplement safe staged control-ref sync helpers and host-local .local directory convention in memoria-core::git_transport, verify/align memoria init and setup --provision-private for blank bare private repos without template forks, add comprehensive regression tests, and update managed specs.",
+      "intent": "Reduce cold integration link costs while preserving exact proof commands (#268)\n\nReduce measured cold Cargo test build and link cost by grouping related integration suites. Preserve individual test functions, assertions, discovery and every exact validation selector. Measure the before and after Linux ARM64 proof and fail closed on test loss.",
       "phases": [],
       "proof_hooks": [
-        "decapod validate --format json",
-        "cargo test --locked",
-        "cargo test --locked --features cloud-dactyl --test dactyl_cloud_end_to_end --test cloud_routing_and_object_cli"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #273 two-phase staged bare control-ref sync (sync_control_refs_staged, is_commit_ancestor, seeded-remote ephemeral lock pruning, atomic CAS apply, cross-process .local/last_fetch debouncing, SSH connection reuse diagnostics), <store>/.local/ host-local invariant, and binary-first blank private bare provisioning.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
-          "spec_material_hash": "7ad1697383515fc8e92dbbe2590145ea24d00002a8e33a5a9919ef24a250186b"
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite.",
+          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
+          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "spec_material_hash": "2003a84e72fc4e8655abfe86e44edfc649aef917b8b7e9ec719a7474af066f60"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented memoria init [PATH] [--local-only] [--bare], updated memoria setup --provision-private blank private bare repository contract (PRIVATE_BLANK_REPO_URL, zero template fork / zero .decapod/), bare store setup inspection, and exported memoria_core::git_transport staged sync and host-local APIs.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
-          "spec_material_hash": "9434882e12fb154c58465bfc2fcac233eac788500eaceeee17f76de55dc51036"
+          "reason": "Preserve required and documented selectors while specifying module-qualified filters for grouped cases.",
+          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
+          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "spec_material_hash": "477dccebb134105bc3ac0e87ca8fdc650b55258659bf15e94f197de221fa96de"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Updated Deployment Model for binary-first bare private provisioning and added #273 Multi-Machine Bare-Sidecar Control Sync & <store>/.local/ Hygiene section covering staged fetch safety, cross-process rate-limit debouncing, SSH multiplexing diagnostics, and .local/ GC/fsck/push/fetch containment.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
-          "spec_material_hash": "2b6adea5ebbb6bcf77975b76a82f1d2fd108bc19a151ba27b48317f59ff1da1e"
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately.",
+          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
+          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "spec_material_hash": "2b546a4077b6c72d15ba9612f39720e70afdce664e23d69cbf9417d36561e6d2"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary weakened; strengthened containment by enforcing 0700 host-local <store>/.local/ isolation (verified never packed/pushed/fetched), fail-closed non-rewind monotonic ancestry checks, seeded-remote gating before ephemeral lock pruning, and eliminating public-template fork provisioning.",
-          "reviewed_code_fingerprint": "1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4",
-          "reviewed_diff_fingerprint": "8b57500038e93393e18a39c30f463ee2887c96116a9ed4bbead4702f412409b9",
-          "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints.",
+          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
+          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "spec_material_hash": "a566a98bd2433ea5fa68d7c043e116584981251aec9b14f813237f8774c66f93"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Issue #273: Harden multi-machine bare-sidecar staged control-ref sync, formalize .local host-state convention, and align binary-first bare private provisioning",
+      "title": "Reduce cold integration link costs while preserving exact proof commands (#268)",
       "todo_ids": [
-        "bugs_01mateektddjj4zk"
+        "test_01matvk72b4wga97"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798331391Z"
+      "updated_at": "1798345578Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Canonical Debian Linux ARM64 proof container (Dockerfile.decapod, decapod 0.204.0)",
-        "Current claimed task and isolated work branch"
+        "Current claimed task and isolated work branch",
+        "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:92f93eadc173b182f4028fb6fd2258439ed1f8e6c489578b987937e7b9d1809e",
+      "artifact_hash": "sha256:ac5f89ecb871921015cec3779fc54ea460b28045b6aa13b40f392f7e9d60cc59",
       "checks": [
         {
-          "name": "bare-init-and-provision-private",
+          "name": "entrypoint_format",
           "status": "passed"
         },
         {
-          "name": "ops-and-phase0-regressions",
+          "name": "orientation",
           "status": "passed"
         },
         {
-          "name": "rustfmt-and-clippy-touched",
+          "name": "source_inventory",
           "status": "passed"
         },
         {
-          "name": "staged-control-sync-and-host-local",
+          "name": "whitespace",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MATEEN00743PJR8V62ZDJXH1",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MATEEN00743PJR8V62ZDJXH1": {
+          "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
             "evidence_only": true,
-            "id": "branch_01MATEEN00743PJR8V62ZDJXH1",
-            "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+            "id": "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "steps": [
               {
-                "action": "verification",
-                "command": "cargo test --locked -p memoria-core --test staged_control_sync_and_host_local",
+                "action": "trajectory.record",
+                "command": "decapod infer orientation",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/decapod_state.rs",
-                  "crates/memoria-core/src/storage_backend.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "src/sync.rs",
+                  "Cargo.toml",
                   ".decapod/config.toml",
-                  ".decapod/config.toml",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-                  "src/ops.rs",
-                  "src/main.rs",
-                  "tests/bare_init_and_provision_private_273.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  "7/7 staged_control_sync_and_host_local tests passed; 2/2 bare_init_and_provision_private_273 tests passed; 5/5 ops_and_docs_142_144 tests passed; 3/3 phase0_memoria_core_v02_179_180_181 tests passed; rustfmt and clippy clean on all touched files"
+                  ".github/workflows/memoria.yml",
+                  "tests/common/mod.rs",
+                  "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268."
                 ],
                 "proof_refs": [
-                  "staged-control-sync-and-host-local",
-                  "bare-init-and-provision-private",
-                  "ops-and-phase0-regressions",
-                  "rustfmt-and-clippy-touched"
+                  "orientation"
                 ],
                 "scope": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/",
-                  "src/main.rs",
-                  "src/ops.rs",
-                  "tests/"
+                  "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo metadata --locked --offline --no-deps --format-version 1",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "GEMINI.md",
+                  "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+                  "tests/capture_and_lineage/capture_latency.rs",
+                  "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+                  "tests/capture_and_lineage/ingest.rs",
+                  "tests/capture_and_lineage/lifecycle.rs",
+                  "tests/capture_and_lineage/lineage_and_edges.rs",
+                  "tests/capture_and_lineage/lineage_qualification.rs",
+                  "tests/capture_and_lineage/main.rs",
+                  "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+                  "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+                  "tests/cli_and_distribution/dependency_review.rs",
+                  "tests/cli_and_distribution/main.rs",
+                  "tests/cli_and_distribution/mascot.rs",
+                  "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+                  "tests/cli_and_distribution/protected_pr.rs",
+                  "tests/cli_and_distribution/unattended_update_trust.rs",
+                  "tests/cli_and_distribution/upgrade.rs",
+                  "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+                  "tests/collaboration/cross_client_qualification.rs",
+                  "tests/collaboration/external_config_and_two_device_releases.rs",
+                  "tests/collaboration/local_conversations_115_116.rs",
+                  "tests/collaboration/main.rs",
+                  "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+                  "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+                  "tests/collaboration/selective_publish_and_follow_196_195.rs",
+                  "tests/collaboration/share_reading_cited.rs",
+                  "tests/collaboration/shared_second_brain_194.rs",
+                  "tests/knowledge_qualification/extended_qualification_126.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+                  "tests/knowledge_qualification/qualification.rs",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+                  "tests/knowledge_qualification/qualification_223_227.rs",
+                  "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+                  "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+                  "tests/recall/bitemporal_known_answer.rs",
+                  "tests/recall/evolving_relevance_132.rs",
+                  "tests/recall/fuzzy_retrieval_133.rs",
+                  "tests/recall/main.rs",
+                  "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/recall/provenance_and_recall.rs",
+                  "tests/recall/recall_ablation_views_librarian_117_123.rs",
+                  "tests/recall/retrieval.rs",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication."
+                ],
+                "proof_refs": [
+                  "entrypoint_format",
+                  "source_inventory",
+                  "whitespace"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -346,53 +398,99 @@
         }
       },
       "declared_commands": [
-        "cargo test --locked --test bare_init_and_provision_private_273 --test ops_and_docs_142_144 --test phase0_memoria_core_v02_179_180_181",
-        "cargo test --locked -p memoria-core --test staged_control_sync_and_host_local",
-        "decapod validate --format json"
+        "cargo metadata --locked --offline --no-deps --format-version 1",
+        "decapod govern plan review-spec",
+        "decapod infer orientation",
+        "decapod rpc --op agent.init",
+        "decapod rpc --op specs.refresh",
+        "git diff --check",
+        "rustfmt --edition 2021 --check --config skip_children=true tests/*/main.rs"
       ],
       "destination": "pull request",
       "evidence": [
-        "7/7 staged_control_sync_and_host_local tests passed; 2/2 bare_init_and_provision_private_273 tests passed; 5/5 ops_and_docs_142_144 tests passed; 3/3 phase0_memoria_core_v02_179_180_181 tests passed; rustfmt and clippy clean on all touched files"
+        "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
+        "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268."
       ],
       "inspected_files": [
         ".decapod/config.toml",
-        "crates/memoria-core/src/decapod_state.rs",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/storage_backend.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "src/sync.rs"
+        ".github/workflows/memoria.yml",
+        "Cargo.toml",
+        "tests/common/mod.rs"
       ],
-      "intent_id": "intent:change_01MATEEMZ8B3TV3WKH4FK1BK1A",
+      "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
       "modified_files": [
         ".decapod/config.toml",
+        ".decapod/managed/.manifest.json",
+        ".decapod/managed/Dockerfile.decapod",
         ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
         ".decapod/managed/specs/OPERATIONS.md",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/bare_init_and_provision_private_273.rs"
+        ".decapod/managed/specs/README.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CODEX.md",
+        "GEMINI.md",
+        "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+        "tests/capture_and_lineage/capture_latency.rs",
+        "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+        "tests/capture_and_lineage/ingest.rs",
+        "tests/capture_and_lineage/lifecycle.rs",
+        "tests/capture_and_lineage/lineage_and_edges.rs",
+        "tests/capture_and_lineage/lineage_qualification.rs",
+        "tests/capture_and_lineage/main.rs",
+        "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+        "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+        "tests/cli_and_distribution/dependency_review.rs",
+        "tests/cli_and_distribution/main.rs",
+        "tests/cli_and_distribution/mascot.rs",
+        "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+        "tests/cli_and_distribution/protected_pr.rs",
+        "tests/cli_and_distribution/unattended_update_trust.rs",
+        "tests/cli_and_distribution/upgrade.rs",
+        "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+        "tests/collaboration/cross_client_qualification.rs",
+        "tests/collaboration/external_config_and_two_device_releases.rs",
+        "tests/collaboration/local_conversations_115_116.rs",
+        "tests/collaboration/main.rs",
+        "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+        "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+        "tests/collaboration/selective_publish_and_follow_196_195.rs",
+        "tests/collaboration/share_reading_cited.rs",
+        "tests/collaboration/shared_second_brain_194.rs",
+        "tests/knowledge_qualification/extended_qualification_126.rs",
+        "tests/knowledge_qualification/main.rs",
+        "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+        "tests/knowledge_qualification/qualification.rs",
+        "tests/knowledge_qualification/qualification_137_167_closure.rs",
+        "tests/knowledge_qualification/qualification_138_168_172.rs",
+        "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+        "tests/knowledge_qualification/qualification_223_227.rs",
+        "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+        "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+        "tests/recall/bitemporal_known_answer.rs",
+        "tests/recall/evolving_relevance_132.rs",
+        "tests/recall/fuzzy_retrieval_133.rs",
+        "tests/recall/main.rs",
+        "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+        "tests/recall/provenance_and_recall.rs",
+        "tests/recall/recall_ablation_views_librarian_117_123.rs",
+        "tests/recall/retrieval.rs",
+        "tests/recall/verifiable_recall_and_walkthrough_167_173.rs"
       ],
       "next_transitions": [
-        "Checkpoint staged candidate, commit, and run plain decapod validate --format json",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        ".decapod/config.toml",
-        ".decapod/managed/specs/",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/",
-        "src/main.rs",
-        "src/ops.rs",
-        "tests/"
+        "root"
       ],
-      "run_id": "branch_01MATEEN00743PJR8V62ZDJXH1",
+      "run_id": "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01mateektddjj4zk",
+      "task_id": "test_01matvk72b4wga97",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

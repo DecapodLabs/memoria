@@ -85,7 +85,7 @@ fn memoria_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_memoria"))
 }
 
-mod common;
+use super::common;
 
 fn memoria(p: &Path, args: &[&str], input: &str) -> Value {
     let bin = memoria_bin();

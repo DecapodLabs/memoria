@@ -34,7 +34,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:8a953885089d5763c315247db3cfb075e8cbf672f98b26223b5e7c1cc6036f64"
+reviewed_sources_digest = "sha256:6aef06f07bcf77a432be7cb50f835f13cff560c5eb865c2608cf2e79fb1f22bf"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"

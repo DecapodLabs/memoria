@@ -7,7 +7,7 @@
 //! zero mocked storage and zero model calls (`llm_invoked == false`).
 #![forbid(unsafe_code)]
 
-mod common;
+use super::common;
 
 use memoria::{
     assertions::{

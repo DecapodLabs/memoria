@@ -1,3 +1,7 @@
+## Test isolation (#268)
+
+Keep process-global mutations isolated from concurrent test modules. Fixtures within each suite use independent temporary paths. Keep the required command contract and toolchain restrictions intact when refreshing the reviewed inventory after a release.
+
 ## Read-only index checks
 
 Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.
@@ -256,14 +260,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (6): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/scope_composition_and_host_authority_199_200.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (6): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/cli_and_distribution/unattended_update_trust.rs`, `tests/collaboration/scope_composition_and_host_authority_199_200.rs`, `tests/recall/fuzzy_retrieval_133.rs`, `tests/recall/retrieval.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
