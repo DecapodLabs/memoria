@@ -1,5 +1,7 @@
 ## Test selection (#268)
 
+The test debug setting changes symbol detail only. Target names, CLI behavior, Cargo features and the release artifact interface are unchanged.
+
 Preserve all targets selected in the proof profile, CI and published benchmark commands. Each grouped test keeps its original function and gains its former target name as a module qualifier. For example, select retrieval cases with `cargo test --locked --test recall retrieval::`. New root integration targets still participate in automatic discovery.
 
 ## Read-only index checks
@@ -273,7 +275,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934`
+- Repository signal fingerprint: `a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,5 +1,7 @@
 ## Measuring a cold run (#268)
 
+For local variable inspection during interactive debugging, request full test debug information outside qualification. The checked profile keeps test assertions and overflow checks enabled.
+
 Measure the first locked test command on a fresh Linux ARM64 checkout. Record the CPU and memory allocation, elapsed time, peak sampled resident memory and completion status. A timeout is only a lower bound. Compare like workloads and preserve the verifier deadline.
 
 ## Read-only index checks
@@ -237,7 +239,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934`
+- Repository signal fingerprint: `a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

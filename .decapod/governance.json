@@ -165,6 +165,15 @@
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/OPERATIONS.md"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-lines",
+      "summary": "Retain test source locations with line tables and avoid linking unused debug types into every integration binary. Preserve release settings, assertions and all proof commands.",
+      "input_digest": "sha256:7a52fb22003a1668d2394e4f8b491211aaee110cf8b0feaae8130007a18a72a2",
+      "proof_refs": [
+        "Cargo.toml",
+        "tests/knowledge_qualification/main.rs"
+      ]
     }
   ],
   "intents": {
@@ -208,34 +217,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
-          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
-          "spec_material_hash": "2003a84e72fc4e8655abfe86e44edfc649aef917b8b7e9ec719a7474af066f60"
+          "reason": "Share fixture modules once per suite. Limit test debug output to line tables and leave production profiles unchanged.",
+          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
+          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "spec_material_hash": "c0eaa8c6579d7ab866906972e7d89b61354a77e5735a9039d3927fe507c5faad"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserve required and documented selectors while specifying module-qualified filters for grouped cases. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
-          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
-          "spec_material_hash": "477dccebb134105bc3ac0e87ca8fdc650b55258659bf15e94f197de221fa96de"
+          "reason": "Preserve required and documented selectors while specifying module-qualified filters for grouped cases.",
+          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
+          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "spec_material_hash": "d79766a903d955cc3d43203fa74adc494c763b8150fa371bd01c7e98e5806216"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
-          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
-          "spec_material_hash": "2b546a4077b6c72d15ba9612f39720e70afdce664e23d69cbf9417d36561e6d2"
+          "reason": "Measure cold Linux validation with line tables and retained failure locations. Keep the accepted proof deadline unchanged.",
+          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
+          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "spec_material_hash": "cdcca4f8c75b6d3b966d41e6795932ef4365a8377b47f66e83f52eba5d39e596"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
-          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
-          "spec_material_hash": "a566a98bd2433ea5fa68d7c043e116584981251aec9b14f813237f8774c66f93"
+          "reason": "Verify unchanged test assertions, overflow protection, toolchain policy and proof commands after altering test symbols.",
+          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
+          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "spec_material_hash": "076613a90929dcfce8703da669c2a7ade8350c2f85eade43a3133a0a72ebc131"
         }
       ],
       "state": "APPROVED",
@@ -246,21 +255,29 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798346319Z"
+      "updated_at": "1798347001Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:fda5a5dcbe60c3fefce2c12bbf4bc1e116bc404da830bf770fc8085e8a715de0",
+      "artifact_hash": "sha256:062902a74eb96160404c3e156e23439ae902174da29b4d57baa57e85fa9ac358",
       "checks": [
+        {
+          "name": "cold_journey",
+          "status": "failed"
+        },
         {
           "name": "entrypoint_format",
           "status": "passed"
         },
         {
           "name": "homebrew_asset_hashes",
+          "status": "passed"
+        },
+        {
+          "name": "module_preservation",
           "status": "passed"
         },
         {
@@ -273,6 +290,10 @@
         },
         {
           "name": "source_preservation",
+          "status": "passed"
+        },
+        {
+          "name": "unchanged_cargo_targets",
           "status": "passed"
         },
         {
@@ -315,10 +336,24 @@
             "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
@@ -442,6 +477,45 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --format json",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "Cargo.toml",
+                  ".decapod/config.toml",
+                  "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged."
+                ],
+                "proof_refs": [
+                  "cold_journey"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo metadata --no-deps --locked --offline --format-version 1",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "Cargo.toml",
+                  ".decapod/config.toml",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "All 41 grouped modules preserve every test body. Removed one unused import after sharing the fixture module. Cargo metadata is identical. Verified the test-only line-table setting against each of the 12 reviewed source hashes and the unchanged command contract."
+                ],
+                "proof_refs": [
+                  "module_preservation",
+                  "source_inventory",
+                  "unchanged_cargo_targets"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -449,10 +523,12 @@
       },
       "declared_commands": [
         "cargo metadata --locked --offline --no-deps --format-version 1",
+        "cargo metadata --no-deps --locked --offline --format-version 1",
         "decapod govern plan review-spec",
         "decapod infer orientation",
         "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh",
+        "decapod validate --format json",
         "decapod workspace reconcile --apply --base-branch main --json",
         "git diff --check",
         "rustfmt --edition 2021 --check --config skip_children=true tests/*/main.rs"
@@ -460,8 +536,10 @@
       "destination": "pull request",
       "evidence": [
         "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
+        "All 41 grouped modules preserve every test body. Removed one unused import after sharing the fixture module. Cargo metadata is identical. Verified the test-only line-table setting against each of the 12 reviewed source hashes and the unchanged command contract.",
         "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
-        "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268."
+        "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268.",
+        "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged."
       ],
       "inspected_files": [
         ".decapod/config.toml",
@@ -486,6 +564,7 @@
         "AGENTS.md",
         "CLAUDE.md",
         "CODEX.md",
+        "Cargo.toml",
         "GEMINI.md",
         "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
         "tests/capture_and_lineage/capture_latency.rs",

@@ -1,5 +1,7 @@
 ## Integration test inventory (#268)
 
+Check the workspace manifest against the reviewed inventory. Confirm automatic discovery, all test attributes and test bodies, then measure the complete cold run including the time spent executing tests.
+
 Compare Cargo target discovery before and after each move. Account for each old target exactly once, either as a standalone binary or an imported module. Check test bodies and attributes against the previous sources, then run the full repository proof including the exact retrieval, schema and cloud commands.
 
 ## Read-only index checks
@@ -230,7 +232,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934`
+- Repository signal fingerprint: `a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
