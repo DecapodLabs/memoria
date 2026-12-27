@@ -192,16 +192,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 150 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (48), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (67)
-- Core modules: 13 | Workflows: 7 | Integration targets: 64
+- Tracked significant codebase files: 152 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (49), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (68)
+- Core modules: 13 | Workflows: 7 | Integration targets: 65
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6b483b499c95913298aaa79ac50447e26c7fc84672605433587108e87b2a7500`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (48 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (67 files)
+- Repository signal fingerprint: `1b73ded621701d4101fecc0c42e3bf35c580d0138117c6000c29c41a5f244ab4`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
