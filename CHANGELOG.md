@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3](https://github.com/DecapodLabs/memoria/compare/v0.5.2...v0.5.3) - 2026-12-27
+
+### Fixed
+
+- *(deps)* upgrade dactyl-db to v0.30.2
+
+### Other
+
+- update Cargo.lock dependencies
+
 ## [0.5.2](https://github.com/DecapodLabs/memoria/compare/v0.5.1...v0.5.2) - 2026-12-27
 
 ### Added
