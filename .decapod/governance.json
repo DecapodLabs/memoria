@@ -174,6 +174,15 @@
         "Cargo.toml",
         "tests/knowledge_qualification/main.rs"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-links",
+      "summary": "Keep links in examples and benchmark reports attached to the moved integration modules.",
+      "input_digest": "sha256:03b4e8bdffcc9a2b75fc830d1efbec82fc2dcf56522db25d73ff267a2996c0df",
+      "proof_refs": [
+        "docs/examples.md",
+        "tests/recall/verifiable_recall_and_walkthrough_167_173.rs"
+      ]
     }
   ],
   "intents": {
@@ -217,33 +226,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Share fixture modules once per suite. Limit test debug output to line tables and leave production profiles unchanged.",
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite.",
           "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
           "spec_material_hash": "c0eaa8c6579d7ab866906972e7d89b61354a77e5735a9039d3927fe507c5faad"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserve required and documented selectors while specifying module-qualified filters for grouped cases.",
+          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths.",
           "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
           "spec_material_hash": "d79766a903d955cc3d43203fa74adc494c763b8150fa371bd01c7e98e5806216"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Measure cold Linux validation with line tables and retained failure locations. Keep the accepted proof deadline unchanged.",
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately.",
           "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
           "spec_material_hash": "cdcca4f8c75b6d3b966d41e6795932ef4365a8377b47f66e83f52eba5d39e596"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verify unchanged test assertions, overflow protection, toolchain policy and proof commands after altering test symbols.",
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints.",
           "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "fcd105bef863b2f610b933b27a93163165de0ff97f15061a4b41a8908b3153be",
+          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
           "spec_material_hash": "076613a90929dcfce8703da669c2a7ade8350c2f85eade43a3133a0a72ebc131"
         }
       ],
@@ -255,14 +264,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798347001Z"
+      "updated_at": "1798348139Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:062902a74eb96160404c3e156e23439ae902174da29b4d57baa57e85fa9ac358",
+      "artifact_hash": "sha256:45a62ea1fe066a7ce7f69c8dd3ca75ab8a01dc3923c43d6e5f09cbb6c0f2e85a",
       "checks": [
         {
           "name": "cold_journey",
@@ -285,6 +294,10 @@
           "status": "passed"
         },
         {
+          "name": "relative_links",
+          "status": "passed"
+        },
+        {
           "name": "source_inventory",
           "status": "passed"
         },
@@ -295,6 +308,14 @@
         {
           "name": "unchanged_cargo_targets",
           "status": "passed"
+        },
+        {
+          "name": "unchanged_test_sources",
+          "status": "passed"
+        },
+        {
+          "name": "walkthrough_links",
+          "status": "failed"
         },
         {
           "name": "whitespace",
@@ -350,10 +371,24 @@
             "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 8
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:9",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 9
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:10",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 10
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 8,
+        "next_sequence": 10,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
@@ -516,6 +551,48 @@
                 ],
                 "sequence": 8,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --format json",
+                "custody_event_id": "event:9",
+                "observations": [
+                  "docs/examples.md",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "The grouped test build with line tables completed compilation in 188 seconds. The walkthrough link checker found obsolete paths in docs/examples.md. Retain the check and repair the paths to the same modules."
+                ],
+                "proof_refs": [
+                  "walkthrough_links"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 9,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:10",
+                "observations": [
+                  "docs/benchmarks/backlog-222-227-qualification.md",
+                  "docs/benchmarks/issue-138-168-172-qualification.md",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "docs/benchmarks/issue-169-ibc-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  "docs/examples.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  "Updated 31 references to moved Rust files across seven documents. Checked every replacement against the discovered test modules. All assertions and required commands are unchanged."
+                ],
+                "proof_refs": [
+                  "relative_links",
+                  "unchanged_test_sources"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
               }
             ]
           }
@@ -539,14 +616,18 @@
         "All 41 grouped modules preserve every test body. Removed one unused import after sharing the fixture module. Cargo metadata is identical. Verified the test-only line-table setting against each of the 12 reviewed source hashes and the unchanged command contract.",
         "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
         "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268.",
-        "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged."
+        "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged.",
+        "The grouped test build with line tables completed compilation in 188 seconds. The walkthrough link checker found obsolete paths in docs/examples.md. Retain the check and repair the paths to the same modules.",
+        "Updated 31 references to moved Rust files across seven documents. Checked every replacement against the discovered test modules. All assertions and required commands are unchanged."
       ],
       "inspected_files": [
         ".decapod/config.toml",
         ".github/workflows/memoria.yml",
         "Cargo.toml",
+        "docs/examples.md",
         "packaging/homebrew/memoria.rb",
-        "tests/common/mod.rs"
+        "tests/common/mod.rs",
+        "tests/recall/verifiable_recall_and_walkthrough_167_173.rs"
       ],
       "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
       "modified_files": [
@@ -566,6 +647,13 @@
         "CODEX.md",
         "Cargo.toml",
         "GEMINI.md",
+        "docs/benchmarks/backlog-222-227-qualification.md",
+        "docs/benchmarks/issue-138-168-172-qualification.md",
+        "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+        "docs/benchmarks/issue-169-ibc-qualification.md",
+        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+        "docs/examples.md",
+        "docs/limitations-and-troubleshooting.md",
         "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
         "tests/capture_and_lineage/capture_latency.rs",
         "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",

@@ -14,8 +14,8 @@
 Prior merged PRs delivered foundational pieces referenced by `#169`:
 - **PR `#198`** (`7ea6dfc6`): `review::continuity` scoped projection, `preview`/`approval`, alias time windows, and `tests/sync.rs` walkthrough/omission controls.
 - **PR `#216`** (`4c9681de`): `#168` correction advisories, `#194` multi-principal isolation, and live swapped-direction fresh-client trials (`docs/benchmarks/issue-138-168-172-qualification.md`).
-- **PR `#241`** (`27f4abf`): `#167` verifiable inclusion evidence (`evidence-v2`, `verify-provenance`, out-of-tree SSH signer + `memoria.agentIdentityBindings`) and `#173` reproducible walkthrough (`docs/examples.md`, `tests/verifiable_recall_and_walkthrough_167_173.rs`).
-- **PR `#245`** (`44b0fb38`): `#171` versioned scoped edits, `PREFERENCE_PROMOTION_UNAUTHORIZED` gate, pre-publication secret/injection rejection, and single-assertion `memoria withdraw` (`tests/versioned_scoped_edits_171.rs`).
+- **PR `#241`** (`27f4abf`): `#167` verifiable inclusion evidence (`evidence-v2`, `verify-provenance`, out-of-tree SSH signer + `memoria.agentIdentityBindings`) and `#173` reproducible walkthrough (`docs/examples.md`, `tests/recall/verifiable_recall_and_walkthrough_167_173.rs`).
+- **PR `#245`** (`44b0fb38`): `#171` versioned scoped edits, `PREFERENCE_PROMOTION_UNAUTHORIZED` gate, pre-publication secret/injection rejection, and single-assertion `memoria withdraw` (`tests/capture_and_lineage/versioned_scoped_edits_171.rs`).
 
 Reconciling the full `#169` acceptance checklist and review comments against `44b0fb38` identified the remaining uncovered surfaces, which this change implements on top of the existing graph and recall path:
 
@@ -89,11 +89,11 @@ Executed offline with `CARGO_BUILD_JOBS=2 cargo test --locked --test ibc_169` (p
 
 Cross-referenced regression suites re-verified alongside `tests/ibc_169.rs`:
 - `tests/sync.rs` (including `#198` continuity, alias replay, omission ledger, and `dock_walkthrough`)
-- `tests/qualification_138_168_172.rs` (`test_168_169_194_end_to_end_ibc_advisory_delivery_across_principals`)
-- `tests/verifiable_recall_and_walkthrough_167_173.rs`
-- `tests/versioned_scoped_edits_171.rs`
+- `tests/knowledge_qualification/qualification_138_168_172.rs` (`test_168_169_194_end_to_end_ibc_advisory_delivery_across_principals`)
+- `tests/recall/verifiable_recall_and_walkthrough_167_173.rs`
+- `tests/capture_and_lineage/versioned_scoped_edits_171.rs`
 - `tests/mcp_qualification_182.rs`
-- `tests/phase0_memoria_core_v02_179_180_181.rs` (verifying zero Decapod strings/dependencies in `memoria-core`)
+- `tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs` (verifying zero Decapod strings/dependencies in `memoria-core`)
 
 ---
 
