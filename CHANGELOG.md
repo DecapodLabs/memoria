@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/DecapodLabs/memoria/compare/v0.5.1...v0.5.2) - 2026-12-27
+
+### Added
+
+- *(transport)* harden bare-sidecar staged control-ref sync, .local host convention & blank private provisioning ([#273](https://github.com/DecapodLabs/memoria/pull/273))
+
 ## [0.5.1](https://github.com/DecapodLabs/memoria/compare/v0.5.0...v0.5.1) - 2026-12-26
 
 ### Fixed
