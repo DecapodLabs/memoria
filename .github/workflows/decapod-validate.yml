@@ -116,7 +116,7 @@ jobs:
           echo "data_only=${DATA_ONLY}" >> "$GITHUB_OUTPUT"
           echo "release_only=${RELEASE_ONLY}" >> "$GITHUB_OUTPUT"
       - name: Fetch full history only for full governance validation
-        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'
+        if: steps.classify.outputs.data_only != 'true'
         run: git fetch --unshallow --no-tags 2>/dev/null || true
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -129,10 +129,12 @@ jobs:
           set -euo pipefail
           OUT=$(cargo run --locked -- check-ci-diff "${CHANGE_BASE}" "${CHANGE_HEAD}")
           echo "${OUT}"
-          echo "### Note integrity (governance fast path)" >> "$GITHUB_STEP_SUMMARY"
-          echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          echo "${OUT}" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Note integrity (governance fast path)"
+            echo '```json'
+            echo "${OUT}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Verify governance and entrypoints untouched (verified release-only PR)
         if: steps.classify.outputs.release_only == 'true'
         env:
@@ -168,7 +170,7 @@ jobs:
           cargo test --locked
           python3 -m unittest discover -s packaging -v
       - name: Decapod Validate
-        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'
+        if: steps.classify.outputs.data_only != 'true'
         env:
           # Bind validation to the immutable provider range. Never substitute
           # branch names, HEAD^, or a PR merge checkout for the event's head.
@@ -186,7 +188,7 @@ jobs:
           fi
           decapod validate --refresh-specs
       - name: Ensure no spec or entrypoint drift
-        if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true' && github.event_name == 'pull_request'
+        if: steps.classify.outputs.data_only != 'true' && github.event_name == 'pull_request'
         # validate rewrites generated_at every run; that is not semantic drift.
         # Normalize it to HEAD before the exit-code check so only real content,
         # entrypoint, Dockerfile, or manifest hash drift fails CI.
