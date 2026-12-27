@@ -2,6 +2,10 @@
 
 An agent can inspect local search integrity and outstanding work without silently rebuilding or removing evidence.
 
+## Unified 3-Consumer-Class Storage Architecture, Read-Only Pinned Corpora & Experiential Progressive Recall (`#288`)
+
+Support all three Memoria consumer classes cleanly on one shared pure-Rust Git-native engine (`crates/memoria-core`) with zero Decapod dependency: (1) unlimited standalone stores (`DecapodBackendMode::LocalStandalone`, `StoreKind::Personal`), (2) one logical Decapod operational state store per governed repository (`DecapodBackendMode::LocalSidecar` / `CloudObjectStore`, `StoreKind::Shared`), and (3) installation-level strictly read-only pinned corpora (`DecapodBackendMode::ReadOnlyCorpus`, `StoreKind::ReadOnlyCorpus`) that operate on bare or standard Git repositories and read-only filesystem mounts with zero disk writes. Provide deterministic exact lookup (`get_node_by_id`, `get_by_external_id`), typed edge traversal (`Forward`, `Backlinks`, `Both`), historical revision replay (`open_at_revision`), fail-closed format/tamper verification (`UNKNOWN_STORAGE_FORMAT`), and provider-neutral experiential intake (`ExperientialEventEnvelope`, `IncrementalIntakeCursor`, epistemic separation of `Observation` / `CandidateInterpretation` / `AdmittedKnowledge`, recapture guard against `recalled_from_memory` laundering, and bounded offline progressive recall `L0Headers -> L1BoundedSnippets -> L2FullEvidence`).
+
 ## Git-Structured Cloud Object-Store Sync & Migration (`memoria.git-object-store.v1`)
 
 Preserve Memoria's exact Git repository structure (`blob`, `tree`, `commit`, `tag` objects plus atomic CAS `refs/heads/*` and `refs/tags/*`) when operating against hosted S3-style binary object stores over `dactyl-db =0.30.0`, so any local Git or GitHub-backed Memoria repository can push, fetch, synchronize (with Memoria's semantic 3-way graph merge on concurrent divergence), hydrate/clone onto a fresh machine with byte-for-byte identical Git OIDs and `git fsck --strict` verification, verify remote graph integrity without a checkout, and interoperate with standard `gitremote-helpers(7)` workflows without changing Memoria's data model, adding Cargo dependencies, or weakening `memoria-core`'s 2-dep zero-network default build.
@@ -192,16 +196,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 152 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (49), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (68)
-- Core modules: 13 | Workflows: 7 | Integration targets: 65
+- Tracked significant codebase files: 155 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (51), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (69)
+- Core modules: 13 | Workflows: 7 | Integration targets: 66
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `12e16e81aeb184adac3352d7e9c3b9c5d16b61d74705dab66554c52c7c413c10`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (51 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (69 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

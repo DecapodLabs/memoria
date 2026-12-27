@@ -2,6 +2,13 @@
 
 The check_index flag requests a bounded read. The result distinguishes absence, incomplete coverage, inconsistent derived data and verified bindings.
 
+## Unified 3-Consumer-Class Corpus & Experiential Progressive Recall Rust Interfaces (`#288`)
+
+Exported by `memoria-core` (`crates/memoria-core/src/lib.rs`) and re-exported by `memoria` (`src/lib.rs`):
+- **Consumer-class routing & store kind enums (`shared_domain.rs`, `config_routing.rs`):** `StoreKind::ReadOnlyCorpus` (`"read_only_corpus"`, rejecting writes with `READ_ONLY_CORPUS_DENIED`) and `DecapodBackendMode::ReadOnlyCorpus` (`parse_backend_mode(Some("read_only_corpus"))`, `is_read_only() == true`, `requires_git_gates() == false`).
+- **Read-only pinned corpus API (`read_only_corpus.rs`, `engine.rs`):** `ReadOnlyCorpusEngine::{open, open_with_store_id, open_at_revision, verify_pinned_revision, get_node_by_id, get_by_external_id, list_nodes, list_external_ids, traverse_typed_edges, search}`, `TraversalDirection::{Forward, Backlinks, Both}`, `CorpusNode`, `TraversalEdge`, `TraversalResult`, `CorpusVerificationReport`, `CorpusSearchHit`, `ScopedRecordRef`, `CrossStoreCitation`, `authorize_cross_store_citation`, plus `MemoriaEngine::{get_node_by_id, get_by_external_id, traverse_typed_edges}`.
+- **Experiential intake & progressive recall API (`experiential.rs`):** `ExperientialEventEnvelope`, `ExperientialEventKind` (including `Unknown(String)`), `SourceSpan`, `DedupKey`, `IncrementalIntakeCursor`, `IntakeBatchReport`, `ingest_experiential_events`, `ingest_experiential_jsonl_stream`, `EpistemicTier::{Observation, CandidateInterpretation, AdmittedKnowledge}`, `CorrectionState::{Current, Corrected, Stale, Withdrawn}`, `ExperientialStore::{propose_candidate, admit_knowledge, correct_knowledge, mark_stale, mark_source_missing, mark_source_available, rebuild_lexical_index}`, `ProgressiveRecallLevel::{L0Headers, L1BoundedSnippets, L2FullEvidence}`, `ProgressiveRecallRequest`, `ProgressiveRecallResponse`, `EvidenceHit`, `EvidenceAttribution`, `progressive_recall`, and `expand_evidence_hit`. Verified by `tests/unified_store_and_experiential_288.rs`.
+
 ## Git-Structured Cloud Object Store CLI & Protocol Interfaces (`memoria.git-object-store.v1`)
 
 Advertised in `memoria discover` (`src/store.rs`), exposed in `src/main.rs` and `src/ops.rs`, and implemented in `crates/memoria-core/src/git_object_store.rs` and `src/sync.rs`:
@@ -269,8 +276,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `12e16e81aeb184adac3352d7e9c3b9c5d16b61d74705dab66554c52c7c413c10`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (51 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (69 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

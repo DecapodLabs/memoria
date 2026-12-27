@@ -28,11 +28,12 @@ pub const FORWARDED_REFERENCE_SCHEMA: &str = "memoria.forwarded_reference.v1";
 
 type Result<T> = std::result::Result<T, String>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StoreKind {
     Personal,
     Shared,
+    ReadOnlyCorpus,
 }
 
 impl StoreKind {
@@ -40,6 +41,7 @@ impl StoreKind {
         match self {
             Self::Personal => "personal",
             Self::Shared => "shared",
+            Self::ReadOnlyCorpus => "read_only_corpus",
         }
     }
 
@@ -47,6 +49,8 @@ impl StoreKind {
         match raw.trim().to_ascii_lowercase().as_str() {
             "personal" | "private" => Some(Self::Personal),
             "shared" => Some(Self::Shared),
+            "read_only_corpus" | "readonly_corpus" | "corpus" | "read-only-corpus"
+            | "readonly-corpus" => Some(Self::ReadOnlyCorpus),
             _ => None,
         }
     }
@@ -132,11 +136,12 @@ pub fn read_local_store_binding_context(binding_hash: Option<String>) -> StoreBi
     }
 }
 
-/// Returns `true` when the active repository is explicitly bound as a shared store
-/// or a read-only participant checkout (triggering zero-leakage count redaction).
+/// Returns `true` when the active repository is explicitly bound as a shared store,
+/// a read-only corpus store, or a read-only participant checkout (triggering zero-leakage count redaction).
 pub fn is_shared_or_restricted_store() -> bool {
     let ctx = read_local_store_binding_context(None);
     ctx.configured_store_kind == Some(StoreKind::Shared)
+        || ctx.configured_store_kind == Some(StoreKind::ReadOnlyCorpus)
         || ctx.configured_role == Some(ParticipantRole::ReadOnly)
 }
 
@@ -216,7 +221,16 @@ pub fn validate_destination_binding(
     }
     let eff_role = destination.and_then(|d| d.role);
 
-    // 2. Fail closed if either local checkout config or request specifies read_only role.
+    // 2. Fail closed if either local checkout config or request specifies read_only role
+    //    or read_only_corpus store kind.
+    if ctx.configured_store_kind == Some(StoreKind::ReadOnlyCorpus)
+        || eff_store_kind == Some(StoreKind::ReadOnlyCorpus)
+    {
+        return Err(
+            "READ_ONLY_CORPUS_DENIED: write rejected for read_only_corpus store; read-only corpora are strictly immutable"
+                .into(),
+        );
+    }
     if ctx.configured_role == Some(ParticipantRole::ReadOnly)
         || eff_role == Some(ParticipantRole::ReadOnly)
     {
@@ -312,6 +326,7 @@ pub fn validate_destination_binding(
     let resolved_role = ctx.configured_role.or(eff_role).unwrap_or(match resolved_kind {
         StoreKind::Personal => ParticipantRole::Owner,
         StoreKind::Shared => ParticipantRole::Writer,
+        StoreKind::ReadOnlyCorpus => ParticipantRole::ReadOnly,
     });
 
     Ok(json!({

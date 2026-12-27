@@ -2,9 +2,10 @@
 //! Cloud custody path discovery (zero extra dependencies, `#![forbid(unsafe_code)]`).
 //!
 //! Resolves whether a directory/repository operates in:
-//! - `DecapodBackendMode::LocalStandalone` (standalone Memoria store; no `.decapod/config.toml` or no `[repo].backend`)
-//! - `DecapodBackendMode::LocalSidecar` (`[repo].backend = "local" | "state" | "sidecar"` -> `<repo>.decapod` sidecar)
+//! - `DecapodBackendMode::LocalStandalone` (unlimited standalone Memoria stores; no `.decapod/config.toml` or no `[repo].backend`)
+//! - `DecapodBackendMode::LocalSidecar` (`[repo].backend = "local" | "state" | "sidecar"` -> one logical `<repo>.decapod` sidecar per governed repo)
 //! - `DecapodBackendMode::CloudObjectStore` (`[repo].backend = "cloud" | "darkmatter"` -> cloud object store, fail-closed)
+//! - `DecapodBackendMode::ReadOnlyCorpus` (`[repo].backend = "read_only_corpus" | "corpus"` -> installation-level pinned read-only corpus store, zero writes)
 
 use crate::codec::sha256_hex;
 use serde::{Deserialize, Serialize};
@@ -30,6 +31,8 @@ pub enum DecapodBackendMode {
     LocalSidecar,
     /// Cloud object-store backed repository (`cloud` | `darkmatter`). Fail-closed; never falls back to local Git/FS.
     CloudObjectStore,
+    /// Installation-level pinned read-only Memoria corpus (`read_only_corpus` | `corpus`). Zero disk writes.
+    ReadOnlyCorpus,
 }
 
 impl DecapodBackendMode {
@@ -38,6 +41,7 @@ impl DecapodBackendMode {
             Self::LocalStandalone => "local_standalone",
             Self::LocalSidecar => "local_sidecar",
             Self::CloudObjectStore => "cloud_object_store",
+            Self::ReadOnlyCorpus => "read_only_corpus",
         }
     }
 
@@ -45,8 +49,12 @@ impl DecapodBackendMode {
         matches!(self, Self::CloudObjectStore)
     }
 
+    pub const fn is_read_only(self) -> bool {
+        matches!(self, Self::ReadOnlyCorpus)
+    }
+
     pub const fn requires_git_gates(self) -> bool {
-        !self.is_cloud()
+        !self.is_cloud() && !self.is_read_only()
     }
 }
 
@@ -83,8 +91,10 @@ pub fn parse_backend_mode(raw: Option<&str>) -> Result<DecapodBackendMode> {
     match val.to_ascii_lowercase().as_str() {
         "local" | "state" | "sidecar" => Ok(DecapodBackendMode::LocalSidecar),
         "cloud" | "darkmatter" => Ok(DecapodBackendMode::CloudObjectStore),
+        "read_only_corpus" | "readonly_corpus" | "corpus" | "read-only-corpus"
+        | "readonly-corpus" => Ok(DecapodBackendMode::ReadOnlyCorpus),
         other => Err(format!(
-            "UNSUPPORTED_REPO_BACKEND: unsupported [repo].backend = '{other}' (expected local, state, sidecar, cloud, or darkmatter)"
+            "UNSUPPORTED_REPO_BACKEND: unsupported [repo].backend = '{other}' (expected local, state, sidecar, cloud, darkmatter, or read_only_corpus)"
         )),
     }
 }

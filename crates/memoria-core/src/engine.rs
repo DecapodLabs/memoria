@@ -937,4 +937,39 @@ impl MemoriaEngine {
     pub fn edit_policy_enforcement(&self) -> Value {
         crate::scoped_edits::edit_policy_enforcement_report()
     }
+
+    // --- #288 Deterministic exact lookup & typed relationship traversal ---
+
+    /// Deterministic exact lookup by numeric `node_id` at `rev` (zero disk writes).
+    pub fn get_node_by_id(
+        &self,
+        rev: &str,
+        node_id: u32,
+    ) -> Result<Option<crate::read_only_corpus::CorpusNode>, CoreError> {
+        crate::read_only_corpus::ReadOnlyCorpusEngine::open(&self.repo_root, rev)?
+            .get_node_by_id(node_id)
+    }
+
+    /// Deterministic exact lookup by auxiliary `external_id` at `rev` (zero disk writes).
+    pub fn get_by_external_id(
+        &self,
+        rev: &str,
+        external_id: &str,
+    ) -> Result<Option<crate::read_only_corpus::CorpusNode>, CoreError> {
+        crate::read_only_corpus::ReadOnlyCorpusEngine::open(&self.repo_root, rev)?
+            .get_by_external_id(external_id)
+    }
+
+    /// Deterministic typed relationship traversal from `start_id` at `rev` (zero disk writes).
+    pub fn traverse_typed_edges(
+        &self,
+        rev: &str,
+        start_id: u32,
+        allowed_kinds: &[crate::edges::EdgeKind],
+        max_depth: usize,
+        direction: crate::read_only_corpus::TraversalDirection,
+    ) -> Result<crate::read_only_corpus::TraversalResult, CoreError> {
+        crate::read_only_corpus::ReadOnlyCorpusEngine::open(&self.repo_root, rev)?
+            .traverse_typed_edges(start_id, allowed_kinds, max_depth, direction)
+    }
 }
