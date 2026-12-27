@@ -141,6 +141,16 @@
       "id": "chk_288_unified_memoria",
       "summary": "Implement unified 3-consumer-class storage architecture, ReadOnlyCorpusEngine, experiential intake & progressive recall (#288), qualification suite (245 workspace tests pass), and living spec updates",
       "input_digest": "sha256:f3f7ff59ee62ede66c39759ceb650a3c5823873e8aed5b0227da8d080ce8edf4"
+    },
+    {
+      "id": "chk_288_approved_plan",
+      "summary": "Approved plan and verified Memoria #288 candidate",
+      "input_digest": "sha256:0d7aceb1b0ed7e5ec1096520f2a6237c3c17bd0eb0e26135005a5abd43e21661"
+    },
+    {
+      "id": "chk_288_approved_final",
+      "summary": "Approved plan and verified Memoria #288 candidate",
+      "input_digest": "sha256:0d7aceb1b0ed7e5ec1096520f2a6237c3c17bd0eb0e26135005a5abd43e21661"
     }
   ],
   "intents": {
@@ -168,18 +178,27 @@
   },
   "sections": {
     "plan": {
-      "constraints": {},
+      "constraints": {
+        "file_touch_budget": null,
+        "forbidden_paths": []
+      },
+      "deferred_questions": [],
+      "human_questions": [],
       "intent": "Memoria #288: Unified 3-class storage architecture (read-only pinned corpus), experiential intake, and progressive hybrid recall",
+      "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "schema_version": "1.1.0",
-      "state": "DRAFT",
+      "state": "APPROVED",
+      "stop_conditions": [],
       "title": "Memoria #288: Unified 3-class storage architecture (read-only pinned corpus), experiential intake, and progressive hybrid recall",
       "todo_ids": [
         "arch_01maw3m8705rjy5b"
       ],
-      "updated_at": "1798387181Z"
+      "unknowns": [],
+      "unresolved_contradictions": [],
+      "updated_at": "1798390063Z"
     },
     "trajectory": {
       "active_boundaries": [
