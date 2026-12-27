@@ -137,6 +137,14 @@
         ".github/workflows/decapod-validate.yml",
         "packaging/test_release.py"
       ]
+    },
+    {
+      "id": "code_01matswm3fvagc2p-1a6e465",
+      "summary": "Integrate the signed v0.5.3 Homebrew formula and regenerate the managed inventory. Keep both parent histories.",
+      "input_digest": "sha256:d1850a963bed2402e2e9a523fb9f499a4ed851228ef80accb45508511d444e85",
+      "proof_refs": [
+        "packaging/homebrew/memoria.rb"
+      ]
     }
   ],
   "intents": {
@@ -225,8 +233,12 @@
         "Current claimed task and isolated work branch",
         "Keep governance, release integrity and command coverage binding. Keep data-only classification separate."
       ],
-      "artifact_hash": "sha256:c806fdd21839fb3c7234cb0663ebf034be1da1c20ceb944a80ad0497c7cbf71f",
+      "artifact_hash": "sha256:daf1664a3d70b3291d69dc1483cac55e999d7f673abd874db43b97394d1c1eea",
       "checks": [
+        {
+          "name": "homebrew_asset_hashes",
+          "status": "passed"
+        },
         {
           "name": "initialization",
           "status": "passed"
@@ -249,6 +261,10 @@
         },
         {
           "name": "reviewed_source_inventory",
+          "status": "passed"
+        },
+        {
+          "name": "source_preservation",
           "status": "passed"
         },
         {
@@ -288,10 +304,17 @@
             "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATSXF3BW3GF8C7Y59TT0RNA": {
@@ -358,6 +381,24 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod workspace reconcile --apply --base-branch main --json",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "packaging/homebrew/memoria.rb",
+                  "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged."
+                ],
+                "proof_refs": [
+                  "homebrew_asset_hashes",
+                  "source_preservation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -370,11 +411,13 @@
         "decapod infer orientation",
         "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh",
+        "decapod workspace reconcile --apply --base-branch main --json",
         "python3 -B -m unittest discover -s packaging -v",
         "uv run --offline --no-project --python 3.12 python -B -m unittest discover -s packaging -v"
       ],
       "destination": "pull request",
       "evidence": [
+        "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "Actions job 160947093395 reproduced stale INTERFACES review. Packaging tests pass 50/50 including generated PR and classifier controls. Verified 12 discovered file hashes after the release and dependency bumps and workflow edit. The command contract is unchanged. Full validation follows on the signed candidate.",
         "Generated PR checks succeeded before the Decapod step on the accepted merge failed. See #283 and Actions job 160947093395."
       ],
@@ -382,6 +425,7 @@
         ".decapod/config.toml",
         ".github/workflows/decapod-validate.yml",
         ".github/workflows/release-cut.yml",
+        "packaging/homebrew/memoria.rb",
         "packaging/test_release.py"
       ],
       "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
