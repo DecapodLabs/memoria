@@ -165,6 +165,15 @@
       "proof_refs": [
         "packaging/homebrew/memoria.rb"
       ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-1a6e465-reviews",
+      "summary": "Bind canonical reviews to the complete signed candidate on main 1a6e465.",
+      "input_digest": "sha256:5467103fd7879ca39ce841de9788dc9008c0af94b693043abf5ef9cba2c2b07d",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/OPERATIONS.md"
+      ]
     }
   ],
   "intents": {
@@ -208,33 +217,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry.",
-          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
-          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
+          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
+          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
           "spec_material_hash": "a3431aa008e18677c40b0e30127c382e692f34c1bd0b7d805efc085df5a76725"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts.",
-          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
-          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
+          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
+          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
           "spec_material_hash": "6aab1bfcc0e4f09fa9b57edd7d1a78d23bc0b7c61a691cadd9327034d9b8def0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery.",
-          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
-          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
+          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
+          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
           "spec_material_hash": "336393c6bddf186ae321653dfbcc7f295f35b061efcb23cd6fd72486128c3c05"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes.",
-          "reviewed_code_fingerprint": "dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157",
-          "reviewed_diff_fingerprint": "7f5f5b12153049b8edf82de02da69adc24c911ddb448baf8cd47b6471c7fbe4a",
+          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
+          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
           "spec_material_hash": "67b21eb342c47541f408ffd93ad89ba572ce417580d4a2e62e750f500f508351"
         }
       ],
@@ -246,7 +255,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798344661Z"
+      "updated_at": "1798346313Z"
     },
     "trajectory": {
       "active_boundaries": [
