@@ -148,6 +148,14 @@
         "tests/capture_and_lineage/main.rs",
         "tests/recall/main.rs"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-1a6e465",
+      "summary": "Integrate the signed v0.5.3 Homebrew formula and regenerate the managed inventory. Keep both parent histories.",
+      "input_digest": "sha256:3d7a7e2da90caff49fe441c9c00780806060d3e3546c0c61194e2adca8d4d1cf",
+      "proof_refs": [
+        "packaging/homebrew/memoria.rb"
+      ]
     }
   ],
   "intents": {
@@ -236,10 +244,14 @@
         "Current claimed task and isolated work branch",
         "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:ac5f89ecb871921015cec3779fc54ea460b28045b6aa13b40f392f7e9d60cc59",
+      "artifact_hash": "sha256:fda5a5dcbe60c3fefce2c12bbf4bc1e116bc404da830bf770fc8085e8a715de0",
       "checks": [
         {
           "name": "entrypoint_format",
+          "status": "passed"
+        },
+        {
+          "name": "homebrew_asset_hashes",
           "status": "passed"
         },
         {
@@ -248,6 +260,10 @@
         },
         {
           "name": "source_inventory",
+          "status": "passed"
+        },
+        {
+          "name": "source_preservation",
           "status": "passed"
         },
         {
@@ -283,10 +299,17 @@
             "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
@@ -392,6 +415,24 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod workspace reconcile --apply --base-branch main --json",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "packaging/homebrew/memoria.rb",
+                  "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged."
+                ],
+                "proof_refs": [
+                  "homebrew_asset_hashes",
+                  "source_preservation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -403,11 +444,13 @@
         "decapod infer orientation",
         "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh",
+        "decapod workspace reconcile --apply --base-branch main --json",
         "git diff --check",
         "rustfmt --edition 2021 --check --config skip_children=true tests/*/main.rs"
       ],
       "destination": "pull request",
       "evidence": [
+        "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
         "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268."
       ],
@@ -415,6 +458,7 @@
         ".decapod/config.toml",
         ".github/workflows/memoria.yml",
         "Cargo.toml",
+        "packaging/homebrew/memoria.rb",
         "tests/common/mod.rs"
       ],
       "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
