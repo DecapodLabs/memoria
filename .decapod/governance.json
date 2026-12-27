@@ -156,6 +156,15 @@
       "proof_refs": [
         "packaging/homebrew/memoria.rb"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-1a6e465-reviews",
+      "summary": "Bind canonical reviews to the complete signed candidate on main 1a6e465.",
+      "input_digest": "sha256:16814769d369a67dfa3ec221892c639442df1efe7ff71573db4120332e50d27f",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/OPERATIONS.md"
+      ]
     }
   ],
   "intents": {
@@ -199,33 +208,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite.",
-          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
-          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
+          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
           "spec_material_hash": "2003a84e72fc4e8655abfe86e44edfc649aef917b8b7e9ec719a7474af066f60"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserve required and documented selectors while specifying module-qualified filters for grouped cases.",
-          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
-          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "reason": "Preserve required and documented selectors while specifying module-qualified filters for grouped cases. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
+          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
           "spec_material_hash": "477dccebb134105bc3ac0e87ca8fdc650b55258659bf15e94f197de221fa96de"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately.",
-          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
-          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
+          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
           "spec_material_hash": "2b546a4077b6c72d15ba9612f39720e70afdce664e23d69cbf9417d36561e6d2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints.",
-          "reviewed_code_fingerprint": "79a0ff76d0294a9649675612039885c4d92275b39b541f65a3b115ef6586ca35",
-          "reviewed_diff_fingerprint": "ac4629514b43c5d01a20eb5e6cca5090ba85004d5ef5f8cd2dcb72bef8d32b3a",
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Checked on the signed v0.5.3 distribution update.",
+          "reviewed_code_fingerprint": "5a8dd967e70432fb37db69fafaff5044810511b74758ba40392eac4a80b23934",
+          "reviewed_diff_fingerprint": "8aa39674631535f090e01d6bad709d9f4f433f1d0117867e98b95267b9593c2e",
           "spec_material_hash": "a566a98bd2433ea5fa68d7c043e116584981251aec9b14f813237f8774c66f93"
         }
       ],
@@ -237,7 +246,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798345578Z"
+      "updated_at": "1798346319Z"
     },
     "trajectory": {
       "active_boundaries": [
