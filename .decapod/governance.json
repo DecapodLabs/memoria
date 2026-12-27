@@ -157,6 +157,14 @@
       "proof_refs": [
         "crates/memoria-core/tests/object_store_and_state_machine.rs"
       ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-1a6e465",
+      "summary": "Integrate the signed v0.5.3 Homebrew formula and regenerate the managed inventory. Keep both parent histories.",
+      "input_digest": "sha256:80b0742488ba8e0f7e7692b9343d64870843541d4001bcb80259d6314cf141c7",
+      "proof_refs": [
+        "packaging/homebrew/memoria.rb"
+      ]
     }
   ],
   "intents": {
@@ -245,7 +253,7 @@
         "Current claimed task and isolated work branch",
         "Verify canonical Git identity, enforce independent ref and checkout receipts and preserve user edits, lock ownership and accepted authority."
       ],
-      "artifact_hash": "sha256:d8458d1162e7932d8df4ca4bf5999742c41d5709f5bf08b157bb5e18e177568e",
+      "artifact_hash": "sha256:97da40c18cbe771e57b4f85458b8eaf16698d78d105242dd25bedb711504ab85",
       "checks": [
         {
           "name": "existing_files_format",
@@ -254,6 +262,10 @@
         {
           "name": "first_material_review",
           "status": "failed"
+        },
+        {
+          "name": "homebrew_asset_hashes",
+          "status": "passed"
         },
         {
           "name": "new_files_formatted",
@@ -265,6 +277,10 @@
         },
         {
           "name": "source_inventory",
+          "status": "passed"
+        },
+        {
+          "name": "source_preservation",
           "status": "passed"
         },
         {
@@ -307,10 +323,17 @@
             "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATTKMDGNNMMET3DGZXB3WSX": {
@@ -409,6 +432,24 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod workspace reconcile --apply --base-branch main --json",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "packaging/homebrew/memoria.rb",
+                  "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged."
+                ],
+                "proof_refs": [
+                  "homebrew_asset_hashes",
+                  "source_preservation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -421,12 +462,14 @@
         "decapod infer orientation",
         "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh",
+        "decapod workspace reconcile --apply --base-branch main --json",
         "git apply --check --whitespace=error",
         "git diff --check",
         "rustfmt --edition 2021 --check"
       ],
       "destination": "pull request",
       "evidence": [
+        "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
         "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized.",
         "The released object path needs a verified revision view. The preservation regressions are recorded in #279."
@@ -435,6 +478,7 @@
         ".decapod/config.toml",
         "crates/memoria-core/src/decapod_state.rs",
         "crates/memoria-core/src/git_object_store.rs",
+        "packaging/homebrew/memoria.rb",
         "src/sync.rs"
       ],
       "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",

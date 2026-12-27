@@ -204,7 +204,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dbed7d6763c858bf472935e446de5dea5a107868fad4999a9fbea679a8653157`
+- Repository signal fingerprint: `38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
