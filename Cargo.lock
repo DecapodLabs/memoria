@@ -104,9 +104,9 @@ dependencies = [
 
 [[package]]
 name = "dactyl-db"
-version = "0.30.2"
+version = "0.30.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2d3c2962fad11c3f4cfb8de6a9f6f7fb5dc2d344ed5aa54c0fa157526465a1f"
+checksum = "44ccfaa08dc711d27828bbbac93e15fe5fb10fdf636209a5be983997c1d9b152"
 dependencies = [
  "base64",
  "getrandom 0.2.17",
@@ -571,7 +571,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "memoria-ai"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "memoria-core",
  "serde",
@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "memoria-core"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "dactyl-db",
  "serde",
