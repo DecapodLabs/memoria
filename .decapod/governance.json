@@ -198,6 +198,14 @@
       "proof_refs": [
         "crates/memoria-core/tests/control_sync.rs"
       ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-standalone28",
+      "summary": "Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+      "input_digest": "sha256:827a00999fcfb7df9e3e00da64d80af456d4125fe3886463bbecb6f7e671475d",
+      "proof_refs": [
+        "crates/memoria-core/tests/control_sync.rs"
+      ]
     }
   ],
   "intents": {
@@ -241,33 +249,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries.",
-          "reviewed_code_fingerprint": "913b14ce3478cf12be6c98d366b456363471b530453711f8ad87a641b41c6732",
-          "reviewed_diff_fingerprint": "837c22918cb7c4d360ae8320eff7b83f0aba325fffef44981bad273824779d30",
+          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
           "spec_material_hash": "b95ec9b7937ec3b11deaebcf304e1b83a0c3f2b660115884b5b8c6deee8f8492"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries.",
-          "reviewed_code_fingerprint": "913b14ce3478cf12be6c98d366b456363471b530453711f8ad87a641b41c6732",
-          "reviewed_diff_fingerprint": "837c22918cb7c4d360ae8320eff7b83f0aba325fffef44981bad273824779d30",
+          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
           "spec_material_hash": "6aab1bfcc0e4f09fa9b57edd7d1a78d23bc0b7c61a691cadd9327034d9b8def0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries.",
-          "reviewed_code_fingerprint": "913b14ce3478cf12be6c98d366b456363471b530453711f8ad87a641b41c6732",
-          "reviewed_diff_fingerprint": "837c22918cb7c4d360ae8320eff7b83f0aba325fffef44981bad273824779d30",
+          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
           "spec_material_hash": "475d4da100e1915f075cf3429296b3eac824414a40d961619a040a2d63f4e9b8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries.",
-          "reviewed_code_fingerprint": "913b14ce3478cf12be6c98d366b456363471b530453711f8ad87a641b41c6732",
-          "reviewed_diff_fingerprint": "837c22918cb7c4d360ae8320eff7b83f0aba325fffef44981bad273824779d30",
+          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
           "spec_material_hash": "d2aa21d5ff02ab241b090ab9aaaad4bb3a66b33d16bbd7519eaeee2e992b951a"
         }
       ],
@@ -279,14 +287,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798418954Z"
+      "updated_at": "1798419719Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Verify canonical Git identity, enforce independent ref and checkout receipts and preserve user edits, lock ownership and accepted authority."
       ],
-      "artifact_hash": "sha256:77e70fae85a562222f954742615fdb0260913c650b0de890b697ece373f622d0",
+      "artifact_hash": "sha256:d4520d6ef607b9aca4809cc179ca1343b7bdfc96402493d78ca476d07a4f1973",
       "checks": [
         {
           "name": "current-spec-review",
@@ -396,10 +404,17 @@
             "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "trajectory_step_recorded",
             "sequence": 10
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:11",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 11
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 10,
+        "next_sequence": 11,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATTKMDGNNMMET3DGZXB3WSX": {
@@ -618,12 +633,40 @@
                 ],
                 "sequence": 10,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo test --locked --offline -p memoria-core --all-features -- --test-threads=1",
+                "custody_event_id": "event:11",
+                "observations": [
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "crates/memoria-core/tests/control_sync.rs",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 11,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
+        "cargo test --locked --offline -p memoria-core --all-features -- --test-threads=1",
         "decapod govern artifacts verify-checkpoints --publication-material",
         "decapod govern plan check-execute",
         "decapod govern plan review-spec",
@@ -645,6 +688,7 @@
         "Bound all four spec reviews to signed merge 11e5c6d190d84e0fefd34282abe536d78e34eb9c. The pre-commit comparison used the earlier base.",
         "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories. Full validation requires this candidate and the accepted target.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Full validation requires this candidate and the accepted target.",
         "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized.",
         "The released object path needs a verified revision view. The preservation regressions are recorded in #279."

@@ -71,11 +71,20 @@ impl Drop for Store {
 }
 impl Store {
     fn new() -> Self {
-        let mut n = [0; 16];
-        getrandom::getrandom(&mut n).unwrap();
-        let base =
-            std::env::temp_dir().join(format!("memoria-sync-{:032x}", u128::from_le_bytes(n)));
-        fs::create_dir(&base).unwrap();
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        // Only the process that created a directory may populate or remove it.
+        // A previous test process may have left a directory after a crash.
+        let base = loop {
+            let seq = NEXT.fetch_add(1, Ordering::Relaxed);
+            let name = format!("memoria-sync-{}-{seq}", std::process::id());
+            let path = std::env::temp_dir().join(name);
+            match fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(err) => panic!("cannot create test directory: {err}"),
+            }
+        };
         let a = base.join("a.decapod");
         let b = base.join("b.decapod");
         init(&a);
