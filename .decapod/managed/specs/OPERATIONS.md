@@ -1,3 +1,7 @@
+## Recovering a publication or checkout (#260, #279)
+
+Resolve the intended commit first. If projection verification fails, rebuild that exact revision from canonical objects and verify again. Never repair by moving the branch. For an interrupted checkout, preserve the pending intent and inspect the branch, index lock and local changes. Allow the lock holder to finish and preserve intervening edits before retrying. A lost acknowledgement requires readback of the intended branch, index and working tree. Never discard work or force a ref to declare success.
+
 ## Read-only index checks
 
 Read canonical Git data even with a broken cache. Offer a revision-pinned index rebuild as an explicit action. Preserve independent disagreement findings.
@@ -233,8 +237,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -11,7 +11,6 @@
 //! - Fail-closed SHA-256 and hash-chain verification enforced in both `dactyl-db` and `memoria-core`
 
 use crate::{
-    codec::sha256_hex,
     config_routing::{
         detect_container_signer_socket, CloudCustodyPaths, ResolvedBackendRouting,
         DEFAULT_CLOUD_ORIGIN,
@@ -35,10 +34,7 @@ use serde_json::{json, Value};
 use std::{
     fmt, fs,
     path::PathBuf,
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Arc,
-    },
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -258,7 +254,6 @@ pub struct DactylCloudTransport {
     bearer_token: Option<String>,
     dpop_nonce: Option<String>,
     budget: ResourceBudget,
-    attempt_seq: AtomicU64,
 }
 
 impl fmt::Debug for DactylCloudTransport {
@@ -287,7 +282,6 @@ impl DactylCloudTransport {
             bearer_token: None,
             dpop_nonce: None,
             budget: ResourceBudget::v1(),
-            attempt_seq: AtomicU64::new(1),
         })
     }
 
@@ -478,13 +472,6 @@ impl DactylCloudTransport {
             .map_err(map_dactyl_error)?;
         Ok((rec, metadata))
     }
-
-    fn next_attempt_key(&self, payload: &Value) -> String {
-        let seq = self.attempt_seq.fetch_add(1, Ordering::Relaxed);
-        let bytes = serde_json::to_vec(payload).unwrap_or_default();
-        let digest = sha256_hex(&bytes);
-        format!("memoria-{seq:08}-{}", &digest[..24])
-    }
 }
 
 impl CloudRpcTransport for DactylCloudTransport {
@@ -494,7 +481,7 @@ impl CloudRpcTransport for DactylCloudTransport {
             .and_then(Value::as_str)
             .filter(|s| !s.trim().is_empty())
             .map(str::to_owned)
-            .unwrap_or_else(|| self.next_attempt_key(payload));
+            .map_or_else(crate::storage_backend::fresh_attempt_key, Ok)?;
         let scope = payload
             .get("repository_scope")
             .and_then(Value::as_str)

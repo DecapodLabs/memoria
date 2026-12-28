@@ -1,3 +1,7 @@
+## Preserving an accepted knowledge revision (#260, #279)
+
+A reader can reproduce a particular revision after a ref advances. A writer receives success only for a confirmed publication and, when requested, a coherent checkout. Local edits, independent concurrent writers and interrupted operations must survive retry.
+
 ## Read-only index checks
 
 An agent can inspect local search integrity and outstanding work without silently rebuilding or removing evidence.
@@ -192,7 +196,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 152 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (49), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (68)
+- Tracked significant codebase files: 161 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (58), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (68)
 - Core modules: 13 | Workflows: 7 | Integration targets: 65
 <!-- decapod:codebase-contract:end -->
 
@@ -200,8 +204,8 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

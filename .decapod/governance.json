@@ -124,56 +124,109 @@
     }
   },
   "change": {
-    "id": "wave5b-memoria-sidecar-249-4a2fb7e",
+    "id": "change_01MATTKM3VNGG2MGEZW3SPTCHN",
     "base_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-wave5b-memoria-sidecar-249": {
-      "statement": "DecapodLabs/memoria migrated all 37 SQLite tables (102,948 -> 25,078 rows; 77,870 broker-read rows / 34,830,924 est. bytes reclaimed; 60 Plane 4 witnesses isolated in witnesses.db; 56,176,640 B -> 3,075,564 B / 94.53% reduction) into private sibling sidecar DecapodLabs/memoria.decapod with 0 row-count or SHA-256 mismatches, backup_sha256_intact=true, zero active decapod.db recreated, and full Linux container decapod validate publication_ready=true.",
-      "falsifier": "Any table row-count or SHA-256 mismatch in decapod state verify, active decapod.db recreation, non-private sidecar remote, altered proof/workflow/Rust source, or any blocker in containerized decapod validate.",
+    "revision-recovery-260": {
+      "statement": "Known knowledge trees produce a revision-bound graph checkable against native Git. Incomplete materialization, stale publication or an incoherent checkout cannot report verified success.",
+      "falsifier": "Tampered records or missing edges verify successfully, a stale writer can reuse a deleted ref generation, or a failed checkout loses edits or returns success with a divergent index.",
       "status": "open",
       "proof_refs": [
-        "decapod validate"
+        "crates/memoria-core/tests/object_store_and_state_machine.rs",
+        "crates/memoria-core/tests/pinned_v2.rs",
+        "tests/cloud_routing_and_object_cli.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-wave5b-memoria-sidecar-249-4a2fb7e",
-      "summary": "Atomic Wave 5B Memoria sidecar cutover (#249) on origin/main 4a2fb7e with task-bound trajectory, [state].backend = \"sidecar\" (private DecapodLabs/memoria.decapod), verified 37/37 table SHA-256 ETL receipt, material living-spec updates, reviewed_sources_digest reconciliation, and monotonic proof timeout headroom.",
-      "input_digest": "sha256:09dbb5e1e498fd3cc9d85409c3919240ae0ee2efbf163fec8033e2fe077fb777"
+      "id": "code_01matt93v372qkvw",
+      "summary": "Bind graph materialization and reconstruction to Git revisions, fence ref and lease updates and require recoverable checkout readback. Preserve native history and archive identity.",
+      "input_digest": "sha256:e22634aee9b41f300abab25250bee847fef46c3c099545968d9bd81ceb15740a",
+      "proof_refs": [
+        "crates/memoria-core/tests/object_store_and_state_machine.rs",
+        "tests/cloud_routing_and_object_cli.rs"
+      ]
     },
     {
-      "id": "cp-wave5b-memoria-sidecar-249-1a6e465",
-      "summary": "Merge origin/main 1a6e465 (Sync Homebrew formula for v0.5.3) and refresh managed spec fingerprint f793e086 for PR #286 (#249).",
-      "input_digest": "sha256:d1d2e50c520ddd258f8758317b6c0d5b5e342b43d4b8a205824f57af3715c0ad"
+      "id": "code_01matt93v372qkvw-2",
+      "summary": "Bind the four review dispositions to the final formatted revision and refresh generated specs.",
+      "input_digest": "sha256:faf9b44e48ea3edc199ef440db6c0b935502742f63fd15eb31d57a3872cedd14",
+      "proof_refs": [
+        "crates/memoria-core/tests/object_store_and_state_machine.rs"
+      ]
     },
     {
-      "id": "cp-wave5b-memoria-sidecar-249-1a6e465-v2",
-      "summary": "Merge origin/main 1a6e465 (Sync Homebrew formula for v0.5.3), refresh managed spec fingerprint f793e086, and bind all 4 canonical spec reviews on exact merge diff for PR #286 (#249).",
-      "input_digest": "sha256:b4a97b8e666421ce87e943e507d1670f5ef83562051d435b61ec00ebe8d7de55"
+      "id": "code_01matt93v372qkvw-1a6e465",
+      "summary": "Integrate the signed v0.5.3 Homebrew formula and regenerate the managed inventory. Keep both parent histories.",
+      "input_digest": "sha256:80b0742488ba8e0f7e7692b9343d64870843541d4001bcb80259d6314cf141c7",
+      "proof_refs": [
+        "packaging/homebrew/memoria.rb"
+      ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-1a6e465-reviews",
+      "summary": "Bind canonical reviews to the complete signed candidate on main 1a6e465.",
+      "input_digest": "sha256:5467103fd7879ca39ce841de9788dc9008c0af94b693043abf5ef9cba2c2b07d",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/OPERATIONS.md"
+      ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-current27",
+      "summary": "Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest.",
+      "input_digest": "sha256:9a9349ee83f58854ca675edd86165b11c5cf1a952dbd110c7db3fdf14b4f1be0",
+      "proof_refs": [
+        "crates/memoria-core/tests/control_sync.rs"
+      ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-bound27",
+      "summary": "Bind review evidence to the committed integration for #260",
+      "input_digest": "sha256:2363871e1f2c7294da97533a16a4b1fc231f6d0f62004474881e3c408f4be7f5",
+      "proof_refs": [
+        ".decapod/managed/specs/VALIDATION.md"
+      ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-attempt28",
+      "summary": "Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries.",
+      "input_digest": "sha256:1dd20e4b6a04c5073b13409ee81e6c00223c3b63db618f4c3435210b962989ee",
+      "proof_refs": [
+        "crates/memoria-core/tests/control_sync.rs"
+      ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-standalone28",
+      "summary": "Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+      "input_digest": "sha256:827a00999fcfb7df9e3e00da64d80af456d4125fe3886463bbecb6f7e671475d",
+      "proof_refs": [
+        "crates/memoria-core/tests/control_sync.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:wave5b-memoria-sidecar-249-4a2fb7e": {
+    "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Isolated worktree only; preserve all Rust code, workflows, and accepted proof commands/args/toolchain closures unchanged."
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+      "id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "ops(decapod): lift-and-shift ETL cutover to [repo].backend = \"local\" Memoria sidecar (#249)",
-      "refined_intent": "Declare [state].backend = \"sidecar\" (private DecapodLabs/memoria.decapod) in .decapod/config.toml, reconcile reviewed_sources_digest after v0.5.3 (4a2fb7e), raise monotonic proof timeout headroom (1800s/1200s), and record verified 37/37 table ETL receipt in living specs.",
+      "raw_intent": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)\n\nVerify a complete Git revision before publication, projection or checkout success. Preserve exact identities across archive and cloud transfers, custody generations and local edits. Cover #260, #269, #270, #271, #272, #274, #277 and #279 with recovery and corruption controls.",
+      "refined_intent": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)\n\nVerify a complete Git revision before publication, projection or checkout success. Preserve exact identities across archive and cloud transfers, custody generations and local edits. Cover #260, #269, #270, #271, #272, #274, #277 and #279 with recovery and corruption controls.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -186,7 +239,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Complete verified v0.204.0 lift-and-shift ETL cutover of DecapodLabs/memoria from legacy SQLite decapod.db (53.57 MiB) to private Memoria Git sidecar DecapodLabs/memoria.decapod (2.93 MiB, 94.53% reduction), declaring [state].backend = \"sidecar\" with private_only = true in .decapod/config.toml, reconciling reviewed_sources_digest after v0.5.3 (4a2fb7e), raising execution timeout headroom monotonically (600s->1800s journey, 600s->1200s cloud-dactyl-e2e), and updating living specs materially without altering Rust runtime, proof commands, or workflows.",
+      "intent": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)\n\nVerify a complete Git revision before publication, projection or checkout success. Preserve exact identities across archive and cloud transfers, custody generations and local edits. Cover #260, #269, #270, #271, #272, #274, #277 and #279 with recovery and corruption controls.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -196,142 +249,192 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented DecapodLabs/memoria + private DecapodLabs/memoria.decapod sidecar control-plane persistence topology, Plane 4 host-local witnesses.db isolation, and retired legacy SQLite baseline (#249), synced with origin/main 1a6e465.",
-          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
-          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
-          "spec_material_hash": "19e29706f97e27091f389ba03c608be340ff14df50c0e5e3996dee02d626727a"
+          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
+          "spec_material_hash": "b95ec9b7937ec3b11deaebcf304e1b83a0c3f2b660115884b5b8c6deee8f8492"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "No CLI, MCP, library crate, or wire schema interfaces changed; synced origin/main 1a6e465 Homebrew formula update and refreshed spec fingerprint f793e086.",
-          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
-          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
-          "spec_material_hash": "9434882e12fb154c58465bfc2fcac233eac788500eaceeee17f76de55dc51036"
+          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
+          "spec_material_hash": "6aab1bfcc0e4f09fa9b57edd7d1a78d23bc0b7c61a691cadd9327034d9b8def0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Recorded verified v0.204.0 ETL migration receipt (56,176,640 B -> 3,075,564 B, 37/37 tables SHA-256 verified, 0 mismatches, 77,870 broker-read rows reclaimed, 60 Plane 4 witnesses migrated), private sidecar sync, rollback operations, reviewed_sources_digest reconciliation, and monotonic timeout headroom, synced with origin/main 1a6e465 (#249).",
-          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
-          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
-          "spec_material_hash": "f830de002cdc0cb8694d426a0b1372caeee4e5d38f8d7f0833f9a2fb1fec6333"
+          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
+          "spec_material_hash": "475d4da100e1915f075cf3429296b3eac824414a40d961619a040a2d63f4e9b8"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No product security contract or trust boundary relaxed; private_only = true enforces private sidecar remote DecapodLabs/memoria.decapod and all 4 required proof commands remain unchanged.",
-          "reviewed_code_fingerprint": "f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad",
-          "reviewed_diff_fingerprint": "acef8911506d3eaf1b0e9e89146e64a01b20bdeb50749b40542daed6256ec7c4",
-          "spec_material_hash": "b4d0d89d86aacba432afd647a308e1eac312d4ca81e898b22c643b9da5931581"
+          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
+          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
+          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
+          "spec_material_hash": "d2aa21d5ff02ab241b090ab9aaaad4bb3a66b33d16bbd7519eaeee2e992b951a"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "ops(decapod): lift-and-shift ETL cutover to [repo].backend = \"local\" Memoria sidecar (#249)",
+      "title": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)",
       "todo_ids": [
-        "bend_01matc7px6f9r3ny"
+        "code_01matt93v372qkvw"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798348278Z"
+      "updated_at": "1798419719Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Isolated worktree only; preserve all Rust code, workflows, and accepted proof commands/args/toolchain closures unchanged."
+        "Current claimed task and isolated work branch",
+        "Verify canonical Git identity, enforce independent ref and checkout receipts and preserve user edits, lock ownership and accepted authority."
       ],
-      "artifact_hash": "sha256:f004bdececdab5003413469896b1691a7c398a3684162974d603a40cd12b14bb",
+      "artifact_hash": "sha256:d4520d6ef607b9aca4809cc179ca1343b7bdfc96402493d78ca476d07a4f1973",
       "checks": [
         {
-          "name": "merge-origin-main-1a6e465-and-refresh-fingerprint",
+          "name": "current-spec-review",
           "status": "passed"
         },
         {
-          "name": "monotonic-timeout-adjustment-1800s-1200s",
+          "name": "existing_files_format",
+          "status": "partial"
+        },
+        {
+          "name": "first_material_review",
+          "status": "failed"
+        },
+        {
+          "name": "homebrew_asset_hashes",
           "status": "passed"
         },
         {
-          "name": "private-sidecar-push-39-refs",
+          "name": "integrated-diff",
           "status": "passed"
         },
         {
-          "name": "proof-inventory-reconciliation-v0.5.3",
+          "name": "merged-review",
           "status": "passed"
         },
         {
-          "name": "state-migrate-dry-run",
+          "name": "new_files_formatted",
           "status": "passed"
         },
         {
-          "name": "state-migrate-live",
+          "name": "orientation",
           "status": "passed"
         },
         {
-          "name": "state-verify-sha256-37-tables",
+          "name": "source_inventory",
+          "status": "passed"
+        },
+        {
+          "name": "source_preservation",
+          "status": "passed"
+        },
+        {
+          "name": "whitespace",
           "status": "passed"
         }
       ],
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:wave5b-memoria-sidecar-249-4a2fb7e",
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
             "event_id": "event:4",
-            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:wave5b-memoria-sidecar-249-4a2fb7e",
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
             "event_id": "event:5",
-            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:9",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 9
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:10",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 10
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:11",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 11
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 11,
         "schema_version": "1.1.0",
         "trajectories": {
-          "wave5b-memoria-sidecar-249-4a2fb7e": {
+          "branch_01MATTKMDGNNMMET3DGZXB3WSX": {
             "evidence_only": true,
-            "id": "wave5b-memoria-sidecar-249-4a2fb7e",
-            "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+            "id": "branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "steps": [
               {
                 "action": "trajectory.record",
+                "command": "decapod infer orientation",
                 "custody_event_id": "event:4",
                 "observations": [
                   ".decapod/config.toml",
-                  ".github/workflows/decapod-validate.yml",
-                  "Cargo.toml",
-                  "Cargo.lock",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/config.toml",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/.manifest.json",
-                  "source_db_bytes=56176640 sha256=b25386966460806c8cae85b54484f69df3a6bdae5e685e517232fcce0ca91061 -> sidecar_disk_bytes=3075564 (94.53% reduction, 50.64 MiB saved); tables_migrated=37/37; row_count_mismatches=0; sha256_mismatches=0; backup_sha256_intact=true; reclaimed_broker_read_rows=77870; witnesses=60; remote=DecapodLabs/memoria.decapod (PRIVATE, 41 live refs/decapod/*); reviewed_sources_digest=sha256:6aef06f07bcf77a432be7cb50f835f13cff560c5eb865c2608cf2e79fb1f22bf; reviewed_commands_digest=sha256:59babbbfa034aa3fc4c7063af52227b685e3fac03f0dc3ba5fb6bd713d21f062"
+                  "crates/memoria-core/src/git_object_store.rs",
+                  "src/sync.rs",
+                  "crates/memoria-core/src/decapod_state.rs",
+                  "The released object path needs a verified revision view. The preservation regressions are recorded in #279."
                 ],
                 "proof_refs": [
-                  "state-migrate-dry-run",
-                  "state-migrate-live",
-                  "state-verify-sha256-37-tables",
-                  "private-sidecar-push-39-refs",
-                  "proof-inventory-reconciliation-v0.5.3",
-                  "monotonic-timeout-adjustment-1800s-1200s"
+                  "orientation"
                 ],
                 "scope": [
                   "root"
@@ -341,52 +444,312 @@
               },
               {
                 "action": "trajectory.record",
+                "command": "git apply --check --whitespace=error",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "packaging/homebrew/memoria.rb",
-                  "Merged origin/main 1a6e465 (Sync Homebrew formula for v0.5.3) fast-forward-preserving onto PR #286 and refreshed repo_signal_fingerprint to f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad."
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "Cargo.lock",
+                  "GEMINI.md",
+                  "crates/memoria-core/Cargo.toml",
+                  "crates/memoria-core/README.md",
+                  "crates/memoria-core/src/dactyl_transport.rs",
+                  "crates/memoria-core/src/decapod_state.rs",
+                  "crates/memoria-core/src/git_object_store.rs",
+                  "crates/memoria-core/src/git_projection.rs",
+                  "crates/memoria-core/src/git_projection_glacier.rs",
+                  "crates/memoria-core/src/git_staging.rs",
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/git_transport/control.rs",
+                  "crates/memoria-core/src/git_transport/control/cache.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/storage_backend.rs",
+                  "crates/memoria-core/tests/control_sync.rs",
+                  "crates/memoria-core/tests/lease_publication.rs",
+                  "crates/memoria-core/tests/object_store_and_state_machine.rs",
+                  "crates/memoria-core/tests/pinned_v2.rs",
+                  "crates/memoria-core/tests/sealed_probe.rs",
+                  "src/sync.rs",
+                  "tests/cloud_routing_and_object_cli.rs",
+                  "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication."
                 ],
                 "proof_refs": [
-                  "merge-origin-main-1a6e465-and-refresh-fingerprint"
+                  "new_files_formatted",
+                  "existing_files_format",
+                  "source_inventory",
+                  "whitespace"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern artifacts verify-checkpoints --publication-material",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized."
+                ],
+                "proof_refs": [
+                  "first_material_review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod workspace reconcile --apply --base-branch main --json",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "packaging/homebrew/memoria.rb",
+                  "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged."
+                ],
+                "proof_refs": [
+                  "homebrew_asset_hashes",
+                  "source_preservation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
+                "custody_event_id": "event:8",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "Cargo.lock",
+                  "GEMINI.md",
+                  "crates/memoria-core/Cargo.toml",
+                  "crates/memoria-core/README.md",
+                  "crates/memoria-core/src/dactyl_transport.rs",
+                  "crates/memoria-core/src/decapod_state.rs",
+                  "crates/memoria-core/src/git_object_store.rs",
+                  "crates/memoria-core/src/git_projection.rs",
+                  "crates/memoria-core/src/git_projection_glacier.rs",
+                  "crates/memoria-core/src/git_staging.rs",
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/git_transport/control.rs",
+                  "crates/memoria-core/src/git_transport/control/cache.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/storage_backend.rs",
+                  "crates/memoria-core/tests/control_sync.rs",
+                  "crates/memoria-core/tests/lease_publication.rs",
+                  "crates/memoria-core/tests/object_store_and_state_machine.rs",
+                  "crates/memoria-core/tests/pinned_v2.rs",
+                  "crates/memoria-core/tests/sealed_probe.rs",
+                  "src/sync.rs",
+                  "tests/cloud_routing_and_object_cli.rs",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern plan review-spec",
+                "custody_event_id": "event:9",
+                "observations": [
+                  "Bound all four spec reviews to signed merge 11e5c6d190d84e0fefd34282abe536d78e34eb9c. The pre-commit comparison used the earlier base."
+                ],
+                "proof_refs": [
+                  "merged-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 9,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "review standalone direct dependency inventory",
+                "custody_event_id": "event:10",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Cargo.lock",
+                  "crates/memoria-core/Cargo.toml",
+                  "crates/memoria-core/README.md",
+                  "crates/memoria-core/src/git_transport/control.rs",
+                  "crates/memoria-core/src/storage_backend.rs",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "cargo test --locked --offline -p memoria-core --all-features -- --test-threads=1",
+                "custody_event_id": "event:11",
+                "observations": [
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "crates/memoria-core/tests/control_sync.rs",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 11,
+                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "cargo test --locked --offline -p memoria-core --all-features -- --test-threads=1",
+        "decapod govern artifacts verify-checkpoints --publication-material",
+        "decapod govern plan check-execute",
+        "decapod govern plan review-spec",
+        "decapod infer orientation",
+        "decapod rpc --op agent.init",
+        "decapod rpc --op specs.refresh",
+        "decapod workspace reconcile --apply --base-branch main --json",
+        "git apply --check --whitespace=error",
+        "git diff --check",
+        "git diff --check \"$ref\"",
+        "git diff --check MERGE_HEAD",
+        "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
+        "review standalone direct dependency inventory",
+        "rustfmt --edition 2021 --check"
+      ],
+      "destination": "pull request",
       "evidence": [
-        "Merged origin/main 1a6e465 (Sync Homebrew formula for v0.5.3) fast-forward-preserving onto PR #286 and refreshed repo_signal_fingerprint to f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad.",
-        "source_db_bytes=56176640 sha256=b25386966460806c8cae85b54484f69df3a6bdae5e685e517232fcce0ca91061 -> sidecar_disk_bytes=3075564 (94.53% reduction, 50.64 MiB saved); tables_migrated=37/37; row_count_mismatches=0; sha256_mismatches=0; backup_sha256_intact=true; reclaimed_broker_read_rows=77870; witnesses=60; remote=DecapodLabs/memoria.decapod (PRIVATE, 41 live refs/decapod/*); reviewed_sources_digest=sha256:6aef06f07bcf77a432be7cb50f835f13cff560c5eb865c2608cf2e79fb1f22bf; reviewed_commands_digest=sha256:59babbbfa034aa3fc4c7063af52227b685e3fac03f0dc3ba5fb6bd713d21f062"
+        "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
+        "Bound all four spec reviews to signed merge 11e5c6d190d84e0fefd34282abe536d78e34eb9c. The pre-commit comparison used the earlier base.",
+        "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Full validation requires this candidate and the accepted target.",
+        "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized.",
+        "The released object path needs a verified revision view. The preservation regressions are recorded in #279."
       ],
       "inspected_files": [
         ".decapod/config.toml",
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".github/workflows/decapod-validate.yml",
-        "Cargo.lock",
-        "Cargo.toml",
-        "packaging/homebrew/memoria.rb"
+        "crates/memoria-core/src/decapod_state.rs",
+        "crates/memoria-core/src/git_object_store.rs",
+        "packaging/homebrew/memoria.rb",
+        "src/sync.rs"
       ],
-      "intent_id": "intent:wave5b-memoria-sidecar-249-4a2fb7e",
+      "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
       "modified_files": [
         ".decapod/config.toml",
         ".decapod/managed/.manifest.json",
+        ".decapod/managed/Dockerfile.decapod",
         ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/OPERATIONS.md"
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/README.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/SEMANTICS.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CODEX.md",
+        "Cargo.lock",
+        "GEMINI.md",
+        "crates/memoria-core/Cargo.toml",
+        "crates/memoria-core/README.md",
+        "crates/memoria-core/src/dactyl_transport.rs",
+        "crates/memoria-core/src/decapod_state.rs",
+        "crates/memoria-core/src/git_object_store.rs",
+        "crates/memoria-core/src/git_projection.rs",
+        "crates/memoria-core/src/git_projection_glacier.rs",
+        "crates/memoria-core/src/git_staging.rs",
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/src/git_transport/control.rs",
+        "crates/memoria-core/src/git_transport/control/cache.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/scale_store.rs",
+        "crates/memoria-core/src/storage_backend.rs",
+        "crates/memoria-core/tests/control_sync.rs",
+        "crates/memoria-core/tests/lease_publication.rs",
+        "crates/memoria-core/tests/object_store_and_state_machine.rs",
+        "crates/memoria-core/tests/pinned_v2.rs",
+        "crates/memoria-core/tests/sealed_probe.rs",
+        "src/sync.rs",
+        "tests/cloud_routing_and_object_cli.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "wave5b-memoria-sidecar-249-4a2fb7e",
+      "run_id": "branch_01MATTKMDGNNMMET3DGZXB3WSX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bend_01matc7px6f9r3ny",
+      "task_id": "code_01matt93v372qkvw",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

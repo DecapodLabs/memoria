@@ -1,3 +1,9 @@
+## Knowledge derived from immutable Git history (#260, #270, #271)
+
+The standalone core keeps its two required dependencies. Publication attempts and private staging refs share one 128-bit identifier source on Linux and macOS.
+
+The object store walks native Git commits and trees, recognizes the knowledge subtree and reconstructs a classic snapshot or a wide Glacier graph. Derived buckets carry records and adjacency. Identical content can be reused by later revisions. A revision manifest binds the source commit and tree to the derived objects. Materialize referenced objects before the manifest and publish refs only after staging. Canonical Git bytes remain sufficient for verification and repair. Unreferenced staged bytes confer no authority. The storage interface also supports staging commits with explicit parent order without a checkout.
+
 ## Read-only index checks
 
 Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.
@@ -294,8 +300,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f793e0868558d9887645af53f5cd49bf9d6c0b21e52027851a4b6a4ba28b03ad`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
