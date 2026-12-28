@@ -1,3 +1,9 @@
+## Measuring a cold run (#268)
+
+For local variable inspection during interactive debugging, request full test debug information outside qualification. The checked profile keeps test assertions and overflow checks enabled.
+
+Measure the first locked test command on a fresh Linux ARM64 checkout. Record the CPU and memory allocation, elapsed time, peak sampled resident memory and completion status. A timeout is only a lower bound. Compare like workloads and preserve the verifier deadline.
+
 ## Recovering a publication or checkout (#260, #279)
 
 Resolve the intended commit first. If projection verification fails, rebuild that exact revision from canonical objects and verify again. Never repair by moving the branch. For an interrupted checkout, preserve the pending intent and inspect the branch, index lock and local changes. Allow the lock holder to finish and preserve intervening edits before retrying. A lost acknowledgement requires readback of the intended branch, index and working tree. Never discard work or force a ref to declare success.
@@ -237,8 +243,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6ab6548ef523d73fcef069478e30691480533f780108b0f735a8f475d0469a67`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -1,7 +1,7 @@
 //! Offline integration tests for #31 (submodule-free template-fork upgrades outside
 //! `note-data/` and `memoria.json`) and #62 (qualifying upgrades, automatic sync, and
 //! archival together across two devices without namespace collisions).
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,

@@ -5,7 +5,7 @@
 //! - Single-note append verifier (`verify-append`) positive and negative controls
 //! - Automated documentation integrity gate (`docs/docs.json` + `docs/*.md`)
 
-mod common;
+use super::common;
 
 use serde_json::Value;
 use std::{

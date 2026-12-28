@@ -33,7 +33,7 @@ Memoria is deliberately transparent about what works today, what is planned next
 
 Memoria's quickstart handoff ([First Task: Save & Recall xkcd](xkcd-quickstart.md)) is verified by deterministic offline integration tests and clean-room standalone binary runs. Be clear on what those checks prove—and what depends on your specific AI client:
 
-- **What `tests/xkcd_quickstart_131.rs` proves deterministically (offline in CI):**
+- **What `tests/cli_and_distribution/xkcd_quickstart_131.rs` proves deterministically (offline in CI):**
   - Saving synthetic comic `N` into an isolated template-like store via `memoria capture` and `memoria sync`, with idempotent retry handling and zero accidental duplicates.
   - Switching the synthetic `"latest"` homepage to comic `N+1`, then having a fresh offline Reader B (clean checkout of `main`, no network, no shared chat history) recall comic `N` with exact citations (note ID, commit SHA, canonical URL, title, timestamp).
   - Saving comic `N+1` afterwards so both `N` and `N+1` remain cleanly distinguishable.

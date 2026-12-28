@@ -1,6 +1,6 @@
 //! Integration tests for #30 (portable export/exit), #28 (privacy audit & redaction),
 //! #15 (deduplication), and #24 (contradictions & supersession anomalies).
-mod common;
+use super::common;
 use memoria::codec::{gzip_decompress, tar_extract};
 use serde_json::{json, Value};
 use std::{

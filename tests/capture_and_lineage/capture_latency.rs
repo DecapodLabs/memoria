@@ -4,7 +4,7 @@
 //! - `benchmark_52k_nodes_1000_single_note_captures`: `#[ignore]` release benchmark measuring
 //!   cold + 1,000 individual warm single-note captures (including process startup) on a
 //!   52,000-node synthetic repository with no discarded outliers.
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,

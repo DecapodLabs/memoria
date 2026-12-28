@@ -5,7 +5,7 @@
 //! - #29 Prompt injection and execution confinement
 //! - #33 Retrieval utility and performance benchmark
 
-mod common;
+use super::common;
 use memoria::retrieval::inspect_untrusted_text;
 use serde_json::{json, Value};
 use std::{

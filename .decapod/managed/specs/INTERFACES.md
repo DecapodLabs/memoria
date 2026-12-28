@@ -1,3 +1,9 @@
+## Test selection (#268)
+
+The test debug setting changes symbol detail only. Target names, CLI behavior, Cargo features and the release artifact interface are unchanged.
+
+Preserve all targets selected in the proof profile, CI and published benchmark commands. Each grouped test keeps its original function and gains its former target name as a module qualifier. For example, select retrieval cases with `cargo test --locked --test recall retrieval::`. New root integration targets still participate in automatic discovery.
+
 ## Revision and checkout results (#260, #270, #274, #277, #279)
 
 `verify_git_projection` accepts a backend and a commit OID. It verifies the revision manifest and checks each derived object against an independent reconstruction. `RevisionGraph::snapshot()` exposes classic records. `RevisionGraph::glacier_v2()` retains wide identifiers, archived data and overflow objects. Accessing the wrong representation returns an error. `rebuild_git_projection` regenerates disposable data without changing refs. `push_git_refs` requires the exact requested ref update receipts, including deletion. A cloud checkout additionally requires a matching branch tip, index and working tree.
@@ -265,7 +271,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (6): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`
+- CLI/RPC/protocol surfaces (11): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/capture_and_lineage/main.rs`, `tests/cli_and_distribution/main.rs`, `tests/collaboration/main.rs`, `tests/knowledge_qualification/main.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`, `tests/recall/main.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -273,8 +279,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6ab6548ef523d73fcef069478e30691480533f780108b0f735a8f475d0469a67`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

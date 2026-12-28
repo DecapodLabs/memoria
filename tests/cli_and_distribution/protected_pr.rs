@@ -6,7 +6,7 @@
 //! - Zero personal note contents in PR title, body, or branch name
 //! - Successful incorporation verified by `note-data` tree OID even when the provider rewrites the commit SHA,
 //!   plus fresh clone recall.
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,

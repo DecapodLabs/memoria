@@ -1,3 +1,9 @@
+## Integration test inventory (#268)
+
+Check the workspace manifest against the reviewed inventory. Confirm automatic discovery, all test attributes and test bodies, then measure the complete cold run including the time spent executing tests.
+
+Compare Cargo target discovery before and after each move. Account for each old target exactly once, either as a standalone binary or an imported module. Check test bodies and attributes against the previous sources, then run the full repository proof including the exact retrieval, schema and cloud commands.
+
 ## Revision and recovery controls (#260, #269, #270, #272, #279)
 
 Exercise the core object store, lease publication, control synchronization and pinned Glacier suites. Include divergent equal-tree siblings, stale generation after ref recreation, missing or corrupt manifests, changed edge bytes, wide records and archive overflow. In the CLI suite use real Git worktrees, an occupied index lock, local and untracked edits, an unborn branch, interruption and lost acknowledgement. Verify failure leaves recoverable state and retry confirms the exact checkout. Distinguish in-memory tests from transport and deployment qualification.
@@ -223,14 +229,14 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (7): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release-cut.yml`, `.github/workflows/release.yml`
-- Integration test targets (65): `tests/archival.rs`, `tests/bare_init_and_provision_private_273.rs`, `tests/benchmark_160_rrf.rs`, `tests/bitemporal_known_answer.rs`, `tests/capture_latency.rs`, `tests/cli_get_and_stdin_219_220.rs`, `tests/cloud_routing_and_object_cli.rs`, `tests/cold_prism.rs`, `tests/common/mod.rs`, `tests/container_tools.rs`, `tests/cross_client_qualification.rs`, `tests/dactyl_cloud_end_to_end.rs`, `tests/datagram.rs`, `tests/dependency_review.rs`, `tests/embedded_cli_parity.rs`, `tests/epistemic_reconciliation_138_168.rs`, (+49 more)
+- Integration test targets (70): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/capture_and_lineage/bare_init_and_provision_private_273.rs`, `tests/capture_and_lineage/capture_latency.rs`, `tests/capture_and_lineage/cli_get_and_stdin_219_220.rs`, `tests/capture_and_lineage/ingest.rs`, `tests/capture_and_lineage/lifecycle.rs`, `tests/capture_and_lineage/lineage_and_edges.rs`, `tests/capture_and_lineage/lineage_qualification.rs`, `tests/capture_and_lineage/main.rs`, `tests/capture_and_lineage/mandatory_classification_186_127.rs`, `tests/capture_and_lineage/versioned_scoped_edits_171.rs`, `tests/cli_and_distribution/dependency_review.rs`, `tests/cli_and_distribution/main.rs`, `tests/cli_and_distribution/mascot.rs`, `tests/cli_and_distribution/ops_and_docs_142_144.rs`, (+54 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6ab6548ef523d73fcef069478e30691480533f780108b0f735a8f475d0469a67`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

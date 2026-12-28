@@ -1,3 +1,9 @@
+## Test isolation (#268)
+
+The lighter debug format leaves test assertions and overflow checks enabled. Timeouts, test selection and toolchain policy are independent of symbol generation.
+
+Keep process-global mutations isolated from concurrent test modules. Fixtures within each suite use independent temporary paths. Keep the required command contract and toolchain restrictions intact when refreshing the reviewed inventory after a release.
+
 ## Publication and custody boundaries (#269, #272, #274, #277)
 
 Read the entire identifier from the operating system random device. Fail closed if the platform has no supported source, the device cannot be opened or the read is incomplete. A retry reuses the original operation key.
@@ -262,14 +268,14 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (6): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/fuzzy_retrieval_133.rs`, `tests/retrieval.rs`, `tests/scope_composition_and_host_authority_199_200.rs`, `tests/unattended_update_trust.rs`
+- Security/policy/auth surfaces (6): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/cli_and_distribution/unattended_update_trust.rs`, `tests/collaboration/scope_composition_and_host_authority_199_200.rs`, `tests/recall/fuzzy_retrieval_133.rs`, `tests/recall/retrieval.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `6ab6548ef523d73fcef069478e30691480533f780108b0f735a8f475d0469a67`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
