@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
+    "accepted_commit": "6838096748c084b2e89fb7771210e8206c12bf7b",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -92,6 +92,14 @@
         "statement": "Numeric labels, names, aliases and lexical search resolve independently on immutable revisions, without cross-matching prose numbers as label IDs.",
         "status": "open"
       },
+      "claim:release-review-283": {
+        "falsifier": "A generated non-data PR can skip validation or inherit an unrelated specification review.",
+        "proof_refs": [
+          "packaging/test_release.py"
+        ],
+        "statement": "Non-data release and dependency PRs retain history, change context, validation and the clean-diff gate.",
+        "status": "open"
+      },
       "claim:restore": {
         "falsifier": "Any blob mismatch or missing ancestor",
         "statement": "README and mascot match PR #46 byte-for-byte. Integrated Rust history and all managed specs are retained.",
@@ -124,114 +132,32 @@
     }
   },
   "change": {
-    "id": "change_01MATSXEST469SD7BAPZPD26V9",
-    "base_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
+    "id": "change_01MAXB8G89NH8TXMNYD37YWPAQ",
+    "base_commit": "6838096748c084b2e89fb7771210e8206c12bf7b",
     "target_base": "origin/main"
   },
   "claims": {
-    "release-review-283": {
-      "statement": "Non-data release and dependency PRs retain history, change context, validation and the clean-diff gate.",
-      "falsifier": "A generated non-data PR can skip validation or inherit an unrelated specification review.",
+    "mixed-layout-294": {
+      "statement": "A segment revision containing a root numbered classic record is refused before publication or projection reuse.",
+      "falsifier": "The mixed revision is published, projected, or changes a verified prior tip.",
       "status": "open",
       "proof_refs": [
-        "packaging/test_release.py"
+        "crates/memoria-core/tests/sealed_probe.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "code_01matswm3fvagc2p",
-      "summary": "Require the current generated PR range to pass governance and drift checks alongside package integrity. Refresh the reviewed source inventory after version and dependency bumps and cover the workflow with packaging tests (#283).",
-      "input_digest": "sha256:f4e6b265f58adacf5fa406f12972e027af386c7b187d1d1f5f0edf08252ab702",
+      "id": "cicd_01maxb7n5xv9azem-mixed294",
+      "summary": "Refuse residual numbered records alongside Glacier markers before filtering paths. Preserve the accepted revision and ref on rejection.",
+      "input_digest": "sha256:d88178a8c965e0fab4b857356d4e37b79f1a4b89af18ea929e9b9acdce563909",
       "proof_refs": [
-        ".github/workflows/decapod-validate.yml",
-        "packaging/test_release.py"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-1a6e465",
-      "summary": "Integrate the signed v0.5.3 Homebrew formula and regenerate the managed inventory. Keep both parent histories.",
-      "input_digest": "sha256:d1850a963bed2402e2e9a523fb9f499a4ed851228ef80accb45508511d444e85",
-      "proof_refs": [
-        "packaging/homebrew/memoria.rb"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-1a6e465-reviews",
-      "summary": "Bind canonical reviews to the complete signed candidate on main 1a6e465.",
-      "input_digest": "sha256:c9d16ea4b42c9a6337cc6987ab5f851e2bc756a77e7744f5e158be197569b51a",
-      "proof_refs": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/OPERATIONS.md"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-current27",
-      "summary": "Check release coverage against the v0.5.4 source inventory, including the sidecar cutover.",
-      "input_digest": "sha256:9ecfc5cff2949eeb94df6af1ab3afbcfceb72017ae121d38e7a16d3e34b2867b",
-      "proof_refs": [
-        "packaging/test_release.py"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-bound27",
-      "summary": "Bind review evidence to the committed integration for #283",
-      "input_digest": "sha256:ce686440410170ff4f07c283c77046d017025aaef8c1a66feaf33e848fea7076",
-      "proof_refs": [
-        ".decapod/managed/specs/VALIDATION.md"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-claim28",
-      "summary": "Bind the generated release and dependency review claim to its workflow regression.",
-      "input_digest": "sha256:e6f594696ae7803843da68d50c7996a20667cad460503ee41912fd5927936fcc",
-      "proof_refs": [
-        "packaging/test_release.py"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-pin205",
-      "summary": "Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
-      "input_digest": "sha256:06c26f66969ce4c38e127a3c5559c656677605a3e160398e0477525f48ac7aea",
-      "proof_refs": [
-        "packaging/test_release.py"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-m291",
-      "summary": "Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
-      "input_digest": "sha256:6667b241c87102c687f65bd5fbf8f8548ee4933e41bbe9e9fcb58be1c95814b2",
-      "proof_refs": [
-        "packaging/test_release.py"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-bound291",
-      "summary": "Bind review evidence to the committed integration for #283",
-      "input_digest": "sha256:24163f4bb1f5faa90e2a5e96cb007001ad9ac27c85003440c18726fe4c89a09e",
-      "proof_refs": [
-        ".decapod/managed/specs/VALIDATION.md"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-m292",
-      "summary": "Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
-      "input_digest": "sha256:886fdef4f6969584d5fc67d9b5f5b0e2531d1dbb3f0d0f1a1ae42c37fec5110f",
-      "proof_refs": [
-        "packaging/test_release.py"
-      ]
-    },
-    {
-      "id": "code_01matswm3fvagc2p-bound292",
-      "summary": "Bind review evidence to the committed integration for #283",
-      "input_digest": "sha256:6b9a8083feb810e65092af048213361216517f670af80b46eafdab04cdbd799a",
-      "proof_refs": [
-        ".decapod/managed/specs/VALIDATION.md"
+        "crates/memoria-core/tests/sealed_probe.rs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MATSXEST469SD7BAPZPD26V9": {
+    "intent:change_01MAXB8G89NH8TXMNYD37YWPAQ": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -241,14 +167,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+      "id": "intent:change_01MAXB8G89NH8TXMNYD37YWPAQ",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Preserve current governance on generated release and dependency PRs (#283)\n\nVerify that generated dependency and release pull requests meet protected-branch governance before merging. Preserve release verification and current spec review evidence. Fix the failure in #283 without weakening validation.",
-      "refined_intent": "Preserve current governance on generated release and dependency PRs (#283)\n\nVerify that generated dependency and release pull requests meet protected-branch governance before merging. Preserve release verification and current spec review evidence. Fix the failure in #283 without weakening validation.",
+      "raw_intent": "Reject ambiguous Glacier revisions with numbered legacy records (#294)",
+      "refined_intent": "Reject ambiguous Glacier revisions with numbered legacy records (#294)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -261,7 +187,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Preserve current governance on generated release and dependency PRs (#283)\n\nVerify that generated dependency and release pull requests meet protected-branch governance before merging. Preserve release verification and current spec review evidence. Fix the failure in #283 without weakening validation.",
+      "intent": "Reject ambiguous Glacier revisions with numbered legacy records (#294)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -271,107 +197,58 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Separate generated checks from the mandatory validation common to every code change. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
-          "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
-          "spec_material_hash": "70b049621081c3ae01a0bbc5d8272cc91b7d9de685f432b260994ddaa2867530"
+          "reason": "Classify all root record markers before selecting a decoder or filtering paths.",
+          "reviewed_code_fingerprint": "b7614d45e8758e66e05d6ee1dd3ac078e313ab7b6523cdc62a0b2bbc2c68031e",
+          "reviewed_diff_fingerprint": "3fc33b6cfbf3e84ed95ba37ada81196363822c8471101e80f633374a4fd133cd",
+          "spec_material_hash": "cae68ac47fb69b99cc8909cb0f6b1093a9009c250297bc0f2188b15912ae236e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
-          "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
-          "spec_material_hash": "2d08dcdf7d6ef94d092d79ae437bdb451108fc8ed8545dbb3015c4ab01004678"
+          "reason": "Describe rejection by publication, native staging and independent reconstruction of the mixed revision.",
+          "reviewed_code_fingerprint": "b7614d45e8758e66e05d6ee1dd3ac078e313ab7b6523cdc62a0b2bbc2c68031e",
+          "reviewed_diff_fingerprint": "3fc33b6cfbf3e84ed95ba37ada81196363822c8471101e80f633374a4fd133cd",
+          "spec_material_hash": "abf32e8f24c35b913a404558124546a0e1e112b1c0cd0e33e6afb5b96fa0a827"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
-          "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
-          "spec_material_hash": "73d4cc120c1f4b58a19aaf827055cfca0d26b4a1bf3f2d1796ebe7723689a99b"
+          "reason": "Keep the previous accepted ref available and retry migration from its verified parent.",
+          "reviewed_code_fingerprint": "b7614d45e8758e66e05d6ee1dd3ac078e313ab7b6523cdc62a0b2bbc2c68031e",
+          "reviewed_diff_fingerprint": "3fc33b6cfbf3e84ed95ba37ada81196363822c8471101e80f633374a4fd133cd",
+          "spec_material_hash": "57a7eac06dcbf12d6956222d6a070c4e8ab4c5d3438f14b180577fc384c15324"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
-          "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
-          "spec_material_hash": "a163a67c8cfa8eb8504831464d2436a1fd8f950d241e21ddb8152d5967c54cf9"
+          "reason": "Disallow reconstruction from staged objects of a refused mixed revision.",
+          "reviewed_code_fingerprint": "b7614d45e8758e66e05d6ee1dd3ac078e313ab7b6523cdc62a0b2bbc2c68031e",
+          "reviewed_diff_fingerprint": "3fc33b6cfbf3e84ed95ba37ada81196363822c8471101e80f633374a4fd133cd",
+          "spec_material_hash": "8aedcb96e63a04f62da5c2d50d3db0e0561b9f93ac541e833289054fc7c352ca"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Preserve current governance on generated release and dependency PRs (#283)",
+      "title": "Reject ambiguous Glacier revisions with numbered legacy records (#294)",
       "todo_ids": [
-        "code_01matswm3fvagc2p"
+        "cicd_01maxb7n5xv9azem"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798425837Z"
+      "updated_at": "1798429418Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch",
-        "Keep governance, release integrity and command coverage binding. Keep data-only classification separate."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:3cb11157647f9c6aa74e114e6c6758e5b5ea9b4a2c0ee709902a113920140fc8",
+      "artifact_hash": "sha256:3c56203313590c8859bbbf29ee00aae6ff952c0a401723474540516cba200cd5",
       "checks": [
         {
           "name": "current-spec-review",
           "status": "passed"
         },
         {
-          "name": "homebrew_asset_hashes",
-          "status": "passed"
-        },
-        {
-          "name": "initialization",
-          "status": "passed"
-        },
-        {
-          "name": "integrated-diff",
-          "status": "passed"
-        },
-        {
-          "name": "merged-review",
-          "status": "passed"
-        },
-        {
-          "name": "orientation",
-          "status": "passed"
-        },
-        {
-          "name": "packaging_python312",
-          "status": "passed"
-        },
-        {
-          "name": "python39_tomllib",
-          "status": "unavailable"
-        },
-        {
-          "name": "release_push_validation",
-          "status": "failed"
-        },
-        {
-          "name": "reviewed_source_inventory",
-          "status": "passed"
-        },
-        {
-          "name": "source_preservation",
-          "status": "passed"
-        },
-        {
-          "name": "whitespace",
-          "status": "passed"
-        },
-        {
-          "name": "workflow-contract",
-          "status": "passed"
-        },
-        {
-          "name": "workflow_lint",
+          "name": "mixed-publication-regression",
           "status": "passed"
         }
       ],
@@ -380,366 +257,59 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "intent_id": "intent:change_01MAXB8G89NH8TXMNYD37YWPAQ",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "intent_id": "intent:change_01MAXB8G89NH8TXMNYD37YWPAQ",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
+            "detail": "trajectory:branch_01MAXB8GGAMHAVNNKH4FW20DRZ",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "intent_id": "intent:change_01MAXB8G89NH8TXMNYD37YWPAQ",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:8",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 8
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:9",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 9
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:10",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 10
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:11",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 11
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:12",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 12
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:13",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 13
-          },
-          {
-            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "event_id": "event:14",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
-            "kind": "trajectory_step_recorded",
-            "sequence": 14
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 14,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MATSXF3BW3GF8C7Y59TT0RNA": {
+          "branch_01MAXB8GGAMHAVNNKH4FW20DRZ": {
             "evidence_only": true,
-            "id": "branch_01MATSXF3BW3GF8C7Y59TT0RNA",
-            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "id": "branch_01MAXB8GGAMHAVNNKH4FW20DRZ",
+            "intent_id": "intent:change_01MAXB8G89NH8TXMNYD37YWPAQ",
             "steps": [
               {
                 "action": "trajectory.record",
-                "command": "decapod rpc --op agent.init",
+                "command": "cargo test --locked -p memoria-core --test sealed_probe",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  ".github/workflows/decapod-validate.yml",
-                  ".github/workflows/release-cut.yml",
-                  "packaging/test_release.py",
-                  "Generated PR checks succeeded before the Decapod step on the accepted merge failed. See #283 and Actions job 160947093395."
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "crates/memoria-core/src/git_projection.rs",
+                  "crates/memoria-core/tests/sealed_probe.rs",
+                  "Before the fix, macOS and Linux accepted a mixed revision in the sealed archive fixture. On Linux the repaired path refused push, native staging and reconstruction of the same object and preserved the prior tip and graph. Fresh isolated task store with a disposable local sidecar. Hosted validation pending."
                 ],
                 "proof_refs": [
-                  "initialization",
-                  "orientation",
-                  "release_push_validation"
+                  "mixed-publication-regression",
+                  "current-spec-review"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "actionlint .github/workflows/decapod-validate.yml",
-                "custody_event_id": "event:5",
-                "observations": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/Dockerfile.decapod",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  ".github/workflows/decapod-validate.yml",
-                  "AGENTS.md",
-                  "CLAUDE.md",
-                  "CODEX.md",
-                  "GEMINI.md",
-                  "packaging/README.md",
-                  "packaging/test_release.py",
-                  "Actions job 160947093395 reproduced stale INTERFACES review. Packaging tests pass 50/50 including generated PR and classifier controls. Verified 12 discovered file hashes after the release and dependency bumps and workflow edit. The command contract is unchanged. Full validation follows on the signed candidate."
-                ],
-                "proof_refs": [
-                  "workflow_lint",
-                  "python39_tomllib",
-                  "packaging_python312",
-                  "reviewed_source_inventory",
-                  "whitespace"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod workspace reconcile --apply --base-branch main --json",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "packaging/homebrew/memoria.rb",
-                  "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged."
-                ],
-                "proof_refs": [
-                  "homebrew_asset_hashes",
-                  "source_preservation"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
-                "custody_event_id": "event:7",
-                "observations": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/Dockerfile.decapod",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  ".github/workflows/decapod-validate.yml",
-                  "AGENTS.md",
-                  "CLAUDE.md",
-                  "CODEX.md",
-                  "GEMINI.md",
-                  "packaging/README.md",
-                  "packaging/test_release.py",
-                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Full validation requires this candidate and the accepted target."
-                ],
-                "proof_refs": [
-                  "integrated-diff",
-                  "current-spec-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 7,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod govern plan review-spec",
-                "custody_event_id": "event:8",
-                "observations": [
-                  "Bound all four spec reviews to signed merge e591ac2594c857c77357da65e997ffb23afdce63. The pre-commit comparison used the earlier base."
-                ],
-                "proof_refs": [
-                  "merged-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 8,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "python3.14 -B -m unittest discover -s packaging -p test_release.py -k test_release_and_dependency_workflows_retain_full_governance",
-                "custody_event_id": "event:9",
-                "observations": [
-                  "Verified the non-data workflow contract locally. Full repository validation remains separate."
-                ],
-                "proof_refs": [
-                  "workflow-contract"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 9,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod validate --refresh-specs --format json",
-                "custody_event_id": "event:10",
-                "observations": [
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/Dockerfile.decapod",
-                  "AGENTS.md",
-                  "CLAUDE.md",
-                  "CODEX.md",
-                  "GEMINI.md",
-                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target."
-                ],
-                "proof_refs": [
-                  "integrated-diff",
-                  "current-spec-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 10,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "git merge --no-commit --no-ff 5cf804d9e8f56e1525e5f9344bc4a05457801f05",
-                "custody_event_id": "event:11",
-                "observations": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/Dockerfile.decapod",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  ".github/workflows/decapod-validate.yml",
-                  "AGENTS.md",
-                  "CLAUDE.md",
-                  "CODEX.md",
-                  "GEMINI.md",
-                  "packaging/README.md",
-                  "packaging/test_release.py",
-                  "Retain signed history and reconcile against 5cf804d9e8f56e1525e5f9344bc4a05457801f05. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target."
-                ],
-                "proof_refs": [
-                  "integrated-diff",
-                  "current-spec-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 11,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod govern plan review-spec",
-                "custody_event_id": "event:12",
-                "observations": [
-                  "Bound all four spec reviews to signed merge 67db86efa672933aea82f0a90c687192267703b4. The pre-commit comparison used the earlier base."
-                ],
-                "proof_refs": [
-                  "merged-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 12,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "git merge --no-commit --no-ff 16abbdb4cfb2b1393bbf741c26fbd0b8e8ca19f5",
-                "custody_event_id": "event:13",
-                "observations": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  ".github/workflows/decapod-validate.yml",
-                  "packaging/README.md",
-                  "packaging/test_release.py",
-                  "Retain signed history and reconcile against 16abbdb4cfb2b1393bbf741c26fbd0b8e8ca19f5. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target."
-                ],
-                "proof_refs": [
-                  "integrated-diff",
-                  "current-spec-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 13,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod govern plan review-spec",
-                "custody_event_id": "event:14",
-                "observations": [
-                  "Bound all four spec reviews to signed merge 406de0f9cf1596e7afeef2b603a22536a47f4dac. The pre-commit comparison used the earlier base."
-                ],
-                "proof_refs": [
-                  "merged-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 14,
                 "validation_findings": []
               }
             ]
@@ -747,49 +317,18 @@
         }
       },
       "declared_commands": [
-        "actionlint .github/workflows/decapod-validate.yml",
-        "decapod govern plan check-execute",
-        "decapod govern plan review-spec",
-        "decapod infer orientation",
-        "decapod rpc --op agent.init",
+        "cargo test --locked -p memoria-core --test sealed_probe",
         "decapod rpc --op specs.refresh",
-        "decapod validate --refresh-specs --format json",
-        "decapod workspace reconcile --apply --base-branch main --json",
-        "git diff --check \"$ref\"",
-        "git diff --check MERGE_HEAD",
-        "git merge --no-commit --no-ff 16abbdb4cfb2b1393bbf741c26fbd0b8e8ca19f5",
-        "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
-        "git merge --no-commit --no-ff 5cf804d9e8f56e1525e5f9344bc4a05457801f05",
-        "python3 -B -m unittest discover -s packaging -v",
-        "python3.14 -B -m unittest discover -s packaging -p test_release.py -k test_release_and_dependency_workflows_retain_full_governance",
-        "uv run --offline --no-project --python 3.12 python -B -m unittest discover -s packaging -v"
+        "git diff --check"
       ],
       "destination": "pull request",
       "evidence": [
-        "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
-        "Actions job 160947093395 reproduced stale INTERFACES review. Packaging tests pass 50/50 including generated PR and classifier controls. Verified 12 discovered file hashes after the release and dependency bumps and workflow edit. The command contract is unchanged. Full validation follows on the signed candidate.",
-        "Bound all four spec reviews to signed merge 406de0f9cf1596e7afeef2b603a22536a47f4dac. The pre-commit comparison used the earlier base.",
-        "Bound all four spec reviews to signed merge 67db86efa672933aea82f0a90c687192267703b4. The pre-commit comparison used the earlier base.",
-        "Bound all four spec reviews to signed merge e591ac2594c857c77357da65e997ffb23afdce63. The pre-commit comparison used the earlier base.",
-        "Generated PR checks succeeded before the Decapod step on the accepted merge failed. See #283 and Actions job 160947093395.",
-        "Retain signed history and reconcile against 16abbdb4cfb2b1393bbf741c26fbd0b8e8ca19f5. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target.",
-        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Full validation requires this candidate and the accepted target.",
-        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target.",
-        "Retain signed history and reconcile against 5cf804d9e8f56e1525e5f9344bc4a05457801f05. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target.",
-        "Verified the non-data workflow contract locally. Full repository validation remains separate."
+        "Before the fix, macOS and Linux accepted a mixed revision in the sealed archive fixture. On Linux the repaired path refused push, native staging and reconstruction of the same object and preserved the prior tip and graph. Fresh isolated task store with a disposable local sidecar. Hosted validation pending."
       ],
-      "inspected_files": [
-        ".decapod/config.toml",
-        ".github/workflows/decapod-validate.yml",
-        ".github/workflows/release-cut.yml",
-        "packaging/homebrew/memoria.rb",
-        "packaging/test_release.py"
-      ],
-      "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+      "inspected_files": [],
+      "intent_id": "intent:change_01MAXB8G89NH8TXMNYD37YWPAQ",
       "modified_files": [
-        ".decapod/config.toml",
         ".decapod/managed/.manifest.json",
-        ".decapod/managed/Dockerfile.decapod",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
@@ -798,13 +337,8 @@
         ".decapod/managed/specs/SECURITY.md",
         ".decapod/managed/specs/SEMANTICS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        ".github/workflows/decapod-validate.yml",
-        "AGENTS.md",
-        "CLAUDE.md",
-        "CODEX.md",
-        "GEMINI.md",
-        "packaging/README.md",
-        "packaging/test_release.py"
+        "crates/memoria-core/src/git_projection.rs",
+        "crates/memoria-core/tests/sealed_probe.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -812,10 +346,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MATSXF3BW3GF8C7Y59TT0RNA",
+      "run_id": "branch_01MAXB8GGAMHAVNNKH4FW20DRZ",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01matswm3fvagc2p",
+      "task_id": "cicd_01maxb7n5xv9azem",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

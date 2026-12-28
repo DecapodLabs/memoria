@@ -1,3 +1,7 @@
+## Recognizing a single snapshot format (#294)
+
+The format decision uses the complete set of paths under note-data before filtering auxiliary files. Both the classic graph and a numbered root record identify the classic layout. Neither can coexist with a Glacier segment or routing directory in a revision selected for projection.
+
 ## Integration binaries (#268)
 
 The test profile emits line tables for file and line diagnostics. Full debug types and variables multiply linker work across integration binaries. The shipped release profile stays independent.
@@ -306,7 +310,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536`
+- Repository signal fingerprint: `b7614d45e8758e66e05d6ee1dd3ac078e313ab7b6523cdc62a0b2bbc2c68031e`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
