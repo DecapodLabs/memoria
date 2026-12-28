@@ -1,3 +1,7 @@
+## Mixed format errors (#294)
+
+Git push, native commit staging and explicit projection rebuild reject a segment revision that retains a numbered classic record. The error identifies an ambiguous layout. A caller can still request an earlier verified revision by its commit ID.
+
 ## Test selection (#268)
 
 The test debug setting changes symbol detail only. Target names, CLI behavior, Cargo features and the release artifact interface are unchanged.
@@ -279,7 +283,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536`
+- Repository signal fingerprint: `b7614d45e8758e66e05d6ee1dd3ac078e313ab7b6523cdc62a0b2bbc2c68031e`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

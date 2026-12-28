@@ -91,24 +91,24 @@ fn canonical(read: &mut ReadObjects<'_>, commit: &str) -> Result<Option<Revision
         || paths
             .keys()
             .any(|p| p.starts_with("active/writers/") && p.ends_with(".seg"));
-    if v2
-        && (glacier
-            || paths.contains_key("graph")
-            || paths.keys().any(|k| k.parse::<u32>().is_ok()))
-    {
+    // Classify before filtering auxiliary files. A partial migration can
+    // leave numbered records behind even after removing the classic graph.
+    let graph = paths.contains_key("graph");
+    let classic = graph || paths.keys().any(|path| path.parse::<u32>().is_ok());
+    if v2 && (glacier || classic) {
         return Err("ambiguous Glacier v2 layout".into());
     }
-    // The Git transport also serves repositories with unrelated note-data
-    // files. Only a canonical marker or numbered node claims Memoria format.
-    if !glacier
-        && !v2
-        && !paths.contains_key("graph")
-        && !paths.keys().any(|path| path.parse::<u32>().is_ok())
-    {
-        return Ok(None);
+    if glacier && classic {
+        return Err(if graph {
+            "ambiguous Glacier and graph layout"
+        } else {
+            "ambiguous Glacier and classic layout"
+        }
+        .into());
     }
-    if glacier && paths.contains_key("graph") {
-        return Err("ambiguous Glacier and graph layout".into());
+    // Git also serves repositories with unrelated note-data files.
+    if !glacier && !v2 && !classic {
+        return Ok(None);
     }
     paths.retain(|path, _| {
         if v2 {

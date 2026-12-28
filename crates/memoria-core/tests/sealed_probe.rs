@@ -1,7 +1,8 @@
 use memoria_core::{
     git_object_store::{
-        clone_from_cloud, push_git_refs, verify_git_projection, GitCloudCloneOptions,
-        GitCloudPushOptions,
+        clone_from_cloud, list_remote_git_refs, push_git_refs, rebuild_git_projection,
+        stage_git_commit, verify_git_projection, GitCloudCloneOptions, GitCloudPushOptions,
+        GitCommitDraft, GitFileEdit, GitHashAlgo,
     },
     git_transport::git_in_dir,
     glacier_cli::{migrate_v2_to_glacier, verify_migration},
@@ -119,6 +120,71 @@ fn reconstruct_sealed_archive_and_active_tail_after_clone() -> Result<(), String
     git(&copy, &["fsck", "--strict"]);
     env::set_current_dir(&copy).unwrap();
     verify_migration(&original, sealed)?;
+    // Restore one real classic datagram without restoring the old graph. A
+    // segment-only reader must not silently drop it from this revision.
+    let accepted = list_remote_git_refs(&remote)?;
+    git(&copy, &["read-tree", sealed]);
+    git(
+        &copy,
+        &[
+            "restore",
+            "--staged",
+            "--source",
+            &original,
+            "--",
+            "note-data/1",
+        ],
+    );
+    let tree = git(&copy, &["write-tree"]);
+    let ident = "Writer <writer@example.invalid> 1760000000 +0000";
+    let raw = format!("tree {tree}\nparent {sealed}\nauthor {ident}\ncommitter {ident}\n\nmixed\n");
+    let oid = git_in_dir(
+        &copy,
+        &["hash-object", "-w", "-t", "commit", "--stdin"],
+        raw.as_bytes(),
+    )?;
+    let mixed = std::str::from_utf8(&oid).unwrap().trim();
+    git(
+        &copy,
+        &["update-ref", "refs/heads/memoria/sealed", mixed, sealed],
+    );
+    let reason = "ambiguous Glacier and classic layout";
+    let mut update = GitCloudPushOptions::for_current_branch("writer");
+    update.refs.push("refs/heads/memoria/sealed".into());
+    assert!(push_git_refs(&copy, &remote, &update)
+        .unwrap_err()
+        .contains(reason));
+
+    // Staging writes immutable objects before checking the projection. Rebuild
+    // must independently refuse the very same commit even when it exists.
+    let bytes = fs::read(path.join("1")).unwrap();
+    let draft = GitCommitDraft {
+        hash: GitHashAlgo::Sha1,
+        parents: &[sealed],
+        author: ident,
+        committer: ident,
+        message: "mixed\n",
+        edits: &[GitFileEdit::Put {
+            path: "note-data/1",
+            bytes: &bytes,
+            executable: false,
+        }],
+    };
+    assert!(stage_git_commit(&remote, &draft, "writer")
+        .unwrap_err()
+        .contains(reason));
+    assert!(
+        matches!(rebuild_git_projection(&remote, mixed, "repair"), Err(e) if e.contains(reason))
+    );
+    assert_eq!(list_remote_git_refs(&remote)?, accepted);
+    assert_eq!(
+        verify_git_projection(&remote, sealed)?
+            .snapshot()
+            .unwrap()
+            .records
+            .len(),
+        n as usize
+    );
     env::set_current_dir(env::temp_dir()).unwrap();
     fs::remove_dir_all(base).unwrap();
     Ok(())
