@@ -5,6 +5,11 @@ resolver = "2"
 [workspace.package]
 version = "0.5.4"
 
+# Keep source locations in test backtraces without linking full variable
+# and type information into every integration test executable.
+[profile.test]
+debug = "line-tables-only"
+
 [package]
 name = "memoria-ai"
 version.workspace = true

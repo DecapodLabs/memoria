@@ -6,7 +6,7 @@
 //! - #8 Lossless capture and LCM applicability (SHA-256 blob custody + historical preservation)
 //! - #32, #35, #41 Independent end-to-end qualification across all Memoria subsystems
 
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,

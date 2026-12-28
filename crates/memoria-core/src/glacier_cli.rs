@@ -230,8 +230,6 @@ pub fn load_glacier_snapshot(commit: &str) -> Result<(Snapshot, IoStats)> {
     let mut stats = IoStats::default();
     let dicts = load_dictionaries(commit, &mut stats);
     let dir = load_id_dir_git(commit, &mut stats)?;
-    let mut records_by_id: BTreeMap<u32, ScaleRecord> = BTreeMap::new();
-
     // Batch-read all sealed `.mba` archive files in a single `git cat-file --batch` call.
     let mba_rels: Vec<String> = dir
         .iter()
@@ -244,14 +242,79 @@ pub fn load_glacier_snapshot(commit: &str) -> Result<(Snapshot, IoStats)> {
         })
         .collect();
     let mba_blobs = read_git_blobs_batch_opt(commit, &mba_rels, &mut stats)?;
-    for blob_opt in mba_blobs {
-        let Some(bytes) = blob_opt else { continue };
+    // Batch-read all `note-data/edges/**/*.adj` shards in one `git cat-file --batch` call.
+    let mut adj_rels = Vec::new();
+    if let Ok(raw_tree) = git(&["ls-tree", "-rz", "--name-only", commit, "--", "note-data/edges"], &[]) {
+        for entry in raw_tree.split(|&b| b == 0).filter(|e| !e.is_empty()) {
+            if let Ok(path) = std::str::from_utf8(entry) {
+                if let Some(rel) = path.strip_prefix("note-data/") {
+                    if rel.ends_with(".adj") {
+                        adj_rels.push(rel.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    let adj_blobs = read_git_blobs_batch_opt(commit, &adj_rels, &mut stats)?;
+    let active = load_active_git(commit, &mut stats)?;
+    decode_snapshot(dicts, &dir, mba_blobs, active, adj_blobs, stats)
+}
+
+/// Decode the same sealed segments, overlays and edges from a verified Git tree.
+/// Missing or unreadable inputs cannot silently become an empty projection.
+pub(crate) fn snapshot_from_blobs(mut blobs: BTreeMap<String, Vec<u8>>) -> Result<Snapshot> {
+    let dicts = blobs
+        .remove("meta/dictionaries.json")
+        .map(|raw| serde_json::from_slice(&raw).map_err(|e| e.to_string()))
+        .transpose()?
+        .unwrap_or_default();
+    let dir = decode_id_directory(
+        blobs
+            .get("routing/id_directory.bin")
+            .map_or(&[], Vec::as_slice),
+    )?;
+    let active = decode_records(blobs.get("active/segment.bin").map_or(&[], Vec::as_slice))?;
+    let sealed = dir
+        .iter()
+        .map(|e| {
+            blobs.remove(&format!(
+                "archives/{:02x}/{:08}.mba",
+                (e.archive_id >> 8) & 0xff,
+                e.archive_id
+            ))
+        })
+        .collect();
+    let edges = blobs
+        .into_iter()
+        .filter(|(path, _)| path.starts_with("edges/") && path.ends_with(".adj"))
+        .map(|(_, raw)| Some(raw))
+        .collect();
+    Ok(decode_snapshot(dicts, &dir, sealed, active, edges, IoStats::default())?.0)
+}
+
+fn decode_snapshot(
+    dicts: GlacierDictionaries,
+    dir: &[IdDirEntry],
+    mba_blobs: Vec<Option<Vec<u8>>>,
+    active: Vec<ScaleRecord>,
+    adj_blobs: Vec<Option<Vec<u8>>>,
+    mut stats: IoStats,
+) -> Result<(Snapshot, IoStats)> {
+    let mut records_by_id: BTreeMap<u32, ScaleRecord> = BTreeMap::new();
+
+    for (entry, bytes) in dir.iter().zip(mba_blobs) {
+        let bytes = bytes.ok_or("missing sealed Glacier archive")?;
+        if sha256_bytes32(&bytes) != entry.mba_sha256 {
+            return Err("Glacier archive digest mismatch".into());
+        }
         if bytes.len() < 20 || &bytes[0..8] != MBA_MAGIC {
             return Err("invalid mba magic".into());
         }
         let block_count = u32::from_le_bytes(bytes[16..20].try_into().unwrap()) as usize;
         for bidx in 0..block_count {
-            let row = &bytes[20 + bidx * BLOCK_DIR_ROW..20 + (bidx + 1) * BLOCK_DIR_ROW];
+            let row = bytes
+                .get(20 + bidx * BLOCK_DIR_ROW..20 + (bidx + 1) * BLOCK_DIR_ROW)
+                .ok_or("truncated mba block directory")?;
             let off = u32::from_le_bytes(row[8..12].try_into().unwrap()) as usize;
             let clen = u32::from_le_bytes(row[12..16].try_into().unwrap()) as usize;
             let comp = bytes.get(off..off + clen).ok_or("truncated mba block")?;
@@ -266,7 +329,7 @@ pub fn load_glacier_snapshot(commit: &str) -> Result<(Snapshot, IoStats)> {
     }
 
     // Overlay `active/segment.bin` atop sealed archive records (shadows updated/redacted nodes).
-    for r in load_active_git(commit, &mut stats)? {
+    for r in active {
         records_by_id.insert(r.id, r);
     }
     // Ensure every redaction tombstone is represented even if its archive was absent.
@@ -282,22 +345,9 @@ pub fn load_glacier_snapshot(commit: &str) -> Result<(Snapshot, IoStats)> {
         });
     }
 
-    // Batch-read all `note-data/edges/**/*.adj` shards in one `git cat-file --batch` call.
-    let mut adj_rels = Vec::new();
-    if let Ok(raw_tree) = git(&["ls-tree", "-rz", "--name-only", commit, "--", "note-data/edges"], &[]) {
-        for entry in raw_tree.split(|&b| b == 0).filter(|e| !e.is_empty()) {
-            if let Ok(path) = std::str::from_utf8(entry) {
-                if let Some(rel) = path.strip_prefix("note-data/") {
-                    if rel.ends_with(".adj") {
-                        adj_rels.push(rel.to_owned());
-                    }
-                }
-            }
-        }
-    }
     let mut edges_by_src: BTreeMap<u32, Vec<EdgeRecord>> = BTreeMap::new();
-    for blob_opt in read_git_blobs_batch_opt(commit, &adj_rels, &mut stats)? {
-        let Some(raw) = blob_opt else { continue };
+    for blob_opt in adj_blobs {
+        let raw = blob_opt.ok_or("missing Glacier adjacency shard")?;
         stats.adjacency_shards_opened += 1;
         for er in decode_adj_shard(&raw)? {
             let list = edges_by_src.entry(er.src).or_default();
@@ -595,6 +645,10 @@ fn load_id_dir_git(commit: &str, stats: &mut IoStats) -> Result<Vec<IdDirEntry>>
     let Some(bytes) = read_git_blob_opt(commit, "routing/id_directory.bin", stats) else {
         return Ok(Vec::new());
     };
+    decode_id_directory(&bytes)
+}
+
+fn decode_id_directory(bytes: &[u8]) -> Result<Vec<IdDirEntry>> {
     if bytes.len() % ID_DIR_ROW != 0 {
         return Err("corrupt id_directory.bin".into());
     }

@@ -1,7 +1,7 @@
 //! Acceptance tests for #100 (offline Git-native note lineage) and
 //! #101 (explicit edge semantics, provenance, optional attachments, obsolete-statement queries).
 
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,

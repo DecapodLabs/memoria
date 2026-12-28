@@ -74,7 +74,7 @@ fn git(p: &Path, args: &[&str]) -> String {
         .into()
 }
 
-mod common;
+use super::common;
 
 fn cli_json(p: &Path, args: &[&str], body: Option<&Value>, ok: bool) -> Value {
     let input = body

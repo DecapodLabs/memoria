@@ -996,7 +996,6 @@ Version needs section '.gnu.version_r' contains 1 entry:
             "cargo test --locked",
             "python3 -m unittest discover -s packaging -v",
             "CHANGE_EVENT: ${{ github.event_name }}",
-            "if: steps.classify.outputs.data_only != 'true' && steps.classify.outputs.release_only != 'true'",
             "DECAPOD_VALIDATE_SKIP_FINGERPRINT_GATES: ${{ github.event_name == 'push' && '1' || '' }}",
         ):
             self.assertIn(needle, decapod_validate, msg=f"decapod-validate.yml missing {needle!r}")
@@ -1021,6 +1020,40 @@ Version needs section '.gnu.version_r' contains 1 entry:
                         r"^(?:[A-Z0-9_]+:|ref:|concurrency:|if:)",
                         msg=f"Unsafe inline expression in {wf_path.name}: {line!r}",
                     )
+
+    def test_release_and_dependency_workflows_retain_full_governance(self):
+        workflow = Path(".github/workflows/decapod-validate.yml").read_text(encoding="utf-8")
+        steps = {}
+        for block in workflow.split("\n      - name: ")[1:]:
+            name, _, body = block.partition("\n")
+            steps[name] = body
+
+        # A generated change can pass the file allowlist while inheriting a
+        # stale review. Enforce the same change context on both sides of merge.
+        non_data = "if: steps.classify.outputs.data_only != 'true'"
+        for step in ("Fetch full history only for full governance validation", "Decapod Validate"):
+            self.assertEqual(steps[step].strip().splitlines()[0], non_data, step)
+        self.assertEqual(
+            steps["Ensure no spec or entrypoint drift"].strip().splitlines()[0],
+            non_data + " && github.event_name == 'pull_request'",
+        )
+        validate = steps["Decapod Validate"]
+        for expected in (
+            "CHANGE_EVENT: ${{ github.event_name }}",
+            "CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}",
+            "CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}",
+            "DECAPOD_VALIDATE_REQUIRE_CHANGE_CONTEXT: 1",
+            "decapod validate --refresh-specs",
+        ):
+            self.assertIn(expected, [line.strip() for line in validate.splitlines()])
+        for step in (
+            "Verify governance and entrypoints untouched (verified release-only PR)",
+            "Verify Rust and packaging tests (verified release-only PR)",
+        ):
+            self.assertEqual(
+                steps[step].strip().splitlines()[0],
+                "if: steps.classify.outputs.release_only == 'true'",
+            )
 
     def test_decapod_validate_release_only_classifier_positive_and_negative_controls(self):
         wf_lines = Path(".github/workflows/decapod-validate.yml").read_text(encoding="utf-8").splitlines()

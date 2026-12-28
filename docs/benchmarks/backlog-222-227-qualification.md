@@ -49,13 +49,13 @@ Verified cases:
 
 ## 3. Regression & Performance Qualification
 
-- **Full Workspace Suite (`cargo test --locked --workspace`):** Passed across all library, binary, and integration test targets (0 failures), including all 6 adversarial integration tests in `tests/qualification_223_227.rs`, `tests/qualification_222_negative_controls.rs`, `tests/scale_qualification_50m.rs` (`scale_engine_invariants_ci` + `scale_history_dependencies_and_provenance_qualification_10k`), `tests/share_reading_cited.rs`, `tests/bitemporal_known_answer.rs`, `tests/lifecycle.rs`, `tests/evolving_relevance_132.rs`, `tests/selective_publish_and_follow_196_195.rs`, and `tests/epistemic_reconciliation_138_168.rs`.
-- **Capture Latency Regression (`tests/capture_latency.rs`, 500 nodes, 25 durable single-note captures):**
+- **Full Workspace Suite (`cargo test --locked --workspace`):** Passed across all library, binary, and integration test targets (0 failures), including all 6 adversarial integration tests in `tests/knowledge_qualification/qualification_223_227.rs`, `tests/knowledge_qualification/qualification_222_negative_controls.rs`, `tests/scale_qualification_50m.rs` (`scale_engine_invariants_ci` + `scale_history_dependencies_and_provenance_qualification_10k`), `tests/collaboration/share_reading_cited.rs`, `tests/recall/bitemporal_known_answer.rs`, `tests/capture_and_lineage/lifecycle.rs`, `tests/recall/evolving_relevance_132.rs`, `tests/collaboration/selective_publish_and_follow_196_195.rs`, and `tests/epistemic_reconciliation_138_168.rs`.
+- **Capture Latency Regression (`tests/capture_and_lineage/capture_latency.rs`, 500 nodes, 25 durable single-note captures):**
   - Pre-change baseline (debug): `p50 = 460,260 us`, `p95 = 627,379 us` (PASS)
   - Post-change (debug): `p50 = 488,716 us`, `p95 = 745,337 us` (PASS)
   - Post-change (`--release`): `p50 = 432,126 us`, `p95 = 455,715 us` (PASS)
 - **Cold Interface Discovery (`target/release/memoria --version`, `discover`, `profile-list`):** Verified against the compiled release binary with all 9 built-in profiles and all new commands discoverable without reading source code.
-- **Draft Grounding Benchmark (`tests/qualification_223_227.rs`):** 8-claim adversarial matrix scored `precision = 1.0`, `recall = 1.0`, `unknown = 0` on deterministic fixtures.
+- **Draft Grounding Benchmark (`tests/knowledge_qualification/qualification_223_227.rs`):** 8-claim adversarial matrix scored `precision = 1.0`, `recall = 1.0`, `unknown = 0` on deterministic fixtures.
 
 ---
 

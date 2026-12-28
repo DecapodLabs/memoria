@@ -355,8 +355,8 @@ jq -n --argjson ev "$OLD_EV" --arg rev "$OLD_REV" '{evidence:$ev,trusted_revisio
 
 ### Related Workflows, Automated Verification & Independent Benchmarks
 
-- **Automated regression suites:** [dock_walkthrough](../tests/sync.rs) and [verifiable_recall_and_walkthrough_167_173.rs](../tests/verifiable_recall_and_walkthrough_167_173.rs) replay the classification form, linked message/correction sequence, pending/resume flow, missing-grant denial, read-only MCP boundary, and `#167` signature/applicability checks against disposable bare remotes.
-- **Multilingual & cross-client controls:** [cross_client_qualification.rs](../tests/cross_client_qualification.rs) compares graph routing against a Markdown list in six directed English, Spanish, and Chinese cases plus six absent-recipient probes per format.
+- **Automated regression suites:** [dock_walkthrough](../tests/sync.rs) and [verifiable_recall_and_walkthrough_167_173.rs](../tests/recall/verifiable_recall_and_walkthrough_167_173.rs) replay the classification form, linked message/correction sequence, pending/resume flow, missing-grant denial, read-only MCP boundary, and `#167` signature/applicability checks against disposable bare remotes.
+- **Multilingual & cross-client controls:** [cross_client_qualification.rs](../tests/collaboration/cross_client_qualification.rs) compares graph routing against a Markdown list in six directed English, Spanish, and Chinese cases plus six absent-recipient probes per format.
 - **Selective publication & shared brains:** To publish one approved note from a private store to an independent public or restricted-group repository with zero private ancestry—or to collaborate across independently owned human stores—follow [Selective Publication & Following](selective-publication-and-following.md) and [Shared Second Brains](shared-second-brains.md).
 - **Independent qualification reports (kept strictly separate from walkthrough observations):**
   - [PRISM, Epistemic Reconciliation & Multi-Client Recall Qualification](benchmarks/issue-138-168-172-qualification.md)

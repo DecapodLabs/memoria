@@ -5,7 +5,7 @@
 //! - Offline use, repeat updates, protected-branch delivery, dirty/untracked/ignored config.toml
 //! - Reversible migration from memoria.json, conflict reporting, redacted config, retention preview
 
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,
