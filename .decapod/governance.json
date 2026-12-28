@@ -136,6 +136,16 @@
     "base_commit": "d97357fcf27cdea59f23654aeb370b9abf69d865",
     "target_base": "origin/main"
   },
+  "claims": {
+    "claim:unified-memoria-288": {
+      "statement": "Memoria #288 unifies unlimited standalone stores, one logical Decapod repo sidecar, and ReadOnlyCorpusEngine for installation-level read-only revision-pinned corpora, plus incremental experiential intake and L0/L1/L2 progressive recall with zero Decapod dependency in memoria-core.",
+      "falsifier": "Any cross-store ID collision, write through ReadOnlyCorpusEngine, Decapod dependency in memoria-core, recapture guard bypass, or failing test in tests/unified_store_and_experiential_288.rs.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/unified_store_and_experiential_288.rs"
+      ]
+    }
+  },
   "checkpoints": [
     {
       "id": "chk_288_unified_memoria",
@@ -166,6 +176,11 @@
       "id": "chk_288_merge_293",
       "summary": "Refresh specs, manifest, and entrypoints after origin/main (#292, #293) merge",
       "input_digest": "sha256:b580c1e6cacb00a3a070eea399b998916d3c8e600ec4c82a054d969bc67b5f07"
+    },
+    {
+      "id": "chk_288_claim_recorded",
+      "summary": "Record falsifiable claim for Memoria #288",
+      "input_digest": "sha256:bce14da908b187cd4ac5ee329ee92e237e97eb0933ed17821e63d3c93bf7e5a1"
     }
   ],
   "intents": {
