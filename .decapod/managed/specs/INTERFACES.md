@@ -268,7 +268,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Contract Snapshot
 
-- CLI/RPC/protocol surfaces (6): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`
+- CLI/RPC/protocol surfaces (11): `crates/memoria-core/src/lib.rs`, `src/lib.rs`, `src/main.rs`, `src/mcp.rs`, `tests/capture_and_lineage/main.rs`, `tests/cli_and_distribution/main.rs`, `tests/collaboration/main.rs`, `tests/knowledge_qualification/main.rs`, `tests/mcp_qualification_182.rs`, `tests/qualification_243_244_lifecycle_and_mcp.rs`, `tests/recall/main.rs`
 - Manifest authority path: `.decapod/managed/.manifest.json`
 <!-- decapod:codebase-contract:end -->
 
@@ -276,8 +276,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `c4f037322496130d1bfbb21dd98bf0e2c96b87d72970984661753fdc071419be`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (51 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (69 files)
+- Repository signal fingerprint: `8fe44f4e4a398ad541137936abbda64b479524b255a71060656026ee4fff9ffd`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (60 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

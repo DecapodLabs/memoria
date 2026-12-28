@@ -161,6 +161,11 @@
       "id": "chk_288_sync_v054_clean",
       "summary": "Reconcile origin/main v0.5.4 merge, specs refresh, and reviewed_sources_digest",
       "input_digest": "sha256:a9d1f9e8eba0643778ab18f12e27365db702f3815de923bfd395d9694856e92e"
+    },
+    {
+      "id": "chk_288_merge_293",
+      "summary": "Refresh specs, manifest, and entrypoints after origin/main (#292, #293) merge",
+      "input_digest": "sha256:b580c1e6cacb00a3a070eea399b998916d3c8e600ec4c82a054d969bc67b5f07"
     }
   ],
   "intents": {
