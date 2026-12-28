@@ -174,6 +174,14 @@
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/OPERATIONS.md"
       ]
+    },
+    {
+      "id": "code_01matt93v372qkvw-current27",
+      "summary": "Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest.",
+      "input_digest": "sha256:9a9349ee83f58854ca675edd86165b11c5cf1a952dbd110c7db3fdf14b4f1be0",
+      "proof_refs": [
+        "crates/memoria-core/tests/control_sync.rs"
+      ]
     }
   ],
   "intents": {
@@ -217,33 +225,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
-          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
-          "spec_material_hash": "a3431aa008e18677c40b0e30127c382e692f34c1bd0b7d805efc085df5a76725"
+          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest.",
+          "reviewed_code_fingerprint": "5e80fea922eccf0b7098a2d4f74d4b8bc2a93119cecfe2f22b9d3a0a0394b790",
+          "reviewed_diff_fingerprint": "3c4a482099ab909e67beb86ac8cd330644305e9d08814ce1f2903e7b41b1224a",
+          "spec_material_hash": "eaecac0b80600cc05c142b1a619c5442c8e5b3155d350d3bd2408df71605c8fc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
-          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
+          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest.",
+          "reviewed_code_fingerprint": "5e80fea922eccf0b7098a2d4f74d4b8bc2a93119cecfe2f22b9d3a0a0394b790",
+          "reviewed_diff_fingerprint": "3c4a482099ab909e67beb86ac8cd330644305e9d08814ce1f2903e7b41b1224a",
           "spec_material_hash": "6aab1bfcc0e4f09fa9b57edd7d1a78d23bc0b7c61a691cadd9327034d9b8def0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
-          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
-          "spec_material_hash": "336393c6bddf186ae321653dfbcc7f295f35b061efcb23cd6fd72486128c3c05"
+          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest.",
+          "reviewed_code_fingerprint": "5e80fea922eccf0b7098a2d4f74d4b8bc2a93119cecfe2f22b9d3a0a0394b790",
+          "reviewed_diff_fingerprint": "3c4a482099ab909e67beb86ac8cd330644305e9d08814ce1f2903e7b41b1224a",
+          "spec_material_hash": "475d4da100e1915f075cf3429296b3eac824414a40d961619a040a2d63f4e9b8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes. Checked on the signed v0.5.3 distribution update.",
-          "reviewed_code_fingerprint": "38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9",
-          "reviewed_diff_fingerprint": "41afb62d449cb3d161830b5ba60df0bc2d80635d632ffcc1cea7d1c43e95d076",
+          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest.",
+          "reviewed_code_fingerprint": "5e80fea922eccf0b7098a2d4f74d4b8bc2a93119cecfe2f22b9d3a0a0394b790",
+          "reviewed_diff_fingerprint": "3c4a482099ab909e67beb86ac8cd330644305e9d08814ce1f2903e7b41b1224a",
           "spec_material_hash": "67b21eb342c47541f408ffd93ad89ba572ce417580d4a2e62e750f500f508351"
         }
       ],
@@ -255,15 +263,19 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798346313Z"
+      "updated_at": "1798417202Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Verify canonical Git identity, enforce independent ref and checkout receipts and preserve user edits, lock ownership and accepted authority."
       ],
-      "artifact_hash": "sha256:97da40c18cbe771e57b4f85458b8eaf16698d78d105242dd25bedb711504ab85",
+      "artifact_hash": "sha256:3c6492648f5b380f922a0a9d070449884e35daa2abad130ff670bce0526e04ba",
       "checks": [
+        {
+          "name": "current-spec-review",
+          "status": "passed"
+        },
         {
           "name": "existing_files_format",
           "status": "partial"
@@ -274,6 +286,10 @@
         },
         {
           "name": "homebrew_asset_hashes",
+          "status": "passed"
+        },
+        {
+          "name": "integrated-diff",
           "status": "passed"
         },
         {
@@ -339,10 +355,17 @@
             "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
             "kind": "trajectory_step_recorded",
             "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATTKMDGNNMMET3DGZXB3WSX": {
@@ -459,6 +482,60 @@
                 ],
                 "sequence": 7,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
+                "custody_event_id": "event:8",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "Cargo.lock",
+                  "GEMINI.md",
+                  "crates/memoria-core/Cargo.toml",
+                  "crates/memoria-core/README.md",
+                  "crates/memoria-core/src/dactyl_transport.rs",
+                  "crates/memoria-core/src/decapod_state.rs",
+                  "crates/memoria-core/src/git_object_store.rs",
+                  "crates/memoria-core/src/git_projection.rs",
+                  "crates/memoria-core/src/git_projection_glacier.rs",
+                  "crates/memoria-core/src/git_staging.rs",
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/git_transport/control.rs",
+                  "crates/memoria-core/src/git_transport/control/cache.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/scale_store.rs",
+                  "crates/memoria-core/src/storage_backend.rs",
+                  "crates/memoria-core/tests/control_sync.rs",
+                  "crates/memoria-core/tests/lease_publication.rs",
+                  "crates/memoria-core/tests/object_store_and_state_machine.rs",
+                  "crates/memoria-core/tests/pinned_v2.rs",
+                  "crates/memoria-core/tests/sealed_probe.rs",
+                  "src/sync.rs",
+                  "tests/cloud_routing_and_object_cli.rs",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -474,12 +551,15 @@
         "decapod workspace reconcile --apply --base-branch main --json",
         "git apply --check --whitespace=error",
         "git diff --check",
+        "git diff --check MERGE_HEAD",
+        "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
         "rustfmt --edition 2021 --check"
       ],
       "destination": "pull request",
       "evidence": [
         "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest. Full validation requires this candidate and the accepted target.",
         "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized.",
         "The released object path needs a verified revision view. The preservation regressions are recorded in #279."
       ],

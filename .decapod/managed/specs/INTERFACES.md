@@ -273,7 +273,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `38435117e3031f915c0f92f1a7a0679579a2f004c13bdd3eb58396b1416c02a9`
+- Repository signal fingerprint: `5e80fea922eccf0b7098a2d4f74d4b8bc2a93119cecfe2f22b9d3a0a0394b790`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

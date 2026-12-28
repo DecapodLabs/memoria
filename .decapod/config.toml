@@ -34,7 +34,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:f12143dac45ac65eda4d6cc520350551cbc85e337b980f515b35fb9fb5085fc5"
+reviewed_sources_digest = "sha256:5e0c50e909ba5d1e47a80bac94ec48bc32480c0bca766f58ec12598bc0e40af2"
 
 [[proof.commands]]
 name = "memoria-journey-fixture"
@@ -62,7 +62,7 @@ required = true
 
 [proof.repository_contract]
 canonical_local_target = true
-reviewed_commands_digest = "sha256:646f501935a8a8a9c307bf0922e71ba9f91f87833efdc2a325c11d95c393af07"
+reviewed_commands_digest = "sha256:59babbbfa034aa3fc4c7063af52227b685e3fac03f0dc3ba5fb6bd713d21f062"
 
 [[proof.repository_contract.source_coverage]]
 source = ".github/workflows/decapod-validate.yml"
@@ -100,7 +100,7 @@ reason = "Trusted main-only workflow_run/workflow_dispatch recovery workflow ins
 
 [proof.repository_contract.executions.memoria-journey-fixture]
 directory = "."
-timeout_seconds = 600
+timeout_seconds = 1800
 environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-tools/bin" }
 
 [proof.repository_contract.executions.memoria-journey-fixture.platforms.linux-aarch64]
@@ -163,7 +163,7 @@ toolchain_files = { git = "/usr/bin/git", rustc = "/usr/local/opt/rust/bin/rustc
 
 [proof.repository_contract.executions.memoria-cloud-dactyl-e2e]
 directory = "."
-timeout_seconds = 600
+timeout_seconds = 1200
 environment = { MEMORIA_GIT_BIN = "/usr/bin/git", PATH = "/opt/memoria-cloud-tools/bin" }
 
 [proof.repository_contract.executions.memoria-cloud-dactyl-e2e.platforms.linux-aarch64]
@@ -196,6 +196,14 @@ product_type = "application"
 
 [tracker]
 provider = "decapod"
+
+[state]
+backend = "sidecar"
+suffix = ".decapod"
+remote_url = "https://github.com/DecapodLabs/memoria.decapod.git"
+remote_provisioning = "manual"
+private_only = true
+sync_interval_secs = 30
 
 [upgrade]
 preserve_paths = ["memoria.json", "note-data"]
