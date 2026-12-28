@@ -162,6 +162,14 @@
       "proof_refs": [
         "packaging/test_release.py"
       ]
+    },
+    {
+      "id": "code_01matswm3fvagc2p-bound27",
+      "summary": "Bind review evidence to the committed integration for #283",
+      "input_digest": "sha256:ce686440410170ff4f07c283c77046d017025aaef8c1a66feaf33e848fea7076",
+      "proof_refs": [
+        ".decapod/managed/specs/VALIDATION.md"
+      ]
     }
   ],
   "intents": {
@@ -205,33 +213,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Separate generated checks from the mandatory validation common to every code change. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover.",
+          "reason": "Separate generated checks from the mandatory validation common to every code change. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "0696b21e91f864efc33e70e4a55d61c14f2c872d77e81acfd38776780b6b040d",
+          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
           "spec_material_hash": "387274d6aa70c2cadc9cdf5ba9eaf7478c80dd1f980e636e9c962ca1ec3a73cf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover.",
+          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "0696b21e91f864efc33e70e4a55d61c14f2c872d77e81acfd38776780b6b040d",
+          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
           "spec_material_hash": "386749363ac9422a8d902fd7fa13c8060d745d6f627a79350f599c4ca1c53ce8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover.",
+          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "0696b21e91f864efc33e70e4a55d61c14f2c872d77e81acfd38776780b6b040d",
+          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
           "spec_material_hash": "926886a60c7def3241f553234cc46036ac43e0f366308fd3b0502ad67157acf6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover.",
+          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "0696b21e91f864efc33e70e4a55d61c14f2c872d77e81acfd38776780b6b040d",
+          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
           "spec_material_hash": "dc82b8c32da55251ffae91f0c1fa0cfbb2d177622cffa287f62d892627376a63"
         }
       ],
@@ -243,14 +251,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798417201Z"
+      "updated_at": "1798417284Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep governance, release integrity and command coverage binding. Keep data-only classification separate."
       ],
-      "artifact_hash": "sha256:15e81b682af68d0348a2afd5dbb6c73aba37b73680a0013b8bb3324a32f63d99",
+      "artifact_hash": "sha256:779a95d075f159160fd7fabcea8b4be3ee788b3ea91c242ad245bdc51d919268",
       "checks": [
         {
           "name": "current-spec-review",
@@ -266,6 +274,10 @@
         },
         {
           "name": "integrated-diff",
+          "status": "passed"
+        },
+        {
+          "name": "merged-review",
           "status": "passed"
         },
         {
@@ -343,10 +355,17 @@
             "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
             "kind": "trajectory_step_recorded",
             "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATSXF3BW3GF8C7Y59TT0RNA": {
@@ -466,6 +485,22 @@
                 ],
                 "sequence": 7,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern plan review-spec",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "Bound all four spec reviews to signed merge e591ac2594c857c77357da65e997ffb23afdce63. The pre-commit comparison used the earlier base."
+                ],
+                "proof_refs": [
+                  "merged-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -488,6 +523,7 @@
       "evidence": [
         "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "Actions job 160947093395 reproduced stale INTERFACES review. Packaging tests pass 50/50 including generated PR and classifier controls. Verified 12 discovered file hashes after the release and dependency bumps and workflow edit. The command contract is unchanged. Full validation follows on the signed candidate.",
+        "Bound all four spec reviews to signed merge e591ac2594c857c77357da65e997ffb23afdce63. The pre-commit comparison used the earlier base.",
         "Generated PR checks succeeded before the Decapod step on the accepted merge failed. See #283 and Actions job 160947093395.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Full validation requires this candidate and the accepted target."
       ],
