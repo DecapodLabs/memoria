@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5](https://github.com/DecapodLabs/memoria/compare/v0.5.4...v0.5.5) - 2026-12-28
+
+### Fixed
+
+- *(core)* reject partial Glacier migrations before publication ([#294](https://github.com/DecapodLabs/memoria/pull/294))
+
+### Other
+
+- Preserve the standalone dependency contract for publication IDs ([#260](https://github.com/DecapodLabs/memoria/pull/260))
+- Integrate current main and reconcile reviewed obligations ([#268](https://github.com/DecapodLabs/memoria/pull/268))
+- Integrate current main and reconcile reviewed obligations ([#260](https://github.com/DecapodLabs/memoria/pull/260))
+- Keep source locations while reducing Cargo test linker input ([#268](https://github.com/DecapodLabs/memoria/pull/268))
+- Verify revision-bound knowledge, fenced publication and checkout recovery (#260, #279)
+- Isolate concurrent test stores using exclusive directory creation ([#260](https://github.com/DecapodLabs/memoria/pull/260))
+
 ## [0.5.4](https://github.com/DecapodLabs/memoria/compare/v0.5.3...v0.5.4) - 2026-12-27
 
 ### Fixed
