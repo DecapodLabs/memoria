@@ -188,6 +188,14 @@
       "proof_refs": [
         "packaging/test_release.py"
       ]
+    },
+    {
+      "id": "code_01matswm3fvagc2p-pin205",
+      "summary": "Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
+      "input_digest": "sha256:06c26f66969ce4c38e127a3c5559c656677605a3e160398e0477525f48ac7aea",
+      "proof_refs": [
+        "packaging/test_release.py"
+      ]
     }
   ],
   "intents": {
@@ -231,33 +239,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Separate generated checks from the mandatory validation common to every code change. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
+          "reason": "Separate generated checks from the mandatory validation common to every code change. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
+          "reviewed_diff_fingerprint": "70ada1317f4e52430b466c26d4407e22cd99b279673bcd5bb892b8b4a958e23f",
           "spec_material_hash": "387274d6aa70c2cadc9cdf5ba9eaf7478c80dd1f980e636e9c962ca1ec3a73cf"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
+          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
+          "reviewed_diff_fingerprint": "70ada1317f4e52430b466c26d4407e22cd99b279673bcd5bb892b8b4a958e23f",
           "spec_material_hash": "386749363ac9422a8d902fd7fa13c8060d745d6f627a79350f599c4ca1c53ce8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
+          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
+          "reviewed_diff_fingerprint": "70ada1317f4e52430b466c26d4407e22cd99b279673bcd5bb892b8b4a958e23f",
           "spec_material_hash": "926886a60c7def3241f553234cc46036ac43e0f366308fd3b0502ad67157acf6"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2.",
+          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9",
-          "reviewed_diff_fingerprint": "fdd3bfa6038d86e65732fe1fdb3c9f94d2a604429315c6b8288a0d6577ccd5c4",
+          "reviewed_diff_fingerprint": "70ada1317f4e52430b466c26d4407e22cd99b279673bcd5bb892b8b4a958e23f",
           "spec_material_hash": "dc82b8c32da55251ffae91f0c1fa0cfbb2d177622cffa287f62d892627376a63"
         }
       ],
@@ -269,14 +277,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798417284Z"
+      "updated_at": "1798424248Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep governance, release integrity and command coverage binding. Keep data-only classification separate."
       ],
-      "artifact_hash": "sha256:b93d24593e19f237c12dc2c5adc0f24b98e59a458744192545711c600a723ff3",
+      "artifact_hash": "sha256:037d14e924ca7439ffcbc95029d68d3103435da0f69eac82570bcb4f476460d0",
       "checks": [
         {
           "name": "current-spec-review",
@@ -391,10 +399,17 @@
             "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
             "kind": "trajectory_step_recorded",
             "sequence": 9
+          },
+          {
+            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
+            "event_id": "event:10",
+            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 10
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 9,
+        "next_sequence": 10,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATSXF3BW3GF8C7Y59TT0RNA": {
@@ -546,6 +561,29 @@
                 ],
                 "sequence": 9,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --refresh-specs --format json",
+                "custody_event_id": "event:10",
+                "observations": [
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "GEMINI.md",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
               }
             ]
           }
@@ -558,7 +596,9 @@
         "decapod infer orientation",
         "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh",
+        "decapod validate --refresh-specs --format json",
         "decapod workspace reconcile --apply --base-branch main --json",
+        "git diff --check \"$ref\"",
         "git diff --check MERGE_HEAD",
         "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
         "python3 -B -m unittest discover -s packaging -v",
@@ -572,6 +612,7 @@
         "Bound all four spec reviews to signed merge e591ac2594c857c77357da65e997ffb23afdce63. The pre-commit comparison used the earlier base.",
         "Generated PR checks succeeded before the Decapod step on the accepted merge failed. See #283 and Actions job 160947093395.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target.",
         "Verified the non-data workflow contract locally. Full repository validation remains separate."
       ],
       "inspected_files": [
