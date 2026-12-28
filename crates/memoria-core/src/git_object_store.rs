@@ -26,6 +26,13 @@
 //! - Batch sizes stay strictly bounded (`<= 48` objects and `<= 860 KiB` raw bytes per commit)
 //!   so base64-encoded requests stay safely inside 1.5 MiB HTTP gateway limits
 
+#[path = "git_projection.rs"]
+mod projection;
+#[path = "git_staging.rs"]
+mod staging;
+pub use projection::{rebuild_git_projection, verify_git_projection, GlacierGraph, RevisionGraph};
+pub use staging::{list_git_files, read_git_file, stage_git_commit, GitCommitDraft, GitFileEdit};
+
 use crate::{
     codec::{sha1_hex, sha256_hex},
     git_transport::{
@@ -453,6 +460,16 @@ pub fn parse_git_commit_refs(body: &[u8]) -> Result<(String, Vec<String>)> {
 /// Submodule gitlink entries (`mode == "160000"`) are skipped because their target commits reside
 /// in external repositories.
 pub fn parse_git_tree_child_oids(body: &[u8], algo: GitHashAlgo) -> Result<Vec<String>> {
+    Ok(parse_tree_entries(body, algo)?
+        .into_iter()
+        .filter(|(mode, _, _)| *mode != "160000")
+        .map(|(_, _, oid)| oid)
+        .collect())
+}
+
+type TreeEntry<'a> = (&'a str, &'a [u8], String);
+
+fn parse_tree_entries(body: &[u8], algo: GitHashAlgo) -> Result<Vec<TreeEntry<'_>>> {
     let hash_len = algo.raw_len();
     let mut pos = 0usize;
     let mut out = Vec::new();
@@ -471,21 +488,18 @@ pub fn parse_git_tree_child_oids(body: &[u8], algo: GitHashAlgo) -> Result<Vec<S
         if nul_rel == 0 {
             return Err("GIT_TREE_CORRUPT: empty entry name".to_owned());
         }
+        let name = &body[pos..pos + nul_rel];
         pos += nul_rel + 1;
         if pos + hash_len > body.len() {
             return Err("GIT_TREE_CORRUPT: truncated binary object hash".to_owned());
         }
         let raw_hash = &body[pos..pos + hash_len];
         pos += hash_len;
-        if mode == "160000" {
-            // Gitlink (submodule commit reference) — not stored inside this repository's ODB.
-            continue;
-        }
         let mut hex = String::with_capacity(hash_len * 2);
         for &byte in raw_hash {
             let _ = write!(hex, "{byte:02x}");
         }
-        out.push(hex);
+        out.push((mode, name, hex));
     }
     Ok(out)
 }
@@ -802,21 +816,6 @@ pub fn push_git_refs(
         }
     }
 
-    if ref_cas_ops.is_empty() && desired_head_ref.is_none() {
-        return Ok(GitCloudPushReport {
-            schema_version: GIT_OBJECT_STORE_SCHEMA_VERSION.to_owned(),
-            backend: backend.backend_kind().as_str().to_owned(),
-            git_hash,
-            objects_uploaded: 0,
-            chunks_uploaded: 0,
-            bytes_uploaded: 0,
-            commit_batches: 0,
-            refs: pending_outcomes,
-            head_symbolic_ref: remote_snap.head.map(|h| h.symbolic_ref),
-            ledger_seq: None,
-        });
-    }
-
     // 4. Enumerate reachable Git objects not already anchored by known remote refs.
     let mut rev_list_args: Vec<String> = vec!["rev-list".into(), "--objects".into()];
     for oid in &push_oids {
@@ -849,22 +848,44 @@ pub fn push_git_refs(
         }
     }
 
-    // 5. Read missing Git objects via scoped persistent `git cat-file --batch`, verify exact OIDs,
-    //    and sort strictly bottom-up: blob -> tree -> commit -> tag.
-    struct StagedGitObject {
-        oid: String,
-        kind: GitObjectType,
-        body_len: usize,
-        framed: Vec<u8>,
+    // A target excluded by rev-list --not does not pass through projection
+    // staging below. Check its remote canonical objects and all derived bytes.
+    let mut checked = BTreeSet::new();
+    for (name, target) in &target_refs {
+        if !name.starts_with("refs/heads/") {
+            continue;
+        }
+        if let Some(oid) = target {
+            if !seen_oids.contains(oid) && checked.insert(oid) {
+                projection::verify_reused_tip(backend, oid)?;
+            }
+        }
     }
 
+    if ref_cas_ops.is_empty() && desired_head_ref.is_none() {
+        return Ok(GitCloudPushReport {
+            schema_version: GIT_OBJECT_STORE_SCHEMA_VERSION.to_owned(),
+            backend: backend.backend_kind().as_str().to_owned(),
+            git_hash,
+            objects_uploaded: 0,
+            chunks_uploaded: 0,
+            bytes_uploaded: 0,
+            commit_batches: 0,
+            refs: pending_outcomes,
+            head_symbolic_ref: remote_snap.head.map(|h| h.symbolic_ref),
+            ledger_seq: None,
+        });
+    }
+
+    // 5. Read missing Git objects via scoped persistent `git cat-file --batch`, verify exact OIDs,
+    //    and sort strictly bottom-up: blob -> tree -> commit -> tag.
     let mut staged: Vec<StagedGitObject> = Vec::with_capacity(missing_oids.len());
     if !missing_oids.is_empty() {
         let mut reader = GitBatchReader::open(repo_root)?;
         for oid in &missing_oids {
-            let (actual_oid, kind_str, body) = reader
-                .read_object(oid)?
-                .ok_or_else(|| format!("GIT_OBJECT_MISSING_LOCAL: object {oid} not found in local repo"))?;
+            let (actual_oid, kind_str, body) = reader.read_object(oid)?.ok_or_else(|| {
+                format!("GIT_OBJECT_MISSING_LOCAL: object {oid} not found in local repo")
+            })?;
             if actual_oid != *oid {
                 return Err(format!(
                     "GIT_OBJECT_OID_MISMATCH: local repo returned {actual_oid} for {oid}"
@@ -891,120 +912,27 @@ pub fn push_git_refs(
 
     // 6. Pack into dependency-ordered BinaryObjectRecords (chunks ALWAYS precede their manifest,
     //    and all objects precede ref CAS updates!).
-    let mut upload_records: Vec<BinaryObjectRecord> = Vec::new();
-    let mut objects_uploaded: usize = 0;
-    let mut chunks_uploaded: usize = 0;
-    let mut bytes_uploaded: u64 = 0;
+    let commits: Vec<_> = staged
+        .iter()
+        .filter(|o| o.kind == GitObjectType::Commit)
+        .map(|o| o.oid.clone())
+        .collect();
+    let objects_uploaded = staged.len();
+    let mut upload_records = pack_git_objects(staged, git_hash, inline_threshold, chunk_size)?;
+    let chunks_uploaded = upload_records.len() - objects_uploaded;
+    let bytes_uploaded: u64 = upload_records.iter().map(|o| o.byte_len as u64).sum();
 
-    for obj in staged {
-        let key = git_object_key(&obj.oid)?;
-        if obj.framed.len() <= inline_threshold {
-            let meta = json!({
-                "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
-                "git_oid": obj.oid,
-                "git_type": obj.kind.as_str(),
-                "git_size": obj.body_len as u64,
-                "git_hash": git_hash.as_str(),
-                "chunked": false,
-            });
-            bytes_uploaded = bytes_uploaded.saturating_add(obj.framed.len() as u64);
-            let rec = BinaryObjectRecord::new(key, StoredObjectKind::Raw, obj.framed)?
-                .with_content_type(GIT_OBJECT_CONTENT_TYPE)
-                .with_metadata(meta);
-            upload_records.push(rec);
-            objects_uploaded += 1;
-        } else {
-            let framed_sha256 = sha256_hex(&obj.framed);
-            let total_chunks = obj.framed.len().div_ceil(chunk_size);
-            if total_chunks > MAX_GIT_OBJECT_CHUNKS {
-                return Err(format!(
-                    "GIT_OBJECT_TOO_LARGE: object {} requires {total_chunks} chunks (max {MAX_GIT_OBJECT_CHUNKS})",
-                    obj.oid
-                ));
-            }
-            let mut chunk_keys = Vec::with_capacity(total_chunks);
-            let mut chunk_sha256s = Vec::with_capacity(total_chunks);
-            for (idx, part) in obj.framed.chunks(chunk_size).enumerate() {
-                let ckey = git_object_chunk_key(&obj.oid, idx)?;
-                let csha = sha256_hex(part);
-                chunk_keys.push(ckey.clone());
-                chunk_sha256s.push(csha);
-                bytes_uploaded = bytes_uploaded.saturating_add(part.len() as u64);
-                let crec = BinaryObjectRecord::new(
-                    ckey,
-                    StoredObjectKind::ArchiveChunk,
-                    part.to_vec(),
-                )?
-                .with_content_type("application/octet-stream")
-                .with_metadata(json!({
-                    "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
-                    "git_oid": obj.oid,
-                    "chunk_index": idx as u64,
-                    "chunk_count": total_chunks as u64,
-                }));
-                upload_records.push(crec);
-                chunks_uploaded += 1;
-            }
-            let manifest = ChunkedGitObjectManifest {
-                schema_version: GIT_OBJECT_STORE_SCHEMA_VERSION.to_owned(),
-                git_oid: obj.oid.clone(),
-                git_type: obj.kind,
-                git_hash,
-                git_size: obj.body_len as u64,
-                framed_byte_len: obj.framed.len() as u64,
-                framed_sha256,
-                chunk_keys,
-                chunk_sha256s,
-            };
-            let manifest_bytes = serde_json::to_vec(&manifest)
-                .map_err(|e| format!("serialize chunked Git manifest failed: {e}"))?;
-            bytes_uploaded = bytes_uploaded.saturating_add(manifest_bytes.len() as u64);
-            let mrec = BinaryObjectRecord::new(key, StoredObjectKind::Manifest, manifest_bytes)?
-                .with_content_type(GIT_CHUNKED_MANIFEST_CONTENT_TYPE)
-                .with_metadata(json!({
-                    "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
-                    "git_oid": obj.oid,
-                    "git_type": obj.kind.as_str(),
-                    "git_size": obj.body_len as u64,
-                    "git_hash": git_hash.as_str(),
-                    "chunked": true,
-                    "chunk_count": total_chunks as u64,
-                }));
-            upload_records.push(mrec);
-            objects_uploaded += 1;
-        }
-    }
+    // A commit-specific projection can be staged before the ref CAS. The
+    // accepted revision is selected only through the atomically published ref.
+    projection::stage(repo_root, backend, &commits, &mut upload_records)?;
 
     // 7. Flush object batches within strict HTTP/Postgres bounds.
-    let mut batches: Vec<Vec<BinaryObjectRecord>> = Vec::new();
-    let mut cur_batch: Vec<BinaryObjectRecord> = Vec::new();
-    let mut cur_bytes: usize = 0;
-    for rec in upload_records {
-        if !cur_batch.is_empty()
-            && (cur_batch.len() >= MAX_GIT_COMMIT_BATCH_OBJECTS
-                || cur_bytes.saturating_add(rec.byte_len) > MAX_GIT_COMMIT_BATCH_BYTES)
-        {
-            batches.push(cur_batch);
-            cur_batch = Vec::new();
-            cur_bytes = 0;
-        }
-        cur_bytes = cur_bytes.saturating_add(rec.byte_len);
-        cur_batch.push(rec);
-    }
-    if !cur_batch.is_empty() {
-        batches.push(cur_batch);
-    }
-
-    let mut commit_batches: usize = 0;
-    for batch in batches {
-        backend.commit_atomic(&AtomicCommitRequest {
-            objects: batch,
-            actor: actor.clone(),
-            message: "memoria git-object-store upload batch".to_owned(),
-            ..Default::default()
-        })?;
-        commit_batches += 1;
-    }
+    let mut commit_batches = upload_git_records(
+        backend,
+        &actor,
+        "memoria git-object-store upload batch",
+        upload_records,
+    )?;
 
     // 8. Final atomic commit: CAS-advance all refs + optional git/HEAD + optional audit ledger entry.
     let mut final_objects = Vec::new();
@@ -1028,36 +956,59 @@ pub fn push_git_refs(
     }
 
     let mut ledger_appends = Vec::new();
+    let attempt = crate::storage_backend::fresh_attempt_key()?;
     if opts.record_audit_ledger && !ref_cas_ops.is_empty() {
+        // A name that is absent may have been deleted. Its generation is
+        // determined by the atomic writer, never guessed from absence.
+        let mut refs = json!(pending_outcomes);
+        if let Some(rows) = refs.as_array_mut() {
+            for row in rows {
+                if row["status"] == "created" {
+                    row["generation"] = serde_json::Value::Null;
+                    row["generation_source"] = json!("atomic_receipt");
+                }
+            }
+        }
         let receipt_payload = serde_json::to_vec(&json!({
             "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
+            "publication_id": attempt,
             "git_hash": git_hash.as_str(),
             "objects_uploaded": objects_uploaded,
             "chunks_uploaded": chunks_uploaded,
             "bytes_uploaded": bytes_uploaded,
-            "refs": pending_outcomes,
+            "refs": refs,
         }))
         .map_err(|e| format!("serialize push ledger receipt failed: {e}"))?;
-        let idem_seed = format!(
-            "git-push:{}:{}",
-            sha256_hex(&receipt_payload),
-            ref_cas_ops.len()
-        );
-        let idem_key = format!("gitpush-{}", &sha256_hex(idem_seed.as_bytes())[..32]);
-        let mut ledger_req =
-            LedgerAppendRequest::new(GIT_PUSH_LEDGER_NAME, "git.push", receipt_payload)?;
-        ledger_req.idempotency_key = Some(idem_key);
+        let ledger_req =
+            LedgerAppendRequest::new(GIT_PUSH_LEDGER_NAME, "git.push", receipt_payload)?
+                .with_idempotency_key(attempt.clone());
         ledger_appends.push(ledger_req);
     }
 
-    let final_resp = backend.commit_atomic(&AtomicCommitRequest {
+    let request = AtomicCommitRequest {
         objects: final_objects,
+        idempotency_key: Some(attempt),
         ref_ops: ref_cas_ops,
         ledger_appends,
         actor,
         message: "memoria git-object-store atomic ref advancement".to_owned(),
         ..Default::default()
-    })?;
+    };
+    let final_resp = backend.commit_atomic(&request)?;
+    final_resp.verify_ref_updates(&request.ref_ops)?;
+    if let Some(expected) = request.ledger_appends.first() {
+        let [entry] = final_resp.ledger_entries.as_slice() else {
+            return Err("MEMORIA_PUBLICATION_UNVERIFIED: missing push ledger entry".into());
+        };
+        entry.verify_integrity()?;
+        if entry.ledger_name != expected.ledger_name
+            || entry.entry_kind != expected.entry_kind
+            || entry.idempotency_key != expected.idempotency_key
+            || entry.payload != expected.payload
+        {
+            return Err("MEMORIA_PUBLICATION_UNVERIFIED: push ledger mismatch".into());
+        }
+    }
     commit_batches += 1;
 
     // Reflect exact committed generations returned by the backend.
@@ -1093,6 +1044,181 @@ pub fn push_git_refs(
 // Object Retrieval & Fail-Closed Reassembly (Inline + Chunked > 900 KiB)
 // ============================================================================
 
+struct StagedGitObject {
+    oid: String,
+    kind: GitObjectType,
+    body_len: usize,
+    framed: Vec<u8>,
+}
+
+fn pack_git_objects(
+    staged: Vec<StagedGitObject>,
+    git_hash: GitHashAlgo,
+    inline_threshold: usize,
+    chunk_size: usize,
+) -> Result<Vec<BinaryObjectRecord>> {
+    let mut upload_records = Vec::new();
+    for obj in staged {
+        let key = git_object_key(&obj.oid)?;
+        if obj.framed.len() <= inline_threshold {
+            let meta = json!({
+                "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
+                "git_oid": obj.oid,
+                "git_type": obj.kind.as_str(),
+                "git_size": obj.body_len as u64,
+                "git_hash": git_hash.as_str(),
+                "chunked": false,
+            });
+            let rec = BinaryObjectRecord::new(key, StoredObjectKind::Raw, obj.framed)?
+                .with_content_type(GIT_OBJECT_CONTENT_TYPE)
+                .with_metadata(meta);
+            upload_records.push(rec);
+        } else {
+            let framed_sha256 = sha256_hex(&obj.framed);
+            let total_chunks = obj.framed.len().div_ceil(chunk_size);
+            if total_chunks > MAX_GIT_OBJECT_CHUNKS {
+                return Err(format!(
+                    "GIT_OBJECT_TOO_LARGE: object {} requires {total_chunks} chunks (max {MAX_GIT_OBJECT_CHUNKS})",
+                    obj.oid
+                ));
+            }
+            let mut chunk_keys = Vec::with_capacity(total_chunks);
+            let mut chunk_sha256s = Vec::with_capacity(total_chunks);
+            for (idx, part) in obj.framed.chunks(chunk_size).enumerate() {
+                let ckey = git_object_chunk_key(&obj.oid, idx)?;
+                let csha = sha256_hex(part);
+                chunk_keys.push(ckey.clone());
+                chunk_sha256s.push(csha);
+                let crec =
+                    BinaryObjectRecord::new(ckey, StoredObjectKind::ArchiveChunk, part.to_vec())?
+                        .with_content_type("application/octet-stream")
+                        .with_metadata(json!({
+                            "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
+                            "git_oid": obj.oid,
+                            "chunk_index": idx as u64,
+                            "chunk_count": total_chunks as u64,
+                        }));
+                upload_records.push(crec);
+            }
+            let manifest = ChunkedGitObjectManifest {
+                schema_version: GIT_OBJECT_STORE_SCHEMA_VERSION.to_owned(),
+                git_oid: obj.oid.clone(),
+                git_type: obj.kind,
+                git_hash,
+                git_size: obj.body_len as u64,
+                framed_byte_len: obj.framed.len() as u64,
+                framed_sha256,
+                chunk_keys,
+                chunk_sha256s,
+            };
+            let manifest_bytes = serde_json::to_vec(&manifest)
+                .map_err(|e| format!("serialize chunked Git manifest failed: {e}"))?;
+            let mrec = BinaryObjectRecord::new(key, StoredObjectKind::Manifest, manifest_bytes)?
+                .with_content_type(GIT_CHUNKED_MANIFEST_CONTENT_TYPE)
+                .with_metadata(json!({
+                    "schema_version": GIT_OBJECT_STORE_SCHEMA_VERSION,
+                    "git_oid": obj.oid,
+                    "git_type": obj.kind.as_str(),
+                    "git_size": obj.body_len as u64,
+                    "git_hash": git_hash.as_str(),
+                    "chunked": true,
+                    "chunk_count": total_chunks as u64,
+                }));
+            upload_records.push(mrec);
+        }
+    }
+
+    Ok(upload_records)
+}
+
+/// Flush in dependency order without collecting another copy of the upload.
+fn upload_git_records(
+    backend: &dyn MemoriaStorageBackend,
+    actor: &str,
+    message: &str,
+    records: impl IntoIterator<Item = BinaryObjectRecord>,
+) -> Result<usize> {
+    let mut batches = 0;
+    let mut flush = |objects| -> Result<()> {
+        let mut req = AtomicCommitRequest {
+            objects,
+            actor: actor.to_owned(),
+            message: message.to_owned(),
+            ..Default::default()
+        };
+        loop {
+            match backend.commit_atomic(&req) {
+                Ok(_) => {
+                    batches += 1;
+                    return Ok(());
+                }
+                Err(err) if err.starts_with("MEMORIA_OBJECT_EXISTS:") => {
+                    // An identical subtree or an interrupted upload can have
+                    // published some of the immutable objects. Never convert
+                    // a conflicting create into an overwrite. Each retry must
+                    // remove at least one independently verified object.
+                    let keys: Vec<_> = req
+                        .objects
+                        .iter()
+                        .filter(|o| o.if_none_match)
+                        .map(|o| o.object_key.clone())
+                        .collect();
+                    if keys.is_empty() {
+                        return Err(err);
+                    }
+                    let reply = backend.read_batch(&ReadLookupRequest {
+                        object_keys: keys,
+                        ..Default::default()
+                    })?;
+                    let mut matched = BTreeSet::new();
+                    for found in reply.objects {
+                        found.verify()?;
+                        if !req.objects.iter().any(|o| {
+                            o.if_none_match
+                                && o.object_key == found.object_key
+                                && o.object_kind == found.object_kind
+                                && o.content_type == found.content_type
+                                && o.bytes == found.bytes
+                        }) || !matched.insert(found.object_key)
+                        {
+                            return Err(
+                                "GIT_OBJECT_CONFLICT: incompatible existing immutable object"
+                                    .into(),
+                            );
+                        }
+                    }
+                    if matched.is_empty() {
+                        return Err(err);
+                    }
+                    req.objects
+                        .retain(|o| !o.if_none_match || !matched.contains(&o.object_key));
+                    if req.objects.is_empty() {
+                        return Ok(());
+                    }
+                }
+                Err(err) => return Err(err),
+            }
+        }
+    };
+    let mut pending = Vec::new();
+    let mut bytes = 0usize;
+    for record in records {
+        if !pending.is_empty()
+            && (pending.len() >= MAX_GIT_COMMIT_BATCH_OBJECTS
+                || bytes.saturating_add(record.byte_len) > MAX_GIT_COMMIT_BATCH_BYTES)
+        {
+            flush(std::mem::take(&mut pending))?;
+            bytes = 0;
+        }
+        bytes = bytes.saturating_add(record.byte_len);
+        pending.push(record);
+    }
+    if !pending.is_empty() {
+        flush(pending)?;
+    }
+    Ok(batches)
+}
+
 struct FetchedGitObject {
     oid: String,
     kind: GitObjectType,
@@ -1105,6 +1231,16 @@ fn fetch_and_verify_git_object_batch(
     backend: &dyn MemoriaStorageBackend,
     oids: &[String],
 ) -> Result<Vec<FetchedGitObject>> {
+    fetch_git_batch(backend, oids, None)
+}
+
+// A projection lookup can require the revision manifest in the same
+// request as its commit. Presence only permits independent verification.
+fn fetch_git_batch(
+    backend: &dyn MemoriaStorageBackend,
+    oids: &[String],
+    required_manifest: Option<&str>,
+) -> Result<Vec<FetchedGitObject>> {
     if oids.is_empty() {
         return Ok(Vec::new());
     }
@@ -1116,6 +1252,12 @@ fn fetch_and_verify_git_object_batch(
         keys.push(k);
     }
 
+    if let Some(key) = required_manifest {
+        if keys.len() != 1 {
+            return Err("GIT_PROJECTION_INVALID: expected one commit".into());
+        }
+        keys.push(key.to_owned());
+    }
     let resp = backend.read_batch(&ReadLookupRequest {
         object_keys: keys,
         ..Default::default()
@@ -1124,7 +1266,19 @@ fn fetch_and_verify_git_object_batch(
     let mut returned: BTreeMap<String, BinaryObjectRecord> = BTreeMap::new();
     for obj in resp.objects {
         obj.verify()?;
-        returned.insert(obj.object_key.clone(), obj);
+        if returned.insert(obj.object_key.clone(), obj).is_some() {
+            return Err("GIT_OBJECT_CORRUPT: duplicate object response".into());
+        }
+    }
+    if let Some(key) = required_manifest {
+        if returned.remove(key).is_none_or(|o| {
+            o.object_kind != StoredObjectKind::Manifest || o.content_type != "application/json"
+        }) {
+            return Err("GIT_PROJECTION_INVALID: missing or mistyped manifest".into());
+        }
+    }
+    if returned.keys().any(|k| !key_to_oid.contains_key(k)) {
+        return Err("GIT_OBJECT_CORRUPT: unsolicited object response".into());
     }
 
     let mut out = Vec::with_capacity(oids.len());
@@ -1252,6 +1406,38 @@ fn child_oids_of_git_object(
 // Fetch: S3-Style Binary Object Store -> Local Git Repository
 // ============================================================================
 
+// Send bounded, length-delimited blob groups through Git plumbing. No
+// branch instructions are generated. Each returned object ID must agree
+// with its independently verified framed bytes before any local ref moves.
+fn write_verified_blobs(repo_root: &Path, mut blobs: &[FetchedGitObject]) -> Result<()> {
+    while !blobs.is_empty() {
+        let mut input = Vec::new();
+        let mut count = 0;
+        for obj in blobs.iter().take(96) {
+            if count > 0 && input.len() + obj.body.len() > 8 * 1024 * 1024 {
+                break;
+            }
+            count += 1;
+            input.extend_from_slice(
+                format!("blob\nmark :{count}\ndata {}\n", obj.body.len()).as_bytes(),
+            );
+            input.extend_from_slice(&obj.body);
+            input.extend_from_slice(format!("\nget-mark :{count}\n").as_bytes());
+        }
+        input.extend_from_slice(b"done\n");
+        let output = git_in_dir(repo_root, &["fast-import", "--quiet", "--done"], &input)?;
+        let ids = std::str::from_utf8(&output).map_err(|_| "invalid Git blob response")?;
+        if !ids
+            .lines()
+            .eq(blobs[..count].iter().map(|obj| obj.oid.as_str()))
+        {
+            return Err("GIT_OBJECT_OID_MISMATCH: local Git blob import".into());
+        }
+        blobs = &blobs[count..];
+    }
+    Ok(())
+}
+
 /// Fail-closed fetch of remote Git refs and all reachable missing commits, trees, blobs, and tags
 /// from `backend` into `repo_root`.
 pub fn fetch_git_refs(
@@ -1266,7 +1452,24 @@ pub fn fetch_git_refs(
         ));
     }
 
-    let snap = list_remote_git_refs(backend)?;
+    hydrate_snapshot(
+        repo_root,
+        backend,
+        opts,
+        list_remote_git_refs(backend)?,
+        false,
+    )
+}
+
+// For a fresh clone the caller already selected HEAD and the object format.
+// Reuse exactly that snapshot even if a writer advances the ref mid-clone.
+fn hydrate_snapshot(
+    repo_root: &Path,
+    backend: &dyn MemoriaStorageBackend,
+    opts: &GitCloudFetchOptions,
+    snap: RemoteGitRefsSnapshot,
+    fresh: bool,
+) -> Result<GitCloudFetchReport> {
     let selected_refs: Vec<RefState> = if opts.refs.is_empty() {
         snap.refs
     } else {
@@ -1287,7 +1490,7 @@ pub fn fetch_git_refs(
     for r in &selected_refs {
         validate_git_oid(&r.target_oid)?;
         if visited.insert(r.target_oid.clone()) {
-            if local_object_exists(repo_root, &r.target_oid) {
+            if !fresh && local_object_exists(repo_root, &r.target_oid) {
                 objects_already_local += 1;
             } else {
                 queue.push_back(r.target_oid.clone());
@@ -1314,7 +1517,7 @@ pub fn fetch_git_refs(
             let children = child_oids_of_git_object(obj.kind, &obj.body, algo)?;
             for child in children {
                 if visited.insert(child.clone()) {
-                    if local_object_exists(repo_root, &child) {
+                    if !fresh && local_object_exists(repo_root, &child) {
                         objects_already_local += 1;
                     } else {
                         queue.push_back(child);
@@ -1329,7 +1532,9 @@ pub fn fetch_git_refs(
 
     // Write verified objects into the local Git ODB bottom-up: blob -> tree -> commit -> tag.
     fetched_objects.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.oid.cmp(&b.oid)));
-    for obj in &fetched_objects {
+    let first_non_blob = fetched_objects.partition_point(|o| o.kind == GitObjectType::Blob);
+    write_verified_blobs(repo_root, &fetched_objects[..first_non_blob])?;
+    for obj in &fetched_objects[first_non_blob..] {
         let written_raw = git_in_dir(
             repo_root,
             &["hash-object", "-w", "-t", obj.kind.as_str(), "--stdin"],
@@ -1450,13 +1655,15 @@ pub fn clone_from_cloud(
     git_in_dir(target_dir, &init_args, &[])?;
 
     // Hydrate direct refs (`refs/heads/*`, `refs/tags/*`).
-    let fetch_report = fetch_git_refs(
+    let fetch_report = hydrate_snapshot(
         target_dir,
         backend,
         &GitCloudFetchOptions {
             refs: Vec::new(),
             remote_tracking_name: None,
         },
+        snap,
+        true,
     )?;
 
     // Also populate remote-tracking refs (`refs/remotes/<remote>/*`) on non-bare clones.
@@ -1806,6 +2013,11 @@ fn push_mapped_git_ref(
     }
     objs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     let mut upload_records = Vec::new();
+    let commits: Vec<_> = objs
+        .iter()
+        .filter(|o| o.0 == GitObjectType::Commit)
+        .map(|o| o.1.clone())
+        .collect();
     for (kind, oid, framed, body_len) in objs {
         let key = git_object_key(&oid)?;
         if framed.len() <= MAX_GIT_INLINE_OBJECT_BYTES {
@@ -1861,6 +2073,7 @@ fn push_mapped_git_ref(
         }
     }
     let mut batch = Vec::new();
+    projection::stage(repo_root, backend, &commits, &mut upload_records)?;
     let mut batch_bytes = 0usize;
     for rec in upload_records {
         if !batch.is_empty()

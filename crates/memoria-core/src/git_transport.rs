@@ -5,6 +5,8 @@
 //! Zero Decapod dependencies, zero `gh` CLI invocation, `#![forbid(unsafe_code)]`,
 //! and strictly daemonless (every scoped child process is cleanly reaped on `Drop`).
 
+pub mod control;
+
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -375,14 +377,13 @@ pub fn atomic_update_refs_local(repo_root: &Path, ops: &[RefCasOp]) -> Result<()
             } => {
                 validate_ref_name(ref_name)?;
                 validate_oid(new_oid)?;
-                let old = match expected_old_oid {
-                    Some(o) => {
-                        validate_oid(o)?;
-                        o.as_str()
-                    }
-                    None => ZERO_OID,
-                };
-                script.push_str(&format!("update {ref_name} {new_oid} {old}\n"));
+                if let Some(old) = expected_old_oid {
+                    validate_oid(old)?;
+                    script.push_str(&format!("update {ref_name} {new_oid} {old}\n"));
+                } else {
+                    // Let Git enforce absence using the repository's object format.
+                    script.push_str(&format!("create {ref_name} {new_oid}\n"));
+                }
             }
             RefCasOp::Delete {
                 ref_name,

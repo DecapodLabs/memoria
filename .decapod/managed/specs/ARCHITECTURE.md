@@ -4,6 +4,12 @@ The test profile emits line tables for file and line diagnostics. Full debug typ
 
 Group related integration modules under Cargo-discovered suite entry points. Each suite links the application once and imports the shared fixture helpers once. Keep tests that change the process working directory, relaunch their own harness or require a dedicated fixture path in separate binaries.
 
+## Knowledge derived from immutable Git history (#260, #270, #271)
+
+The standalone core keeps its two required dependencies. Publication attempts and private staging refs share one 128-bit identifier source on Linux and macOS.
+
+The object store walks native Git commits and trees, recognizes the knowledge subtree and reconstructs a classic snapshot or a wide Glacier graph. Derived buckets carry records and adjacency. Identical content can be reused by later revisions. A revision manifest binds the source commit and tree to the derived objects. Materialize referenced objects before the manifest and publish refs only after staging. Canonical Git bytes remain sufficient for verification and repair. Unreferenced staged bytes confer no authority. The storage interface also supports staging commits with explicit parent order without a checkout.
+
 ## Read-only index checks
 
 Check the disposable partition manifest, hashes and visible rank document bindings separately from the canonical snapshot. Reuse the archive module and codec.
@@ -300,8 +306,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
+- Repository signal fingerprint: `f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

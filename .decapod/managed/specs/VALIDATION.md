@@ -4,6 +4,10 @@ Check the workspace manifest against the reviewed inventory. Confirm automatic d
 
 Compare Cargo target discovery before and after each move. Account for each old target exactly once, either as a standalone binary or an imported module. Check test bodies and attributes against the previous sources, then run the full repository proof including the exact retrieval, schema and cloud commands.
 
+## Revision and recovery controls (#260, #269, #270, #272, #279)
+
+Exercise the core object store, lease publication, control synchronization and pinned Glacier suites. Include divergent equal-tree siblings, stale generation after ref recreation, missing or corrupt manifests, changed edge bytes, wide records and archive overflow. In the CLI suite use real Git worktrees, an occupied index lock, local and untracked edits, an unborn branch, interruption and lost acknowledgement. Verify failure leaves recoverable state and retry confirms the exact checkout. Distinguish in-memory tests from transport and deployment qualification.
+
 ## Read-only index checks
 
 Exercise a missing manifest, corrupt and oversized rank files, explicit rebuild, archived source, persistent disagreement, unchanged refs and withdrawn guidance in disposable stores.
@@ -232,7 +236,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
+- Repository signal fingerprint: `f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -4,6 +4,12 @@ The lighter debug format leaves test assertions and overflow checks enabled. Tim
 
 Keep process-global mutations isolated from concurrent test modules. Fixtures within each suite use independent temporary paths. Keep the required command contract and toolchain restrictions intact when refreshing the reviewed inventory after a release.
 
+## Publication and custody boundaries (#269, #272, #274, #277)
+
+Read the entire identifier from the operating system random device. Fail closed if the platform has no supported source, the device cannot be opened or the read is incomplete. A retry reuses the original operation key.
+
+A graph manifest authenticates no writer. Verify the Git object identity, object kind, media type and bytes independently. Retain a monotonically increasing ref fence through deletion and recreation. Reject stale lease generations at atomic publication and treat expiry as an exclusive boundary. Refuse missing, duplicate and inconsistent publication receipts. Equal tree contents alone cannot establish ancestry. Neither a cached revision nor a successful historical read grants current access.
+
 ## Read-only index checks
 
 Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.
@@ -269,7 +275,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
+- Repository signal fingerprint: `f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

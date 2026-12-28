@@ -207,6 +207,14 @@
       "proof_refs": [
         "Cargo.toml"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-m291",
+      "summary": "Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+      "input_digest": "sha256:cb47baba60963240504e49e12244f3301f8967569c933ca38360c81de4bbd918",
+      "proof_refs": [
+        "Cargo.toml"
+      ]
     }
   ],
   "intents": {
@@ -250,34 +258,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
-          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
-          "spec_material_hash": "2cfecc4db798f85cfbfb21504173618751077599cc254245d9c44afaaa38e57f"
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "28b4b71ef19edae17e6a94b6c61f8a4522db053769d5ed71345b621f2a10b59c",
+          "spec_material_hash": "0949c7e70e75d36619b19a74fc09992424bd0ec30255e7cff3c07deb643701b9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
-          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
-          "spec_material_hash": "d79766a903d955cc3d43203fa74adc494c763b8150fa371bd01c7e98e5806216"
+          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "28b4b71ef19edae17e6a94b6c61f8a4522db053769d5ed71345b621f2a10b59c",
+          "spec_material_hash": "21b3888148d57bd55132f9f32fb0cdf8413fa7f5535b0849c5d477e340169e1d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
-          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
-          "spec_material_hash": "c4e46d20456b0182bcb7773b3a0481603e65f4d2e623f8f4816a07f03ae7437b"
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "28b4b71ef19edae17e6a94b6c61f8a4522db053769d5ed71345b621f2a10b59c",
+          "spec_material_hash": "43d517b8d97f97cbeeeaf8e0a2d79f263af198529099d2934760493e50ea5f17"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
-          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
-          "spec_material_hash": "076613a90929dcfce8703da669c2a7ade8350c2f85eade43a3133a0a72ebc131"
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "28b4b71ef19edae17e6a94b6c61f8a4522db053769d5ed71345b621f2a10b59c",
+          "spec_material_hash": "5b45cdac1bc8428c4d1f3e01be166ad17a6791808f937a64d34e7530dfa264b9"
         }
       ],
       "state": "APPROVED",
@@ -288,14 +296,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798424257Z"
+      "updated_at": "1798424477Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:3897f0851c1ac61a5da2bac0d821ddb2353a13cfba648115680bc35353b0e8b0",
+      "artifact_hash": "sha256:eeaecab4c8d8ac8b42b1c348d0429d630eca1a025bc407f374f732ef36ffc9a5",
       "checks": [
         {
           "name": "cold_journey",
@@ -442,10 +450,17 @@
             "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 13
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:14",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 14
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 13,
+        "next_sequence": 14,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
@@ -775,6 +790,92 @@
                 ],
                 "sequence": 13,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit --no-ff 5cf804d9e8f56e1525e5f9344bc4a05457801f05",
+                "custody_event_id": "event:14",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "Cargo.toml",
+                  "GEMINI.md",
+                  "docs/benchmarks/backlog-222-227-qualification.md",
+                  "docs/benchmarks/issue-138-168-172-qualification.md",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "docs/benchmarks/issue-169-ibc-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  "docs/examples.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+                  "tests/capture_and_lineage/capture_latency.rs",
+                  "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+                  "tests/capture_and_lineage/ingest.rs",
+                  "tests/capture_and_lineage/lifecycle.rs",
+                  "tests/capture_and_lineage/lineage_and_edges.rs",
+                  "tests/capture_and_lineage/lineage_qualification.rs",
+                  "tests/capture_and_lineage/main.rs",
+                  "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+                  "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+                  "tests/cli_and_distribution/dependency_review.rs",
+                  "tests/cli_and_distribution/main.rs",
+                  "tests/cli_and_distribution/mascot.rs",
+                  "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+                  "tests/cli_and_distribution/protected_pr.rs",
+                  "tests/cli_and_distribution/unattended_update_trust.rs",
+                  "tests/cli_and_distribution/upgrade.rs",
+                  "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+                  "tests/collaboration/cross_client_qualification.rs",
+                  "tests/collaboration/external_config_and_two_device_releases.rs",
+                  "tests/collaboration/local_conversations_115_116.rs",
+                  "tests/collaboration/main.rs",
+                  "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+                  "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+                  "tests/collaboration/selective_publish_and_follow_196_195.rs",
+                  "tests/collaboration/share_reading_cited.rs",
+                  "tests/collaboration/shared_second_brain_194.rs",
+                  "tests/knowledge_qualification/extended_qualification_126.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+                  "tests/knowledge_qualification/qualification.rs",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+                  "tests/knowledge_qualification/qualification_223_227.rs",
+                  "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+                  "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+                  "tests/recall/bitemporal_known_answer.rs",
+                  "tests/recall/evolving_relevance_132.rs",
+                  "tests/recall/fuzzy_retrieval_133.rs",
+                  "tests/recall/main.rs",
+                  "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/recall/provenance_and_recall.rs",
+                  "tests/recall/recall_ablation_views_librarian_117_123.rs",
+                  "tests/recall/retrieval.rs",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "Retain signed history and reconcile against 5cf804d9e8f56e1525e5f9344bc4a05457801f05. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 14,
+                "validation_findings": []
               }
             ]
           }
@@ -794,6 +895,7 @@
         "git diff --check \"$ref\"",
         "git diff --check MERGE_HEAD",
         "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
+        "git merge --no-commit --no-ff 5cf804d9e8f56e1525e5f9344bc4a05457801f05",
         "rustfmt --edition 2021 --check --config skip_children=true tests/*/main.rs"
       ],
       "destination": "pull request",
@@ -804,6 +906,7 @@
         "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Full validation requires this candidate and the accepted target.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 5cf804d9e8f56e1525e5f9344bc4a05457801f05. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target.",
         "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268.",
         "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged.",
         "The grouped test build with line tables completed compilation in 188 seconds. The walkthrough link checker found obsolete paths in docs/examples.md. Retain the check and repair the paths to the same modules.",
