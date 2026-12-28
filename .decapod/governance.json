@@ -199,6 +199,14 @@
       "proof_refs": [
         ".decapod/managed/specs/VALIDATION.md"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-pin205",
+      "summary": "Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
+      "input_digest": "sha256:4fcda5a8c916c8f8afc5639efe4040ac71a3dfe77549fd37fb80656f4282535e",
+      "proof_refs": [
+        "Cargo.toml"
+      ]
     }
   ],
   "intents": {
@@ -242,33 +250,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
+          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
           "spec_material_hash": "2cfecc4db798f85cfbfb21504173618751077599cc254245d9c44afaaa38e57f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
+          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
+          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
           "spec_material_hash": "d79766a903d955cc3d43203fa74adc494c763b8150fa371bd01c7e98e5806216"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
+          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
           "spec_material_hash": "c4e46d20456b0182bcb7773b3a0481603e65f4d2e623f8f4816a07f03ae7437b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
+          "reviewed_diff_fingerprint": "098a9a1ee6070a66429d72200e1aeba0eefdf8e8a303840429cb27244d28ae9d",
           "spec_material_hash": "076613a90929dcfce8703da669c2a7ade8350c2f85eade43a3133a0a72ebc131"
         }
       ],
@@ -280,14 +288,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798417289Z"
+      "updated_at": "1798424257Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:8c9ea35a7d6347b64e34eefc7e560abff4ee9f68222d7c511dff3daaff86d376",
+      "artifact_hash": "sha256:3897f0851c1ac61a5da2bac0d821ddb2353a13cfba648115680bc35353b0e8b0",
       "checks": [
         {
           "name": "cold_journey",
@@ -427,10 +435,17 @@
             "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 12
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:13",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 13
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 12,
+        "next_sequence": 13,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
@@ -737,6 +752,29 @@
                 ],
                 "sequence": 12,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --refresh-specs --format json",
+                "custody_event_id": "event:13",
+                "observations": [
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "GEMINI.md",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 13,
+                "validation_findings": []
               }
             ]
           }
@@ -750,8 +788,10 @@
         "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh",
         "decapod validate --format json",
+        "decapod validate --refresh-specs --format json",
         "decapod workspace reconcile --apply --base-branch main --json",
         "git diff --check",
+        "git diff --check \"$ref\"",
         "git diff --check MERGE_HEAD",
         "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
         "rustfmt --edition 2021 --check --config skip_children=true tests/*/main.rs"
@@ -763,6 +803,7 @@
         "Bound all four spec reviews to signed merge 9d76cabd20bba0f8bc16bf357609243679b0bc37. The pre-commit comparison used the earlier base.",
         "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target.",
         "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268.",
         "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged.",
         "The grouped test build with line tables completed compilation in 188 seconds. The walkthrough link checker found obsolete paths in docs/examples.md. Retain the check and repair the paths to the same modules.",
