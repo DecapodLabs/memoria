@@ -313,6 +313,22 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         }
     }
 
+    // Read before any lease-dependent decision. The same atomic commit that
+    // changes the lease or frontier advances this task's compare-and-swap
+    // guard. This also fences the first claim when no lease exists yet.
+    // The target reuses an immutable object from the transaction. It is
+    // never consulted for lease contents, ownership or frontier state.
+    fn task_fence(&self, id: &str) -> Result<impl FnOnce(&str) -> StorageRefCasOp> {
+        let ref_name = format!("refs/decapod/task-fences/{id}");
+        let previous = self.backend.get_ref(&ref_name)?;
+        Ok(move |oid: &str| StorageRefCasOp::Update {
+            ref_name,
+            new_oid: oid.to_owned(),
+            expected_generation: previous.as_ref().map(|r| r.generation),
+            expected_oid: previous.map(|r| r.target_oid),
+        })
+    }
+
     fn lease_ref(task_id: &str) -> Result<String> {
         validate_safe_id("task_id", task_id)?;
         Ok(format!("{REF_LEASES_PREFIX}{task_id}"))
@@ -469,9 +485,12 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         expected_lease: Option<(&str, u64)>,
     ) -> Result<TodoItem> {
         validate_safe_id("todo_id", todo_id)?;
+        let fence = self.task_fence(todo_id)?;
         let (mut frontier, prev_ref) = self.load_frontier()?;
         if !frontier.todos.contains_key(todo_id) {
-            return Err(format!("DECAPOD_TODO_NOT_FOUND: todo '{todo_id}' not found"));
+            return Err(format!(
+                "DECAPOD_TODO_NOT_FOUND: todo '{todo_id}' not found"
+            ));
         }
 
         // Enforce exclusive lease fencing if an active lease exists or caller asserted one.
@@ -485,7 +504,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
                         ls.holder, ls.lease_generation, ls.released
                     ));
                 }
-                if ls.expires_at_unix < update.now_unix {
+                if ls.expires_at_unix <= update.now_unix {
                     return Err(format!(
                         "DECAPOD_LEASE_EXPIRED: lease for '{todo_id}' expired at {}",
                         ls.expires_at_unix
@@ -497,7 +516,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
                     "DECAPOD_LEASE_FENCE: no active lease exists for '{todo_id}'"
                 ));
             }
-            (None, Some((ls, _))) if !ls.released && ls.expires_at_unix >= update.now_unix => {
+            (None, Some((ls, _))) if !ls.released && ls.expires_at_unix > update.now_unix => {
                 if ls.holder != self.actor {
                     return Err(format!(
                         "DECAPOD_LEASE_HELD: todo '{todo_id}' is actively leased by '{}' (gen {})",
@@ -572,12 +591,15 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
 
         self.backend.commit_atomic(&AtomicCommitRequest {
             objects: vec![obj],
-            ref_ops: vec![StorageRefCasOp::Update {
-                ref_name: REF_FRONTIER_ACTIVE.to_owned(),
-                new_oid: oid,
-                expected_oid: prev_ref.as_ref().map(|r| r.target_oid.clone()),
-                expected_generation: prev_ref.as_ref().map(|r| r.generation),
-            }],
+            ref_ops: vec![
+                fence(&oid),
+                StorageRefCasOp::Update {
+                    ref_name: REF_FRONTIER_ACTIVE.to_owned(),
+                    new_oid: oid,
+                    expected_oid: prev_ref.as_ref().map(|r| r.target_oid.clone()),
+                    expected_generation: prev_ref.as_ref().map(|r| r.generation),
+                },
+            ],
             ledger_appends: vec![audit],
             actor: self.actor.clone(),
             repository_scope: self.repository_scope.clone(),
@@ -599,9 +621,12 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         now_unix: u64,
     ) -> Result<TodoItem> {
         validate_safe_id("todo_id", todo_id)?;
+        let fence = self.task_fence(todo_id)?;
         let (mut frontier, prev_frontier_ref) = self.load_frontier()?;
         let Some(existing) = frontier.todos.get(todo_id) else {
-            return Err(format!("DECAPOD_TODO_NOT_FOUND: todo '{todo_id}' not found"));
+            return Err(format!(
+                "DECAPOD_TODO_NOT_FOUND: todo '{todo_id}' not found"
+            ));
         };
         if existing.status == TodoStatus::Done {
             return Err(format!(
@@ -628,7 +653,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         if lease.released
             || lease.holder != holder
             || lease.lease_generation != lease_generation
-            || lease.expires_at_unix < now_unix
+            || lease.expires_at_unix <= now_unix
         {
             return Err(format!(
                 "DECAPOD_LEASE_FENCE: invalid or expired lease for '{todo_id}' (holder={}, gen={}, released={}, expires={})",
@@ -685,6 +710,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         self.backend.commit_atomic(&AtomicCommitRequest {
             objects: vec![frontier_obj, lease_obj],
             ref_ops: vec![
+                fence(&lease_oid),
                 StorageRefCasOp::Update {
                     ref_name: REF_FRONTIER_ACTIVE.to_owned(),
                     new_oid: frontier_oid,
@@ -720,6 +746,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         now_unix: u64,
     ) -> Result<LeaseState> {
         validate_safe_id("task_id", task_id)?;
+        let fence = self.task_fence(task_id)?;
         validate_safe_id("holder", holder)?;
         if ttl_secs == 0 {
             return Err("lease ttl_secs must be > 0".into());
@@ -773,12 +800,15 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
 
         self.backend.commit_atomic(&AtomicCommitRequest {
             objects: vec![obj],
-            ref_ops: vec![StorageRefCasOp::Update {
-                ref_name,
-                new_oid: oid,
-                expected_oid,
-                expected_generation: expected_ref_gen,
-            }],
+            ref_ops: vec![
+                fence(&oid),
+                StorageRefCasOp::Update {
+                    ref_name,
+                    new_oid: oid,
+                    expected_oid,
+                    expected_generation: expected_ref_gen,
+                },
+            ],
             ledger_appends: vec![audit],
             actor: holder.to_owned(),
             repository_scope: self.repository_scope.clone(),
@@ -798,6 +828,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         now_unix: u64,
     ) -> Result<LeaseState> {
         validate_safe_id("task_id", task_id)?;
+        let fence = self.task_fence(task_id)?;
         validate_safe_id("holder", holder)?;
         if ttl_secs == 0 {
             return Err("lease ttl_secs must be > 0".into());
@@ -811,7 +842,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         if prev.released
             || prev.holder != holder
             || prev.lease_generation != expected_generation
-            || prev.expires_at_unix < now_unix
+            || prev.expires_at_unix <= now_unix
         {
             return Err(format!(
                 "DECAPOD_LEASE_FENCE: cannot renew lease for '{task_id}' (holder={}, gen={}, released={}, expires={})",
@@ -838,12 +869,15 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
 
         self.backend.commit_atomic(&AtomicCommitRequest {
             objects: vec![obj],
-            ref_ops: vec![StorageRefCasOp::Update {
-                ref_name,
-                new_oid: oid,
-                expected_oid: Some(rs.target_oid),
-                expected_generation: Some(rs.generation),
-            }],
+            ref_ops: vec![
+                fence(&oid),
+                StorageRefCasOp::Update {
+                    ref_name,
+                    new_oid: oid,
+                    expected_oid: Some(rs.target_oid),
+                    expected_generation: Some(rs.generation),
+                },
+            ],
             actor: holder.to_owned(),
             repository_scope: self.repository_scope.clone(),
             message: format!("decapod lease renew {task_id}"),
@@ -861,6 +895,7 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         now_unix: u64,
     ) -> Result<LeaseState> {
         validate_safe_id("task_id", task_id)?;
+        let fence = self.task_fence(task_id)?;
         let ref_name = Self::lease_ref(task_id)?;
         let Some((prev, rs)) = self.load_json_by_ref::<LeaseState>(&ref_name)? else {
             return Err(format!(
@@ -904,12 +939,15 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
 
         self.backend.commit_atomic(&AtomicCommitRequest {
             objects: vec![obj],
-            ref_ops: vec![StorageRefCasOp::Update {
-                ref_name,
-                new_oid: oid,
-                expected_oid: Some(rs.target_oid),
-                expected_generation: Some(rs.generation),
-            }],
+            ref_ops: vec![
+                fence(&oid),
+                StorageRefCasOp::Update {
+                    ref_name,
+                    new_oid: oid,
+                    expected_oid: Some(rs.target_oid),
+                    expected_generation: Some(rs.generation),
+                },
+            ],
             ledger_appends: vec![audit],
             actor: holder.to_owned(),
             repository_scope: self.repository_scope.clone(),
@@ -932,7 +970,9 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
     /// Returns the raw `LeaseState` including released history and monotonic generation.
     pub fn lease_inspect(&self, task_id: &str) -> Result<Option<LeaseState>> {
         let ref_name = Self::lease_ref(task_id)?;
-        Ok(self.load_json_by_ref::<LeaseState>(&ref_name)?.map(|(ls, _)| ls))
+        Ok(self
+            .load_json_by_ref::<LeaseState>(&ref_name)?
+            .map(|(ls, _)| ls))
     }
 
     // ------------------------------------------------------------------------
@@ -1189,10 +1229,12 @@ impl<B: MemoriaStorageBackend> DecapodStateMachine<B> {
         reason: &str,
         now_unix: u64,
     ) -> Result<NativeCaptureReceipt> {
-        let existing = self
-            .backend
-            .get_v2_record(id)?
-            .ok_or_else(|| format!("DECAPOD_KNOWLEDGE_NOT_FOUND: record '{}' not found", id.to_hex()))?;
+        let existing = self.backend.get_v2_record(id)?.ok_or_else(|| {
+            format!(
+                "DECAPOD_KNOWLEDGE_NOT_FOUND: record '{}' not found",
+                id.to_hex()
+            )
+        })?;
 
         let tombstone = GlacierV2Record {
             record_id: id,

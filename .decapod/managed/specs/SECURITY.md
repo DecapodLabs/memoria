@@ -1,3 +1,9 @@
+## Publication and custody boundaries (#269, #272, #274, #277)
+
+Read the entire identifier from the operating system random device. Fail closed if the platform has no supported source, the device cannot be opened or the read is incomplete. A retry reuses the original operation key.
+
+A graph manifest authenticates no writer. Verify the Git object identity, object kind, media type and bytes independently. Retain a monotonically increasing ref fence through deletion and recreation. Reject stale lease generations at atomic publication and treat expiry as an exclusive boundary. Refuse missing, duplicate and inconsistent publication receipts. Equal tree contents alone cannot establish ancestry. Neither a cached revision nor a successful historical read grants current access.
+
 ## Read-only index checks
 
 Exclude withdrawn and expired assertions from scoped review. Reject cache symlinks and unexpected partition names. Return no private filenames or out-of-scope identifiers.
@@ -263,7 +269,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `4a57a23dc6362af170b44f944d187f69b5632789967e26958b3ceabdfb2e01c9`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (49 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `6ab6548ef523d73fcef069478e30691480533f780108b0f735a8f475d0469a67`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

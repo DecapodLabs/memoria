@@ -1309,6 +1309,259 @@ pub(crate) fn sync_with_policy_pinned(
     }))
 }
 
+// A worktree-local intent survives interruption between read-tree and ref
+// commit. It never supplies an object to install. A retry must independently
+// select the same branch, predecessor and tree from the current sync inputs.
+fn checkout_intent(root: &std::path::Path) -> Result<std::path::PathBuf> {
+    let raw =
+        memoria_core::git_transport::git_in_dir(root, &["rev-parse", "--absolute-git-dir"], &[])?;
+    let dir = std::str::from_utf8(&raw).map_err(|_| "invalid Git directory")?;
+    Ok(std::path::Path::new(dir.trim_end_matches('\n')).join("memoria-cloud-checkout"))
+}
+
+fn reject_hidden_changes(root: &std::path::Path) -> Result<()> {
+    let git = |args: &[&str]| memoria_core::git_transport::git_in_dir(root, args, &[]);
+    // Never let a hidden tracked modification masquerade as a clean tree.
+    if git(&["ls-files", "-v", "-z"])?
+        .split(|b| *b == 0)
+        .any(|entry| {
+            entry
+                .first()
+                .is_some_and(|flag| *flag == b'S' || flag.is_ascii_lowercase())
+        })
+    {
+        return Err("cloud-git sync: checkout has hidden or sparse entries".into());
+    }
+    Ok(())
+}
+
+fn verify_checkout(root: &std::path::Path, branch: &str, new: &str) -> Result<()> {
+    let git = |args: &[&str]| memoria_core::git_transport::git_in_dir(root, args, &[]);
+    if git(&["symbolic-ref", "-q", "HEAD"])? != format!("{branch}\n").as_bytes() {
+        return Err("cloud-git sync: active branch changed".into());
+    }
+    git(&["diff-index", "--quiet", "--cached", new, "--"])?;
+    git(&["diff-files", "--quiet", "--ignore-submodules=none", "--"])?;
+    Ok(())
+}
+
+struct CheckoutIntent {
+    branch: String,
+    old: Option<String>,
+    tree: Vec<u8>,
+}
+
+fn pending_checkout(root: &std::path::Path) -> Result<Option<CheckoutIntent>> {
+    let data = match std::fs::read(checkout_intent(root)?) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+        Ok(data) => data,
+    };
+    let (branch, old, tree) = serde_json::from_slice(&data)
+        .map_err(|_| "cloud-git sync: unreadable pending checkout, inspect local changes")?;
+    Ok(Some(CheckoutIntent { branch, old, tree }))
+}
+
+fn confirm_cloud_checkout(root: &std::path::Path, branch: &str, new: &str) -> Result<()> {
+    use memoria_core::git_transport::{git_in_dir, resolve_ref_opt};
+    let intent = pending_checkout(root)?.ok_or("cloud-git sync: missing checkout intent")?;
+    if intent.branch != branch
+        || intent.tree != git_in_dir(root, &["rev-parse", &format!("{new}^{{tree}}")], &[])?
+        || resolve_ref_opt(root, branch)?.as_deref() != Some(new)
+    {
+        return Err(
+            "cloud-git sync: pending checkout differs from HEAD, inspect local changes".into(),
+        );
+    }
+    reject_hidden_changes(root)?;
+    verify_checkout(root, branch, new)?;
+    std::fs::remove_file(checkout_intent(root)?).map_err(|e| e.to_string())
+}
+
+/// Keep the expected HEAD locked through checkout. Dropping the transaction input
+/// before commit aborts the ref update. Never reset a user's files on failure.
+fn integrate_cloud_tip(
+    root: &std::path::Path,
+    branch: &str,
+    old: Option<&str>,
+    new: &str,
+    current: bool,
+) -> Result<()> {
+    use memoria_core::git_transport::{atomic_update_refs_local, git_binary, git_in_dir, RefCasOp};
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::{Command, Stdio};
+
+    let git = |args: &[&str]| git_in_dir(root, args, &[]);
+    let checkout = current && git(&["rev-parse", "--is-bare-repository"])? == b"false\n";
+    let marker = format!("branch {branch}");
+    let holders = git(&["worktree", "list", "--porcelain", "-z"])?
+        .split(|b| *b == 0)
+        .filter(|line| *line == marker.as_bytes())
+        .count();
+    if holders > usize::from(checkout) {
+        return Err(format!(
+            "cloud-git sync: {branch} is checked out in another worktree"
+        ));
+    }
+    if !checkout {
+        return atomic_update_refs_local(
+            root,
+            &[RefCasOp::Update {
+                ref_name: branch.to_owned(),
+                new_oid: new.to_owned(),
+                expected_old_oid: old.map(str::to_owned),
+            }],
+        );
+    }
+    // Only literal object IDs may enter the line-oriented update-ref protocol.
+    for oid in [Some(new), old].into_iter().flatten() {
+        if !matches!(oid.len(), 40 | 64) || !oid.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("cloud-git sync: invalid object ID".into());
+        }
+    }
+    let mut child = Command::new(git_binary())
+        .current_dir(root)
+        .args(["--no-replace-objects", "update-ref", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        // Keep protocol failures in the CLI's structured error response.
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let mut input = child.stdin.take().expect("piped update-ref stdin");
+    let mut output = BufReader::new(child.stdout.take().expect("piped update-ref stdout"));
+    let outcome = (|| -> Result<()> {
+        let op = match old {
+            Some(prev) => format!("update HEAD {new} {prev}"),
+            None => format!("create HEAD {new}"),
+        };
+        writeln!(input, "start\n{op}\nprepare").map_err(|e| e.to_string())?;
+        for expected in ["start: ok\n", "prepare: ok\n"] {
+            let mut line = String::new();
+            output.read_line(&mut line).map_err(|e| e.to_string())?;
+            if line != expected {
+                return Err("cloud-git sync: could not lock expected HEAD".into());
+            }
+        }
+        checkout_cloud_tip(root, branch, old, new)?;
+        writeln!(input, "commit").map_err(|e| e.to_string())?;
+        let mut ack = String::new();
+        output.read_line(&mut ack).map_err(|e| e.to_string())?;
+        if ack != "commit: ok\n" {
+            return Err(
+                "cloud-git sync: missing HEAD commit acknowledgement, inspect local changes".into(),
+            );
+        }
+        Ok(())
+    })();
+    drop(input);
+    let status = child.wait().map_err(|e| e.to_string())?;
+    outcome?;
+    if !status.success() {
+        return Err(
+            "cloud-git sync: HEAD commit failed after checkout, inspect local changes".into(),
+        );
+    }
+    verify_checkout(root, branch, new)?;
+    if memoria_core::git_transport::resolve_ref_opt(root, branch)?.as_deref() != Some(new) {
+        return Err("cloud-git sync: committed branch changed, inspect local changes".into());
+    }
+    confirm_cloud_checkout(root, branch, new)
+}
+
+fn checkout_cloud_tip(
+    root: &std::path::Path,
+    branch: &str,
+    old: Option<&str>,
+    new: &str,
+) -> Result<()> {
+    let git = |args: &[&str]| memoria_core::git_transport::git_in_dir(root, args, &[]);
+    if git(&["symbolic-ref", "-q", "HEAD"])? != format!("{branch}\n").as_bytes() {
+        return Err("cloud-git sync: active branch changed".into());
+    }
+    let path = checkout_intent(root)?;
+    let tree = git(&["rev-parse", &format!("{new}^{{tree}}")])?;
+    let intent = serde_json::to_vec(&(branch, old, tree)).map_err(|e| e.to_string())?;
+    let pending = match std::fs::read(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.to_string()),
+        Ok(data) if data == intent => true,
+        Ok(_) => {
+            return Err("cloud-git sync: another checkout is pending, inspect local changes".into())
+        }
+    };
+    reject_hidden_changes(root)?;
+    if pending && verify_checkout(root, branch, new).is_ok() {
+        return Ok(());
+    }
+    if !git(&[
+        "--no-optional-locks",
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=no",
+        "--ignore-submodules=none",
+    ])?
+    .is_empty()
+    {
+        return Err("cloud-git sync: preserve local changes before updating the checkout".into());
+    }
+    let base = match old {
+        Some(prev) => prev.to_owned(),
+        None => String::from_utf8_lossy(&git(&["mktree"])?)
+            .trim()
+            .to_owned(),
+    };
+    // Git permits a two-tree checkout to overwrite ignored files. Check
+    // actual incoming additions (including rename targets) without treating
+    // unrelated untracked backend metadata as user edits.
+    let added = git(&[
+        "diff-tree",
+        "-r",
+        "-z",
+        "--no-renames",
+        "--name-only",
+        "--diff-filter=A",
+        &base,
+        new,
+        "--",
+    ])?;
+    for entry in added.split(|b| *b == 0).filter(|s| !s.is_empty()) {
+        let name = std::str::from_utf8(entry).map_err(|_| "invalid checkout path")?;
+        let mut path = root.to_path_buf();
+        let mut components = std::path::Path::new(name).components().peekable();
+        while let Some(part) = components.next() {
+            let std::path::Component::Normal(part) = part else {
+                return Err("invalid checkout path".into());
+            };
+            path.push(part);
+            match path.symlink_metadata() {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+                Err(e) => return Err(e.to_string()),
+                Ok(meta) if meta.is_dir() && components.peek().is_some() => {}
+                Ok(_) => {
+                    return Err("cloud-git sync: incoming path collides with a local entry".into())
+                }
+            }
+        }
+    }
+    if !pending {
+        use std::io::Write;
+        let mut file = std::fs::File::create_new(&path).map_err(|e| e.to_string())?;
+        file.write_all(&intent)
+            .and_then(|_| file.sync_all())
+            .map_err(|e| e.to_string())?;
+    }
+    git(&["read-tree", "-u", "-m", &base, new]).map_err(|e| {
+        // A locked index may have prevented all changes. A partial change
+        // remains journaled for a checked retry, never an automatic reset.
+        if verify_checkout(root, branch, &base).is_ok() {
+            let _ = std::fs::remove_file(&path);
+        }
+        format!("cloud-git sync: {e}. Check local files and retry sync with the same inputs")
+    })?;
+    verify_checkout(root, branch, new)
+}
+
 /// Bidirectional Git-structured cloud synchronization against any [`memoria_core::storage_backend::MemoriaStorageBackend`]
 /// (e.g., DPoP-authenticated PostgreSQL/Supabase S3-style object store via `dactyl-db`).
 ///
@@ -1327,9 +1580,7 @@ pub fn sync_git_with_cloud(
         fetch_git_refs, normalize_git_ref_name, push_git_refs, GitCloudFetchOptions,
         GitCloudPushOptions, GIT_OBJECT_STORE_SCHEMA_VERSION,
     };
-    use memoria_core::git_transport::{
-        atomic_update_refs_local, git_in_dir, is_bare_git_repository, resolve_ref_opt, RefCasOp,
-    };
+    use memoria_core::git_transport::{git_in_dir, resolve_ref_opt};
 
     let remote_name = if remote_name.trim().is_empty() {
         "cloud"
@@ -1343,14 +1594,15 @@ pub fn sync_git_with_cloud(
 
     let full_ref = match branch_override.map(str::trim).filter(|s| !s.is_empty()) {
         Some(b) => normalize_git_ref_name(b)?,
-        None => head_sym.clone().unwrap_or_else(|| "refs/heads/main".to_owned()),
+        None => head_sym
+            .clone()
+            .unwrap_or_else(|| "refs/heads/main".to_owned()),
     };
     let branch_short = full_ref
         .strip_prefix("refs/heads/")
         .unwrap_or(full_ref.as_str())
         .to_owned();
     let is_current_branch = head_sym.as_deref() == Some(full_ref.as_str());
-    let is_bare = is_bare_git_repository(repo_root);
 
     // 1. Fetch remote ref and all reachable objects into tracking ref.
     let fetch_report = fetch_git_refs(
@@ -1369,6 +1621,26 @@ pub fn sync_git_with_cloud(
         .map(|r| r.oid.clone());
     let local_oid = resolve_ref_opt(repo_root, &full_ref)?;
 
+    if is_current_branch {
+        if let Some(intent) = pending_checkout(repo_root)? {
+            if intent.old != local_oid {
+                // A lost acknowledgement may leave the new HEAD already installed.
+                let loc = local_oid
+                    .as_deref()
+                    .ok_or("cloud-git sync: missing previously checked out HEAD")?;
+                confirm_cloud_checkout(repo_root, &full_ref, loc)?;
+            } else if remote_oid.as_deref().is_none_or(|rem| {
+                local_oid.as_deref().is_some_and(|loc| {
+                    loc == rem
+                        || git_in_dir(repo_root, &["merge-base", "--is-ancestor", rem, loc], &[])
+                            .is_ok()
+                })
+            }) {
+                // Otherwise require an actual integration (and recheck under lock).
+                return Err("cloud-git sync: pending checkout has no incoming update, inspect local changes".into());
+            }
+        }
+    }
     let sync_state: String;
     let mut final_oid = local_oid.clone();
     let mut push_report: Option<Value> = None;
@@ -1402,17 +1674,7 @@ pub fn sync_git_with_cloud(
             final_oid = Some(loc.to_owned());
         }
         (None, Some(rem)) => {
-            atomic_update_refs_local(
-                repo_root,
-                &[RefCasOp::Update {
-                    ref_name: full_ref.clone(),
-                    new_oid: rem.to_owned(),
-                    expected_old_oid: None,
-                }],
-            )?;
-            if is_current_branch && !is_bare {
-                let _ = git_in_dir(repo_root, &["reset", "--hard", "HEAD"], &[]);
-            }
+            integrate_cloud_tip(repo_root, &full_ref, None, rem, is_current_branch)?;
             sync_state = "hydrated_local".to_owned();
             final_oid = Some(rem.to_owned());
         }
@@ -1427,17 +1689,7 @@ pub fn sync_git_with_cloud(
                 git_in_dir(repo_root, &["merge-base", "--is-ancestor", rem, loc], &[]).is_ok();
 
             if local_is_ancestor {
-                atomic_update_refs_local(
-                    repo_root,
-                    &[RefCasOp::Update {
-                        ref_name: full_ref.clone(),
-                        new_oid: rem.to_owned(),
-                        expected_old_oid: Some(loc.to_owned()),
-                    }],
-                )?;
-                if is_current_branch && !is_bare {
-                    let _ = git_in_dir(repo_root, &["reset", "--hard", "HEAD"], &[]);
-                }
+                integrate_cloud_tip(repo_root, &full_ref, Some(loc), rem, is_current_branch)?;
                 sync_state = "fast_forwarded_local".to_owned();
                 final_oid = Some(rem.to_owned());
             } else if remote_is_ancestor {
@@ -1472,9 +1724,7 @@ pub fn sync_git_with_cloud(
                     .trim()
                     .to_owned();
                 let prev_cwd = std::env::current_dir().ok();
-                let need_chdir = prev_cwd
-                    .as_deref()
-                    .and_then(|c| c.canonicalize().ok())
+                let need_chdir = prev_cwd.as_deref().and_then(|c| c.canonicalize().ok())
                     != repo_root.canonicalize().ok();
                 if need_chdir {
                     std::env::set_current_dir(repo_root)
@@ -1487,8 +1737,9 @@ pub fn sync_git_with_cloud(
                             && verify_data_only(&merge_base, loc).is_ok()
                             && verify_data_only(&merge_base, rem).is_ok() =>
                     {
-                        reconcile_v2_concurrent_additions(&merge_base, rem, loc)
-                            .map_err(|fallback_err| format!("{err}; fallback failed: {fallback_err}"))
+                        reconcile_v2_concurrent_additions(&merge_base, rem, loc).map_err(
+                            |fallback_err| format!("{err}; fallback failed: {fallback_err}"),
+                        )
                     }
                     Err(err) => Err(err),
                 };
@@ -1516,17 +1767,13 @@ pub fn sync_git_with_cloud(
                     .map_err(|_| "invalid UTF-8 from git commit-tree")?
                     .trim()
                     .to_owned();
-                atomic_update_refs_local(
+                integrate_cloud_tip(
                     repo_root,
-                    &[RefCasOp::Update {
-                        ref_name: full_ref.clone(),
-                        new_oid: merged_oid.clone(),
-                        expected_old_oid: Some(loc.to_owned()),
-                    }],
+                    &full_ref,
+                    Some(loc),
+                    &merged_oid,
+                    is_current_branch,
                 )?;
-                if is_current_branch && !is_bare {
-                    let _ = git_in_dir(repo_root, &["reset", "--hard", "HEAD"], &[]);
-                }
                 merged_revision = Some(merged_oid.clone());
                 final_oid = Some(merged_oid);
                 if auto_push {

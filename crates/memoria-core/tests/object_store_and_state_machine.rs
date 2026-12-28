@@ -1570,3 +1570,661 @@ fn three_backend_parity_git_object_store_push_fetch_clone_chunking_tamper_and_re
         "tampered clone must fail closed, got: {clone_err}"
     );
 }
+
+#[test]
+fn pinned_knowledge_is_incremental_verifiable_and_disposable() {
+    use memoria_core::{
+        git_object_store::{
+            push_git_refs, rebuild_git_projection, verify_git_projection, GitCloudPushOptions,
+        },
+        git_transport::{git_in_dir, resolve_ref_opt},
+        store::{Context, Edge, Graph},
+        Datagram,
+    };
+    let root = TempDir::new("revision-knowledge");
+    let repo = &root.0;
+    let git = |args: &[&str]| git_in_dir(repo, args, &[]).unwrap();
+    git(&["init", "-b", "main"]);
+    git(&["config", "user.name", "Test"]);
+    git(&["config", "user.email", "test@example.invalid"]);
+    let dir = repo.join("note-data");
+    fs::create_dir(&dir).unwrap();
+    let commit = |payload: &str, linked: bool| {
+        let mut graph = Graph::default();
+        for id in [1, 256] {
+            let edges = if id == 1 && linked {
+                vec![Edge {
+                    kind: "supports".into(),
+                    target: 256,
+                    reason: Some("evidence".into()),
+                    asserted_by: Some("tester".into()),
+                    evidence_ref: None,
+                    source_revision: None,
+                }]
+            } else {
+                vec![]
+            };
+            graph.nodes.insert(
+                id,
+                Context {
+                    provenance: "test".into(),
+                    labels: Default::default(),
+                    edges,
+                },
+            );
+            let node = Datagram {
+                metadata: Metadata::default(),
+                source: 0,
+                time: 0,
+                payload: if id == 1 {
+                    payload.into()
+                } else {
+                    "untouched".into()
+                },
+            };
+            fs::write(dir.join(id.to_string()), node.encode(&graph).unwrap()).unwrap();
+        }
+        fs::write(dir.join("graph"), serde_json::to_vec(&graph).unwrap()).unwrap();
+        git(&["add", "note-data"]);
+        git(&["commit", "-m", payload]);
+        resolve_ref_opt(repo, "refs/heads/main").unwrap().unwrap()
+    };
+    let (_guard, backends) = make_three_backends();
+    let opts = GitCloudPushOptions::for_current_branch("a");
+    let first = commit("original", true);
+    for (_, b) in &backends {
+        push_git_refs(repo, b.as_ref(), &opts).unwrap();
+    }
+    let second = commit("corrected", false);
+    git(&["branch", "reused", &second]);
+    let alias = "refs/heads/reused";
+    let alias_opts = GitCloudPushOptions {
+        refs: vec![alias.to_owned()],
+        ..opts.clone()
+    };
+    // Projection must not depend on mutable checkout contents.
+    fs::write(dir.join("graph"), b"not committed").unwrap();
+    for (_, b) in &backends {
+        let b = b.as_ref();
+        push_git_refs(repo, b, &opts).unwrap();
+        let old = verify_git_projection(b, &first).unwrap();
+        let new = verify_git_projection(b, &second).unwrap();
+        assert_eq!(old.snapshot().unwrap().records[&1].payload, "original");
+        assert_eq!(old.snapshot().unwrap().graph.nodes[&1].edges[0].target, 256);
+        assert_eq!(new.snapshot().unwrap().records[&1].payload, "corrected");
+        assert!(new.snapshot().unwrap().graph.nodes[&1].edges.is_empty());
+        let key = |id: &str| format!("git/knowledge/v1/commits/{id}");
+        let manifest = |id: &str| {
+            serde_json::from_slice::<Value>(&b.get_object(&key(id)).unwrap().unwrap().bytes)
+                .unwrap()
+        };
+        let prev = manifest(&first);
+        let current = manifest(&second);
+        assert_ne!(prev["blocks"][0], current["blocks"][0]);
+        assert_eq!(prev["blocks"][1], current["blocks"][1]);
+        assert!(current["blocks"][1].is_string());
+        let head = b.get_ref("refs/heads/main").unwrap();
+        // A storage digest covers bytes. It cannot establish the object type.
+        let mut mistyped = b.get_object(&key(&second)).unwrap().unwrap();
+        mistyped.object_kind = StoredObjectKind::Raw;
+        b.put_object(mistyped.with_if_none_match(false), "tamper")
+            .unwrap();
+        assert!(
+            verify_git_projection(b, &second).is_err(),
+            "accepted mistyped manifest"
+        );
+        assert!(
+            push_git_refs(repo, b, &opts).is_err(),
+            "accepted mistyped reused tip"
+        );
+        rebuild_git_projection(b, &second, "repair").unwrap();
+        // A valid storage digest for another revision is insufficient.
+        b.put_object(
+            BinaryObjectRecord::new(
+                key(&second),
+                StoredObjectKind::Manifest,
+                serde_json::to_vec(&prev).unwrap(),
+            )
+            .unwrap(),
+            "tamper",
+        )
+        .unwrap();
+        assert!(verify_git_projection(b, &second).is_err());
+        // Neither an unchanged branch nor a new alias uploads the commit.
+        // Both must reject a corrupt projection before reporting success.
+        assert!(
+            push_git_refs(repo, b, &opts).is_err(),
+            "accepted corrupt unchanged target"
+        );
+        assert!(
+            push_git_refs(repo, b, &alias_opts).is_err(),
+            "accepted corrupt alias"
+        );
+        assert!(b.get_ref(alias).unwrap().is_none());
+        verify_git_projection(b, &first).unwrap();
+        rebuild_git_projection(b, &second, "repair").unwrap();
+        assert_eq!(manifest(&second), current);
+        let noop = push_git_refs(repo, b, &opts).unwrap();
+        assert_eq!(noop.commit_batches, 0);
+        assert_eq!(noop.refs[0].status, "up_to_date");
+        let new_ref = push_git_refs(repo, b, &alias_opts).unwrap();
+        assert_eq!(new_ref.objects_uploaded, 0);
+        assert_eq!(b.get_ref(alias).unwrap().unwrap().target_oid, second);
+        assert_eq!(b.get_ref("refs/heads/main").unwrap(), head);
+        assert!(verify_git_projection(b, "refs/heads/main").is_err());
+    }
+    fs::write(dir.join("graph"), b"invalid committed graph").unwrap();
+    git(&["add", "note-data"]);
+    git(&["commit", "-m", "broken"]);
+    for (_, b) in &backends {
+        assert!(push_git_refs(repo, b.as_ref(), &opts).is_err());
+        assert_eq!(
+            b.get_ref("refs/heads/main").unwrap().unwrap().target_oid,
+            second
+        );
+    }
+}
+
+#[test]
+fn stage_native_merge_without_checkout_then_verify_with_git() {
+    use memoria_core::storage_backend::{AtomicCommitRequest, StorageRefCasOp};
+    use memoria_core::{
+        git_object_store::{
+            clone_from_cloud, list_git_files, read_git_file, stage_git_commit,
+            GitCloudCloneOptions, GitCommitDraft, GitFileEdit, GitHashAlgo, RemoteGitHead,
+            GIT_HEAD_OBJECT_KEY, GIT_OBJECT_STORE_SCHEMA_VERSION,
+        },
+        git_transport::git_in_dir,
+    };
+    use std::collections::BTreeMap;
+    let identity = "First Writer <writer@example.invalid> 1760000000 +0000";
+    let committer = "Second Writer <other@example.invalid> 1760000010 -0700";
+    let large = vec![0xc5; 950_000];
+    let mut control = BTreeMap::new();
+    for hash in [GitHashAlgo::Sha1, GitHashAlgo::Sha256] {
+        let (dir, stores) = make_three_backends();
+        for (kind, store) in &stores {
+            let backend = store.as_ref();
+            let stage = |parents: &[&str], edits: &[GitFileEdit], message: &str| {
+                stage_git_commit(
+                    backend,
+                    &GitCommitDraft {
+                        hash,
+                        parents,
+                        author: identity,
+                        committer,
+                        message,
+                        edits,
+                    },
+                    "writer",
+                )
+            };
+            use GitFileEdit::{Delete, Put};
+            let root = stage(
+                &[],
+                &[
+                    Put {
+                        path: "folder/item",
+                        bytes: b"first",
+                        executable: false,
+                    },
+                    Put {
+                        path: "folder.txt",
+                        bytes: b"before",
+                        executable: false,
+                    },
+                    Put {
+                        path: "bin/entry",
+                        bytes: b"executable",
+                        executable: true,
+                    },
+                    Put {
+                        path: "large",
+                        bytes: &large,
+                        executable: false,
+                    },
+                ],
+                "root\n",
+            )
+            .unwrap();
+            let left = stage(
+                &[&root],
+                &[Put {
+                    path: "folder/item",
+                    bytes: b"left",
+                    executable: false,
+                }],
+                "left\n",
+            )
+            .unwrap();
+            let right = stage(&[&root], &[Delete { path: "folder.txt" }], "right\n").unwrap();
+            let merged = stage(
+                &[&left, &right],
+                &[Delete { path: "folder.txt" }],
+                "merge\n",
+            )
+            .unwrap();
+            assert_eq!(
+                read_git_file(backend, &merged, "folder/item")
+                    .unwrap()
+                    .unwrap(),
+                b"left"
+            );
+            assert_eq!(
+                read_git_file(backend, &root, "folder/item")
+                    .unwrap()
+                    .unwrap(),
+                b"first"
+            );
+            assert!(read_git_file(backend, &merged, "folder.txt")
+                .unwrap()
+                .is_none());
+            assert_eq!(
+                control
+                    .entry(hash.as_str())
+                    .or_insert_with(|| merged.clone()),
+                &merged
+            );
+            assert_eq!(
+                list_git_files(backend, &merged, "").unwrap(),
+                ["bin/entry", "folder/item", "large"]
+            );
+            assert_eq!(
+                list_git_files(backend, &merged, "folder").unwrap(),
+                ["folder/item"]
+            );
+            assert_eq!(
+                list_git_files(backend, &root, "folder.txt").unwrap(),
+                ["folder.txt"]
+            );
+            assert!(list_git_files(backend, &merged, "folder.txt")
+                .unwrap()
+                .is_empty());
+            assert!(list_git_files(backend, &merged, "folder/../bin").is_err());
+            let branch = format!("refs/heads/{}", hash.as_str());
+            assert!(backend.get_ref(&branch).unwrap().is_none());
+            let publish = |new_oid: &str| {
+                backend.commit_atomic(&AtomicCommitRequest {
+                    ref_ops: vec![StorageRefCasOp::Update {
+                        ref_name: branch.clone(),
+                        new_oid: new_oid.to_owned(),
+                        expected_oid: None,
+                        expected_generation: None,
+                    }],
+                    actor: "writer".into(),
+                    ..Default::default()
+                })
+            };
+            publish(&merged).unwrap();
+            assert!(publish(&right).is_err());
+            for path in [
+                "../outside",
+                "x//y",
+                "/absolute",
+                ".git/config",
+                "bin/entry/data",
+                "folder",
+            ] {
+                assert!(stage(
+                    &[&merged],
+                    &[Put {
+                        path,
+                        bytes: b"x",
+                        executable: false
+                    }],
+                    "bad\n"
+                )
+                .is_err());
+            }
+            assert!(stage(
+                &[&merged],
+                &[Delete { path: "large" }, Delete { path: "large" }],
+                "bad"
+            )
+            .is_err());
+            assert!(stage(&[&merged, &merged], &[], "bad").is_err());
+            assert!(stage(&[&"a".repeat(hash.hex_len())], &[], "bad").is_err());
+            assert_eq!(
+                backend.get_ref(&branch).unwrap().unwrap().target_oid,
+                merged
+            );
+            let fresh = dir.0.join(format!("clone-{kind:?}-{}", hash.as_str()));
+            let report = clone_from_cloud(
+                backend,
+                &fresh,
+                &GitCloudCloneOptions {
+                    branch: Some(branch.clone()),
+                    verify_fsck: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert!(report.fsck_verified);
+            assert_eq!(report.head_oid.as_deref(), Some(merged.as_str()));
+            let git = |args: &[&str]| {
+                String::from_utf8(git_in_dir(&fresh, args, &[]).unwrap())
+                    .unwrap()
+                    .trim()
+                    .to_string()
+            };
+            let tree = git(&["write-tree"]);
+            let raw=format!("tree {tree}\nparent {left}\nparent {right}\nauthor {identity}\ncommitter {committer}\n\nmerge\n");
+            assert_eq!(
+                git_in_dir(&fresh, &["cat-file", "commit", "HEAD"], &[]).unwrap(),
+                raw.as_bytes()
+            );
+            let computed = git_in_dir(
+                &fresh,
+                &["hash-object", "-t", "commit", "--stdin"],
+                raw.as_bytes(),
+            )
+            .unwrap();
+            assert_eq!(String::from_utf8(computed).unwrap().trim(), merged);
+            assert_eq!(git(&["rev-list", "--count", "HEAD"]), "4");
+            assert!(git(&["ls-tree", "HEAD", "bin/entry"]).starts_with("100755 "));
+            assert_eq!(std::fs::read(fresh.join("large")).unwrap(), large);
+            let opposite = if hash == GitHashAlgo::Sha1 {
+                GitHashAlgo::Sha256
+            } else {
+                GitHashAlgo::Sha1
+            };
+            let head = RemoteGitHead {
+                schema_version: GIT_OBJECT_STORE_SCHEMA_VERSION.into(),
+                symbolic_ref: branch.clone(),
+                git_hash: opposite,
+            };
+            backend
+                .put_object(
+                    BinaryObjectRecord::new(
+                        GIT_HEAD_OBJECT_KEY,
+                        StoredObjectKind::Manifest,
+                        serde_json::to_vec(&head).unwrap(),
+                    )
+                    .unwrap(),
+                    "writer",
+                )
+                .unwrap();
+            assert!(stage(&[&merged], &[], "wrong format")
+                .unwrap_err()
+                .contains("object format"));
+            assert_eq!(
+                backend.get_ref(&branch).unwrap().unwrap().target_oid,
+                merged
+            );
+        }
+    }
+}
+
+#[test]
+fn native_draft_replay_reuses_only_byte_identical_immutable_objects() {
+    use memoria_core::git_object_store::{
+        git_object_key, read_git_file, stage_git_commit, GitCommitDraft, GitFileEdit, GitHashAlgo,
+    };
+    let (_dir, stores) = make_three_backends();
+    for (_, store) in stores {
+        let backend = store.as_ref();
+        let stage = |message: &str| {
+            stage_git_commit(
+                backend,
+                &GitCommitDraft {
+                    hash: GitHashAlgo::Sha1,
+                    parents: &[],
+                    author: "Writer <writer@example.invalid> 1760000000 +0000",
+                    committer: "Writer <writer@example.invalid> 1760000000 +0000",
+                    message,
+                    edits: &[GitFileEdit::Put {
+                        path: "shared",
+                        bytes: b"unchanged",
+                        executable: false,
+                    }],
+                },
+                "writer",
+            )
+        };
+        let first = stage("first").unwrap();
+        assert_eq!(stage("first").unwrap(), first);
+        let next = stage("next").unwrap();
+        assert_ne!(first, next);
+        assert_eq!(
+            read_git_file(backend, &next, "shared").unwrap().unwrap(),
+            b"unchanged"
+        );
+        let key = git_object_key(&first).unwrap();
+        backend
+            .put_object(
+                BinaryObjectRecord::new(&key, StoredObjectKind::Raw, b"changed".to_vec()).unwrap(),
+                "fixture",
+            )
+            .unwrap();
+        assert!(stage("first").unwrap_err().contains("GIT_OBJECT_CONFLICT"));
+        assert_eq!(backend.get_object(&key).unwrap().unwrap().bytes, b"changed");
+        assert!(backend.get_ref("refs/heads/main").unwrap().is_none());
+    }
+}
+
+#[test]
+fn deleted_refs_fence_stale_writers_after_recreation() {
+    let (dir, stores) = make_three_backends();
+    let name = "refs/heads/fenced";
+    let oid = "a".repeat(40);
+    let request = |ops| AtomicCommitRequest {
+        ref_ops: ops,
+        actor: "writer".into(),
+        ..Default::default()
+    };
+    let create = StorageRefCasOp::Update {
+        ref_name: name.into(),
+        new_oid: oid.clone(),
+        expected_oid: None,
+        expected_generation: None,
+    };
+    let change = |generation| StorageRefCasOp::Update {
+        ref_name: name.into(),
+        new_oid: "b".repeat(40),
+        expected_oid: Some(oid.clone()),
+        expected_generation: Some(generation),
+    };
+    for (kind, backend) in stores {
+        let first = backend
+            .commit_atomic(&request(vec![create.clone()]))
+            .unwrap();
+        assert_eq!(first.refs[0].generation, 1);
+        let remove = StorageRefCasOp::Delete {
+            ref_name: name.into(),
+            expected_oid: oid.clone(),
+            expected_generation: Some(1),
+        };
+        backend
+            .commit_atomic(&request(vec![remove.clone()]))
+            .unwrap();
+        assert!(backend.get_ref(name).unwrap().is_none());
+        assert!(backend.list_refs("refs/heads/").unwrap().is_empty());
+        let backend: Arc<dyn MemoriaStorageBackend> = if kind == MemoriaBackendKind::GitFs {
+            Arc::new(GitFsBackend::open_repo(&dir.0).unwrap())
+        } else {
+            backend
+        };
+        let again = backend
+            .commit_atomic(&request(vec![create.clone()]))
+            .unwrap();
+        let stale = backend.commit_atomic(&request(vec![change(1)]));
+        assert!(stale.is_err(), "{kind:?} accepted a stale writer");
+        assert_eq!(again.refs[0].generation, 2);
+        assert!(backend.commit_atomic(&request(vec![remove])).is_err());
+        assert!(backend
+            .commit_atomic(&request(vec![change(2), change(2)]))
+            .is_err());
+        let fresh = backend.commit_atomic(&request(vec![change(2)])).unwrap();
+        assert_eq!(fresh.refs[0].generation, 3);
+    }
+}
+
+#[test]
+fn independently_opened_git_clients_cannot_both_win_ref_cas() {
+    let dir = TempDir::new("exclusive-publication");
+    let store = GitFsBackend::open_repo(&dir.0).unwrap();
+    let name = "refs/heads/race";
+    let barrier = Arc::new(std::sync::Barrier::new(2));
+    let clients: Vec<_> = ['a', 'b']
+        .into_iter()
+        .map(|id| {
+            let client = GitFsBackend::open_repo(&dir.0).unwrap();
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                let req = AtomicCommitRequest {
+                    ref_ops: vec![StorageRefCasOp::Update {
+                        ref_name: name.into(),
+                        new_oid: id.to_string().repeat(40),
+                        expected_oid: None,
+                        expected_generation: None,
+                    }],
+                    actor: format!("writer-{id}"),
+                    ..Default::default()
+                };
+                barrier.wait();
+                client.commit_atomic(&req)
+            })
+        })
+        .collect();
+    let results: Vec<_> = clients.into_iter().map(|h| h.join().unwrap()).collect();
+    assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
+    let accepted = results.iter().find_map(|r| r.as_ref().ok()).unwrap();
+    assert_eq!(store.get_ref(name).unwrap().as_ref(), accepted.refs.first());
+    assert!(results
+        .iter()
+        .find_map(|r| r.as_ref().err())
+        .unwrap()
+        .contains("MEMORIA_CAS_CONFLICT"));
+}
+
+#[test]
+fn corrupt_or_exhausted_ref_fence_never_resets_generation() {
+    let dir = TempDir::new("generation-overflow");
+    let store = GitFsBackend::open_repo(&dir.0).unwrap();
+    let name = "refs/heads/fenced";
+    let request = AtomicCommitRequest {
+        ref_ops: vec![StorageRefCasOp::Update {
+            ref_name: name.into(),
+            new_oid: "a".repeat(40),
+            expected_oid: None,
+            expected_generation: None,
+        }],
+        actor: "writer".into(),
+        ..Default::default()
+    };
+    let fence = dir.0.join("note-data/refs_meta").join(format!(
+        "{}.fence",
+        memoria_core::codec::sha256_hex(name.as_bytes())
+    ));
+    for entry in [
+        json!({"invalid":true}),
+        json!(["refs/heads/other", 7]),
+        json!([name, 0]),
+        json!([name, u64::MAX]),
+    ] {
+        fs::write(&fence, serde_json::to_vec(&entry).unwrap()).unwrap();
+        assert!(store.commit_atomic(&request).is_err());
+        assert!(store.get_ref(name).unwrap().is_none());
+    }
+}
+
+#[test]
+fn ref_publication_requires_the_exact_update_receipt() {
+    struct Reply(Value);
+    impl CloudRpcTransport for Reply {
+        fn call_memoria_write(&self, _: &Value) -> Result<Value, String> {
+            Ok(self.0.clone())
+        }
+        fn call_memoria_read(&self, _: &Value) -> Result<Value, String> {
+            Err("unexpected read".into())
+        }
+    }
+    let oid = "a".repeat(40);
+    let update = |name: &str| StorageRefCasOp::Update {
+        ref_name: name.into(),
+        new_oid: oid.clone(),
+        expected_oid: Some("b".repeat(40)),
+        expected_generation: Some(7),
+    };
+    let req = AtomicCommitRequest {
+        actor: "producer".into(),
+        ref_ops: vec![update("refs/heads/a"), update("refs/heads/b")],
+        ..Default::default()
+    };
+    let publish = |refs: Value| {
+        CloudObjectStoreBackend::new(Reply(json!({
+            "schema_version": MEMORIA_OBJECT_STORE_SCHEMA_VERSION,
+            "ok":true, "refs":refs, "commit_revision":8
+        })))
+        .commit_atomic(&req)
+    };
+    let record = |name: &str, gen: u64| json!({"ref_name":name,"target_oid":oid,"generation":gen});
+    let a = record("refs/heads/a", 8);
+    let b = record("refs/heads/b", 8);
+    assert!(publish(json!([b, a])).is_ok());
+    let mut wrong = a.clone();
+    wrong["target_oid"] = json!("c".repeat(40));
+    for refs in [
+        json!([]),
+        json!([a]),
+        json!([a, a]),
+        json!([a, b, a]),
+        json!([wrong, b]),
+        json!([a, record("refs/heads/b", 7)]),
+        json!([a, record("refs/heads/b", 9)]),
+        json!([a, record("refs/heads/c", 8)]),
+    ] {
+        assert!(
+            publish(refs.clone()).is_err(),
+            "accepted incorrect receipt {refs}"
+        );
+    }
+}
+
+#[test]
+fn recreated_branch_cannot_reuse_an_earlier_publication_receipt() {
+    use memoria_core::git_object_store::{
+        push_git_refs, GitCloudPushOptions, GIT_PUSH_LEDGER_NAME,
+    };
+    use memoria_core::git_transport::git_in_dir;
+    let repo = TempDir::new("ref-audit");
+    let git = |args: &[&str]| git_in_dir(&repo.0, args, &[]).unwrap();
+    git(&["init", "-b", "main"]);
+    git(&["config", "user.name", "Fixture"]);
+    git(&["config", "user.email", "fixture@example.invalid"]);
+    git(&["commit", "--allow-empty", "-m", "base"]);
+    let (_root, stores) = make_three_backends();
+    for (kind, backend) in stores {
+        let options = |name: &str| GitCloudPushOptions {
+            refs: vec![name.into()],
+            record_audit_ledger: true,
+            ..Default::default()
+        };
+        let push = |name: &str| push_git_refs(&repo.0, backend.as_ref(), &options(name)).unwrap();
+        let first = push("refs/heads/main");
+        assert_eq!(first.ledger_seq, Some(1));
+        for cycle in 1..=3 {
+            git(&["branch", "alias", "main"]);
+            let report = push("refs/heads/alias");
+            assert_eq!(report.refs[0].generation, cycle, "{kind:?}");
+            assert_eq!(report.ledger_seq, Some(cycle * 2), "{kind:?}");
+            let page = backend
+                .stream_ledger(LedgerReadQuery::new(GIT_PUSH_LEDGER_NAME))
+                .unwrap();
+            let entry = page.entries.last().unwrap();
+            let payload: Value = serde_json::from_slice(&entry.payload).unwrap();
+            let audit = &payload["refs"][0];
+            assert_eq!(audit["new_oid"], report.refs[0].new_oid.clone().unwrap());
+            assert!(
+                audit["generation"] == cycle
+                    || (audit["generation"].is_null()
+                        && audit["generation_source"] == "atomic_receipt"),
+                "audit incorrectly predicts generation {audit}"
+            );
+            git(&["branch", "-D", "alias"]);
+            let released = push("refs/heads/alias");
+            assert_eq!(released.ledger_seq, Some(cycle * 2 + 1), "{kind:?}");
+            assert!(backend.get_ref("refs/heads/alias").unwrap().is_none());
+        }
+    }
+}

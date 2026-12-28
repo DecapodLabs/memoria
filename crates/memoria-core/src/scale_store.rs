@@ -2365,7 +2365,7 @@ fn encode_adj_delta(edges: &[EdgeRecord]) -> Vec<u8> {
     out
 }
 
-fn decode_adj_delta(raw: &[u8]) -> Result<Vec<EdgeRecord>> {
+pub(crate) fn decode_adj_delta(raw: &[u8]) -> Result<Vec<EdgeRecord>> {
     if raw.len() < 20 || &raw[0..8] != ADLT_MAGIC {
         return Err("invalid adj delta header".into());
     }

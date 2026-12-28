@@ -36,6 +36,34 @@ use std::{
 
 type Result<T> = std::result::Result<T, String>;
 
+/// Both supported release platforms supply a system random device. Never
+/// substitute timestamps or process-local counters after restart.
+#[cfg(unix)]
+pub(crate) fn attempt_nonce() -> std::io::Result<u128> {
+    use std::{io::Read, os::unix::fs::FileTypeExt};
+
+    let mut source = fs::File::open("/dev/urandom")?;
+    if !source.metadata()?.file_type().is_char_device() {
+        return Err(std::io::Error::other("invalid system random device"));
+    }
+    let mut bytes = [0; 16];
+    source.read_exact(&mut bytes)?;
+    Ok(u128::from_be_bytes(bytes))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn attempt_nonce() -> std::io::Result<u128> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+/// A new decision gets a fresh attempt key, including after process restart.
+/// Retries of that decision must reuse the key supplied on the request.
+pub(crate) fn fresh_attempt_key() -> Result<String> {
+    let id = attempt_nonce()
+        .map_err(|_| "MEMORIA_ATTEMPT_UNAVAILABLE: cannot allocate publication ID".to_string())?;
+    Ok(format!("memoria-{id:032x}"))
+}
+
 /// Canonical S3-style wire schema version shared across `memoria-core`, cloud transports, and CLI.
 pub const MEMORIA_OBJECT_STORE_SCHEMA_VERSION: &str = "memoria.object-store.v1";
 /// Backward-compatible schema version alias.
@@ -1344,6 +1372,18 @@ impl AtomicCommitRequest {
                 MAX_REF_CAS_PER_COMMIT
             ));
         }
+        let mut names = BTreeSet::new();
+        for op in &self.ref_ops {
+            let name = match op {
+                StorageRefCasOp::Update { ref_name, .. }
+                | StorageRefCasOp::Delete { ref_name, .. } => ref_name,
+            };
+            if !names.insert(name) {
+                return Err(format!(
+                    "MEMORIA_CAS_CONFLICT: duplicate operation for '{name}'"
+                ));
+            }
+        }
         if self.ledger_appends.len() > MAX_LEDGER_APPENDS_PER_COMMIT {
             return Err(format!(
                 "MEMORIA_COMMIT_LIMIT: {} ledger_appends exceeds max {}",
@@ -1421,6 +1461,38 @@ pub struct AtomicCommitResponse {
 }
 
 impl AtomicCommitResponse {
+    /// Require positive, one-to-one evidence of each update before returning
+    /// success. Deleted names are absent from the update receipt by design.
+    pub fn verify_ref_updates(&self, requested: &[StorageRefCasOp]) -> Result<()> {
+        let invalid = || "MEMORIA_PUBLICATION_UNVERIFIED: inconsistent ref receipt".to_owned();
+        let mut returned = BTreeMap::new();
+        for r in &self.refs {
+            if r.generation == 0 || returned.insert(&r.ref_name, r).is_some() {
+                return Err(invalid());
+            }
+        }
+        for op in requested {
+            if let StorageRefCasOp::Update {
+                ref_name,
+                new_oid,
+                expected_generation,
+                ..
+            } = op
+            {
+                let r = returned.remove(ref_name).ok_or_else(invalid)?;
+                if r.target_oid != *new_oid
+                    || expected_generation.is_some_and(|g| g.checked_add(1) != Some(r.generation))
+                {
+                    return Err(invalid());
+                }
+            }
+        }
+        if !returned.is_empty() {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+
     pub fn to_wire_json(&self) -> Value {
         json!({
             "ok": true,
@@ -2341,6 +2413,7 @@ impl<T: CloudRpcTransport> MemoriaStorageBackend for CloudObjectStoreBackend<T> 
         }
 
         let parsed = AtomicCommitResponse::from_wire_json(&resp)?;
+        parsed.verify_ref_updates(&req.ref_ops)?;
         for entry in &parsed.ledger_entries {
             entry.verify_integrity()?;
         }
@@ -2519,6 +2592,7 @@ struct InMemoryState {
     objects_by_key: BTreeMap<String, StoredObjectSlot>,
     objects_by_sha: BTreeMap<String, String>,
     refs: BTreeMap<String, RefState>,
+    deleted_generations: BTreeMap<String, u64>,
     ledgers: BTreeMap<String, LedgerStore>,
     archives: BTreeMap<String, ArchiveRecord>,
     index: BTreeMap<RecordId, RecordLookupRow>,
@@ -3031,7 +3105,10 @@ impl MemoriaStorageBackend for InMemoryBackend {
                             ));
                         }
                     }
-                    let next_gen = cur.map(|r| r.generation + 1).unwrap_or(1);
+                    let previous = cur
+                        .map(|r| r.generation)
+                        .or_else(|| st.deleted_generations.get(ref_name).copied());
+                    let next_gen = next_ref_generation(previous)?;
                     staged_refs.insert(
                         ref_name.clone(),
                         Some(RefState {
@@ -3228,7 +3305,9 @@ impl MemoriaStorageBackend for InMemoryBackend {
                     st.refs.insert(name, rs);
                 }
                 None => {
-                    st.refs.remove(&name);
+                    if let Some(old) = st.refs.remove(&name) {
+                        st.deleted_generations.insert(name, old.generation);
+                    }
                 }
             }
         }
@@ -3721,14 +3800,55 @@ impl GitFsBackend {
         Ok(out)
     }
 
-    fn read_ref_state(&self, ref_name: &str) -> Result<Option<RefState>> {
-        let p = self.ref_meta_path(ref_name);
-        if !p.is_file() {
-            return Ok(None);
+    // The existing mutex protects one handle only. Independently opened clients
+    // must serialize the entire read/precondition/write sequence too.
+    fn transaction_guard(&self, write: bool) -> Result<fs::File> {
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(
+                self.note_data_root
+                    .join("commits_meta")
+                    .join("transaction.lock"),
+            )
+            .map_err(|e| format!("opening transaction lock: {e}"))?;
+        if write {
+            file.lock()
+        } else {
+            file.lock_shared()
         }
-        let raw = fs::read(&p).map_err(|e| e.to_string())?;
+        .map_err(|e| format!("locking transaction: {e}"))?;
+        Ok(file)
+    }
+
+    fn deleted_generation(&self, name: &str) -> Result<Option<u64>> {
+        let path = self.ref_meta_path(name).with_extension("fence");
+        let bytes = match fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(format!("reading ref fence: {e}")),
+        };
+        let (stored, generation): (String, u64) = serde_json::from_slice(&bytes)
+            .map_err(|e| format!("invalid ref fence for '{name}': {e}"))?;
+        if stored != name || generation == 0 {
+            return Err(format!("invalid ref fence for '{name}'"));
+        }
+        Ok(Some(generation))
+    }
+
+    fn read_ref_state(&self, ref_name: &str) -> Result<Option<RefState>> {
+        let raw = match fs::read(self.ref_meta_path(ref_name)) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(format!("reading ref '{ref_name}': {e}")),
+        };
         let rs: RefState = serde_json::from_slice(&raw)
             .map_err(|e| format!("corrupt ref state '{ref_name}': {e}"))?;
+        if rs.ref_name != ref_name || rs.generation == 0 {
+            return Err(format!("corrupt ref state '{ref_name}'"));
+        }
         Ok(Some(rs))
     }
 
@@ -3856,6 +3976,13 @@ impl GitFsBackend {
     }
 }
 
+fn next_ref_generation(previous: Option<u64>) -> Result<u64> {
+    previous
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or_else(|| "MEMORIA_CAS_CONFLICT: ref generation exhausted".to_string())
+}
+
 fn atomic_write_file(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
@@ -3883,6 +4010,7 @@ impl MemoriaStorageBackend for GitFsBackend {
             .tx_lock
             .lock()
             .map_err(|_| "git_fs backend lock poisoned".to_string())?;
+        let _file = self.transaction_guard(true)?;
 
         // Phase 0: Commit-level idempotency check.
         if let (Some(ref key), Some(ref digest)) = (&req.idempotency_key, &req_digest) {
@@ -3955,7 +4083,11 @@ impl MemoriaStorageBackend for GitFsBackend {
                             ));
                         }
                     }
-                    let next_gen = cur.as_ref().map(|r| r.generation + 1).unwrap_or(1);
+                    let previous = match &cur {
+                        Some(rs) => Some(rs.generation),
+                        None => self.deleted_generation(ref_name)?,
+                    };
+                    let next_gen = next_ref_generation(previous)?;
                     staged_refs.insert(
                         ref_name.clone(),
                         Some(RefState {
@@ -4163,9 +4295,14 @@ impl MemoriaStorageBackend for GitFsBackend {
                     out_refs.push(rs);
                 }
                 None => {
-                    if rpath.is_file() {
-                        fs::remove_file(&rpath).map_err(|e| e.to_string())?;
-                    }
+                    let old = self
+                        .read_ref_state(&name)?
+                        .ok_or_else(|| format!("MEMORIA_CAS_CONFLICT: missing ref '{name}'"))?;
+                    let raw =
+                        serde_json::to_vec(&(&name, old.generation)).map_err(|e| e.to_string())?;
+                    // Persist the fence before making the name available again.
+                    atomic_write_file(&rpath.with_extension("fence"), &raw)?;
+                    fs::remove_file(&rpath).map_err(|e| e.to_string())?;
                 }
             }
         }
@@ -4251,6 +4388,7 @@ impl MemoriaStorageBackend for GitFsBackend {
             .tx_lock
             .lock()
             .map_err(|_| "git_fs backend lock poisoned".to_string())?;
+        let _file = self.transaction_guard(false)?;
 
         let all_heads = if !req.object_sha256s.is_empty() || req.object_list.is_some() {
             Some(self.read_all_object_heads()?)
