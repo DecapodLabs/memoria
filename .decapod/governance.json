@@ -191,6 +191,14 @@
       "proof_refs": [
         "Cargo.toml"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-bound27",
+      "summary": "Bind review evidence to the committed integration for #268",
+      "input_digest": "sha256:cc75cf0771fa55c38d40b5ec7783fcf94b811ec28ee4a36552f876162b13862c",
+      "proof_refs": [
+        ".decapod/managed/specs/VALIDATION.md"
+      ]
     }
   ],
   "intents": {
@@ -234,33 +242,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
+          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
           "spec_material_hash": "2cfecc4db798f85cfbfb21504173618751077599cc254245d9c44afaaa38e57f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
+          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
           "spec_material_hash": "d79766a903d955cc3d43203fa74adc494c763b8150fa371bd01c7e98e5806216"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
+          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
           "spec_material_hash": "c4e46d20456b0182bcb7773b3a0481603e65f4d2e623f8f4816a07f03ae7437b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab.",
           "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
-          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
+          "reviewed_diff_fingerprint": "9ab950d20a13481e32ab83eb0c1f280a9cdb5461d51540905a8be312ce3cdfe0",
           "spec_material_hash": "076613a90929dcfce8703da669c2a7ade8350c2f85eade43a3133a0a72ebc131"
         }
       ],
@@ -272,14 +280,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798417206Z"
+      "updated_at": "1798417289Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:80d92c5d588f210ed4605b318a72e0324c07b044bc04c665018c3ab0cfb62336",
+      "artifact_hash": "sha256:8c9ea35a7d6347b64e34eefc7e560abff4ee9f68222d7c511dff3daaff86d376",
       "checks": [
         {
           "name": "cold_journey",
@@ -299,6 +307,10 @@
         },
         {
           "name": "integrated-diff",
+          "status": "passed"
+        },
+        {
+          "name": "merged-review",
           "status": "passed"
         },
         {
@@ -408,10 +420,17 @@
             "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 11
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:12",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 12
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 11,
+        "next_sequence": 12,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
@@ -702,6 +721,22 @@
                 ],
                 "sequence": 11,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern plan review-spec",
+                "custody_event_id": "event:12",
+                "observations": [
+                  "Bound all four spec reviews to signed merge 9d76cabd20bba0f8bc16bf357609243679b0bc37. The pre-commit comparison used the earlier base."
+                ],
+                "proof_refs": [
+                  "merged-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 12,
+                "validation_findings": []
               }
             ]
           }
@@ -725,6 +760,7 @@
       "evidence": [
         "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "All 41 grouped modules preserve every test body. Removed one unused import after sharing the fixture module. Cargo metadata is identical. Verified the test-only line-table setting against each of the 12 reviewed source hashes and the unchanged command contract.",
+        "Bound all four spec reviews to signed merge 9d76cabd20bba0f8bc16bf357609243679b0bc37. The pre-commit comparison used the earlier base.",
         "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
         "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Full validation requires this candidate and the accepted target.",
         "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268.",
