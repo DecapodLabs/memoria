@@ -49,4 +49,4 @@ Compares shipped `MemoriaEngine::rank` (`SemanticMode::LocalHybrid`) against `fu
 
 ## Failure Cases & Guardrails Verified
 1. **Unanswerable & private canary queries:** Enforcing `min_score` before multiplicative execution-outcome boosts guarantees `1.00` abstention accuracy and `0` unauthorized outputs.
-2. **Same-size in-place transcript rewrites:** Verified in `tests/p0_refresh_and_verified_fix_158_159.rs` (content SHA-256 + bumped-revision tracking during `full_rescan` yields active-turn parity with clean rebuild).
+2. **Same-size in-place transcript rewrites:** Verified in `tests/recall/p0_refresh_and_verified_fix_158_159.rs` (content SHA-256 + bumped-revision tracking during `full_rescan` yields active-turn parity with clean rebuild).

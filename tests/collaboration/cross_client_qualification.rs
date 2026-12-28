@@ -1254,7 +1254,7 @@ fn scale_50k_records_conversation_recall_cold_and_warm_latency() {
     println!("QUAL_114_SCALE_50K={report}");
 }
 
-mod common;
+use super::common;
 
 // Deterministic routing given an explicit store and recipient. No model, translation,
 // provider adapter or transcript is available to either read path.

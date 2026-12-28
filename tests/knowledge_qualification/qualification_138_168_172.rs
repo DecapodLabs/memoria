@@ -16,8 +16,6 @@
 //! 5. #172 Transcript-derived ambiguous recall challenge with near-text decoys, later correction,
 //!    Glacier rollover, and prompt-injection quarantine.
 
-mod common;
-
 use memoria::{
     bitemporal::{ApplicabilityScope, BitemporalRecord, GuidanceStatus, ScopeKind, TemporalEnvelope, TemporalPoint},
     codec::sha256_hex,

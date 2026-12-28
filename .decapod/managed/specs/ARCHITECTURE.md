@@ -1,3 +1,9 @@
+## Integration binaries (#268)
+
+The test profile emits line tables for file and line diagnostics. Full debug types and variables multiply linker work across integration binaries. The shipped release profile stays independent.
+
+Group related integration modules under Cargo-discovered suite entry points. Each suite links the application once and imports the shared fixture helpers once. Keep tests that change the process working directory, relaunch their own harness or require a dedicated fixture path in separate binaries.
+
 ## Knowledge derived from immutable Git history (#260, #270, #271)
 
 The standalone core keeps its two required dependencies. Publication attempts and private staging refs share one 128-bit identifier source on Linux and macOS.
@@ -300,8 +306,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -16,7 +16,7 @@
 //!    - Pending PR (feature branch / open PR invisible on default branch until merged)
 //!    - Wrong repository (returns empty / abstention, never leaks comic N)
 //!    - Revoked read access (fails cleanly, never discloses inaccessible or redacted notes)
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,

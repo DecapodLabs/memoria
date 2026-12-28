@@ -1,3 +1,7 @@
+## Cold integration tests (#268)
+
+Keep a full cold run feasible within the existing proof deadline. The set of behaviors exercised by Cargo must survive any change in binary layout.
+
 ## Preserving an accepted knowledge revision (#260, #279)
 
 A reader can reproduce a particular revision after a ref advances. A writer receives success only for a confirmed publication and, when requested, a coherent checkout. Local edits, independent concurrent writers and interrupted operations must survive retry.
@@ -196,16 +200,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 161 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (58), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (68)
-- Core modules: 13 | Workflows: 7 | Integration targets: 65
+- Tracked significant codebase files: 166 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (58), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (73)
+- Core modules: 13 | Workflows: 7 | Integration targets: 70
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (68 files)
+- Repository signal fingerprint: `f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

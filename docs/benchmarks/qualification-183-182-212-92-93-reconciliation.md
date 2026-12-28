@@ -72,12 +72,12 @@ Resolved `#183` Check #1 (previously `packaging/README.md` required two manual v
   - `src/ops.rs::{recall, provenance}` (shared identically by CLI and `src/mcp.rs`) resolve continuation chunk hits back to their canonical logical root ID, verify `note-data/aux/<root_id>.json` against the declared SHA-256 digest, return the exact verbatim full passage (`overflow_verified: true`), and fail closed with `MISSING_OVERFLOW_DATA` / `CORRUPT_OVERFLOW_DATA` if overflow data is missing or tampered.
   - `crates/memoria-core/src/store.rs::Snapshot::tree_with_aux` and `src/sync.rs::{reconcile_commits, verify_single_append}` preserve and 3-way reconcile `note-data/aux/<id>.json` blobs across concurrent writers instead of dropping them on merge.
 
-### 2.2 Reproducible Suite Results (`tests/mcp_qualification_182.rs`, `tests/sync.rs`, `tests/ops_and_docs_142_144.rs`)
+### 2.2 Reproducible Suite Results (`tests/mcp_qualification_182.rs`, `tests/sync.rs`, `tests/cli_and_distribution/ops_and_docs_142_144.rs`)
 
 | Suite | Result | Verified Behaviors |
 | --- | --- | --- |
 | `tests/mcp_qualification_182.rs` (`--release`) | **4/4 passed** (`51.72s`) | `native_mcp_security_boundaries_and_cli_roundtrip`; `issue_182_long_utf8_239_240_241_tail_recovery_cli_mcp_parity_and_missing_overflow` (exact 239B/240B/241B multibyte CJK+emoji notes, >1,000B passage whose only relevant sentence is near the end, CLI → fresh-process `Content-Length` MCP and `--allow-writes` `JSONL` MCP → fresh-process CLI on fresh clones, linked `memoria_revise`, pending-only `sync: false` invisibility, and explicit `MISSING_OVERFLOW_DATA` failure in both CLI and MCP); `issue_212_concurrent_writers_interrupted_sync_and_conflict_preservation` (stale-base concurrent >240B `remember` CAS retry, disjoint 3-way v2 merge preserving both writers' `aux` overflow blobs, pending-only invisibility, and same-ID contradictory edit fail-closed conflict preservation); `issue_212_real_cross_principal_os_acl_and_mediated_revocation` (separate `chmod 0700` OS-permissioned directories for Private A, Private B, Shared S, and Host Policy, `chmod 0500/0400` read-only clone write refusal, MCP `store_override_denied`, and `FileBackedHostAuthority` `LibrarianGrant` delivery-time revocation recheck across `authority_epoch` 1 → 2). |
-| `tests/ops_and_docs_142_144.rs` (`--release`) | **5/5 passed** (`31.91s`) | Standalone CLI, idempotent retry, cross-clone recall/revise/provenance, authoritative `sync: false`, docs manifest gate. |
+| `tests/cli_and_distribution/ops_and_docs_142_144.rs` (`--release`) | **5/5 passed** (`31.91s`) | Standalone CLI, idempotent retry, cross-clone recall/revise/provenance, authoritative `sync: false`, docs manifest gate. |
 | `tests/sync.rs` (`--release`) | **18/18 passed** (`67.50s`) | Pre-commit staged admission (`verify-staged`), concurrent writers, lost-response retry, 200-note offline burst reconciliation. |
 
 ### 2.3 Honest Boundary Distinction (`#212` & `#182`)

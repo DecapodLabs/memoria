@@ -19,7 +19,7 @@
 //! - Byte-for-byte preservation of `note-data/`, `config.toml`, and `memoria.json` plus unchanged
 //!   fast path (`fast_path: true`) and local vs verified remote sync distinction.
 
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,

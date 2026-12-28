@@ -124,92 +124,109 @@
     }
   },
   "change": {
-    "id": "change_01MATTKM3VNGG2MGEZW3SPTCHN",
+    "id": "change_01MATVMAD2EYEV2WW9WXH8TED6",
     "base_commit": "4a2fb7e9b79648d528b6574fca90efb1d36bd643",
     "target_base": "origin/main"
   },
   "claims": {
-    "revision-recovery-260": {
-      "statement": "Known knowledge trees produce a revision-bound graph checkable against native Git. Incomplete materialization, stale publication or an incoherent checkout cannot report verified success.",
-      "falsifier": "Tampered records or missing edges verify successfully, a stale writer can reuse a deleted ref generation, or a failed checkout loses edits or returns success with a divergent index.",
+    "test_01matvk72b4wga97": {
+      "statement": "Cargo discovers 28 integration binaries with all prior cases and selectors used by the required profile and published benchmarks.",
+      "falsifier": "Any lost or duplicated module, changed test body or failing named selector falsifies preservation.",
       "status": "open",
       "proof_refs": [
-        "crates/memoria-core/tests/object_store_and_state_machine.rs",
-        "crates/memoria-core/tests/pinned_v2.rs",
-        "tests/cloud_routing_and_object_cli.rs"
+        ".decapod/config.toml",
+        "tests/recall/main.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "code_01matt93v372qkvw",
-      "summary": "Bind graph materialization and reconstruction to Git revisions, fence ref and lease updates and require recoverable checkout readback. Preserve native history and archive identity.",
-      "input_digest": "sha256:e22634aee9b41f300abab25250bee847fef46c3c099545968d9bd81ceb15740a",
+      "id": "test_01matvk72b4wga97",
+      "summary": "Link related integration tests as discovery-based suites. Preserve fixture isolation, explicit targets and the accepted proof contract.",
+      "input_digest": "sha256:729d69a9ba379bc8cd98daaa9a9682fd12a5c9fec527304a583add040b64edc9",
       "proof_refs": [
-        "crates/memoria-core/tests/object_store_and_state_machine.rs",
-        "tests/cloud_routing_and_object_cli.rs"
+        "tests/capture_and_lineage/main.rs",
+        "tests/recall/main.rs"
       ]
     },
     {
-      "id": "code_01matt93v372qkvw-2",
-      "summary": "Bind the four review dispositions to the final formatted revision and refresh generated specs.",
-      "input_digest": "sha256:faf9b44e48ea3edc199ef440db6c0b935502742f63fd15eb31d57a3872cedd14",
-      "proof_refs": [
-        "crates/memoria-core/tests/object_store_and_state_machine.rs"
-      ]
-    },
-    {
-      "id": "code_01matt93v372qkvw-1a6e465",
+      "id": "test_01matvk72b4wga97-1a6e465",
       "summary": "Integrate the signed v0.5.3 Homebrew formula and regenerate the managed inventory. Keep both parent histories.",
-      "input_digest": "sha256:80b0742488ba8e0f7e7692b9343d64870843541d4001bcb80259d6314cf141c7",
+      "input_digest": "sha256:3d7a7e2da90caff49fe441c9c00780806060d3e3546c0c61194e2adca8d4d1cf",
       "proof_refs": [
         "packaging/homebrew/memoria.rb"
       ]
     },
     {
-      "id": "code_01matt93v372qkvw-1a6e465-reviews",
+      "id": "test_01matvk72b4wga97-1a6e465-reviews",
       "summary": "Bind canonical reviews to the complete signed candidate on main 1a6e465.",
-      "input_digest": "sha256:5467103fd7879ca39ce841de9788dc9008c0af94b693043abf5ef9cba2c2b07d",
+      "input_digest": "sha256:16814769d369a67dfa3ec221892c639442df1efe7ff71573db4120332e50d27f",
       "proof_refs": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/OPERATIONS.md"
       ]
     },
     {
-      "id": "code_01matt93v372qkvw-current27",
-      "summary": "Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest.",
-      "input_digest": "sha256:9a9349ee83f58854ca675edd86165b11c5cf1a952dbd110c7db3fdf14b4f1be0",
+      "id": "test_01matvk72b4wga97-lines",
+      "summary": "Retain test source locations with line tables and avoid linking unused debug types into every integration binary. Preserve release settings, assertions and all proof commands.",
+      "input_digest": "sha256:7a52fb22003a1668d2394e4f8b491211aaee110cf8b0feaae8130007a18a72a2",
       "proof_refs": [
-        "crates/memoria-core/tests/control_sync.rs"
+        "Cargo.toml",
+        "tests/knowledge_qualification/main.rs"
       ]
     },
     {
-      "id": "code_01matt93v372qkvw-bound27",
-      "summary": "Bind review evidence to the committed integration for #260",
-      "input_digest": "sha256:2363871e1f2c7294da97533a16a4b1fc231f6d0f62004474881e3c408f4be7f5",
+      "id": "test_01matvk72b4wga97-links",
+      "summary": "Keep links in examples and benchmark reports attached to the moved integration modules.",
+      "input_digest": "sha256:03b4e8bdffcc9a2b75fc830d1efbec82fc2dcf56522db25d73ff267a2996c0df",
+      "proof_refs": [
+        "docs/examples.md",
+        "tests/recall/verifiable_recall_and_walkthrough_167_173.rs"
+      ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-current27",
+      "summary": "Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+      "input_digest": "sha256:57fa25740f0e265ec6c888b9a5bf1f7c9ea2cdcc72793a97eb71ab833bc77f4c",
+      "proof_refs": [
+        "Cargo.toml"
+      ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-bound27",
+      "summary": "Bind review evidence to the committed integration for #268",
+      "input_digest": "sha256:cc75cf0771fa55c38d40b5ec7783fcf94b811ec28ee4a36552f876162b13862c",
       "proof_refs": [
         ".decapod/managed/specs/VALIDATION.md"
       ]
     },
     {
-      "id": "code_01matt93v372qkvw-attempt28",
-      "summary": "Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries.",
-      "input_digest": "sha256:1dd20e4b6a04c5073b13409ee81e6c00223c3b63db618f4c3435210b962989ee",
+      "id": "test_01matvk72b4wga97-pin205",
+      "summary": "Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks.",
+      "input_digest": "sha256:4fcda5a8c916c8f8afc5639efe4040ac71a3dfe77549fd37fb80656f4282535e",
       "proof_refs": [
-        "crates/memoria-core/tests/control_sync.rs"
+        "Cargo.toml"
       ]
     },
     {
-      "id": "code_01matt93v372qkvw-standalone28",
-      "summary": "Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
-      "input_digest": "sha256:827a00999fcfb7df9e3e00da64d80af456d4125fe3886463bbecb6f7e671475d",
+      "id": "test_01matvk72b4wga97-m291",
+      "summary": "Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+      "input_digest": "sha256:cb47baba60963240504e49e12244f3301f8967569c933ca38360c81de4bbd918",
       "proof_refs": [
-        "crates/memoria-core/tests/control_sync.rs"
+        "Cargo.toml"
+      ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-bound291",
+      "summary": "Bind review evidence to the committed integration for #268",
+      "input_digest": "sha256:8b7dfd63876efd2af71f9567100343588e9c2665d7c47eed131073da5bffb0cd",
+      "proof_refs": [
+        ".decapod/managed/specs/VALIDATION.md"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN": {
+    "intent:change_01MATVMAD2EYEV2WW9WXH8TED6": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -219,14 +236,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+      "id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)\n\nVerify a complete Git revision before publication, projection or checkout success. Preserve exact identities across archive and cloud transfers, custody generations and local edits. Cover #260, #269, #270, #271, #272, #274, #277 and #279 with recovery and corruption controls.",
-      "refined_intent": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)\n\nVerify a complete Git revision before publication, projection or checkout success. Preserve exact identities across archive and cloud transfers, custody generations and local edits. Cover #260, #269, #270, #271, #272, #274, #277 and #279 with recovery and corruption controls.",
+      "raw_intent": "Reduce cold integration link costs while preserving exact proof commands (#268)\n\nReduce measured cold Cargo test build and link cost by grouping related integration suites. Preserve individual test functions, assertions, discovery and every exact validation selector. Measure the before and after Linux ARM64 proof and fail closed on test loss.",
+      "refined_intent": "Reduce cold integration link costs while preserving exact proof commands (#268)\n\nReduce measured cold Cargo test build and link cost by grouping related integration suites. Preserve individual test functions, assertions, discovery and every exact validation selector. Measure the before and after Linux ARM64 proof and fail closed on test loss.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -239,7 +256,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)\n\nVerify a complete Git revision before publication, projection or checkout success. Preserve exact identities across archive and cloud transfers, custody generations and local edits. Cover #260, #269, #270, #271, #272, #274, #277 and #279 with recovery and corruption controls.",
+      "intent": "Reduce cold integration link costs while preserving exact proof commands (#268)\n\nReduce measured cold Cargo test build and link cost by grouping related integration suites. Preserve individual test functions, assertions, discovery and every exact validation selector. Measure the before and after Linux ARM64 proof and fail closed on test loss.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -249,64 +266,64 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Bind materialization, storage staging and repair to immutable Git ancestry. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
-          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
-          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
-          "spec_material_hash": "b95ec9b7937ec3b11deaebcf304e1b83a0c3f2b660115884b5b8c6deee8f8492"
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 4cbef65.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "8fa09393fd1dce7dbcadf00b3f828c26f1f77dbd3990a9c48bbc26fc244ce40e",
+          "spec_material_hash": "0949c7e70e75d36619b19a74fc09992424bd0ec30255e7cff3c07deb643701b9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define exact revision, record representation, ref receipt and checkout success contracts. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
-          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
-          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
-          "spec_material_hash": "6aab1bfcc0e4f09fa9b57edd7d1a78d23bc0b7c61a691cadd9327034d9b8def0"
+          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 4cbef65.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "8fa09393fd1dce7dbcadf00b3f828c26f1f77dbd3990a9c48bbc26fc244ce40e",
+          "spec_material_hash": "21b3888148d57bd55132f9f32fb0cdf8413fa7f5535b0849c5d477e340169e1d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Describe explicit rebuild from Git, edit preservation and interrupted checkout recovery. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
-          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
-          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
-          "spec_material_hash": "475d4da100e1915f075cf3429296b3eac824414a40d961619a040a2d63f4e9b8"
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 4cbef65.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "8fa09393fd1dce7dbcadf00b3f828c26f1f77dbd3990a9c48bbc26fc244ce40e",
+          "spec_material_hash": "43d517b8d97f97cbeeeaf8e0a2d79f263af198529099d2934760493e50ea5f17"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reject stale ref and lease generations, inconsistent receipts and unverified derivative bytes. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories.",
-          "reviewed_code_fingerprint": "70e3008017da6defe1ec257248d8c05c2495a7f5ab50ed6a430c8211cb03d340",
-          "reviewed_diff_fingerprint": "8f691bbe1ceca4213f79c0f8be8de18cd9c3e0a59171d65c4245d95555e26d28",
-          "spec_material_hash": "d2aa21d5ff02ab241b090ab9aaaad4bb3a66b33d16bbd7519eaeee2e992b951a"
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Reviewed against signed merge 9d76cab. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 4cbef65.",
+          "reviewed_code_fingerprint": "f3dffb6b0d863ed8921f9c90b956e6de82856d8d64eb737172a7d022aeebea3f",
+          "reviewed_diff_fingerprint": "8fa09393fd1dce7dbcadf00b3f828c26f1f77dbd3990a9c48bbc26fc244ce40e",
+          "spec_material_hash": "5b45cdac1bc8428c4d1f3e01be166ad17a6791808f937a64d34e7530dfa264b9"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Verify revision-bound graph, ref receipts and recoverable checkout (#260, #279)",
+      "title": "Reduce cold integration link costs while preserving exact proof commands (#268)",
       "todo_ids": [
-        "code_01matt93v372qkvw"
+        "test_01matvk72b4wga97"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798419719Z"
+      "updated_at": "1798424531Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
-        "Verify canonical Git identity, enforce independent ref and checkout receipts and preserve user edits, lock ownership and accepted authority."
+        "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:d4520d6ef607b9aca4809cc179ca1343b7bdfc96402493d78ca476d07a4f1973",
+      "artifact_hash": "sha256:cbf9b450d31f80e8f7118f6716ddfe8ac9f313bbf2c1c0f8ba1ec071c2b4a146",
       "checks": [
+        {
+          "name": "cold_journey",
+          "status": "failed"
+        },
         {
           "name": "current-spec-review",
           "status": "passed"
         },
         {
-          "name": "existing_files_format",
-          "status": "partial"
-        },
-        {
-          "name": "first_material_review",
-          "status": "failed"
+          "name": "entrypoint_format",
+          "status": "passed"
         },
         {
           "name": "homebrew_asset_hashes",
@@ -321,11 +338,15 @@
           "status": "passed"
         },
         {
-          "name": "new_files_formatted",
+          "name": "module_preservation",
           "status": "passed"
         },
         {
           "name": "orientation",
+          "status": "passed"
+        },
+        {
+          "name": "relative_links",
           "status": "passed"
         },
         {
@@ -337,6 +358,18 @@
           "status": "passed"
         },
         {
+          "name": "unchanged_cargo_targets",
+          "status": "passed"
+        },
+        {
+          "name": "unchanged_test_sources",
+          "status": "passed"
+        },
+        {
+          "name": "walkthrough_links",
+          "status": "failed"
+        },
+        {
           "name": "whitespace",
           "status": "passed"
         }
@@ -346,92 +379,120 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:6",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 6
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:7",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 7
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:8",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 8
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:9",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 9
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:10",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 10
           },
           {
-            "detail": "trajectory:branch_01MATTKMDGNNMMET3DGZXB3WSX",
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
             "event_id": "event:11",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 11
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:12",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 12
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:13",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 13
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:14",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 14
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:15",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 15
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 11,
+        "next_sequence": 15,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MATTKMDGNNMMET3DGZXB3WSX": {
+          "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
             "evidence_only": true,
-            "id": "branch_01MATTKMDGNNMMET3DGZXB3WSX",
-            "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+            "id": "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "steps": [
               {
                 "action": "trajectory.record",
                 "command": "decapod infer orientation",
                 "custody_event_id": "event:4",
                 "observations": [
+                  "Cargo.toml",
                   ".decapod/config.toml",
-                  "crates/memoria-core/src/git_object_store.rs",
-                  "src/sync.rs",
-                  "crates/memoria-core/src/decapod_state.rs",
-                  "The released object path needs a verified revision view. The preservation regressions are recorded in #279."
+                  ".github/workflows/memoria.yml",
+                  "tests/common/mod.rs",
+                  "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268."
                 ],
                 "proof_refs": [
                   "orientation"
@@ -444,7 +505,7 @@
               },
               {
                 "action": "trajectory.record",
-                "command": "git apply --check --whitespace=error",
+                "command": "cargo metadata --locked --offline --no-deps --format-version 1",
                 "custody_event_id": "event:5",
                 "observations": [
                   ".decapod/config.toml",
@@ -461,34 +522,57 @@
                   "AGENTS.md",
                   "CLAUDE.md",
                   "CODEX.md",
-                  "Cargo.lock",
                   "GEMINI.md",
-                  "crates/memoria-core/Cargo.toml",
-                  "crates/memoria-core/README.md",
-                  "crates/memoria-core/src/dactyl_transport.rs",
-                  "crates/memoria-core/src/decapod_state.rs",
-                  "crates/memoria-core/src/git_object_store.rs",
-                  "crates/memoria-core/src/git_projection.rs",
-                  "crates/memoria-core/src/git_projection_glacier.rs",
-                  "crates/memoria-core/src/git_staging.rs",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/git_transport/control.rs",
-                  "crates/memoria-core/src/git_transport/control/cache.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "crates/memoria-core/src/scale_store.rs",
-                  "crates/memoria-core/src/storage_backend.rs",
-                  "crates/memoria-core/tests/control_sync.rs",
-                  "crates/memoria-core/tests/lease_publication.rs",
-                  "crates/memoria-core/tests/object_store_and_state_machine.rs",
-                  "crates/memoria-core/tests/pinned_v2.rs",
-                  "crates/memoria-core/tests/sealed_probe.rs",
-                  "src/sync.rs",
-                  "tests/cloud_routing_and_object_cli.rs",
-                  "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication."
+                  "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+                  "tests/capture_and_lineage/capture_latency.rs",
+                  "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+                  "tests/capture_and_lineage/ingest.rs",
+                  "tests/capture_and_lineage/lifecycle.rs",
+                  "tests/capture_and_lineage/lineage_and_edges.rs",
+                  "tests/capture_and_lineage/lineage_qualification.rs",
+                  "tests/capture_and_lineage/main.rs",
+                  "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+                  "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+                  "tests/cli_and_distribution/dependency_review.rs",
+                  "tests/cli_and_distribution/main.rs",
+                  "tests/cli_and_distribution/mascot.rs",
+                  "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+                  "tests/cli_and_distribution/protected_pr.rs",
+                  "tests/cli_and_distribution/unattended_update_trust.rs",
+                  "tests/cli_and_distribution/upgrade.rs",
+                  "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+                  "tests/collaboration/cross_client_qualification.rs",
+                  "tests/collaboration/external_config_and_two_device_releases.rs",
+                  "tests/collaboration/local_conversations_115_116.rs",
+                  "tests/collaboration/main.rs",
+                  "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+                  "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+                  "tests/collaboration/selective_publish_and_follow_196_195.rs",
+                  "tests/collaboration/share_reading_cited.rs",
+                  "tests/collaboration/shared_second_brain_194.rs",
+                  "tests/knowledge_qualification/extended_qualification_126.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+                  "tests/knowledge_qualification/qualification.rs",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+                  "tests/knowledge_qualification/qualification_223_227.rs",
+                  "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+                  "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+                  "tests/recall/bitemporal_known_answer.rs",
+                  "tests/recall/evolving_relevance_132.rs",
+                  "tests/recall/fuzzy_retrieval_133.rs",
+                  "tests/recall/main.rs",
+                  "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/recall/provenance_and_recall.rs",
+                  "tests/recall/recall_ablation_views_librarian_117_123.rs",
+                  "tests/recall/retrieval.rs",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication."
                 ],
                 "proof_refs": [
-                  "new_files_formatted",
-                  "existing_files_format",
+                  "entrypoint_format",
                   "source_inventory",
                   "whitespace"
                 ],
@@ -500,24 +584,8 @@
               },
               {
                 "action": "trajectory.record",
-                "command": "decapod govern artifacts verify-checkpoints --publication-material",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized."
-                ],
-                "proof_refs": [
-                  "first_material_review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
                 "command": "decapod workspace reconcile --apply --base-branch main --json",
-                "custody_event_id": "event:7",
+                "custody_event_id": "event:6",
                 "observations": [
                   "packaging/homebrew/memoria.rb",
                   "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged."
@@ -529,13 +597,94 @@
                 "scope": [
                   "root"
                 ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --format json",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "Cargo.toml",
+                  ".decapod/config.toml",
+                  "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged."
+                ],
+                "proof_refs": [
+                  "cold_journey"
+                ],
+                "scope": [
+                  "root"
+                ],
                 "sequence": 7,
                 "validation_findings": []
               },
               {
                 "action": "trajectory.record",
-                "command": "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
+                "command": "cargo metadata --no-deps --locked --offline --format-version 1",
                 "custody_event_id": "event:8",
+                "observations": [
+                  "Cargo.toml",
+                  ".decapod/config.toml",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "All 41 grouped modules preserve every test body. Removed one unused import after sharing the fixture module. Cargo metadata is identical. Verified the test-only line-table setting against each of the 12 reviewed source hashes and the unchanged command contract."
+                ],
+                "proof_refs": [
+                  "module_preservation",
+                  "source_inventory",
+                  "unchanged_cargo_targets"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --format json",
+                "custody_event_id": "event:9",
+                "observations": [
+                  "docs/examples.md",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "The grouped test build with line tables completed compilation in 188 seconds. The walkthrough link checker found obsolete paths in docs/examples.md. Retain the check and repair the paths to the same modules."
+                ],
+                "proof_refs": [
+                  "walkthrough_links"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 9,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod rpc --op specs.refresh",
+                "custody_event_id": "event:10",
+                "observations": [
+                  "docs/benchmarks/backlog-222-227-qualification.md",
+                  "docs/benchmarks/issue-138-168-172-qualification.md",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "docs/benchmarks/issue-169-ibc-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  "docs/examples.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  "Updated 31 references to moved Rust files across seven documents. Checked every replacement against the discovered test modules. All assertions and required commands are unchanged."
+                ],
+                "proof_refs": [
+                  "relative_links",
+                  "unchanged_test_sources"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 10,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
+                "custody_event_id": "event:11",
                 "observations": [
                   ".decapod/config.toml",
                   ".decapod/managed/.manifest.json",
@@ -551,105 +700,62 @@
                   "AGENTS.md",
                   "CLAUDE.md",
                   "CODEX.md",
-                  "Cargo.lock",
+                  "Cargo.toml",
                   "GEMINI.md",
-                  "crates/memoria-core/Cargo.toml",
-                  "crates/memoria-core/README.md",
-                  "crates/memoria-core/src/dactyl_transport.rs",
-                  "crates/memoria-core/src/decapod_state.rs",
-                  "crates/memoria-core/src/git_object_store.rs",
-                  "crates/memoria-core/src/git_projection.rs",
-                  "crates/memoria-core/src/git_projection_glacier.rs",
-                  "crates/memoria-core/src/git_staging.rs",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/git_transport/control.rs",
-                  "crates/memoria-core/src/git_transport/control/cache.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "crates/memoria-core/src/scale_store.rs",
-                  "crates/memoria-core/src/storage_backend.rs",
-                  "crates/memoria-core/tests/control_sync.rs",
-                  "crates/memoria-core/tests/lease_publication.rs",
-                  "crates/memoria-core/tests/object_store_and_state_machine.rs",
-                  "crates/memoria-core/tests/pinned_v2.rs",
-                  "crates/memoria-core/tests/sealed_probe.rs",
-                  "src/sync.rs",
-                  "tests/cloud_routing_and_object_cli.rs",
-                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest. Full validation requires this candidate and the accepted target."
-                ],
-                "proof_refs": [
-                  "integrated-diff",
-                  "current-spec-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 8,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "decapod govern plan review-spec",
-                "custody_event_id": "event:9",
-                "observations": [
-                  "Bound all four spec reviews to signed merge 11e5c6d190d84e0fefd34282abe536d78e34eb9c. The pre-commit comparison used the earlier base."
-                ],
-                "proof_refs": [
-                  "merged-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 9,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "review standalone direct dependency inventory",
-                "custody_event_id": "event:10",
-                "observations": [
-                  ".decapod/config.toml",
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "Cargo.lock",
-                  "crates/memoria-core/Cargo.toml",
-                  "crates/memoria-core/README.md",
-                  "crates/memoria-core/src/git_transport/control.rs",
-                  "crates/memoria-core/src/storage_backend.rs",
-                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Full validation requires this candidate and the accepted target."
-                ],
-                "proof_refs": [
-                  "integrated-diff",
-                  "current-spec-review"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 10,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "cargo test --locked --offline -p memoria-core --all-features -- --test-threads=1",
-                "custody_event_id": "event:11",
-                "observations": [
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "crates/memoria-core/tests/control_sync.rs",
-                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories. Full validation requires this candidate and the accepted target."
+                  "docs/benchmarks/backlog-222-227-qualification.md",
+                  "docs/benchmarks/issue-138-168-172-qualification.md",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "docs/benchmarks/issue-169-ibc-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  "docs/examples.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+                  "tests/capture_and_lineage/capture_latency.rs",
+                  "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+                  "tests/capture_and_lineage/ingest.rs",
+                  "tests/capture_and_lineage/lifecycle.rs",
+                  "tests/capture_and_lineage/lineage_and_edges.rs",
+                  "tests/capture_and_lineage/lineage_qualification.rs",
+                  "tests/capture_and_lineage/main.rs",
+                  "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+                  "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+                  "tests/cli_and_distribution/dependency_review.rs",
+                  "tests/cli_and_distribution/main.rs",
+                  "tests/cli_and_distribution/mascot.rs",
+                  "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+                  "tests/cli_and_distribution/protected_pr.rs",
+                  "tests/cli_and_distribution/unattended_update_trust.rs",
+                  "tests/cli_and_distribution/upgrade.rs",
+                  "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+                  "tests/collaboration/cross_client_qualification.rs",
+                  "tests/collaboration/external_config_and_two_device_releases.rs",
+                  "tests/collaboration/local_conversations_115_116.rs",
+                  "tests/collaboration/main.rs",
+                  "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+                  "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+                  "tests/collaboration/selective_publish_and_follow_196_195.rs",
+                  "tests/collaboration/share_reading_cited.rs",
+                  "tests/collaboration/shared_second_brain_194.rs",
+                  "tests/knowledge_qualification/extended_qualification_126.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+                  "tests/knowledge_qualification/qualification.rs",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+                  "tests/knowledge_qualification/qualification_223_227.rs",
+                  "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+                  "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+                  "tests/recall/bitemporal_known_answer.rs",
+                  "tests/recall/evolving_relevance_132.rs",
+                  "tests/recall/fuzzy_retrieval_133.rs",
+                  "tests/recall/main.rs",
+                  "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/recall/provenance_and_recall.rs",
+                  "tests/recall/recall_ablation_views_librarian_117_123.rs",
+                  "tests/recall/retrieval.rs",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Full validation requires this candidate and the accepted target."
                 ],
                 "proof_refs": [
                   "integrated-diff",
@@ -660,47 +766,194 @@
                 ],
                 "sequence": 11,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern plan review-spec",
+                "custody_event_id": "event:12",
+                "observations": [
+                  "Bound all four spec reviews to signed merge 9d76cabd20bba0f8bc16bf357609243679b0bc37. The pre-commit comparison used the earlier base."
+                ],
+                "proof_refs": [
+                  "merged-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 12,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod validate --refresh-specs --format json",
+                "custody_event_id": "event:13",
+                "observations": [
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "GEMINI.md",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 13,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit --no-ff 5cf804d9e8f56e1525e5f9344bc4a05457801f05",
+                "custody_event_id": "event:14",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "Cargo.toml",
+                  "GEMINI.md",
+                  "docs/benchmarks/backlog-222-227-qualification.md",
+                  "docs/benchmarks/issue-138-168-172-qualification.md",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "docs/benchmarks/issue-169-ibc-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  "docs/examples.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+                  "tests/capture_and_lineage/capture_latency.rs",
+                  "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+                  "tests/capture_and_lineage/ingest.rs",
+                  "tests/capture_and_lineage/lifecycle.rs",
+                  "tests/capture_and_lineage/lineage_and_edges.rs",
+                  "tests/capture_and_lineage/lineage_qualification.rs",
+                  "tests/capture_and_lineage/main.rs",
+                  "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+                  "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+                  "tests/cli_and_distribution/dependency_review.rs",
+                  "tests/cli_and_distribution/main.rs",
+                  "tests/cli_and_distribution/mascot.rs",
+                  "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+                  "tests/cli_and_distribution/protected_pr.rs",
+                  "tests/cli_and_distribution/unattended_update_trust.rs",
+                  "tests/cli_and_distribution/upgrade.rs",
+                  "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+                  "tests/collaboration/cross_client_qualification.rs",
+                  "tests/collaboration/external_config_and_two_device_releases.rs",
+                  "tests/collaboration/local_conversations_115_116.rs",
+                  "tests/collaboration/main.rs",
+                  "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+                  "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+                  "tests/collaboration/selective_publish_and_follow_196_195.rs",
+                  "tests/collaboration/share_reading_cited.rs",
+                  "tests/collaboration/shared_second_brain_194.rs",
+                  "tests/knowledge_qualification/extended_qualification_126.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+                  "tests/knowledge_qualification/qualification.rs",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+                  "tests/knowledge_qualification/qualification_223_227.rs",
+                  "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+                  "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+                  "tests/recall/bitemporal_known_answer.rs",
+                  "tests/recall/evolving_relevance_132.rs",
+                  "tests/recall/fuzzy_retrieval_133.rs",
+                  "tests/recall/main.rs",
+                  "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/recall/provenance_and_recall.rs",
+                  "tests/recall/recall_ablation_views_librarian_117_123.rs",
+                  "tests/recall/retrieval.rs",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "Retain signed history and reconcile against 5cf804d9e8f56e1525e5f9344bc4a05457801f05. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 14,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern plan review-spec",
+                "custody_event_id": "event:15",
+                "observations": [
+                  "Bound all four spec reviews to signed merge 4cbef65ed7b93ceb590d502fd7f58adb8066f767. The pre-commit comparison used the earlier base."
+                ],
+                "proof_refs": [
+                  "merged-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 15,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
-        "cargo test --locked --offline -p memoria-core --all-features -- --test-threads=1",
-        "decapod govern artifacts verify-checkpoints --publication-material",
-        "decapod govern plan check-execute",
+        "cargo metadata --locked --offline --no-deps --format-version 1",
+        "cargo metadata --no-deps --locked --offline --format-version 1",
         "decapod govern plan review-spec",
         "decapod infer orientation",
         "decapod rpc --op agent.init",
         "decapod rpc --op specs.refresh",
+        "decapod validate --format json",
+        "decapod validate --refresh-specs --format json",
         "decapod workspace reconcile --apply --base-branch main --json",
-        "git apply --check --whitespace=error",
         "git diff --check",
         "git diff --check \"$ref\"",
         "git diff --check MERGE_HEAD",
         "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
-        "review standalone direct dependency inventory",
-        "rustfmt --edition 2021 --check"
+        "git merge --no-commit --no-ff 5cf804d9e8f56e1525e5f9344bc4a05457801f05",
+        "rustfmt --edition 2021 --check --config skip_children=true tests/*/main.rs"
       ],
       "destination": "pull request",
       "evidence": [
         "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
-        "Bound all four spec reviews to signed merge 11e5c6d190d84e0fefd34282abe536d78e34eb9c. The pre-commit comparison used the earlier base.",
-        "Ported the qualified source changes to v0.5.3. New Rust files pass formatting and existing files retain some pre-existing format differences. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
-        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve publication and recovery semantics with Dactyl 0.30.3 and the v0.5.4 manifest. Full validation requires this candidate and the accepted target.",
-        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Preserve the dependency boundary in standalone tests with exclusive per-process fixture directories. Full validation requires this candidate and the accepted target.",
-        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Retain the standalone dependency boundary. Qualify OS-supplied attempt identifiers and preserve the original key on retries. Full validation requires this candidate and the accepted target.",
-        "The first review predated formatting changes and verification correctly refused its stale fingerprint. Rechecked each disposition after the source stabilized.",
-        "The released object path needs a verified revision view. The preservation regressions are recorded in #279."
+        "All 41 grouped modules preserve every test body. Removed one unused import after sharing the fixture module. Cargo metadata is identical. Verified the test-only line-table setting against each of the 12 reviewed source hashes and the unchanged command contract.",
+        "Bound all four spec reviews to signed merge 4cbef65ed7b93ceb590d502fd7f58adb8066f767. The pre-commit comparison used the earlier base.",
+        "Bound all four spec reviews to signed merge 9d76cabd20bba0f8bc16bf357609243679b0bc37. The pre-commit comparison used the earlier base.",
+        "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Full validation requires this candidate and the accepted target.",
+        "Retain signed history and reconcile against 5cf804d9e8f56e1525e5f9344bc4a05457801f05. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Full validation requires this candidate and the accepted target.",
+        "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268.",
+        "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged.",
+        "The grouped test build with line tables completed compilation in 188 seconds. The walkthrough link checker found obsolete paths in docs/examples.md. Retain the check and repair the paths to the same modules.",
+        "Updated 31 references to moved Rust files across seven documents. Checked every replacement against the discovered test modules. All assertions and required commands are unchanged."
       ],
       "inspected_files": [
         ".decapod/config.toml",
-        "crates/memoria-core/src/decapod_state.rs",
-        "crates/memoria-core/src/git_object_store.rs",
+        ".github/workflows/memoria.yml",
+        "Cargo.toml",
+        "docs/examples.md",
         "packaging/homebrew/memoria.rb",
-        "src/sync.rs"
+        "tests/common/mod.rs",
+        "tests/recall/verifiable_recall_and_walkthrough_167_173.rs"
       ],
-      "intent_id": "intent:change_01MATTKM3VNGG2MGEZW3SPTCHN",
+      "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
       "modified_files": [
         ".decapod/config.toml",
         ".decapod/managed/.manifest.json",
@@ -716,29 +969,61 @@
         "AGENTS.md",
         "CLAUDE.md",
         "CODEX.md",
-        "Cargo.lock",
+        "Cargo.toml",
         "GEMINI.md",
-        "crates/memoria-core/Cargo.toml",
-        "crates/memoria-core/README.md",
-        "crates/memoria-core/src/dactyl_transport.rs",
-        "crates/memoria-core/src/decapod_state.rs",
-        "crates/memoria-core/src/git_object_store.rs",
-        "crates/memoria-core/src/git_projection.rs",
-        "crates/memoria-core/src/git_projection_glacier.rs",
-        "crates/memoria-core/src/git_staging.rs",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/src/git_transport/control.rs",
-        "crates/memoria-core/src/git_transport/control/cache.rs",
-        "crates/memoria-core/src/glacier_cli.rs",
-        "crates/memoria-core/src/scale_store.rs",
-        "crates/memoria-core/src/storage_backend.rs",
-        "crates/memoria-core/tests/control_sync.rs",
-        "crates/memoria-core/tests/lease_publication.rs",
-        "crates/memoria-core/tests/object_store_and_state_machine.rs",
-        "crates/memoria-core/tests/pinned_v2.rs",
-        "crates/memoria-core/tests/sealed_probe.rs",
-        "src/sync.rs",
-        "tests/cloud_routing_and_object_cli.rs"
+        "docs/benchmarks/backlog-222-227-qualification.md",
+        "docs/benchmarks/issue-138-168-172-qualification.md",
+        "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+        "docs/benchmarks/issue-169-ibc-qualification.md",
+        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+        "docs/examples.md",
+        "docs/limitations-and-troubleshooting.md",
+        "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+        "tests/capture_and_lineage/capture_latency.rs",
+        "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+        "tests/capture_and_lineage/ingest.rs",
+        "tests/capture_and_lineage/lifecycle.rs",
+        "tests/capture_and_lineage/lineage_and_edges.rs",
+        "tests/capture_and_lineage/lineage_qualification.rs",
+        "tests/capture_and_lineage/main.rs",
+        "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+        "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+        "tests/cli_and_distribution/dependency_review.rs",
+        "tests/cli_and_distribution/main.rs",
+        "tests/cli_and_distribution/mascot.rs",
+        "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+        "tests/cli_and_distribution/protected_pr.rs",
+        "tests/cli_and_distribution/unattended_update_trust.rs",
+        "tests/cli_and_distribution/upgrade.rs",
+        "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+        "tests/collaboration/cross_client_qualification.rs",
+        "tests/collaboration/external_config_and_two_device_releases.rs",
+        "tests/collaboration/local_conversations_115_116.rs",
+        "tests/collaboration/main.rs",
+        "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+        "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+        "tests/collaboration/selective_publish_and_follow_196_195.rs",
+        "tests/collaboration/share_reading_cited.rs",
+        "tests/collaboration/shared_second_brain_194.rs",
+        "tests/knowledge_qualification/extended_qualification_126.rs",
+        "tests/knowledge_qualification/main.rs",
+        "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+        "tests/knowledge_qualification/qualification.rs",
+        "tests/knowledge_qualification/qualification_137_167_closure.rs",
+        "tests/knowledge_qualification/qualification_138_168_172.rs",
+        "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+        "tests/knowledge_qualification/qualification_223_227.rs",
+        "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+        "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+        "tests/recall/bitemporal_known_answer.rs",
+        "tests/recall/evolving_relevance_132.rs",
+        "tests/recall/fuzzy_retrieval_133.rs",
+        "tests/recall/main.rs",
+        "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+        "tests/recall/provenance_and_recall.rs",
+        "tests/recall/recall_ablation_views_librarian_117_123.rs",
+        "tests/recall/retrieval.rs",
+        "tests/recall/verifiable_recall_and_walkthrough_167_173.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -746,10 +1031,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MATTKMDGNNMMET3DGZXB3WSX",
+      "run_id": "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01matt93v372qkvw",
+      "task_id": "test_01matvk72b4wga97",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

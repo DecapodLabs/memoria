@@ -1,6 +1,6 @@
 //! Acceptance tests for #102 (read-only reverse-dependency review query comparing two Git revisions).
 
-mod common;
+use super::common;
 use serde_json::{json, Value};
 use std::{
     fs,
