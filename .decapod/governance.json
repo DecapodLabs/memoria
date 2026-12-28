@@ -220,6 +220,14 @@
       "proof_refs": [
         "packaging/test_release.py"
       ]
+    },
+    {
+      "id": "code_01matswm3fvagc2p-bound292",
+      "summary": "Bind review evidence to the committed integration for #283",
+      "input_digest": "sha256:6b9a8083feb810e65092af048213361216517f670af80b46eafdab04cdbd799a",
+      "proof_refs": [
+        ".decapod/managed/specs/VALIDATION.md"
+      ]
     }
   ],
   "intents": {
@@ -263,33 +271,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Separate generated checks from the mandatory validation common to every code change. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reason": "Separate generated checks from the mandatory validation common to every code change. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
           "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "5bbd754369b6beb2ebdcf59dbceaf6769198ce2f599fe26e3c023e9c43df8f58",
+          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
           "spec_material_hash": "70b049621081c3ae01a0bbc5d8272cc91b7d9de685f432b260994ddaa2867530"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reason": "Define the release_only output and its effect on the current SHA range and drift controls. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
           "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "5bbd754369b6beb2ebdcf59dbceaf6769198ce2f599fe26e3c023e9c43df8f58",
+          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
           "spec_material_hash": "2d08dcdf7d6ef94d092d79ae437bdb451108fc8ed8545dbb3015c4ab01004678"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reason": "Require source inventory and review reconciliation after automated version and lockfile changes. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
           "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "5bbd754369b6beb2ebdcf59dbceaf6769198ce2f599fe26e3c023e9c43df8f58",
+          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
           "spec_material_hash": "73d4cc120c1f4b58a19aaf827055cfca0d26b4a1bf3f2d1796ebe7723689a99b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0.",
+          "reason": "Preserve event identity and enforce review of each actual generated change without trusting labels. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Reviewed against signed merge e591ac2. Reconcile generated entrypoints, manifest and managed Dockerfile with hosted Decapod 0.205.0. Preserve all checks. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 67db86e. Check release coverage against the v0.5.4 source inventory, including the sidecar cutover. Preserve #291 and #292 and the unchanged command contract while aligning generated surfaces with hosted Decapod 0.205.0. Reviewed against signed merge 406de0f.",
           "reviewed_code_fingerprint": "c55f4dd3ba386f0204b10be15fb0e4c589fb1686c94f1815bfa2ddf25bdaa536",
-          "reviewed_diff_fingerprint": "5bbd754369b6beb2ebdcf59dbceaf6769198ce2f599fe26e3c023e9c43df8f58",
+          "reviewed_diff_fingerprint": "cc51e77af35717f2511b5be58ededc5aa358c2e0b7d4f38074312904d2a03adb",
           "spec_material_hash": "a163a67c8cfa8eb8504831464d2436a1fd8f950d241e21ddb8152d5967c54cf9"
         }
       ],
@@ -301,14 +309,14 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798425804Z"
+      "updated_at": "1798425837Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep governance, release integrity and command coverage binding. Keep data-only classification separate."
       ],
-      "artifact_hash": "sha256:3c5df27cd5e9f4763a67567c2e32e8d20140bb54f65d382be352c673a6356d69",
+      "artifact_hash": "sha256:3cb11157647f9c6aa74e114e6c6758e5b5ea9b4a2c0ee709902a113920140fc8",
       "checks": [
         {
           "name": "current-spec-review",
@@ -451,10 +459,17 @@
             "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
             "kind": "trajectory_step_recorded",
             "sequence": 13
+          },
+          {
+            "detail": "trajectory:branch_01MATSXF3BW3GF8C7Y59TT0RNA",
+            "event_id": "event:14",
+            "intent_id": "intent:change_01MATSXEST469SD7BAPZPD26V9",
+            "kind": "trajectory_step_recorded",
+            "sequence": 14
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 13,
+        "next_sequence": 14,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATSXF3BW3GF8C7Y59TT0RNA": {
@@ -710,6 +725,22 @@
                 ],
                 "sequence": 13,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "decapod govern plan review-spec",
+                "custody_event_id": "event:14",
+                "observations": [
+                  "Bound all four spec reviews to signed merge 406de0f9cf1596e7afeef2b603a22536a47f4dac. The pre-commit comparison used the earlier base."
+                ],
+                "proof_refs": [
+                  "merged-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 14,
+                "validation_findings": []
               }
             ]
           }
@@ -737,6 +768,7 @@
       "evidence": [
         "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "Actions job 160947093395 reproduced stale INTERFACES review. Packaging tests pass 50/50 including generated PR and classifier controls. Verified 12 discovered file hashes after the release and dependency bumps and workflow edit. The command contract is unchanged. Full validation follows on the signed candidate.",
+        "Bound all four spec reviews to signed merge 406de0f9cf1596e7afeef2b603a22536a47f4dac. The pre-commit comparison used the earlier base.",
         "Bound all four spec reviews to signed merge 67db86efa672933aea82f0a90c687192267703b4. The pre-commit comparison used the earlier base.",
         "Bound all four spec reviews to signed merge e591ac2594c857c77357da65e997ffb23afdce63. The pre-commit comparison used the earlier base.",
         "Generated PR checks succeeded before the Decapod step on the accepted merge failed. See #283 and Actions job 160947093395.",
