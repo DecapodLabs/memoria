@@ -183,6 +183,14 @@
         "docs/examples.md",
         "tests/recall/verifiable_recall_and_walkthrough_167_173.rs"
       ]
+    },
+    {
+      "id": "test_01matvk72b4wga97-current27",
+      "summary": "Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+      "input_digest": "sha256:57fa25740f0e265ec6c888b9a5bf1f7c9ea2cdcc72793a97eb71ab833bc77f4c",
+      "proof_refs": [
+        "Cargo.toml"
+      ]
     }
   ],
   "intents": {
@@ -226,33 +234,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite.",
-          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
-          "spec_material_hash": "c0eaa8c6579d7ab866906972e7d89b61354a77e5735a9039d3927fe507c5faad"
+          "reason": "Group related modules using Cargo integration suites and share test helpers once per suite. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
+          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
+          "spec_material_hash": "2cfecc4db798f85cfbfb21504173618751077599cc254245d9c44afaaa38e57f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths.",
-          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
+          "reason": "Preserve named selectors and link walkthrough and benchmark documentation to the discovered module paths. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
+          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
           "spec_material_hash": "d79766a903d955cc3d43203fa74adc494c763b8150fa371bd01c7e98e5806216"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately.",
-          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
-          "spec_material_hash": "cdcca4f8c75b6d3b966d41e6795932ef4365a8377b47f66e83f52eba5d39e596"
+          "reason": "Measure cold Linux validation without altering timeouts and report censored runs separately. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
+          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
+          "spec_material_hash": "c4e46d20456b0182bcb7773b3a0481603e65f4d2e623f8f4816a07f03ae7437b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints.",
-          "reviewed_code_fingerprint": "a47955650aeee81673dd4286356468279a86ba8a7ee7ac5fe541cbfdfaee8730",
-          "reviewed_diff_fingerprint": "9785b8699fd10c0446b8174f57797134862e840004fe7baec49e7d48328ced64",
+          "reason": "Keep process-wide changes isolated and maintain the accepted command and toolchain constraints. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout.",
+          "reviewed_code_fingerprint": "e5ea1439339f10f17c2aab15f68245ef7826769104b162e478ed21728d988d8f",
+          "reviewed_diff_fingerprint": "b07a482467984d3abb2a43c475ec48f0ffdbf60229fb5ee5f2d957117e738211",
           "spec_material_hash": "076613a90929dcfce8703da669c2a7ade8350c2f85eade43a3133a0a72ebc131"
         }
       ],
@@ -264,18 +272,22 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798348139Z"
+      "updated_at": "1798417206Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch",
         "Keep Cargo discovery, selectors, timeout, assertions, isolated process-global cases and proof commands."
       ],
-      "artifact_hash": "sha256:45a62ea1fe066a7ce7f69c8dd3ca75ab8a01dc3923c43d6e5f09cbb6c0f2e85a",
+      "artifact_hash": "sha256:80d92c5d588f210ed4605b318a72e0324c07b044bc04c665018c3ab0cfb62336",
       "checks": [
         {
           "name": "cold_journey",
           "status": "failed"
+        },
+        {
+          "name": "current-spec-review",
+          "status": "passed"
         },
         {
           "name": "entrypoint_format",
@@ -283,6 +295,10 @@
         },
         {
           "name": "homebrew_asset_hashes",
+          "status": "passed"
+        },
+        {
+          "name": "integrated-diff",
           "status": "passed"
         },
         {
@@ -385,10 +401,17 @@
             "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
             "kind": "trajectory_step_recorded",
             "sequence": 10
+          },
+          {
+            "detail": "trajectory:branch_01MATVMAM6Y5NKN0PVFZ3SKG3K",
+            "event_id": "event:11",
+            "intent_id": "intent:change_01MATVMAD2EYEV2WW9WXH8TED6",
+            "kind": "trajectory_step_recorded",
+            "sequence": 11
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 10,
+        "next_sequence": 11,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATVMAM6Y5NKN0PVFZ3SKG3K": {
@@ -593,6 +616,92 @@
                 ],
                 "sequence": 10,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
+                "custody_event_id": "event:11",
+                "observations": [
+                  ".decapod/config.toml",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/README.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "Cargo.toml",
+                  "GEMINI.md",
+                  "docs/benchmarks/backlog-222-227-qualification.md",
+                  "docs/benchmarks/issue-138-168-172-qualification.md",
+                  "docs/benchmarks/issue-160-first-useful-recall-and-rrf.md",
+                  "docs/benchmarks/issue-169-ibc-qualification.md",
+                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+                  "docs/examples.md",
+                  "docs/limitations-and-troubleshooting.md",
+                  "tests/capture_and_lineage/bare_init_and_provision_private_273.rs",
+                  "tests/capture_and_lineage/capture_latency.rs",
+                  "tests/capture_and_lineage/cli_get_and_stdin_219_220.rs",
+                  "tests/capture_and_lineage/ingest.rs",
+                  "tests/capture_and_lineage/lifecycle.rs",
+                  "tests/capture_and_lineage/lineage_and_edges.rs",
+                  "tests/capture_and_lineage/lineage_qualification.rs",
+                  "tests/capture_and_lineage/main.rs",
+                  "tests/capture_and_lineage/mandatory_classification_186_127.rs",
+                  "tests/capture_and_lineage/versioned_scoped_edits_171.rs",
+                  "tests/cli_and_distribution/dependency_review.rs",
+                  "tests/cli_and_distribution/main.rs",
+                  "tests/cli_and_distribution/mascot.rs",
+                  "tests/cli_and_distribution/ops_and_docs_142_144.rs",
+                  "tests/cli_and_distribution/protected_pr.rs",
+                  "tests/cli_and_distribution/unattended_update_trust.rs",
+                  "tests/cli_and_distribution/upgrade.rs",
+                  "tests/cli_and_distribution/xkcd_quickstart_131.rs",
+                  "tests/collaboration/cross_client_qualification.rs",
+                  "tests/collaboration/external_config_and_two_device_releases.rs",
+                  "tests/collaboration/local_conversations_115_116.rs",
+                  "tests/collaboration/main.rs",
+                  "tests/collaboration/prism_and_audience_isolation_135_139.rs",
+                  "tests/collaboration/scope_composition_and_host_authority_199_200.rs",
+                  "tests/collaboration/selective_publish_and_follow_196_195.rs",
+                  "tests/collaboration/share_reading_cited.rs",
+                  "tests/collaboration/shared_second_brain_194.rs",
+                  "tests/knowledge_qualification/extended_qualification_126.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/phase0_memoria_core_v02_179_180_181.rs",
+                  "tests/knowledge_qualification/qualification.rs",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "tests/knowledge_qualification/qualification_138_168_172.rs",
+                  "tests/knowledge_qualification/qualification_222_negative_controls.rs",
+                  "tests/knowledge_qualification/qualification_223_227.rs",
+                  "tests/knowledge_qualification/qualification_229_derived_replay.rs",
+                  "tests/knowledge_qualification/qualification_workstream_c_glacier_prism_ibc.rs",
+                  "tests/recall/bitemporal_known_answer.rs",
+                  "tests/recall/evolving_relevance_132.rs",
+                  "tests/recall/fuzzy_retrieval_133.rs",
+                  "tests/recall/main.rs",
+                  "tests/recall/p0_refresh_and_verified_fix_158_159.rs",
+                  "tests/recall/provenance_and_recall.rs",
+                  "tests/recall/recall_ablation_views_librarian_117_123.rs",
+                  "tests/recall/retrieval.rs",
+                  "tests/recall/verifiable_recall_and_walkthrough_167_173.rs",
+                  "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Full validation requires this candidate and the accepted target."
+                ],
+                "proof_refs": [
+                  "integrated-diff",
+                  "current-spec-review"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 11,
+                "validation_findings": []
               }
             ]
           }
@@ -608,6 +717,8 @@
         "decapod validate --format json",
         "decapod workspace reconcile --apply --base-branch main --json",
         "git diff --check",
+        "git diff --check MERGE_HEAD",
+        "git merge --no-commit --no-ff 2ecafa01eae16b075107aac0c3f1234f9565218c",
         "rustfmt --edition 2021 --check --config skip_children=true tests/*/main.rs"
       ],
       "destination": "pull request",
@@ -615,6 +726,7 @@
         "Accepted main advanced to the verified v0.5.3 formula commit. All four release asset digests match. The candidate application, test and workflow sources are unchanged.",
         "All 41 grouped modules preserve every test body. Removed one unused import after sharing the fixture module. Cargo metadata is identical. Verified the test-only line-table setting against each of the 12 reviewed source hashes and the unchanged command contract.",
         "Cargo discovery changed from 64 to 28 integration binaries. All 41 moved modules match after normalizing only the common helper import. Verified all 12 source inventory hashes and preserved the command contract. The current candidate needs independent full validation before publication.",
+        "Retain signed history and reconcile against 2ecafa01eae16b075107aac0c3f1234f9565218c. Keep the accepted v0.5.4 command inventory and budgets with the consolidated test layout. Full validation requires this candidate and the accepted target.",
         "The cold ARM64 build timed out after 600 seconds at 4 GiB memory without an OOM kill. #268.",
         "The grouped build reached execution after roughly 8 minutes but the cold journey exceeded 600 seconds. Linking generated over 4 GiB of target output for the grouped suite. Preserve test assertions and backtraces while reducing test-only debug data. Release profiles are unchanged.",
         "The grouped test build with line tables completed compilation in 188 seconds. The walkthrough link checker found obsolete paths in docs/examples.md. Retain the check and repair the paths to the same modules.",
