@@ -36,13 +36,32 @@ use std::{
 
 type Result<T> = std::result::Result<T, String>;
 
+/// Both supported release platforms supply a system random device. Never
+/// substitute timestamps or process-local counters after restart.
+#[cfg(unix)]
+pub(crate) fn attempt_nonce() -> std::io::Result<u128> {
+    use std::{io::Read, os::unix::fs::FileTypeExt};
+
+    let mut source = fs::File::open("/dev/urandom")?;
+    if !source.metadata()?.file_type().is_char_device() {
+        return Err(std::io::Error::other("invalid system random device"));
+    }
+    let mut bytes = [0; 16];
+    source.read_exact(&mut bytes)?;
+    Ok(u128::from_be_bytes(bytes))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn attempt_nonce() -> std::io::Result<u128> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 /// A new decision gets a fresh attempt key, including after process restart.
 /// Retries of that decision must reuse the key supplied on the request.
 pub(crate) fn fresh_attempt_key() -> Result<String> {
-    let mut id = [0u8; 16];
-    getrandom::getrandom(&mut id)
+    let id = attempt_nonce()
         .map_err(|_| "MEMORIA_ATTEMPT_UNAVAILABLE: cannot allocate publication ID".to_string())?;
-    Ok(format!("memoria-{:032x}", u128::from_be_bytes(id)))
+    Ok(format!("memoria-{id:032x}"))
 }
 
 /// Canonical S3-style wire schema version shared across `memoria-core`, cloud transports, and CLI.

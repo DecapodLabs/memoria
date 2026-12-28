@@ -298,12 +298,9 @@ pub fn synchronize(
             }
         }
         gate.invalidate()?;
-        let mut nonce = [0; 16];
-        getrandom::getrandom(&mut nonce).map_err(|_| conflict("staging nonce unavailable"))?;
-        let stage = format!(
-            "refs/remotes/{remote}/decapod/stage-{:032x}",
-            u128::from_le_bytes(nonce)
-        );
+        let nonce = crate::storage_backend::attempt_nonce()
+            .map_err(|_| conflict("staging nonce unavailable"))?;
+        let stage = format!("refs/remotes/{remote}/decapod/stage-{nonce:032x}");
         let specs: Vec<_> = GROUPS
             .iter()
             .filter(|k| **k != "writers" || mode == Mode::Writers)
