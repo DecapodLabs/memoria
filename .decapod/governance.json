@@ -198,6 +198,11 @@
       "id": "cp-mem-298-251-252-reviews",
       "summary": "Recorded diff-bound spec reviews for ARCHITECTURE, INTERFACES, SECURITY, and OPERATIONS.",
       "input_digest": "sha256:cddf0503f4c1a2db426a4efadcdde86efabd0c8fba40e8bee0751a9141bf5773"
+    },
+    {
+      "id": "cp-mem-298-251-252-reconciled",
+      "summary": "Reconciled proof.required_profile.reviewed_sources_digest for the 12 unchanged base inventory files (v0.5.5) and re-bound all 4 canonical spec reviews.",
+      "input_digest": "sha256:603bcc08ca81a3410f9f0a52c68b9aef915b8587b163573fe05a0253a5be483b"
     }
   ],
   "intents": {
@@ -243,33 +248,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented standalone 2-dep memoria-core modules (lifecycle_preview.rs, corrections.rs, shared_origins.rs), verified sealed tar archive checks, concurrent scoped-thread git stdin streaming, views/retrieval withdrawal-through-summary blocking, relevance dormant/dismissed separation, delivery ledger A->B->A tracking, and proven-ancestor symmetric reconciliation.",
+          "reason": "Re-verified ARCHITECTURE.md against final candidate diff after refreshing reviewed_sources_digest for the 12 unchanged base inventory files.",
           "reviewed_code_fingerprint": "f6da61768343fff924dbc8f1ace2437e7cd9f8db617e4d2e5d38f473e24969f3",
-          "reviewed_diff_fingerprint": "40255a064b79d4d0da4a35e805a8a37a5639cd2d65508a8d8449c383f0a8ee85",
+          "reviewed_diff_fingerprint": "1c09b6692f107d21e04cca77797e5ca6cf9a6c578f16075f0963ee832bba2e4b",
           "spec_material_hash": "1e3b838d878a791257d13259ceaa1c73639858661708bb2d34d85a938c40e1ce"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented new read-only CLI, native stdio MCP (-32602 strict args), and MemoriaEngine interfaces (lifecycle-preview, citation-corrections, decision-chain, shared-origins), separately authorized maintenance APIs, and transport-neutral fixture contract.",
+          "reason": "Re-verified INTERFACES.md against final candidate diff after refreshing reviewed_sources_digest for the 12 unchanged base inventory files.",
           "reviewed_code_fingerprint": "f6da61768343fff924dbc8f1ace2437e7cd9f8db617e4d2e5d38f473e24969f3",
-          "reviewed_diff_fingerprint": "40255a064b79d4d0da4a35e805a8a37a5639cd2d65508a8d8449c383f0a8ee85",
+          "reviewed_diff_fingerprint": "1c09b6692f107d21e04cca77797e5ca6cf9a6c578f16075f0963ee832bba2e4b",
           "spec_material_hash": "7a76b41d18205e43bbb372deebd9d519f3d7a6f9afccf103ec93668124f61c5e"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Required proof commands, local-only toolchain closure, and read-only CLI/MCP operating procedures in OPERATIONS.md remain unchanged; new qualification coverage runs automatically inside memoria-journey-fixture (cargo test --locked).",
+          "reason": "Re-verified OPERATIONS.md: all four required proof lanes and toolchain closures remain unchanged after refreshing reviewed_sources_digest.",
           "reviewed_code_fingerprint": "f6da61768343fff924dbc8f1ace2437e7cd9f8db617e4d2e5d38f473e24969f3",
-          "reviewed_diff_fingerprint": "40255a064b79d4d0da4a35e805a8a37a5639cd2d65508a8d8449c383f0a8ee85",
+          "reviewed_diff_fingerprint": "1c09b6692f107d21e04cca77797e5ca6cf9a6c578f16075f0963ee832bba2e4b",
           "spec_material_hash": "57a7eac06dcbf12d6956222d6a070c4e8ab4c5d3438f14b180577fc384c15324"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All new read-only surfaces preserve existing fail-closed sensitivity, host-mediated authority, anti-resurrection, non-leaking unavailable indistinguishability, and zero-network 2-dep core security invariants documented in SECURITY.md; no security boundary was relaxed or newly exempted.",
+          "reason": "Re-verified SECURITY.md: required proof commands and toolchain restrictions remain intact while refreshing reviewed_sources_digest after release v0.5.5.",
           "reviewed_code_fingerprint": "f6da61768343fff924dbc8f1ace2437e7cd9f8db617e4d2e5d38f473e24969f3",
-          "reviewed_diff_fingerprint": "40255a064b79d4d0da4a35e805a8a37a5639cd2d65508a8d8449c383f0a8ee85",
+          "reviewed_diff_fingerprint": "1c09b6692f107d21e04cca77797e5ca6cf9a6c578f16075f0963ee832bba2e4b",
           "spec_material_hash": "8aedcb96e63a04f62da5c2d50d3db0e0561b9f93ac541e833289054fc7c352ca"
         }
       ],
@@ -281,7 +286,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798503761Z"
+      "updated_at": "1798504164Z"
     },
     "trajectory": {
       "active_boundaries": [
