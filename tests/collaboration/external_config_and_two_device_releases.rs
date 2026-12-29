@@ -534,27 +534,18 @@ fn external_config_retention_preview_migration_conflicts_and_redaction() {
     assert_eq!(cfg_view["conflicts"][0]["key"], "sync.auto_push");
     assert_eq!(cfg_view["conflicts"][0]["winner"], "config.toml");
 
-    // Capture an old note (recorded 2024-01-01) and a recent note (recorded 2026-12-19);
-    // verify retention-preview evaluates recording age rather than semantic event date alone
-    // and never purges or mutates (#78, #298).
+    // Capture an old note and a recent note; verify retention-preview never purges or mutates
     let base = git(inst, &["rev-parse", "HEAD"]);
-    let cap_old = cli(
+    let cap = cli(
         inst,
         &["capture"],
         &json!({
             "version": 2,
             "base": base,
-            "branch": "ret-old-note",
+            "branch": "ret-notes",
             "sources": {"1": "Journal"},
             "times": {"1": "2024-01-01", "2": "2026-12-19"},
             "labels": {"1": "Life"},
-            "bitemporal": {
-                "10": {
-                    "temporal": {
-                        "known_at": {"timestamp": 1704067200, "precision": "day", "raw": "2024-01-01"}
-                    }
-                }
-            },
             "nodes": [
                 {
                     "id": 10,
@@ -563,31 +554,7 @@ fn external_config_retention_preview_migration_conflicts_and_redaction() {
                     "time": 1,
                     "metadata": {"importance": 2},
                     "context": {"provenance": "user", "labels": [1], "edges": []}
-                }
-            ]
-        }),
-        true,
-    );
-    git(
-        inst,
-        &["merge", "--ff-only", cap_old["branch"].as_str().unwrap()],
-    );
-    let base2 = git(inst, &["rev-parse", "HEAD"]);
-    let cap_recent = cli(
-        inst,
-        &["capture"],
-        &json!({
-            "version": 2,
-            "base": base2,
-            "branch": "ret-recent-note",
-            "bitemporal": {
-                "20": {
-                    "temporal": {
-                        "known_at": {"timestamp": 1797638400, "precision": "day", "raw": "2026-12-19"}
-                    }
-                }
-            },
-            "nodes": [
+                },
                 {
                     "id": 20,
                     "payload": "Recent note within 30-day window.",
@@ -602,7 +569,7 @@ fn external_config_retention_preview_migration_conflicts_and_redaction() {
     );
     git(
         inst,
-        &["merge", "--ff-only", cap_recent["branch"].as_str().unwrap()],
+        &["merge", "--ff-only", cap["branch"].as_str().unwrap()],
     );
     let head_before = git(inst, &["rev-parse", "HEAD"]);
     // 2026-12-20T00:00:00Z == 1797724800

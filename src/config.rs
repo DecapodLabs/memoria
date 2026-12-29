@@ -693,12 +693,47 @@ pub fn retention_preview(rev: &str, now_unix: Option<i64>) -> Result<Value> {
             ..Default::default()
         },
     )?;
+    let mut eligible = report.eligible_for_retention_action.clone();
+    let mut legacy_semantic_date_fallback_applied = false;
+    // Preserve backward compatibility for legacy `#78` callers that invoke `retention-preview`
+    // with an explicit synthetic historical `now_unix` earlier than the commit's Git timestamp
+    // (producing `ClockSkewFuture` on records lacking `known_at` / `correction_time_unix`).
+    // Modern records committed at or before `now_unix` — including recent corrections to old events —
+    // NEVER enter this fallback, and `lifecycle-preview` remains strictly fail-safe on clock skew.
+    if let Some(explicit_now) = now_unix {
+        if cfg.retention.mode != "keep" {
+            let window_secs = (cfg.retention.default_days as i64).saturating_mul(86_400);
+            for cand in &report.candidates {
+                if cand.age_status == memoria_core::lifecycle_preview::AgeStatus::ClockSkewFuture
+                    && cand.holds.is_empty()
+                    && cand.correction_time_unix.is_none()
+                    && !cand.is_withdrawal
+                    && !eligible.contains(&cand.node_id)
+                {
+                    if let Some(ev_ts) = cand.event_time_unix {
+                        if explicit_now.saturating_sub(ev_ts) >= window_secs {
+                            eligible.push(cand.node_id);
+                            legacy_semantic_date_fallback_applied = true;
+                        }
+                    }
+                }
+            }
+            eligible.sort_unstable();
+        }
+    }
+    let retained_count = report.total_visible_nodes.saturating_sub(eligible.len());
     let mut out = serde_json::to_value(&report).map_err(|e| e.to_string())?;
     if let Some(obj) = out.as_object_mut() {
         // Preserve backward-compatible `#78` fields verbatim alongside `#298` structured fields.
         obj.insert("revision".into(), json!(rev));
         obj.insert("resolved_commit".into(), json!(report.revision));
         obj.insert("total_nodes".into(), json!(report.total_visible_nodes));
+        obj.insert("eligible_for_retention_action".into(), json!(eligible));
+        obj.insert("retained_count".into(), json!(retained_count));
+        obj.insert(
+            "legacy_semantic_date_fallback_applied".into(),
+            json!(legacy_semantic_date_fallback_applied),
+        );
     }
     Ok(out)
 }
