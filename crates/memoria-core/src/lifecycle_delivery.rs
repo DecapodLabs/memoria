@@ -76,10 +76,19 @@ impl DeliveryCandidate {
         }
     }
 
+    /// Compute the authoritative SHA-256 digest strictly from `self.content` bytes so
+    /// mutating `content` while keeping a stale optional `record_content_sha256` can never
+    /// cause silent suppression of changed bytes (#243).
     pub fn effective_content_sha256(&self) -> String {
+        sha256_hex(self.content.as_bytes())
+    }
+
+    /// Returns true if an optional pre-populated `record_content_sha256` disagrees with the
+    /// actual `content` bytes.
+    pub fn has_mismatched_digest(&self) -> bool {
         self.record_content_sha256
-            .clone()
-            .unwrap_or_else(|| sha256_hex(self.content.as_bytes()))
+            .as_deref()
+            .is_some_and(|supplied| supplied != self.effective_content_sha256())
     }
 }
 
@@ -140,6 +149,11 @@ impl SessionDeliveryLedger {
         for cand in candidates {
             let content_sha = cand.effective_content_sha256();
             let tokens = estimate_tokens(&cand.content);
+            let state_key = (
+                cand.record_id.clone(),
+                scope_digest.to_owned(),
+                context_epoch,
+            );
             let key = DeliveryKey {
                 record_id: cand.record_id.clone(),
                 record_content_sha256: content_sha.clone(),
@@ -148,18 +162,18 @@ impl SessionDeliveryLedger {
                 context_epoch,
             };
 
-            if self.delivered_keys.contains(&key) {
-                suppressed_record_ids.push(cand.record_id.clone());
-                metrics.suppressed_duplicate_count += 1;
-                metrics.saved_tokens += tokens;
-                continue;
+            // Compare strictly against the MOST RECENT delivered state for this
+            // `(record_id, scope_digest, context_epoch)` so restoring an earlier value
+            // (`A -> B -> A`) surfaces once while identical consecutive retries are suppressed (#243).
+            if let Some((prev_sha, prev_status)) = self.last_delivered_state.get(&state_key) {
+                if prev_sha == &content_sha && prev_status == &cand.status_digest {
+                    suppressed_record_ids.push(cand.record_id.clone());
+                    metrics.suppressed_duplicate_count += 1;
+                    metrics.saved_tokens += tokens;
+                    continue;
+                }
             }
 
-            let state_key = (
-                cand.record_id.clone(),
-                scope_digest.to_owned(),
-                context_epoch,
-            );
             let prior_changed = self
                 .last_delivered_state
                 .get(&state_key)
@@ -173,12 +187,10 @@ impl SessionDeliveryLedger {
 
             self.delivered_keys.insert(key);
             self.last_delivered_state
-                .insert(state_key, (content_sha, cand.status_digest.clone()));
+                .insert(state_key, (content_sha.clone(), cand.status_digest.clone()));
 
             let mut emitted = cand.clone();
-            if emitted.record_content_sha256.is_none() {
-                emitted.record_content_sha256 = Some(cand.effective_content_sha256());
-            }
+            emitted.record_content_sha256 = Some(content_sha);
             delivered.push(emitted);
             metrics.delivered_count += 1;
             metrics.delivered_tokens += tokens;

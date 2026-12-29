@@ -405,9 +405,26 @@ fn git_in(repo_dir: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
         .spawn()
         .map_err(|e| format!("spawn git: {e}"))?;
     let mut stdin = child.stdin.take().unwrap();
-    let sent = stdin.write_all(input);
-    drop(stdin);
-    let out = child.wait_with_output().map_err(|e| format!("wait git: {e}"))?;
+    let (sent, out) = if input.is_empty() {
+        drop(stdin);
+        let o = child.wait_with_output().map_err(|e| format!("wait git: {e}"));
+        (Ok(()), o)
+    } else {
+        std::thread::scope(|scope| {
+            let writer = scope.spawn(move || {
+                let res = stdin.write_all(input);
+                drop(stdin);
+                res
+            });
+            let o = child.wait_with_output().map_err(|e| format!("wait git: {e}"));
+            let s = writer
+                .join()
+                .map_err(|_| std::io::Error::other("git stdin writer panicked"))
+                .and_then(|r| r);
+            (s, o)
+        })
+    };
+    let out = out?;
     if !out.status.success() || sent.is_err() {
         return Err(format!("git {} failed", args.first().copied().unwrap_or("")));
     }
@@ -781,24 +798,32 @@ fn build_store_index(
     }
     let (graph, records) = load_snapshot_in(repo_dir, commit_oid)?;
 
-    // Collect graph-level negative-evidence sets:
-    // 1. Superseded targets (`supersedes` edge)
-    // 2. Withdrawn targets (`withdraws` / `retracts` edge, or label `withdrawn` / `retracted`, or `Attention::Dismissed`)
+    // Collect graph-level negative-evidence sets without conflating attention state with
+    // explicit withdrawal or physical archive transitions (#298, #243):
+    // 1. Superseded targets (`supersedes` edge or `MaintenanceState::Superseded`)
+    // 2. Withdrawn targets (`withdraws` / `retracts` edge, `GuidanceStatus::Withdrawn`, or label `withdrawn` / `retracted`)
     // 3. Unresolved contradicted notes (both endpoints of `contradicts` edge unless superseded)
+    // 4. Explicitly archived labels (`archived`)
+    // 5. Reversible attention states (`Attention::Dismissed` -> `dismissed`, `Attention::Dormant` -> `dormant`)
     let mut superseded_ids: Set<u32> = Set::new();
     let mut withdrawn_ids: Set<u32> = Set::new();
     let mut contradicted_ids: Set<u32> = Set::new();
     let mut archived_ids: Set<u32> = Set::new();
+    let mut dismissed_ids: Set<u32> = Set::new();
+    let mut dormant_ids: Set<u32> = Set::new();
 
     for (&id, node) in &records {
         if node.metadata.get(Field::MaintenanceState) == Some(MaintenanceState::Superseded.into()) {
             superseded_ids.insert(id);
         }
-        if matches!(graph.attention.get(&id), Some(Attention::Dismissed)) {
+        if crate::bitemporal::is_withdrawn_current(&graph, id) {
             withdrawn_ids.insert(id);
         }
+        if matches!(graph.attention.get(&id), Some(Attention::Dismissed)) {
+            dismissed_ids.insert(id);
+        }
         if matches!(graph.attention.get(&id), Some(Attention::Dormant)) {
-            archived_ids.insert(id);
+            dormant_ids.insert(id);
         }
     }
 
@@ -882,6 +907,16 @@ fn build_store_index(
         if archived_ids.contains(&id) {
             excluded_count += 1;
             *excluded_reasons.entry("archived".into()).or_insert(0) += 1;
+            continue;
+        }
+        if dismissed_ids.contains(&id) {
+            excluded_count += 1;
+            *excluded_reasons.entry("dismissed".into()).or_insert(0) += 1;
+            continue;
+        }
+        if dormant_ids.contains(&id) {
+            excluded_count += 1;
+            *excluded_reasons.entry("dormant".into()).or_insert(0) += 1;
             continue;
         }
 

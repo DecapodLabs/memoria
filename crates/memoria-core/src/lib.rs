@@ -11,6 +11,7 @@ pub mod cited_retrieval;
 pub mod codec;
 pub mod config_routing;
 pub mod conversation_recall;
+pub mod corrections;
 #[cfg(feature = "data-handler-supabase")]
 pub mod dactyl_transport;
 #[cfg(feature = "cloud-dactyl")]
@@ -37,6 +38,7 @@ pub mod intake_profiles;
 pub mod librarian;
 pub mod lifecycle;
 pub mod lifecycle_delivery;
+pub mod lifecycle_preview;
 pub mod lineage;
 pub mod local_conversations;
 pub mod prism;
@@ -50,6 +52,7 @@ pub mod scoped_edits;
 pub mod selective_publish;
 pub mod share_intake;
 pub mod shared_domain;
+pub mod shared_origins;
 pub mod storage_backend;
 pub mod store;
 pub mod unified_recall;

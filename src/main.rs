@@ -6,6 +6,7 @@ use memoria::{
     cited_retrieval::{extract_authorized_document, recall_cited_passages},
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
     conversation_recall::conversation_recall,
+    corrections::{resolve_decision_chain, resolve_scoped_citation_corrections},
     derived_views::handle_derived_view,
     edges::edge_inventory,
     engine::core_info,
@@ -31,6 +32,7 @@ use memoria::{
         librarian_query, librarian_query_mediated, os_isolation_boundaries, FileBackedHostAuthority,
     },
     lifecycle::{export_rev, find_contradictions, find_duplicates, privacy_audit, redact_node},
+    lifecycle_preview::preview_lifecycle,
     lineage::note_lineage,
     local_conversations::{
         index_local_conversations, local_adapter_capabilities, revoke_local_conversation,
@@ -53,6 +55,7 @@ use memoria::{
     review::review_dependencies,
     selective_publish::{publish_apply, publish_preview, publish_withdraw},
     share_intake::{drain_share_queue, enqueue_share, list_share_queue},
+    shared_origins::analyze_shared_origins,
     store::{capture, discover, lookup, recover, resurface, search, snapshot, status, verify},
     sync::{check_ci_diff, sync_repo, verify_data_only, verify_single_append},
     unified_recall::{build_portable_handoff, run_retrieval_ablation, search_turns_and_notes},
@@ -368,7 +371,7 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
             true,
             json!({"revision": "main", "max_bytes": 16384}),
         ),
-        "graph-analyze" | "graph-maintenance-review" | "assertions" | "ground-draft" | "extract-document" => (
+        "graph-analyze" | "graph-maintenance-review" | "assertions" | "ground-draft" | "extract-document" | "lifecycle-preview" | "citation-corrections" | "decision-chain" | "shared-origins" => (
             "memoria [--store PATH] <cmd> [--input JSON | --file PATH]",
             true,
             json!({"revision": "main"}),
@@ -1213,6 +1216,26 @@ fn run() -> Result<Value, String> {
             rev,
             Some(now.parse().map_err(|_| "invalid unix timestamp")?),
         ),
+        [op] if op == "lifecycle-preview" => {
+            let req = input_from(&input_source, cmd_name)?;
+            let rep = preview_lifecycle(&req)?;
+            serde_json::to_value(rep).map_err(|e| e.to_string())
+        }
+        [op] if op == "citation-corrections" => {
+            let req = input_from(&input_source, cmd_name)?;
+            let batch = resolve_scoped_citation_corrections(&req)?;
+            serde_json::to_value(batch).map_err(|e| e.to_string())
+        }
+        [op] if op == "decision-chain" => {
+            let req = input_from(&input_source, cmd_name)?;
+            let rep = resolve_decision_chain(&req)?;
+            serde_json::to_value(rep).map_err(|e| e.to_string())
+        }
+        [op] if op == "shared-origins" => {
+            let req = input_from(&input_source, cmd_name)?;
+            let rep = analyze_shared_origins(&req)?;
+            serde_json::to_value(rep).map_err(|e| e.to_string())
+        }
         [op] if op == "sync" => {
             let overrides = match &input_source {
                 InputSource::Stdin => {
