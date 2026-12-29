@@ -335,7 +335,7 @@ fn note_tree_oid(commit: &str) -> Result<Option<String>> {
 
 /// Incrementally resolve Git commit timestamps for unseen `(node_id, blob_oid)` pairs.
 /// Never reads filesystem `mtime`. Legacy/shallow records fall back to oldest visible commit time.
-fn resolve_version_timestamps(
+pub(crate) fn resolve_version_timestamps(
     commit: &str,
     node_blobs: &Map<u32, String>,
     cache: &mut Map<String, u64>,
@@ -2025,6 +2025,41 @@ pub fn try_indexed_rank_checked(
         items,
     }))
 }
+/// Independently decompress, parse, and SHA-256-verify a sealed `.tar.gz` archive file
+/// against its embedded `manifest.json`, `graph.json`, and every v2 datagram entry blob (#298, #244).
+pub fn verify_sealed_tar_archive(archive_path: &Path) -> Result<ArchiveManifest> {
+    let raw_gz = fs::read(archive_path).map_err(|e| format!("read archive failed: {e}"))?;
+    let tar_bytes = gzip_decompress(&raw_gz).map_err(|e| format!("corrupt archive gzip: {e}"))?;
+    let entries = crate::codec::tar_extract(&tar_bytes)
+        .map_err(|e| format!("corrupt archive tar: {e}"))?;
+    let files: Map<String, Vec<u8>> = entries.into_iter().collect();
+    let manifest_raw = files
+        .get("manifest.json")
+        .ok_or("corrupt archive: missing manifest.json")?;
+    let manifest: ArchiveManifest =
+        serde_json::from_slice(manifest_raw).map_err(|e| format!("corrupt manifest.json: {e}"))?;
+    let graph_raw = files
+        .get("graph.json")
+        .ok_or("corrupt archive: missing graph.json")?;
+    if sha256_hex(graph_raw) != manifest.graph_sha256 {
+        return Err("corrupt archive: graph.json sha256 mismatch".into());
+    }
+    let graph: Graph =
+        serde_json::from_slice(graph_raw).map_err(|e| format!("corrupt graph.json: {e}"))?;
+    for entry in &manifest.entries {
+        let key = format!("nodes/{}", entry.id);
+        let blob = files
+            .get(&key)
+            .ok_or_else(|| format!("corrupt archive: missing {key}"))?;
+        if blob.len() != entry.bytes || sha256_hex(blob) != entry.sha256 {
+            return Err(format!("corrupt archive: entry {} digest/size mismatch", entry.id));
+        }
+        Datagram::decode(blob, &graph)
+            .map_err(|e| format!("corrupt archive: invalid datagram {}: {e:?}", entry.id))?;
+    }
+    Ok(manifest)
+}
+
 /// Inspect disposable search artifacts without rebuilding them or following a
 /// manifest-supplied path. Expose neither storage paths nor excluded node IDs.
 pub fn inspect_index(commit: &str, visible: &Set<u32>) -> Result<&'static str> {

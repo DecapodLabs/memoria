@@ -1,3 +1,11 @@
+## Read-only lifecycle preview, batch citation corrections, shared-origin convergence & recovery qualification (`#298`, `#251`, `#252`, `#299`, `#288`, `#243`, `#244`)
+
+Give owners and authorized consumers honest, read-only visibility into what leaves ordinary recall, what remains recoverable, what depends on shared evidence, and what storage can actually be reclaimed—without conflating forgetting, withdrawal, archival, pruning, redaction, or erasure, and without adding dependencies to `memoria-core`:
+- **Read-only lifecycle preview & separately authorized maintenance (`#298`, `#288`):** Separate event time (`bitemporal.temporal.valid_from`), recording time (`bitemporal.temporal.known_at` / Git version introduction), and correction time (`decision_time` / supersession introduction) so a recent correction to an old event never ages out prematurely; protect open commitments, unresolved disputes, active requirements, explicit holds, and unique evidence whose loss would leave a conclusion unsupported; favor reversible cooling (`Attention::Dormant`) for resolved investigations while preserving dormant/dismissed exclusions without conflating them with withdrawn evidence or reviving older superseded predecessors; require justified consolidation (zero novel conclusions -> zero durable writes; source observations never disposed); prune disposable rebuildable indexes and verified redundant archive copies first while keeping canonical Git intact; account for net physical storage across every retained copy including shared Git objects and reject apparent savings that lose unique evidence or merely relocate bytes; and gate all state transitions behind explicit authorization bound to exact base commit, policy digest, and preview digest.
+- **Batch cited-revision correction paths & bidirectional decision rationale (`#251`):** Resolve a bounded batch of cited `(node_id, revision)` pairs to visible replacement, disagreement, and invalidation paths under a single pinned snapshot and live host-authority boundary (indistinguishably marking restricted, missing, and post-`as_of`-redacted citations as `unavailable` without leaking hidden nodes or payloads), and walk bidirectional decision reversal chains (`30 -> 7 -> 30`) keeping "What applies now?" strictly distinct from historical rationale, pending proposals, rejected changes, future-effective replacements, unrelated scopes, and supporting advice while preserving unresolved forks without timestamp tie-breaking.
+- **Multi-assertion shared-origin provenance & withdrawal-through-summary blocking (`#252`):** Expose when apparently independent citations trace back to a single primary observation via inspectable permitted witness paths, distinguish `all_of` vs `any_of` support and `replaces` vs `depends_on`, support zero-write consumer-side counterfactual withdrawal matching real withdrawal disposition, preserve `indeterminate` on hidden intermediates/cycles/unknown ancestry, and block withdrawn sources from silently re-entering current recall through 1-hop or multi-hop consolidated summaries (marking conclusions `unsupported_for_current_use` with `historically_falsified: false`).
+- **Batch Git pipe safety, delivery accuracy & snapshot recovery (`#299`, `#243`, `#244`):** Eliminate `git cat-file --batch` OS pipe deadlocks for batched reads across macOS/Linux; preserve `SessionDeliveryLedger` `A -> B -> A` restoration and content-byte hashing; prevent storeless deliveries and unperformed verification checks from gaining verification credit; enforce proven common ancestors and symmetric anti-withdrawal-resurrection in 3-way reconciliation; and qualify pre-removal snapshot recovery with clock-ahead stale offline writer replay and explicit `incomplete_newer_history_unavailable` reporting.
+
 ## Cold integration tests (#268)
 
 Keep a full cold run feasible within the existing proof deadline. The set of behaviors exercised by Cargo must survive any change in binary layout.
@@ -200,16 +208,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 166 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (58), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (73)
-- Core modules: 13 | Workflows: 7 | Integration targets: 70
+- Tracked significant codebase files: 170 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (61), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (74)
+- Core modules: 13 | Workflows: 7 | Integration targets: 71
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `b7614d45e8758e66e05d6ee1dd3ac078e313ab7b6523cdc62a0b2bbc2c68031e`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (58 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (73 files)
+- Repository signal fingerprint: `ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

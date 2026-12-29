@@ -1,0 +1,69 @@
+{
+  "schema_version": "memoria.citation-corrections-fixture.v1",
+  "release_pins": [
+    {
+      "id": 1,
+      "source_commit": "1054d943b66f07c40dc52ca4fc74117fdf017842",
+      "manifest_line": "memoria-core = { path = \"crates/memoria-core\", version = \"=0.3.0\" }",
+      "edges": []
+    },
+    {
+      "id": 2,
+      "source_commit": "ce5e34d3a1a26750ee7998eead3d7537c2aa0429",
+      "manifest_line": "memoria-core = { path = \"crates/memoria-core\", version = \"=0.4.0\" }",
+      "edges": [
+        {
+          "kind": "supersedes",
+          "target": 1
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "source_commit": "3374fea04b8f2c6ff9432f418cd3de4b2b0c06df",
+      "manifest_line": "memoria-core = { path = \"crates/memoria-core\", version = \"=0.5.0\" }",
+      "edges": [
+        {
+          "kind": "supersedes",
+          "target": 2
+        }
+      ]
+    }
+  ],
+  "expected_fork_path": {
+    "input_index": 0,
+    "coverage": "visible",
+    "links": [
+      {
+        "from": 1,
+        "to": 2,
+        "kind": "replacement"
+      },
+      {
+        "from": 1,
+        "to": 3,
+        "kind": "replacement"
+      },
+      {
+        "from": 2,
+        "to": 4,
+        "kind": "replacement"
+      },
+      {
+        "from": 2,
+        "to": 5,
+        "kind": "disagreement"
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "kind": "replacement"
+      },
+      {
+        "from": 4,
+        "to": 6,
+        "kind": "invalidation"
+      }
+    ]
+  }
+}

@@ -458,6 +458,13 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
     let left = revision(left_rev)?;
     let right = revision(right_rev)?;
 
+    // Require a proven common ancestor before semantic 3-way reconciliation (#244).
+    if !is_ancestor(&base, &left) || !is_ancestor(&base, &right) {
+        return Err(
+            "conflict: missing or invalid common ancestor for reconciliation".into(),
+        );
+    }
+
     let b_glacier = crate::glacier_cli::is_glacier_commit(&base);
     let l_glacier = crate::glacier_cli::is_glacier_commit(&left);
     let r_glacier = crate::glacier_cli::is_glacier_commit(&right);
@@ -552,6 +559,22 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
                 == Some(crate::MaintenanceState::Superseded.into())
             && att == Some(crate::store::Attention::Dismissed)
     };
+    let is_withdrawn_in = |snap: &Snapshot, id: u32| -> bool {
+        if crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+            return true;
+        }
+        let root = crate::bitemporal::logical_assertion_root(&snap.graph, id);
+        snap.graph.nodes.iter().any(|(&src_id, ctx)| {
+            snap.records
+                .get(&src_id)
+                .is_some_and(|r| r.payload != "[REDACTED]")
+                && ctx.edges.iter().any(|e| {
+                    (e.target == id || e.target == root)
+                        && crate::edges::EdgeKind::classify(&e.kind)
+                            == crate::edges::EdgeKind::Withdraws
+                })
+        })
+    };
 
     let mut records: Map<u32, Datagram> = Map::new();
     for id in all_ids {
@@ -563,6 +586,9 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
         let r_ctx = r_snap.graph.nodes.get(&id);
         let l_att = l_snap.graph.attention.get(&id).copied();
         let r_att = r_snap.graph.attention.get(&id).copied();
+        let b_withdrawn = is_withdrawn_in(&b_snap, id);
+        let l_withdrawn = is_withdrawn_in(&l_snap, id);
+        let r_withdrawn = is_withdrawn_in(&r_snap, id);
 
         match (b_rec, l_rec, r_rec) {
             (_, Some(l), None) => {
@@ -587,6 +613,17 @@ pub fn reconcile_commits(base_rev: &str, left_rev: &str, right_rev: &str) -> Res
             (Some(b), Some(l), Some(r)) => {
                 let l_redacted = is_redacted(l, l_att);
                 let r_redacted = is_redacted(r, r_att);
+                let l_changed_body = l != b || l_ctx != b_ctx;
+                let r_changed_body = r != b || r_ctx != b_ctx;
+                // Symmetrically refuse any stale offline edit targeting a withdrawn record
+                // regardless of merge order or writer clock (#244).
+                if (!b_withdrawn && l_withdrawn && !r_withdrawn && r_changed_body)
+                    || (!b_withdrawn && r_withdrawn && !l_withdrawn && l_changed_body)
+                {
+                    return Err(format!(
+                        "conflict: cannot resurrect or modify withdrawn node {id} from stale writer"
+                    ));
+                }
                 if l == r && l_ctx == r_ctx {
                     records.insert(id, l.clone());
                     merged.nodes.insert(id, l_ctx.unwrap().clone());

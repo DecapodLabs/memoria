@@ -4,7 +4,7 @@
 //! redacted effective-settings output, and safe read-only retention previews.
 
 use crate::decapod_kernel;
-use crate::store::{git, Snapshot};
+use crate::store::git;
 #[cfg(feature = "cloud-dactyl")]
 use memoria_core::{
     dactyl_transport::DactylCloudTransport, storage_backend::CloudObjectStoreBackend,
@@ -674,60 +674,66 @@ pub fn migrate_config() -> Result<Value> {
     }))
 }
 
-/// Safe read-only preview of retention policy against a revision.
+/// Safe read-only preview of retention and lifecycle policy against a revision (#78, #298).
+/// Distinguishes event time, recording time, correction time, active holds, dormant exclusions,
+/// unique evidence, older-answer non-reappearance, and net physical storage accounting.
 /// Never purges notes or rewrites Git history.
 pub fn retention_preview(rev: &str, now_unix: Option<i64>) -> Result<Value> {
     let cfg = resolve(&ConfigOverrides::default())?;
-    let snap = Snapshot::load(rev)?;
-    let now = now_unix.unwrap_or_else(|| {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0)
-    });
-    let total_nodes = snap.records.len();
-    let window_secs = cfg.retention.default_days.saturating_mul(86_400) as i64;
-    let mut candidate_ids = Vec::new();
-    if cfg.retention.default_days > 0 {
-        for (&id, rec) in &snap.records {
-            if let Some(ts_str) = snap.graph.times.get(&rec.time) {
-                if let Some(ts_unix) = parse_iso_date_approx_unix(ts_str) {
-                    if now.saturating_sub(ts_unix) > window_secs {
-                        candidate_ids.push(id);
+    let report = memoria_core::lifecycle_preview::preview_lifecycle(
+        &memoria_core::lifecycle_preview::LifecyclePreviewRequest {
+            revision: rev.to_owned(),
+            accepted_tip: None,
+            now_unix,
+            policy: memoria_core::lifecycle_preview::RetentionPolicyInput {
+                default_days: cfg.retention.default_days,
+                mode: cfg.retention.mode.clone(),
+                auto_purge: cfg.retention.auto_purge,
+            },
+            ..Default::default()
+        },
+    )?;
+    let mut eligible = report.eligible_for_retention_action.clone();
+    let mut legacy_semantic_date_fallback_applied = false;
+    // Preserve backward compatibility for legacy `#78` callers that invoke `retention-preview`
+    // with an explicit synthetic historical `now_unix` earlier than the commit's Git timestamp
+    // (producing `ClockSkewFuture` on records lacking `known_at` / `correction_time_unix`).
+    // Modern records committed at or before `now_unix` — including recent corrections to old events —
+    // NEVER enter this fallback, and `lifecycle-preview` remains strictly fail-safe on clock skew.
+    if let Some(explicit_now) = now_unix {
+        if cfg.retention.mode != "keep" {
+            let window_secs = (cfg.retention.default_days as i64).saturating_mul(86_400);
+            for cand in &report.candidates {
+                if cand.age_status == memoria_core::lifecycle_preview::AgeStatus::ClockSkewFuture
+                    && cand.holds.is_empty()
+                    && cand.correction_time_unix.is_none()
+                    && !cand.is_withdrawal
+                    && !eligible.contains(&cand.node_id)
+                {
+                    if let Some(ev_ts) = cand.event_time_unix {
+                        if explicit_now.saturating_sub(ev_ts) >= window_secs {
+                            eligible.push(cand.node_id);
+                            legacy_semantic_date_fallback_applied = true;
+                        }
                     }
                 }
             }
+            eligible.sort_unstable();
         }
-        candidate_ids.sort_unstable();
     }
-    Ok(json!({
-        "revision": rev,
-        "mode": cfg.retention.mode,
-        "default_days": cfg.retention.default_days,
-        "auto_purge_configured": cfg.retention.auto_purge,
-        "auto_purge_executed": false,
-        "history_retained_in_git": true,
-        "total_nodes": total_nodes,
-        "eligible_for_retention_action": candidate_ids,
-        "retained_count": total_nodes.saturating_sub(candidate_ids.len())
-    }))
-}
-
-fn parse_iso_date_approx_unix(s: &str) -> Option<i64> {
-    let prefix = s.get(..10)?;
-    let mut parts = prefix.split('-');
-    let y: i64 = parts.next()?.parse().ok()?;
-    let m: i64 = parts.next()?.parse().ok()?;
-    let d: i64 = parts.next()?.parse().ok()?;
-    if !(1970..=2200).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
-        return None;
+    let retained_count = report.total_visible_nodes.saturating_sub(eligible.len());
+    let mut out = serde_json::to_value(&report).map_err(|e| e.to_string())?;
+    if let Some(obj) = out.as_object_mut() {
+        // Preserve backward-compatible `#78` fields verbatim alongside `#298` structured fields.
+        obj.insert("revision".into(), json!(rev));
+        obj.insert("resolved_commit".into(), json!(report.revision));
+        obj.insert("total_nodes".into(), json!(report.total_visible_nodes));
+        obj.insert("eligible_for_retention_action".into(), json!(eligible));
+        obj.insert("retained_count".into(), json!(retained_count));
+        obj.insert(
+            "legacy_semantic_date_fallback_applied".into(),
+            json!(legacy_semantic_date_fallback_applied),
+        );
     }
-    // Days since Unix epoch (Howard Hinnant's civil-from-days inverse).
-    let y_adj = y - i64::from(m <= 2);
-    let era = y_adj.div_euclid(400);
-    let yoe = y_adj.rem_euclid(400);
-    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    Some(days * 86_400)
+    Ok(out)
 }

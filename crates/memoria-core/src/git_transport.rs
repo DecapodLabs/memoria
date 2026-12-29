@@ -67,11 +67,12 @@ pub fn git_in_dir_with_env(
     }
     let mut child = cmd.spawn().map_err(|e| format!("spawn git failed: {e}"))?;
     let mut stdin = child.stdin.take().ok_or("missing git stdin pipe")?;
-    let (sent, out) = if input.len() <= 32 * 1024 {
-        let s = stdin.write_all(input);
+    // Always write non-empty stdin on a concurrent scoped thread while draining stdout/stderr
+    // so batched commands like `git cat-file --batch` can never deadlock on OS pipe buffers (#299).
+    let (sent, out) = if input.is_empty() {
         drop(stdin);
         let o = child.wait_with_output().map_err(|e| e.to_string());
-        (s, o)
+        (Ok(()), o)
     } else {
         thread::scope(|scope| {
             let writer = scope.spawn(move || {

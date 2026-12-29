@@ -2775,10 +2775,40 @@ pub fn reconcile_glacier_commits(
             merged_provenance.insert(*k, v.clone());
         }
     }
+    // Reject stale offline edits against an authorized withdrawal symmetrically in both merge orders (#244).
+    let bt_is_withdrawn = |dicts: &GlacierDictionaries, id: u32| -> bool {
+        matches!(
+            dicts.bitemporal.get(&id).map(|b| &b.status),
+            Some(crate::bitemporal::GuidanceStatus::Withdrawn { .. })
+        )
+    };
+    let mut check_withdrawn_ids: BTreeSet<u32> = BTreeSet::new();
+    check_withdrawn_ids.extend(l_dicts.bitemporal.keys().copied());
+    check_withdrawn_ids.extend(r_dicts.bitemporal.keys().copied());
+    for id in check_withdrawn_ids {
+        let bw = bt_is_withdrawn(&b_dicts, id);
+        let lw = bt_is_withdrawn(&l_dicts, id);
+        let rw = bt_is_withdrawn(&r_dicts, id);
+        let l_changed = l_active_map.get(&id) != b_active_map.get(&id);
+        let r_changed = r_active_map.get(&id) != b_active_map.get(&id);
+        if (!bw && lw && !rw && r_changed) || (!bw && rw && !lw && l_changed) {
+            return Err(format!(
+                "conflict: cannot resurrect or modify withdrawn node {id} from stale writer"
+            ));
+        }
+    }
+
     let mut merged_bitemporal = l_dicts.bitemporal.clone();
     for (k, v) in &r_dicts.bitemporal {
-        if b_dicts.bitemporal.get(k) != Some(v) || !merged_bitemporal.contains_key(k) {
+        let b_v = b_dicts.bitemporal.get(k);
+        let l_v = merged_bitemporal.get(k);
+        if l_v == Some(v) || b_v == Some(v) {
+            continue;
+        }
+        if l_v.is_none() || l_v == b_v {
             merged_bitemporal.insert(*k, v.clone());
+        } else {
+            return Err(format!("conflict merging bitemporal metadata on node {k}"));
         }
     }
     let mut merged_attention = l_dicts.attention.clone();

@@ -25,6 +25,10 @@ use crate::{
     },
     codec::sha256_hex,
     conversation_recall::{conversation_recall, ConversationRecallRequest},
+    corrections::{
+        resolve_decision_chain, resolve_scoped_citation_corrections, CorrectionBatch,
+        CorrectionRequest, DecisionChainReport, DecisionChainRequest, ScopedCorrectionRequest,
+    },
     derived_views::{handle_derived_view, DerivedViewRequest},
     edges::edge_inventory,
     exchange::{
@@ -42,8 +46,15 @@ use crate::{
         list_intake_profiles, preview_profile_intake, select_intake_profile,
         ProfileCaptureRequest, ProfileSelectionRequest, ProfileSelectionResult,
     },
-    librarian::{librarian_query, os_isolation_boundaries, LibrarianQueryRequest},
+    librarian::{
+        librarian_query, os_isolation_boundaries, HostAuthorityProvider, LibrarianQueryRequest,
+    },
     lifecycle::{export_rev, redact_node},
+    lifecycle_preview::{
+        apply_justified_consolidation, apply_reversible_attention, preview_lifecycle,
+        prune_disposable_storage, ConsolidationApplyRequest, LifecyclePreviewReport,
+        LifecyclePreviewRequest, PruneDisposableRequest, ReversibleAttentionRequest,
+    },
     lineage::{note_lineage, LineageRequest},
     local_conversations::{
         index_local_conversations, local_adapter_capabilities, revoke_local_conversation,
@@ -64,6 +75,7 @@ use crate::{
         list_share_queue, set_destination_preference, AnchoredShareRequest, DestinationPreference,
         ShareDestination, ShareDrainRequest, ShareEnqueueRequest,
     },
+    shared_origins::{analyze_shared_origins, SharedOriginReport, SharedOriginRequest},
     store::{
         capture_local, capture_local_conditional, git, lookup, recover, revision, search, snapshot,
         status, verify, with_repo_root, Capture, Edge, QueryOptions, Selector,
@@ -936,5 +948,80 @@ impl MemoriaEngine {
     /// Machine-readable report of client paths that enforce vs cannot enforce `#171` write-time policy.
     pub fn edit_policy_enforcement(&self) -> Value {
         crate::scoped_edits::edit_policy_enforcement_report()
+    }
+
+    // --- #251 Batch citation corrections & bidirectional decision rationale ---
+
+    /// Resolve a bounded batch of exact cited `(node_id, revision)` pairs to visible
+    /// correction paths at a pinned accepted snapshot with live host authority checks (#251).
+    pub fn citation_corrections(
+        &self,
+        req: &CorrectionRequest,
+        authority: &dyn HostAuthorityProvider,
+    ) -> Result<CorrectionBatch, CoreError> {
+        self.run(|| crate::corrections::resolve(req, authority))
+    }
+
+    /// Resolve a bounded batch of cited revisions under caller-provided scope/sensitivity bounds (#251).
+    pub fn scoped_citation_corrections(
+        &self,
+        req: &ScopedCorrectionRequest,
+    ) -> Result<CorrectionBatch, CoreError> {
+        self.run(|| resolve_scoped_citation_corrections(req))
+    }
+
+    /// Walk bidirectional decision reversal chains (`D3 -> D2 -> D1` / `D1 -> D2 -> D3`)
+    /// and separate "What applies now?" from historical rationale (#251).
+    pub fn decision_chain(
+        &self,
+        req: &DecisionChainRequest,
+    ) -> Result<DecisionChainReport, CoreError> {
+        self.run(|| resolve_decision_chain(req))
+    }
+
+    // --- #252 Multi-assertion shared-origin provenance ---
+
+    /// Analyze shared primary origins across a bounded set of claims with inspectable
+    /// permitted witness paths, `all_of`/`any_of` support, and optional in-memory counterfactual exclusion (#252).
+    pub fn analyze_shared_origins(
+        &self,
+        req: &SharedOriginRequest,
+    ) -> Result<SharedOriginReport, CoreError> {
+        self.run(|| analyze_shared_origins(req))
+    }
+
+    // --- #298 Read-only lifecycle preview & separately authorized maintenance ---
+
+    /// Read-only lifecycle preview distinguishing event/recording/correction time, active holds,
+    /// dormant exclusions vs withdrawals, unique evidence, consolidation proposals, and net storage (#298).
+    pub fn lifecycle_preview(
+        &self,
+        req: &LifecyclePreviewRequest,
+    ) -> Result<LifecyclePreviewReport, CoreError> {
+        self.run(|| preview_lifecycle(req))
+    }
+
+    /// Separately authorized reversible attention transition (cool/forget/restore) bound to preview (#298).
+    pub fn apply_reversible_attention(
+        &self,
+        req: &ReversibleAttentionRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| apply_reversible_attention(req))
+    }
+
+    /// Separately authorized rebuildable-first disposable storage pruning preserving required copies (#298).
+    pub fn prune_disposable_storage(
+        &self,
+        req: &PruneDisposableRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| prune_disposable_storage(req))
+    }
+
+    /// Separately authorized justified consolidation (zero novel conclusions -> zero durable writes, #288/#298).
+    pub fn apply_justified_consolidation(
+        &self,
+        req: &ConsolidationApplyRequest,
+    ) -> Result<Value, CoreError> {
+        self.run(|| apply_justified_consolidation(req))
     }
 }

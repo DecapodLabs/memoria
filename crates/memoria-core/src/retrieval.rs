@@ -2595,10 +2595,13 @@ pub fn evidence_query_filtered(
     }
 
     let mut resolved_map: Map<u32, ResolvedEvidence> = Map::new();
+    let derived_lost_basis =
+        crate::shared_origins::detect_derived_nodes_losing_basis(&snap, &truth.withdrawn);
     let mut any_cycle = false;
     let mut any_budget_exceeded = false;
     let mut any_broken_chain = false;
     let mut any_restricted_terminal = false;
+    let mut any_withdrawn_basis_lost = false;
 
     for h in &raw_qualifying {
         let res = truth.resolve_claim(&snap, h.id);
@@ -2614,6 +2617,10 @@ pub fn evidence_query_filtered(
         for &term_id in &res.terminals {
             if !node_permitted(term_id) {
                 any_restricted_terminal = true;
+                continue;
+            }
+            if derived_lost_basis.contains(&term_id) {
+                any_withdrawn_basis_lost = true;
                 continue;
             }
             let is_derived = snap.records.get(&term_id).is_some_and(|r| {
@@ -2676,6 +2683,9 @@ pub fn evidence_query_filtered(
         }
         if any_restricted_terminal {
             uncertainty_reasons.push("restricted_or_revoked_successor");
+        }
+        if any_withdrawn_basis_lost {
+            uncertainty_reasons.push("derived_basis_withdrawn");
         }
         if any_broken_chain {
             uncertainty_reasons.push("superseded_without_replacement");

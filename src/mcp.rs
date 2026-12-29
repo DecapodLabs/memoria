@@ -94,6 +94,61 @@ const ALLOWED_REVIEW_DEPENDENCIES_ARGS: &[&str] = &[
     "evidence_observations",
     "timeout_ms",
 ];
+const ALLOWED_LIFECYCLE_PREVIEW_ARGS: &[&str] = &[
+    "revision",
+    "accepted_tip",
+    "now_unix",
+    "policy",
+    "max_sensitivity",
+    "grant",
+    "support_requirements",
+    "max_candidates",
+    "timeout_ms",
+];
+const ALLOWED_CITATION_CORRECTIONS_ARGS: &[&str] = &[
+    "as_of",
+    "accepted_tip",
+    "citations",
+    "max_depth",
+    "max_links",
+    "page_size",
+    "cursor",
+    "max_sensitivity",
+    "grant",
+    "now_unix",
+    "timeout_ms",
+];
+const ALLOWED_DECISION_CHAIN_ARGS: &[&str] = &[
+    "revision",
+    "accepted_tip",
+    "start_node_id",
+    "topic_key",
+    "domain",
+    "repository",
+    "path",
+    "as_of_valid",
+    "as_of_known",
+    "max_sensitivity",
+    "grant",
+    "now_unix",
+    "max_depth",
+    "timeout_ms",
+];
+const ALLOWED_SHARED_ORIGINS_ARGS: &[&str] = &[
+    "revision",
+    "accepted_tip",
+    "claim_ids",
+    "support_requirements",
+    "exclude_origins",
+    "exclude_node_ids",
+    "omitted_node_ids",
+    "max_depth",
+    "max_visits",
+    "max_sensitivity",
+    "grant",
+    "now_unix",
+    "timeout_ms",
+];
 const ALLOWED_REMEMBER_ARGS: &[&str] = &[
     "text",
     "source",
@@ -432,6 +487,95 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
                 },
                 "required": ["from_rev", "to_rev"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_lifecycle_preview",
+            "description": "Read-only lifecycle preview (#298) distinguishing event/recording/correction time, active holds, dormant exclusions vs withdrawals, unique evidence, consolidation proposals, and net storage across retained Git objects and derived artifacts.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "revision": { "type": "string" },
+                    "accepted_tip": { "type": "string" },
+                    "now_unix": { "type": "integer" },
+                    "policy": { "type": "object" },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "grant": { "type": "object" },
+                    "support_requirements": { "type": "object" },
+                    "max_candidates": { "type": "integer", "minimum": 1 },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_citation_corrections",
+            "description": "Read-only bounded batch resolution of exact cited (node_id, revision) pairs to visible replacement, withdrawal, and disagreement paths at a pinned accepted snapshot (#251).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "as_of": { "type": "string" },
+                    "accepted_tip": { "type": "string" },
+                    "citations": { "type": "array", "items": { "type": "object" } },
+                    "max_depth": { "type": "integer", "minimum": 1, "maximum": 16 },
+                    "max_links": { "type": "integer", "minimum": 1, "maximum": 128 },
+                    "page_size": { "type": "integer", "minimum": 1, "maximum": 64 },
+                    "cursor": { "type": "object" },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "grant": { "type": "object" },
+                    "now_unix": { "type": "integer" },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
+                "required": ["as_of", "citations"],
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_decision_chain",
+            "description": "Read-only bidirectional decision reversal rationale walk (D3 -> D2 -> D1 and D1 -> D2 -> D3) separating current applicability from historical rationale without adopting proposals (#251).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "revision": { "type": "string" },
+                    "accepted_tip": { "type": "string" },
+                    "start_node_id": { "type": "integer", "minimum": 1 },
+                    "topic_key": { "type": "string" },
+                    "domain": { "type": "string" },
+                    "repository": { "type": "string" },
+                    "path": { "type": "string" },
+                    "as_of_valid": { "type": "integer" },
+                    "as_of_known": { "type": "integer" },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "grant": { "type": "object" },
+                    "now_unix": { "type": "integer" },
+                    "max_depth": { "type": "integer", "minimum": 1, "maximum": 64 },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "memoria_shared_origins",
+            "description": "Read-only multi-assertion shared-origin provenance with permitted witness paths, all-of/any-of support, and in-memory counterfactual exclusion without graph writes (#252).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "revision": { "type": "string" },
+                    "accepted_tip": { "type": "string" },
+                    "claim_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+                    "support_requirements": { "type": "object" },
+                    "exclude_origins": { "type": "array", "items": { "type": "string" } },
+                    "exclude_node_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+                    "omitted_node_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+                    "max_depth": { "type": "integer", "minimum": 1, "maximum": 32 },
+                    "max_visits": { "type": "integer", "minimum": 1, "maximum": 2048 },
+                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
+                    "grant": { "type": "object" },
+                    "now_unix": { "type": "integer" },
+                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
+                },
+                "required": ["claim_ids"],
                 "additionalProperties": false
             }
         }),
@@ -1116,6 +1260,10 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                 "memoria_verify_provenance" => Some(ALLOWED_VERIFY_PROVENANCE_ARGS),
                 "memoria_context_pack" => Some(ALLOWED_CONTEXT_PACK_ARGS),
                 "memoria_review_dependencies" => Some(ALLOWED_REVIEW_DEPENDENCIES_ARGS),
+                "memoria_lifecycle_preview" => Some(ALLOWED_LIFECYCLE_PREVIEW_ARGS),
+                "memoria_citation_corrections" => Some(ALLOWED_CITATION_CORRECTIONS_ARGS),
+                "memoria_decision_chain" => Some(ALLOWED_DECISION_CHAIN_ARGS),
+                "memoria_shared_origins" => Some(ALLOWED_SHARED_ORIGINS_ARGS),
                 "memoria_status" => Some(ALLOWED_STATUS_ARGS),
                 "memoria_scan_injection" => Some(ALLOWED_SCAN_INJECTION_ARGS),
                 "memoria_remember" => Some(ALLOWED_REMEMBER_ARGS),
@@ -1467,6 +1615,162 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             Err(e) => tool_err(
                                 "invalid_arguments",
                                 &format!("invalid ReviewRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_lifecycle_preview" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.lifecycle_preview")
+                    {
+                        tool_err_classified("lifecycle_preview_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("revision").and_then(|v| v.as_str());
+                        timeout_partial_response(name, 0, 0, false, rev, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut lp_args = args.clone();
+                        if let Some(obj) = lp_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        match serde_json::from_value::<
+                            memoria_core::lifecycle_preview::LifecyclePreviewRequest,
+                        >(lp_args)
+                        {
+                            Ok(req) => match memoria_core::lifecycle_preview::preview_lifecycle(&req)
+                            {
+                                Ok(rep) => match serde_json::to_value(rep) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name, v, timeout_ms, started, false, false,
+                                    ),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("lifecycle_preview_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid LifecyclePreviewRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_citation_corrections" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.citation_corrections")
+                    {
+                        tool_err_classified("citation_corrections_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("as_of").and_then(|v| v.as_str());
+                        timeout_partial_response(name, 0, 0, false, rev, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut cc_args = args.clone();
+                        if let Some(obj) = cc_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        match serde_json::from_value::<
+                            memoria_core::corrections::ScopedCorrectionRequest,
+                        >(cc_args)
+                        {
+                            Ok(req) => match memoria_core::corrections::resolve_scoped_citation_corrections(&req)
+                            {
+                                Ok(batch) => match serde_json::to_value(batch) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name, v, timeout_ms, started, false, false,
+                                    ),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("citation_corrections_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ScopedCorrectionRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_decision_chain" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.decision_chain")
+                    {
+                        tool_err_classified("decision_chain_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("revision").and_then(|v| v.as_str());
+                        timeout_partial_response(name, 0, 0, false, rev, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut dc_args = args.clone();
+                        if let Some(obj) = dc_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        match serde_json::from_value::<
+                            memoria_core::corrections::DecisionChainRequest,
+                        >(dc_args)
+                        {
+                            Ok(req) => match memoria_core::corrections::resolve_decision_chain(&req)
+                            {
+                                Ok(rep) => match serde_json::to_value(rep) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name, v, timeout_ms, started, false, false,
+                                    ),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("decision_chain_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid DecisionChainRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_shared_origins" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if let Err(e) =
+                        crate::config::ensure_local_or_fail_closed_cloud("mcp.shared_origins")
+                    {
+                        tool_err_classified("shared_origins_failed", &e)
+                    } else if timeout_ms == Some(0) {
+                        let rev = args.get("revision").and_then(|v| v.as_str());
+                        timeout_partial_response(name, 0, 0, false, rev, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut so_args = args.clone();
+                        if let Some(obj) = so_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        match serde_json::from_value::<
+                            memoria_core::shared_origins::SharedOriginRequest,
+                        >(so_args)
+                        {
+                            Ok(req) => match memoria_core::shared_origins::analyze_shared_origins(&req)
+                            {
+                                Ok(rep) => match serde_json::to_value(rep) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name, v, timeout_ms, started, false, false,
+                                    ),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("shared_origins_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid SharedOriginRequest: {e}"),
                             ),
                         }
                     }

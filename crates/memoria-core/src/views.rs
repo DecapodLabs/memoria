@@ -1982,6 +1982,11 @@ fn collect_permitted_scope(
     let mut denied_or_redacted = 0usize;
 
     for &id in snap.records.keys() {
+        // Reversible ordinary-recall suppression (`Attention::Dismissed`) excludes the forgotten
+        // node from ordinary context packs without conflating it with a withdrawal or permission denial (#298).
+        if matches!(snap.graph.attention.get(&id), Some(Attention::Dismissed)) {
+            continue;
+        }
         let (ok, is_redacted) =
             node_permitted_fail_closed(snap, id, max_sensitivity, grant, now, project, as_of_unix);
         if !ok {
@@ -2305,14 +2310,16 @@ fn build_reliance_recovery(
     req: &ScopedContextPackRequest,
 ) -> Result<JsonValue> {
     // (a) What was delivered — strictly descriptive of delivery/exposure, NEVER proves reliance or truth!
+    // Storeless deliveries (`store == None`) MUST stay unbound (`store: null`, `store_matches_current: false`)
+    // and never be silently assigned to the inspected store (#243).
     let mut delivered_facts: Vec<JsonValue> = Vec::new();
     for d in &req.delivered_evidence {
-        let store_matches = match d.store.as_deref() {
+        let store_matches = match d.store.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             Some(s) => store_binding_matches(s, store_hash, raw_store_id),
-            None => true,
+            None => false,
         };
         delivered_facts.push(json!({
-            "store": d.store.clone().or_else(|| store_hash.map(str::to_owned)),
+            "store": d.store.clone(),
             "store_matches_current": store_matches,
             "pinned_revision": d.revision,
             "node_id": d.node_id,
@@ -2562,16 +2569,23 @@ fn build_reliance_recovery(
     }
 
     // (c) What a later verification established — non-transferable proof credit!
-    // Credit applies ONLY when ALL FOUR (store, revision, node_id, record_sha256) match!
+    // Credit applies ONLY when ALL FOUR (explicit store, revision, node_id, record_sha256) match
+    // AND the check was actually performed (`check_id` non-empty and `verified_at` present, #170/#243).
     let mut verification_records: Vec<JsonValue> = Vec::new();
     for vc in &req.verification_claims {
         let mut mismatch_reasons: Vec<&'static str> = Vec::new();
-        let store_ok = match vc.store.as_deref() {
+        let store_ok = match vc.store.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             Some(s) => store_binding_matches(s, store_hash, raw_store_id),
-            None => store_hash.is_none(),
+            None => {
+                mismatch_reasons.push("store_unbound");
+                false
+            }
         };
-        if !store_ok {
+        if !store_ok && !mismatch_reasons.contains(&"store_unbound") {
             mismatch_reasons.push("store_mismatch");
+        }
+        if vc.check_id.trim().is_empty() || vc.verified_at.is_none() {
+            mismatch_reasons.push("unperformed_check");
         }
         let rev_ok = vc.revision == commit;
         if !rev_ok {
@@ -3061,10 +3075,30 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         .filter(|id| permitted_ids.contains(id))
         .collect();
 
-    // Propagate uncertainty to derived summaries that cite/derive from a superseded or
-    // applicability-uncertain source record.
+    // Propagate uncertainty to derived summaries that cite/derive from a superseded,
+    // applicability-uncertain, or withdrawn/redacted source record (1-hop, 2-hop, N-hop, #252/#243).
     let mut derived_uncertain_ids: Set<u32> = Set::new();
     let mut derived_from_superseded_ids: Set<u32> = Set::new();
+    let derived_from_withdrawn_ids: Set<u32> =
+        crate::shared_origins::detect_derived_nodes_losing_basis(&snap, &withdrawn_by_edge);
+    derived_uncertain_ids.extend(derived_from_withdrawn_ids.iter().copied());
+    // Also detect nodes whose direct supersessor was owner-suppressed (`Attention::Dismissed`),
+    // distinct from sensitivity-restricted supersessors so forgetting latest never revives older
+    // predecessors as `current_answer` (#298, #251).
+    let mut dismissed_superseded_ids: Set<u32> = Set::new();
+    for (&src_id, ctx) in &snap.graph.nodes {
+        if !matches!(snap.graph.attention.get(&src_id), Some(Attention::Dismissed)) {
+            continue;
+        }
+        if is_withdrawn_current(&snap.graph, src_id) || withdrawn_by_edge.contains(&src_id) {
+            continue;
+        }
+        for e in &ctx.edges {
+            if EdgeKind::classify(&e.kind).is_supersession() && permitted_ids.contains(&e.target) {
+                dismissed_superseded_ids.insert(e.target);
+            }
+        }
+    }
     for &id in &permitted_ids {
         let rec = &snap.records[&id];
         let labels = node_labels_lower(&snap, id);
@@ -3151,6 +3185,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     struct ScoredCandidate {
         query_miss: bool,
         superseded: bool,
+        blocked_from_current_answer: bool,
         is_derived_or_summary: bool,
         score: i64,
         id: u32,
@@ -3269,12 +3304,20 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             }
         }
         let superseded_by = superseded_by_map.get(&id).cloned().unwrap_or_default();
-        let superseded = is_node_superseded(&snap, id, &superseded_by_map);
+        let dismissed_sup = dismissed_superseded_ids.contains(&id);
+        let superseded = is_node_superseded(&snap, id, &superseded_by_map) || dismissed_sup;
+        let withdrawn_basis_lost = derived_from_withdrawn_ids.contains(&id);
         let restricted_sup =
             restricted_superseded_ids.contains(&id) || derived_uncertain_ids.contains(&id);
+        let blocked_from_current_answer =
+            superseded || dismissed_sup || withdrawn_basis_lost;
         if superseded {
             score -= 30;
             selection_reasons.push("superseded");
+        }
+        if withdrawn_basis_lost {
+            score -= 40;
+            selection_reasons.push("derived_basis_withdrawn");
         }
         if restricted_sup {
             any_applicability_uncertain = true;
@@ -3302,7 +3345,11 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             _ => "unknown_derivation",
         };
 
-        let current_applicability = if restricted_sup {
+        let current_applicability = if withdrawn_basis_lost {
+            "unsupported_for_current_use"
+        } else if dismissed_sup {
+            "historical_superseded_no_current"
+        } else if restricted_sup {
             "uncertain"
         } else if superseded {
             "historical_superseded"
@@ -3357,13 +3404,30 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         });
 
         // Attach sparse conditional fields ONLY when applicable so existing byte budgets stay intact.
-        if restricted_sup {
+        if withdrawn_basis_lost {
             let obj = item.as_object_mut().unwrap();
             obj.insert("applicability_uncertain".into(), json!(true));
-            obj.insert("current_applicability".into(), json!("uncertain"));
+            obj.insert(
+                "current_applicability".into(),
+                json!("unsupported_for_current_use"),
+            );
             obj.insert(
                 "applicability_uncertainty_reason".into(),
-                json!("restricted_or_revoked_supersessor"),
+                json!("derived_basis_withdrawn"),
+            );
+            obj.insert("derived_from_withdrawn".into(), json!(true));
+            obj.insert("historically_falsified".into(), json!(false));
+        } else if restricted_sup {
+            let obj = item.as_object_mut().unwrap();
+            obj.insert("applicability_uncertain".into(), json!(true));
+            obj.insert("current_applicability".into(), json!(current_applicability));
+            obj.insert(
+                "applicability_uncertainty_reason".into(),
+                json!(if dismissed_sup {
+                    "superseded_by_forgotten_revision"
+                } else {
+                    "restricted_or_revoked_supersessor"
+                }),
             );
         }
         if derived_from_superseded_ids.contains(&id) {
@@ -3397,6 +3461,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         scored.push(ScoredCandidate {
             query_miss,
             superseded,
+            blocked_from_current_answer,
             is_derived_or_summary,
             score,
             id,
@@ -3409,12 +3474,14 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     }
 
     // Presentation ordering: query matches & disputes before non-matches, active current
-    // evidence strictly before superseded records (#243 limit-one control), source-backed
-    // before derived summaries, then evidence score DESC and deterministic node_id ASC.
+    // evidence strictly before superseded/basis-lost records (#243/#252/#298 limit-one control),
+    // source-backed before derived summaries, then evidence score DESC and deterministic node_id ASC.
     scored.sort_by(|a, b| {
         a.query_miss
             .cmp(&b.query_miss)
+            .then_with(|| a.blocked_from_current_answer.cmp(&b.blocked_from_current_answer))
             .then_with(|| a.superseded.cmp(&b.superseded))
+            .then_with(|| a.applicability_uncertain.cmp(&b.applicability_uncertain))
             .then_with(|| a.is_derived_or_summary.cmp(&b.is_derived_or_summary))
             .then_with(|| b.score.cmp(&a.score))
             .then_with(|| a.id.cmp(&b.id))
@@ -3459,7 +3526,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             .to_owned();
         delivered_pairs.push((cand.id, digest_s));
 
-        if top_current_answer.is_none() {
+        if top_current_answer.is_none() && !cand.blocked_from_current_answer {
             top_current_answer = Some(json!({
                 "node_id": cand.id,
                 "record_sha256": cand.item["record_sha256"],
