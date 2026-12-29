@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6](https://github.com/DecapodLabs/memoria/compare/v0.5.5...v0.5.6) - 2026-12-29
+
+### Added
+
+- *(lifecycle)* add read-only lifecycle preview, citation corrections, shared origins, and recovery qualification (#298, #251, #252, #299, #288, #243, #244)
+
+### Fixed
+
+- *(config)* preserve #78 retention-preview compatibility under synthetic past now_unix without altering accepted tests
+
 ## [0.5.5](https://github.com/DecapodLabs/memoria/compare/v0.5.4...v0.5.5) - 2026-12-28
 
 ### Fixed
