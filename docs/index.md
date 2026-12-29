@@ -72,7 +72,7 @@ Verified on a standalone `memoria` binary copied into an isolated directory with
 - **Try the full walkthrough:** [First Task: Save & Recall xkcd](xkcd-quickstart.md)
 - **Everyday agent workflows:** [5-Minute Getting Started](getting-started.md)
 - **Install options & honest availability:** [Installation & Setup](installation.md)
-- **Core philosophy:** [The Interchangeable Librarian](interchangeable-librarian.md)
+- **Core philosophy & the right to leave:** [The Interchangeable Librarian](interchangeable-librarian.md) · [Switch providers with your own repository](interchangeable-librarian.md#the-right-to-leave-switching-providers-with-your-own-repository)
 - **Capture, recall, revisions & provenance:** [Capturing, Searching & Recalling](capturing-and-recalling.md)
 - **Privacy, isolation & Git repos:** [Isolation, Privacy & Git Repos](isolation-and-privacy.md)
 - **Engineering reference:** [CLI Reference](cli-reference.md) · [Architecture & Security](architecture-and-security.md) · [Limitations & Troubleshooting](limitations-and-troubleshooting.md)

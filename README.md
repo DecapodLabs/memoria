@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  <strong>The right to leave:</strong> You should be able to change AI providers and keep what you've learned—including leaving Decapod Labs itself. Your notes live in your own Git repository and remain readable with plain Git and the standalone <code>memoria</code> CLI, without Decapod or Darkmatter. See the <a href="docs/interchangeable-librarian.md#the-right-to-leave-switching-providers-with-your-own-repository">provider-switch walkthrough</a> and <a href="https://decapodlabs.ai/#right-to-leave">Decapod Labs' principle</a>.
+</p>
+
+<p align="center">
   Open an agent in your Memoria directory and give it anything you come across: articles, conversations, ideas, links, observations. Your agent knows to capture, classify and connect what you share. No special prompts. Just talk. Ask it ambiguous questions and it will hunt down your answer from your note entries.
 </p>
 

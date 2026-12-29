@@ -61,6 +61,7 @@ Use the seeded context below as a starting point to verify against repository so
 ## Product Outcome
 - Git-native, agent-curated private second brain: capture, catalogue, retrieve, correct, resurface, snapshot and recover personal knowledge in a repository you own, governed by Decapod.
 - First-principles agent-run UX (#142–#144, #127–#128): eliminate avoidable manual technical steps between "Set up Memoria and remember this" and fresh-agent "What was that thing I saved?", verify single-note appends with zero PII, ship standalone packaging (`flake.nix`, Homebrew formula, standalone CLI `--version`/`--store`/`init`), and gate user-facing documentation against observed behavior.
+- The right to leave & provider-switch portability (#303): document beside "Owned by you" in `README.md`, link from `docs/index.md`, and develop a reproducible, zero-Decapod / zero-Darkmatter provider-switch walkthrough in `docs/interchangeable-librarian.md` proving direct plain-Git/JSON inspection (`note-data/graph`, `note-data/aux/1.json`), fresh-clone `memoria recall` and `memoria provenance` recovery, negative-control abstention on unsaved/uncommitted context, honest boundaries on private chat history/permissions/filtered exports/hosted paths, and single-case evidence labeling.
 - External-review readiness (#217): preserve open-source project sponsorship discoverability (Stripe, GitHub Sponsors, Ko-fi, `.github/FUNDING.yml`), root legal/contributor entrypoints (`LICENSE`, `CONTRIBUTING.md`), sanitized reproducible benchmark reports free of host paths, valid v0.2.0 14-field quickstart examples and relative Markdown links, non-blocking interactive `memoria sync`, and explicit documentation of the offline `CitedTransport` external knowledge boundary.
 
 ## What This Project Is
@@ -216,7 +217,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575`
+- Repository signal fingerprint: `2eba4669b3df35583c24e6132b4fb659935bcd67a58ab59967950e8353ff7f6a`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (74 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
