@@ -21,14 +21,7 @@ impl Drop for Fixture {
     }
 }
 
-fn run_env(
-    path: &Path,
-    program: &str,
-    args: &[&str],
-    input: &[u8],
-    extra_env: &[(&str, &str)],
-    ok: bool,
-) -> Vec<u8> {
+fn fixture_command(path: &Path, program: &str, args: &[&str]) -> Command {
     let mut cmd = Command::new(program);
     for (k, _) in std::env::vars_os() {
         let s = k.to_string_lossy();
@@ -47,6 +40,18 @@ fn run_env(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    cmd
+}
+
+fn run_env(
+    path: &Path,
+    program: &str,
+    args: &[&str],
+    input: &[u8],
+    extra_env: &[(&str, &str)],
+    ok: bool,
+) -> Vec<u8> {
+    let mut cmd = fixture_command(path, program, args);
     for &(k, v) in extra_env {
         cmd.env(k, v);
     }
@@ -1554,4 +1559,81 @@ fn withdrawn_guidance_never_reappears_as_a_current_obligation() {
     );
     assert_eq!(view["items"], json!([]));
     assert!(!view.to_string().contains("canary"));
+}
+
+#[cfg(unix)]
+#[test]
+fn streaming_capture_acknowledges_local_git_before_private_receive() {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = temp_dir("stream-capture");
+    let repo = root.0.join("writer");
+    fs::create_dir(&repo).unwrap();
+    init_private_repo(&repo);
+    let bare = root.0.join("private.git");
+    git(&root.0, &["clone", "--bare", "writer", "private.git"]);
+    git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    let base = git(&repo, &["rev-parse", "HEAD"]);
+    let hook = bare.join("hooks/pre-receive");
+    // A real receive cannot finish until this test has read the local receipt.
+    // Bound the wait so a buffering regression fails instead of hanging.
+    fs::write(
+        &hook,
+        "#!/bin/sh\nset -eu\ni=0\nwhile [ ! -f permit ]; do\n  i=$((i+1))\n  [ $i -lt 300 ] || exit 1\n  sleep 0.1\ndone\n",
+    )
+    .unwrap();
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o700)).unwrap();
+    let args = ["capture", "--stream"];
+    let request = common::upgrade_write_fixture(
+        &args,
+        &json!({
+            "version":2, "base":base, "branch":"stream", "auto_merge":true,
+            "auto_push":true, "auto_fetch":true, "sources":{"1":"source"},
+            "times":{"1":"2026-12-20"}, "labels":{"1":"fixture"},
+            "nodes":[{"id":1,"payload":"Durable before receive.","source":1,"time":1,
+                "metadata":{"importance":2},
+                "context":{"provenance":"test","labels":[1],"edges":[]}}]
+        }),
+    );
+    // With sync disabled there is one event and a durable pending ref. Reuse
+    // the same request below to check retry after the first process exits.
+    let mut local_only = request.clone();
+    local_only["auto_merge"] = json!(false);
+    let saved = cli(&repo, &args, &local_only, true);
+    assert_eq!(saved["event"], "local");
+    assert_eq!(
+        git(&repo, &["rev-parse", "refs/heads/memoria/stream"]),
+        saved["capture"]["commit"]
+    );
+    let mut child = fixture_command(&repo, env!("CARGO_BIN_EXE_memoria"), &args)
+        .spawn()
+        .unwrap();
+    serde_json::to_writer(child.stdin.take().unwrap(), &request).unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let local: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    assert_eq!(local["event"], "local");
+    let receipt = &local["capture"];
+    assert_eq!(receipt["status"], "pending");
+    assert_eq!(receipt["commit"], saved["capture"]["commit"]);
+    assert!(receipt.get("sync").is_none());
+    assert_eq!(git(&bare, &["rev-parse", "main"]), base);
+    let oid = receipt["commit"].as_str().unwrap();
+    assert_eq!(git(&repo, &["rev-parse", &format!("{oid}^")]), base);
+    let blob = git(&repo, &["rev-parse", &format!("{oid}:note-data/1")]);
+    fs::write(bare.join("permit"), "").unwrap();
+    let synced: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    assert_eq!(synced["event"], "sync");
+    assert_eq!(synced["sync"]["remote_verified"], true);
+    assert_eq!(git(&bare, &["rev-parse", "main:note-data/1"]), blob);
+    assert!(lines.next().is_none());
+    assert!(child.wait().unwrap().success());
+
+    // Stale requests must never emit a local receipt.
+    let failed = fixture_command(&repo, env!("CARGO_BIN_EXE_memoria"), &args)
+        .args(["--input", &request.to_string()])
+        .output()
+        .unwrap();
+    assert!(!failed.status.success());
+    assert!(failed.stdout.is_empty());
 }

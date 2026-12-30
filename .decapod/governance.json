@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "c3356f497393983c9e1f5d0540f3595f4e50e759",
+    "accepted_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,19 +140,29 @@
     }
   },
   "change": {
-    "id": "change_01MB2S0KPSY7JGPZKFV2D1HTEC",
-    "base_commit": "c3356f497393983c9e1f5d0540f3595f4e50e759",
+    "id": "change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+    "base_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "join-source-pins",
-      "summary": "Preserve scoped readback and bind consolidated evidence to the accepted source revision (#308 #251 #60)",
-      "input_digest": "sha256:7064c8374f3718948f6fb80907b966d1c348682063dda65629935aeea732d794"
+      "id": "stream-publish-313",
+      "summary": "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60)",
+      "input_digest": "sha256:4ec473b88f51f0db8b569f116faf1d63904feba5e88b2b7f08c7b9bba486b608"
+    },
+    {
+      "id": "release-inventory",
+      "summary": "Reconcile v0.6.0 manifest inventory after reviewing both local version changes, seven unchanged workflows and all four required commands. Integrate changelog-only #314.",
+      "input_digest": "sha256:5b5b7622a18bbf84feeb6254a365a95f141112fcab4ccf217c67830ae9e1739b"
+    },
+    {
+      "id": "review-060-stream-final",
+      "summary": "Bind the four capture reviews to the v0.6.0 inventory and accepted base",
+      "input_digest": "sha256:cea46aaa3617f6a5345d937558468e72d59e9e5738b4169f7c32977bfea6f6a0"
     }
   ],
   "intents": {
-    "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC": {
+    "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -162,14 +172,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
+      "id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Reconcile integrated Memoria reading, capture and lifecycle proof with #309\n\nIntegrate c9665d64 on c3356f4. Preserve current lifecycle controls, scoped retrieval, withdrawals, replay and capture verification. Qualify actual combined code. #60 #251 #302 #308",
-      "refined_intent": "Reconcile integrated Memoria reading, capture and lifecycle proof with #309\n\nIntegrate c9665d64 on c3356f4. Preserve current lifecycle controls, scoped retrieval, withdrawals, replay and capture verification. Qualify actual combined code. #60 #251 #302 #308",
+      "raw_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
+      "refined_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -182,21 +192,21 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Reconcile c9665d64 with PR 309. Keep the unified withdrawal and derivation checks, visibility before scoring, scoped historical readback, provenance and durable pending refs. Verify the exact integration against c3356f4 with both sets of tests.",
+      "intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
       "reflection": {
-        "custody_digest": "sha256:5b18c866eb82b52c5e18b34d85104b60e657d0cdc968cdfd1f9e87711e14317b",
+        "custody_digest": "sha256:dff119f806b22c353284dac77eb4f869f80465f39e87494095b693d3545a6be3",
         "receipts": [
           {
             "evidence": [],
-            "input_digest": "sha256:f288703f4137a86f6fd866681cfa774c24a5bf593d73712c0bd34d6ab0edddfb",
+            "input_digest": "sha256:f7f358a2a648c570799889aed3d3428c334ae43421f32f36777eb4760e57e1d2",
             "outcome": {
               "challenge": null,
               "completion_proven": false,
-              "context_digest": "sha256:d52da4b0cfbb1f3c7389a8d0498b996de5e601cf4660eb911a34796d55fda7e1",
+              "context_digest": "sha256:6a165014f2b73bc324b41cf315677a3f28aaa5a9aea5e7c2ded45b74abf8f717",
               "disposition": "proceed",
               "execution_blocked": false,
               "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
@@ -206,46 +216,25 @@
               "round": 1,
               "schema_version": "decapod.reflection.v1",
               "terminal": false,
-              "token": "sha256:fec4c328fd09e1a72b243a2004a64eae74c2b00ebb11c2093f7f916701affd7b"
+              "token": "sha256:9ffb83d99da528fec9244995905d2f4e017918b8a5a1ddc464b66778954ee86a"
             },
             "pending_ids": [],
             "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
             "resolved_ids": [],
-            "submission_id": "review-current-integration",
+            "submission_id": "stream-on-accepted-base",
             "touched_paths": [
-              "crates/memoria-core/src/admission.rs",
-              "crates/memoria-core/src/corrections.rs",
-              "crates/memoria-core/src/engine.rs",
-              "crates/memoria-core/src/epistemic.rs",
-              "crates/memoria-core/src/exchange.rs",
-              "crates/memoria-core/src/lifecycle.rs",
-              "crates/memoria-core/src/lifecycle_preview.rs",
-              "crates/memoria-core/src/local_conversations.rs",
-              "crates/memoria-core/src/retrieval.rs",
-              "crates/memoria-core/src/review.rs",
-              "crates/memoria-core/src/shared_origins.rs",
-              "crates/memoria-core/src/store.rs",
-              "crates/memoria-core/src/views.rs",
-              "crates/memoria-core/src/views/reading.rs",
               "src/main.rs",
-              "src/mcp.rs",
-              "src/ops.rs",
               "src/store.rs",
-              "tests/capture_and_lineage/capture_latency.rs",
-              "tests/capture_and_lineage/lineage_qualification.rs",
-              "tests/cli_and_distribution/dependency_review.rs",
-              "tests/collaboration/local_conversations_115_116.rs",
-              "tests/knowledge_qualification/qualification_137_167_closure.rs",
-              "tests/lifecycle_preview_298_251_252_qual.rs"
+              "tests/sync.rs"
             ]
           },
           {
             "evidence": [],
-            "input_digest": "sha256:45f9dce005a2cfcc96503a96966da9589d69d05bddd7c89743e1cb012201b617",
+            "input_digest": "sha256:a595b0c84054ea033343b7fbd16c859fc3d8edc5d70c7cadba593487c77345f1",
             "outcome": {
               "challenge": null,
               "completion_proven": false,
-              "context_digest": "sha256:958e5c7d18a7b5c40b3b310e5a634f6ddc8a68504eb46c0f0e22a3c856362e6d",
+              "context_digest": "sha256:043a101001037bf973c88031b7dd0159cb5613eb3825ac03e6b370e7dff4f982",
               "disposition": "proceed",
               "execution_blocked": false,
               "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
@@ -255,92 +244,100 @@
               "round": 2,
               "schema_version": "decapod.reflection.v1",
               "terminal": false,
-              "token": "sha256:75cc5ba94f7916082b8bae7825870ab43be1b91f70c2238772ac03d65f117513"
+              "token": "sha256:0b1afd6c4c203e68e9d3d063509dd2b66a6531230c2ed0c8fcb6ce83767e0c1a"
             },
             "pending_ids": [],
             "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
             "resolved_ids": [],
-            "submission_id": "join-source-pins",
+            "submission_id": "stream-publish-313",
             "touched_paths": [
-              "crates/memoria-core/src/admission.rs",
-              "crates/memoria-core/src/corrections.rs",
-              "crates/memoria-core/src/engine.rs",
-              "crates/memoria-core/src/epistemic.rs",
-              "crates/memoria-core/src/exchange.rs",
-              "crates/memoria-core/src/lifecycle.rs",
-              "crates/memoria-core/src/lifecycle_preview.rs",
-              "crates/memoria-core/src/local_conversations.rs",
-              "crates/memoria-core/src/retrieval.rs",
-              "crates/memoria-core/src/review.rs",
-              "crates/memoria-core/src/shared_origins.rs",
-              "crates/memoria-core/src/store.rs",
-              "crates/memoria-core/src/views.rs",
-              "crates/memoria-core/src/views/reading.rs",
               "src/main.rs",
-              "src/mcp.rs",
-              "src/ops.rs",
               "src/store.rs",
-              "tests/capture_and_lineage/capture_latency.rs",
-              "tests/capture_and_lineage/lineage_qualification.rs",
-              "tests/cli_and_distribution/dependency_review.rs",
-              "tests/collaboration/local_conversations_115_116.rs",
-              "tests/knowledge_qualification/qualification_137_167_closure.rs",
-              "tests/lifecycle_preview_298_251_252_qual.rs"
+              "tests/sync.rs"
+            ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:da350eb26475b5c225428d78dcf66e07b800004bb0deeca7886997f874b25f7d",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:be31ce0973db0144b8c75812d9293a7f8bbd6829f36b74663286de068992e794",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 0,
+              "round": 3,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:bb9611ed4a3dc3962dd71df49aa43d3a988c447f4d76cada484c40a3df498c7a"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "review-060-stream-final",
+            "touched_paths": [
+              ".decapod/config.toml",
+              "src/main.rs",
+              "src/store.rs",
+              "tests/sync.rs"
             ]
           }
         ],
-        "task_id": "cicd_01mb2rz7exyw4z22"
+        "task_id": "code_01mb2x6hmc30c8w7"
       },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "The lifecycle application in crates/memoria-core/src/lifecycle_preview.rs deduplicates observation IDs before recording source pins. The existing derivation manifest binds each accepted ID to the base revision and record digest. A digest error aborts the write.",
-          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
-          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
-          "spec_material_hash": "b5e908138f6619b44cbfbbc1fae9b430beb07e4fb084ecfde2df82b4efa3fa68"
+          "reason": "In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.",
+          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "spec_material_hash": "027efac507afbc005b19ef8fd6437150b5cab1980086f49b4889f0257463db83"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "A repeated observation ID in apply_justified_consolidation contributes one source pin. The sorted observation IDs, derived_from edges and manifest sources must agree. Scoped retrieval removes restricted and unsupported candidates before scoring.",
-          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
-          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
-          "spec_material_hash": "41321c2c637a0bc8dd4544bf901211d474b1bad391ba1f024bd2a56ec5c233b9"
+          "reason": "The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.",
+          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "spec_material_hash": "c7c855bfbc34417754f8e4cc470295d9e2de8f48be13d834027d8f0ee398d9d2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Run the repository validation against the current main including qualification_308_convergence and lifecycle_preview_298_251_252_qual. The latter reloads the committed auxiliary record and recomputes both pinned source digests from the original snapshot.",
-          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
-          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
-          "spec_material_hash": "c5478aa31c1264d655c42297096115c9da3a5c28cc963ccd78b60dcea1ff9730"
+          "reason": "Run the repository test suite including streaming_capture_acknowledges_local_git_before_private_receive in tests/sync.rs. The private bare receiver waits for the test to read the local acknowledgement. If a client disconnects, inspect the receipt and use sync to reconcile pending work before submitting another capture.",
+          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Preserve the sensitivity floor and reject quarantined or superseded observations before creating a derivation manifest. A withdrawn record and its unsupported dependents cannot alter the eligible retrieval corpus.",
-          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
-          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
-          "spec_material_hash": "a6cde515085233e32ebef043e494ca6c1293cacbef5f30e8aaa7198d27e7bb85"
+          "reason": "A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.",
+          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Reconcile integrated Memoria reading, capture and lifecycle proof with #309",
+      "title": "Memoria v0.6.0 local receipt and private sync compatibility (#60)",
       "todo_ids": [
-        "cicd_01mb2rz7exyw4z22"
+        "code_01mb2x6hmc30c8w7"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798611074Z"
+      "updated_at": "1798615599Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:9fdc2a3a4fcf31c9ed3d71e11b4c4a70ae88f5d72001681fd830704d5b365656",
+      "artifact_hash": "sha256:a155f458c8fd60140fefdb6b019d79c775ea019122d7dd25f6ab56cffe426f0b",
       "checks": [
         {
           "name": "diff",
@@ -352,65 +349,51 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
+            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
+            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB2S0KXTECXGKY2F0BTXHPST",
+            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
+            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB2S0KXTECXGKY2F0BTXHPST": {
+          "branch_01MB2X8EJTKVGHZBG8ES6A4DPS": {
             "evidence_only": true,
-            "id": "branch_01MB2S0KXTECXGKY2F0BTXHPST",
-            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
+            "id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
             "steps": [
               {
                 "action": "trajectory.record",
                 "command": "git diff --check",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/lifecycle_preview.rs",
-                  "tests/knowledge_qualification/qualification_308_convergence.rs",
-                  "crates/memoria-core/src/admission.rs",
-                  "crates/memoria-core/src/corrections.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "crates/memoria-core/src/exchange.rs",
-                  "crates/memoria-core/src/lifecycle.rs",
-                  "crates/memoria-core/src/lifecycle_preview.rs",
-                  "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/review.rs",
-                  "crates/memoria-core/src/shared_origins.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/views/reading.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
-                  "src/ops.rs",
                   "src/store.rs",
-                  "tests/capture_and_lineage/capture_latency.rs",
-                  "tests/capture_and_lineage/lineage_qualification.rs",
-                  "tests/cli_and_distribution/dependency_review.rs",
-                  "tests/collaboration/local_conversations_115_116.rs",
-                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
-                  "tests/lifecycle_preview_298_251_252_qual.rs",
-                  "Preserve scoped readback and bind consolidated evidence to the accepted source revision (#308 #251 #60)"
+                  "tests/sync.rs",
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/sync.rs",
+                  "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
                 ],
                 "proof_refs": [
                   "diff"
@@ -419,6 +402,28 @@
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git diff --check",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/store.rs",
+                  "tests/sync.rs",
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/sync.rs",
+                  ".decapod/config.toml",
+                  "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch."
+                ],
+                "proof_refs": [
+                  "diff"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -431,38 +436,19 @@
       ],
       "destination": "pull request",
       "evidence": [
-        "Preserve scoped readback and bind consolidated evidence to the accepted source revision (#308 #251 #60)"
+        "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch.",
+        "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/lifecycle_preview.rs",
-        "tests/knowledge_qualification/qualification_308_convergence.rs"
-      ],
-      "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
-      "modified_files": [
-        "crates/memoria-core/src/admission.rs",
-        "crates/memoria-core/src/corrections.rs",
-        "crates/memoria-core/src/engine.rs",
-        "crates/memoria-core/src/epistemic.rs",
-        "crates/memoria-core/src/exchange.rs",
-        "crates/memoria-core/src/lifecycle.rs",
-        "crates/memoria-core/src/lifecycle_preview.rs",
-        "crates/memoria-core/src/local_conversations.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/review.rs",
-        "crates/memoria-core/src/shared_origins.rs",
-        "crates/memoria-core/src/store.rs",
-        "crates/memoria-core/src/views.rs",
-        "crates/memoria-core/src/views/reading.rs",
-        "src/main.rs",
-        "src/mcp.rs",
-        "src/ops.rs",
         "src/store.rs",
-        "tests/capture_and_lineage/capture_latency.rs",
-        "tests/capture_and_lineage/lineage_qualification.rs",
-        "tests/cli_and_distribution/dependency_review.rs",
-        "tests/collaboration/local_conversations_115_116.rs",
-        "tests/knowledge_qualification/qualification_137_167_closure.rs",
-        "tests/lifecycle_preview_298_251_252_qual.rs"
+        "tests/sync.rs"
+      ],
+      "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+      "modified_files": [
+        ".decapod/config.toml",
+        "src/main.rs",
+        "src/store.rs",
+        "tests/sync.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -470,10 +456,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB2S0KXTECXGKY2F0BTXHPST",
+      "run_id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mb2rz7exyw4z22",
+      "task_id": "code_01mb2x6hmc30c8w7",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
