@@ -1,3 +1,7 @@
+## Local capture before private synchronization (#60)
+
+A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.
+
 ## Source pins after consolidation (#308)
 
 Preserve the sensitivity floor and reject quarantined or superseded observations before creating a derivation manifest. A withdrawn record and its unsupported dependents cannot alter the eligible retrieval corpus.
@@ -302,7 +306,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef`
+- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

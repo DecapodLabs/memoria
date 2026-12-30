@@ -7,6 +7,15 @@ use serde_json::Value;
 
 /// Capture locally in the core, then synchronize if auto-merge was requested.
 pub fn capture(request: Capture) -> std::result::Result<Value, String> {
+    capture_with_local_ack(request, |_| Ok(()))
+}
+
+/// When sync is requested, invoke the callback after local publication and before sync.
+/// A callback failure leaves the local capture recoverable for a later sync.
+pub fn capture_with_local_ack(
+    request: Capture,
+    acknowledge: impl FnOnce(&Value) -> std::result::Result<(), String>,
+) -> std::result::Result<Value, String> {
     let sync_overrides = crate::config::ConfigOverrides {
         auto_fetch: request.auto_fetch,
         auto_merge: request.auto_merge,
@@ -35,6 +44,7 @@ pub fn capture(request: Capture) -> std::result::Result<Value, String> {
     // the pending branch. Keep only the optional synchronization here.
     let mut result = memoria_core::store::capture_local(request)?;
     if sync_requested {
+        acknowledge(&result)?;
         let sync = crate::sync::sync_repo(&sync_overrides)?;
         result["sync"] = sync;
     }

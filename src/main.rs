@@ -264,7 +264,7 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
             json!({"revision": "<accepted commit oid>", "cutoff": 1700000000, "query": "deployment", "max_bytes": 2048, "max_sensitivity": 0}),
         ),
         "capture" => (
-            "memoria [--store PATH] capture [--input JSON | --file PATH] < capture.json",
+            "memoria [--store PATH] capture [--stream] [--input JSON | --file PATH] < capture.json",
             true,
             json!({"version": 2, "base": "HEAD", "branch": "note-1", "nodes": []}),
         ),
@@ -1161,6 +1161,20 @@ fn run() -> Result<Value, String> {
                 id.parse().map_err(|_| "invalid note_id")?,
                 &rev_refs,
             )
+        }
+        [op, flag] if op == "capture" && flag == "--stream" => {
+            use std::io::Write;
+            let request = input_strict_from(&input_source, cmd_name)?;
+            let mut result = memoria::store::capture_with_local_ack(request, |local| {
+                let mut out = std::io::stdout().lock();
+                writeln!(out, "{}", json!({"event":"local","capture":local}))
+                    .and_then(|_| out.flush())
+                    .map_err(|e| format!("local capture saved, acknowledgement failed: {e}"))
+            })?;
+            match result.get_mut("sync") {
+                Some(sync) => Ok(json!({"event":"sync","sync":sync.take()})),
+                None => Ok(json!({"event":"local","capture":result})),
+            }
         }
         [op] if op == "capture" => capture(input_strict_from(&input_source, cmd_name)?),
         [op] if op == "query" => {
