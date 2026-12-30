@@ -173,6 +173,14 @@
       "proof_refs": [
         ".decapod/config.toml"
       ]
+    },
+    {
+      "id": "chk_308_convergence_v3",
+      "summary": "Rebind canonical spec reviews and record reviewed_sources_digest reconciliation in VALIDATION.md.",
+      "input_digest": "sha256:12dd56efc89e1ae6ab39f90e6d9565b5eed678057d0f60a6021e64db16601aa6",
+      "proof_refs": [
+        ".decapod/managed/specs/VALIDATION.md"
+      ]
     }
   ],
   "intents": {
@@ -216,33 +224,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented #308 end-to-end convergence fixes across lifecycle_preview, local_conversations, share_intake, ibc, follow, lifecycle, exchange, graph_analysis, derived_views, retrieval, bitemporal, review, and selective_publish preserving 2-dep minimalism.",
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers all #308 2-dep core fixes.",
           "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "5fab51128c433d963fddfd5c2eb926739ef809e547412415e9822e838a685c9a",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
           "spec_material_hash": "b4c657e7062fbf275e67b33cd4995ffbddb3955cee9f9ad6f72eea89c2d1bf98"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented additive #308 Rust/IBC/sharing/export interfaces and backward-compatible struct contracts.",
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers all additive #308 interfaces.",
           "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "5fab51128c433d963fddfd5c2eb926739ef809e547412415e9822e838a685c9a",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
           "spec_material_hash": "1dce6035a52495507b9243be038985ffa67bcd2c546669bc8a739a6e5eb8f256"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented #308 crash-safe indexing/share-drain recovery, cursor rebinding/discontinuity handling, and read-only publish_status currency checks.",
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers #308 incremental recovery and publish_status.",
           "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "5fab51128c433d963fddfd5c2eb926739ef809e547412415e9822e838a685c9a",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
           "spec_material_hash": "82ff8817efc13a9ce6963c966aa39234d4af06563dd4993315500cf16da5e8c8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented #308 non-interference, withdrawal pruning, tampered-index/schema fail-closed checks, and sharing confidentiality controls.",
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers #308/#302/#305 security controls.",
           "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "5fab51128c433d963fddfd5c2eb926739ef809e547412415e9822e838a685c9a",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
           "spec_material_hash": "4d6f5a7794bf9f248f7516a4593b556997ab544c7ca83f702aa269246f0b083c"
         }
       ],
@@ -254,7 +262,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798601899Z"
+      "updated_at": "1798602093Z"
     },
     "trajectory": {
       "active_boundaries": [
