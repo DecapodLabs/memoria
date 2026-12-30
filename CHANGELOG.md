@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Other
 
+- Update optional instruction in README
+- Modify README for private fork instructions
+
 - Preserve scoped readback and bind consolidated evidence to the accepted source revision (#308 #251 #60)
 
 ## [0.5.6](https://github.com/DecapodLabs/memoria/compare/v0.5.5...v0.5.6) - 2026-12-29

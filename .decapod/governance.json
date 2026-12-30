@@ -149,6 +149,11 @@
       "id": "stream-publish-313",
       "summary": "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60)",
       "input_digest": "sha256:4ec473b88f51f0db8b569f116faf1d63904feba5e88b2b7f08c7b9bba486b608"
+    },
+    {
+      "id": "release-inventory",
+      "summary": "Reconcile v0.6.0 manifest inventory after reviewing both local version changes, seven unchanged workflows and all four required commands. Integrate changelog-only #314.",
+      "input_digest": "sha256:5b5b7622a18bbf84feeb6254a365a95f141112fcab4ccf217c67830ae9e1739b"
     }
   ],
   "intents": {
