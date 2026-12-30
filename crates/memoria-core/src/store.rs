@@ -346,6 +346,15 @@ pub fn cat_file_batch(oids: &[String]) -> Result<Vec<Vec<u8>>> {
 
 /// Parse `note-data/` tree at `commit` into `Option<(graph_blob_oid, Map<node_id, blob_oid>)>`.
 pub(crate) fn parse_note_tree_opt(commit: &str) -> Result<Option<(String, Map<u32, String>)>> {
+    let mut nodes = Map::new();
+    let graph = visit_note_tree(commit, |id, hash| {
+        nodes.insert(id, hash.to_owned());
+    })?;
+    Ok(graph.map(|graph| (graph, nodes)))
+}
+
+/// Validate every entry even when only the graph object is needed.
+fn visit_note_tree(commit: &str, mut node: impl FnMut(u32, &str)) -> Result<Option<String>> {
     let listing = git(
         &["ls-tree", "--full-tree", "-rz", commit, "--", "note-data"],
         &[],
@@ -354,7 +363,6 @@ pub(crate) fn parse_note_tree_opt(commit: &str) -> Result<Option<(String, Map<u3
         return Ok(None);
     }
     let mut graph_oid = None;
-    let mut nodes = Map::new();
     for entry in listing.split(|&b| b == 0).filter(|e| !e.is_empty()) {
         let (header, path) = std::str::from_utf8(entry)
             .map_err(|_| "invalid path")?
@@ -370,12 +378,15 @@ pub(crate) fn parse_note_tree_opt(commit: &str) -> Result<Option<(String, Map<u3
                 continue;
             }
             let id: u32 = rest.parse().map_err(|_| "invalid node path")?;
-            nodes.insert(id, hash.to_owned());
+            if id.to_string() != rest {
+                return Err("noncanonical node path".into());
+            }
+            node(id, hash);
         } else {
             return Err("unexpected path in note-data".into());
         }
     }
-    Ok(Some((graph_oid.ok_or("missing graph")?, nodes)))
+    Ok(Some(graph_oid.ok_or("missing graph")?))
 }
 
 /// Parse `note-data/` tree at `commit` into `(graph_blob_oid, Map<node_id, blob_oid>)`.
@@ -1436,10 +1447,6 @@ pub fn verify(base: &str, candidate: &str) -> Result<Value> {
     if parents != format!("{commit} {base}\n").as_bytes() {
         return Err("expected a single capture based on the specified revision".into());
     }
-    verify_v2_tree(&base, &commit)
-}
-
-pub(crate) fn verify_v2_tree(base: &str, commit: &str) -> Result<Value> {
     let delta = git(
         &[
             "diff-tree",
@@ -1461,12 +1468,22 @@ pub(crate) fn verify_v2_tree(base: &str, commit: &str) -> Result<Value> {
     {
         return Err("invalid data diff".into());
     }
-    let before_tree = parse_note_tree_opt(&base)?;
-    let (after_graph_oid, after_blobs) = parse_note_tree(&commit)?;
+    let paths = delta.split(|&b| b == 0).filter(|p| !p.is_empty());
+    verify_v2_tree(&base, &commit, None, paths)
+}
 
-    let mut changed_ids = Vec::new();
+/// Both callers supply all changed paths from the immutable Git tree pair.
+pub(crate) fn verify_v2_tree<'a>(
+    base: &str,
+    commit: &str,
+    receipt: Option<&crate::schema::AdmissionReceipt>,
+    paths: impl Iterator<Item = &'a [u8]>,
+) -> Result<Value> {
+    let before_graph_oid = visit_note_tree(base, |_, _| {})?;
+
+    let mut record_ids = Set::new();
     let mut changed_aux_ids = Vec::new();
-    for p in delta.split(|&b| b == 0).filter(|p| !p.is_empty()) {
+    for p in paths {
         if let Some(rest) = p.strip_prefix(b"note-data/") {
             if rest != b"graph" {
                 let s = std::str::from_utf8(rest).map_err(|_| "invalid path")?;
@@ -1474,24 +1491,41 @@ pub(crate) fn verify_v2_tree(base: &str, commit: &str) -> Result<Value> {
                     changed_aux_ids.push(aux_id);
                 } else {
                     let id: u32 = s.parse().map_err(|_| "invalid node path")?;
-                    changed_ids.push(id);
+                    record_ids.insert(id);
                 }
             }
         }
     }
 
-    let mut batch_oids = Vec::with_capacity(2 + changed_ids.len());
-    if let Some((ref bg_oid, _)) = before_tree {
+    // A byte-identical replacement can have a binding but no datagram diff.
+    // Keep every changed ID too, so an incomplete receipt cannot omit a write.
+    if let Some(receipt) = receipt {
+        record_ids.extend(receipt.records.iter().map(|binding| binding.id));
+    }
+    // Validate the entire candidate namespace, but retain object IDs only for
+    // records that will actually be read. Git orders paths lexically, not by ID.
+    let mut candidate_ids = Vec::new();
+    let mut after_blobs = Map::new();
+    let after_graph_oid = visit_note_tree(commit, |id, hash| {
+        candidate_ids.push(id);
+        if record_ids.contains(&id) {
+            after_blobs.insert(id, hash.to_owned());
+        }
+    })?
+    .ok_or("empty note-data tree")?;
+    candidate_ids.sort_unstable();
+    let mut batch_oids = Vec::with_capacity(2 + record_ids.len());
+    if let Some(bg_oid) = &before_graph_oid {
         batch_oids.push(bg_oid.clone());
     }
     batch_oids.push(after_graph_oid);
-    for &id in &changed_ids {
+    for &id in &record_ids {
         let blob = after_blobs.get(&id).ok_or("missing node")?;
         batch_oids.push(blob.clone());
     }
     let blobs = cat_file_batch(&batch_oids)?;
     let mut cursor = 0usize;
-    let before_graph = if before_tree.is_some() {
+    let before_graph = if before_graph_oid.is_some() {
         let g: Graph = serde_json::from_slice(&blobs[cursor]).map_err(|_| "invalid graph")?;
         cursor += 1;
         g
@@ -1501,12 +1535,18 @@ pub(crate) fn verify_v2_tree(base: &str, commit: &str) -> Result<Value> {
     let after_graph: Graph = serde_json::from_slice(&blobs[cursor]).map_err(|_| "invalid graph")?;
     cursor += 1;
     if after_graph.index()? != after_graph.postings
-        || after_blobs.keys().ne(after_graph.nodes.keys())
+        || candidate_ids.iter().ne(after_graph.nodes.keys())
     {
         return Err("inconsistent graph".into());
     }
-    for (&id, raw) in changed_ids.iter().zip(blobs.iter().skip(cursor)) {
-        Datagram::decode(raw, &after_graph).map_err(|e| format!("invalid datagram {id}: {e:?}"))?;
+    let mut bindings = Map::new();
+    for (id, raw) in record_ids.into_iter().zip(&blobs[cursor..]) {
+        let record = Datagram::decode(raw, &after_graph)
+            .map_err(|e| format!("invalid datagram {id}: {e:?}"))?;
+        if receipt.is_some() {
+            let digest = crate::schema::payload_sha256_hex(record.payload.as_bytes());
+            bindings.insert(id, (record.metadata, digest));
+        }
     }
     for aux_id in changed_aux_ids {
         if !after_graph.nodes.contains_key(&aux_id) {
@@ -1546,6 +1586,10 @@ pub(crate) fn verify_v2_tree(base: &str, commit: &str) -> Result<Value> {
         if old.iter().any(|(id, value)| new.get(id) != Some(value)) {
             return Err("capture changed existing evidence or temporal context".into());
         }
+    }
+    if let Some(receipt) = receipt {
+        let tree = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
+        receipt.verify_against(base, &tree, &bindings)?;
     }
     Ok(json!({"base": base, "commit": commit, "nodes": after_graph.nodes.len()}))
 }

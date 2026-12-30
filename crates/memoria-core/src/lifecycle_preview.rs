@@ -17,11 +17,12 @@ use crate::{
     edges::EdgeKind,
     engine::AuxiliaryRecord,
     epistemic::{
-        is_quarantined_node, node_access_boundary, node_labels_lower, verify_accepted_ancestry,
+        content_stems, is_quarantined_node, node_access_boundary, node_is_withdrawn_or_superseded,
+        node_labels_lower, verify_accepted_ancestry,
     },
     librarian::{LibrarianAction, LibrarianGrant},
     provenance::load_all_auxiliary,
-    retrieval::{parse_timestamp_str, store_binding_from_git, tokenize},
+    retrieval::{parse_timestamp_str, store_binding_from_git},
     schema::explicit_form_from_logical_map,
     shared_origins::{
         analyze_shared_origins_in_snapshot, simulate_origin_exclusion, ClaimSupportState,
@@ -515,55 +516,8 @@ pub fn preview_lifecycle(req: &LifecyclePreviewRequest) -> Result<LifecyclePrevi
         }
     }
 
-    // Build visible supersession & dispute maps (#251).
-    let mut visible_superseded_by: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-    let mut visible_supersedes: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-    let mut disputed_ids: BTreeSet<u32> = BTreeSet::new();
-    let mut withdrawn_by_edge: BTreeSet<u32> = BTreeSet::new();
-
-    for &id in &visible_ids {
-        let Some(ctx) = snap.graph.nodes.get(&id) else {
-            continue;
-        };
-        for e in &ctx.edges {
-            if !visible_ids.contains(&e.target) || e.target == id {
-                continue;
-            }
-            match EdgeKind::classify(&e.kind) {
-                EdgeKind::Supersedes => {
-                    visible_superseded_by.entry(e.target).or_default().push(id);
-                    visible_supersedes.entry(id).or_default().push(e.target);
-                }
-                EdgeKind::Contradicts => {
-                    if !is_withdrawn_current(&snap.graph, id)
-                        && !is_withdrawn_current(&snap.graph, e.target)
-                    {
-                        disputed_ids.insert(id);
-                        disputed_ids.insert(e.target);
-                    }
-                }
-                EdgeKind::Withdraws => {
-                    withdrawn_by_edge.insert(e.target);
-                }
-                _ => {}
-            }
-        }
-    }
-    for (&target, sups) in &visible_superseded_by {
-        let active_sups: Vec<u32> = sups
-            .iter()
-            .copied()
-            .filter(|s| {
-                !is_withdrawn_current(&snap.graph, *s) && !withdrawn_by_edge.contains(s)
-            })
-            .collect();
-        if active_sups.len() >= 2 {
-            disputed_ids.insert(target);
-            for s in active_sups {
-                disputed_ids.insert(s);
-            }
-        }
-    }
+    let links = lifecycle_links(&snap,&visible_ids);
+    let LifecycleLinks { visible_supersedes, disputed_ids, withdrawn_by_edge, .. } = &links;
 
     // Identify visible active conclusions/decisions/commitments that depend on other nodes,
     // and analyze their shared origins via #252 to protect unique evidence!
@@ -920,7 +874,7 @@ pub fn preview_lifecycle(req: &LifecyclePreviewRequest) -> Result<LifecyclePrevi
     }
 
     // 5. Evaluate read-only consolidation candidates (zero novel conclusions -> zero writes!).
-    let consolidation_proposals = detect_consolidation_proposals(&snap, &visible_ids);
+    let consolidation_proposals = detect_consolidation_proposals(&snap, &visible_ids, &links, now);
     let expected_consolidation_durable_writes = consolidation_proposals
         .iter()
         .filter(|p| p.justified)
@@ -1027,93 +981,227 @@ pub fn preview_lifecycle(req: &LifecyclePreviewRequest) -> Result<LifecyclePrevi
 /// Identify clusters of repeated visible observations that justify ONE novel revisable conclusion.
 /// Returns ZERO justified proposals when a conclusion already covers the observations or when
 /// observations are merely adjacent/insufficient/unrelated (#288, #298).
-fn detect_consolidation_proposals(
-    snap: &Snapshot,
-    visible_ids: &BTreeSet<u32>,
-) -> Vec<ConsolidationProposal> {
-    let mut by_topic: BTreeMap<String, Vec<u32>> = BTreeMap::new();
-    let mut existing_conclusions: Vec<(u32, BTreeSet<u32>, BTreeSet<String>)> = Vec::new();
+// Consolidation is only a consumer of the scoped lifecycle facts used by preview.
+struct LifecycleLinks {
+    visible_supersedes: BTreeMap<u32, Vec<u32>>,
+    superseded_ids: BTreeSet<u32>,
+    disputed_ids: BTreeSet<u32>,
+    withdrawn_by_edge: BTreeSet<u32>,
+}
+
+fn lifecycle_links(snap: &Snapshot, visible_ids: &BTreeSet<u32>) -> LifecycleLinks {
+    // Build visible supersession & dispute maps (#251).
+    let mut visible_superseded_by: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    let mut visible_supersedes: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    let mut disputed_ids: BTreeSet<u32> = BTreeSet::new();
+    let mut withdrawn_by_edge: BTreeSet<u32> = BTreeSet::new();
 
     for &id in visible_ids {
-        let Some(rec) = snap.records.get(&id) else {
+        let Some(ctx) = snap.graph.nodes.get(&id) else {
             continue;
         };
-        if rec.payload == "[REDACTED]" || is_withdrawn_current(&snap.graph, id) {
-            continue;
+        for e in &ctx.edges {
+            if !visible_ids.contains(&e.target) || e.target == id {
+                continue;
+            }
+            match EdgeKind::classify(&e.kind) {
+                EdgeKind::Supersedes => {
+                    visible_superseded_by.entry(e.target).or_default().push(id);
+                    visible_supersedes.entry(id).or_default().push(e.target);
+                }
+                EdgeKind::Contradicts => {
+                    if !is_withdrawn_current(&snap.graph, id)
+                        && !is_withdrawn_current(&snap.graph, e.target)
+                    {
+                        disputed_ids.insert(id);
+                        disputed_ids.insert(e.target);
+                    }
+                }
+                EdgeKind::Withdraws => {
+                    withdrawn_by_edge.insert(e.target);
+                }
+                _ => {}
+            }
         }
-        let labels = node_labels_lower(snap, id);
-        if labels.contains("conclusion") || labels.contains("consolidated-conclusion") {
-            let derived_targets: BTreeSet<u32> = snap
-                .graph
-                .nodes
-                .get(&id)
-                .map(|c| {
-                    c.edges
-                        .iter()
-                        .filter(|e| EdgeKind::classify(&e.kind) == EdgeKind::DerivedFrom)
-                        .map(|e| e.target)
-                        .collect()
-                })
-                .unwrap_or_default();
-            let toks: BTreeSet<String> = tokenize(&rec.payload).into_iter().collect();
-            existing_conclusions.push((id, derived_targets, toks));
-            continue;
-        }
-        // Only primary/extracted observations or failure logs qualify as consolidation evidence —
-        // NEVER agent completion claims, goals, or proposals!
-        if labels.contains("proposal")
-            || labels.contains("goal")
-            || labels.contains("completion-claim")
-        {
-            continue;
-        }
-        let is_obs = labels.contains("observation")
-            || labels.contains("failure")
-            || labels.contains("profile:observation")
-            || matches!(
-                rec.metadata.get(Field::DerivationKind),
-                Some(crate::Value::DerivationKind(
-                    DerivationKind::Original | DerivationKind::Extracted
-                ))
-            );
-        if !is_obs {
-            continue;
-        }
-        if let Some(topic) = labels
+    }
+    for (&target, sups) in &visible_superseded_by {
+        let active_sups: Vec<u32> = sups
             .iter()
-            .find(|l| l.starts_with("topic:") || l.starts_with("failure-pattern:"))
-        {
-            by_topic.entry(topic.clone()).or_default().push(id);
+            .copied()
+            .filter(|s| !is_withdrawn_current(&snap.graph, *s) && !withdrawn_by_edge.contains(s))
+            .collect();
+        if active_sups.len() >= 2 {
+            disputed_ids.insert(target);
+            for s in active_sups {
+                disputed_ids.insert(s);
+            }
         }
     }
 
+    LifecycleLinks {
+        visible_supersedes,
+        superseded_ids: visible_superseded_by.into_keys().collect(),
+        disputed_ids,
+        withdrawn_by_edge,
+    }
+}
+
+impl LifecycleLinks {
+    fn current(&self, snap: &Snapshot, id: u32, now: i64) -> bool {
+        snap.graph.nodes.contains_key(&id)
+            && !self.disputed_ids.contains(&id)
+            && !is_withdrawn_current(&snap.graph, id)
+            && !matches!(snap.graph.attention.get(&id), Some(Attention::Dormant))
+            && !node_is_withdrawn_or_superseded(
+                snap,
+                id,
+                &self.withdrawn_by_edge,
+                &self.superseded_ids,
+                Some(now),
+                Some(now),
+            )
+    }
+}
+
+fn is_conclusion(labels: &BTreeSet<String>) -> bool {
+    labels.contains("conclusion") || labels.contains("consolidated-conclusion")
+}
+
+// A synthesized summary cannot turn into an independent observation by relabeling it.
+fn is_observation(snap: &Snapshot, id: u32, labels: &BTreeSet<String>) -> bool {
+    let metadata = &snap.records[&id].metadata;
+    let kind = metadata.get(Field::NodeKind);
+    !is_conclusion(labels)
+        && !["proposal", "goal", "completion-claim"]
+            .iter()
+            .any(|label| labels.contains(*label))
+        && !matches!(
+            kind,
+            Some(crate::Value::NodeKind(
+                NodeKind::Goal
+                    | NodeKind::Task
+                    | NodeKind::Instruction
+                    | NodeKind::Decision
+                    | NodeKind::Obligation
+            ))
+        )
+        && (kind == Some(NodeKind::Observation.into())
+            || ["observation", "failure", "profile:observation"]
+                .iter()
+                .any(|label| labels.contains(*label)))
+        && matches!(
+            metadata.get(Field::DerivationKind),
+            Some(crate::Value::DerivationKind(
+                DerivationKind::Original | DerivationKind::Extracted
+            ))
+        )
+        && metadata.get(Field::Sensitivity).is_some()
+        && !matches!(
+            metadata.get(Field::MaintenanceState),
+            Some(crate::Value::MaintenanceState(
+                MaintenanceState::ReviewNeeded
+            ))
+        )
+        && !snap.graph.nodes[&id]
+            .edges
+            .iter()
+            .any(|edge| EdgeKind::classify(&edge.kind) == EdgeKind::DerivedFrom)
+}
+
+// Keep scope labels intact. A single record cannot represent different project or audience policies.
+fn scope_labels(snap: &Snapshot, id: u32) -> BTreeSet<u32> {
+    snap.graph.nodes[&id]
+        .labels
+        .iter()
+        .copied()
+        .filter(|k| {
+            let label = snap.graph.labels[k].trim().to_ascii_lowercase();
+            matches!(label.as_str(), "personal" | "scope:personal")
+                || ["project:", "audience:", "to:"]
+                    .iter()
+                    .any(|p| label.starts_with(p))
+        })
+        .collect()
+}
+
+fn topic(labels: &BTreeSet<String>) -> Option<&String> {
+    labels
+        .iter()
+        .find(|l| l.starts_with("topic:") || l.starts_with("failure-pattern:"))
+}
+
+fn shared_terms(snap: &Snapshot, ids: &[u32]) -> BTreeSet<String> {
+    // Replaying the same observation under another node ID is not corroboration.
+    // Equal text from a separate observation retains its independent identity.
+    let mut unique = BTreeSet::new();
+    for id in ids {
+        let rec = &snap.records[id];
+        if !unique.insert((
+            rec.source,
+            rec.time,
+            &snap.graph.nodes[id].provenance,
+            rec.payload.trim(),
+        )) {
+            return BTreeSet::new();
+        }
+    }
+    let mut sets = ids
+        .iter()
+        .map(|id| content_stems(&snap.records[id].payload));
+    let mut shared = sets.next().unwrap_or_default();
+    for terms in sets {
+        shared.retain(|term| terms.contains(term));
+        if shared.is_empty() {
+            break;
+        }
+    }
+    shared
+}
+
+fn conclusion_sources(snap: &Snapshot, id: u32) -> BTreeSet<u32> {
+    snap.graph.nodes[&id]
+        .edges
+        .iter()
+        .filter(|e| EdgeKind::classify(&e.kind) == EdgeKind::DerivedFrom)
+        .map(|e| e.target)
+        .collect()
+}
+
+fn detect_consolidation_proposals(
+    snap: &Snapshot,
+    visible_ids: &BTreeSet<u32>,
+    links: &LifecycleLinks,
+    now: i64,
+) -> Vec<ConsolidationProposal> {
+    let mut groups: BTreeMap<(String, BTreeSet<u32>), Vec<u32>> = BTreeMap::new();
+    let mut existing = Vec::new();
+    for &id in visible_ids {
+        if !links.current(snap, id, now) {
+            continue;
+        }
+        let labels = node_labels_lower(snap, id);
+        if is_conclusion(&labels) {
+            existing.push((scope_labels(snap, id), conclusion_sources(snap, id)));
+        } else if is_observation(snap, id, &labels) {
+            if let Some(key) = topic(&labels) {
+                groups
+                    .entry((key.clone(), scope_labels(snap, id)))
+                    .or_default()
+                    .push(id);
+            }
+        }
+    }
     let mut proposals = Vec::new();
-    for (topic, obs_ids) in by_topic {
+    for ((topic, scope), obs_ids) in groups {
         if obs_ids.len() < 2 {
             continue;
         }
-        // Check token coherence across observations: merely adjacent unrelated notes fail coherence!
-        let mut token_sets: Vec<BTreeSet<String>> = Vec::new();
-        for &oid in &obs_ids {
-            let toks: BTreeSet<String> = tokenize(&snap.records[&oid].payload)
-                .into_iter()
-                .filter(|t| t.len() >= 4)
-                .collect();
-            token_sets.push(toks);
-        }
-        let mut shared_terms: BTreeSet<String> = token_sets[0].clone();
-        for ts in token_sets.iter().skip(1) {
-            shared_terms = shared_terms.intersection(ts).cloned().collect();
-        }
-        if shared_terms.is_empty() {
-            continue;
-        }
-        let obs_set: BTreeSet<u32> = obs_ids.iter().copied().collect();
-        // Check if an active conclusion already covers all these observations -> ZERO redundant writes!
-        let already_covered = existing_conclusions
-            .iter()
-            .any(|(_, targets, _)| obs_set.is_subset(targets));
-        if already_covered {
+        let shared_terms = shared_terms(snap, &obs_ids);
+        if shared_terms.is_empty()
+            || existing.iter().any(|(boundary, targets)| {
+                scope == *boundary && obs_ids.iter().all(|id| targets.contains(id))
+            })
+        {
             continue;
         }
         let sample_terms: Vec<String> = shared_terms.into_iter().take(5).collect();
@@ -1489,7 +1577,9 @@ pub struct ConsolidationApplyRequest {
 /// Zero novel conclusions -> ZERO durable writes! Never disposes of source observations.
 pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<Value, String> {
     if !req.authorized {
-        return Err("CONSOLIDATION_AUTHORIZATION_REQUIRED: requires explicit authorized=true".into());
+        return Err(
+            "CONSOLIDATION_AUTHORIZATION_REQUIRED: requires explicit authorized=true".into(),
+        );
     }
     if req.observation_node_ids.len() < 2 {
         return Ok(json!({
@@ -1511,165 +1601,184 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
     // Verify all observations exist, are active (not withdrawn/redacted/quarantined/superseded),
     // and are genuine observations (NOT goals, proposals, or agent self-completion claims!).
     let truth = crate::retrieval::TruthIndex::from_snapshot(&snap);
-    let mut valid_obs: Vec<u32> = Vec::new();
-    let mut token_sets: Vec<BTreeSet<String>> = Vec::new();
     let mut max_source_sensitivity: u8 = 0;
     let mut pinned_source_entries: Vec<Value> = Vec::new();
-    for &oid in &req.observation_node_ids {
-        let Some(rec) = snap.records.get(&oid) else {
-            return Err(format!("MISSING_OBSERVATION: node {oid} not found at {head}"));
-        };
-        if rec.payload == "[REDACTED]"
-            || is_withdrawn_current(&snap.graph, oid)
-            || truth.withdrawn.contains(&oid)
-        {
-            return Err(format!("UNUSABLE_OBSERVATION: node {oid} is withdrawn or redacted"));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs() as i64;
+    let visible = snap.records.keys().copied().collect();
+    let links = lifecycle_links(&snap, &visible);
+    let obs_set: BTreeSet<_> = req.observation_node_ids.iter().copied().collect();
+    let valid_obs: Vec<_> = obs_set.iter().copied().collect();
+    for &oid in &valid_obs {
+        let rec = snap
+            .records
+            .get(&oid)
+            .ok_or_else(|| format!("MISSING_OBSERVATION: node {oid} not found at {head}"))?;
+        if rec.payload == "[REDACTED]" || truth.withdrawn.contains(&oid) {
+            return Err(format!(
+                "UNUSABLE_OBSERVATION: node {oid} is withdrawn or redacted"
+            ));
         }
         if is_quarantined_node(&snap, oid).is_some() {
-            return Err(format!(
-                "QUARANTINED_OBSERVATION_REJECTED: node {oid} is quarantined as untrusted input"
-            ));
+            return Err(format!("QUARANTINED_OBSERVATION_REJECTED: node {oid} is quarantined as untrusted input"));
         }
         if truth.superseded_by.contains_key(&oid) {
-            return Err(format!(
-                "SUPERSEDED_OBSERVATION_REJECTED: node {oid} has been superseded and cannot support current consolidation"
-            ));
+            return Err(format!("SUPERSEDED_OBSERVATION_REJECTED: node {oid} has been superseded and cannot support current consolidation"));
         }
-        let labels = node_labels_lower(&snap, oid);
-        if labels.contains("proposal")
-            || labels.contains("goal")
-            || labels.contains("completion-claim")
+        if !links.current(&snap, oid, now)
+            || !is_observation(&snap, oid, &node_labels_lower(&snap, oid))
         {
-            return Err(format!(
-                "NON_EVIDENCE_OBSERVATION_REJECTED: node {oid} is a goal/proposal/completion-claim, not verified observation evidence"
-            ));
+            return Err(format!("NON_EVIDENCE_OBSERVATION_REJECTED: node {oid} is not a current independent observation"));
         }
         if let Some(s) = rec.metadata.get(Field::Sensitivity).map(|v| v.logical()) {
             max_source_sensitivity = max_source_sensitivity.max(s);
         }
-        let rec_sha = crate::retrieval::record_digest(&snap, oid).unwrap_or_default();
+        let rec_sha = crate::retrieval::record_digest(&snap, oid)?;
         pinned_source_entries.push(json!({
             "node_id": oid,
             "source_revision": head,
             "record_sha256": rec_sha,
             "provenance": snap.graph.nodes.get(&oid).map(|c| c.provenance.as_str()).unwrap_or(""),
         }));
-        let toks: BTreeSet<String> = tokenize(&rec.payload)
-            .into_iter()
-            .filter(|t| t.len() >= 4)
-            .collect();
-        token_sets.push(toks);
-        valid_obs.push(oid);
     }
-    valid_obs.sort_unstable();
-    valid_obs.dedup();
-    if valid_obs.len() < 2 {
-        return Ok(json!({
-            "status": "no_op_zero_novel_conclusions",
-            "reason": "duplicate_observation_ids_only_one_unique_source",
-            "durable_writes": 0,
-            "sources_disposed": false,
-        }));
-    }
-
-    // Require genuine shared evidence coherence so unrelated/adjacent facts produce ZERO writes!
-    let mut shared: BTreeSet<String> = token_sets[0].clone();
-    for ts in token_sets.iter().skip(1) {
-        shared = shared.intersection(ts).cloned().collect();
-    }
-    if shared.is_empty() {
-        return Ok(json!({
-            "status": "no_op_zero_novel_conclusions",
-            "reason": "observations_unrelated_no_coherent_pattern",
-            "durable_writes": 0,
-            "sources_disposed": false,
-        }));
-    }
-
-    // Check if an active conclusion ALREADY exists with the same conclusion text or exact same evidence set
-    // (unless explicitly superseding an earlier conclusion with a correction!).
-    let norm_new = req.conclusion_text.trim().to_ascii_lowercase();
-    let obs_set: BTreeSet<u32> = valid_obs.iter().copied().collect();
-    if req.supersedes_conclusion_id.is_none() {
-        for (&cid, crec) in &snap.records {
-            if crec.payload == "[REDACTED]" || is_withdrawn_current(&snap.graph, cid) {
-                continue;
-            }
-            let clabels = node_labels_lower(&snap, cid);
-            if !(clabels.contains("conclusion") || clabels.contains("consolidated-conclusion")) {
-                continue;
-            }
-            let ctargets: BTreeSet<u32> = snap
-                .graph
-                .nodes
-                .get(&cid)
-                .map(|c| {
-                    c.edges
-                        .iter()
-                        .filter(|e| EdgeKind::classify(&e.kind) == EdgeKind::DerivedFrom)
-                        .map(|e| e.target)
-                        .collect()
-                })
-                .unwrap_or_default();
-            if ctargets == obs_set
-                || (crec.payload.trim().to_ascii_lowercase() == norm_new
-                    && !ctargets.is_disjoint(&obs_set))
-            {
-                return Ok(json!({
-                    "status": "no_op_zero_novel_conclusions",
-                    "reason": "existing_conclusion_already_covers_evidence",
-                    "existing_conclusion_id": cid,
-                    "durable_writes": 0,
-                    "sources_disposed": false,
-                }));
-            }
+    let scope = scope_labels(&snap, valid_obs[0]);
+    let first_labels = node_labels_lower(&snap, valid_obs[0]);
+    let first_topic = topic(&first_labels);
+    for &oid in &valid_obs {
+        if scope_labels(&snap, oid) != scope
+            || req.sensitivity > 3
+            || req.sensitivity < node_access_boundary(&snap, oid).sensitivity
+        {
+            return Err("CONSOLIDATION_SCOPE_MISMATCH: preserve observation visibility".into());
         }
     }
-
+    if valid_obs.len() < 2
+        || valid_obs
+            .iter()
+            .any(|id| topic(&node_labels_lower(&snap, *id)) != first_topic)
+        || shared_terms(&snap, &valid_obs).is_empty()
+    {
+        return Ok(json!({
+            "status":"no_op_zero_novel_conclusions",
+            "reason":"observations_unrelated_no_coherent_pattern",
+            "durable_writes":0,
+            "sources_disposed":false,
+        }));
+    }
+    if let Some(label) = req
+        .topic_label
+        .as_deref()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+    {
+        let key = label.to_ascii_lowercase();
+        if !(key.starts_with("topic:") || key.starts_with("failure-pattern:"))
+            || first_topic.is_some_and(|t| t != &key)
+        {
+            return Err("CONSOLIDATION_TOPIC_MISMATCH".into());
+        }
+    }
+    let norm_new = req.conclusion_text.trim().to_ascii_lowercase();
+    // A matching successor must never turn a stale correction into a successful replay.
+    let eligible_conclusion = |cid| {
+        links.current(&snap, cid, now)
+            && is_conclusion(&node_labels_lower(&snap, cid))
+            && scope_labels(&snap, cid) == scope
+            && is_quarantined_node(&snap, cid).is_none()
+    };
+    if let Some(cid) = req.supersedes_conclusion_id {
+        if !eligible_conclusion(cid)
+            || conclusion_sources(&snap, cid).is_empty()
+            || topic(&node_labels_lower(&snap, cid)).is_some_and(|t| Some(t) != first_topic)
+            || req.sensitivity < node_access_boundary(&snap, cid).sensitivity
+        {
+            return Err("CONSOLIDATION_INVALID_PREDECESSOR".into());
+        }
+    }
+    for (&cid, crec) in &snap.records {
+        if !eligible_conclusion(cid) {
+            continue;
+        }
+        let targets = conclusion_sources(&snap, cid);
+        let same_text = crec.payload.trim().to_ascii_lowercase() == norm_new;
+        if Some(cid) == req.supersedes_conclusion_id && (!same_text || targets != obs_set) {
+            continue;
+        }
+        if obs_set.is_subset(&targets) || same_text {
+            return Ok(json!({
+                "status": "no_op_zero_novel_conclusions",
+                "reason": "existing_conclusion_already_covers_evidence",
+                "existing_conclusion_id": cid,
+                "durable_writes": 0,
+                "sources_disposed": false,
+            }));
+        }
+    }
     // Allocate next node ID, labels, source, and time cleanly.
-    let next_id = snap.records.keys().copied().max().unwrap_or(0) + 1;
+    let next_id = snap
+        .records
+        .keys()
+        .next_back()
+        .copied()
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or("node ID exhausted")?;
     let max_lbl = snap.graph.labels.keys().copied().max().unwrap_or(0);
     let mut new_labels = BTreeMap::new();
-    let mut label_ids = Vec::new();
-    let mut find_or_add_label = |name: &str, next_lid: &mut u32| -> u32 {
+    let mut label_ids: Vec<_> = scope.into_iter().collect();
+    let mut find_or_add_label = |name: &str, next_lid: &mut u32| -> Result<u32, String> {
         if let Some((&lid, _)) = snap
             .graph
             .labels
             .iter()
             .find(|(_, v)| v.eq_ignore_ascii_case(name))
         {
-            return lid;
+            return Ok(lid);
         }
-        *next_lid += 1;
+        *next_lid = next_lid.checked_add(1).ok_or("label ID exhausted")?;
         new_labels.insert(*next_lid, name.to_owned());
-        *next_lid
+        Ok(*next_lid)
     };
     let mut next_lid = max_lbl;
-    label_ids.push(find_or_add_label("conclusion", &mut next_lid));
-    if let Some(ref tl) = req.topic_label {
+    label_ids.push(find_or_add_label("conclusion", &mut next_lid)?);
+    // Each input was required to justify this joint observation. A remaining
+    // single record can still be read independently after another is withdrawn.
+    label_ids.push(find_or_add_label("support:all_of", &mut next_lid)?);
+    if let Some(tl) = req.topic_label.as_ref().or(first_topic) {
         if !tl.trim().is_empty() {
-            label_ids.push(find_or_add_label(tl.trim(), &mut next_lid));
+            label_ids.push(find_or_add_label(tl.trim(), &mut next_lid)?);
         }
     }
     label_ids.sort_unstable();
     label_ids.dedup();
 
-    let source_id = snap
+    let mut new_sources = BTreeMap::new();
+    let source_id = match snap
         .graph
         .sources
-        .keys()
-        .copied()
-        .next()
-        .unwrap_or(1);
-    let mut new_sources = BTreeMap::new();
-    if !snap.graph.sources.contains_key(&source_id) {
-        new_sources.insert(source_id, "consolidation-engine".into());
-    }
-    let time_id = snap.graph.times.keys().copied().next().unwrap_or(1);
-    let mut new_times = BTreeMap::new();
-    if !snap.graph.times.contains_key(&time_id) {
-        new_times.insert(time_id, "2026-12-28T00:00:00Z".into());
-    }
+        .iter()
+        .find(|(_, v)| v.as_str() == "consolidation-engine")
+    {
+        Some((&id, _)) => id,
+        None => {
+            let id = snap
+                .graph
+                .sources
+                .keys()
+                .next_back()
+                .copied()
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or("source ID exhausted")?;
+            new_sources.insert(id, "consolidation-engine".into());
+            id
+        }
+    };
+    // A synthesis has a Git recording time but no implied event time.
+    let time_id = 0;
+    let new_times = BTreeMap::new();
 
     let mut edges: Vec<Edge> = valid_obs
         .iter()
@@ -1704,7 +1813,7 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
         req.sensitivity.max(max_source_sensitivity).min(3),
     );
     logical_meta.insert("node_kind".into(), NodeKind::Fact as u8);
-    logical_meta.insert("source_kind".into(), 2u8);
+    logical_meta.insert("source_kind".into(), crate::SourceKind::System as u8);
     logical_meta.insert("knowledge_kind".into(), 0u8);
     logical_meta.insert("temporal_kind".into(), 2u8);
     logical_meta.insert("derivation_kind".into(), DerivationKind::Synthesized as u8);

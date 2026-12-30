@@ -659,7 +659,7 @@ pub fn is_nomenclature_correction(snap: &Snapshot, source_id: u32, edge: &Edge) 
     false
 }
 
-fn node_is_withdrawn_or_superseded(
+pub(crate) fn node_is_withdrawn_or_superseded(
     snap: &Snapshot,
     id: u32,
     withdrawn_ids: &Set<u32>,

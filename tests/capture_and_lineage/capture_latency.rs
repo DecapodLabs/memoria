@@ -184,6 +184,19 @@ fn percentile(sorted: &[u128], p: f64) -> u128 {
     sorted[idx]
 }
 
+fn verify_pending(p: &Path, request: &Value, response: &Value) {
+    assert_eq!(response["status"], "pending");
+    let branch = format!("refs/heads/memoria/{}", request["branch"].as_str().unwrap());
+    assert_eq!(response["branch"], branch);
+    assert_eq!(
+        git(
+            p,
+            &["rev-parse", "--verify", &format!("{branch}^{{commit}}")]
+        ),
+        response["commit"].as_str().unwrap()
+    );
+}
+
 #[test]
 fn capture_durability_and_latency_regression() {
     let fix = temp_repo("reg");
@@ -211,12 +224,7 @@ fn capture_durability_and_latency_regression() {
         let t0 = Instant::now();
         let res = cli(p, &["capture"], &req, true);
         samples_us.push(t0.elapsed().as_micros());
-        assert_eq!(res["status"], "pending");
-        // Durability proof: ref exists on disk immediately after process exit.
-        assert_eq!(
-            git(p, &["rev-parse", res["branch"].as_str().unwrap()]),
-            res["commit"].as_str().unwrap()
-        );
+        verify_pending(p, &req, &res);
     }
     samples_us.sort_unstable();
     let p50 = percentile(&samples_us, 0.50);
@@ -249,11 +257,12 @@ fn benchmark_52k_nodes_1000_single_note_captures() {
     let t_cold = Instant::now();
     let cold_res = cli(p, &["capture"], &cold_req, true);
     let cold_ms = t_cold.elapsed().as_secs_f64() * 1000.0;
-    assert_eq!(cold_res["status"], "pending");
+    verify_pending(p, &cold_req, &cold_res);
 
     // 1,000 individual warm captures (no discarded outliers).
     let mut samples_us = Vec::with_capacity(1000);
     let t_all = Instant::now();
+    let mut verification = std::time::Duration::ZERO;
     for i in 0..1000u32 {
         let id = 200_000 + i;
         let req = json!({
@@ -272,7 +281,9 @@ fn benchmark_52k_nodes_1000_single_note_captures() {
         let t0 = Instant::now();
         let res = cli(p, &["capture"], &req, true);
         samples_us.push(t0.elapsed().as_micros());
-        assert_eq!(res["status"], "pending");
+        let check = Instant::now();
+        verify_pending(p, &req, &res);
+        verification += check.elapsed();
     }
     let total_secs = t_all.elapsed().as_secs_f64();
     samples_us.sort_unstable();
@@ -280,8 +291,187 @@ fn benchmark_52k_nodes_1000_single_note_captures() {
     let p95_ms = percentile(&samples_us, 0.95) as f64 / 1000.0;
     let p99_ms = percentile(&samples_us, 0.99) as f64 / 1000.0;
     let max_ms = *samples_us.last().unwrap() as f64 / 1000.0;
-    let throughput = 1000.0 / total_secs;
+    let verification_secs = verification.as_secs_f64();
+    let throughput = 1000.0 / (total_secs - verification_secs);
+    eprintln!("REF_READBACK verified=1001 warm_seconds={verification_secs:.3}");
     eprintln!(
         "BENCH_52K nodes=52000 samples=1000 cold_ms={cold_ms:.2} p50_ms={p50_ms:.2} p95_ms={p95_ms:.2} p99_ms={p99_ms:.2} max_ms={max_ms:.2} throughput_ops_s={throughput:.2}"
     );
+}
+
+#[test]
+fn admission_checks_both_changed_and_byte_identical_records() {
+    let fixture = temp_repo("bindings");
+    let p = &fixture.0;
+    seed_nodes(p, 1);
+    let capture = |id: u32| {
+        let req = json!({
+            "version": 2, "base": git(p, &["rev-parse", "HEAD"]),
+            "branch": format!("binding-{id}"),
+            "nodes": [{
+                "id": id, "payload": format!("Independent note {id}"),
+                "source": 1, "time": 1, "metadata": {"importance": 2},
+                "context": {"provenance": "binding", "labels": [1], "edges": []}
+            }]
+        });
+        let result = cli(p, &["capture"], &req, true);
+        verify_pending(p, &req, &result);
+        result
+    };
+    let first = capture(2);
+    let base = first["commit"].as_str().unwrap();
+    git(p, &["update-ref", "refs/heads/main", base]);
+    let second = capture(3);
+    let candidate = second["commit"].as_str().unwrap();
+    let check = |receipt: &Value, expected: bool| {
+        let path = ".git/readback-receipt.json";
+        fs::write(p.join(path), serde_json::to_vec(receipt).unwrap()).unwrap();
+        run(
+            p,
+            env!("CARGO_BIN_EXE_memoria"),
+            &["verify-admission", base, candidate, path],
+            &[],
+            expected,
+        );
+    };
+    // An unchanged datagram has no diff entry but still needs its own binding.
+    let mut receipt = second["admission_receipt"].clone();
+    receipt["records"]
+        .as_array_mut()
+        .unwrap()
+        .push(first["admission_receipt"]["records"][0].clone());
+    check(&receipt, true);
+    let mut missing = receipt.clone();
+    missing["records"].as_array_mut().unwrap().remove(0);
+    check(&missing, false);
+    receipt["records"][1]["payload_sha256"] = json!("0".repeat(64));
+    check(&receipt, false);
+}
+
+#[test]
+fn git_batch_drains_output_while_sending_small_requests() {
+    let fixture = temp_repo("batch");
+    let p = &fixture.0;
+    let oid = git(p, &["rev-parse", "HEAD:README.md"]);
+    let count = 30_000 / (oid.len() + 1);
+    let request = format!("{oid}\n").repeat(count);
+    let expected = format!("{oid} blob 5\nbench\n").repeat(count);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let p = &fixture.0;
+        let args = &["cat-file", "--batch"];
+        let bytes = request.as_bytes();
+        let store =
+            memoria_core::store::with_repo_root(p, || memoria_core::store::git(args, bytes));
+        let scoped = memoria_core::git_transport::git_in_dir(p, args, bytes);
+        tx.send((store, scoped)).unwrap();
+    });
+    let (store, scoped) = rx
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .expect("Git batch I/O stalled");
+    worker.join().unwrap();
+    assert_eq!(store.unwrap(), expected.as_bytes());
+    assert_eq!(scoped.unwrap(), expected.as_bytes());
+}
+
+#[test]
+fn changed_paths_and_base_modes_are_checked_during_verification() {
+    let fixture = temp_repo("delta");
+    let p = &fixture.0;
+    seed_nodes(p, 2);
+    let base = git(p, &["rev-parse", "HEAD"]);
+    let refs = git(p, &["show-ref"]);
+    let commit = |parent: &str| {
+        let tree = git(p, &["write-tree"]);
+        git(p, &["commit-tree", &tree, "-p", parent, "-m", "fixture"])
+    };
+
+    // An auxiliary-only change still requires decoding and integrity checks.
+    git(p, &["read-tree", &base]);
+    fs::create_dir_all(p.join("note-data/aux")).unwrap();
+    fs::write(p.join("note-data/aux/1.json"), b"{").unwrap();
+    git(p, &["add", "note-data/aux/1.json"]);
+    let bad_aux = commit(&base);
+    for command in ["verify", "verify-data"] {
+        let error = cli(p, &[command, &base, &bad_aux], &Value::Null, false);
+        assert!(error.to_string().contains("auxiliary record 1"), "{error}");
+    }
+
+    // A valid candidate cannot hide an invalid mode in its parent.
+    git(p, &["read-tree", &base]);
+    let blob = git(p, &["rev-parse", "HEAD:note-data/2"]);
+    let entry = format!("100755,{blob},note-data/2");
+    git(p, &["update-index", "--add", "--cacheinfo", &entry]);
+    let bad_base = commit(&base);
+    git(p, &["read-tree", &base]);
+    let restored = commit(&bad_base);
+    let error = cli(p, &["verify", &bad_base, &restored], &Value::Null, false);
+    assert!(error.to_string().contains("unexpected mode"), "{error}");
+    assert_eq!(git(p, &["show-ref"]), refs);
+}
+
+#[test]
+fn capture_checks_unread_node_ids_and_recovers_after_ref_contention() {
+    let fixture = temp_repo("sparse-bindings");
+    let p = &fixture.0;
+    // Include both single- and double-digit names to exercise Git's lexical order.
+    seed_nodes(p, 12);
+    let base = git(p, &["rev-parse", "HEAD"]);
+    let req = json!({
+        "version": 2, "base": base, "branch": "pending-13",
+        "nodes": [{
+            "id": 13, "payload": "Read me after restart",
+            "source": 1, "time": 1, "metadata": {"importance": 2},
+            "context": {"provenance": "fixture", "labels": [1], "edges": []}
+        }]
+    });
+    let branch = "refs/heads/memoria/pending-13";
+    let lock = p.join(format!(".git/{branch}.lock"));
+    fs::create_dir_all(lock.parent().unwrap()).unwrap();
+    fs::write(&lock, b"reserved").unwrap();
+    let body = serde_json::to_vec(&common::upgrade_write_fixture(&["capture"], &req)).unwrap();
+    run(p, env!("CARGO_BIN_EXE_memoria"), &["capture"], &body, false);
+    assert!(git(p, &["for-each-ref", branch]).is_empty());
+    assert_eq!(fs::read(&lock).unwrap(), b"reserved");
+    fs::remove_file(lock).unwrap();
+
+    let captured = cli(p, &["capture"], &req, true);
+    verify_pending(p, &req, &captured);
+    assert_eq!(cli(p, &["capture"], &req, true), captured);
+    let commit = captured["commit"].as_str().unwrap();
+    assert_eq!(git(p, &["rev-parse", "HEAD"]), base);
+    assert!(run(
+        p,
+        "git",
+        &["show", &format!("{commit}:note-data/13")],
+        &[],
+        true
+    )
+    .ends_with(b"Read me after restart"));
+
+    // The new note has no diff against this parent. An extra blob absent from
+    // the graph must still fail verification, even with no receipt binding.
+    git(p, &["read-tree", commit]);
+    let blob = git(p, &["rev-parse", &format!("{commit}:note-data/1")]);
+    git(
+        p,
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            "100644",
+            &blob,
+            "note-data/14",
+        ],
+    );
+    let tree = git(p, &["write-tree"]);
+    let bad = git(p, &["commit-tree", &tree, "-p", commit, "-m", "extra node"]);
+    let err = run(
+        p,
+        env!("CARGO_BIN_EXE_memoria"),
+        &["verify", commit, &bad],
+        &[],
+        false,
+    );
+    assert!(String::from_utf8_lossy(&err).contains("inconsistent graph"));
 }

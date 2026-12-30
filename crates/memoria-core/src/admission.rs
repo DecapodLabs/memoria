@@ -1,9 +1,7 @@
 //! Offline, immutable Git tree admission shared by CLI, library, and pre-commit writers (#127, #186).
-use crate::schema::{payload_sha256_hex, AdmissionReceipt};
+use crate::schema::AdmissionReceipt;
 use crate::store::{git, oid, repo_path, revision};
-use crate::{Datagram, Metadata};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 type Result<T> = std::result::Result<T, String>;
 
 pub const STAGED_ADMISSION_RECEIPT_REL: &str = ".git/memoria-admission.json";
@@ -198,72 +196,10 @@ pub(crate) fn verify_tree_with_admission(
         }));
     }
 
-    // 3. Verify canonical Memoria graph & datagram invariants.
-    let v = crate::store::verify_v2_tree(base, commit)?;
-
-    // 4. When an exact-candidate classification admission receipt is supplied (mandatory
-    //    on native capture, remember, revise, pre-commit hook, and connector admission),
-    //    bind every changed/added datagram's packed metadata + payload SHA-256 to the receipt.
-    if let Some(rcpt) = receipt {
-        let mut changed_records: BTreeMap<u32, (Metadata, String)> = BTreeMap::new();
-        let mut record_ids = Vec::new();
-        let mut record_oids = Vec::new();
-        for pair in parts.chunks_exact(2) {
-            let meta = std::str::from_utf8(pair[0]).map_err(|_| "invalid diff metadata")?;
-            let path = std::str::from_utf8(pair[1]).map_err(|_| "invalid diff path")?;
-            if let Some(rest) = path.strip_prefix("note-data/") {
-                if let Ok(id) = rest.parse::<u32>() {
-                    if id > 0 && id.to_string() == rest {
-                        let fields: Vec<&str> =
-                            meta.trim_start_matches(':').split_whitespace().collect();
-                        record_ids.push(id);
-                        record_oids.push(fields[3].to_owned());
-                    }
-                }
-            }
-        }
-        if !record_oids.is_empty() {
-            let graph_raw = git(&["cat-file", "blob", &format!("{commit}:note-data/graph")], &[])?;
-            let graph: crate::store::Graph =
-                serde_json::from_slice(&graph_raw).map_err(|_| "invalid graph")?;
-            let blobs = crate::store::cat_file_batch(&record_oids)?;
-            for (id, blob) in record_ids.into_iter().zip(blobs) {
-                let rec = Datagram::decode(&blob, &graph)
-                    .map_err(|e| format!("invalid datagram {id}: {e:?}"))?;
-                changed_records.insert(
-                    id,
-                    (rec.metadata, payload_sha256_hex(rec.payload.as_bytes())),
-                );
-            }
-        }
-        // Also verify any receipt-bound record whose `replaces: true` write produced byte-identical
-        // `note-data/<id>` (so `diff-tree` omitted it) against `commit:note-data/<id>`.
-        let extra_ids: Vec<u32> = rcpt
-            .records
-            .iter()
-            .map(|r| r.id)
-            .filter(|id| !changed_records.contains_key(id))
-            .collect();
-        if !extra_ids.is_empty() {
-            let graph_raw = git(&["cat-file", "blob", &format!("{commit}:note-data/graph")], &[])?;
-            let graph: crate::store::Graph =
-                serde_json::from_slice(&graph_raw).map_err(|_| "invalid graph")?;
-            for id in extra_ids {
-                let blob = git(
-                    &["cat-file", "blob", &format!("{commit}:note-data/{id}")],
-                    &[],
-                )?;
-                let rec = Datagram::decode(&blob, &graph)
-                    .map_err(|e| format!("invalid datagram {id}: {e:?}"))?;
-                changed_records.insert(
-                    id,
-                    (rec.metadata, payload_sha256_hex(rec.payload.as_bytes())),
-                );
-            }
-        }
-        let tree_oid = oid(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], &[])?;
-        rcpt.verify_against(base, &tree_oid, &changed_records)?;
-    }
+    // Bind the receipt to the same candidate graph and datagrams verified below.
+    // The raw diff already provided every path, including auxiliary updates.
+    let paths = parts.chunks_exact(2).map(|pair| pair[1]);
+    let v = crate::store::verify_v2_tree(base, commit, receipt, paths)?;
 
     Ok(json!({
         "fast_path_eligible": true,

@@ -46,9 +46,27 @@ pub struct EvidenceObservationInput {
     pub last_observation_time: Option<u64>,
 }
 
+/// A numeric cursor skips a complete candidate. A split page resumes after
+/// a specific visible witness in the same pinned, scoped review.
+#[derive(Clone, Copy, Debug, Deserialize, serde::Serialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum ReviewCursor {
+    Candidate(u32),
+    Witness {
+        candidate_id: u32,
+        assumption_id: u32,
+    },
+}
+
+impl From<u32> for ReviewCursor {
+    fn from(id: u32) -> Self {
+        Self::Candidate(id)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ReviewRequest {
+pub struct ReviewRequest<C = u32> {
     pub from_rev: String,
     pub to_rev: String,
     #[serde(default)]
@@ -63,8 +81,7 @@ pub struct ReviewRequest {
     pub max_bytes: Option<usize>,
     #[serde(default)]
     pub limit: Option<usize>,
-    #[serde(default)]
-    pub after: Option<u32>,
+    pub after: Option<C>,
     #[serde(default)]
     pub max_sensitivity: Option<u8>,
     #[serde(default)]
@@ -253,6 +270,13 @@ fn resolve_terminal_successors(
 
 /// Compare two explicit Git revisions and return decisions/dependents worth reviewing (#102).
 pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
+    review_dependencies_page(req)
+}
+
+/// Use ReviewRequest<ReviewCursor> to replay both numeric and split cursors.
+pub fn review_dependencies_page<C: Copy + Into<ReviewCursor>>(
+    req: &ReviewRequest<C>,
+) -> Result<Value> {
     if let Some(max_s) = req.max_sensitivity {
         if max_s > MAX_SENSITIVITY_CODE {
             return Err(format!(
@@ -594,10 +618,26 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
             .then_with(|| a.assumption_id.cmp(&b.assumption_id))
     });
 
-    // Apply pagination cursor (`after` = last seen candidate_id).
-    if let Some(cursor) = req.after {
-        ordered.retain(|c| c.candidate_id > cursor);
-    }
+    // Resolve in the already scoped order, which includes hop depth before
+    // assumption ID. Never look up a cursor in hidden records.
+    let after = req.after.map(Into::into);
+    let start = match after {
+        None => 0,
+        Some(ReviewCursor::Candidate(id)) => ordered.partition_point(|hit| hit.candidate_id <= id),
+        Some(ReviewCursor::Witness {
+            candidate_id,
+            assumption_id,
+        }) => {
+            ordered
+                .iter()
+                .position(|hit| {
+                    hit.candidate_id == candidate_id && hit.assumption_id == assumption_id
+                })
+                .ok_or("review cursor unavailable in this result")?
+                + 1
+        }
+    };
+    let ordered = &ordered[start..];
 
     let total_candidates_after_cursor = ordered.len();
     let mut page_truncated = false;
@@ -684,14 +724,17 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
         selected_json.push(item);
     }
 
-    let next_after = if page_truncated || byte_bound_hit {
-        selected_json
-            .last()
-            .and_then(|v| v["candidate_id"].as_u64())
-            .map(|x| x as u32)
-    } else {
-        None
-    };
+    let (returned, remaining) = ordered.split_at(selected_json.len());
+    let next_after = returned.last().zip(remaining.first()).map(|(last, next)| {
+        if last.candidate_id == next.candidate_id {
+            ReviewCursor::Witness {
+                candidate_id: last.candidate_id,
+                assumption_id: last.assumption_id,
+            }
+        } else {
+            ReviewCursor::Candidate(last.candidate_id)
+        }
+    });
 
     let changed_assumptions_json: Vec<Value> = changed_claims
         .values()
@@ -759,7 +802,7 @@ pub fn review_dependencies(req: &ReviewRequest) -> Result<Value> {
         },
         "pagination": {
             "limit": limit,
-            "after": req.after,
+            "after": after,
             "next_after": next_after,
             "total_candidates_after_cursor": total_candidates_after_cursor,
         }

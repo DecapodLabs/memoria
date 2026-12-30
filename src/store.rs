@@ -5,9 +5,7 @@ pub use memoria_core::store::*;
 
 use serde_json::Value;
 
-/// CLI `capture` entrypoint: dispatches Glacier repos to `glacier_cli`, otherwise executes
-/// pure local capture in `memoria-core`, then optionally runs `sync_repo` when `auto_merge`
-/// is explicitly requested or configured.
+/// Capture locally in the core, then synchronize if auto-merge was requested.
 pub fn capture(request: Capture) -> std::result::Result<Value, String> {
     let sync_overrides = crate::config::ConfigOverrides {
         auto_fetch: request.auto_fetch,
@@ -33,16 +31,9 @@ pub fn capture(request: Capture) -> std::result::Result<Value, String> {
             }
         }
     };
-    let mut result = if let Ok(base) = memoria_core::store::revision("HEAD") {
-        if request.base == base && crate::glacier_cli::is_glacier_commit(&base) {
-            let branch = format!("refs/heads/memoria/{}", request.branch);
-            crate::glacier_cli::glacier_capture(&base, &branch, request)?
-        } else {
-            memoria_core::store::capture_local(request)?
-        }
-    } else {
-        memoria_core::store::capture_local(request)?
-    };
+    // The core already checks HEAD, routes Glacier and atomically publishes
+    // the pending branch. Keep only the optional synchronization here.
+    let mut result = memoria_core::store::capture_local(request)?;
     if sync_requested {
         let sync = crate::sync::sync_repo(&sync_overrides)?;
         result["sync"] = sync;
@@ -100,6 +91,8 @@ pub fn discover() -> Value {
             "revise-interpretation",
             "inspect-link LINK_ID",
             "bitemporal-recall",
+            "reading-set",
+            "reading-reveal",
             "core-info",
             "prism-relevance",
             "prism-graph",

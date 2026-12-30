@@ -52,7 +52,7 @@ use memoria::{
         evidence_query, evidence_query_v2, rank_search, recover_related_research,
         resurface_context, scan_injection, DEFAULT_STALE_AFTER_SECS,
     },
-    review::review_dependencies,
+    review::{review_dependencies_page, ReviewCursor},
     selective_publish::{publish_apply, publish_preview, publish_withdraw},
     share_intake::{drain_share_queue, enqueue_share, list_share_queue},
     shared_origins::analyze_shared_origins,
@@ -257,6 +257,11 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
             "memoria [--store PATH] recall <QUERY>  |  memoria recall [--input JSON] < request.json",
             false,
             json!({"query": "topic", "limit": 5}),
+        ),
+        "reading-set" | "reading-reveal" => (
+            "memoria [--store PATH] reading-set|reading-reveal < request.json",
+            true,
+            json!({"revision": "<accepted commit oid>", "cutoff": 1700000000, "query": "deployment", "max_bytes": 2048, "max_sensitivity": 0}),
         ),
         "capture" => (
             "memoria [--store PATH] capture [--input JSON | --file PATH] < capture.json",
@@ -1267,6 +1272,12 @@ fn run() -> Result<Value, String> {
         ),
         [op, rev] if op == "index" => build_index(rev, DEFAULT_PARTITION_WINDOW_SECS),
         [op, rev, fmt] if op == "export" => export_rev(rev, fmt, None, None),
+        [op, rev, fmt, flag] if op == "export" && flag == "--redact-counts" => {
+            memoria::lifecycle::export_rev_with_options(rev, fmt, None, None, true)
+        }
+        [op, rev, fmt, out, flag] if op == "export" && flag == "--redact-counts" => {
+            memoria::lifecycle::export_rev_with_options(rev, fmt, Some(out), None, true)
+        }
         [op, rev, fmt, out] if op == "export" => export_rev(rev, fmt, Some(out), None),
         [op, rev, fmt, out, max_sens] if op == "export" => export_rev(
             rev,
@@ -1488,7 +1499,7 @@ fn run() -> Result<Value, String> {
         [op] if op == "lineage" => note_lineage(&input_from(&input_source, cmd_name)?),
         [op] if op == "edges" => Ok(edge_inventory()),
         [op] if op == "review-dependencies" => {
-            review_dependencies(&input_from(&input_source, cmd_name)?)
+            review_dependencies_page::<ReviewCursor>(&input_from(&input_source, cmd_name)?)
         }
         [op] if op == "bitemporal-recall" => {
             bitemporal_recall(&input_from(&input_source, cmd_name)?)
@@ -1644,6 +1655,13 @@ fn run() -> Result<Value, String> {
             save_view_definition_json(&raw)
         }
         [op] if op == "view-eval" => evaluate_view(&input_strict_from(&input_source, cmd_name)?),
+        [op] if op == "reading-set" || op == "reading-reveal" => {
+            memoria::config::ensure_local_or_fail_closed_cloud(op)?;
+            memoria::views::reading_set(
+                &input_strict_from(&input_source, cmd_name)?,
+                op == "reading-reveal",
+            )
+        }
         [op] if op == "context-pack" => {
             build_scoped_context_pack(&input_strict_from(&input_source, cmd_name)?)
         }

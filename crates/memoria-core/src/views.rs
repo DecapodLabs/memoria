@@ -49,6 +49,9 @@ use std::{
 
 type Result<T> = std::result::Result<T, String>;
 
+mod reading;
+pub use reading::{reading_set, ReadingRequest};
+
 pub const VIEW_SCHEMA_VERSION: &str = "memoria.view.v1";
 pub const CONTEXT_PACK_SCHEMA_VERSION: &str = "memoria.context_pack.v1";
 pub const MAX_VIEW_LIMIT: usize = 500;

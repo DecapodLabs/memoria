@@ -318,9 +318,7 @@ pub fn export_exchange(req: &ExchangeExportRequest) -> Result<ExchangeEnvelope> 
         allowed_ids.retain(|id| subset.contains(id));
     }
 
-    let restricted = req.max_sensitivity.is_some()
-        || req.grant.is_some()
-        || req.include_node_ids.is_some();
+    let restricted = base_view.filtered || req.grant.is_some() || req.include_node_ids.is_some();
     let withheld_count = snap.records.len().saturating_sub(allowed_ids.len());
     let export_scope = if req.grant.is_some() {
         ExportScopeKind::GrantScoped

@@ -457,6 +457,14 @@ impl MemoriaEngine {
         self.run(|| review_dependencies(req))
     }
 
+    /// Resume a review even when a page ended within one candidate.
+    pub fn review_dependencies_page(
+        &self,
+        req: &ReviewRequest<crate::review::ReviewCursor>,
+    ) -> Result<Value, CoreError> {
+        self.run(|| crate::review::review_dependencies_page(req))
+    }
+
     pub fn edges(&self) -> Value {
         edge_inventory()
     }

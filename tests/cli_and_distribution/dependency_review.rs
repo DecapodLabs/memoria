@@ -420,3 +420,81 @@ fn review_handles_cycles_diamonds_forks_untrusted_restricted_bounds_and_clone_pa
         "review-dependencies must be byte-for-byte identical after clone + archive + index rebuild"
     );
 }
+
+#[test]
+fn split_decision_resumes_every_witness_at_count_and_byte_bounds() {
+    let fx = temp_repo("split-witness");
+    let p = &fx.0;
+    let note = |id: u32, edges: Value| {
+        json!({
+            "id": id, "payload": format!("record {id}"), "source": 1, "time": 1,
+            "metadata": {"sensitivity":0,"node_kind":if id>=10 {8} else {1}},
+            "context":{"provenance":"local","labels":[1],"edges":edges}
+        })
+    };
+    let before = cli(
+        p,
+        &["capture"],
+        Some(json!({
+            "version":2,"base":git(p,&["rev-parse","HEAD"]),"branch":"before",
+            "sources":{"1":"local"},"times":{"1":"1750000000"},"labels":{"1":"notes"},
+            "nodes":[note(1,json!([])),note(2,json!([])),
+                note(10,json!([{"kind":"depends_on","target":1},{"kind":"depends_on","target":2}])),
+                note(11,json!([{"kind":"depends_on","target":2}]))]
+        })),
+        true,
+    )["commit"]
+        .clone();
+    fast_forward(p, before.as_str().unwrap());
+    let after = cli(
+        p,
+        &["capture"],
+        Some(json!({
+            "version":2,"base":before,"branch":"after","nodes":[
+                note(3,json!([{"kind":"supersedes","target":1}])),
+                note(4,json!([{"kind":"supersedes","target":2}]))]
+        })),
+        true,
+    )["commit"]
+        .clone();
+    fast_forward(p, after.as_str().unwrap());
+    let refs = git(p, &["show-ref"]);
+    let review = |cursor: Value, limit: usize, bytes: usize| {
+        cli(
+            p,
+            &["review-dependencies"],
+            Some(json!({
+                "from_rev":before,"to_rev":after,"after":cursor,"limit":limit,"max_bytes":bytes
+            })),
+            true,
+        )
+    };
+    let full = review(Value::Null, 50, 65536);
+    let expected = full["review_candidates"].as_array().unwrap();
+    assert_eq!(expected.len(), 3);
+    for (row, (candidate, assumption)) in expected.iter().zip([(10, 1), (10, 2), (11, 2)]) {
+        assert_eq!(row["candidate_id"], candidate);
+        assert_eq!(row["assumption_id"], assumption);
+        assert_eq!(row["witness_path"][0]["to"], assumption);
+    }
+    let budget = 512
+        + expected
+            .iter()
+            .map(|item| serde_json::to_vec(item).unwrap().len())
+            .max()
+            .unwrap();
+    for (limit, bytes) in [(1, 65536), (50, budget)] {
+        let mut cursor = Value::Null;
+        for (item, next) in expected.iter().zip([
+            json!({"candidate_id":10,"assumption_id":1}),
+            json!(10),
+            Value::Null,
+        ]) {
+            let page = review(cursor, limit, bytes);
+            assert_eq!(page["review_candidates"], json!([item]));
+            cursor = page["pagination"]["next_after"].clone();
+            assert_eq!(cursor, next);
+        }
+    }
+    assert_eq!(git(p, &["show-ref"]), refs);
+}

@@ -932,7 +932,13 @@ pub fn resolve_decision_chain(req: &DecisionChainRequest) -> Result<DecisionChai
 
     // Build visible permission check (NOTE: `Attention::Dismissed` removes from current ordinary
     // applicability without turning a record into a permission denial or reviving predecessors!).
+    // The knowledge cutoff also bounds traversal and excluded candidates.
+    // A later decision's payload and rationale cannot explain an earlier choice.
+    let known = |id| time_exclusion_reason(&snap, id, None, req.as_of_known).is_none();
     let visible_permitted = |id: u32| -> bool {
+        if !known(id) {
+            return false;
+        }
         let Some(rec) = snap.records.get(&id) else {
             return false;
         };
@@ -971,7 +977,13 @@ pub fn resolve_decision_chain(req: &DecisionChainRequest) -> Result<DecisionChai
     let mut withdrawn_by_edge: BTreeSet<u32> = BTreeSet::new();
 
     for (&src_id, ctx) in &snap.graph.nodes {
+        if !known(src_id) {
+            continue;
+        }
         for e in &ctx.edges {
+            if !known(e.target) {
+                continue;
+            }
             match EdgeKind::classify(&e.kind) {
                 EdgeKind::Supersedes if e.target != src_id => {
                     raw_predecessors.entry(src_id).or_default().push(e.target);
@@ -986,7 +998,7 @@ pub fn resolve_decision_chain(req: &DecisionChainRequest) -> Result<DecisionChai
     }
     for (&id, bt) in &snap.graph.bitemporal {
         if let GuidanceStatus::Superseded { by, .. } = &bt.status {
-            if *by != id {
+            if *by != id && known(id) && known(*by) {
                 raw_predecessors.entry(*by).or_default().push(id);
                 raw_successors.entry(id).or_default().push(*by);
             }
@@ -1399,6 +1411,23 @@ pub fn resolve_decision_chain(req: &DecisionChainRequest) -> Result<DecisionChai
             DecisionApplicabilityStatus::NoApplicableDecision
         }
     };
+
+    if !unresolved_alternatives.is_empty() {
+        // Only an explicit start may select a history through a fork.
+        if req.start_node_id.is_none() {
+            predecessor_chain.clear();
+        }
+        for entry in unresolved_alternatives
+            .iter_mut()
+            .chain(&mut predecessor_chain)
+            .chain(&mut successor_chain)
+            .filter(|entry| entry.is_applicable_at_request)
+        {
+            entry.lifecycle_status = "unresolved_alternatives".into();
+            entry.is_applicable_at_request = false;
+            entry.excluded_from_current_reason = Some("unresolved_alternatives".into());
+        }
+    }
 
     Ok(DecisionChainReport {
         schema_version: DECISION_CHAIN_SCHEMA.into(),

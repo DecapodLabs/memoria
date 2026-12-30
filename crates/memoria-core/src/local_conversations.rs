@@ -1484,15 +1484,29 @@ fn extract_structured_facets(text: &str) -> (Vec<String>, Vec<String>, Vec<Strin
     )
 }
 
+fn event_id(value: &Value) -> std::result::Result<&str, String> {
+    value.as_str().filter(|id| {
+        (1..=128).contains(&id.len())
+            && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    }).ok_or_else(|| "invalid_codex_event_id".into())
+}
+
 /// Parse a single Codex or Claude Code JSONL line.
 fn parse_jsonl_line(
     adapter: AdapterKind,
     line: &str,
     line_num: u64,
     default_thread: &str,
+    codex_thread: &mut Option<String>,
 ) -> std::result::Result<Option<RawParsedTurn>, String> {
     let v: Value = serde_json::from_str(line).map_err(|_| "malformed_json_record".to_string())?;
     let obj = v.as_object().ok_or_else(|| "non_object_jsonl_record".to_string())?;
+
+    let kind = obj.get("type").and_then(Value::as_str).unwrap_or_default();
+    if adapter == AdapterKind::CodexJsonl && kind == "thread.started" {
+        // Even an invalid new header ends the preceding identity.
+        *codex_thread = None;
+    }
 
     // Explicit schema version check for unknown future schemas.
     if let Some(sv) = obj.get("schema_version").and_then(Value::as_str) {
@@ -1503,7 +1517,40 @@ fn parse_jsonl_line(
 
     match adapter {
         AdapterKind::CodexJsonl => {
-            // Skip metadata-only session headers if they have no text/content.
+            // Only map the fields observed on completed messages. Never treat
+            // arbitrary event output, commands or tool payloads as authored text.
+            let normalized;
+            let obj = match kind {
+                "thread.started" => {
+                    *codex_thread = Some(event_id(&v["thread_id"])?.to_owned());
+                    return Ok(None);
+                }
+                "turn.started" | "turn.completed" => return Ok(None),
+                "item.completed" => {
+                    let item = &v["item"];
+                    if item["type"] != "agent_message"
+                        || !matches!(item.get("phase"), None | Some(Value::Null))
+                            && item["phase"] != "final_answer"
+                    {
+                        return Err("unsupported_codex_item".into());
+                    }
+                    let thread = codex_thread.as_deref().ok_or("missing_codex_thread")?;
+                    let text = item["text"].as_str().filter(|s| !s.trim().is_empty())
+                        .ok_or("missing_turn_text")?;
+                    normalized = serde_json::json!({
+                        "thread_id": thread,
+                        "turn_id": event_id(&item["id"])?,
+                        "role": "assistant",
+                        "text": text,
+                        "timestamp": v.get("timestamp"),
+                    });
+                    normalized.as_object().expect("normalized message object")
+                }
+                k if k.starts_with("item.") || k.starts_with("turn.") || k.starts_with("thread.") => {
+                    return Err("unsupported_codex_event".into());
+                }
+                _ => obj,
+            };
             let msg_obj = obj.get("message").and_then(Value::as_object);
             let speaker = obj
                 .get("role")
@@ -2917,16 +2964,31 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                         None => (0, 0, true, "initial_scan"),
                     };
 
-                    let mut f = File::open(&file_canon).map_err(|e| format!("open failed: {e}"))?;
-                    f.seek(SeekFrom::Start(start_offset))
-                        .map_err(|e| format!("seek failed: {e}"))?;
-                    let mut buf = Vec::new();
-                    f.read_to_end(&mut buf)
-                        .map_err(|e| format!("read failed: {e}"))?;
+                    // Reuse the snapshot required for the content digest. Recover the
+                    // most recent header from its committed prefix without adding
+                    // private identifiers or new fields to v1 checkpoints.
+                    let snapshot = fs::read(&file_canon).map_err(|e| format!("read failed: {e}"))?;
+                    let start = usize::try_from(start_offset).map_err(|_| "invalid_offset")?;
+                    let buf = snapshot.get(start..).ok_or("file_truncated_during_read")?;
                     let read_len = buf.len() as u64;
                     counts.bytes_read += read_len;
                     total_bytes_read += read_len;
 
+                    let mut codex_thread = None;
+                    if root.adapter == AdapterKind::CodexJsonl && start > 0 {
+                        for line in snapshot[..start].rsplit(|&b| b == b'\n') {
+                            let Ok(line) = std::str::from_utf8(line) else { continue };
+                            if !line.contains("thread.started") && !line.contains('\\') {
+                                continue;
+                            }
+                            let Ok(event) = serde_json::from_str::<Value>(line) else { continue };
+                            if event["type"] == "thread.started" {
+                                // Reapply the same schema and identifier checks as a full scan.
+                                let _ = parse_jsonl_line(root.adapter, line, 0, &default_thread, &mut codex_thread);
+                                break;
+                            }
+                        }
+                    }
                     let mut offset = start_offset;
                     let mut line_num = start_line;
                     let mut has_gap = false;
@@ -3009,7 +3071,7 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                         }
 
                         line_num += 1;
-                        match parse_jsonl_line(root.adapter, line_str, line_num, &default_thread) {
+                        match parse_jsonl_line(root.adapter, line_str, line_num, &default_thread, &mut codex_thread) {
                             Ok(Some(raw)) => {
                                 let turn = finalize_turn(raw, root, &file_key);
                                 counts.secrets_redacted += turn.redacted_secret_count;
@@ -3071,7 +3133,7 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                     }
 
                     let committed_tail_hash = file_tail_hash_at(&file_canon, offset).ok();
-                    let content_sha256 = file_content_sha256(&file_canon).ok();
+                    let content_sha256 = Some(sha256_hex(&snapshot));
                     ckpt.files.insert(
                         file_key.clone(),
                         FileCheckpoint {
