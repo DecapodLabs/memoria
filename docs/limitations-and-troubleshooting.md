@@ -23,7 +23,7 @@ Memoria is deliberately transparent about what works today, what is planned next
 | Opt-in non-mutating per-reader IBC cursor (`ReaderCursorStore`) | **Available (`v0.3.0`)** | Local per-reader cursors with stable principal identity across display-name renames, accepted-branch ancestry checks, stale-ack rejection, and zero mutation of shared `note-data/` on read. |
 | Cross-vault personal librarian auto-discovery | **Planned** | Explicit multi-store search with denied-store isolation is available via `memoria recover-research`. |
 | Remote BYOK embeddings / vector DB | **Stub / Offline Fallback** | `remote_byok` requires `remote_consent: true` and currently falls back offline. |
-| Diverged 3-way Glacier branch reconciliation | **Planned** | Fast-forward Glacier sync works today; 3-way reconciliation currently operates on v2 flat layouts. |
+| Three-way reconciliation for Glacier v1 (`memoria.scale.v1`) | **Available** | [Memoria sync](sync-backup-and-migration.md#when-both-devices-made-changes) can combine compatible changes when both branch tips and their merge base use Glacier v1. It rejects mixed flat and Glacier layouts during a three-way merge. |
 | Single-note CLI capture latency under 50 ms on large repos | **In Progress (Honest Baseline)** | Durable Git commit-per-capture currently measures tens of milliseconds on 500-node stores and ~125–158 ms on 52k–5M node stores due to per-invocation Git object/ref durability overhead (`glacier_cli` batches Git blob reads and skips redundant dictionary writes without weakening durability). |
 | Automated silent note purging | **Not supported by design** | `retention-preview` is read-only; Git history is never silently rewritten. |
 

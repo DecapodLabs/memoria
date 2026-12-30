@@ -14,11 +14,17 @@ memoria sync
 
 What `memoria sync` does in one deterministic pass:
 1. **Fetch** updates from your configured private remote (default `origin`).
-2. **Reconcile** remote history with local commits (3-way semantic graph reconciliation for v2 layouts; fast-forward reconciliation for Glacier).
+2. **Reconcile** local and remote changes. If your local branch is behind, Memoria fast-forwards it. If the branches have diverged, Memoria uses three-way reconciliation to combine compatible changes.
 3. **Drain** any pending `refs/heads/memoria/*` capture branches into `main`.
 4. **Verify & push** fast-forward-only to your private remote (verified with `git ls-remote`; refuses to push to public `DecapodLabs/memoria`).
 5. **Protected-branch PR fallback:** If your private `main` branch has branch protection enabled and rejects direct pushes, Memoria checks that the repo is private via `gh repo view`, pushes to `memoria/pr-<short-tree>`, opens a zero-PII PR, requests `--auto --merge` (never `--admin`), and verifies incorporation by `note-data` tree OID.
 6. **Optional post-sync update check:** If `[updates] auto_apply = true` is configured in `config.toml` with a valid external SSH signer, checks for upstream Memoria upgrades.
+
+### When both devices made changes
+
+Memoria compares each branch with its last common ancestor (the merge base). Both branch tips and the merge base must use the same supported layout, either flat v2 or Glacier v1 (`memoria.scale.v1`). Sync stops if it cannot identify a unique merge base or if the three revisions mix flat and Glacier layouts.
+
+For example, two devices can add different notes while offline and sync them later. If they assign the same new note ID to different content, Memoria reports a conflict. Keep both versions and review the changes before retrying.
 
 ### Configuring Automatic Sync
 Configure sync behavior in root `config.toml`, Git config (`memoria.autoFetch`, `memoria.autoMerge`, `memoria.autoPush`, `memoria.remote`), or environment variables (`MEMORIA_AUTO_FETCH`, `MEMORIA_AUTO_MERGE`, `MEMORIA_AUTO_PUSH`, `MEMORIA_REMOTE`):
