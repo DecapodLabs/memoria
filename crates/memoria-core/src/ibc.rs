@@ -197,6 +197,16 @@ pub struct IbcCursorSetRequest {
     pub simulate_interrupted_commit: bool,
 }
 
+/// Optional in-progress multi-page read checkpoint so interrupted pagination never skips
+/// eligible changes on restart or concurrent updates (#308 Contract 3).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IbcPageCheckpoint {
+    pub pinned_revision: String,
+    pub after_node_id: u32,
+    #[serde(default)]
+    pub delivered_node_ids: Vec<u32>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ReaderCursor {
     pub schema_version: String,
@@ -214,6 +224,63 @@ pub struct ReaderCursor {
     pub acknowledges_messages: bool,
     pub claims_work: bool,
     pub mutates_git_store: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_binding_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reader_scope_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query_semantics_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_as_of: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_progress_page: Option<IbcPageCheckpoint>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub applied_receipts: Map<String, String>,
+}
+
+fn compute_reader_scope_digest(
+    reader_id: Option<&str>,
+    project: &str,
+    recipient: &str,
+    recipient_ref: Option<&str>,
+    role: Option<&str>,
+    max_sensitivity: Option<u8>,
+    authorized_projects: Option<&[String]>,
+) -> String {
+    let mut projs: Vec<String> = authorized_projects
+        .map(|ps| ps.iter().map(|p| p.trim().to_ascii_lowercase()).collect())
+        .unwrap_or_default();
+    projs.sort();
+    projs.dedup();
+    let canonical = json!({
+        "reader_id": reader_id.unwrap_or(""),
+        "project": project,
+        "recipient": recipient.trim().to_ascii_lowercase(),
+        "recipient_ref": recipient_ref.unwrap_or("").trim().to_ascii_lowercase(),
+        "role": role.unwrap_or("").trim().to_ascii_lowercase(),
+        "max_sensitivity": max_sensitivity,
+        "authorized_projects": projs,
+    });
+    sha256_hex(canonical.to_string().as_bytes())
+}
+
+fn compute_query_semantics_digest(
+    include_superseded: bool,
+    include_withdrawn: bool,
+    include_advisories: bool,
+    outstanding_only: bool,
+    as_of: Option<u64>,
+) -> String {
+    let canonical = json!({
+        "include_superseded": include_superseded,
+        "include_withdrawn": include_withdrawn,
+        "include_advisories": include_advisories,
+        "outstanding_only": outstanding_only,
+        "as_of": as_of,
+    });
+    sha256_hex(canonical.to_string().as_bytes())
 }
 
 #[derive(Clone, Debug)]
@@ -1215,11 +1282,61 @@ pub fn ibc_inbox(
         return Ok(resp);
     }
 
+    // Bind cursor validation to store, reader scope, query semantics, and accepted history (#308 Contract 3).
+    let current_scope_digest = compute_reader_scope_digest(
+        req.reader_id.as_deref(),
+        &project,
+        &req.recipient,
+        req.recipient_ref.as_deref(),
+        req.role.as_deref(),
+        req.max_sensitivity,
+        req.authorized_projects.as_deref(),
+    );
+    let current_query_digest = compute_query_semantics_digest(
+        req.include_superseded,
+        req.include_withdrawn,
+        req.include_advisories,
+        req.outstanding_only,
+        Some(as_of),
+    );
+    let cursor_mismatch_reason: Option<&'static str> = if req.since.is_none() {
+        reader_cursor.as_ref().and_then(|c| {
+            if let (Some(cs), Some(cur_s)) =
+                (c.store_binding_hash.as_deref(), store_binding_hash.as_deref())
+            {
+                if cs != cur_s {
+                    return Some("store_binding_changed");
+                }
+            }
+            if let Some(ref csd) = c.reader_scope_digest {
+                if csd != &current_scope_digest {
+                    return Some("reader_scope_changed");
+                }
+            }
+            if let Some(ref cqd) = c.query_semantics_digest {
+                if cqd != &current_query_digest {
+                    return Some("query_semantics_changed");
+                }
+            }
+            None
+        })
+    } else {
+        None
+    };
+
     // Effective checkpoint: explicit `since` takes precedence; otherwise read-only local cursor.
-    let effective_since = req
-        .since
-        .clone()
-        .or_else(|| reader_cursor.as_ref().map(|c| c.last_read_revision.clone()));
+    // Never suppress changes using a cursor from a different store, narrower scope, or incomplete page!
+    let effective_since = req.since.clone().or_else(|| {
+        reader_cursor.as_ref().and_then(|c| {
+            if cursor_mismatch_reason.is_some() {
+                None
+            } else {
+                c.completed_revision
+                    .clone()
+                    .or_else(|| Some(c.last_read_revision.clone()))
+            }
+        })
+    });
     let checkpoint_source = if req.since.is_some() {
         "explicit_since"
     } else if reader_cursor.is_some() {
@@ -1228,29 +1345,73 @@ pub fn ibc_inbox(
         "none"
     };
 
-    let (checkpoint_status, prior_snap_opt, prior_idx_opt) = match effective_since.as_deref() {
-        None => ("none", None, None),
-        Some(since) => {
-            if is_hex_commit(since, commit.len()) && is_ancestor(since, &commit) {
-                match Snapshot::load(since) {
-                    Ok(ps) => {
-                        let pidx = build_project_index(
-                            &ps,
-                            since,
-                            &project,
-                            as_of,
-                            req.role.as_deref(),
-                            req.max_sensitivity,
-                        );
-                        ("accepted", Some(ps), Some(pidx))
+    let prior_as_of_for_diff = if req.since.is_none() {
+        reader_cursor
+            .as_ref()
+            .and_then(|c| c.prior_as_of)
+            .unwrap_or(as_of)
+    } else {
+        as_of
+    };
+
+    let mut history_discontinuity = json!({
+        "detected": false,
+        "previous_revision": effective_since,
+        "merge_base": Value::Null,
+        "relation": "none",
+    });
+
+    let (checkpoint_status, prior_snap_opt, prior_idx_opt) = if cursor_mismatch_reason.is_some() {
+        ("scope_or_query_changed", None, None)
+    } else {
+        match effective_since.as_deref() {
+            None => ("none", None, None),
+            Some(since) => {
+                if is_hex_commit(since, commit.len()) && is_ancestor(since, &commit) {
+                    history_discontinuity = json!({
+                        "detected": false,
+                        "previous_revision": since,
+                        "merge_base": since,
+                        "relation": "ancestor",
+                    });
+                    match Snapshot::load(since) {
+                        Ok(ps) => {
+                            let pidx = build_project_index(
+                                &ps,
+                                since,
+                                &project,
+                                prior_as_of_for_diff,
+                                req.role.as_deref(),
+                                req.max_sensitivity,
+                            );
+                            ("accepted", Some(ps), Some(pidx))
+                        }
+                        Err(_) => ("rebuilt", None, None),
                     }
-                    Err(_) => ("rebuilt", None, None),
+                } else {
+                    let mb = git(&["merge-base", since, &commit], &[])
+                        .ok()
+                        .map(|b| String::from_utf8_lossy(&b).trim().to_string())
+                        .filter(|s| !s.is_empty());
+                    history_discontinuity = json!({
+                        "detected": true,
+                        "previous_revision": since,
+                        "merge_base": mb,
+                        "relation": "discontinuous_or_rewritten",
+                    });
+                    ("rebuilt", None, None)
                 }
-            } else {
-                ("rebuilt", None, None)
             }
         }
     };
+
+    // Build per-item delivered envelope map (orthogonal `delivered` state, #308 Contract 3).
+    let delivered_node_ids: Set<u32> = req
+        .delivered_events
+        .iter()
+        .filter(|env| is_hex_commit(&env.revision, commit.len()) && is_ancestor(&env.revision, &commit))
+        .map(|env| env.message_node_id)
+        .collect();
 
     let include_text = req.include_text.unwrap_or(true);
     let mut rows: Map<u32, Value> = Map::new();
@@ -1460,8 +1621,16 @@ pub fn ibc_inbox(
             continue;
         }
 
+        let delivered_to_reader = delivered_node_ids.contains(&id);
+        let applied_receipt = reader_cursor
+            .as_ref()
+            .and_then(|c| c.applied_receipts.get(&id.to_string()).cloned());
+        let applied_by_reader = applied_receipt.is_some();
+
         let delivery_state = if is_withdrawn {
             "withdrawn"
+        } else if applied_by_reader {
+            "applied"
         } else if answered_exact {
             "answered"
         } else if acknowledged_exact {
@@ -1537,6 +1706,16 @@ pub fn ibc_inbox(
             "proposed_claim_non_authoritative": proposed_claim,
             "recipient_label_is_routing_hint_only": true,
             "recipient_label_is_access_control": false,
+            "receipt_lifecycle": {
+                "delivered": delivered_to_reader,
+                "read": read_by_reader,
+                "acknowledged": acknowledged_exact,
+                "answered": answered_exact,
+                "applied": applied_by_reader,
+                "applied_receipt_ref": applied_receipt,
+                "explicit_ack_only_changes_receipt": true,
+                "receipt_grants_authority": false
+            },
             "recipient": note.field("to:"),
             "recipient_ref": match &intended {
                 IntendedRecipient::Entity(e) => json!(e),
@@ -1661,6 +1840,31 @@ pub fn ibc_inbox(
         })
         .collect();
 
+    let next_after_id = if more {
+        items.last().and_then(|v| v["node_id"].as_u64()).map(|n| n as u32)
+    } else {
+        None
+    };
+    let next_page_cursor = next_after_id.map(|after_id| {
+        let payload = json!({
+            "schema": "memoria.ibc.page-cursor.v1",
+            "store": store_binding_hash,
+            "pinned_revision": commit,
+            "reader_scope_digest": current_scope_digest,
+            "query_semantics_digest": current_query_digest,
+            "after_node_id": after_id,
+        });
+        let sig = sha256_hex(payload.to_string().as_bytes());
+        json!({
+            "pinned_revision": commit,
+            "after_node_id": after_id,
+            "store": store_binding_hash,
+            "reader_scope_digest": current_scope_digest,
+            "query_semantics_digest": current_query_digest,
+            "cursor_digest": sig,
+        })
+    });
+
     let mut resp = json!({
         "schema_version": IBC_SCHEMA_VERSION,
         "status": if idx.incomplete { "partial" } else { "ok" },
@@ -1678,6 +1882,11 @@ pub fn ibc_inbox(
         "checkpoint": checkpoint_status,
         "checkpoint_source": checkpoint_source,
         "effective_since": effective_since,
+        "cursor_rebound": cursor_mismatch_reason.is_some(),
+        "cursor_mismatch_reason": cursor_mismatch_reason,
+        "reader_scope_digest": current_scope_digest,
+        "query_semantics_digest": current_query_digest,
+        "history_discontinuity": history_discontinuity,
         "cursor": reader_cursor,
         "items": items,
         "outstanding": outstanding,
@@ -1691,7 +1900,8 @@ pub fn ibc_inbox(
             "foreign_envelopes_rejected": foreign_envelopes_rejected
         },
         "truncated": more,
-        "next_after": if more { items.last().map(|v| &v["node_id"]) } else { None }
+        "next_after": next_after_id,
+        "next_page_cursor": next_page_cursor
     });
     attach_ibc_read_invariants(resp.as_object_mut().unwrap());
     Ok(resp)
@@ -2096,8 +2306,19 @@ pub fn ibc_cursor_set(
     }
 
     let snap = Snapshot::load(&rev)?;
+    let existing_cursor = load_cursor_readonly(&reader_id, &project).ok().flatten();
     let mut read_ids = Set::new();
     let mut read_digests = Map::new();
+    if let Some(ref prev) = existing_cursor {
+        if prev.store_binding_hash == store_binding_hash {
+            for &nid in &prev.read_node_ids {
+                read_ids.insert(nid);
+            }
+            for (k, v) in &prev.read_record_digests {
+                read_digests.insert(k.clone(), v.clone());
+            }
+        }
+    }
     for &nid in &req.read_node_ids {
         if let Ok(digest) = record_digest(&snap, nid) {
             read_ids.insert(nid);
@@ -2115,6 +2336,209 @@ pub fn ibc_cursor_set(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_owned),
+        last_read_revision: rev.clone(),
+        read_node_ids: read_ids.into_iter().collect(),
+        read_record_digests: read_digests,
+        updated_at: req.now.unwrap_or_else(now_unix),
+        read_only_cursor: true,
+        acknowledges_messages: false,
+        claims_work: false,
+        mutates_git_store: false,
+        store_binding_hash,
+        reader_scope_digest: existing_cursor.as_ref().and_then(|c| c.reader_scope_digest.clone()),
+        query_semantics_digest: existing_cursor.as_ref().and_then(|c| c.query_semantics_digest.clone()),
+        prior_as_of: existing_cursor.as_ref().and_then(|c| c.prior_as_of),
+        completed_revision: Some(rev),
+        in_progress_page: None,
+        applied_receipts: existing_cursor
+            .map(|c| c.applied_receipts)
+            .unwrap_or_default(),
+    };
+
+    let target_path = cursor_path_for(&reader_id, &project)?;
+    if let Some(parent) = target_path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("create cursor dir: {e}"))?;
+    }
+    let tmp_path = target_path.with_extension(format!("tmp.{}", std::process::id()));
+    let bytes = serde_json::to_vec_pretty(&cursor).map_err(|_| "encode reader cursor")?;
+    let mut f = fs::File::create(&tmp_path).map_err(|e| format!("create cursor tmp: {e}"))?;
+    f.write_all(&bytes)
+        .map_err(|e| format!("write cursor tmp: {e}"))?;
+    f.sync_all().map_err(|e| format!("sync cursor tmp: {e}"))?;
+    drop(f);
+
+    if req.simulate_interrupted_commit {
+        return Err(
+            "CURSOR_COMMIT_INTERRUPTED: simulated interruption before atomic cursor rename; prior cursor preserved and retry is safe"
+                .into(),
+        );
+    }
+
+    fs::rename(&tmp_path, &target_path).map_err(|e| format!("commit reader cursor: {e}"))?;
+
+    Ok(json!({
+        "schema_version": IBC_CURSOR_SCHEMA_VERSION,
+        "status": "ok",
+        "reader_id": reader_id,
+        "project": project,
+        "cursor": cursor,
+        "acknowledges_messages": false,
+        "claims_work": false,
+        "mutates_git_store": false,
+        "mutates_other_readers": false,
+        "grants_authority": false,
+        "establishes_ownership": false,
+        "retry_safe": true
+    }))
+}
+
+/// Scope- and query-bound per-reader cursor checkpoint with page-resume & discontinuity fencing (#308 Contract 3).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IbcScopedCursorSetRequest {
+    pub reader_id: String,
+    pub project: String,
+    pub recipient: String,
+    #[serde(default)]
+    pub recipient_ref: Option<String>,
+    #[serde(default)]
+    pub role: Option<String>,
+    pub last_read_revision: String,
+    #[serde(default)]
+    pub read_node_ids: Vec<u32>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub authorized_projects: Option<Vec<String>>,
+    #[serde(default)]
+    pub max_sensitivity: Option<u8>,
+    #[serde(default)]
+    pub include_superseded: bool,
+    #[serde(default)]
+    pub include_withdrawn: bool,
+    #[serde(default = "default_true")]
+    pub include_advisories: bool,
+    #[serde(default)]
+    pub outstanding_only: bool,
+    #[serde(default)]
+    pub as_of: Option<u64>,
+    #[serde(default)]
+    pub host_authority_revoked: bool,
+    #[serde(default)]
+    pub in_progress_page: Option<IbcPageCheckpoint>,
+    #[serde(default)]
+    pub applied_receipts: Map<String, String>,
+    #[serde(default)]
+    pub allow_reset: bool,
+    #[serde(default)]
+    pub now: Option<u64>,
+    #[serde(default)]
+    pub simulate_interrupted_commit: bool,
+}
+
+/// Atomically persist a scope-bound, query-bound, page-resumable reader cursor (#308 Contract 3).
+/// When `in_progress_page` is `Some(...)`, `completed_revision` is NOT advanced past the prior completed
+/// checkpoint so interrupted multi-page reads resume without skipping remaining items!
+pub fn ibc_cursor_set_scoped(
+    req: &IbcScopedCursorSetRequest,
+    accepted_tip: &str,
+    store_binding_hash: Option<String>,
+) -> Result<Value> {
+    if req.host_authority_revoked {
+        return Err(
+            "ACCESS_REVOKED: cannot advance reader cursor after host authority revocation".into(),
+        );
+    }
+    let reader_id = validate_reader_id(&req.reader_id)?;
+    let project = enforce_ibc_access_boundaries(
+        &req.project,
+        None,
+        req.expected_store_id.as_deref(),
+        req.authorized_projects.as_deref(),
+        store_binding_hash.as_deref(),
+    )?;
+    let tip_oid = revision(accepted_tip)?;
+    let rev = revision(&req.last_read_revision)?;
+    if !is_hex_commit(&rev, tip_oid.len()) || !is_ancestor(&rev, &tip_oid) {
+        return Err(
+            "REVISION_OUTSIDE_ACCEPTED_HISTORY: cursor last_read_revision must be on accepted main lineage"
+                .into(),
+        );
+    }
+
+    let existing_cursor = load_cursor_readonly(&reader_id, &project).ok().flatten();
+    if let Some(ref prev) = existing_cursor {
+        if !req.allow_reset
+            && prev.store_binding_hash == store_binding_hash
+            && prev.last_read_revision != rev
+            && !is_ancestor(&prev.last_read_revision, &rev)
+        {
+            return Err(format!(
+                "CURSOR_HISTORY_DISCONTINUITY_OR_REGRESSION: prior revision {} is not an ancestor of {}; pass allow_reset=true to explicitly reset",
+                prev.last_read_revision, rev
+            ));
+        }
+    }
+
+    let snap = Snapshot::load(&rev)?;
+    let mut read_ids = Set::new();
+    let mut read_digests = Map::new();
+    let mut applied_receipts = Map::new();
+    if let Some(ref prev) = existing_cursor {
+        if prev.store_binding_hash == store_binding_hash && !req.allow_reset {
+            for &nid in &prev.read_node_ids {
+                read_ids.insert(nid);
+            }
+            for (k, v) in &prev.read_record_digests {
+                read_digests.insert(k.clone(), v.clone());
+            }
+            for (k, v) in &prev.applied_receipts {
+                applied_receipts.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    for &nid in &req.read_node_ids {
+        if let Ok(digest) = record_digest(&snap, nid) {
+            read_ids.insert(nid);
+            read_digests.insert(nid.to_string(), digest);
+        }
+    }
+    for (k, v) in &req.applied_receipts {
+        applied_receipts.insert(k.clone(), v.clone());
+    }
+
+    let scope_digest = compute_reader_scope_digest(
+        Some(&reader_id),
+        &project,
+        &req.recipient,
+        req.recipient_ref.as_deref(),
+        req.role.as_deref(),
+        req.max_sensitivity,
+        req.authorized_projects.as_deref(),
+    );
+    let query_digest = compute_query_semantics_digest(
+        req.include_superseded,
+        req.include_withdrawn,
+        req.include_advisories,
+        req.outstanding_only,
+        req.as_of,
+    );
+
+    // Critical pagination invariant: while a multi-page read is in progress, keep `completed_revision`
+    // pinned at the prior completed revision so crash/restart never skips remaining pages!
+    let completed_revision = if req.in_progress_page.is_some() {
+        existing_cursor
+            .as_ref()
+            .and_then(|c| c.completed_revision.clone())
+    } else {
+        Some(rev.clone())
+    };
+
+    let cursor = ReaderCursor {
+        schema_version: IBC_CURSOR_SCHEMA_VERSION.to_string(),
+        reader_id: reader_id.clone(),
+        project: project.clone(),
+        recipient: Some(req.recipient.trim().to_owned()),
         last_read_revision: rev,
         read_node_ids: read_ids.into_iter().collect(),
         read_record_digests: read_digests,
@@ -2123,6 +2547,13 @@ pub fn ibc_cursor_set(
         acknowledges_messages: false,
         claims_work: false,
         mutates_git_store: false,
+        store_binding_hash,
+        reader_scope_digest: Some(scope_digest),
+        query_semantics_digest: Some(query_digest),
+        prior_as_of: req.as_of,
+        completed_revision,
+        in_progress_page: req.in_progress_page.clone(),
+        applied_receipts,
     };
 
     let target_path = cursor_path_for(&reader_id, &project)?;

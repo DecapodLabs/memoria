@@ -935,7 +935,15 @@ pub fn follow_refresh(req: &FollowRefreshRequest) -> Result<Value> {
     }
 
     // Compare snapshots inside mirror to classify additions, linked corrections, withdrawals, and review candidates.
-    let (additions, linked_corrections, withdrawals, mirror_review_candidates, changed_ids, quarantined_count) =
+    let (
+        additions,
+        linked_corrections,
+        withdrawals,
+        removed_on_rewrite,
+        mirror_review_candidates,
+        changed_ids,
+        quarantined_count,
+    ) =
         with_repo_root(&mirror, || -> Result<_> {
             let old_snap = match entry.last_seen_revision.as_deref() {
                 Some(old) => Snapshot::load(old).unwrap_or_default(),
@@ -946,8 +954,21 @@ pub fn follow_refresh(req: &FollowRefreshRequest) -> Result<Value> {
             let mut additions = Vec::new();
             let mut linked_corrections = Vec::new();
             let mut withdrawals = Vec::new();
+            let mut removed_on_rewrite = Vec::new();
             let mut changed_ids: Set<u32> = Set::new();
             let mut quarantined_count = 0usize;
+
+            // Detect records vanished on a rewritten/divergent history so they are never silently dropped (#308 Contract 3).
+            for &old_id in old_snap.records.keys() {
+                if !new_snap.records.contains_key(&old_id) {
+                    changed_ids.insert(old_id);
+                    removed_on_rewrite.push(json!({
+                        "node_id": old_id,
+                        "status": "removed_on_history_rewrite",
+                        "prior_copies_non_recallable": true,
+                    }));
+                }
+            }
 
             for (&id, rec) in &new_snap.records {
                 let is_new = !old_snap.records.contains_key(&id);
@@ -1077,6 +1098,7 @@ pub fn follow_refresh(req: &FollowRefreshRequest) -> Result<Value> {
                 additions,
                 linked_corrections,
                 withdrawals,
+                removed_on_rewrite,
                 mirror_review,
                 changed_ids,
                 quarantined_count,
@@ -1136,6 +1158,7 @@ pub fn follow_refresh(req: &FollowRefreshRequest) -> Result<Value> {
         "additions": additions,
         "linked_corrections": linked_corrections,
         "withdrawals": withdrawals,
+        "removed_on_rewrite": removed_on_rewrite,
         "dependent_review_candidates": {
             "followed_graph": mirror_review_candidates,
             "local_dependents": local_dependents
@@ -1180,7 +1203,15 @@ pub fn follow_recall(req: &FollowRecallRequest) -> Result<Value> {
         .map(|t| t.to_ascii_lowercase())
         .collect();
 
-    let (resolved_rev, verified_signer, sig_status, truncated_history, matches, current_vs_historical) =
+    let (
+        resolved_rev,
+        verified_signer,
+        sig_status,
+        truncated_history,
+        matches,
+        recall_truncated,
+        current_vs_historical,
+    ) =
         with_repo_root(&mirror, || -> Result<_> {
             let resolved = revision(target_rev_input)
                 .map_err(|_| "REVISION_NOT_IN_MIRROR: requested revision is unavailable in pinned mirror")?;
@@ -1198,10 +1229,8 @@ pub fn follow_recall(req: &FollowRecallRequest) -> Result<Value> {
             };
 
             let mut out_matches = Vec::new();
+            let mut truncated = false;
             for (&id, rec) in &snap.records {
-                if out_matches.len() >= limit {
-                    break;
-                }
                 if rec.payload == "[REDACTED]" {
                     continue;
                 }
@@ -1233,6 +1262,11 @@ pub fn follow_recall(req: &FollowRecallRequest) -> Result<Value> {
                     if !query_terms.iter().any(|t| hay.contains(t.as_str())) {
                         continue;
                     }
+                }
+
+                if out_matches.len() >= limit {
+                    truncated = true;
+                    break;
                 }
 
                 let (quarantined, findings) = scan_node_untrusted(&snap, id);
@@ -1275,7 +1309,7 @@ pub fn follow_recall(req: &FollowRecallRequest) -> Result<Value> {
                 }));
             }
 
-            Ok((resolved, signer, s_status, trunc, out_matches, status_label))
+            Ok((resolved, signer, s_status, trunc, out_matches, truncated, status_label))
         })?;
 
     let access_status = if entry.revoked_or_unreachable {
@@ -1301,6 +1335,16 @@ pub fn follow_recall(req: &FollowRecallRequest) -> Result<Value> {
         "signature_establishes_truth": false,
         "external_claim_unverified": true,
         "matches": matches,
+        "truncated": recall_truncated,
+        "next_after": if recall_truncated {
+            matches
+                .last()
+                .and_then(|m| m.get("node_id"))
+                .cloned()
+                .unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        },
         "offline_snapshot": true,
         "currency": "unknown",
         "permission_currency": "unknown",

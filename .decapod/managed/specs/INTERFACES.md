@@ -1,3 +1,11 @@
+## `#308` Additive Convergence Interfaces & Backward-Compatible Contract Extensions (`#308`, `#287`, `#302`, `#305`, `#169`, `#196`, `#195`)
+
+All existing public request structs (`ConsolidationApplyRequest`, `IndexConversationsRequest`, `IbcInboxRequest`, `IbcCursorSetRequest`, `SelectivePublishRequest`, `BitemporalRecallRequest`) retain 100% struct-literal compatibility; new `#308` controls are strictly additive:
+- **Version-fenced derivation (`crates/memoria-core/src/lifecycle_preview.rs`):** Exports `DerivationSourcePin`, `StaleDerivationDisposition::{Reject, DiscardAndRederive, RetainHistorical}`, `FencedDerivationRequest`, and `apply_version_fenced_derivation`, returning `status`, `disposition`, `derivation_manifest` (`memoria.derivation.v1`), `stale_sources`, `published_node_id`, and `historical_retained`.
+- **Scoped IBC cursor & orthogonal receipt contract (`crates/memoria-core/src/ibc.rs`):** `ibc_inbox` additively emits `cursor_rebound`, `cursor_mismatch_reason`, `history_discontinuity` (`detected`, `merge_base`, `relation`), `next_page_cursor`, and per-item `receipt_lifecycle: {delivered, read, acknowledged, answered, applied, grants_authority: false}` while preserving legacy `delivery_state` (`unread`/`read`/`acknowledged`/`answered`/`applied`/`withdrawn`). Exports `IbcPageCheckpoint`, `IbcScopedCursorSetRequest`, and `ibc_cursor_set_scoped` with `allow_reset` discontinuity fencing and additive `ReaderCursor` `#[serde(default)]` fields.
+- **Explicit sharing status & follower pagination (`crates/memoria-core/src/selective_publish.rs`, `follow.rs`):** Exports read-only `publish_status(destination_store_id: Option<&str>)` returning per-publication `source_currency`, `automatically_joined_shared_view: false`, `automatic_republication: false`, and `prior_copies_non_recallable: true`; `publish_preview`/`publish_apply` fail closed with `PRIVATE_AUX_EVIDENCE_REF_FORBIDDEN` on internal `note-data/aux/*` edge references. `follow_refresh` emits `removed_on_rewrite` on divergent resets and `follow_recall` emits `truncated` and `next_after`.
+- **Export consistency & fail-closed index/schema diagnostics (`lifecycle.rs`, `exchange.rs`, `local_conversations.rs`, `share_intake.rs`, `graph_analysis.rs`):** `export_rev_with_options` and `export_exchange` honor `redact_omitted_counts` on withdrawal-only omissions and omit dangling edges/orphaned dictionaries; `verify_exchange_bundle_json` fails closed on dangling edge targets, node labels, or aliases; `load_local_index` fails closed with `INCOMPATIBLE_LOCAL_INDEX_SCHEMA` / `INCOMPATIBLE_LOCAL_CHECKPOINT_SCHEMA`; `drain_share_queue` emits `reconciled_after_crash` and `work_status`; and `audit_graph_integrity` emits `DERIVED_INDEX_CORRUPT_OR_STALE` on tampered derived indexes.
+
 ## Lifecycle Preview, Batch Citation Corrections, Decision Chains & Shared-Origin Interfaces (`#298`, `#251`, `#252`, `#288`, `#243`, `#244`)
 
 Advertised in `memoria discover` (`crates/memoria-core/src/store.rs`), exposed via `src/main.rs` (stdin JSON / `--input` / `--file`), mirrored as strictly read-only tools on native stdio MCP (`src/mcp.rs`, enforcing `"additionalProperties": false` -> `-32602` + bounded `timeout_ms`), and exposed on `MemoriaEngine` (`crates/memoria-core/src/engine.rs`):
@@ -292,8 +300,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (74 files)
+- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

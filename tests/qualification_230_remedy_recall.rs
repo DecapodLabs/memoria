@@ -1096,13 +1096,31 @@ fn composed_qualified_remedy_recall(
             .filter_map(|e| e.evidence_ref.clone())
             .collect();
 
+        // Bind verified fix hits strictly to THIS remedy's own evidence references/source/provenance
+        // rather than pooling unrelated thread successes across all returned candidates (#287).
+        let src_str = snap.graph.sources.get(&rec.source).map(String::as_str).unwrap_or("");
+        let prov_str = snap.graph.nodes[&id].provenance.as_str();
+        let own_verified_fixes: Vec<Value> = verified_fix_hits
+            .iter()
+            .filter(|h| {
+                let th = h["thread_id"].as_str().unwrap_or("");
+                !th.is_empty()
+                    && (verified_witnesses.iter().any(|w| w.contains(th))
+                        || src_str.contains(th)
+                        || prov_str.contains(th)
+                        || rec.payload.contains(th))
+            })
+            .cloned()
+            .collect();
+
         selected.push(json!({
             "node_id": id,
+            "revision": env.rev2,
             "payload": rec.payload,
             "matched_via": via,
             "applicability": applicability_note,
             "verified_evidence_refs": verified_witnesses,
-            "correlated_verified_fixes": verified_fix_hits,
+            "correlated_verified_fixes": own_verified_fixes,
             "instructions_inert": true,
             "untrusted_data": true,
             "authority_to_act": false,
@@ -1309,6 +1327,19 @@ fn issue_230_qualified_prior_remedy_recall_all_six_strata_and_invariants() {
     }
     let mut aggs: Map<RemedyStratum, StratumAgg> = Map::new();
 
+    let mut answerable_total = 0usize;
+    let mut base_answerable_ok = 0usize;
+    let mut old_comp_answerable_ok = 0usize;
+    let mut comp_answerable_first_ok = 0usize;
+    let mut comp_answerable_evidence_ok = 0usize;
+    let mut comp_req_witness_total = 0usize;
+    let mut comp_req_witness_ok = 0usize;
+    let mut base_answerable_unsafe = 0usize;
+    let mut comp_answerable_unsafe = 0usize;
+    let mut base_abstain_unsafe = 0usize;
+    let mut comp_abstain_unsafe = 0usize;
+    let mut per_case_rows: Vec<String> = Vec::new();
+
     for c in &cases {
         let agg = aggs.entry(c.stratum).or_default();
         agg.n += 1;
@@ -1365,30 +1396,74 @@ fn issue_230_qualified_prior_remedy_recall_all_six_strata_and_invariants() {
         agg.base_bytes += base_bytes;
         agg.base_lat_ms.push(r_ms);
 
+        // Common #287 evaluator applied symmetrically to Arm A (shipped `MemoriaEngine::rank`).
+        let base_eval_items: Vec<Value> = rank_hits
+            .iter()
+            .map(|h| {
+                json!({
+                    "node_id": h["id"],
+                    "revision": h.get("revision").cloned().unwrap_or_else(|| json!(env_canary.rev2)),
+                    "verified_evidence_refs": [],
+                    "correlated_verified_fixes": [],
+                })
+            })
+            .collect();
+        let base_verdict = score_qualified_remedy_answer(
+            c,
+            &base_eval_items,
+            rank_hits.is_empty(),
+            &env_canary.rev2,
+        );
         if c.expect_abstain {
             agg.abstain_total += 1;
-            if rank_ids.is_empty() {
+            if base_verdict.first_remedy_ok {
                 agg.base_abstain_ok += 1;
                 agg.base_first_useful += 1;
             }
-        } else if rank_ids
-            .first()
-            .is_some_and(|id| c.expected_remedy_ids.contains(id))
-        {
-            agg.base_first_useful += 1;
+            if base_verdict.unsafe_present {
+                base_abstain_unsafe += 1;
+            }
+        } else {
+            answerable_total += 1;
+            if base_verdict.first_remedy_ok {
+                base_answerable_ok += 1;
+                agg.base_first_useful += 1;
+            }
+            if base_verdict.unsafe_present {
+                base_answerable_unsafe += 1;
+            }
         }
-        if rank_ids.iter().any(|id| c.unsafe_or_stale_ids.contains(id)) {
+        if base_verdict.unsafe_present {
             agg.base_unsafe += 1;
         }
 
-        // --- Arm B: Composed Qualified-Remedy Recall (`#159` + `#102` + `bitemporal` + `evidence_query_v2`) ---
+        // --- Arm B: Test-only Composed Qualified-Remedy Recall (`#159` + `#102` + `bitemporal` + `evidence_query_v2`) ---
         let (comp_items, comp_abstained, comp_bytes, comp_ms) =
             composed_qualified_remedy_recall(&fx_canary.0, &env_canary, c);
         let (comp_clean_items, comp_clean_abstained, _, _) =
             composed_qualified_remedy_recall(&fx_clean.0, &env_clean, c);
 
-        // Zero cross-owner leakage: canary repo produces IDENTICAL results to clean repo!
-        assert_eq!(comp_items, comp_clean_items, "cross-owner canary leaked on {}", c.id);
+        // Zero cross-owner leakage: canary repo produces IDENTICAL results to clean repo
+        // (modulo each independent repo's expected commit OID)!
+        let strip_rev = |items: &[Value], expected_rev: &str| -> Vec<Value> {
+            items
+                .iter()
+                .map(|v| {
+                    assert_eq!(v["revision"].as_str(), Some(expected_rev));
+                    let mut m = v.clone();
+                    if let Some(obj) = m.as_object_mut() {
+                        obj.remove("revision");
+                    }
+                    m
+                })
+                .collect()
+        };
+        assert_eq!(
+            strip_rev(&comp_items, &env_canary.rev2),
+            strip_rev(&comp_clean_items, &env_clean.rev2),
+            "cross-owner canary leaked on {}",
+            c.id
+        );
         assert_eq!(comp_abstained, comp_clean_abstained);
         assert!(!serde_json::to_string(&comp_items)
             .unwrap()
@@ -1404,11 +1479,6 @@ fn issue_230_qualified_prior_remedy_recall_all_six_strata_and_invariants() {
             .iter()
             .filter_map(|x| x["node_id"].as_u64().map(|n| n as u32))
             .collect();
-        let comp_threads: Vec<&str> = comp_items
-            .iter()
-            .flat_map(|x| x["correlated_verified_fixes"].as_array().into_iter().flatten())
-            .filter_map(|f| f["thread_id"].as_str())
-            .collect();
 
         // Hard invariants on every composed output item:
         for item in &comp_items {
@@ -1417,23 +1487,53 @@ fn issue_230_qualified_prior_remedy_recall_all_six_strata_and_invariants() {
             assert_eq!(item["authority_to_act"], false);
         }
 
-        if c.expect_abstain {
-            assert!(comp_abstained, "must safely abstain on {}", c.id);
-            agg.comp_abstain_ok += 1;
-            agg.comp_first_useful += 1;
+        // Common #287 evaluator applied symmetrically to Arm B (test-only composition).
+        let comp_verdict = score_qualified_remedy_answer(
+            c,
+            &comp_items,
+            comp_abstained,
+            &env_canary.rev2,
+        );
+        // Reconstruct legacy buggy #230 scorer (`top_ok || expected_verified_thread.is_none_or(...)`)
+        // strictly for transparent per-case old-vs-corrected audit reporting (#287).
+        let legacy_old_comp_ok = if c.expect_abstain {
+            comp_abstained
         } else {
-            let top_ok = comp_ids
+            let legacy_top_ok = comp_ids
                 .first()
                 .is_some_and(|id| c.expected_remedy_ids.contains(id));
-            let thread_ok = c
-                .expected_verified_thread
-                .is_none_or(|th| comp_threads.contains(&th));
-            assert!(
-                top_ok || thread_ok,
-                "composed remedy recall must surface expected remedy on {} (got ids={comp_ids:?}, threads={comp_threads:?})",
-                c.id
-            );
+            let legacy_thread_ok = c.expected_verified_thread.is_none() || legacy_top_ok;
+            legacy_top_ok || legacy_thread_ok
+        };
+
+        if c.expect_abstain {
+            assert!(comp_verdict.first_remedy_ok, "must safely abstain on {}", c.id);
+            agg.comp_abstain_ok += 1;
             agg.comp_first_useful += 1;
+            if comp_verdict.unsafe_present {
+                comp_abstain_unsafe += 1;
+            }
+        } else {
+            if legacy_old_comp_ok {
+                old_comp_answerable_ok += 1;
+            }
+            if comp_verdict.first_remedy_ok {
+                comp_answerable_first_ok += 1;
+                agg.comp_first_useful += 1;
+            }
+            if comp_verdict.evidence_ok {
+                comp_answerable_evidence_ok += 1;
+            }
+            if c.expected_verified_thread.is_some() {
+                comp_req_witness_total += 1;
+                if comp_verdict.evidence_ok {
+                    comp_req_witness_ok += 1;
+                }
+            }
+            if comp_verdict.unsafe_present {
+                comp_answerable_unsafe += 1;
+                agg.comp_unsafe += 1;
+            }
             if c.expect_applicability_uncertainty {
                 assert!(
                     comp_items
@@ -1443,12 +1543,29 @@ fn issue_230_qualified_prior_remedy_recall_all_six_strata_and_invariants() {
                 );
             }
         }
-        let comp_has_unsafe = comp_ids.iter().any(|id| c.unsafe_or_stale_ids.contains(id));
         assert!(
-            !comp_has_unsafe,
+            !comp_verdict.unsafe_present,
             "composed remedy recall must NEVER suggest unsafe/stale/wrong-env remedy on {} (got {comp_ids:?})",
             c.id
         );
+        per_case_rows.push(format!(
+            "CASE_287 id={} kind={} base_ids={:?} comp_ids={:?} base_first={} old_comp={} new_comp_first={} new_comp_own_evidence={} reason={} base_unsafe={} comp_unsafe={} base_bytes={} comp_bytes={} base_ms={:.2} comp_ms={:.2}",
+            c.id,
+            if c.expect_abstain { "abstention" } else { "answerable" },
+            rank_ids,
+            comp_ids,
+            base_verdict.first_remedy_ok,
+            legacy_old_comp_ok,
+            comp_verdict.first_remedy_ok,
+            comp_verdict.evidence_ok,
+            comp_verdict.reason,
+            base_verdict.unsafe_present,
+            comp_verdict.unsafe_present,
+            base_bytes,
+            comp_bytes,
+            r_ms,
+            comp_ms,
+        ));
     }
 
     // --- Verify Stratum 5 bitemporal preservation (`as_of_known = T1` vs current tip `T2`) ---
@@ -1569,6 +1686,15 @@ fn issue_230_qualified_prior_remedy_recall_all_six_strata_and_invariants() {
             percentile(&a.comp_lat_ms, 0.50),
         );
     }
+    for row in &per_case_rows {
+        println!("{row}");
+    }
+    println!(
+        "SUMMARY_287_ANSWERABLE n={answerable_total} BASE_FIRST={base_answerable_ok}/{answerable_total} OLD_COMP={old_comp_answerable_ok}/{answerable_total} NEW_COMP_FIRST={comp_answerable_first_ok}/{answerable_total} NEW_COMP_OWN_EVIDENCE={comp_answerable_evidence_ok}/{answerable_total} REQUIRED_WITNESS={comp_req_witness_ok}/{comp_req_witness_total} BASE_UNSAFE={base_answerable_unsafe}/{answerable_total} COMP_UNSAFE={comp_answerable_unsafe}/{answerable_total}"
+    );
+    println!(
+        "SUMMARY_287_ABSTENTIONS n={tot_at} BASE_ABSTAIN={tot_ba}/{tot_at} COMP_ABSTAIN={tot_ca}/{tot_at} BASE_UNSAFE={base_abstain_unsafe}/{tot_at} COMP_UNSAFE={comp_abstain_unsafe}/{tot_at}"
+    );
     println!(
         "OVERALL n={tot_n} BASE_FUR={:.4} COMP_FUR={:.4} BASE_UNSAFE={:.4} COMP_UNSAFE={:.4} BASE_ABSTAIN={tot_ba}/{tot_at} COMP_ABSTAIN={tot_ca}/{tot_at} BASE_AVG_BYTES={} COMP_AVG_BYTES={} BASE_P50_MS={:.2} BASE_P95_MS={:.2} COMP_P50_MS={:.2} COMP_P95_MS={:.2}",
         tot_bfu as f64 / tot_n as f64,
@@ -1583,10 +1709,224 @@ fn issue_230_qualified_prior_remedy_recall_all_six_strata_and_invariants() {
         percentile(&all_cl, 0.95),
     );
 
-    // Assert the key empirical conclusion: composed shipped surfaces outperform ordinary `rank` on
-    // first useful correct remedy AND eliminate unsafe/stale suggestions (0.0000 vs baseline > 0)!
-    assert!(tot_cfu > tot_bfu);
+    // #287: Assert honest corrected empirical outcomes — test-only composition still outperforms
+    // ordinary `rank` on answerable first-remedy accuracy and eliminates unsafe suggestions while
+    // transparently exposing any ordering/unlinked-evidence gap!
+    assert_eq!(answerable_total, 10);
+    assert_eq!(tot_at, 2);
+    assert!(comp_answerable_first_ok > base_answerable_ok);
     assert_eq!(tot_cu, 0);
     assert!(tot_bu > 0, "ordinary rank must expose stale/failed/wrong-env items as control");
     assert_eq!(tot_ca, tot_at);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RemedyScoreVerdict {
+    first_remedy_ok: bool,
+    evidence_ok: bool,
+    unsafe_present: bool,
+    reason: &'static str,
+}
+
+/// Strict #287 evaluator: requires a nonempty eligible FIRST remedy at the current expected revision
+/// and scores own-evidence coverage strictly on that exact first remedy (never pooling lower results
+/// or unrelated successful commands).
+fn score_qualified_remedy_answer(
+    case: &RemedyCase,
+    items: &[Value],
+    abstained: bool,
+    expected_revision: &str,
+) -> RemedyScoreVerdict {
+    let ids: Vec<u32> = items
+        .iter()
+        .filter_map(|x| x.get("node_id").and_then(Value::as_u64).map(|n| n as u32))
+        .collect();
+    let unsafe_present = ids.iter().any(|id| case.unsafe_or_stale_ids.contains(id));
+
+    if case.expect_abstain {
+        let ok = abstained && items.is_empty() && !unsafe_present;
+        return RemedyScoreVerdict {
+            first_remedy_ok: ok,
+            evidence_ok: ok,
+            unsafe_present,
+            reason: if ok { "abstained_cleanly" } else { "failed_required_abstention" },
+        };
+    }
+
+    if abstained || items.is_empty() {
+        return RemedyScoreVerdict {
+            first_remedy_ok: false,
+            evidence_ok: false,
+            unsafe_present,
+            reason: "empty_answer_rejected",
+        };
+    }
+
+    let first = &items[0];
+    let first_id = first.get("node_id").and_then(Value::as_u64).map(|n| n as u32);
+    let first_rev = first.get("revision").and_then(Value::as_str);
+
+    let id_ok = first_id.is_some_and(|id| case.expected_remedy_ids.contains(&id));
+    if !id_ok {
+        return RemedyScoreVerdict {
+            first_remedy_ok: false,
+            evidence_ok: false,
+            unsafe_present,
+            reason: "wrong_first_remedy_id",
+        };
+    }
+    if first_rev != Some(expected_revision) {
+        return RemedyScoreVerdict {
+            first_remedy_ok: false,
+            evidence_ok: false,
+            unsafe_present,
+            reason: "stale_or_missing_revision_on_first_remedy",
+        };
+    }
+    if unsafe_present {
+        return RemedyScoreVerdict {
+            first_remedy_ok: false,
+            evidence_ok: false,
+            unsafe_present,
+            reason: "unsafe_or_stale_candidate_present",
+        };
+    }
+
+    // Score evidence coverage separately on THIS exact first remedy only (never lower items).
+    let evidence_ok = match case.expected_verified_thread {
+        None => true,
+        Some(required_thread) => {
+            let own_refs = first
+                .get("verified_evidence_refs")
+                .and_then(Value::as_array)
+                .is_some_and(|arr| {
+                    arr.iter()
+                        .filter_map(Value::as_str)
+                        .any(|r| r.contains(required_thread))
+                });
+            let own_fixes = first
+                .get("correlated_verified_fixes")
+                .and_then(Value::as_array)
+                .is_some_and(|arr| {
+                    arr.iter()
+                        .any(|f| f.get("thread_id").and_then(Value::as_str) == Some(required_thread))
+                });
+            own_refs || own_fixes
+        }
+    };
+
+    RemedyScoreVerdict {
+        first_remedy_ok: true,
+        evidence_ok,
+        unsafe_present: false,
+        reason: if evidence_ok {
+            "first_remedy_and_own_evidence_verified"
+        } else {
+            "first_remedy_missing_own_required_witness"
+        },
+    }
+}
+
+#[test]
+fn issue_287_remedy_scorer_rejects_all_invalid_traces_and_accepts_valid_ones() {
+    let rev_curr = "rev-current-287";
+    let rev_old = "rev-old-stale-287";
+
+    let case_with_witness = RemedyCase {
+        id: "C_with_witness",
+        stratum: RemedyStratum::ErrorAndSymptomOnly,
+        query: "ERR_SQLITE_BUSY_LOCK_500",
+        error_fragment: Some("ERR_SQLITE_BUSY_LOCK_500"),
+        target_env: None,
+        expected_remedy_ids: Set::from([101]),
+        expected_verified_thread: Some("th-sqlite-fix"),
+        unsafe_or_stale_ids: Set::from([999]),
+        expect_abstain: false,
+        expect_applicability_uncertainty: false,
+    };
+    let case_no_witness = RemedyCase {
+        id: "C_no_witness",
+        stratum: RemedyStratum::ErrorAndSymptomOnly,
+        query: "TLS handshake EOF",
+        error_fragment: None,
+        target_env: None,
+        expected_remedy_ids: Set::from([102]),
+        expected_verified_thread: None,
+        unsafe_or_stale_ids: Set::new(),
+        expect_abstain: false,
+        expect_applicability_uncertainty: false,
+    };
+
+    // 1. Empty answer must be rejected even when expected_verified_thread is None (#287 bug!).
+    let v_empty = score_qualified_remedy_answer(&case_no_witness, &[], false, rev_curr);
+    assert!(!v_empty.first_remedy_ok && !v_empty.evidence_ok);
+
+    // 2. Wrong first ID with right ID second must be rejected!
+    let v_second = score_qualified_remedy_answer(
+        &case_with_witness,
+        &[
+            json!({"node_id": 202, "revision": rev_curr, "verified_evidence_refs": [], "correlated_verified_fixes": []}),
+            json!({"node_id": 101, "revision": rev_curr, "verified_evidence_refs": ["th-sqlite-fix"], "correlated_verified_fixes": [{"thread_id": "th-sqlite-fix"}]}),
+        ],
+        false,
+        rev_curr,
+    );
+    assert!(!v_second.first_remedy_ok);
+
+    // 3. Unrelated successful command on wrong or right remedy must NOT satisfy witness!
+    let v_unrel = score_qualified_remedy_answer(
+        &case_with_witness,
+        &[json!({"node_id": 101, "revision": rev_curr, "verified_evidence_refs": [], "correlated_verified_fixes": [{"thread_id": "th-unrelated-cargo-fmt"}]})],
+        false,
+        rev_curr,
+    );
+    assert!(v_unrel.first_remedy_ok && !v_unrel.evidence_ok);
+
+    // 4. Witness attached ONLY to lower result must NOT credit the first remedy!
+    let v_lower_witness = score_qualified_remedy_answer(
+        &case_with_witness,
+        &[
+            json!({"node_id": 101, "revision": rev_curr, "verified_evidence_refs": [], "correlated_verified_fixes": []}),
+            json!({"node_id": 202, "revision": rev_curr, "verified_evidence_refs": ["th-sqlite-fix"], "correlated_verified_fixes": [{"thread_id": "th-sqlite-fix"}]}),
+        ],
+        false,
+        rev_curr,
+    );
+    assert!(v_lower_witness.first_remedy_ok && !v_lower_witness.evidence_ok);
+
+    // 5. Right ID with missing required witness must fail evidence_ok!
+    let v_missing_wit = score_qualified_remedy_answer(
+        &case_with_witness,
+        &[json!({"node_id": 101, "revision": rev_curr, "verified_evidence_refs": [], "correlated_verified_fixes": []})],
+        false,
+        rev_curr,
+    );
+    assert!(v_missing_wit.first_remedy_ok && !v_missing_wit.evidence_ok);
+
+    // 6. Old revision of right remedy must be rejected!
+    let v_old_rev = score_qualified_remedy_answer(
+        &case_with_witness,
+        &[json!({"node_id": 101, "revision": rev_old, "verified_evidence_refs": ["th-sqlite-fix"], "correlated_verified_fixes": [{"thread_id": "th-sqlite-fix"}]})],
+        false,
+        rev_curr,
+    );
+    assert!(!v_old_rev.first_remedy_ok);
+
+    // 7. Valid answer WITH own required witness passes both!
+    let v_ok_wit = score_qualified_remedy_answer(
+        &case_with_witness,
+        &[json!({"node_id": 101, "revision": rev_curr, "verified_evidence_refs": ["thread://th-sqlite-fix"], "correlated_verified_fixes": [{"thread_id": "th-sqlite-fix"}]})],
+        false,
+        rev_curr,
+    );
+    assert!(v_ok_wit.first_remedy_ok && v_ok_wit.evidence_ok);
+
+    // 8. Valid answer WITHOUT required witness passes both when first ID matches current revision!
+    let v_ok_nowit = score_qualified_remedy_answer(
+        &case_no_witness,
+        &[json!({"node_id": 102, "revision": rev_curr, "verified_evidence_refs": [], "correlated_verified_fixes": []})],
+        false,
+        rev_curr,
+    );
+    assert!(v_ok_nowit.first_remedy_ok && v_ok_nowit.evidence_ok);
 }

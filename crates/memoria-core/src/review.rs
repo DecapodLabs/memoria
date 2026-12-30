@@ -1047,7 +1047,7 @@ pub fn continuity(q: &ContinuityRequest, tip: &str) -> Result<Value> {
             .collect();
         events.sort_by_key(|(child, _)| (visible[child].time, *child));
         let edges = &snap.graph.nodes[&id].edges;
-        if edges.iter().any(|e| e.kind == "derived_from") {
+        if crate::bitemporal::logical_assertion_root(&snap.graph, id) != id {
             continue;
         }
         let mut item = cite(id)?;

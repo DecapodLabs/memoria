@@ -998,7 +998,11 @@ fn build_verified_projection(req: &SelectivePublishRequest) -> Result<BuiltProje
                     evidence_ref: e
                         .evidence_ref
                         .as_ref()
-                        .filter(|er| !looks_like_private_local_path(er))
+                        .filter(|er| {
+                            !looks_like_private_local_path(er)
+                                && !er.trim().starts_with("note-data/")
+                                && !er.contains("/note-data/aux/")
+                        })
                         .cloned(),
                 });
             } else {
@@ -1714,6 +1718,22 @@ pub fn publish_apply(req: &SelectivePublishRequest) -> Result<Value> {
     let dest_root = built.dest.dest_root.clone();
     let has_remote = built.dest.dest_remote_url.is_some();
 
+    // Ledger-bound idempotency (#308 Contract 5): distinguish a true retry of the exact
+    // (source_revision, source_node_ids, destination_store_id, approval_digest) publication from
+    // a genuinely distinct later same-text source observation!
+    let ledger = load_source_ledger().unwrap_or_default();
+    let prior_dest_ids_claimed_by_other_sources: Set<u32> = ledger
+        .entries
+        .iter()
+        .filter(|e| {
+            e.destination_store_id == req.destination_store_id.trim()
+                && !e.withdrawn
+                && (e.source_revision != source_rev
+                    || e.source_node_ids != built.source_node_ids_ordered)
+        })
+        .flat_map(|e| e.destination_node_ids.iter().copied())
+        .collect();
+
     let (published_revision, dest_node_ids, idempotent_replay, remote_verified, admission_receipt) =
         with_repo_root(&dest_root, || -> Result<(String, Vec<u32>, bool, bool, Option<AdmissionReceipt>)> {
             let mut last_err = String::new();
@@ -1724,10 +1744,13 @@ pub fn publish_apply(req: &SelectivePublishRequest) -> Result<Value> {
                 let dest_head = revision("HEAD")?;
                 let dest_snap = Snapshot::load(&dest_head)?;
 
-                // Idempotency check: if identical outgoing selection already exists on destination,
-                // avoid duplicate commits/notes while still verifying remote readback.
+                // Idempotency check: ONLY treat matching destination bundle as an idempotent replay
+                // when those destination IDs are NOT already owned by a different source revision/node selection.
                 if let Some(existing_ids) =
-                    find_matching_published_bundle(&dest_snap, &built.projected_nodes)
+                    find_matching_published_bundle(&dest_snap, &built.projected_nodes).filter(|ids| {
+                        !ids.iter()
+                            .any(|id| prior_dest_ids_claimed_by_other_sources.contains(id))
+                    })
                 {
                     let mut verified_remote = false;
                     if sync_dest && has_remote {
@@ -2277,6 +2300,98 @@ pub fn publish_withdraw(req: &PublishWithdrawRequest) -> Result<Value> {
         "history_irrevocable_in_git": true,
         "no_automatic_republication": true,
         "forge_visibility_unobservable_locally": true
+    }))
+}
+
+/// Strictly read-only comparison of each published immutable snapshot in the local ledger
+/// against current private source `HEAD` (#308 Contract 5).
+/// Never mutates source or destination stores, never auto-republishes, and never implies remote erasure.
+pub fn publish_status(destination_store_id: Option<&str>) -> Result<Value> {
+    let head = revision("HEAD")?;
+    let head_snap = Snapshot::load(&head)?;
+    let head_truth = crate::retrieval::TruthIndex::from_snapshot(&head_snap);
+    let ledger = load_source_ledger().unwrap_or_default();
+
+    let mut entries_report = Vec::new();
+    for entry in &ledger.entries {
+        if let Some(filter_dest) = destination_store_id {
+            if entry.destination_store_id != filter_dest.trim() {
+                continue;
+            }
+        }
+        let published_source_snap = Snapshot::load(&entry.source_revision).ok();
+        let mut items = Vec::new();
+        for &src_id in &entry.source_node_ids {
+            let published_sha = published_source_snap
+                .as_ref()
+                .and_then(|ps| crate::retrieval::record_digest(ps, src_id).ok());
+            let published_att_count = published_source_snap
+                .as_ref()
+                .and_then(|ps| ps.graph.attachments.get(&src_id).map(Vec::len))
+                .unwrap_or(0);
+            let current_sha = crate::retrieval::record_digest(&head_snap, src_id).ok();
+            let current_att_count = head_snap
+                .graph
+                .attachments
+                .get(&src_id)
+                .map(Vec::len)
+                .unwrap_or(0);
+            let current_withdrawn = is_withdrawn_current(&head_snap.graph, src_id)
+                || head_truth.withdrawn.contains(&src_id)
+                || head_snap
+                    .records
+                    .get(&src_id)
+                    .is_some_and(|r| r.payload == "[REDACTED]");
+            let current_superseded = head_truth.superseded_by.contains_key(&src_id);
+
+            let currency = if current_withdrawn {
+                "source_withdrawn_locally_snapshot_still_published"
+            } else if current_superseded {
+                "source_superseded_locally_not_republished"
+            } else if current_sha != published_sha {
+                "source_amended_locally_not_republished"
+            } else if current_att_count > published_att_count {
+                "new_source_attachment_not_published"
+            } else {
+                "unchanged_at_source"
+            };
+            items.push(json!({
+                "source_node_id": src_id,
+                "published_source_revision": entry.source_revision,
+                "published_record_sha256": published_sha,
+                "current_head_revision": head,
+                "current_record_sha256": current_sha,
+                "source_currency": currency,
+                "automatically_joined_shared_view": false,
+                "requires_explicit_publication_authorization": currency != "unchanged_at_source",
+            }));
+        }
+
+        entries_report.push(json!({
+            "destination_store_id": entry.destination_store_id,
+            "visibility": entry.visibility,
+            "audience": entry.audience,
+            "source_revision": entry.source_revision,
+            "published_revision": entry.published_revision,
+            "destination_node_ids": entry.destination_node_ids,
+            "withdrawn_at_destination": entry.withdrawn,
+            "withdrawal_revision": entry.withdrawal_revision,
+            "automatic_republication": false,
+            "prior_copies_non_recallable": true,
+            "history_irrevocable_in_git": true,
+            "items": items,
+        }));
+    }
+
+    Ok(json!({
+        "schema": SELECTIVE_PUBLISH_SCHEMA,
+        "status": "ok",
+        "current_source_head": head,
+        "read_only": true,
+        "automatic_republication": false,
+        "prior_copies_non_recallable": true,
+        "history_irrevocable_in_git": true,
+        "entries": entries_report,
     }))
 }
 

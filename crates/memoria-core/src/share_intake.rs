@@ -1332,6 +1332,55 @@ pub fn drain_share_queue(req: &ShareDrainRequest) -> Result<Value> {
 
     let base_commit = revision(&req.base)?;
     let snap = Snapshot::load(&base_commit)?;
+    // Crash-recovery idempotence (#308 Contract 2): reconcile any queued envelope already committed
+    // in `base_commit` (e.g., crash after `capture_local` before rewriting queue file) with zero duplicate nodes.
+    let existing_aux = crate::provenance::load_all_auxiliary(&base_commit).unwrap_or_default();
+    let committed_by_envelope: Map<String, u32> = existing_aux
+        .iter()
+        .filter_map(|(&nid, aux)| aux.external_id.as_ref().map(|eid| (eid.clone(), nid)))
+        .collect();
+
+    let mut reconciled_diags = Vec::new();
+    let mut pending_to_commit = Vec::new();
+    for &idx in &ready_indices {
+        let env_id = entries[idx].envelope.envelope_id.clone();
+        if let Some(&existing_nid) = committed_by_envelope.get(&env_id) {
+            let entry = &mut entries[idx];
+            entry.state = QueueEntryState::Saved {
+                commit_oid: base_commit.clone(),
+                branch: req.branch.clone(),
+                node_id: existing_nid,
+                saved_at_unix: req.now_unix,
+            };
+            let encoded = serde_json::to_vec_pretty(entry)
+                .map_err(|e| format!("encode reconciled saved entry: {e}"))?;
+            atomic_write_durable(&queue_entry_path(&env_id)?, &encoded)?;
+            reconciled_diags.push(entry.to_sanitized_diagnostic());
+        } else {
+            pending_to_commit.push(idx);
+        }
+    }
+
+    if pending_to_commit.is_empty() {
+        let mut all_diags = reconciled_diags.clone();
+        all_diags.extend(failed_diags.clone());
+        let work_status = if !failed_diags.is_empty() {
+            "incomplete"
+        } else if reconciled_diags.is_empty() {
+            "empty"
+        } else {
+            "complete"
+        };
+        return Ok(json!({
+            "drained": 0,
+            "reconciled_after_crash": reconciled_diags.len(),
+            "failed": failed_diags.len(),
+            "commit": base_commit,
+            "branch": req.branch,
+            "work_status": work_status,
+            "diagnostics": all_diags,
+        }));
+    }
 
     let mut next_node_id = snap.records.keys().next_back().copied().unwrap_or(0) + 1;
     let mut next_source_id = snap.graph.sources.keys().next_back().copied().unwrap_or(0) + 1;
@@ -1356,7 +1405,7 @@ pub fn drain_share_queue(req: &ShareDrainRequest) -> Result<Value> {
     let mut auxiliary = Map::new();
     let mut assigned: Vec<(usize, u32)> = Vec::new();
 
-    for &idx in &ready_indices {
+    for &idx in &pending_to_commit {
         let env = &entries[idx].envelope;
         let node_id = next_node_id;
         next_node_id += 1;
@@ -1523,14 +1572,22 @@ pub fn drain_share_queue(req: &ShareDrainRequest) -> Result<Value> {
         saved_diags.push(entry.to_sanitized_diagnostic());
     }
 
-    let mut all_diags = saved_diags;
+    let mut all_diags = reconciled_diags.clone();
+    all_diags.extend(saved_diags);
     all_diags.extend(failed_diags.clone());
+    let work_status = if !failed_diags.is_empty() {
+        "incomplete"
+    } else {
+        "complete"
+    };
 
     Ok(json!({
-        "drained": ready_indices.len(),
+        "drained": pending_to_commit.len(),
+        "reconciled_after_crash": reconciled_diags.len(),
         "failed": failed_diags.len(),
         "commit": commit_oid,
         "branch": req.branch,
+        "work_status": work_status,
         "diagnostics": all_diags,
     }))
 }

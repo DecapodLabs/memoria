@@ -1909,11 +1909,11 @@ fn estimate_serialized_tokens(utf8_bytes: usize) -> usize {
 /// Explicit graph-level supersession, withdrawal, resolution, and contradiction index
 /// at a pinned revision (#82, #168). Never infers corrections from recency or lexical rank alone,
 /// and never allows unverified unilateral `resolves` edges to suppress active contradictions.
-struct TruthIndex {
-    superseded_by: Map<u32, Vec<u32>>,
-    contradicts: Map<u32, Set<u32>>,
-    withdrawn: Set<u32>,
-    resolved_nodes: Set<u32>,
+pub(crate) struct TruthIndex {
+    pub(crate) superseded_by: Map<u32, Vec<u32>>,
+    pub(crate) contradicts: Map<u32, Set<u32>>,
+    pub(crate) withdrawn: Set<u32>,
+    pub(crate) resolved_nodes: Set<u32>,
 }
 
 #[derive(Default, Debug)]
@@ -1927,7 +1927,7 @@ struct ClaimResolution {
 }
 
 impl TruthIndex {
-    fn from_snapshot(snap: &Snapshot) -> Self {
+    pub(crate) fn from_snapshot(snap: &Snapshot) -> Self {
         let mut superseded_by: Map<u32, Vec<u32>> = Map::new();
         let mut contradicts: Map<u32, Set<u32>> = Map::new();
         let mut withdrawn: Set<u32> = Set::new();
@@ -3173,21 +3173,31 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
         }
     }
 
-    let hits = score_corpus(&snap, &req.query, true);
+    // Enforce #83/#84 disclosure BEFORE scoring so restricted/withdrawn canary records
+    // never perturb BM25 DF/avgdl of permitted hits (#308 Contract 4 non-interference).
+    let mut restricted_matches_omitted = 0usize;
+    let mut permitted_records = Map::new();
+    let query_terms_lower: Vec<String> = tokenize(&req.query);
+    for (&id, rec) in &snap.records {
+        if !record_permitted_for_evidence(rec, req.max_sensitivity) {
+            let hay = rec.payload.to_ascii_lowercase();
+            if query_terms_lower.iter().any(|t| hay.contains(t.as_str())) {
+                restricted_matches_omitted += 1;
+            }
+            continue;
+        }
+        permitted_records.insert(id, rec.clone());
+    }
+    let scoring_snap = Snapshot {
+        graph: snap.graph.clone(),
+        records: permitted_records,
+    };
+    let hits = score_corpus(&scoring_snap, &req.query, true);
     let min_threshold = 0.15_f64;
 
-    // Enforce #83/#84 disclosure BEFORE selecting matched_original_ids or walking revision paths.
-    let mut restricted_matches_omitted = 0usize;
     let mut raw_qualifying: Vec<ScoredHit> = Vec::new();
     for h in hits {
         if h.score < min_threshold {
-            continue;
-        }
-        let Some(rec) = snap.records.get(&h.id) else {
-            continue;
-        };
-        if !record_permitted_for_evidence(rec, req.max_sensitivity) {
-            restricted_matches_omitted += 1;
             continue;
         }
         raw_qualifying.push(h);

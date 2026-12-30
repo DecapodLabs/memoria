@@ -1,3 +1,9 @@
+## `#308` Incremental Recovery, Cursor Rebinding & Publication Currency Operations (`#308`, `#116`, `#169`, `#196`)
+
+- **Crash-safe incremental indexing & share drain (`local_conversations.rs`, `share_intake.rs`):** Unchanged conversation files (including files with unresolved partial-line gaps) do not churn `generation`, `cache_epoch`, or disk I/O; post-crash retries after `AfterIndexWriteBeforeCheckpoint` avoid duplicate turn revisions; incompatible local index/checkpoint schemas fail closed for clean rebuild; and `drain_share_queue` reconciles already-committed envelopes (`reconciled_after_crash`) with zero duplicate Git nodes.
+- **Scoped cursor recovery & discontinuity inspection (`ibc.rs`, `follow.rs`):** When a reader's scope, filter, or query semantics widen or diverge from its saved local cursor, `ibc_inbox` rebinds cleanly (`cursor_rebound: true`) without skipping eligible records; interrupted multi-page reads persist `in_progress_page` without advancing `completed_revision`; history discontinuities report explicit `merge_base`/`relation` diagnostics and require `allow_reset: true` on `ibc_cursor_set_scoped`; and `follow_refresh` reports `removed_on_rewrite` on divergent resets.
+- **Read-only publication currency inspection (`selective_publish.rs`):** Operators inspect drift between immutable published snapshots and subsequent private edits/withdrawals read-only via `publish_status`, preserving explicit manual republication/withdrawal control (`automatic_republication: false`).
+
 ## Recovering an incomplete migration (#294)
 
 Keep the last accepted ref. Inspect the proposed tree for classic records left beside Glacier files and repeat the migration from the verified parent. Rebuilding the index cannot decide which representation to keep.
@@ -247,8 +253,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (74 files)
+- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

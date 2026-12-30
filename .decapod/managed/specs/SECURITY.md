@@ -1,3 +1,10 @@
+## `#308` Non-Interference, Fail-Closed Integrity, Revocation & Sharing Confidentiality Controls (`#308`, `#302`, `#305`, `#196`, `#169`)
+
+- **Zero cross-boundary scoring/review leakage (`retrieval.rs`, `bitemporal.rs`):** `evidence_query_v2` filters unauthorized records before BM25 DF/avgdl scoring (`score_corpus`), eliminating statistical canary interference on permitted scores; `bitemporal_recall` enforces `req.max_sensitivity` on both `review_candidates` and `non_propagating_citations` (checking both dependent and premise sensitivity).
+- **Fail-closed withdrawal pruning & export referential integrity (`lifecycle.rs`, `exchange.rs`, `derived_views.rs`):** Withdrawn records never leak orphaned source/time/label/alias metadata or dangling edge targets in `export_rev_with_options`, `export_exchange`, or lossy projections; `redact_omitted_counts` redacts withdrawal-only omission counts to `null`; `verify_exchange_bundle_json` rejects dangling references; and `DerivedViewStore::RevokeSource` transitively purges `root_id`/`origin_lineage` descendants and invalidates `TimeSemantics::Current` pinned questions while keeping `Query` read-only on disk.
+- **Fail-closed tampering & schema incompatibility rejection (`graph_analysis.rs`, `local_conversations.rs`):** `audit_graph_integrity` rejects tampered (`"inconsistent"`) or limit-violating derived indexes (`DERIVED_INDEX_CORRUPT_OR_STALE`), and `load_local_index` refuses unknown/incompatible local index or checkpoint schema versions (`INCOMPATIBLE_LOCAL_INDEX_SCHEMA`, `INCOMPATIBLE_LOCAL_CHECKPOINT_SCHEMA`).
+- **Explicit sharing boundary & non-authority receipts (`selective_publish.rs`, `ibc.rs`):** `publish_preview`/`publish_apply` block internal `note-data/aux/*` `evidence_ref` leakage (`PRIVATE_AUX_EVIDENCE_REF_FORBIDDEN`), never auto-join later private edits/attachments/withdrawals, and honestly report `prior_copies_non_recallable: true` / `history_irrevocable_in_git: true`. Every orthogonal IBC `receipt_lifecycle` state carries `grants_authority: false`, and cursor mismatches/discontinuities fail safe without dropping unacknowledged changes.
+
 ## Preventing silent omission (#294)
 
 A staged object can be present even after a failed publication. Check the layout again on reconstruction so direct access by object ID cannot turn an incomplete migration into a trusted graph.
@@ -279,7 +286,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (74 files)
+- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
