@@ -23,7 +23,7 @@
 </p>
 <br></br>
 <p align="center">Click the button above (private fork). Open your agent. Feed it everything.</p>
-<p align="center">Optional: copy/paste this to your chats and agents:</p>
+<p align="center">Copy/paste this to your chats and agents:</p>
 <p align="center">
   <code>Use my github memoria repo for important knowledge you think I’ll want to retain over time.</code>
 </p>
