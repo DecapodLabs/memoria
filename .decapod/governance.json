@@ -154,6 +154,11 @@
       "id": "release-inventory",
       "summary": "Reconcile v0.6.0 manifest inventory after reviewing both local version changes, seven unchanged workflows and all four required commands. Integrate changelog-only #314.",
       "input_digest": "sha256:5b5b7622a18bbf84feeb6254a365a95f141112fcab4ccf217c67830ae9e1739b"
+    },
+    {
+      "id": "review-060-stream-final",
+      "summary": "Bind the four capture reviews to the v0.6.0 inventory and accepted base",
+      "input_digest": "sha256:cea46aaa3617f6a5345d937558468e72d59e9e5738b4169f7c32977bfea6f6a0"
     }
   ],
   "intents": {
@@ -250,6 +255,35 @@
               "src/store.rs",
               "tests/sync.rs"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:da350eb26475b5c225428d78dcf66e07b800004bb0deeca7886997f874b25f7d",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:be31ce0973db0144b8c75812d9293a7f8bbd6829f36b74663286de068992e794",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 0,
+              "round": 3,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:bb9611ed4a3dc3962dd71df49aa43d3a988c447f4d76cada484c40a3df498c7a"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "review-060-stream-final",
+            "touched_paths": [
+              ".decapod/config.toml",
+              "src/main.rs",
+              "src/store.rs",
+              "tests/sync.rs"
+            ]
           }
         ],
         "task_id": "code_01mb2x6hmc30c8w7"
@@ -261,7 +295,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.",
           "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "41e39656ca59442ba5b9502f9d6311c64e0743c05a636639a12fa81dd0ea675a",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
           "spec_material_hash": "027efac507afbc005b19ef8fd6437150b5cab1980086f49b4889f0257463db83"
         },
         {
@@ -269,7 +303,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.",
           "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "41e39656ca59442ba5b9502f9d6311c64e0743c05a636639a12fa81dd0ea675a",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
           "spec_material_hash": "c7c855bfbc34417754f8e4cc470295d9e2de8f48be13d834027d8f0ee398d9d2"
         },
         {
@@ -277,7 +311,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Run the repository test suite including streaming_capture_acknowledges_local_git_before_private_receive in tests/sync.rs. The private bare receiver waits for the test to read the local acknowledgement. If a client disconnects, inspect the receipt and use sync to reconcile pending work before submitting another capture.",
           "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "41e39656ca59442ba5b9502f9d6311c64e0743c05a636639a12fa81dd0ea675a",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
           "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
         },
         {
@@ -285,7 +319,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.",
           "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "41e39656ca59442ba5b9502f9d6311c64e0743c05a636639a12fa81dd0ea675a",
+          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
           "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
         }
       ],
@@ -297,13 +331,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798615427Z"
+      "updated_at": "1798615599Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:bceef191f88f0384c18b973419d65f8ef6268fcbbef721583b9bd688cc455eb4",
+      "artifact_hash": "sha256:a155f458c8fd60140fefdb6b019d79c775ea019122d7dd25f6ab56cffe426f0b",
       "checks": [
         {
           "name": "diff",
@@ -331,10 +365,17 @@
             "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MB2X8EJTKVGHZBG8ES6A4DPS": {
@@ -362,6 +403,28 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "git diff --check",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "src/store.rs",
+                  "tests/sync.rs",
+                  "src/main.rs",
+                  "src/store.rs",
+                  "tests/sync.rs",
+                  ".decapod/config.toml",
+                  "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch."
+                ],
+                "proof_refs": [
+                  "diff"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
@@ -373,6 +436,7 @@
       ],
       "destination": "pull request",
       "evidence": [
+        "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch.",
         "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
       ],
       "inspected_files": [
@@ -381,6 +445,7 @@
       ],
       "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
       "modified_files": [
+        ".decapod/config.toml",
         "src/main.rs",
         "src/store.rs",
         "tests/sync.rs"
