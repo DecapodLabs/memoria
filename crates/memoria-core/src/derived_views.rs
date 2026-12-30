@@ -493,9 +493,27 @@ pub fn evaluate_question(
         if acct.independent_support_count == 0 && acct.uncertain_independence_origins.is_empty() {
             continue;
         }
+        // Filter out any individual span whose transitive primary lineage was withdrawn (#308 Contract 4).
+        let live_spans: Vec<ClaimSourceSpan> = spans
+            .iter()
+            .filter(|s| {
+                let single = std::slice::from_ref(*s);
+                let sa = resolve_independent_origins(
+                    single,
+                    &store.origin_lineage,
+                    &store.withdrawn_sources,
+                    index_withdrawn,
+                );
+                sa.independent_support_count > 0 || !sa.uncertain_independence_origins.is_empty()
+            })
+            .cloned()
+            .collect();
+        if live_spans.is_empty() {
+            continue;
+        }
         let independent_support_count = acct.independent_support_count;
-        let raw_mention_count = spans.len();
-        let latest_ts = spans.iter().map(|s| s.timestamp).max().unwrap_or(0);
+        let raw_mention_count = live_spans.len();
+        let latest_ts = live_spans.iter().map(|s| s.timestamp).max().unwrap_or(0);
         if latest_ts > latest_evidence_ts {
             latest_evidence_ts = latest_ts;
         }
@@ -526,7 +544,7 @@ pub fn evaluate_question(
             independent_support_count,
             raw_mention_count,
             latest_timestamp: latest_ts,
-            evidence: spans.clone(),
+            evidence: live_spans.clone(),
         };
 
         if claim.attribution == ClaimAttribution::UserStatement
@@ -541,7 +559,7 @@ pub fn evaluate_question(
                 independent_support_count,
                 raw_mention_count,
                 reverses_claim_id: claim.reverses_claim_id.clone(),
-                evidence: spans.clone(),
+                evidence: live_spans,
             });
         }
 
@@ -660,22 +678,44 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
             let path = Path::new(view_path);
             let mut store = load_derived_view_store(path)?;
             store.withdrawn_sources.insert(source_or_origin.clone());
-            // Immediately purge withdrawn spans from stored claims and invalidate all cached summaries!
+            // Immediately purge directly and transitively withdrawn spans from stored claims and invalidate cached/pinned views (#308 Contract 4)!
+            let empty_idx = Set::new();
+            let lineage = store.origin_lineage.clone();
+            let withdrawn = store.withdrawn_sources.clone();
             for claim in store.claims.values_mut() {
                 claim.evidence.retain(|s| {
-                    s.origin_id != *source_or_origin
-                        && s.source_id != *source_or_origin
-                        && s.turn_id != *source_or_origin
+                    let direct_match = s.origin_id == *source_or_origin
+                        || s.source_id == *source_or_origin
+                        || s.turn_id == *source_or_origin
+                        || s.root_id.as_deref() == Some(source_or_origin.as_str());
+                    if direct_match || is_span_withdrawn(s, &withdrawn, &empty_idx) {
+                        return false;
+                    }
+                    let single = std::slice::from_ref(s);
+                    let sa = resolve_independent_origins(single, &lineage, &withdrawn, &empty_idx);
+                    sa.independent_support_count > 0 || !sa.uncertain_independence_origins.is_empty()
                 });
             }
             store.claims.retain(|_, c| !c.evidence.is_empty());
             store.cached_answers.clear();
             store.evidence_epoch += 1;
+            let mut invalidated_pins = 0usize;
+            for pin in store.pinned_questions.values_mut() {
+                if pin.time_semantics == TimeSemantics::Current {
+                    pin.freshness = AnswerFreshness::Stale;
+                    let reason = format!("source_revoked:{source_or_origin}");
+                    if !pin.stale_reasons.contains(&reason) {
+                        pin.stale_reasons.push(reason);
+                    }
+                    invalidated_pins += 1;
+                }
+            }
             save_derived_view_store(path, &store)?;
             Ok(serde_json::json!({
                 "status": "revoked",
                 "evidence_epoch": store.evidence_epoch,
                 "remaining_claims": store.claims.len(),
+                "invalidated_pinned_questions": invalidated_pins,
                 "cached_summaries_purged": true
             }))
         }
@@ -690,7 +730,7 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
             stale_after_secs,
         } => {
             let path = Path::new(view_path);
-            let mut store = load_derived_view_store(path)?;
+            let store = load_derived_view_store(path)?;
             // Fail closed when `index_dir` is specified so withdrawal checks are never silently skipped (#200).
             let index_withdrawn = match index_dir.as_deref() {
                 Some(d) => load_local_index(Path::new(d))?.0.withdrawn_keys,
@@ -707,13 +747,6 @@ pub fn handle_derived_view(req: &DerivedViewRequest) -> Result<serde_json::Value
                 *max_sensitivity,
                 *stale_after_secs,
             );
-            let cache_key = format!(
-                "{question_key}::{as_of}::{}::{}",
-                project.as_deref().unwrap_or("*"),
-                max_sensitivity
-            );
-            store.cached_answers.insert(cache_key, answer.clone());
-            save_derived_view_store(path, &store)?;
             serde_json::to_value(&answer).map_err(|e| e.to_string())
         }
         DerivedViewRequest::Export {

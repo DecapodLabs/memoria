@@ -68,10 +68,13 @@ impl PermittedExportView {
             }
         }
 
+        let truth = crate::retrieval::TruthIndex::from_snapshot(snap);
         let mut permitted_ids = Set::new();
         let has_any_redacted = snap.records.values().any(|n| n.payload == "[REDACTED]");
         for (&id, n) in &snap.records {
-            if crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+            if crate::bitemporal::is_withdrawn_current(&snap.graph, id)
+                || truth.withdrawn.contains(&id)
+            {
                 continue;
             }
             let allowed = match max_sensitivity {
@@ -87,7 +90,8 @@ impl PermittedExportView {
         }
         let excluded_by_sensitivity = snap.records.len().saturating_sub(permitted_ids.len());
 
-        let (sources, times, labels, aliases) = if max_sensitivity.is_some() || has_any_redacted {
+        let (sources, times, labels, aliases) =
+            if max_sensitivity.is_some() || has_any_redacted || excluded_by_sensitivity > 0 {
             let mut used_sources = Set::new();
             let mut used_times = Set::new();
             let mut used_labels = Set::new();
@@ -164,7 +168,7 @@ impl PermittedExportView {
             let edges: Vec<_> = ctx
                 .edges
                 .iter()
-                .filter(|e| max_sensitivity.is_none() || permitted_ids.contains(&e.target))
+                .filter(|e| permitted_ids.contains(&e.target))
                 .cloned()
                 .collect();
             nodes.push(PermittedExportNode {
@@ -217,7 +221,9 @@ impl PermittedExportView {
                 })
             })
             .collect();
-        let excluded_json = if self.redact_omitted_counts && self.max_sensitivity.is_some() {
+        let counts_redacted = self.redact_omitted_counts
+            && (self.max_sensitivity.is_some() || self.excluded_by_sensitivity > 0);
+        let excluded_json = if counts_redacted {
             Value::Null
         } else {
             json!(self.excluded_by_sensitivity)
@@ -231,7 +237,7 @@ impl PermittedExportView {
             "max_sensitivity": self.max_sensitivity,
             "exported_nodes": self.nodes.len(),
             "excluded_by_sensitivity": excluded_json,
-            "excluded_by_sensitivity_redacted": self.redact_omitted_counts && self.max_sensitivity.is_some(),
+            "excluded_by_sensitivity_redacted": counts_redacted,
             "sources": self.sources,
             "times": self.times,
             "labels": self.labels,
@@ -312,7 +318,8 @@ pub fn export_rev_with_options(
     )?;
     let export_doc = view.to_json();
     let exported_nodes = view.nodes.len();
-    let counts_redacted = redact_omitted_counts && max_sensitivity.is_some();
+    let counts_redacted =
+        redact_omitted_counts && (max_sensitivity.is_some() || view.excluded_by_sensitivity > 0);
     let excluded_by_sensitivity = if counts_redacted {
         Value::Null
     } else {

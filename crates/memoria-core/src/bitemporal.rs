@@ -919,15 +919,32 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
     }
 
     // 11. Distinguish explicit dependency review candidates from invalidation and citations.
+    // Enforce max_sensitivity on both dependent and premise nodes so restricted IDs never leak (#308 Contract 4).
     let mut review_candidates = Vec::new();
     let mut non_propagating_citations = Vec::new();
+    let node_permitted = |nid: u32| -> bool {
+        let Some(rec) = snap.records.get(&nid) else {
+            return false;
+        };
+        if rec.payload == "[REDACTED]" {
+            return false;
+        }
+        match req.max_sensitivity {
+            None => true,
+            Some(max_s) => rec
+                .metadata
+                .get(Field::Sensitivity)
+                .map(|v| v.logical())
+                .is_some_and(|s| s <= max_s),
+        }
+    };
     if req.include_review_candidates && !withdrawn_or_invalidated_premises.is_empty() {
         for (&id, ctx) in &snap.graph.nodes {
-            if withdrawn_or_invalidated_premises.contains(&id) {
+            if withdrawn_or_invalidated_premises.contains(&id) || !node_permitted(id) {
                 continue;
             }
             for e in &ctx.edges {
-                if !withdrawn_or_invalidated_premises.contains(&e.target) {
+                if !withdrawn_or_invalidated_premises.contains(&e.target) || !node_permitted(e.target) {
                     continue;
                 }
                 let kind = EdgeKind::classify(&e.kind);

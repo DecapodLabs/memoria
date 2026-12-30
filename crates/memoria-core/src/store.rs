@@ -147,7 +147,7 @@ pub struct Context {
     pub edges: Vec<Edge>,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Graph {
     pub sources: Dict,

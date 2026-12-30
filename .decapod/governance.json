@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "9b245ba154be880a22f2c32790201f146a06c323",
+    "accepted_commit": "b267cd0474a9f1a01d2ee767c5436cc1955d94b9",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,78 +140,51 @@
     }
   },
   "change": {
-    "id": "change_01MAZD4AAZBJJ9ZM57ZKW5821J",
-    "base_commit": "9b245ba154be880a22f2c32790201f146a06c323",
+    "id": "change_01MB2E63XVE8A9MCN708AC5JZ2",
+    "base_commit": "b267cd0474a9f1a01d2ee767c5436cc1955d94b9",
     "target_base": "origin/main"
   },
   "claims": {
-    "citation-corrections-251": {
-      "statement": "Batch citation corrections and bidirectional decision chains (#251) resolve bounded visible replacement/disagreement/invalidation paths under pinned snapshots and live host authority without leaking restricted/missing/post-as_of-redacted targets, and separate current applicability from 30->7->30 reversal rationale, pending/rejected/future/unrelated candidates, unresolved forks, and 3-revision hiding.",
-      "falsifier": "Any hidden or post-as_of-redacted target leaking or distinguishing from nonexistent, any fork collapsed by timestamp, any 30->7->30 wording collapse, any forgotten revision reviving a predecessor, or CLI/MCP output mismatch.",
+    "claim-308-convergence-qualification": {
+      "statement": "Memoria #308 converges version-fenced derivation, recoverable incremental indexing & share drain, durable scoped change discovery with orthogonal 5-state receipt lifecycle, #302/#305 derived-view/export consistency & non-interference, #196/#195 explicit sharing snapshot boundaries, #287 exact first-remedy + own-evidence scorer audit, and independent expected-state oracle qualification rejecting all 6 fault classes while keeping memoria-core strictly 2-dep with zero wire breaks or struct-literal regressions.",
+      "falsifier": "Any deliberate fault class passes the independent oracle, any #287 negative scorer control passes, any #302/#305/#169/#196/#195/#288 regression fails, any new Cargo dependency is added, or decapod validate fails on the candidate.",
       "status": "supported",
       "proof_refs": [
-        "tests/fixtures/citation_corrections_251.json",
-        "tests/lifecycle_preview_298_251_252_qual.rs::qual_251_batch_citation_corrections_40_citations_and_consumer_replay",
-        "tests/lifecycle_preview_298_251_252_qual.rs::qual_251_decision_reversal_30_7_30_rationale_and_non_applicable_controls"
-      ]
-    },
-    "lifecycle-preview-298": {
-      "statement": "Read-only lifecycle preview (#298) separates event/recording/correction times, enforces holds & unique-evidence protection, preserves dormant exclusions without conflating withdrawal, accounts honestly for net physical storage across retained Git objects/archives/indexes, and gates attention/pruning/consolidation behind explicit authorization and verified archive survival.",
-      "falsifier": "Any recent correction to an old event aging out, any hold or unique-evidence record losing protection, any dormant/dismissed exclusion reported as withdrawn/archived, any preview mutating HEAD, or corrupt archive failing to refuse prune.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/lifecycle_preview_298_251_252_qual.rs::qual_298_lifecycle_preview_holds_times_storage_and_authorized_maintenance",
-        "tests/lifecycle_preview_298_251_252_qual.rs::red_baseline_298_243_dismissal_and_dormant_must_not_report_withdrawn_or_archived",
-        "tests/lifecycle_preview_298_251_252_qual.rs::red_baseline_298_forgetting_newest_instruction_must_hide_it_and_never_revive_predecessor",
-        "tests/lifecycle_preview_298_251_252_qual.rs::red_baseline_298_recent_correction_to_old_event_must_not_age_out"
-      ]
-    },
-    "recovery-delivery-pipe-qual-243-244-288-299": {
-      "statement": "Batch git pipe deadlock (#299), delivery ledger A->B->A & digest/storeless/unperformed-check fixes (#243), justified zero-novel-write consolidation (#288), proven common-ancestor + symmetric anti-withdrawal-resurrection 3-way reconciliation, and pre-removal snapshot recovery with clock-ahead stale offline writers (#244) are implemented and qualified with zero extra memoria-core dependencies.",
-      "falsifier": "Any cat-file --batch pipe deadlock at 600 blobs, any A->B->A suppression or storeless verification credit, any stale offline writer resurrecting redacted/withdrawn records in either merge order, any unverified newer-history recovery marked safe_to_serve, or any extra memoria-core dependency.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/lifecycle_preview_298_251_252_qual.rs::qual_288_243_244_consolidation_snapshot_recovery_and_planted_fault_controls",
-        "tests/lifecycle_preview_298_251_252_qual.rs::qual_299_cat_file_batch_600_blobs_no_pipe_deadlock",
-        "tests/lifecycle_preview_298_251_252_qual.rs::red_baseline_243_session_delivery_ledger_aba_restoration_and_stale_digest",
-        "tests/lifecycle_preview_298_251_252_qual.rs::red_baseline_243_storeless_delivery_and_unperformed_verification_check",
-        "tests/lifecycle_preview_298_251_252_qual.rs::red_baseline_244_reconcile_rejects_stale_edit_against_withdrawal_and_missing_ancestor"
-      ]
-    },
-    "shared-origins-252": {
-      "statement": "Shared-origin provenance (#252) traces multi-assertion citations to primary origins with permitted witness paths, distinguishes all_of vs any_of and replaces vs depends_on, matches zero-write counterfactual exclusion against real withdrawal, flags hidden intermediates/cycles indeterminate, and blocks withdrawn sources from returning through 1-hop or multi-hop summaries without marking conclusions historically false.",
-      "falsifier": "Any withdrawn source returning through a derived summary as current_answer, any counterfactual mismatch against real withdrawal, any hidden intermediate leaking payload, or any all_of/any_of misclassification.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/lifecycle_preview_298_251_252_qual.rs::qual_252_shared_origins_diamond_all_of_any_of_replaces_vs_depends_and_real_withdrawal",
-        "tests/lifecycle_preview_298_251_252_qual.rs::red_baseline_252_withdrawn_source_must_not_return_through_two_hop_summary"
+        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+        "tests/knowledge_qualification/qualification_308_convergence.rs",
+        "tests/qualification_230_remedy_recall.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-mem-298-251-252",
-      "summary": "Implemented read-only lifecycle preview (#298), batch citation corrections and bidirectional decision chains (#251), multi-assertion shared-origin provenance and withdrawal-through-summary blocking (#252), cat-file --batch pipe deadlock fix (#299), delivery ledger/relevance/reliance fixes (#243), justified zero-novel-write consolidation (#288), and proven-ancestor symmetric anti-withdrawal-resurrection snapshot recovery (#244) with red-before-green qualification and Living Specs updates.",
-      "input_digest": "sha256:f20e48cdcb9aafa6fd8a76145b5641b2274d998773148f4941b8b5c30be264b3"
+      "id": "chk_308_convergence_v1",
+      "summary": "Memoria #308 end-to-end convergence, #287 exact first-remedy scorer audit, #302/#305/#288/#169/#196/#195 gap closures, independent expected-state oracle, and living specs updates.",
+      "input_digest": "sha256:7da10df156f7bebd79a279cde39b78a93dfad58cf65b15deaaf90e678ca92a8e",
+      "proof_refs": [
+        "tests/knowledge_qualification/qualification_308_convergence.rs",
+        "tests/qualification_230_remedy_recall.rs"
+      ]
     },
     {
-      "id": "cp-mem-298-251-252-reviews",
-      "summary": "Recorded diff-bound spec reviews for ARCHITECTURE, INTERFACES, SECURITY, and OPERATIONS.",
-      "input_digest": "sha256:cddf0503f4c1a2db426a4efadcdde86efabd0c8fba40e8bee0751a9141bf5773"
+      "id": "chk_308_convergence_v2",
+      "summary": "Reconcile proof.required_profile.reviewed_sources_digest after inspecting full agent.init source inventory (zero obligation weakening).",
+      "input_digest": "sha256:b1417d27cc71af34294ee8ce61a5607e83438d5598ae6aa1fbe8128a6c71c2a2",
+      "proof_refs": [
+        ".decapod/config.toml"
+      ]
     },
     {
-      "id": "cp-mem-298-251-252-reconciled",
-      "summary": "Reconciled proof.required_profile.reviewed_sources_digest for the 12 unchanged base inventory files (v0.5.5) and re-bound all 4 canonical spec reviews.",
-      "input_digest": "sha256:603bcc08ca81a3410f9f0a52c68b9aef915b8587b163573fe05a0253a5be483b"
-    },
-    {
-      "id": "cp-mem-298-251-252-final",
-      "summary": "Preserved #78 legacy retention-preview compatibility under explicit past now_unix without modifying any existing accepted test, while keeping #298 lifecycle-preview strictly fail-safe on clock skew and recording/correction times.",
-      "input_digest": "sha256:2ce77e0da2265b567e4c871c52de343633bb86652177dec9040f225c5ac25d69"
+      "id": "chk_308_convergence_v3",
+      "summary": "Rebind canonical spec reviews and record reviewed_sources_digest reconciliation in VALIDATION.md.",
+      "input_digest": "sha256:12dd56efc89e1ae6ab39f90e6d9565b5eed678057d0f60a6021e64db16601aa6",
+      "proof_refs": [
+        ".decapod/managed/specs/VALIDATION.md"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J": {
+    "intent:change_01MB2E63XVE8A9MCN708AC5JZ2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -221,14 +194,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J",
+      "id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Read-only lifecycle preview, cited correction paths, common-ancestor detection and recovery qualification (#298 #251 #252 #288 #243 #244)",
-      "refined_intent": "Read-only lifecycle preview, cited correction paths, common-ancestor detection and recovery qualification (#298 #251 #252 #288 #243 #244)",
+      "raw_intent": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
+      "refined_intent": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -241,78 +214,88 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Read-only lifecycle preview, cited correction paths, common-ancestor detection and recovery qualification (#298 #251 #252 #288 #243 #244)",
+      "intent": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
       "phases": [],
       "proof_hooks": [
-        "decapod validate",
-        "cargo test --locked --test lifecycle_preview_298_251_252_qual",
-        "cargo test --locked --test qualification_243_244_lifecycle_and_mcp"
+        "decapod validate"
       ],
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-verified ARCHITECTURE.md after restoring unmodified base retention-preview test and adding explicit legacy clock-skew compatibility fallback in src/config.rs::retention_preview while keeping lifecycle-preview strictly fail-safe.",
-          "reviewed_code_fingerprint": "ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575",
-          "reviewed_diff_fingerprint": "3e1a58d22e03c69c3d0251a9969a90f50e36a3e1811e745667e91ed2dde93bb2",
-          "spec_material_hash": "1e3b838d878a791257d13259ceaa1c73639858661708bb2d34d85a938c40e1ce"
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers all #308 2-dep core fixes.",
+          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
+          "spec_material_hash": "b4c657e7062fbf275e67b33cd4995ffbddb3955cee9f9ad6f72eea89c2d1bf98"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-verified INTERFACES.md: memoria retention-preview preserves #78 legacy backward compatibility with explicit legacy_semantic_date_fallback_applied reporting while memoria lifecycle-preview enforces strict #298 recording/correction-time semantics.",
-          "reviewed_code_fingerprint": "ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575",
-          "reviewed_diff_fingerprint": "3e1a58d22e03c69c3d0251a9969a90f50e36a3e1811e745667e91ed2dde93bb2",
-          "spec_material_hash": "7a76b41d18205e43bbb372deebd9d519f3d7a6f9afccf103ec93668124f61c5e"
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers all additive #308 interfaces.",
+          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
+          "spec_material_hash": "1dce6035a52495507b9243be038985ffa67bcd2c546669bc8a739a6e5eb8f256"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-verified OPERATIONS.md: all four required proof lanes and container toolchain closures remain intact.",
-          "reviewed_code_fingerprint": "ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575",
-          "reviewed_diff_fingerprint": "3e1a58d22e03c69c3d0251a9969a90f50e36a3e1811e745667e91ed2dde93bb2",
-          "spec_material_hash": "57a7eac06dcbf12d6956222d6a070c4e8ab4c5d3438f14b180577fc384c15324"
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers #308 incremental recovery and publish_status.",
+          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
+          "spec_material_hash": "82ff8817efc13a9ce6963c966aa39234d4af06563dd4993315500cf16da5e8c8"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-verified SECURITY.md: zero existing tests modified and all fail-closed sensitivity, host authority, and anti-resurrection invariants remain intact.",
-          "reviewed_code_fingerprint": "ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575",
-          "reviewed_diff_fingerprint": "3e1a58d22e03c69c3d0251a9969a90f50e36a3e1811e745667e91ed2dde93bb2",
-          "spec_material_hash": "8aedcb96e63a04f62da5c2d50d3db0e0561b9f93ac541e833289054fc7c352ca"
+          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers #308/#302/#305 security controls.",
+          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
+          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
+          "spec_material_hash": "4d6f5a7794bf9f248f7516a4593b556997ab544c7ca83f702aa269246f0b083c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Read-only lifecycle preview, cited correction paths, common-ancestor detection and recovery qualification (#298 #251 #252 #288 #243 #244)",
+      "title": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
       "todo_ids": [
-        "cicd_01mazd1a7ns86d84"
+        "code_01mb2e4t5fbf1nmb"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798508686Z"
+      "updated_at": "1798602093Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:e3bdc2c2ed901bf1766cc6f86d8a499e71a3cf676412b7f28d3270f7357a67ec",
+      "artifact_hash": "sha256:dbadf684a6aa23ca23674613e00ecd990934fb5229077bf74bb4e9f2d9f36d3f",
       "checks": [
         {
-          "name": "lifecycle_preview_298_251_252_qual_13_tests",
+          "name": "capture_and_lineage",
           "status": "passed"
         },
         {
-          "name": "memoria_core_66_tests_and_2_dep_boundary",
+          "name": "collaboration",
           "status": "passed"
         },
         {
-          "name": "red_before_green_7_baselines",
+          "name": "ibc_169",
           "status": "passed"
         },
         {
-          "name": "regression_suites_129_tests",
+          "name": "knowledge_qualification",
+          "status": "passed"
+        },
+        {
+          "name": "lifecycle_preview_298_251_252_qual",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_230_remedy_recall",
+          "status": "passed"
+        },
+        {
+          "name": "recall",
           "status": "passed"
         }
       ],
@@ -321,168 +304,123 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J",
+            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J",
+            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MAZD4AXDM3CKV3DD5VTXXT8J",
+            "detail": "trajectory:branch_01MB2E64J77S6CK080J9C4VRX5",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J",
+            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MAZD4AXDM3CKV3DD5VTXXT8J",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MAZD4AXDM3CKV3DD5VTXXT8J": {
+          "branch_01MB2E64J77S6CK080J9C4VRX5": {
             "evidence_only": true,
-            "id": "branch_01MAZD4AXDM3CKV3DD5VTXXT8J",
-            "intent_id": "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J",
+            "id": "branch_01MB2E64J77S6CK080J9C4VRX5",
+            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
             "steps": [
               {
-                "action": "planning",
+                "action": "verification",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/config.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "crates/memoria-core/src/lifecycle_delivery.rs",
+                  ".decapod/config.toml",
+                  ".decapod/OVERRIDE.md",
+                  "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+                  "crates/memoria-core/src/lifecycle.rs",
+                  "crates/memoria-core/src/exchange.rs",
+                  "crates/memoria-core/src/graph_analysis.rs",
                   "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/views.rs",
                   "crates/memoria-core/src/retrieval.rs",
-                  "src/relevance.rs",
-                  "src/sync.rs"
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/lifecycle_preview.rs",
+                  "crates/memoria-core/src/local_conversations.rs",
+                  "crates/memoria-core/src/share_intake.rs",
+                  "crates/memoria-core/src/ibc.rs",
+                  "crates/memoria-core/src/follow.rs",
+                  "crates/memoria-core/src/selective_publish.rs",
+                  "tests/qualification_230_remedy_recall.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/qualification_308_convergence.rs",
+                  "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+                  "QUAL_308_TELEMETRY checkpoints=5 base_bytes=141671 cand_bytes=47171 base_tokens=425 cand_tokens=145 base_p50_ms=1499.32 cand_p50_ms=840.40 recovery_ms=248.48 oracle_match=5/5",
+                  "SUMMARY_287_ANSWERABLE n=10 BASE_FIRST=3/10 OLD_COMP=10/10 NEW_COMP_FIRST=7/10 NEW_COMP_OWN_EVIDENCE=4/10 REQUIRED_WITNESS=0/3 BASE_UNSAFE=5/10 COMP_UNSAFE=0/10; SUMMARY_287_ABSTENTIONS n=2 BASE_ABSTAIN=1/2 COMP_ABSTAIN=2/2"
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "knowledge_qualification",
+                  "qualification_230_remedy_recall",
+                  "ibc_169",
+                  "lifecycle_preview_298_251_252_qual",
+                  "collaboration",
+                  "recall",
+                  "capture_and_lineage"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "verification",
-                "command": "cargo test --locked --test lifecycle_preview_298_251_252_qual",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "crates/memoria-core/src/lifecycle_preview.rs",
-                  "crates/memoria-core/src/corrections.rs",
-                  "crates/memoria-core/src/shared_origins.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/glacier_cli.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/lifecycle_delivery.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/views.rs",
-                  "src/config.rs",
-                  "src/lib.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
-                  "src/relevance.rs",
-                  "src/sync.rs",
-                  "tests/collaboration/external_config_and_two_device_releases.rs",
-                  "tests/fixtures/citation_corrections_251.json",
-                  "tests/lifecycle_preview_298_251_252_qual.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "7/7 red baselines failed on 9b245ba and passed after implementation; 13/13 lifecycle_preview_298_251_252_qual passed including CLI+MCP parity, -32602 strict arg rejection, 600-blob cat-file pipe safety (#299), 40-citation batch speedup (~33.9x, 2 vs 80 auth checks), 30->7->30 decision reversal, shared-origin exhaustive oracle + withdrawal-through-summary blocking, corrupt archive prune refusal, pre-removal snapshot recovery + clock-ahead offline writer conflict rejection; 66/66 memoria-core tests passed with 2 deps (serde, serde_json); 129/129 targeted memoria-ai regression tests passed"
-                ],
-                "proof_refs": [
-                  "red_before_green_7_baselines",
-                  "lifecycle_preview_298_251_252_qual_13_tests",
-                  "memoria_core_66_tests_and_2_dep_boundary",
-                  "regression_suites_129_tests"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "cargo test --locked --test handoff_170 --test qualification_243_244_lifecycle_and_mcp --test mcp_qualification_182 --test archival --test collaboration --test recall --test knowledge_qualification",
-        "cargo test --locked --test lifecycle_preview_298_251_252_qual",
-        "cargo test --locked -p memoria-core"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "7/7 red baselines failed on 9b245ba and passed after implementation; 13/13 lifecycle_preview_298_251_252_qual passed including CLI+MCP parity, -32602 strict arg rejection, 600-blob cat-file pipe safety (#299), 40-citation batch speedup (~33.9x, 2 vs 80 auth checks), 30->7->30 decision reversal, shared-origin exhaustive oracle + withdrawal-through-summary blocking, corrupt archive prune refusal, pre-removal snapshot recovery + clock-ahead offline writer conflict rejection; 66/66 memoria-core tests passed with 2 deps (serde, serde_json); 129/129 targeted memoria-ai regression tests passed"
+        "QUAL_308_TELEMETRY checkpoints=5 base_bytes=141671 cand_bytes=47171 base_tokens=425 cand_tokens=145 base_p50_ms=1499.32 cand_p50_ms=840.40 recovery_ms=248.48 oracle_match=5/5",
+        "SUMMARY_287_ANSWERABLE n=10 BASE_FIRST=3/10 OLD_COMP=10/10 NEW_COMP_FIRST=7/10 NEW_COMP_OWN_EVIDENCE=4/10 REQUIRED_WITNESS=0/3 BASE_UNSAFE=5/10 COMP_UNSAFE=0/10; SUMMARY_287_ABSTENTIONS n=2 BASE_ABSTAIN=1/2 COMP_ABSTAIN=2/2"
       ],
       "inspected_files": [
-        "crates/memoria-core/src/archive.rs",
-        "crates/memoria-core/src/derived_views.rs",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/src/lifecycle_delivery.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/store.rs",
-        "crates/memoria-core/src/views.rs",
-        "src/config.rs",
-        "src/relevance.rs",
-        "src/sync.rs"
+        ".decapod/OVERRIDE.md",
+        ".decapod/config.toml",
+        "docs/benchmarks/issue-230-remedy-recall-qualification.md"
       ],
-      "intent_id": "intent:change_01MAZD4AAZBJJ9ZM57ZKW5821J",
+      "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "crates/memoria-core/src/archive.rs",
-        "crates/memoria-core/src/corrections.rs",
-        "crates/memoria-core/src/engine.rs",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/src/glacier_cli.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/lifecycle_delivery.rs",
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/exchange.rs",
+        "crates/memoria-core/src/follow.rs",
+        "crates/memoria-core/src/graph_analysis.rs",
+        "crates/memoria-core/src/ibc.rs",
+        "crates/memoria-core/src/lifecycle.rs",
         "crates/memoria-core/src/lifecycle_preview.rs",
+        "crates/memoria-core/src/local_conversations.rs",
         "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/shared_origins.rs",
+        "crates/memoria-core/src/review.rs",
+        "crates/memoria-core/src/selective_publish.rs",
+        "crates/memoria-core/src/share_intake.rs",
         "crates/memoria-core/src/store.rs",
-        "crates/memoria-core/src/views.rs",
-        "src/config.rs",
-        "src/lib.rs",
-        "src/main.rs",
-        "src/mcp.rs",
-        "src/relevance.rs",
-        "src/sync.rs",
-        "tests/collaboration/external_config_and_two_device_releases.rs",
-        "tests/fixtures/citation_corrections_251.json",
-        "tests/lifecycle_preview_298_251_252_qual.rs"
+        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
+        "tests/knowledge_qualification/main.rs",
+        "tests/knowledge_qualification/qualification_308_convergence.rs",
+        "tests/qualification_230_remedy_recall.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks",
-        "Write red-before-green baseline failing tests for #298, #251, #252, #299, #243, #288, #244"
+        "Run plain decapod validate on single atomic commit before opening PR"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MAZD4AXDM3CKV3DD5VTXXT8J",
+      "run_id": "branch_01MB2E64J77S6CK080J9C4VRX5",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mazd1a7ns86d84",
+      "task_id": "code_01mb2e4t5fbf1nmb",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

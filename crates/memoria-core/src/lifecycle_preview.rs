@@ -1508,16 +1508,32 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
     }
     let snap = Snapshot::load(&head)?;
 
-    // Verify all observations exist, are active (not withdrawn/redacted), and are genuine observations
-    // (NOT goals, proposals, or agent self-completion claims!).
+    // Verify all observations exist, are active (not withdrawn/redacted/quarantined/superseded),
+    // and are genuine observations (NOT goals, proposals, or agent self-completion claims!).
+    let truth = crate::retrieval::TruthIndex::from_snapshot(&snap);
     let mut valid_obs: Vec<u32> = Vec::new();
     let mut token_sets: Vec<BTreeSet<String>> = Vec::new();
+    let mut max_source_sensitivity: u8 = 0;
+    let mut pinned_source_entries: Vec<Value> = Vec::new();
     for &oid in &req.observation_node_ids {
         let Some(rec) = snap.records.get(&oid) else {
             return Err(format!("MISSING_OBSERVATION: node {oid} not found at {head}"));
         };
-        if rec.payload == "[REDACTED]" || is_withdrawn_current(&snap.graph, oid) {
+        if rec.payload == "[REDACTED]"
+            || is_withdrawn_current(&snap.graph, oid)
+            || truth.withdrawn.contains(&oid)
+        {
             return Err(format!("UNUSABLE_OBSERVATION: node {oid} is withdrawn or redacted"));
+        }
+        if is_quarantined_node(&snap, oid).is_some() {
+            return Err(format!(
+                "QUARANTINED_OBSERVATION_REJECTED: node {oid} is quarantined as untrusted input"
+            ));
+        }
+        if truth.superseded_by.contains_key(&oid) {
+            return Err(format!(
+                "SUPERSEDED_OBSERVATION_REJECTED: node {oid} has been superseded and cannot support current consolidation"
+            ));
         }
         let labels = node_labels_lower(&snap, oid);
         if labels.contains("proposal")
@@ -1528,6 +1544,16 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
                 "NON_EVIDENCE_OBSERVATION_REJECTED: node {oid} is a goal/proposal/completion-claim, not verified observation evidence"
             ));
         }
+        if let Some(s) = rec.metadata.get(Field::Sensitivity).map(|v| v.logical()) {
+            max_source_sensitivity = max_source_sensitivity.max(s);
+        }
+        let rec_sha = crate::retrieval::record_digest(&snap, oid).unwrap_or_default();
+        pinned_source_entries.push(json!({
+            "node_id": oid,
+            "source_revision": head,
+            "record_sha256": rec_sha,
+            "provenance": snap.graph.nodes.get(&oid).map(|c| c.provenance.as_str()).unwrap_or(""),
+        }));
         let toks: BTreeSet<String> = tokenize(&rec.payload)
             .into_iter()
             .filter(|t| t.len() >= 4)
@@ -1585,7 +1611,10 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
                         .collect()
                 })
                 .unwrap_or_default();
-            if ctargets == obs_set || crec.payload.trim().to_ascii_lowercase() == norm_new {
+            if ctargets == obs_set
+                || (crec.payload.trim().to_ascii_lowercase() == norm_new
+                    && !ctargets.is_disjoint(&obs_set))
+            {
                 return Ok(json!({
                     "status": "no_op_zero_novel_conclusions",
                     "reason": "existing_conclusion_already_covers_evidence",
@@ -1670,7 +1699,10 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
     logical_meta.insert("source_value".into(), 2u8);
     logical_meta.insert("confidence".into(), 1u8); // Plausible — NOT independently verified!
     logical_meta.insert("durability".into(), 2u8);
-    logical_meta.insert("sensitivity".into(), req.sensitivity.min(3));
+    logical_meta.insert(
+        "sensitivity".into(),
+        req.sensitivity.max(max_source_sensitivity).min(3),
+    );
     logical_meta.insert("node_kind".into(), NodeKind::Fact as u8);
     logical_meta.insert("source_kind".into(), 2u8);
     logical_meta.insert("knowledge_kind".into(), 0u8);
@@ -1695,6 +1727,19 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
     aux.metadata.insert(
         "independently_verified_outcome".into(),
         json!(false),
+    );
+    aux.metadata.insert(
+        "derivation_manifest".into(),
+        json!({
+            "schema_version": "memoria.derivation.v1",
+            "store_binding": store_binding_from_git(None),
+            "fenced_base_revision": head,
+            "derivation_method": "justified_consolidation",
+            "derivation_version": "1",
+            "completeness": "complete",
+            "candidate_state": "admitted",
+            "sources": pinned_source_entries,
+        }),
     );
     let mut aux_map = BTreeMap::new();
     aux_map.insert(next_id, aux);
@@ -1745,6 +1790,437 @@ pub fn apply_justified_consolidation(req: &ConsolidationApplyRequest) -> Result<
         "sources_disposed": false,
         "adopts_policy_without_authority": false,
         "independently_verified_outcome": false,
+    }))
+}
+
+/// Exact pinned source descriptor for version-fenced derivation (#308 Contract 1).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DerivationSourcePin {
+    pub node_id: u32,
+    pub expected_revision: String,
+    pub expected_record_sha256: String,
+    #[serde(default)]
+    pub span: Option<String>,
+    #[serde(default)]
+    pub provenance: Option<String>,
+}
+
+/// Policy disposition when a speculative derivation finishes after a source or base change (#308 Contract 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StaleDerivationDisposition {
+    #[default]
+    Reject,
+    DiscardAndRederive,
+    RetainHistorical,
+}
+
+/// Version-fenced derivation publication request capturing an explicit bounded source set (#308 Contract 1).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FencedDerivationRequest {
+    pub authorized: bool,
+    pub expected_base: String,
+    pub branch: String,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    pub sources: Vec<DerivationSourcePin>,
+    pub derived_text: String,
+    pub derivation_method: String,
+    pub derivation_version: String,
+    #[serde(default)]
+    pub audience: Option<String>,
+    #[serde(default)]
+    pub completeness: Option<String>,
+    #[serde(default)]
+    pub assumptions: Vec<String>,
+    #[serde(default)]
+    pub topic_label: Option<String>,
+    #[serde(default)]
+    pub sensitivity: u8,
+    #[serde(default)]
+    pub stale_disposition: StaleDerivationDisposition,
+    #[serde(default)]
+    pub allow_unrelated_base_rebase: bool,
+    #[serde(default)]
+    pub now_unix: Option<u64>,
+    #[serde(default)]
+    pub simulate_interrupted_before_publish: bool,
+}
+
+/// Independently recheck bounded source versions, current-use eligibility, authorization/store binding,
+/// sensitivity monotonicity, and exact destination base before admitting a derived candidate (#308 Contract 1).
+pub fn apply_version_fenced_derivation(req: &FencedDerivationRequest) -> Result<Value, String> {
+    if !req.authorized {
+        return Err("DERIVATION_AUTHORIZATION_REQUIRED: requires explicit authorized=true".into());
+    }
+    if req.sources.is_empty() {
+        return Err("EMPTY_SOURCE_SET: version-fenced derivation requires at least one pinned source".into());
+    }
+    if req.derived_text.trim().is_empty() {
+        return Ok(json!({
+            "schema_version": "memoria.derivation.v1",
+            "status": "no_op_empty_candidate",
+            "durable_writes": 0,
+            "admitted_as_current": false,
+        }));
+    }
+    if req.derivation_method.trim().is_empty() || req.derivation_version.trim().is_empty() {
+        return Err("INVALID_DERIVATION_METADATA: derivation_method and derivation_version are required".into());
+    }
+
+    let store_ctx =
+        crate::shared_domain::read_local_store_binding_context(store_binding_from_git(None));
+    if let Some(exp_store) = req.expected_store_id.as_deref() {
+        if !crate::scoped_edits::store_binding_matches(
+            exp_store,
+            store_ctx.configured_store_binding_hash.as_deref(),
+            store_ctx.configured_store_id_raw.as_deref(),
+        ) {
+            return Err("WRONG_STORE_ID: expected_store_id does not match local store binding".into());
+        }
+    }
+
+    if req.simulate_interrupted_before_publish {
+        return Ok(json!({
+            "schema_version": "memoria.derivation.v1",
+            "status": "candidate_interrupted_not_admitted",
+            "durable_writes": 0,
+            "admitted_as_current": false,
+            "candidate_state": "interrupted",
+        }));
+    }
+
+    let head = revision("HEAD")?;
+    let expected_base = revision(&req.expected_base)?;
+    let head_snap = Snapshot::load(&head)?;
+    let base_snap = Snapshot::load(&expected_base)?;
+    let head_truth = crate::retrieval::TruthIndex::from_snapshot(&head_snap);
+    let now = req.now_unix.unwrap_or(0);
+
+    let mut stale_sources: Vec<Value> = Vec::new();
+    let mut max_source_sensitivity: u8 = 0;
+    let mut verified_sources: Vec<Value> = Vec::new();
+
+    for pin in &req.sources {
+        let pinned_rev = revision(&pin.expected_revision)?;
+        let pinned_snap = if pinned_rev == expected_base {
+            &base_snap
+        } else {
+            // Verify pinned source revision existed and matched expected digest at derivation time.
+            let ps = Snapshot::load(&pinned_rev)?;
+            let ps_sha = crate::retrieval::record_digest(&ps, pin.node_id)
+                .map_err(|_| format!("PINNED_SOURCE_MISSING: node {} absent at {}", pin.node_id, pinned_rev))?;
+            if ps_sha != pin.expected_record_sha256 {
+                return Err(format!(
+                    "PINNED_SOURCE_DIGEST_MISMATCH: node {} digest at {} does not match expected_record_sha256",
+                    pin.node_id, pinned_rev
+                ));
+            }
+            &base_snap
+        };
+        if pinned_rev == expected_base {
+            let base_sha = crate::retrieval::record_digest(pinned_snap, pin.node_id)
+                .map_err(|_| format!("PINNED_SOURCE_MISSING: node {} absent at {}", pin.node_id, expected_base))?;
+            if base_sha != pin.expected_record_sha256 {
+                return Err(format!(
+                    "PINNED_SOURCE_DIGEST_MISMATCH: node {} digest at {} does not match expected_record_sha256",
+                    pin.node_id, expected_base
+                ));
+            }
+        }
+
+        // Independent publication-time recheck on current HEAD:
+        let Some(live_rec) = head_snap.records.get(&pin.node_id) else {
+            stale_sources.push(json!({"node_id": pin.node_id, "reason": "source_missing_at_head"}));
+            continue;
+        };
+        if let Some(s) = live_rec.metadata.get(Field::Sensitivity).map(|v| v.logical()) {
+            max_source_sensitivity = max_source_sensitivity.max(s);
+        }
+        let live_sha = crate::retrieval::record_digest(&head_snap, pin.node_id).unwrap_or_default();
+        if live_rec.payload == "[REDACTED]" {
+            stale_sources.push(json!({"node_id": pin.node_id, "reason": "source_redacted"}));
+            continue;
+        }
+        if is_withdrawn_current(&head_snap.graph, pin.node_id) || head_truth.withdrawn.contains(&pin.node_id) {
+            stale_sources.push(json!({"node_id": pin.node_id, "reason": "source_withdrawn"}));
+            continue;
+        }
+        if head_truth.superseded_by.contains_key(&pin.node_id) {
+            stale_sources.push(json!({
+                "node_id": pin.node_id,
+                "reason": "source_superseded",
+                "superseded_by": head_truth.superseded_by.get(&pin.node_id),
+            }));
+            continue;
+        }
+        if is_quarantined_node(&head_snap, pin.node_id).is_some() {
+            stale_sources.push(json!({"node_id": pin.node_id, "reason": "source_quarantined"}));
+            continue;
+        }
+        if now > 0 {
+            if let Some(bt) = head_snap.graph.bitemporal.get(&pin.node_id) {
+                if bt.retention_until.is_some_and(|ru| ru <= now as i64) {
+                    stale_sources.push(json!({"node_id": pin.node_id, "reason": "source_expired_retention"}));
+                    continue;
+                }
+            }
+        }
+        if live_sha != pin.expected_record_sha256 {
+            stale_sources.push(json!({
+                "node_id": pin.node_id,
+                "reason": "source_digest_changed",
+                "expected_record_sha256": pin.expected_record_sha256,
+                "current_record_sha256": live_sha,
+            }));
+            continue;
+        }
+        // Check if a newer replacement/correction edge targets this source at HEAD.
+        let labels = node_labels_lower(&head_snap, pin.node_id);
+        if labels.contains("proposal") || labels.contains("goal") || labels.contains("completion-claim") {
+            return Err(format!(
+                "NON_EVIDENCE_SOURCE_REJECTED: node {} is non-evidence ({:?})",
+                pin.node_id, labels
+            ));
+        }
+        verified_sources.push(json!({
+            "node_id": pin.node_id,
+            "source_revision": pinned_rev,
+            "record_sha256": live_sha,
+            "span": pin.span,
+            "provenance": pin.provenance.clone().or_else(|| head_snap.graph.nodes.get(&pin.node_id).map(|c| c.provenance.clone())),
+        }));
+    }
+
+    let base_moved = head != expected_base;
+    let source_drifted = !stale_sources.is_empty();
+    let needs_stale_handling = source_drifted || (base_moved && !req.allow_unrelated_base_rebase);
+
+    if needs_stale_handling {
+        match req.stale_disposition {
+            StaleDerivationDisposition::Reject => {
+                return Err(format!(
+                    "STALE_DERIVATION_REJECTED: base_moved={base_moved}, stale_sources={}",
+                    serde_json::to_string(&stale_sources).unwrap_or_default()
+                ));
+            }
+            StaleDerivationDisposition::DiscardAndRederive => {
+                return Ok(json!({
+                    "schema_version": "memoria.derivation.v1",
+                    "status": "discarded_for_rederivation",
+                    "admitted_as_current": false,
+                    "durable_writes": 0,
+                    "expected_base": expected_base,
+                    "current_head": head,
+                    "base_moved": base_moved,
+                    "stale_sources": stale_sources,
+                    "sources_disposed": false,
+                }));
+            }
+            StaleDerivationDisposition::RetainHistorical => {
+                // Explicitly retain ONLY as historical/stale (NEVER current knowledge!).
+            }
+        }
+    }
+
+    let retain_historical = needs_stale_handling
+        && req.stale_disposition == StaleDerivationDisposition::RetainHistorical;
+
+    // Enforce monotonic sensitivity: derived output can never downgrade below its highest-sensitivity source.
+    let effective_sensitivity = req.sensitivity.max(max_source_sensitivity).min(3);
+    if req.sensitivity < max_source_sensitivity && req.audience.as_deref() == Some("public") {
+        return Err(format!(
+            "SENSITIVITY_DOWNGRADE_REJECTED: source sensitivity {max_source_sensitivity} cannot be downgraded to public"
+        ));
+    }
+
+    // Allocate node & labels cleanly on current HEAD.
+    let next_id = head_snap.records.keys().copied().max().unwrap_or(0) + 1;
+    let mut next_lid = head_snap.graph.labels.keys().copied().max().unwrap_or(0);
+    let mut new_labels = BTreeMap::new();
+    let mut label_ids = BTreeSet::new();
+    let mut ensure_label = |name: &str| {
+        if let Some((&lid, _)) = head_snap
+            .graph
+            .labels
+            .iter()
+            .find(|(_, v)| v.eq_ignore_ascii_case(name))
+        {
+            label_ids.insert(lid);
+        } else {
+            next_lid += 1;
+            new_labels.insert(next_lid, name.to_owned());
+            label_ids.insert(next_lid);
+        }
+    };
+    ensure_label("derived-observation");
+    if retain_historical {
+        ensure_label("historical-speculative");
+    }
+    if let Some(ref tl) = req.topic_label {
+        if !tl.trim().is_empty() {
+            ensure_label(tl.trim());
+        }
+    }
+
+    let source_id = head_snap.graph.sources.keys().copied().next().unwrap_or(1);
+    let mut new_sources = BTreeMap::new();
+    if !head_snap.graph.sources.contains_key(&source_id) {
+        new_sources.insert(source_id, "derivation-engine".into());
+    }
+    let time_id = head_snap.graph.times.keys().copied().next().unwrap_or(1);
+    let mut new_times = BTreeMap::new();
+    if !head_snap.graph.times.contains_key(&time_id) {
+        new_times.insert(time_id, "2026-12-30T00:00:00Z".into());
+    }
+
+    let mut edges: Vec<Edge> = req
+        .sources
+        .iter()
+        .map(|pin| Edge {
+            kind: "derived_from".into(),
+            target: pin.node_id,
+            reason: Some(if retain_historical {
+                "retained_historical_speculative_derivation".into()
+            } else {
+                "version_fenced_derivation".into()
+            }),
+            asserted_by: Some(format!("{}@{}", req.derivation_method, req.derivation_version)),
+            evidence_ref: None,
+            source_revision: Some(pin.expected_revision.clone()),
+        })
+        .collect();
+    edges.sort_by_key(|e| e.target);
+
+    let mut logical_meta = BTreeMap::new();
+    logical_meta.insert("importance".into(), 2u8);
+    logical_meta.insert("priority".into(), 1u8);
+    logical_meta.insert("source_value".into(), 2u8);
+    logical_meta.insert("confidence".into(), 1u8); // Plausible — candidate output is not verified truth!
+    logical_meta.insert("durability".into(), 2u8);
+    logical_meta.insert("sensitivity".into(), effective_sensitivity);
+    logical_meta.insert("node_kind".into(), NodeKind::Fact as u8);
+    logical_meta.insert("source_kind".into(), 2u8);
+    logical_meta.insert("knowledge_kind".into(), 0u8);
+    logical_meta.insert(
+        "temporal_kind".into(),
+        if retain_historical { 1u8 } else { 2u8 }, // Historical vs Current
+    );
+    logical_meta.insert("derivation_kind".into(), DerivationKind::Synthesized as u8);
+    logical_meta.insert(
+        "maintenance_state".into(),
+        if retain_historical {
+            MaintenanceState::Stale as u8
+        } else {
+            MaintenanceState::Current as u8
+        },
+    );
+    let classification =
+        explicit_form_from_logical_map(&logical_meta).map_err(|e| format!("{e}"))?;
+
+    let mut aux = AuxiliaryRecord {
+        node_id: next_id,
+        ..Default::default()
+    };
+    aux.metadata.insert(
+        "derivation_manifest".into(),
+        json!({
+            "schema_version": "memoria.derivation.v1",
+            "store_binding": store_ctx.configured_store_binding_hash,
+            "expected_base_revision": expected_base,
+            "exact_destination_base": head,
+            "rebased_over_unrelated_commits": base_moved && !retain_historical,
+            "derivation_method": req.derivation_method,
+            "derivation_version": req.derivation_version,
+            "audience": req.audience,
+            "completeness": req.completeness.as_deref().unwrap_or("complete"),
+            "candidate_state": if retain_historical { "retained_historical" } else { "admitted_current" },
+            "stale_sources": stale_sources,
+            "assumptions": req.assumptions,
+            "sources": if retain_historical {
+                req.sources.iter().map(|p| json!({
+                    "node_id": p.node_id,
+                    "source_revision": p.expected_revision,
+                    "record_sha256": p.expected_record_sha256,
+                    "span": p.span,
+                    "provenance": p.provenance,
+                })).collect::<Vec<_>>()
+            } else {
+                verified_sources
+            },
+        }),
+    );
+    let mut aux_map = BTreeMap::new();
+    aux_map.insert(next_id, aux);
+
+    let mut bitemporal_map = BTreeMap::new();
+    if retain_historical {
+        bitemporal_map.insert(
+            next_id,
+            crate::bitemporal::BitemporalRecord {
+                temporal: crate::bitemporal::TemporalEnvelope {
+                    valid_until: Some(crate::bitemporal::TemporalPoint::exact(now.max(1) as i64)),
+                    known_at: Some(crate::bitemporal::TemporalPoint::exact(now as i64)),
+                    ..Default::default()
+                },
+                status: crate::bitemporal::GuidanceStatus::ReviewCandidate {
+                    reason: Some(format!("speculative_derivation_stale_at_base:{expected_base}")),
+                },
+                ..Default::default()
+            },
+        );
+    }
+
+    let cap = Capture {
+        version: VERSION,
+        base: head.clone(),
+        branch: req.branch.clone(),
+        sources: new_sources,
+        times: new_times,
+        labels: new_labels,
+        rename_labels: BTreeMap::new(),
+        attention: BTreeMap::new(),
+        attachments: BTreeMap::new(),
+        bitemporal: bitemporal_map,
+        auxiliary: aux_map,
+        nodes: vec![Input {
+            id: next_id,
+            payload: req.derived_text.clone(),
+            source: source_id,
+            time: time_id,
+            metadata: BTreeMap::new(),
+            classification: Some(classification),
+            context: Context {
+                provenance: format!("derivation:{}@{}", req.derivation_method, req.derivation_version),
+                labels: label_ids,
+                edges,
+            },
+            replaces: false,
+        }],
+        archive_now: None,
+        archive_age_secs: None,
+        auto_fetch: Some(false),
+        auto_merge: Some(false),
+        auto_push: Some(false),
+        remote: None,
+    };
+
+    let out = capture_local(cap)?;
+    Ok(json!({
+        "schema_version": "memoria.derivation.v1",
+        "status": if retain_historical { "retained_historical" } else { "admitted" },
+        "admitted_as_current": !retain_historical,
+        "commit": out["commit"],
+        "branch": out["branch"],
+        "derived_node_id": next_id,
+        "exact_destination_base": head,
+        "rebased_over_unrelated_commits": base_moved && !retain_historical,
+        "effective_sensitivity": effective_sensitivity,
+        "durable_writes": 1,
+        "sources_disposed": false,
+        "stale_sources": stale_sources,
     }))
 }
 

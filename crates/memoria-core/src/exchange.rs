@@ -332,9 +332,9 @@ pub fn export_exchange(req: &ExchangeExportRequest) -> Result<ExchangeEnvelope> 
         ExportScopeKind::FullStore
     };
 
-    // Prune dictionaries strictly to permitted nodes whenever restricted or redacted nodes exist.
+    // Prune dictionaries strictly to permitted nodes whenever restricted, redacted, or withdrawn omissions exist (#302).
     let has_redacted = snap.records.values().any(|n| n.payload == "[REDACTED]");
-    let (sources, times, labels, aliases) = if restricted || has_redacted {
+    let (sources, times, labels, aliases) = if restricted || has_redacted || withheld_count > 0 {
         let mut used_src = Set::new();
         let mut used_time = Set::new();
         let mut used_lbl = Set::new();
@@ -418,7 +418,7 @@ pub fn export_exchange(req: &ExchangeExportRequest) -> Result<ExchangeEnvelope> 
         let edges: Vec<Edge> = ctx
             .edges
             .iter()
-            .filter(|e| !restricted || allowed_ids.contains(&e.target))
+            .filter(|e| allowed_ids.contains(&e.target))
             .cloned()
             .collect();
         let auxiliary = all_aux.get(&id).cloned();
@@ -505,7 +505,7 @@ pub fn export_exchange(req: &ExchangeExportRequest) -> Result<ExchangeEnvelope> 
         payload_sha256,
     };
 
-    let counts_redacted = req.redact_omitted_counts && restricted;
+    let counts_redacted = req.redact_omitted_counts && (restricted || withheld_count > 0);
     let missing_or_withheld = MissingOrWithheldSummary {
         any_withheld: withheld_count > 0,
         counts_redacted,
@@ -840,6 +840,34 @@ pub fn verify_exchange_bundle_json(raw_json: &str) -> Result<ExchangeEnvelope> {
                     node.id
                 ));
             }
+        }
+    }
+
+    // Referential consistency check (#302): no dangling edges, orphan node labels, or dangling aliases.
+    for node in &env.nodes {
+        for edge in &node.edges {
+            if !seen_ids.contains(&edge.target) {
+                return Err(format!(
+                    "EXCHANGE_DANGLING_EDGE_TARGET: node {} edge '{}' targets omitted node {}",
+                    node.id, edge.kind, edge.target
+                ));
+            }
+        }
+        for lid in node.labels.keys() {
+            if !env.labels.contains_key(lid) {
+                return Err(format!(
+                    "EXCHANGE_DANGLING_LABEL_REF: node {} references missing label {}",
+                    node.id, lid
+                ));
+            }
+        }
+    }
+    for (alias, lid) in &env.aliases {
+        if !env.labels.contains_key(lid) {
+            return Err(format!(
+                "EXCHANGE_DANGLING_ALIAS_TARGET: alias '{}' targets missing label {}",
+                alias, lid
+            ));
         }
     }
 

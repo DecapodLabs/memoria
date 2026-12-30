@@ -872,17 +872,34 @@ fn write_atomic_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 }
 
 /// Load existing local conversation index and checkpoint from `index_dir`.
+/// Fails closed on incompatible index or checkpoint schema versions (#308 Contract 2/4).
 pub fn load_local_index(index_dir: &Path) -> Result<(LocalConversationIndex, IndexCheckpoint)> {
     let (idx_path, ckpt_path) = index_paths(index_dir);
-    let idx = if idx_path.exists() {
+    let idx: LocalConversationIndex = if idx_path.exists() {
         let bytes = fs::read(&idx_path).map_err(|e| format!("read index failed: {e}"))?;
-        serde_json::from_slice(&bytes).map_err(|e| format!("parse index failed: {e}"))?
+        let parsed: LocalConversationIndex =
+            serde_json::from_slice(&bytes).map_err(|e| format!("parse index failed: {e}"))?;
+        if parsed.schema_version != LOCAL_CONV_INDEX_SCHEMA {
+            return Err(format!(
+                "INCOMPATIBLE_LOCAL_INDEX_SCHEMA: expected '{LOCAL_CONV_INDEX_SCHEMA}', found '{}'",
+                parsed.schema_version
+            ));
+        }
+        parsed
     } else {
         LocalConversationIndex::new("")
     };
-    let ckpt = if ckpt_path.exists() {
+    let ckpt: IndexCheckpoint = if ckpt_path.exists() {
         let bytes = fs::read(&ckpt_path).map_err(|e| format!("read checkpoint failed: {e}"))?;
-        serde_json::from_slice(&bytes).map_err(|e| format!("parse checkpoint failed: {e}"))?
+        let parsed: IndexCheckpoint =
+            serde_json::from_slice(&bytes).map_err(|e| format!("parse checkpoint failed: {e}"))?;
+        if parsed.schema_version != LOCAL_CONV_CHECKPOINT_SCHEMA {
+            return Err(format!(
+                "INCOMPATIBLE_LOCAL_CHECKPOINT_SCHEMA: expected '{LOCAL_CONV_CHECKPOINT_SCHEMA}', found '{}'",
+                parsed.schema_version
+            ));
+        }
+        parsed
     } else {
         IndexCheckpoint {
             schema_version: LOCAL_CONV_CHECKPOINT_SCHEMA.to_string(),
@@ -1103,6 +1120,23 @@ fn extract_text_content(val: &Value) -> Option<String> {
                         .map(value_compact_string)
                         .unwrap_or_default();
                     parts.push(format!("[tool_result] {out}"));
+                } else if matches!(
+                    btype,
+                    "image" | "image_url" | "audio" | "input_audio" | "file" | "document"
+                ) {
+                    // Preserve non-text observations with deterministic content digest (#308 Contract 2).
+                    let media = obj
+                        .get("media_type")
+                        .or_else(|| obj.get("mime_type"))
+                        .or_else(|| obj.get("source").and_then(|s| s.get("media_type")))
+                        .and_then(Value::as_str)
+                        .unwrap_or("application/octet-stream");
+                    let canonical = serde_json::to_vec(item).unwrap_or_default();
+                    let digest = sha256_hex(&canonical);
+                    parts.push(format!(
+                        "[non_text_observation:{btype}:{media}:sha256={}]",
+                        &digest[..16]
+                    ));
                 }
             }
         }
@@ -2819,18 +2853,27 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
             let prev_ckpt = ckpt.files.get(&file_key).cloned();
 
             // Fast skip when unchanged, WITH content_sha256 verification for same-size files
-            // so same-size in-place rewrites within the same mtime tick are NEVER missed (#159)!
+            // so same-size in-place rewrites within the same mtime tick are NEVER missed (#159),
+            // and unchanged files with unresolved gaps preserve their prior gaps/quarantine without churn (#308).
             if let Some(ref pc) = prev_ckpt {
-                if !pc.has_unresolved_gap && pc.size_bytes == size_bytes {
+                if pc.size_bytes == size_bytes {
                     let same_content = match (&pc.content_sha256, root.adapter) {
                         (Some(prev_sha), AdapterKind::CodexJsonl | AdapterKind::ClaudeCodeJsonl | AdapterKind::ChatExport) => {
                             file_content_sha256(&file_canon).ok().as_deref() == Some(prev_sha.as_str())
                         }
-                        _ => pc.mtime_ns == mtime_ns,
+                        _ => !pc.has_unresolved_gap && pc.mtime_ns == mtime_ns,
                     };
                     if same_content {
                         counts.files_skipped_unchanged += 1;
                         total_files_skipped += 1;
+                        if pc.has_unresolved_gap {
+                            for g in ckpt.gaps.iter().filter(|g| g.source_file_key == file_key) {
+                                new_gaps.push(g.clone());
+                            }
+                            for q in ckpt.quarantine.iter().filter(|q| q.source_file_key == file_key) {
+                                new_quarantine.push(q.clone());
+                            }
+                        }
                         continue;
                     }
                 }
@@ -3223,17 +3266,32 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
         per_source.push(counts);
     }
 
-    idx.generation += 1;
-    idx.cache_epoch += 1;
-    ckpt.generation = idx.generation;
-    // Correlate tool calls with tool results by stable tool_call_id across each thread (#159).
-    correlate_tool_executions(&mut idx);
+    let any_work_or_state_change = req.force_rebuild
+        || per_source.iter().any(|c| {
+            c.turns_indexed > 0
+                || c.turns_updated > 0
+                || c.turns_deleted_at_source > 0
+                || c.files_unavailable > 0
+        })
+        || ckpt.gaps != new_gaps
+        || ckpt.quarantine != new_quarantine
+        || idx.generation != ckpt.generation
+        || idx.generation == 0;
 
-    ckpt.gaps = new_gaps;
-    ckpt.quarantine = new_quarantine;
+    if any_work_or_state_change {
+        idx.generation = idx.generation.max(ckpt.generation) + 1;
+        idx.cache_epoch += 1;
+        ckpt.generation = idx.generation;
+        // Correlate tool calls with tool results by stable tool_call_id across each thread (#159).
+        correlate_tool_executions(&mut idx);
+
+        ckpt.gaps = new_gaps;
+        ckpt.quarantine = new_quarantine;
+    }
 
     if !req.preview {
         let (idx_path, ckpt_path) = index_paths(index_dir);
+        let needs_persist = any_work_or_state_change || !idx_path.exists() || !ckpt_path.exists();
         match req.crash_point {
             CrashPoint::BeforeIndexWrite => {
                 return Err("injected_crash:before_index_write".into());
@@ -3248,8 +3306,10 @@ pub fn index_local_conversations(req: &IndexConversationsRequest) -> Result<Inde
                 return Err("injected_crash:after_checkpoint".into());
             }
             CrashPoint::None => {
-                write_atomic_json(&idx_path, &idx)?;
-                write_atomic_json(&ckpt_path, &ckpt)?;
+                if needs_persist {
+                    write_atomic_json(&idx_path, &idx)?;
+                    write_atomic_json(&ckpt_path, &ckpt)?;
+                }
             }
         }
     }
@@ -3311,12 +3371,23 @@ fn apply_indexed_turn(
             counts.turns_deduplicated += 1;
             return Some(ckey);
         }
-        // In-place edit of same revision -> bump revision to preserve history!
+        // In-place edit of same revision -> first verify this exact edited text wasn't already
+        // persisted in a higher revision before a crash between index.json and checkpoint.json (#308 Contract 2)!
         if existing.text_sha256 != turn.text_sha256 {
+            let logical_key = turn.identity.logical_turn_key();
+            if let Some((already_key, _)) = idx.turns.iter().find(|(_, t)| {
+                t.identity.logical_turn_key() == logical_key
+                    && t.text_sha256 == turn.text_sha256
+                    && t.lifecycle == TurnLifecycleState::Active
+            }) {
+                let matched = already_key.clone();
+                counts.turns_deduplicated += 1;
+                return Some(matched);
+            }
             let max_rev = idx
                 .turns
                 .values()
-                .filter(|t| t.identity.logical_turn_key() == turn.identity.logical_turn_key())
+                .filter(|t| t.identity.logical_turn_key() == logical_key)
                 .map(|t| t.identity.revision)
                 .max()
                 .unwrap_or(turn.identity.revision);

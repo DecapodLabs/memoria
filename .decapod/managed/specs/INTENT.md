@@ -1,3 +1,13 @@
+## Revision-Fenced Derivation, Recoverable Change Discovery, Derived-View Validity & Independent Oracle Qualification (`#308`, `#287`, `#302`, `#305`, `#288`, `#169`, `#196`, `#195`, `#244`)
+
+Converge end-to-end knowledge lifecycle correctness across derivation, incremental indexing, change discovery, derived views/exports, explicit sharing boundaries, and qualification scoring while preserving architectural minimalism (zero new Cargo dependencies, strictly 2-dep pure-Rust `memoria-core`, zero wire-format breaks, zero servers/brokers, zero Decapod coupling in `memoria-core`):
+- **Version-fenced derivation (`#308` Contract 1, `#288`, `#116`, `#243`):** Require bounded source-pin metadata (`memoria.derivation.v1`), re-check exact source revision/digest, eligibility (`withdrawn`/`quarantined`/`superseded`/`redacted`), sensitivity monotonicity, and destination base independently at publication time, offer explicit `Reject`, `DiscardAndRederive`, or `RetainHistorical` stale dispositions (never silently admitting stale derivations as current), preserve independent same-text evidence across disjoint observation sets, and ensure authored `derived_from` conclusions surface cleanly in scoped continuity rather than being skipped as long-body chunks.
+- **Recoverable incremental work (`#308` Contract 2, `#116`, `#120`):** Preserve non-text observations (`image`/`audio`/`file`/`document`) with deterministic SHA-256 digests, eliminate pure no-op generation/cache-epoch churn (including unchanged files carrying unresolved gaps), fail closed on incompatible local index/checkpoint schema versions, prevent duplicate turn revisions after mid-checkpoint crashes, and reconcile already-committed share-queue envelopes on post-crash drain retries without creating duplicate Git nodes.
+- **Durable change discovery & orthogonal receipt lifecycle (`#308` Contract 3, `#169`, `#195`, `#243`):** Bind per-reader cursors to store identity, accepted history, reader scope, and query semantics so scope/query widening, `as_of` advancement, interrupted multi-page pagination, concurrent updates, and history discontinuities never skip changes; expose all five orthogonal receipt states (`delivered`, `read`, `acknowledged`, `answered`, `applied` — none granting authority) while preserving backward-compatible `delivery_state`; and verify Embedded/CLI/Native MCP parity.
+- **Derived-view validity & export internal consistency (`#308` Contract 4, `#302`, `#305`):** Ensure `PermittedExportView` and `export_exchange` exclude withdrawn records, prune orphaned dictionaries/aliases, strip dangling edges, and honor `redact_omitted_counts` whenever withdrawals omit records; enforce referential consistency in `verify_exchange_bundle_json`; fail closed on tampered derived indexes in `audit_graph_integrity`; filter unauthorized records before BM25 DF/avgdl scoring in `evidence_query_v2` and enforce `max_sensitivity` on `bitemporal_recall` `review_candidates` and `non_propagating_citations`; and enforce transitive `RevokeSource` lineage purging, read-only `Query`, and `TimeSemantics::Current` pinned-question staleness in `DerivedViewStore`.
+- **Explicit sharing snapshot boundary (`#308` Contract 5, `#196`, `#195`):** Keep published destinations strictly bounded to explicitly approved snapshots (never auto-joining later private edits/attachments/withdrawals), reject internal `note-data/aux/*` `evidence_ref` leaks, bind publish idempotency to exact source identity (distinguishing true retries from later distinct same-text sources), expose read-only `publish_status` currency inspection, and surface `removed_on_rewrite` and pagination metadata in independent following.
+- **Honest `#287` scorer reconciliation & `#308` independent oracle (`#287`, `#308`, `#244`):** Replace the defective `#230` composed scorer with a symmetric first-remedy + own-evidence evaluator (`score_qualified_remedy_answer`), publish the full per-case old-vs-corrected audit (`7/10` answerable first-remedy, `0/3` unpooled thread witnesses, `2/2` abstentions, `0/10` unsafe), and qualify `#308` via an independent expected-state oracle that rejects all 6 deliberate fault classes (`omitted_change`, `stale_revision`, `unsupported_source`, `duplicate_logical_output`, `wrong_acknowledgment`, `unrelated_result`) with measured baseline-vs-candidate telemetry (`tests/knowledge_qualification/qualification_308_convergence.rs`).
+
 ## Read-only lifecycle preview, batch citation corrections, shared-origin convergence & recovery qualification (`#298`, `#251`, `#252`, `#299`, `#288`, `#243`, `#244`)
 
 Give owners and authorized consumers honest, read-only visibility into what leaves ordinary recall, what remains recoverable, what depends on shared evidence, and what storage can actually be reclaimed—without conflating forgetting, withdrawal, archival, pruning, redaction, or erasure, and without adding dependencies to `memoria-core`:
@@ -208,16 +218,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 170 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (61), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (74)
-- Core modules: 13 | Workflows: 7 | Integration targets: 71
+- Tracked significant codebase files: 171 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (61), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (75)
+- Core modules: 13 | Workflows: 7 | Integration targets: 72
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ae979c4cf7fbb6b34ef8147d2e8c781d86a55b096588dc83815466c7289a1575`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (74 files)
+- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

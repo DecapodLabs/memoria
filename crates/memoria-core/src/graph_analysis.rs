@@ -889,12 +889,16 @@ pub fn audit_graph_integrity(rev: &str, check_derived_index: bool) -> Result<Jso
 
     // Validate every datagram blob.
     let mut valid_record_ids = Set::new();
+    let mut redacted_record_ids = Set::new();
     if !node_oids.is_empty() {
         let oids: Vec<String> = node_oids.iter().map(|(_, o)| o.clone()).collect();
         if let Ok(blobs) = cat_file_batch(&oids) {
             for ((nid, _), blob) in node_oids.iter().zip(blobs.into_iter()) {
                 match Datagram::decode(&blob, &refs) {
-                    Ok(_) => {
+                    Ok(rec) => {
+                        if rec.payload == "[REDACTED]" {
+                            redacted_record_ids.insert(*nid);
+                        }
                         valid_record_ids.insert(*nid);
                     }
                     Err(e) => {
@@ -977,19 +981,24 @@ pub fn audit_graph_integrity(rev: &str, check_derived_index: bool) -> Result<Jso
     }
 
     if check_derived_index {
-        match inspect_index(&commit, &valid_record_ids) {
-            Ok(status)
-                if matches!(
-                    status,
-                    "corrupt" | "stale" | "unavailable" | "incompatible_index_identity"
-                ) =>
-            {
+        let index_expected_ids: Set<u32> = valid_record_ids
+            .iter()
+            .copied()
+            .filter(|id| {
+                !redacted_record_ids.contains(id)
+                    && !parsed_graph
+                        .as_ref()
+                        .is_some_and(|g| crate::bitemporal::is_withdrawn_current(g, *id))
+            })
+            .collect();
+        match inspect_index(&commit, &index_expected_ids) {
+            Ok(status) if matches!(status, "verified" | "absent") => {}
+            Ok(status) => {
                 integrity_errors.push(json!({
                     "code": "DERIVED_INDEX_CORRUPT_OR_STALE",
                     "detail": status,
                 }));
             }
-            Ok(_) => {}
             Err(e) => {
                 integrity_errors.push(json!({
                     "code": "DERIVED_INDEX_CORRUPT_OR_STALE",
