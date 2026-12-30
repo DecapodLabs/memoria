@@ -347,20 +347,20 @@ fn claim_support_requirement(
     }
 }
 
+fn withdrawal_targets(snap: &Snapshot) -> impl Iterator<Item = u32> + '_ {
+    snap.graph
+        .nodes
+        .iter()
+        .filter(|(src, _)| snap.records.get(src).is_some_and(|r| r.payload != "[REDACTED]"))
+        .flat_map(|(_, ctx)| &ctx.edges)
+        .filter(|e| EdgeKind::classify(&e.kind) == EdgeKind::Withdraws)
+        .map(|e| e.target)
+}
+
 fn node_withdrawn_in_snapshot(snap: &Snapshot, id: u32) -> bool {
-    if is_withdrawn_current(&snap.graph, id) {
-        return true;
-    }
     let root = logical_assertion_root(&snap.graph, id);
-    snap.graph.nodes.iter().any(|(&src, ctx)| {
-        snap.records
-            .get(&src)
-            .is_some_and(|r| r.payload != "[REDACTED]")
-            && ctx.edges.iter().any(|e| {
-                (e.target == id || e.target == root)
-                    && EdgeKind::classify(&e.kind) == EdgeKind::Withdraws
-            })
-    })
+    is_withdrawn_current(&snap.graph, id)
+        || withdrawal_targets(snap).any(|target| target == id || target == root)
 }
 
 /// Analyze shared origins across a bounded set of claims at a pinned accepted revision (#252).
@@ -1051,9 +1051,15 @@ pub fn detect_derived_nodes_losing_basis(
     extra_withdrawn_ids: &BTreeSet<u32>,
 ) -> BTreeSet<u32> {
     let mut losing = BTreeSet::new();
+    // Index the explicit edges once for the whole snapshot, including
+    // logical assertion roots. The traversal may visit a shared source often.
+    let targets: BTreeSet<_> = withdrawal_targets(snap).collect();
     let is_removed = |id: u32| -> bool {
         extra_withdrawn_ids.contains(&id)
-            || node_withdrawn_in_snapshot(snap, id)
+            || is_withdrawn_current(&snap.graph, id)
+            || (!targets.is_empty()
+                && (targets.contains(&id)
+                    || targets.contains(&logical_assertion_root(&snap.graph, id))))
             || snap
                 .records
                 .get(&id)

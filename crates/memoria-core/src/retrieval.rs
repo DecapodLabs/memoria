@@ -1913,6 +1913,7 @@ pub(crate) struct TruthIndex {
     pub(crate) superseded_by: Map<u32, Vec<u32>>,
     pub(crate) contradicts: Map<u32, Set<u32>>,
     pub(crate) withdrawn: Set<u32>,
+    unsupported: Set<u32>,
     pub(crate) resolved_nodes: Set<u32>,
 }
 
@@ -1926,43 +1927,49 @@ struct ClaimResolution {
     broken_chain: bool,
 }
 
+/// A withdrawal applies to the full logical assertion in both recall and export.
+pub(crate) fn current_withdrawals(snap: &Snapshot) -> Set<u32> {
+    use crate::bitemporal::{is_withdrawn_current, logical_assertion_root};
+    use crate::edges::EdgeKind;
+
+    let mut roots = Set::new();
+    for (&id, ctx) in &snap.graph.nodes {
+        let mut targets = ctx
+            .edges
+            .iter()
+            .filter(|e| EdgeKind::classify(&e.kind) == EdgeKind::Withdraws)
+            .peekable();
+        if targets.peek().is_some() && !TruthIndex::is_quarantined_text(snap, id) {
+            roots.extend(targets.map(|edge| logical_assertion_root(&snap.graph, edge.target)));
+        }
+    }
+    snap.records
+        .keys()
+        .copied()
+        .filter(|&id| {
+            is_withdrawn_current(&snap.graph, id)
+                || (!roots.is_empty() && roots.contains(&logical_assertion_root(&snap.graph, id)))
+        })
+        .collect()
+}
+
 impl TruthIndex {
     pub(crate) fn from_snapshot(snap: &Snapshot) -> Self {
         let mut superseded_by: Map<u32, Vec<u32>> = Map::new();
         let mut contradicts: Map<u32, Set<u32>> = Map::new();
-        let mut withdrawn: Set<u32> = Set::new();
+        let withdrawn = current_withdrawals(snap);
 
-        // Pass 1: collect withdrawals (both explicit `withdraws` edges and bitemporal withdrawals).
+        // Withdrawal stops a correction serving as evidence. Its predecessor
+        // stays superseded even when there is no longer a visible replacement.
         for (&id, ctx) in &snap.graph.nodes {
-            if crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
-                withdrawn.insert(id);
-            }
             if Self::is_quarantined_text(snap, id) {
-                continue;
-            }
-            for edge in &ctx.edges {
-                if crate::edges::EdgeKind::classify(&edge.kind) == crate::edges::EdgeKind::Withdraws
-                {
-                    for member in
-                        crate::bitemporal::logical_assertion_members(&snap.graph, edge.target)
-                    {
-                        withdrawn.insert(member);
-                    }
-                    withdrawn.insert(edge.target);
-                }
-            }
-        }
-
-        // Pass 2: collect supersession and explicit contradiction adjacency first.
-        for (&id, ctx) in &snap.graph.nodes {
-            if withdrawn.contains(&id) || Self::is_quarantined_text(snap, id) {
                 continue;
             }
             for edge in &ctx.edges {
                 let kind = crate::edges::EdgeKind::classify(&edge.kind);
                 if kind.is_supersession() {
                     superseded_by.entry(edge.target).or_default().push(id);
-                } else if kind.is_contradiction() {
+                } else if kind.is_contradiction() && !withdrawn.contains(&id) {
                     contradicts.entry(id).or_default().insert(edge.target);
                     contradicts.entry(edge.target).or_default().insert(id);
                 }
@@ -2062,6 +2069,7 @@ impl TruthIndex {
         Self {
             superseded_by,
             contradicts,
+            unsupported: crate::shared_origins::detect_derived_nodes_losing_basis(snap, &withdrawn),
             withdrawn,
             resolved_nodes,
         }
@@ -2100,18 +2108,15 @@ impl TruthIndex {
         )
     }
 
-    fn has_live_supersessor(&self, snap: &Snapshot, id: u32) -> bool {
-        self.superseded_by.get(&id).is_some_and(|nexts| {
-            nexts
-                .iter()
-                .any(|nid| snap.records.contains_key(nid) && !self.withdrawn.contains(nid))
-        })
+    fn is_superseded(&self, id: u32) -> bool {
+        self.superseded_by.contains_key(&id)
     }
 
     fn is_active_claim(&self, snap: &Snapshot, id: u32) -> bool {
         !self.withdrawn.contains(&id)
+            && !self.unsupported.contains(&id)
             && !Self::is_suppressed_record(snap, id)
-            && !self.has_live_supersessor(snap, id)
+            && !self.is_superseded(id)
     }
 
     fn is_unresolved_contradiction(&self, a: u32, b: u32) -> bool {
@@ -2147,6 +2152,10 @@ impl TruthIndex {
         if !nexts.is_empty() {
             res.superseded_from.insert(curr);
             for nxt in nexts {
+                if self.withdrawn.contains(&nxt) {
+                    res.broken_chain = true;
+                    continue;
+                }
                 if path.contains(&nxt) {
                     res.cycle_detected = true;
                     continue;
@@ -2228,7 +2237,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
 
     let mut merged: Map<u32, Candidate> = Map::new();
     for (&id, _node) in &snap.records {
-        if dismissed.contains(&id) || crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+        if dismissed.contains(&id) || truth.withdrawn.contains(&id) {
             continue;
         }
         let ctx = &snap.graph.nodes[&id];
@@ -2274,7 +2283,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
         // Resolve explicit supersession, contradiction, and maintenance state (#82).
         let resolution = truth.resolve_claim(&snap, id);
         for &term_id in &resolution.terminals {
-            if dismissed.contains(&term_id) {
+            if dismissed.contains(&term_id) || truth.unsupported.contains(&term_id) {
                 continue;
             }
             if matches!(
@@ -2544,7 +2553,7 @@ pub fn evidence_query_filtered(
         let Some(rec) = snap.records.get(&id) else {
             return false;
         };
-        if rec.payload == "[REDACTED]" || crate::bitemporal::is_withdrawn_current(&snap.graph, id) {
+        if rec.payload == "[REDACTED]" || truth.withdrawn.contains(&id) {
             return false;
         }
         predicate.is_none_or(|pred| pred.matches(rec.metadata))
@@ -2595,8 +2604,6 @@ pub fn evidence_query_filtered(
     }
 
     let mut resolved_map: Map<u32, ResolvedEvidence> = Map::new();
-    let derived_lost_basis =
-        crate::shared_origins::detect_derived_nodes_losing_basis(&snap, &truth.withdrawn);
     let mut any_cycle = false;
     let mut any_budget_exceeded = false;
     let mut any_broken_chain = false;
@@ -2619,7 +2626,7 @@ pub fn evidence_query_filtered(
                 any_restricted_terminal = true;
                 continue;
             }
-            if derived_lost_basis.contains(&term_id) {
+            if truth.unsupported.contains(&term_id) {
                 any_withdrawn_basis_lost = true;
                 continue;
             }
@@ -3041,6 +3048,16 @@ pub fn build_inclusion_evidence(
 /// Distinguishes inclusion and signature verification from whether the claim is currently
 /// active, superseded, withdrawn, disputed, or redacted at the inspected snapshot.
 pub fn record_applicability_at_snapshot(snap: &Snapshot, id: u32) -> Value {
+    record_applicability_reader(snap)(id)
+}
+
+/// Resolve multiple recall matches against one pinned set of evidence.
+pub fn record_applicability_reader(snap: &Snapshot) -> impl Fn(u32) -> Value + '_ {
+    let truth = TruthIndex::from_snapshot(snap);
+    move |id| record_applicability(snap, &truth, id)
+}
+
+fn record_applicability(snap: &Snapshot, truth: &TruthIndex, id: u32) -> Value {
     let Some(rec) = snap.records.get(&id) else {
         return json!({
             "current_applicability": "missing",
@@ -3049,7 +3066,6 @@ pub fn record_applicability_at_snapshot(snap: &Snapshot, id: u32) -> Value {
             "disputed_with": []
         });
     };
-    let truth = TruthIndex::from_snapshot(snap);
     let is_redacted = rec.payload == "[REDACTED]";
     let is_withdrawn =
         crate::bitemporal::is_withdrawn_current(&snap.graph, id) || truth.withdrawn.contains(&id);
@@ -3061,6 +3077,7 @@ pub fn record_applicability_at_snapshot(snap: &Snapshot, id: u32) -> Value {
         .copied()
         .filter(|sid| {
             !truth.withdrawn.contains(sid)
+                && !truth.unsupported.contains(sid)
                 && snap
                     .records
                     .get(sid)
@@ -3091,7 +3108,9 @@ pub fn record_applicability_at_snapshot(snap: &Snapshot, id: u32) -> Value {
         ("redacted", "redacted")
     } else if is_withdrawn {
         ("withdrawn", "withdrawn")
-    } else if !superseded_by.is_empty() {
+    } else if truth.unsupported.contains(&id) {
+        ("unsupported_for_current_use", "unsupported_for_current_use")
+    } else if truth.is_superseded(id) {
         ("superseded", "superseded")
     } else if !disputed_with.is_empty() {
         ("disputed", "disputed")
@@ -3165,7 +3184,8 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
         }
         let is_invalidated = rec.payload == "[REDACTED]"
             || crate::bitemporal::is_withdrawn_current(&snap.graph, id)
-            || truth.withdrawn.contains(&id);
+            || truth.withdrawn.contains(&id)
+            || truth.unsupported.contains(&id);
         if is_invalidated {
             invalidated_or_withdrawn_excluded = true;
         } else {
@@ -3186,7 +3206,9 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
             }
             continue;
         }
-        permitted_records.insert(id, rec.clone());
+        if !truth.withdrawn.contains(&id) && !truth.unsupported.contains(&id) {
+            permitted_records.insert(id, rec.clone());
+        }
     }
     let scoring_snap = Snapshot {
         graph: snap.graph.clone(),
@@ -3269,6 +3291,9 @@ pub fn evidence_query_v2(req: &EvidenceV2Request) -> Result<Value> {
                 any_superseded = true;
                 let mut permitted_nexts = Vec::new();
                 for nxt in nexts {
+                    if truth.withdrawn.contains(&nxt) || truth.unsupported.contains(&nxt) {
+                        continue;
+                    }
                     let Some(nxt_rec) = snap.records.get(&nxt) else {
                         missing_context.push("missing_successor_record".into());
                         continue;

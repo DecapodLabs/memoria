@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "b267cd0474a9f1a01d2ee767c5436cc1955d94b9",
+    "accepted_commit": "c3356f497393983c9e1f5d0540f3595f4e50e759",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,51 +140,19 @@
     }
   },
   "change": {
-    "id": "change_01MB2E63XVE8A9MCN708AC5JZ2",
-    "base_commit": "b267cd0474a9f1a01d2ee767c5436cc1955d94b9",
+    "id": "change_01MB2S0KPSY7JGPZKFV2D1HTEC",
+    "base_commit": "c3356f497393983c9e1f5d0540f3595f4e50e759",
     "target_base": "origin/main"
-  },
-  "claims": {
-    "claim-308-convergence-qualification": {
-      "statement": "Memoria #308 converges version-fenced derivation, recoverable incremental indexing & share drain, durable scoped change discovery with orthogonal 5-state receipt lifecycle, #302/#305 derived-view/export consistency & non-interference, #196/#195 explicit sharing snapshot boundaries, #287 exact first-remedy + own-evidence scorer audit, and independent expected-state oracle qualification rejecting all 6 fault classes while keeping memoria-core strictly 2-dep with zero wire breaks or struct-literal regressions.",
-      "falsifier": "Any deliberate fault class passes the independent oracle, any #287 negative scorer control passes, any #302/#305/#169/#196/#195/#288 regression fails, any new Cargo dependency is added, or decapod validate fails on the candidate.",
-      "status": "supported",
-      "proof_refs": [
-        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
-        "tests/knowledge_qualification/qualification_308_convergence.rs",
-        "tests/qualification_230_remedy_recall.rs"
-      ]
-    }
   },
   "checkpoints": [
     {
-      "id": "chk_308_convergence_v1",
-      "summary": "Memoria #308 end-to-end convergence, #287 exact first-remedy scorer audit, #302/#305/#288/#169/#196/#195 gap closures, independent expected-state oracle, and living specs updates.",
-      "input_digest": "sha256:7da10df156f7bebd79a279cde39b78a93dfad58cf65b15deaaf90e678ca92a8e",
-      "proof_refs": [
-        "tests/knowledge_qualification/qualification_308_convergence.rs",
-        "tests/qualification_230_remedy_recall.rs"
-      ]
-    },
-    {
-      "id": "chk_308_convergence_v2",
-      "summary": "Reconcile proof.required_profile.reviewed_sources_digest after inspecting full agent.init source inventory (zero obligation weakening).",
-      "input_digest": "sha256:b1417d27cc71af34294ee8ce61a5607e83438d5598ae6aa1fbe8128a6c71c2a2",
-      "proof_refs": [
-        ".decapod/config.toml"
-      ]
-    },
-    {
-      "id": "chk_308_convergence_v3",
-      "summary": "Rebind canonical spec reviews and record reviewed_sources_digest reconciliation in VALIDATION.md.",
-      "input_digest": "sha256:12dd56efc89e1ae6ab39f90e6d9565b5eed678057d0f60a6021e64db16601aa6",
-      "proof_refs": [
-        ".decapod/managed/specs/VALIDATION.md"
-      ]
+      "id": "join-source-pins",
+      "summary": "Preserve scoped readback and bind consolidated evidence to the accepted source revision (#308 #251 #60)",
+      "input_digest": "sha256:7064c8374f3718948f6fb80907b966d1c348682063dda65629935aeea732d794"
     }
   ],
   "intents": {
-    "intent:change_01MB2E63XVE8A9MCN708AC5JZ2": {
+    "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -194,14 +162,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
+      "id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
-      "refined_intent": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
+      "raw_intent": "Reconcile integrated Memoria reading, capture and lifecycle proof with #309\n\nIntegrate c9665d64 on c3356f4. Preserve current lifecycle controls, scoped retrieval, withdrawals, replay and capture verification. Qualify actual combined code. #60 #251 #302 #308",
+      "refined_intent": "Reconcile integrated Memoria reading, capture and lifecycle proof with #309\n\nIntegrate c9665d64 on c3356f4. Preserve current lifecycle controls, scoped retrieval, withdrawals, replay and capture verification. Qualify actual combined code. #60 #251 #302 #308",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -214,110 +182,190 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
+      "intent": "Reconcile c9665d64 with PR 309. Keep the unified withdrawal and derivation checks, visibility before scoring, scoped historical readback, provenance and durable pending refs. Verify the exact integration against c3356f4 with both sets of tests.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
+      "reflection": {
+        "custody_digest": "sha256:5b18c866eb82b52c5e18b34d85104b60e657d0cdc968cdfd1f9e87711e14317b",
+        "receipts": [
+          {
+            "evidence": [],
+            "input_digest": "sha256:f288703f4137a86f6fd866681cfa774c24a5bf593d73712c0bd34d6ab0edddfb",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:d52da4b0cfbb1f3c7389a8d0498b996de5e601cf4660eb911a34796d55fda7e1",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "initial",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 2,
+              "round": 1,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:fec4c328fd09e1a72b243a2004a64eae74c2b00ebb11c2093f7f916701affd7b"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "review-current-integration",
+            "touched_paths": [
+              "crates/memoria-core/src/admission.rs",
+              "crates/memoria-core/src/corrections.rs",
+              "crates/memoria-core/src/engine.rs",
+              "crates/memoria-core/src/epistemic.rs",
+              "crates/memoria-core/src/exchange.rs",
+              "crates/memoria-core/src/lifecycle.rs",
+              "crates/memoria-core/src/lifecycle_preview.rs",
+              "crates/memoria-core/src/local_conversations.rs",
+              "crates/memoria-core/src/retrieval.rs",
+              "crates/memoria-core/src/review.rs",
+              "crates/memoria-core/src/shared_origins.rs",
+              "crates/memoria-core/src/store.rs",
+              "crates/memoria-core/src/views.rs",
+              "crates/memoria-core/src/views/reading.rs",
+              "src/main.rs",
+              "src/mcp.rs",
+              "src/ops.rs",
+              "src/store.rs",
+              "tests/capture_and_lineage/capture_latency.rs",
+              "tests/capture_and_lineage/lineage_qualification.rs",
+              "tests/cli_and_distribution/dependency_review.rs",
+              "tests/collaboration/local_conversations_115_116.rs",
+              "tests/knowledge_qualification/qualification_137_167_closure.rs",
+              "tests/lifecycle_preview_298_251_252_qual.rs"
+            ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:45f9dce005a2cfcc96503a96966da9589d69d05bddd7c89743e1cb012201b617",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:958e5c7d18a7b5c40b3b310e5a634f6ddc8a68504eb46c0f0e22a3c856362e6d",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:75cc5ba94f7916082b8bae7825870ab43be1b91f70c2238772ac03d65f117513"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "join-source-pins",
+            "touched_paths": [
+              "crates/memoria-core/src/admission.rs",
+              "crates/memoria-core/src/corrections.rs",
+              "crates/memoria-core/src/engine.rs",
+              "crates/memoria-core/src/epistemic.rs",
+              "crates/memoria-core/src/exchange.rs",
+              "crates/memoria-core/src/lifecycle.rs",
+              "crates/memoria-core/src/lifecycle_preview.rs",
+              "crates/memoria-core/src/local_conversations.rs",
+              "crates/memoria-core/src/retrieval.rs",
+              "crates/memoria-core/src/review.rs",
+              "crates/memoria-core/src/shared_origins.rs",
+              "crates/memoria-core/src/store.rs",
+              "crates/memoria-core/src/views.rs",
+              "crates/memoria-core/src/views/reading.rs",
+              "src/main.rs",
+              "src/mcp.rs",
+              "src/ops.rs",
+              "src/store.rs",
+              "tests/capture_and_lineage/capture_latency.rs",
+              "tests/capture_and_lineage/lineage_qualification.rs",
+              "tests/cli_and_distribution/dependency_review.rs",
+              "tests/collaboration/local_conversations_115_116.rs",
+              "tests/knowledge_qualification/qualification_137_167_closure.rs",
+              "tests/lifecycle_preview_298_251_252_qual.rs"
+            ]
+          }
+        ],
+        "task_id": "cicd_01mb2rz7exyw4z22"
+      },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers all #308 2-dep core fixes.",
-          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
-          "spec_material_hash": "b4c657e7062fbf275e67b33cd4995ffbddb3955cee9f9ad6f72eea89c2d1bf98"
+          "reason": "The lifecycle application in crates/memoria-core/src/lifecycle_preview.rs deduplicates observation IDs before recording source pins. The existing derivation manifest binds each accepted ID to the base revision and record digest. A digest error aborts the write.",
+          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
+          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
+          "spec_material_hash": "b5e908138f6619b44cbfbbc1fae9b430beb07e4fb084ecfde2df82b4efa3fa68"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers all additive #308 interfaces.",
-          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
-          "spec_material_hash": "1dce6035a52495507b9243be038985ffa67bcd2c546669bc8a739a6e5eb8f256"
+          "reason": "A repeated observation ID in apply_justified_consolidation contributes one source pin. The sorted observation IDs, derived_from edges and manifest sources must agree. Scoped retrieval removes restricted and unsupported candidates before scoring.",
+          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
+          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
+          "spec_material_hash": "41321c2c637a0bc8dd4544bf901211d474b1bad391ba1f024bd2a56ec5c233b9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers #308 incremental recovery and publish_status.",
-          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
-          "spec_material_hash": "82ff8817efc13a9ce6963c966aa39234d4af06563dd4993315500cf16da5e8c8"
+          "reason": "Run the repository validation against the current main including qualification_308_convergence and lifecycle_preview_298_251_252_qual. The latter reloads the committed auxiliary record and recomputes both pinned source digests from the original snapshot.",
+          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
+          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
+          "spec_material_hash": "c5478aa31c1264d655c42297096115c9da3a5c28cc963ccd78b60dcea1ff9730"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Rebound after reconciling reviewed_sources_digest with zero obligation weakening; covers #308/#302/#305 security controls.",
-          "reviewed_code_fingerprint": "5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d",
-          "reviewed_diff_fingerprint": "b5f04fa5f51ff66ea6976c2a8875ee9c5634000203d387a95a95f6c29fdd0aa3",
-          "spec_material_hash": "4d6f5a7794bf9f248f7516a4593b556997ab544c7ca83f702aa269246f0b083c"
+          "reason": "Preserve the sensitivity floor and reject quarantined or superseded observations before creating a derivation manifest. A withdrawn record and its unsupported dependents cannot alter the eligible retrieval corpus.",
+          "reviewed_code_fingerprint": "3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef",
+          "reviewed_diff_fingerprint": "4a088ea18efad490ba06788341e0ca3f0f0d008193ab2c751f3369c4861f0383",
+          "spec_material_hash": "a6cde515085233e32ebef043e494ca6c1293cacbef5f30e8aaa7198d27e7bb85"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify Memoria #308 revision-fenced derivation, recoverable change discovery, scoped reader convergence, and linked #244/#288/#305/#302/#287/#167 gaps",
+      "title": "Reconcile integrated Memoria reading, capture and lifecycle proof with #309",
       "todo_ids": [
-        "code_01mb2e4t5fbf1nmb"
+        "cicd_01mb2rz7exyw4z22"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798602093Z"
+      "updated_at": "1798611074Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:dbadf684a6aa23ca23674613e00ecd990934fb5229077bf74bb4e9f2d9f36d3f",
+      "artifact_hash": "sha256:9fdc2a3a4fcf31c9ed3d71e11b4c4a70ae88f5d72001681fd830704d5b365656",
       "checks": [
         {
-          "name": "capture_and_lineage",
-          "status": "passed"
-        },
-        {
-          "name": "collaboration",
-          "status": "passed"
-        },
-        {
-          "name": "ibc_169",
-          "status": "passed"
-        },
-        {
-          "name": "knowledge_qualification",
-          "status": "passed"
-        },
-        {
-          "name": "lifecycle_preview_298_251_252_qual",
-          "status": "passed"
-        },
-        {
-          "name": "qualification_230_remedy_recall",
-          "status": "passed"
-        },
-        {
-          "name": "recall",
+          "name": "diff",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
+            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
+            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB2E64J77S6CK080J9C4VRX5",
+            "detail": "trajectory:branch_01MB2S0KXTECXGKY2F0BTXHPST",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
+            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -326,47 +374,46 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB2E64J77S6CK080J9C4VRX5": {
+          "branch_01MB2S0KXTECXGKY2F0BTXHPST": {
             "evidence_only": true,
-            "id": "branch_01MB2E64J77S6CK080J9C4VRX5",
-            "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
+            "id": "branch_01MB2S0KXTECXGKY2F0BTXHPST",
+            "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
             "steps": [
               {
-                "action": "verification",
+                "action": "trajectory.record",
+                "command": "git diff --check",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/config.toml",
-                  ".decapod/OVERRIDE.md",
-                  "docs/benchmarks/issue-230-remedy-recall-qualification.md",
-                  "crates/memoria-core/src/lifecycle.rs",
+                  "crates/memoria-core/src/lifecycle_preview.rs",
+                  "tests/knowledge_qualification/qualification_308_convergence.rs",
+                  "crates/memoria-core/src/admission.rs",
+                  "crates/memoria-core/src/corrections.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/epistemic.rs",
                   "crates/memoria-core/src/exchange.rs",
-                  "crates/memoria-core/src/graph_analysis.rs",
-                  "crates/memoria-core/src/derived_views.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/store.rs",
-                  "crates/memoria-core/src/bitemporal.rs",
-                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/lifecycle.rs",
                   "crates/memoria-core/src/lifecycle_preview.rs",
                   "crates/memoria-core/src/local_conversations.rs",
-                  "crates/memoria-core/src/share_intake.rs",
-                  "crates/memoria-core/src/ibc.rs",
-                  "crates/memoria-core/src/follow.rs",
-                  "crates/memoria-core/src/selective_publish.rs",
-                  "tests/qualification_230_remedy_recall.rs",
-                  "tests/knowledge_qualification/main.rs",
-                  "tests/knowledge_qualification/qualification_308_convergence.rs",
-                  "docs/benchmarks/issue-230-remedy-recall-qualification.md",
-                  "QUAL_308_TELEMETRY checkpoints=5 base_bytes=141671 cand_bytes=47171 base_tokens=425 cand_tokens=145 base_p50_ms=1499.32 cand_p50_ms=840.40 recovery_ms=248.48 oracle_match=5/5",
-                  "SUMMARY_287_ANSWERABLE n=10 BASE_FIRST=3/10 OLD_COMP=10/10 NEW_COMP_FIRST=7/10 NEW_COMP_OWN_EVIDENCE=4/10 REQUIRED_WITNESS=0/3 BASE_UNSAFE=5/10 COMP_UNSAFE=0/10; SUMMARY_287_ABSTENTIONS n=2 BASE_ABSTAIN=1/2 COMP_ABSTAIN=2/2"
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/review.rs",
+                  "crates/memoria-core/src/shared_origins.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/views/reading.rs",
+                  "src/main.rs",
+                  "src/mcp.rs",
+                  "src/ops.rs",
+                  "src/store.rs",
+                  "tests/capture_and_lineage/capture_latency.rs",
+                  "tests/capture_and_lineage/lineage_qualification.rs",
+                  "tests/cli_and_distribution/dependency_review.rs",
+                  "tests/collaboration/local_conversations_115_116.rs",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "tests/lifecycle_preview_298_251_252_qual.rs",
+                  "Preserve scoped readback and bind consolidated evidence to the accepted source revision (#308 #251 #60)"
                 ],
                 "proof_refs": [
-                  "knowledge_qualification",
-                  "qualification_230_remedy_recall",
-                  "ibc_169",
-                  "lifecycle_preview_298_251_252_qual",
-                  "collaboration",
-                  "recall",
-                  "capture_and_lineage"
+                  "diff"
                 ],
                 "scope": [
                   "root"
@@ -378,49 +425,55 @@
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "decapod rpc --op specs.refresh",
+        "git diff --check"
+      ],
       "destination": "pull request",
       "evidence": [
-        "QUAL_308_TELEMETRY checkpoints=5 base_bytes=141671 cand_bytes=47171 base_tokens=425 cand_tokens=145 base_p50_ms=1499.32 cand_p50_ms=840.40 recovery_ms=248.48 oracle_match=5/5",
-        "SUMMARY_287_ANSWERABLE n=10 BASE_FIRST=3/10 OLD_COMP=10/10 NEW_COMP_FIRST=7/10 NEW_COMP_OWN_EVIDENCE=4/10 REQUIRED_WITNESS=0/3 BASE_UNSAFE=5/10 COMP_UNSAFE=0/10; SUMMARY_287_ABSTENTIONS n=2 BASE_ABSTAIN=1/2 COMP_ABSTAIN=2/2"
+        "Preserve scoped readback and bind consolidated evidence to the accepted source revision (#308 #251 #60)"
       ],
       "inspected_files": [
-        ".decapod/OVERRIDE.md",
-        ".decapod/config.toml",
-        "docs/benchmarks/issue-230-remedy-recall-qualification.md"
+        "crates/memoria-core/src/lifecycle_preview.rs",
+        "tests/knowledge_qualification/qualification_308_convergence.rs"
       ],
-      "intent_id": "intent:change_01MB2E63XVE8A9MCN708AC5JZ2",
+      "intent_id": "intent:change_01MB2S0KPSY7JGPZKFV2D1HTEC",
       "modified_files": [
-        "crates/memoria-core/src/bitemporal.rs",
-        "crates/memoria-core/src/derived_views.rs",
+        "crates/memoria-core/src/admission.rs",
+        "crates/memoria-core/src/corrections.rs",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/epistemic.rs",
         "crates/memoria-core/src/exchange.rs",
-        "crates/memoria-core/src/follow.rs",
-        "crates/memoria-core/src/graph_analysis.rs",
-        "crates/memoria-core/src/ibc.rs",
         "crates/memoria-core/src/lifecycle.rs",
         "crates/memoria-core/src/lifecycle_preview.rs",
         "crates/memoria-core/src/local_conversations.rs",
         "crates/memoria-core/src/retrieval.rs",
         "crates/memoria-core/src/review.rs",
-        "crates/memoria-core/src/selective_publish.rs",
-        "crates/memoria-core/src/share_intake.rs",
+        "crates/memoria-core/src/shared_origins.rs",
         "crates/memoria-core/src/store.rs",
-        "docs/benchmarks/issue-230-remedy-recall-qualification.md",
-        "tests/knowledge_qualification/main.rs",
-        "tests/knowledge_qualification/qualification_308_convergence.rs",
-        "tests/qualification_230_remedy_recall.rs"
+        "crates/memoria-core/src/views.rs",
+        "crates/memoria-core/src/views/reading.rs",
+        "src/main.rs",
+        "src/mcp.rs",
+        "src/ops.rs",
+        "src/store.rs",
+        "tests/capture_and_lineage/capture_latency.rs",
+        "tests/capture_and_lineage/lineage_qualification.rs",
+        "tests/cli_and_distribution/dependency_review.rs",
+        "tests/collaboration/local_conversations_115_116.rs",
+        "tests/knowledge_qualification/qualification_137_167_closure.rs",
+        "tests/lifecycle_preview_298_251_252_qual.rs"
       ],
       "next_transitions": [
-        "Refine plan and declare falsifiable checks",
-        "Run plain decapod validate on single atomic commit before opening PR"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB2E64J77S6CK080J9C4VRX5",
+      "run_id": "branch_01MB2S0KXTECXGKY2F0BTXHPST",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb2e4t5fbf1nmb",
+      "task_id": "cicd_01mb2rz7exyw4z22",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

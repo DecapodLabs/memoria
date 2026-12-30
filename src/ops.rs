@@ -2908,6 +2908,9 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             "next_action": if snapshot == "remote_main" { "not found on main" } else { "No grounded notes matched this query in the current store revision." }
         }));
     }
+    let applicability = snap
+        .as_ref()
+        .map(crate::retrieval::record_applicability_reader);
     let mut matches = Vec::new();
     let mut seen_logical_roots = BTreeSet::new();
     for hit in &hits {
@@ -2986,9 +2989,15 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
             match_superseded_by,
             match_disputed_with,
             match_app_uncertain,
-        ) = match (canonical_id, &snap) {
-            (Some(nid), Some(ref s)) => {
-                let raw_app = crate::retrieval::record_applicability_at_snapshot(s, nid);
+        ) = match (canonical_id, &snap, &applicability) {
+            (Some(nid), Some(ref s), Some(resolve)) => {
+                let raw_app = resolve(nid);
+                if matches!(
+                    raw_app["current_applicability"].as_str(),
+                    Some("withdrawn" | "unsupported_for_current_use")
+                ) {
+                    continue;
+                }
                 let raw_sups: Vec<u32> = raw_app["superseded_by"]
                     .as_array()
                     .map(|arr| {
@@ -3026,14 +3035,12 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
                     .collect();
                 let app_label = if hidden_sup {
                     "uncertain"
-                } else if !permitted_sups.is_empty() {
+                } else if raw_app["current_applicability"] == "superseded" {
                     "historical_superseded"
                 } else if !permitted_disps.is_empty() {
                     "disputed"
                 } else {
                     match raw_app["current_applicability"].as_str() {
-                        Some("superseded") => "historical_superseded",
-                        Some("withdrawn") => "withdrawn",
                         Some("redacted") => "redacted",
                         Some("disputed") => "disputed",
                         _ => "current",
@@ -3041,7 +3048,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
                 };
                 (
                     app_label,
-                    !permitted_sups.is_empty(),
+                    app_label == "historical_superseded",
                     permitted_sups,
                     permitted_disps,
                     hidden_sup,

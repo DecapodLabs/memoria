@@ -1,3 +1,31 @@
+## Source pins after consolidation (#308)
+
+Readers should be able to trace a consolidation to the exact observations that supported it, even after correction or withdrawal.
+
+## Capture and historical decision reporting (#60, #251)
+
+A decision report must distinguish what was known at the requested time from a later explanation. An unresolved fork must never select a current directive. Capture must remain recoverable after a failed publication attempt. The 100 ms p95 objective remains open.
+
+## Durable single-note capture (#60)
+
+Each pending capture must remain independently recoverable through the acknowledged local Git ref, including at 52,000 nodes.
+
+## Read the evidence available at a past decision
+
+A reader can revisit an earlier engineering choice with an accepted knowledge snapshot and an observation cutoff, then explicitly request later information. Availability does not establish what an agent read, believed or used.
+
+## Completed local agent messages
+
+Recover completed local agent answers as observations under an explicit read grant. No message grants authority or automatic publication.
+
+## Dependency review pagination (#229, #103)
+
+A reader paging through a pinned review can recover every visible dependency of a decision, even when several assumptions changed together. A citation alone still does not establish reliance.
+
+## Current support after consolidation and withdrawal (#244, #251, #252, #288, #298)
+
+An owner can review a proposed conclusion, authorize it against a particular revision, and later withdraw an input. A conclusion that required that input must leave current recall. Previously superseded answers stay historical, and independent surviving observations remain available.
+
 ## Revision-Fenced Derivation, Recoverable Change Discovery, Derived-View Validity & Independent Oracle Qualification (`#308`, `#287`, `#302`, `#305`, `#288`, `#169`, `#196`, `#195`, `#244`)
 
 Converge end-to-end knowledge lifecycle correctness across derivation, incremental indexing, change discovery, derived views/exports, explicit sharing boundaries, and qualification scoring while preserving architectural minimalism (zero new Cargo dependencies, strictly 2-dep pure-Rust `memoria-core`, zero wire-format breaks, zero servers/brokers, zero Decapod coupling in `memoria-core`):
@@ -218,7 +246,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 171 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (61), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (75)
+- Tracked significant codebase files: 172 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (75)
 - Core modules: 13 | Workflows: 7 | Integration targets: 72
 <!-- decapod:codebase-contract:end -->
 
@@ -226,8 +254,8 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

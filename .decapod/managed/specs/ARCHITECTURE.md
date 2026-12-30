@@ -1,3 +1,35 @@
+## Source pins after consolidation (#308)
+
+The lifecycle application in crates/memoria-core/src/lifecycle_preview.rs deduplicates observation IDs before recording source pins. The existing derivation manifest binds each accepted ID to the base revision and record digest. A digest error aborts the write.
+
+## Capture and historical decision reporting (#60, #251)
+
+The CLI uses the core capture dispatcher for both flat and Glacier stores. Admission checks every candidate path and compares all numeric node IDs to the graph, retaining object IDs only for changed or receipt-bound records. The decision resolver applies the knowledge cutoff before building visible links and clears applicability on unresolved alternatives, including entries in explicitly requested histories.
+
+## Durable single-note capture (#60)
+
+Tree verification decodes the union of changed and receipt-bound records once against the exact candidate graph. The same metadata and payload digests feed classification admission before publication.
+
+## Historical reading
+
+`crates/memoria-core/src/views/reading.rs` intersects the existing context pack permissions at the pinned and current accepted Git revisions. It filters observations before lexical selection, considers a directly contradicting source and bounds the complete JSON reply. A revision change during the read requires retry. It writes no index, history or canonical record.
+
+## Completed local agent messages
+
+The JSONL reader recovers the latest validated thread header from the committed prefix of the existing digest snapshot. A rescan discards that identity. Completed messages enter existing redaction, deduplication and withdrawal checks.
+
+## Dependency review pagination (#229, #103)
+
+Resume within the ordered, scoped review results. A decision can have multiple witnesses, one per changed assumption. At a split, locate the last visible pair before continuing in candidate, depth and assumption order. A missing pair fails without querying any hidden record. The cursor stores no graph data.
+
+## Portable withdrawal readback (#302)
+
+Portable views and recall resolve the same logical withdrawals at a pinned revision. The permitted export view tracks filtering by sensitivity or omitted records. Exchange applies its existing narrower grant and subset checks to that view.
+
+## Current support after consolidation and withdrawal (#244, #251, #252, #288, #298)
+
+In `crates/memoria-core/src/lifecycle_preview.rs`, the preview and write paths use the same scoped eligibility and independence checks. A joint conclusion records the exact required input set, uses the existing all-of label and cites the read revision. Its author is the consolidation engine. The Git write time establishes when it was recorded. Its event time remains unknown. The `TruthIndex` in `retrieval.rs` preserves replacement history separately from current evidence and reuses `shared_origins.rs` to check for loss of support. Explicit withdrawal targets are collected once per analysis, and raw matches share a reader at the requested revision.
+
 ## `#308` End-to-End Lifecycle Convergence & Architectural Minimalism (`#308`, `#287`, `#302`, `#305`, `#288`, `#169`, `#196`, `#195`)
 
 All `#308` gap closures live directly inside existing modules of `#![forbid(unsafe_code)]` `crates/memoria-core` with zero new crates, zero wire-format changes, zero daemons/brokers, and 100% backward-compatible public request struct layouts:
@@ -339,8 +371,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

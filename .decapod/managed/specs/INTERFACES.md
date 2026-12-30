@@ -1,3 +1,35 @@
+## Source pins after consolidation (#308)
+
+A repeated observation ID in apply_justified_consolidation contributes one source pin. The sorted observation IDs, derived_from edges and manifest sources must agree. Scoped retrieval removes restricted and unsupported candidates before scoring.
+
+## Capture and historical decision reporting (#60, #251)
+
+The decision-chain response excludes future records from historical candidates and links. Unresolved alternatives report is_applicable_at_request=false and lifecycle_status=unresolved_alternatives. An explicit starting node permits history traversal without selecting a winner. Capture retains its response format and checks exact pending-ref readback in the benchmark.
+
+## Durable single-note capture (#60)
+
+The capture response is unchanged. The release benchmark checks each pending ref against the returned commit after timing the CLI. Report verification overhead separately from capture latency.
+
+## Reading set and reveal
+
+`reading-set` and `reading-reveal` accept the same JSON request with a full `revision`, Unix-second `cutoff`, `query`, `max_sensitivity` and `max_bytes`. The independent reveal reads later evidence on local `main`. The CLI refuses both operations when a cloud backend is selected. Exact observed and known times are required. The view returns whole payloads and IDs, omits diagnostic counts and reports `unknown` when nothing can be established. The budget includes the final newline. The existing `bitemporal-recall` diagnostic retains its original contract.
+
+## Completed local agent messages
+
+The codex_jsonl adapter accepts thread.started, turn.started, item.completed for agent_message with final or unspecified phase, and turn.completed. Unsupported items produce gaps. The checkpoint format remains unchanged.
+
+## Dependency review pagination (#229, #103)
+
+For review-dependencies and memoria_review_dependencies, pass pagination.next_after back as after with the same revisions, scope and traversal bounds. An integer skips a complete candidate as before. A page ending inside a candidate returns an object with candidate_id and assumption_id. If the byte limit fits no witness, inspect partial coverage and raise the budget before retrying. Existing numeric Rust requests remain valid. For split pages use review_dependencies_page with ReviewRequest<ReviewCursor>.
+
+## Portable withdrawal readback (#302)
+
+The export command accepts --redact-counts with or without a sensitivity limit or output path. A withdrawal alone makes the portable view filtered. For filtered output the flag suppresses the omitted count, as does redact_omitted_counts in exchange. A partial exchange remains ineligible as a full backup.
+
+## Current support after consolidation and withdrawal (#244, #251, #252, #288, #298)
+
+`MemoriaEngine::apply_justified_consolidation` requires explicit authorization, the expected base and compatible current inputs. Replays produce zero durable writes. The accepted predecessor is checked for amendments. New joint conclusions carry `support:all_of`. Existing claims keep their stored interpretation. At the same revision, Git recall and evidence-v2 omit unsupported conclusions from current facts. A raw historical match may show `historical_superseded` with `is_superseded` true and an empty successor list when the replacement is withdrawn.
+
 ## `#308` Additive Convergence Interfaces & Backward-Compatible Contract Extensions (`#308`, `#287`, `#302`, `#305`, `#169`, `#196`, `#195`)
 
 All existing public request structs (`ConsolidationApplyRequest`, `IndexConversationsRequest`, `IbcInboxRequest`, `IbcCursorSetRequest`, `SelectivePublishRequest`, `BitemporalRecallRequest`) retain 100% struct-literal compatibility; new `#308` controls are strictly additive:
@@ -300,8 +332,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

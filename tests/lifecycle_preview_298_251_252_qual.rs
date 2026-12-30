@@ -2025,6 +2025,11 @@ fn qual_251_decision_reversal_30_7_30_rationale_and_non_applicable_controls() {
         .unwrap();
     assert_eq!(rep_at_d2.status, DecisionApplicabilityStatus::Applicable);
     assert_eq!(rep_at_d2.applicable_decisions[0].node_id, 2);
+    assert!(rep_at_d2.applicable_decisions[0].successor_ids.is_empty());
+    assert!(rep_at_d2.non_applicable_candidates.iter().all(|d| d.node_id == 1));
+    let historical = serde_json::to_string(&rep_at_d2).unwrap();
+    assert!(!historical.contains(&rep_d3.predecessor_chain[0].change_reason));
+    assert!(!historical.contains("unaccepted draft"));
 
     // CLI & Native MCP parity for `decision-chain` + strict `-32602` rejection!
     let dc_req = DecisionChainRequest {
@@ -2111,10 +2116,30 @@ fn qual_251_decision_reversal_30_7_30_rationale_and_non_applicable_controls() {
         .unwrap();
     assert_eq!(fork_dc.status, DecisionApplicabilityStatus::UnresolvedAlternatives);
     assert!(!fork_dc.recency_selected);
+    assert!(fork_dc.predecessor_chain.is_empty());
+    assert!(fork_dc.unresolved_alternatives.iter().all(|d| {
+        !d.is_applicable_at_request
+            && d.lifecycle_status == "unresolved_alternatives"
+            && d.excluded_from_current_reason.as_deref() == Some("unresolved_alternatives")
+    }));
     assert!(
         fork_dc.applicable_decisions.is_empty(),
         "unresolved fork must not elevate a winner into applicable_decisions"
     );
+    let explicit = edge_engine
+        .decision_chain(&DecisionChainRequest {
+            revision: edge_rev.clone(),
+            start_node_id: Some(11),
+            topic_key: Some("fork".into()),
+            repository: Some("edge".into()),
+            max_sensitivity: Some(1),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(explicit.status, DecisionApplicabilityStatus::UnresolvedAlternatives);
+    assert_eq!(explicit.predecessor_chain[0].node_id, 11);
+    assert!(explicit.predecessor_chain.iter().chain(&explicit.successor_chain)
+        .all(|entry| !entry.is_applicable_at_request));
     let fork_ids: BTreeSet<u32> = fork_dc
         .unresolved_alternatives
         .iter()
@@ -2940,4 +2965,418 @@ fn qual_288_243_244_consolidation_snapshot_recovery_and_planted_fault_controls()
     println!(
         "\n=== #298/#244 QUALIFICATION TELEMETRY ===\nPREVIEW_P50_MS={p50:.2} | PREVIEW_P95_MS={p95:.2} | COLD_RECOVERY_MS={recovery_ms:.2}"
     );
+}
+
+// A shared word is not a substitute for two current observations.
+#[test]
+fn consolidation_uses_current_independent_observations_in_both_paths() {
+    let repo = TempRepo::new("consolidation-support");
+    let node = |id: u32, topic: u32, edge: Option<&str>| {
+        let edges = edge
+            .map(|kind| json!({"kind":kind,"target":id-1}))
+            .into_iter()
+            .collect::<Vec<_>>();
+        json!({"id":id,"source":1,"time":1,"payload":format!("Network router clock reading {id}"),
+          "classification":full_14d(1,11,0),
+          "context":{"labels":[1,topic,6,7],"provenance":format!("reading-{id}"),"edges":edges}})
+    };
+    let mut replay = node(10, 8, None);
+    replay["id"] = json!(11);
+    let mut sibling = node(12, 5, None);
+    sibling["context"]["labels"] = json!([1, 5, 9, 7]);
+    let mut independent = node(7, 5, None);
+    independent["id"] = json!(8);
+    independent["context"]["provenance"] = json!("reading-8");
+    let base = capture_at(
+        repo.path(),
+        json!({
+            "branch":"seed","sources":{"1":"sensor"},"times":{"1":"2024-01-01T00:00:00Z"},
+            "labels":{"1":"observation","2":"topic:dispute","3":"topic:correction",
+            "4":"topic:copy","5":"topic:current","6":"project:alpha","7":"audience:operators","8":"topic:replay","9":"project:beta"},
+            "nodes":[node(1,2,None),node(2,2,Some("contradicts")),node(3,3,None),
+                     node(4,3,Some("supersedes")),node(5,4,None),node(6,4,Some("derived_from")),
+                     node(7,5,None),independent,node(9,3,None),node(10,8,None),replay,sibling]
+        }),
+        1_797_000_000,
+    );
+    let engine = MemoriaEngine::open(repo.path()).unwrap();
+    let refs = || git_ok(repo.path(), &["show-ref"]);
+    let before = refs();
+    let preview = engine.lifecycle_preview(&Default::default()).unwrap();
+    let proposals: Vec<_> = preview
+        .consolidation_proposals
+        .iter()
+        .map(|p| p.observation_node_ids.clone())
+        .collect();
+    assert_eq!(proposals, vec![vec![4, 9], vec![7, 8]]);
+    let request = |branch: &str, ids: Vec<u32>| ConsolidationApplyRequest {
+        authorized: true,
+        expected_base: base.clone(),
+        branch: branch.into(),
+        observation_node_ids: ids,
+        conclusion_text: "Network router clock readings repeated".into(),
+        assumptions: vec![],
+        topic_label: None,
+        supersedes_conclusion_id: None,
+        sensitivity: 1,
+    };
+    for pair in [[1, 2], [3, 4], [5, 6], [4, 7], [10, 11], [7, 12]] {
+        let result = engine.apply_justified_consolidation(&request("unsupported", pair.to_vec()));
+        if let Ok(out) = result {
+            assert_eq!(out["durable_writes"], 0);
+        }
+        assert_eq!(refs(), before);
+    }
+    let mut invalid = request("not-a-conclusion", vec![7, 8]);
+    invalid.supersedes_conclusion_id = Some(5);
+    assert!(engine.apply_justified_consolidation(&invalid).is_err());
+    assert_eq!(refs(), before);
+    let mut lowered = request("less-restricted", vec![7, 8]);
+    lowered.sensitivity = 0;
+    assert!(engine.apply_justified_consolidation(&lowered).is_err());
+    assert_eq!(refs(), before);
+
+    let out = engine
+        .apply_justified_consolidation(&request("supported", vec![9, 4, 9]))
+        .unwrap();
+    assert_eq!(out["durable_writes"], 1);
+    assert_eq!(out["bound_observation_ids"], json!([4, 9]));
+    git_ok(
+        repo.path(),
+        &["merge", "--ff-only", out["branch"].as_str().unwrap()],
+    );
+    let cid = out["conclusion_node_id"].as_u64().unwrap() as u32;
+    let head = git_ok(repo.path(), &["rev-parse", "HEAD"]);
+    let snapshot = with_repo_root(repo.path(), || Snapshot::load(&head)).unwrap();
+    let aux: Value = serde_json::from_str(&git_ok(
+        repo.path(),
+        &["show", &format!("{head}:note-data/aux/{cid}.json")],
+    ))
+    .unwrap();
+    let manifest = &aux["metadata"]["derivation_manifest"];
+    assert_eq!(manifest["fenced_base_revision"], base);
+    let pins = manifest["sources"].as_array().unwrap();
+    assert_eq!(pins.len(), 2);
+    let original = with_repo_root(repo.path(), || Snapshot::load(&base)).unwrap();
+    for (pin, id) in pins.iter().zip([4, 9]) {
+        assert_eq!(pin["node_id"], id);
+        assert_eq!(pin["source_revision"], base);
+        assert_eq!(
+            pin["record_sha256"],
+            memoria::retrieval::record_digest(&original, id).unwrap()
+        );
+    }
+    let rec = &snapshot.records[&cid];
+    assert_eq!(snapshot.graph.sources[&rec.source], "consolidation-engine");
+    assert_eq!(rec.time, 0);
+    let ctx = &snapshot.graph.nodes[&cid];
+    assert!(ctx.labels.contains(&6) && ctx.labels.contains(&7));
+    assert_eq!(
+        ctx.edges.iter().map(|e| e.target).collect::<Vec<_>>(),
+        [4, 9]
+    );
+    assert!(ctx
+        .edges
+        .iter()
+        .all(|e| e.source_revision.as_deref() == Some(base.as_str())));
+    let mut recursive = request("recursive", vec![cid, 4]);
+    recursive.expected_base = head.clone();
+    let saved = refs();
+    assert!(engine.apply_justified_consolidation(&recursive).is_err());
+    assert_eq!(refs(), saved);
+    let after = engine.lifecycle_preview(&Default::default()).unwrap();
+    assert_eq!(after.expected_consolidation_durable_writes, 1);
+    assert_eq!(
+        after.consolidation_proposals[0].observation_node_ids,
+        [7, 8]
+    );
+
+    let mut correction = request("amended", vec![4, 9]);
+    correction.expected_base = head.clone();
+    correction.supersedes_conclusion_id = Some(cid);
+    assert_eq!(
+        engine.apply_justified_consolidation(&correction).unwrap()["durable_writes"],
+        0
+    );
+    assert_eq!(refs(), saved);
+    correction.conclusion_text = "Network router clock readings repeated during standby".into();
+    let amended = engine.apply_justified_consolidation(&correction).unwrap();
+    git_ok(
+        repo.path(),
+        &["merge", "--ff-only", amended["branch"].as_str().unwrap()],
+    );
+    let updated = with_repo_root(repo.path(), || Snapshot::load("HEAD")).unwrap();
+    let successor = amended["conclusion_node_id"].as_u64().unwrap() as u32;
+    assert_eq!(&updated.records[&cid], rec);
+    assert!(updated.graph.nodes[&successor]
+        .edges
+        .iter()
+        .any(|e| e.kind == "supersedes"
+            && e.target == cid
+            && e.source_revision.as_ref() == Some(&head)));
+    correction.expected_base = git_ok(repo.path(), &["rev-parse", "HEAD"]);
+    correction.conclusion_text = "Stale successor".into();
+    correction.branch = "stale".into();
+    let saved = refs();
+    assert!(engine.apply_justified_consolidation(&correction).is_err());
+    assert_eq!(refs(), saved);
+
+    // Require the complete set for a joint synthesis. An independent
+    // alternative remains eligible until the final observation is withdrawn.
+    let before_loss = capture_at(
+        repo.path(),
+        json!({
+            "branch":"independent-alternative",
+            "nodes":[{"id":30, "source":1, "time":1, "payload":"Network router clock observed",
+                "classification":full_14d(1,1,0),
+                "context":{"labels":[6,7], "provenance":"reviewer", "edges":[
+                    {"kind":"derived_from","target":4,"reason":"alternative"},
+                    {"kind":"derived_from","target":9,"reason":"alternative"}
+                ]}
+            }]
+        }),
+        1_797_000_101,
+    );
+    let withdraw = |id: u32| {
+        capture_at(
+            repo.path(),
+            json!({
+                "branch":format!("withdraw-{id}"),
+                "bitemporal":{(id.to_string()):{"status":{"state":"withdrawn","withdrawn_at":1797000200,"reason":"retracted"}}}
+            }),
+            1_797_000_200 + u64::from(id),
+        )
+    };
+    let one_lost = withdraw(4);
+    let both_lost = withdraw(9);
+    let contains = |value: &Value, id: u32| {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["node_id"] == id)
+    };
+    for (rev, joint, alternative) in [
+        (before_loss, true, true),
+        (both_lost, false, false),
+        (one_lost, false, true),
+    ] {
+        let mut req = json!({"query":"Network router clock","revision":rev,"limit":25});
+        let out = cli_env(repo.path(), &["recall"], Some(&req), &[], true);
+        req["now"] = json!(1797000500);
+        let v2 = cli_env(repo.path(), &["evidence-v2"], Some(&req), &[], true);
+        for facts in [
+            &out["evidence"]["remembered_facts"],
+            &v2["remembered_facts"],
+        ] {
+            assert!(!contains(facts, cid));
+            assert_eq!(contains(facts, successor), joint, "joint support at {rev}");
+            assert_eq!(
+                contains(facts, 30),
+                alternative,
+                "independent alternative at {rev}"
+            );
+            assert_eq!(contains(facts, 9), alternative);
+        }
+        if !joint {
+            assert!(!contains(&out["matches"], successor));
+            assert!(!v2["revision_paths"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["current_terminal_id"] == successor));
+        }
+    }
+}
+
+#[test]
+fn withdrawal_does_not_reinstate_a_superseded_observation() {
+    check_withdrawn_replacement(json!({
+        "branch":"withdrawn", "bitemporal":{
+            "2":{"status":{"state":"withdrawn","withdrawn_at":1797000020,"reason":"retracted"}}
+        }
+    }));
+    check_withdrawn_replacement(json!({
+        "branch":"withdrawn", "nodes":[{
+            "id":4, "source":1, "time":1, "payload":"Retraction",
+            "classification":full_14d(1,1,0),
+            "context":{"provenance":"station","labels":[],"edges":[{"kind":"withdraws","target":2}]}
+        }]
+    }));
+}
+
+fn check_withdrawn_replacement(withdrawal: Value) {
+    let repo = TempRepo::new("244-withdrawal");
+    let node = |id, text: &str, edges: Value| {
+        json!({
+            "id": id, "payload": text, "source": 1, "time": 1,
+            "classification": full_14d(1, 1, 0),
+            "context": {"provenance":"station", "labels":[], "edges":edges}
+        })
+    };
+    let replace = json!([{"kind":"supersedes","target":1}]);
+    let original = capture_at(
+        repo.path(),
+        json!({
+            "branch":"original", "sources":{"1":"lab"}, "times":{"1":"2026-12-10T00:00:00Z"},
+            "nodes":[node(1,"Garnet sensor reading 10",json!([]))]
+        }),
+        1_797_000_000,
+    );
+    let corrected = capture_at(
+        repo.path(),
+        json!({
+            "branch":"corrected","nodes":[node(2,"Garnet sensor reading 20",replace.clone())]
+        }),
+        1_797_000_010,
+    );
+    let withdrawn = capture_at(repo.path(), withdrawal, 1_797_000_020);
+    let export = cli_env(repo.path(), &["export", &withdrawn, "json"], None, &[], true);
+    let nodes = export["export"]["nodes"].as_array().unwrap();
+    assert!(nodes.iter().all(|n| n["id"] != 2));
+    assert!(nodes
+        .iter()
+        .flat_map(|n| n["edges"].as_array().unwrap())
+        .all(|edge| edge["target"] != 2));
+    let alternative = capture_at(
+        repo.path(),
+        json!({
+            "branch":"alternative","nodes":[node(3,"Garnet sensor reading 30",replace)]
+        }),
+        1_797_000_030,
+    );
+    let read = |rev: &str| {
+        cli_env(
+            repo.path(),
+            &["recall"],
+            Some(&json!({
+                "query":"Garnet sensor", "revision":rev
+            })),
+            &[],
+            true,
+        )
+    };
+    let ids = |response: &Value| {
+        response["remembered_facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["node_id"].as_u64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&read(&original)["evidence"]), [1]);
+    assert_eq!(ids(&read(&corrected)["evidence"]), [2]);
+    let out = read(&withdrawn);
+    assert_eq!(out["revision"], withdrawn);
+    assert!(ids(&out["evidence"]).is_empty(), "obsolete answer revived");
+    let matches = out["matches"].as_array().unwrap();
+    assert!(matches.iter().all(|item| item["node_id"] != 2));
+    let old = matches.iter().find(|item| item["node_id"] == 1).unwrap();
+    assert_eq!(old["applicability"], "historical_superseded");
+    assert_eq!(old["is_superseded"], true);
+    assert_eq!(old["superseded_by"], json!([]));
+    let newer = read(&alternative);
+    assert_eq!(ids(&newer["evidence"]), [3]);
+    for (rev, expected) in [(&withdrawn, vec![]), (&alternative, vec![3])] {
+        let answer = cli_env(
+            repo.path(),
+            &["evidence-v2"],
+            Some(&json!({
+                "revision":rev, "query":"Garnet sensor", "now":1797000100
+            })),
+            &[],
+            true,
+        );
+        assert_eq!(ids(&answer), expected);
+        assert_eq!(answer["forks"], json!([]));
+        assert!(!answer["matched_original_ids"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(2)));
+        for path in answer["revision_paths"].as_array().unwrap() {
+            for step in path["steps"].as_array().unwrap() {
+                assert_ne!(step["to_revision"], 2);
+            }
+        }
+    }
+}
+
+#[test]
+fn withdrawal_closes_export_graph_and_honors_count_redaction() {
+    let repo = TempRepo::new("withdrawal-exports");
+    let node = |id: u32, source: u32, edges: Value| {
+        json!({
+            "id":id, "source":source, "time":source, "payload":format!("Station reading {id}"),
+            "classification":full_14d(1,11,0),
+            "context":{"labels":[source],"provenance":format!("station-{id}"),"edges":edges}
+        })
+    };
+    let before = capture_at(
+        repo.path(),
+        json!({
+            "branch":"readings",
+            "sources":{"1":"retired-sensor","2":"live-sensor"},
+            "times":{"1":"2024-01-01T00:00:00Z","2":"2024-02-01T00:00:00Z"},
+            "labels":{"1":"topic:retired","2":"observation"},
+            "nodes":[node(1,1,json!([])),node(2,2,json!([])),
+                node(3,2,json!([{"kind":"derived_from","target":1},{"kind":"derived_from","target":2}]))]
+        }),
+        1_797_000_000,
+    );
+    let after = capture_at(
+        repo.path(),
+        json!({
+            "branch":"withdraw",
+            "bitemporal":{"1":{"status":{"state":"withdrawn","withdrawn_at":1797000200,"reason":"retired"}}}
+        }),
+        1_797_000_200,
+    );
+    let refs = git_ok(repo.path(), &["show-ref"]);
+    for (rev, partial) in [(&after, true), (&before, false)] {
+        let json = cli_env(repo.path(), &["export", rev, "json"], None, &[], true);
+        let exchange = cli_env(
+            repo.path(),
+            &["exchange-export"],
+            Some(&json!({"revision":rev,"redact_omitted_counts":true})),
+            &[],
+            true,
+        );
+        for view in [&json["export"], &exchange] {
+            let nodes = view["nodes"].as_array().unwrap();
+            let ids: Vec<_> = nodes.iter().map(|n| n["id"].as_u64().unwrap()).collect();
+            assert_eq!(ids, if partial { vec![2, 3] } else { vec![1, 2, 3] });
+            let edges = nodes.last().unwrap()["edges"].as_array().unwrap();
+            assert!(edges
+                .iter()
+                .all(|e| ids.contains(&e["target"].as_u64().unwrap())));
+            assert_eq!(edges.len(), if partial { 1 } else { 2 });
+            for name in ["sources", "times", "labels"] {
+                assert_eq!(view[name].get("1").is_none(), partial, "{name}");
+                assert!(view[name].get("2").is_some(), "{name}");
+            }
+        }
+        assert_eq!(json["filtered"], partial);
+        let redacted = cli_env(
+            repo.path(),
+            &["export", rev, "json", "--redact-counts"],
+            None,
+            &[],
+            true,
+        );
+        assert_eq!(
+            redacted["export"]["excluded_by_sensitivity"].is_null(),
+            partial
+        );
+        assert_eq!(
+            redacted["export"]["excluded_by_sensitivity_redacted"],
+            partial
+        );
+        assert_eq!(redacted["export"]["nodes"], json["export"]["nodes"]);
+        assert_eq!(exchange["is_lossless_backup"], !partial);
+        let omitted = &exchange["missing_or_withheld"];
+        assert_eq!(omitted["any_withheld"], partial);
+        assert_eq!(omitted["counts_redacted"], partial);
+        assert_eq!(omitted["withheld_node_count"].is_null(), partial);
+    }
+    assert_eq!(git_ok(repo.path(), &["show-ref"]), refs);
 }

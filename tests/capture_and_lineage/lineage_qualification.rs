@@ -137,7 +137,11 @@ fn percentile_us(sorted: &[u128], p: f64) -> f64 {
     sorted[idx] as f64 / 1000.0
 }
 
+// Compare each complete witness, including its direction and edge kinds.
+type Witness = (u32, u32, Vec<(u32, &'static str, u32)>);
+
 struct GeneratedCorpus {
+    expected_paths: Vec<Witness>,
     from_rev: String,
     to_rev: String,
     merged_rev: String,
@@ -185,7 +189,7 @@ fn generate_corpus(
     let dec_start = res_inter_start + res_inter_count;
     let filler_start = dec_start + decision_count;
 
-    let mut expected_visible_ids: Set<u32> = Set::new();
+    let mut expected_paths = Vec::new();
     let mut negative_control_ids: Set<u32> = Set::new();
     let mut max_datagram_bytes = 0usize;
 
@@ -289,7 +293,7 @@ fn generate_corpus(
         let id = pub_inter_start + i;
         let target = i + 1;
         posting_ids.push(id);
-        expected_visible_ids.insert(id);
+        expected_paths.push((id, target, vec![(id, "depends_on", target)]));
         graph_nodes.insert(
             id.to_string(),
             json!({
@@ -326,7 +330,11 @@ fn generate_corpus(
         let target_assumption = ((next_u64() as u32) % superseded_count) + 1;
         if bucket < 8 {
             // 40%: direct depends_on -> VISIBLE EXPECTED
-            expected_visible_ids.insert(id);
+            expected_paths.push((
+                id,
+                target_assumption,
+                vec![(id, "depends_on", target_assumption)],
+            ));
             graph_nodes.insert(
                 id.to_string(),
                 json!({
@@ -339,7 +347,15 @@ fn generate_corpus(
         } else if bucket < 12 {
             // 20%: transitive derived_from public intermediate -> VISIBLE EXPECTED
             let inter_id = pub_inter_start + ((next_u64() as u32) % superseded_count);
-            expected_visible_ids.insert(id);
+            let assumption = inter_id - pub_inter_start + 1;
+            expected_paths.push((
+                id,
+                assumption,
+                vec![
+                    (id, "derived_from", inter_id),
+                    (inter_id, "depends_on", assumption),
+                ],
+            ));
             graph_nodes.insert(
                 id.to_string(),
                 json!({
@@ -531,7 +547,8 @@ fn generate_corpus(
         from_rev,
         to_rev,
         merged_rev,
-        expected_visible_ids,
+        expected_visible_ids: expected_paths.iter().map(|path| path.0).collect(),
+        expected_paths,
         negative_control_ids,
         sample_lineage_id: 1,
         max_datagram_bytes,
@@ -583,7 +600,27 @@ fn run_qualification_checkpoint(
     let res_str = std::str::from_utf8(&res_bytes).unwrap();
     assert!(!res_str.contains("SECRET_103_RESTRICTED_INTERMEDIATE_PAYLOAD"));
     assert!(!res_str.contains("SECRET_103_PROV"));
-    assert_eq!(res["coverage"]["restricted_intermediates_encountered"], true);
+    assert_eq!(
+        res["coverage"]["restricted_intermediates_encountered"],
+        true
+    );
+
+    let check_paths = |result: &Value| {
+        let rows = result["review_candidates"].as_array().unwrap();
+        assert_eq!(rows.len(), corpus.expected_paths.len());
+        for (row, (candidate, assumption, path)) in rows.iter().zip(&corpus.expected_paths) {
+            assert_eq!(row["candidate_id"], *candidate);
+            assert_eq!(row["assumption_id"], *assumption);
+            let hops = row["witness_path"].as_array().unwrap();
+            assert_eq!(hops.len(), path.len());
+            for (hop, (from, kind, to)) in hops.iter().zip(path) {
+                assert_eq!(hop["from"], *from);
+                assert_eq!(hop["edge_kind"], *kind);
+                assert_eq!(hop["to"], *to);
+            }
+        }
+    };
+    check_paths(&res);
 
     // Exact precision & recall on visible explicit dependency paths
     let returned_ids: Set<u32> = res["review_candidates"]
@@ -656,13 +693,7 @@ fn run_qualification_checkpoint(
         })),
         true,
     );
-    let merged_ids: Set<u32> = merged_res["review_candidates"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| c["candidate_id"].as_u64().unwrap() as u32)
-        .collect();
-    assert_eq!(merged_ids, returned_ids);
+    check_paths(&merged_res);
 
     // Warm query timing + variance
     let mut warm_us = Vec::with_capacity(warm_runs);

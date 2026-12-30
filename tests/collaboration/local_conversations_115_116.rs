@@ -478,3 +478,69 @@ fn issue_116_incremental_crash_safe_checkpoints_gaps_and_revocation() {
         .values()
         .all(|t| t.identity.thread_id != "thr-A" && t.lifecycle != TurnLifecycleState::Withdrawn));
 }
+
+#[test]
+fn completed_codex_events_resume_without_crossing_threads() {
+    let fx = temp_dir("exec");
+    let src_dir = fx.0.join("codex");
+    let index_dir = fx.0.join("index");
+    fs::create_dir_all(&src_dir).unwrap();
+    let file = src_dir.join("events.jsonl");
+    let grant = AuthorizedScopeGrant {
+        grant_id: "grant-116".into(),
+        owner: "arx".into(),
+        expires_at: None,
+        publication_granted: false,
+        roots: vec![AuthorizedRoot {
+            root_id: "r1".into(),
+            path: src_dir.to_string_lossy().into(),
+            adapter: AdapterKind::CodexJsonl,
+            account_id: "acct".into(),
+            profile: None,
+            project: Some("payments".into()),
+            scope_kind: ConversationScopeKind::Repository,
+            exclusions: vec![],
+            allow_symlinks: false,
+            sensitivity: 1,
+        }],
+    };
+
+    let req = IndexConversationsRequest {
+        index_dir: index_dir.to_string_lossy().into(),
+        grant,
+        preview: false,
+        force_rebuild: false,
+        now: None,
+        crash_point: CrashPoint::None,
+    };
+    let header = |id: &str| json!({"type":"thread.started","thread_id":id});
+    let message = json!({"type":"item.completed","item":{
+        "type":"agent_message","phase":"final_answer","id":"item_0","text":"same answer"
+    }});
+    let mut stream = format!("{}\n{}\n{}\n", header("a"), json!({"type":"turn.started"}), " ".repeat(600));
+    fs::write(&file, &stream).unwrap();
+    assert_eq!(index_local_conversations(&req).unwrap().total_active_turns, 0);
+    stream.push_str(&format!("{message}\n{}\n{}\n{message}\n", json!({"type":"turn.completed"}), header("b")));
+    fs::write(&file, &stream).unwrap();
+    let report = index_local_conversations(&req).unwrap();
+    assert_eq!(report.total_unresolved_gaps, 0);
+    assert_eq!(report.total_active_turns, 2);
+    assert_eq!(index_local_conversations(&req).unwrap().total_files_skipped_unchanged, 1);
+    let (idx, ckpt) = load_local_index(&index_dir).unwrap();
+    assert_eq!(ckpt.files.values().next().unwrap().last_event, "incremental_append");
+    for id in ["a", "b"] {
+        assert!(idx.turns.values().any(|t| t.identity.thread_id == id
+            && t.identity.turn_id == "item_0" && t.text == "same answer"));
+    }
+    // Unsupported items and invalid headers cannot borrow an earlier identity.
+    stream.push_str(&format!("{}\n{}\n{message}\n",
+        json!({"type":"item.completed","item":{"type":"command_execution","text":"ignored"}}),
+        header("")));
+    fs::write(&file, &stream).unwrap();
+    let invalid = index_local_conversations(&req).unwrap();
+    assert_eq!(invalid.total_unresolved_gaps, 3);
+    assert_eq!(invalid.total_active_turns, 2);
+    // A rotated stream with no header cannot inherit the previous thread.
+    fs::write(&file, format!("{message}\n")).unwrap();
+    assert_eq!(index_local_conversations(&req).unwrap().total_unresolved_gaps, 1);
+}

@@ -21,7 +21,7 @@ use crate::retrieval::{
     evidence_query_v2, scan_injection, EvidenceV2Request, RetrievalCompleteness,
     RetrievalCompletenessStatus, DEFAULT_STALE_AFTER_SECS,
 };
-use crate::review::{review_dependencies, ContinuityRequest, ReviewRequest};
+use crate::review::{review_dependencies_page, ContinuityRequest, ReviewCursor, ReviewRequest};
 use crate::store::status;
 use crate::views::{build_scoped_context_pack, ScopedContextPackRequest};
 use serde_json::{json, Value};
@@ -481,7 +481,21 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "max_visits": { "type": "integer", "minimum": 1 },
                     "max_bytes": { "type": "integer", "minimum": 512 },
                     "limit": { "type": "integer", "minimum": 1 },
-                    "after": { "type": "integer", "minimum": 0 },
+                    "after": {
+                        "description": "Replay pagination.next_after unchanged with the same revisions, scope and traversal bounds.",
+                        "oneOf": [
+                            { "type": "integer", "minimum": 0, "maximum": u32::MAX },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "candidate_id": { "type": "integer", "minimum": 0, "maximum": u32::MAX },
+                                    "assumption_id": { "type": "integer", "minimum": 0, "maximum": u32::MAX }
+                                },
+                                "required": ["candidate_id", "assumption_id"],
+                                "additionalProperties": false
+                            }
+                        ]
+                    },
                     "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
                     "evidence_observations": { "type": "array", "items": { "type": "object" } },
                     "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
@@ -1605,8 +1619,8 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         if let Some(obj) = rd_args.as_object_mut() {
                             obj.remove("timeout_ms");
                         }
-                        match serde_json::from_value::<ReviewRequest>(rd_args) {
-                            Ok(req) => match review_dependencies(&req) {
+                        match serde_json::from_value::<ReviewRequest<ReviewCursor>>(rd_args) {
+                            Ok(req) => match review_dependencies_page(&req) {
                                 Ok(v) => finalize_bounded_tool_ok(
                                     name, v, timeout_ms, started, false, false,
                                 ),

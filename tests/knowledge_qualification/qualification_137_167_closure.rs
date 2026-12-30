@@ -79,12 +79,14 @@ fn run_env(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {program}: {e}"));
-    if !input.is_empty() {
-        child.stdin.take().unwrap().write_all(input).unwrap();
-    } else {
-        drop(child.stdin.take());
-    }
+    let sent = child.stdin.take().unwrap().write_all(input);
     let out = child.wait_with_output().unwrap();
+    if let Err(err) = sent {
+        // Backend admission can reject before reading stdin. Still check the
+        // exit status and the caller's exact error response below.
+        assert!(!expect_ok && !out.status.success(), "{program} {args:?}: {err}");
+        assert_eq!(err.kind(), std::io::ErrorKind::BrokenPipe);
+    }
     assert_eq!(
         out.status.success(),
         expect_ok,
@@ -1088,4 +1090,157 @@ fn issue_167_single_dimension_tamper_matrix_and_evidence_overhead() {
         avg_verify_ms < 5_000.0,
         "offline verify-provenance latency unexpectedly high: {avg_verify_ms:.2} ms"
     );
+}
+
+#[test]
+fn reading_set_is_pinned_bounded_and_rechecks_current_visibility() {
+    let fixture = temp_dir("reading");
+    let repo = init_store_with_remote(&fixture.0, "choice");
+    let node = |id: u32, payload: &str, edges: Value| {
+        json!({
+            "id":id,"payload":payload,"source":1,"time":1,"classification":full_14d(1,1),
+            "context":{"provenance":format!("measurement-{id}"),"labels":[1],"edges":edges}
+        })
+    };
+    let time = |observed: i64, known: Option<i64>| {
+        json!({"temporal":{
+            "observation_time":{"timestamp":observed,"precision":"second"},
+            "known_at":{"timestamp":known,"precision":"second"},
+            "valid_from":{"timestamp":10,"precision":"second"}
+        }})
+    };
+    let capture = |branch: &str, nodes: Value, times: Value| {
+        cli(
+            &repo,
+            &["capture"],
+            &Some(json!({
+                "version":2, "branch":branch, "base":git(&repo,&["rev-parse","HEAD"]),
+                "sources":{"1":"lab"}, "times":{"1":"100"}, "labels":(if branch=="choice" {json!({"1":"topic"})} else {json!({})}),
+                "nodes":nodes,"bitemporal":times
+            })),
+            true,
+        )["commit"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let pin = capture(
+        "choice",
+        json!([
+            node(1, "ALDER choose ü \"A\"", json!([])),
+            node(2, "ALDER unknown clock", json!([])),
+            node(3, "ALDER ambiguous", json!([])),
+            node(4, "ALDER delayed", json!([])),
+            node(
+                5,
+                "contrary observation",
+                json!([{"kind":"contradicts","target":1}])
+            ),
+            node(6, "ALDER expired", json!([])),
+        ]),
+        json!({"1":time(100,Some(110)), "2":time(100,None),
+        "3":time(300,Some(110)), "4":time(100,Some(300)), "5":time(50,Some(100)),
+        "6":{"retention_until":150,"temporal":time(100,Some(110))["temporal"]}}),
+    );
+    let mut req =
+        json!({"revision":pin,"cutoff":200,"max_bytes":1024,"query":"ALDER","max_sensitivity":1});
+    let read = |op: &str, request: &Value, ok: bool| cli(&repo, &[op], &Some(request.clone()), ok);
+    assert!(read("reading-set", &req, false)["error"]
+        .as_str()
+        .unwrap()
+        .contains("UNACCEPTED"));
+    git(&repo, &["merge", "--ff-only", &pin]);
+    let first = read("reading-set", &req, true);
+    assert_eq!(
+        first["items"],
+        json!([
+            {"node_id":1,"payload":"ALDER choose ü \"A\""},
+            {"node_id":5,"payload":"contrary observation"}
+        ])
+    );
+    assert_eq!(first["recorded_retrieval"], false);
+    assert!(!first.to_string().contains("delayed"));
+    let later = capture(
+        "later",
+        json!([
+            node(
+                7,
+                "ALDER corrected",
+                json!([{"kind":"supersedes","target":1}])
+            ),
+            node(8, "ALDER unrelated", json!([]))
+        ]),
+        json!({"7":time(100,Some(400)),"8":time(500,Some(550))}),
+    );
+    git(&repo, &["merge", "--ff-only", &later]);
+    assert_eq!(first, read("reading-set", &req, true));
+    assert!(!first.to_string().contains(&later));
+    assert_eq!(
+        read("reading-reveal", &req, true)["items"],
+        json!([
+            {"node_id":4,"payload":"ALDER delayed"},{"node_id":7,"payload":"ALDER corrected"},
+            {"node_id":8,"payload":"ALDER unrelated"}
+        ])
+    );
+    let renamed = cli(
+        &repo,
+        &["capture"],
+        &Some(json!({
+            "version":2, "branch":"rename", "base":later,
+            "rename_labels":{"1":"later-outcome-label"}
+        })),
+        true,
+    );
+    git(
+        &repo,
+        &["merge", "--ff-only", renamed["commit"].as_str().unwrap()],
+    );
+    assert_eq!(first, read("reading-set", &req, true));
+    let budget = first.to_string().len();
+    req["max_bytes"] = json!(budget + 1);
+    assert_eq!(first, read("reading-set", &req, true));
+    req["max_bytes"] = json!(budget);
+    let small = read("reading-set", &req, true);
+    assert!(small.to_string().len() < budget);
+    req["max_bytes"] = json!(1);
+    assert!(read("reading-set", &req, false)["error"]
+        .as_str()
+        .unwrap()
+        .contains("BUDGET"));
+    req["max_bytes"] = json!(1024);
+    req["max_sensitivity"] = json!(0);
+    for op in ["reading-set", "reading-reveal"] {
+        assert_eq!(read(op, &req, true)["status"], "unknown");
+    }
+    req["max_sensitivity"] = json!(1);
+    let withdrawal = capture(
+        "withdrawal",
+        json!([node(
+            9,
+            "withdrawn by owner",
+            json!([{"kind":"withdraws","target":1}])
+        )]),
+        json!({"9":time(500,Some(600))}),
+    );
+    git(&repo, &["merge", "--ff-only", &withdrawal]);
+    assert_eq!(read("reading-set", &req, true)["items"], json!([]));
+    req["host_authority_revoked"] = json!(true);
+    for op in ["reading-set", "reading-reveal"] {
+        assert_eq!(read(op, &req, false)["error"], "READING_DENIED");
+    }
+
+    req["host_authority_revoked"] = json!(false);
+    std::fs::create_dir_all(repo.join(".decapod")).unwrap();
+    for backend in ["cloud", "darkmatter"] {
+        std::fs::write(
+            repo.join(".decapod/config.toml"),
+            format!("[repo]\nbackend = \"{backend}\"\n"),
+        )
+        .unwrap();
+        for op in ["reading-set", "reading-reveal"] {
+            let error = read(op, &req, false);
+            assert!(error["error"].as_str().unwrap().starts_with("CLOUD_"));
+            assert!(error.get("items").is_none());
+        }
+    }
 }

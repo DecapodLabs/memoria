@@ -1,3 +1,19 @@
+## Source pins after consolidation (#308)
+
+Preserve the sensitivity floor and reject quarantined or superseded observations before creating a derivation manifest. A withdrawn record and its unsupported dependents cannot alter the eligible retrieval corpus.
+
+## Capture and historical decision reporting (#60, #251)
+
+A historical decision response must omit later payloads, rationale and successor IDs. Neither an unresolved fork nor a hidden predecessor supplies permission. Admission rejects graph and tree disagreement even when an extra datagram has no receipt binding.
+
+## Portable withdrawal readback (#302)
+
+Withdrawals omit the logical record together with incoming edge references and dictionary entries used only by omitted records. References among permitted records remain intact. An explicit request to hide omission counts applies when withdrawals are the only omissions.
+
+## Current support after consolidation and withdrawal (#244, #251, #252, #288, #298)
+
+Keep proposal and application within a single visible scope. A replay, a disputed observation or a derived copy cannot count as a new independent source. Do not lower sensitivity or disclose a withdrawn successor through a visible predecessor, fork or path. Loss of the required evidence yields `unsupported_for_current_use` and preserves the historical record. These Git read rules do not expand cloud authority or share personal stores.
+
 ## `#308` Non-Interference, Fail-Closed Integrity, Revocation & Sharing Confidentiality Controls (`#308`, `#302`, `#305`, `#196`, `#169`)
 
 - **Zero cross-boundary scoring/review leakage (`retrieval.rs`, `bitemporal.rs`):** `evidence_query_v2` filters unauthorized records before BM25 DF/avgdl scoring (`score_corpus`), eliminating statistical canary interference on permitted scores; `bitemporal_recall` enforces `req.max_sensitivity` on both `review_candidates` and `non_propagating_citations` (checking both dependent and premise sensitivity).
@@ -286,7 +302,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1,3 +1,15 @@
+## Source pins after consolidation (#308)
+
+Run the repository validation against the current main including qualification_308_convergence and lifecycle_preview_298_251_252_qual. The latter reloads the committed auxiliary record and recomputes both pinned source digests from the original snapshot.
+
+## Capture and historical decision reporting (#60, #251)
+
+For capture measurements, separate cold startup from 1,000 warm invocations and report verification overhead separately. When a pending ref is locked, leave the competing lock and ref untouched. Retry the same request after contention clears and verify that the returned commit and payload are recoverable.
+
+## Portable withdrawal readback (#302)
+
+Check the filtered and backup indicators before restoring from an export. For a permitted earlier revision, export the exact historical pin. Withdrawal does not retroactively alter previously exported archives.
+
 ## `#308` Incremental Recovery, Cursor Rebinding & Publication Currency Operations (`#308`, `#116`, `#169`, `#196`)
 
 - **Crash-safe incremental indexing & share drain (`local_conversations.rs`, `share_intake.rs`):** Unchanged conversation files (including files with unresolved partial-line gaps) do not churn `generation`, `cache_epoch`, or disk I/O; post-crash retries after `AfterIndexWriteBeforeCheckpoint` avoid duplicate turn revisions; incompatible local index/checkpoint schemas fail closed for clean rebuild; and `drain_share_queue` reconciles already-committed envelopes (`reconciled_after_crash`) with zero duplicate Git nodes.
@@ -253,8 +265,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `5ee96941cdc2e3d8017afa6e1cb568c2f9bf7cfd8251714d3fe366e19ebc499d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (61 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `3f2a3f7593f4c9f87b0b17f573422d609827e1bdb012c2d5876cf0fffbf500ef`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
