@@ -165,6 +165,14 @@
         "tests/knowledge_qualification/qualification_308_convergence.rs",
         "tests/qualification_230_remedy_recall.rs"
       ]
+    },
+    {
+      "id": "chk_308_convergence_v2",
+      "summary": "Reconcile proof.required_profile.reviewed_sources_digest after inspecting full agent.init source inventory (zero obligation weakening).",
+      "input_digest": "sha256:b1417d27cc71af34294ee8ce61a5607e83438d5598ae6aa1fbe8128a6c71c2a2",
+      "proof_refs": [
+        ".decapod/config.toml"
+      ]
     }
   ],
   "intents": {
