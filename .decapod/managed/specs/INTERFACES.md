@@ -1,3 +1,10 @@
+## `#308` Grounding Diagnostics, IBC Envelope Scope Accounting & Context-Pack Staleness (`#308`, `#169`, `#227`, `#305`)
+
+All extensions are strictly additive and preserve existing request/response wire schemas:
+- **`check_draft_grounding` / `memoria ground-draft` (`crates/memoria-core/src/assertions.rs`):** Continues returning `memoria.grounding_report.v1` with `advisory_only: true`, `mutated_store: false`, `rewrote_draft: false`, and `llm_invoked: false`. Equivalent SI/IEC time and byte units (e.g., `45000ms` vs `45s`, `1024 bytes` vs `1 KiB`) report `findings: ["supported"]` with `"equivalent unit conversion: ..."` in `details`; unparsed quantitative expressions (`PT54S`, `forty-five seconds`, `45_000ms`) against quantitative sources report `findings: ["unknown_requires_agent_judgment"]` naming the token and grammar class (`iso8601_duration`, `spelled_out_quantity`, `underscore_numeric_literal`).
+- **`ibc_inbox` / `memoria_ibc_inbox` (`crates/memoria-core/src/ibc.rs`):** Additively emits `delivery_envelopes.out_of_scope_envelopes_ignored` alongside `duplicate_deliveries_collapsed`, `out_of_order_reordered`, `unique_accepted_envelopes`, and `foreign_envelopes_rejected`; out-of-scope stale cached envelopes never increment `unique_accepted_envelopes` or set `receipt_lifecycle.delivered`.
+- **`build_context_pack` / `build_scoped_context_pack` (`crates/memoria-core/src/views.rs`):** Never selects `MaintenanceState::Stale`, `historical-speculative`, or `derived_from_superseded` nodes for `current_answer`, annotating retained historical derivations with `current_applicability: "historical_stale_derivation"` and `derived_from_superseded: true`.
+
 ## Local capture before private synchronization (#60)
 
 The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.
@@ -336,7 +343,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a7f23984af4b38922d54c7c369219a2ae502aca50f7fa44ea02c1e298dd5cddc`
+- Repository signal fingerprint: `0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

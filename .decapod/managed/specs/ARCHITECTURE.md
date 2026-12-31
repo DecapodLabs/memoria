@@ -1,3 +1,10 @@
+## `#308` Dimensional Grounding, Scope-Filtered IBC Envelopes & Stale-Derivation Blocking (`#308`, `#169`, `#227`, `#288`, `#305`)
+
+All three `#308` convergence hardening deltas remain inside standalone `#![forbid(unsafe_code)]`, strictly 2-dependency (`serde`, `serde_json`) `crates/memoria-core` with zero wire-format changes and zero domain hardcoding:
+- **Generic dimensional comparison & unsupported-grammar scanner (`crates/memoria-core/src/assertions.rs`):** Adds `UnitDimension::{TimeSeconds, Bytes}`, `canonical_unit_scale`, `compare_measurements`, `classify_unsupported_numeric_suffix`, and `detect_unsupported_quantitative_grammar`. `extract_measurements` declines to misparse underscore-grouped (`45_000ms`), scientific-notation (`4.5e4ms`), or compound-digit (`1m30s`) literals into bogus unit strings; `check_draft_grounding` selects exact or dimensionally equivalent source measurements first (emitting an equivalent-unit diagnostic in `details` while returning `["supported"]`), flags mismatched canonical values as `outdated_or_reversed_claim` and mismatched units/denominators as `unit_or_denominator_mismatch`, and emits `unknown_requires_agent_judgment` when unparsed quantitative grammar (`iso8601_duration`, `spelled_out_quantity`, `underscore_numeric_literal`, `scientific_notation_literal`, `compound_numeric_literal`) appears against quantitative sources. `project_assertions_from_snapshot` checks `DerivationKind::Inferred | Synthesized` ahead of `Confidence::Verified && SourceKind::Publication` so derived nodes never upgrade out of `EpistemicStatus::Inferred` via elevated confidence alone.
+- **Scope-checked IBC delivery-envelope collapsing (`crates/memoria-core/src/ibc.rs`):** `collapse_delivered_envelopes` and `ibc_inbox` verify every replayed `IbcDeliveryEnvelope` against the reader's current permitted `idx.notes` and resolved `reader_identity` before admitting it to `unique_accepted_envelopes` or `delivered_node_ids`, tracking ignored stale cached envelopes in `delivery_envelopes.out_of_scope_envelopes_ignored` so mid-flight sensitivity narrowing or revocation drops stale payloads cleanly without disturbing peer cursors.
+- **Read-time stale-derivation blocking (`crates/memoria-core/src/views.rs`):** `build_scoped_context_pack` extends `is_derived_or_sum` with `derived-observation` / `historical-speculative` and tightens `blocked_from_current_answer` to include `MaintenanceState::Stale`, `historical-speculative`, and `derived_from_superseded` (assigning `current_applicability: "historical_stale_derivation"` and demoting rank strictly below active current records) so late speculative derivations cannot become `current_answer` even if retained/merged into accepted history with later timestamps or repeated citations.
+
 ## Local capture before private synchronization (#60)
 
 In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.
@@ -375,7 +382,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a7f23984af4b38922d54c7c369219a2ae502aca50f7fa44ea02c1e298dd5cddc`
+- Repository signal fingerprint: `0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

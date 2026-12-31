@@ -3107,6 +3107,8 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         let labels = node_labels_lower(&snap, id);
         let is_derived_or_sum = labels.contains("session-summary")
             || labels.contains("summary")
+            || labels.contains("derived-observation")
+            || labels.contains("historical-speculative")
             || matches!(
                 rec.metadata.get(Field::DerivationKind),
                 Some(crate::Value::DerivationKind(
@@ -3310,10 +3312,17 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         let dismissed_sup = dismissed_superseded_ids.contains(&id);
         let superseded = is_node_superseded(&snap, id, &superseded_by_map) || dismissed_sup;
         let withdrawn_basis_lost = derived_from_withdrawn_ids.contains(&id);
+        let derived_from_superseded = derived_from_superseded_ids.contains(&id);
+        let stale_or_historical_speculative =
+            rec.metadata.get(Field::MaintenanceState) == Some(MaintenanceState::Stale.into())
+                || labels.contains("historical-speculative");
         let restricted_sup =
             restricted_superseded_ids.contains(&id) || derived_uncertain_ids.contains(&id);
-        let blocked_from_current_answer =
-            superseded || dismissed_sup || withdrawn_basis_lost;
+        let blocked_from_current_answer = superseded
+            || dismissed_sup
+            || withdrawn_basis_lost
+            || stale_or_historical_speculative
+            || derived_from_superseded;
         if superseded {
             score -= 30;
             selection_reasons.push("superseded");
@@ -3321,6 +3330,14 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         if withdrawn_basis_lost {
             score -= 40;
             selection_reasons.push("derived_basis_withdrawn");
+        }
+        if stale_or_historical_speculative {
+            score -= 35;
+            selection_reasons.push("stale_or_historical_speculative");
+        }
+        if derived_from_superseded {
+            score -= 35;
+            selection_reasons.push("derived_from_superseded");
         }
         if restricted_sup {
             any_applicability_uncertain = true;
@@ -3352,6 +3369,8 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             "unsupported_for_current_use"
         } else if dismissed_sup {
             "historical_superseded_no_current"
+        } else if stale_or_historical_speculative || derived_from_superseded {
+            "historical_stale_derivation"
         } else if restricted_sup {
             "uncertain"
         } else if superseded {
@@ -3437,6 +3456,14 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             item.as_object_mut()
                 .unwrap()
                 .insert("derived_from_superseded".into(), json!(true));
+        }
+        if (stale_or_historical_speculative || derived_from_superseded)
+            && !withdrawn_basis_lost
+            && !restricted_sup
+        {
+            item.as_object_mut()
+                .unwrap()
+                .insert("current_applicability".into(), json!(current_applicability));
         }
         if labels.contains("preference")
             || rec.metadata.get(Field::NodeKind) == Some(NodeKind::Preference.into())

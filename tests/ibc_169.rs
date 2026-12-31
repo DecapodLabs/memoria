@@ -2066,3 +2066,957 @@ fn ibc_adversarial_security_forged_names_cross_store_isolation_untrusted_text_an
         "all denied preference/secret/injection IBC sends must leave Git untouched"
     );
 }
+
+#[test]
+fn ibc_308_workshop_read_ack_completion_two_machines_and_scope_revocation() {
+    use memoria::{
+        ibc::{
+            ibc_cursor_get, ibc_cursor_set_scoped, ibc_inbox, ibc_thread, IbcCursorGetRequest,
+            IbcDeliveryEnvelope, IbcInboxRequest, IbcScopedCursorSetRequest, IbcThreadRequest,
+        },
+        retrieval::store_binding_from_git,
+        store::with_repo_root,
+    };
+    use std::collections::BTreeMap as Map;
+
+    let root = temp_dir("workshop-308-b");
+    let bare = provision_bare_remote(&root.0, "workshop-store-308");
+    let sender = clone_client(&root.0, &bare, "sender", "workshop-store-308", "writer");
+    let machine_1 = clone_client(&root.0, &bare, "machine_1", "workshop-store-308", "writer");
+    let machine_2 = clone_client(&root.0, &bare, "machine_2", "workshop-store-308", "writer");
+
+    let vault_canary = "VAULT_ROUTING_LABEL_NOT_ACL_CANARY_308";
+    let sens2_canary = "SENS2_REVOKED_SCOPE_CANARY_308";
+
+    // 1. Route workshop update R1 to TWO independently authorized agents (`agent-alpha`, `agent-beta`),
+    //    plus a sensitivity-2 message for scope-narrowing control and a cross-project message labeled
+    //    `to:agent-alpha` proving routing labels are NEVER access controls.
+    let m1_alpha = cli(
+        &sender,
+        &["ibc", "send"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-alpha",
+            "text": "Workshop update R1 (alpha): hold release train at 14:00 UTC pending schema audit.",
+            "source": "Coordinator",
+            "time": 100,
+            "ack_requested": true,
+            "reply_requested": true,
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+    let m1_alpha_id = m1_alpha["node_ids"][0].as_u64().unwrap() as u32;
+    let m1_alpha_sha = m1_alpha["record_sha256"].as_str().unwrap().to_string();
+    let rev_r1_alpha = m1_alpha["accepted_revision"].as_str().unwrap().to_string();
+
+    let m1_beta = cli(
+        &sender,
+        &["ibc", "send"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-beta",
+            "text": "Workshop update R1 (beta): hold release train at 14:00 UTC pending schema audit.",
+            "source": "Coordinator",
+            "time": 101,
+            "ack_requested": true,
+            "reply_requested": true,
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+    let m1_beta_id = m1_beta["node_ids"][0].as_u64().unwrap() as u32;
+    let m1_beta_sha = m1_beta["record_sha256"].as_str().unwrap().to_string();
+    let rev_r1_beta = m1_beta["accepted_revision"].as_str().unwrap().to_string();
+
+    let m_sens2 = cli(
+        &sender,
+        &["ibc", "send"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-alpha",
+            "text": format!("Confidential workshop addendum: {sens2_canary}"),
+            "source": "Coordinator",
+            "time": 102,
+            "classification": full_14d(2, 0)
+        })),
+        true,
+    );
+    let m_sens2_id = m_sens2["node_ids"][0].as_u64().unwrap() as u32;
+    let m_sens2_sha = m_sens2["record_sha256"].as_str().unwrap().to_string();
+    let rev_sens2 = m_sens2["accepted_revision"].as_str().unwrap().to_string();
+
+    let _vault_msg = cli(
+        &sender,
+        &["ibc", "send"],
+        Some(&json!({
+            "project": "secret-vault",
+            "to": "agent-alpha",
+            "text": format!("Unauthorized project message labeled to:agent-alpha: {vault_canary}"),
+            "source": "Coordinator",
+            "time": 103,
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+
+    // 2. Machine 1 pulls `origin/main` and reads the SAME revision R1 TWICE via BOTH embedded API
+    //    and read-only native MCP (`memoria mcp serve` without `--allow-writes`)!
+    git(&machine_1, &["pull", "--ff-only", "origin", "main"]);
+    let rev_m1 = git(&machine_1, &["rev-parse", "main"]);
+    let refs_m1_before = git(&machine_1, &["show-ref"]);
+    let store_hash_m1 = with_repo_root(&machine_1, || Ok::<_, String>(store_binding_from_git(None))).unwrap();
+
+    for read_pass in 1..=2 {
+        let emb_alpha = with_repo_root(&machine_1, || {
+            ibc_inbox(
+                &IbcInboxRequest {
+                    project: "workshop".into(),
+                    recipient: "agent-alpha".into(),
+                    recipient_ref: None,
+                    reader_id: Some("agent-alpha".into()),
+                    role: None,
+                    since: None,
+                    revision: Some(rev_m1.clone()),
+                    as_of: Some(150),
+                    online: false,
+                    include_text: Some(true),
+                    include_superseded: false,
+                    include_withdrawn: false,
+                    include_advisories: true,
+                    outstanding_only: false,
+                    expected_store_id: Some("workshop-store-308".into()),
+                    authorized_projects: Some(vec!["workshop".into()]),
+                    max_sensitivity: Some(2),
+                    host_authority_revoked: false,
+                    delivered_events: vec![],
+                    limit: Some(20),
+                    after: None,
+                },
+                &rev_m1,
+                "local",
+                store_hash_m1.clone(),
+            )
+        })
+        .unwrap();
+
+        let mcp_ro = run_mcp_jsonl(
+            &machine_1,
+            &[
+                json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}).to_string(),
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "memoria_ibc_inbox",
+                        "arguments": {
+                            "project": "workshop",
+                            "recipient": "agent-alpha",
+                            "reader_id": "agent-alpha",
+                            "revision": rev_m1,
+                            "as_of": 150,
+                            "expected_store_id": "workshop-store-308",
+                            "authorized_projects": ["workshop"],
+                            "max_sensitivity": 2
+                        }
+                    }
+                }).to_string(),
+                json!({"jsonrpc": "2.0", "id": 3, "method": "shutdown"}).to_string(),
+            ],
+            false, // strictly read-only MCP!
+        );
+        let mcp_alpha = &mcp_ro[1]["result"]["structuredContent"];
+
+        for (surface, resp) in [("embedded", &emb_alpha), ("mcp_ro", mcp_alpha)] {
+            assert_eq!(resp["read_only"], true, "{surface} pass {read_pass}");
+            assert_eq!(resp["mutates_cursor"], false, "{surface} pass {read_pass}");
+            assert_eq!(resp["mutates_git_store"], false, "{surface} pass {read_pass}");
+            assert_eq!(resp["claims_work"], false, "{surface} pass {read_pass}");
+            assert_eq!(resp["acknowledges_messages"], false, "{surface} pass {read_pass}");
+            assert_eq!(resp["grants_authority"], false, "{surface} pass {read_pass}");
+            assert_eq!(resp["recipient_label_is_access_control"], false, "{surface} pass {read_pass}");
+            let row = resp["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|it| it["node_id"].as_u64() == Some(m1_alpha_id as u64))
+                .expect("m1_alpha present");
+            assert_eq!(row["acknowledged_exact_revision"], false);
+            assert_eq!(row["awaiting_ack"], true);
+            assert_eq!(
+                row["receipt_lifecycle"],
+                json!({
+                    "delivered": false,
+                    "read": false,
+                    "acknowledged": false,
+                    "answered": false,
+                    "applied": false,
+                    "applied_receipt_ref": Value::Null,
+                    "explicit_ack_only_changes_receipt": true,
+                    "receipt_grants_authority": false
+                }),
+                "reading same revision twice must not alter receipt_lifecycle ({surface} pass {read_pass})"
+            );
+        }
+    }
+    assert_eq!(git(&machine_1, &["show-ref"]), refs_m1_before);
+    assert!(!machine_1.join(".git/memoria-ibc/cursors").exists());
+
+    // Persist independent scoped read cursors on machine_1 for BOTH agents (read cursor != ack!).
+    let _ = with_repo_root(&machine_1, || {
+        ibc_cursor_set_scoped(
+            &IbcScopedCursorSetRequest {
+                reader_id: "agent-alpha".into(),
+                project: "workshop".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                role: None,
+                last_read_revision: rev_m1.clone(),
+                read_node_ids: vec![m1_alpha_id, m_sens2_id],
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                as_of: Some(150),
+                host_authority_revoked: false,
+                in_progress_page: None,
+                applied_receipts: Map::new(),
+                allow_reset: false,
+                now: Some(151),
+                simulate_interrupted_commit: false,
+            },
+            &rev_m1,
+            store_hash_m1.clone(),
+        )
+    })
+    .unwrap();
+    let _ = with_repo_root(&machine_1, || {
+        ibc_cursor_set_scoped(
+            &IbcScopedCursorSetRequest {
+                reader_id: "agent-beta".into(),
+                project: "workshop".into(),
+                recipient: "agent-beta".into(),
+                recipient_ref: None,
+                role: None,
+                last_read_revision: rev_m1.clone(),
+                read_node_ids: vec![m1_beta_id],
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(1),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                as_of: Some(150),
+                host_authority_revoked: false,
+                in_progress_page: None,
+                applied_receipts: Map::new(),
+                allow_reset: false,
+                now: Some(152),
+                simulate_interrupted_commit: false,
+            },
+            &rev_m1,
+            store_hash_m1.clone(),
+        )
+    })
+    .unwrap();
+
+    // Agent-alpha disconnects from machine_1 BEFORE acknowledging R1!
+    // Meanwhile agent-beta explicitly acknowledges R1 on machine_1 (receipt only, implies_action=false).
+    let beta_ack_r1 = cli(
+        &machine_1,
+        &["ibc", "ack"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-beta",
+            "target_node_id": m1_beta_id,
+            "target_revision": rev_r1_beta,
+            "target_record_sha256": m1_beta_sha,
+            "source": "agent-beta",
+            "time": 160,
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+    assert_eq!(beta_ack_r1["remote_verified"], true);
+    assert_eq!(beta_ack_r1["means_receipt_only"], true);
+    assert_eq!(beta_ack_r1["implies_action"], false);
+    assert_eq!(beta_ack_r1["grants_authority"], false);
+
+    // 3. Sender pulls and publishes linked correction R2 superseding R1 for BOTH agents,
+    //    then a delayed reply arrives targeting the superseded first revision R1 (`m1_alpha`).
+    git(&sender, &["pull", "--ff-only", "origin", "main"]);
+    let m2_alpha = cli(
+        &sender,
+        &["ibc", "send"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-alpha",
+            "text": "Workshop correction R2 (alpha): release train moved to 16:30 UTC after audit.",
+            "source": "Coordinator",
+            "time": 200,
+            "ack_requested": true,
+            "reply_requested": true,
+            "supersedes": m1_alpha_id,
+            "supersedes_reason": "audit extended window",
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+    let m2_alpha_id = m2_alpha["node_ids"][0].as_u64().unwrap() as u32;
+    let m2_alpha_sha = m2_alpha["record_sha256"].as_str().unwrap().to_string();
+    let rev_r2_alpha = m2_alpha["accepted_revision"].as_str().unwrap().to_string();
+
+    let m2_beta = cli(
+        &sender,
+        &["ibc", "send"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-beta",
+            "text": "Workshop correction R2 (beta): release train moved to 16:30 UTC after audit.",
+            "source": "Coordinator",
+            "time": 201,
+            "ack_requested": true,
+            "reply_requested": true,
+            "supersedes": m1_beta_id,
+            "supersedes_reason": "audit extended window",
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+    let m2_beta_id = m2_beta["node_ids"][0].as_u64().unwrap() as u32;
+
+    // Delayed reply targeting R1 (`m1_alpha`) delivered AFTER R2 is published!
+    let delayed_reply = cli(
+        &sender,
+        &["ibc", "reply"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-alpha",
+            "target_node_id": m1_alpha_id,
+            "target_revision": rev_r1_alpha,
+            "target_record_sha256": m1_alpha_sha,
+            "text": "Delayed reply from offline buffer: 14:00 UTC window acknowledged.",
+            "source": "agent-alpha",
+            "time": 210,
+            "answers_request": true,
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+    assert_eq!(delayed_reply["remote_verified"], true);
+    assert_eq!(delayed_reply["stale_target"], true);
+    assert_eq!(delayed_reply["settles_current_revision"], false);
+    let delayed_reply_id = delayed_reply["node_ids"][0].as_u64().unwrap() as u32;
+
+    // 4. Reconnect on a SEPARATE machine clone (`machine_2`): carry persisted reader cursors over
+    //    and pull `origin/main`!
+    git(&machine_2, &["pull", "--ff-only", "origin", "main"]);
+    let rev_m2 = git(&machine_2, &["rev-parse", "main"]);
+    let store_hash_m2 = with_repo_root(&machine_2, || Ok::<_, String>(store_binding_from_git(None))).unwrap();
+
+    // Restore both agents' persisted per-reader cursors from machine_1 onto machine_2.
+    let m1_cursors_dir = machine_1.join(".git/memoria-ibc/cursors");
+    let m2_cursors_dir = machine_2.join(".git/memoria-ibc/cursors");
+    fs::create_dir_all(&m2_cursors_dir).unwrap();
+    for entry in fs::read_dir(&m1_cursors_dir).unwrap() {
+        let e = entry.unwrap();
+        fs::copy(e.path(), m2_cursors_dir.join(e.file_name())).unwrap();
+    }
+
+    // Confirm both persisted per-reader cursors survive reconnect on machine_2 via `ibc_cursor_get`.
+    for (rid, expected_node) in [("agent-alpha", m1_alpha_id), ("agent-beta", m1_beta_id)] {
+        let cget = with_repo_root(&machine_2, || {
+            ibc_cursor_get(
+                &IbcCursorGetRequest {
+                    reader_id: rid.into(),
+                    project: Some("workshop".into()),
+                    expected_store_id: Some("workshop-store-308".into()),
+                },
+                store_hash_m2.clone(),
+            )
+        })
+        .unwrap();
+        assert_eq!(cget["status"], "ok");
+        assert_eq!(cget["cursor"]["last_read_revision"], rev_m1);
+        assert!(cget["cursor"]["read_node_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_u64() == Some(expected_node as u64)));
+    }
+
+    // 4a. Inspect `agent-alpha` on machine_2 via embedded `ibc_inbox`, embedded `ibc_thread`, AND read-only MCP!
+    let alpha_inbox_m2 = with_repo_root(&machine_2, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "workshop".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                reader_id: Some("agent-alpha".into()),
+                role: None,
+                since: None,
+                revision: Some(rev_m2.clone()),
+                as_of: Some(250),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                host_authority_revoked: false,
+                delivered_events: vec![],
+                limit: Some(20),
+                after: None,
+            },
+            &rev_m2,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    let alpha_r2_row = alpha_inbox_m2["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["node_id"].as_u64() == Some(m2_alpha_id as u64))
+        .expect("agent-alpha discovers R2 correction on machine_2");
+    assert_eq!(alpha_r2_row["acknowledged_exact_revision"], false);
+    assert_eq!(alpha_r2_row["awaiting_ack"], true);
+    assert_eq!(alpha_r2_row["awaiting_reply"], true);
+    assert_eq!(alpha_r2_row["receipt_lifecycle"]["acknowledged"], false);
+    assert_eq!(alpha_r2_row["receipt_lifecycle"]["applied"], false);
+    let inbox_stale_reply = alpha_r2_row["replies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["node_id"].as_u64() == Some(delayed_reply_id as u64))
+        .expect("delayed reply to R1 attached to R2 thread in ibc_inbox");
+    assert_eq!(inbox_stale_reply["reply_to_node_id"], m1_alpha_id);
+    assert_eq!(inbox_stale_reply["reply_to_revision"], rev_r1_alpha);
+    assert_eq!(inbox_stale_reply["reply_to_record_sha256"], m1_alpha_sha);
+    assert_eq!(inbox_stale_reply["stale_target"], true);
+    assert_eq!(inbox_stale_reply["settles_current_revision"], false);
+
+    let alpha_thread_m2 = with_repo_root(&machine_2, || {
+        ibc_thread(
+            &IbcThreadRequest {
+                project: "workshop".into(),
+                recipient: Some("agent-alpha".into()),
+                recipient_ref: None,
+                reader_id: Some("agent-alpha".into()),
+                node_id: Some(m2_alpha_id),
+                thread_id: None,
+                revision: Some(rev_m2.clone()),
+                as_of: Some(250),
+                online: false,
+                include_text: Some(true),
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                host_authority_revoked: false,
+            },
+            &rev_m2,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    let thread_reply = alpha_thread_m2["replies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["node_id"].as_u64() == Some(delayed_reply_id as u64))
+        .expect("delayed reply present in ibc_thread");
+    assert_eq!(thread_reply["reply_to_node_id"], m1_alpha_id);
+    assert_eq!(thread_reply["reply_to_revision"], rev_r1_alpha);
+    assert_eq!(thread_reply["reply_to_record_sha256"], m1_alpha_sha);
+    assert_eq!(thread_reply["stale_target"], true);
+    assert_eq!(thread_reply["settles_current_revision"], false);
+
+    // 4b. Inspect `agent-beta` on machine_2: old ack on R1 lands in `stale_acknowledgments`
+    //     WITHOUT clearing R2!
+    let beta_inbox_m2 = with_repo_root(&machine_2, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "workshop".into(),
+                recipient: "agent-beta".into(),
+                recipient_ref: None,
+                reader_id: Some("agent-beta".into()),
+                role: None,
+                since: None,
+                revision: Some(rev_m2.clone()),
+                as_of: Some(250),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(1),
+                host_authority_revoked: false,
+                delivered_events: vec![],
+                limit: Some(20),
+                after: None,
+            },
+            &rev_m2,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    let beta_r2_row = beta_inbox_m2["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["node_id"].as_u64() == Some(m2_beta_id as u64))
+        .expect("agent-beta discovers R2 correction on machine_2");
+    assert_eq!(beta_r2_row["acknowledged_exact_revision"], false);
+    assert_eq!(beta_r2_row["awaiting_ack"], true);
+    let stale_acks = beta_r2_row["stale_acknowledgments"].as_array().unwrap();
+    assert_eq!(stale_acks.len(), 1);
+    assert_eq!(stale_acks[0]["acknowledged_node_id"], m1_beta_id);
+    assert_eq!(stale_acks[0]["settles_current_revision"], false);
+    assert_eq!(stale_acks[0]["means_receipt_only"], true);
+    assert_eq!(stale_acks[0]["grants_authority"], false);
+
+    // 4c. Positive ack on R2 is receipt-only (`implies_action: false`, `applied: false`);
+    //     independent outcome evidence (`applied_receipt_ref`) is required to mark `receipt_lifecycle.applied == true`!
+    let alpha_ack_r2 = cli(
+        &machine_2,
+        &["ibc", "ack"],
+        Some(&json!({
+            "project": "workshop",
+            "to": "agent-alpha",
+            "target_node_id": m2_alpha_id,
+            "target_revision": rev_r2_alpha,
+            "target_record_sha256": m2_alpha_sha,
+            "source": "agent-alpha",
+            "time": 260,
+            "classification": full_14d(1, 0)
+        })),
+        true,
+    );
+    assert_eq!(alpha_ack_r2["means_receipt_only"], true);
+    assert_eq!(alpha_ack_r2["implies_action"], false);
+    assert_eq!(alpha_ack_r2["grants_authority"], false);
+    let rev_after_ack = git(&machine_2, &["rev-parse", "main"]);
+
+    let after_ack_inbox = with_repo_root(&machine_2, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "workshop".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                reader_id: Some("agent-alpha".into()),
+                role: None,
+                since: None,
+                revision: Some(rev_after_ack.clone()),
+                as_of: Some(270),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                host_authority_revoked: false,
+                delivered_events: vec![],
+                limit: Some(20),
+                after: None,
+            },
+            &rev_after_ack,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    let row_acked = after_ack_inbox["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["node_id"].as_u64() == Some(m2_alpha_id as u64))
+        .unwrap();
+    assert_eq!(row_acked["acknowledged_exact_revision"], true);
+    assert_eq!(row_acked["receipt_lifecycle"]["acknowledged"], true);
+    assert_eq!(row_acked["receipt_lifecycle"]["applied"], false);
+    assert!(row_acked["receipt_lifecycle"]["applied_receipt_ref"].is_null());
+
+    // Record independent outcome evidence receipt (`applied_receipt_ref`) -> now `applied == true` (still zero authority!).
+    let outcome_ref = "outcome://workshop/release-train-1630/sha256:9f86d081884c7d659a2feaa0c55ad015";
+    let _ = with_repo_root(&machine_2, || {
+        ibc_cursor_set_scoped(
+            &IbcScopedCursorSetRequest {
+                reader_id: "agent-alpha".into(),
+                project: "workshop".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                role: None,
+                last_read_revision: rev_after_ack.clone(),
+                read_node_ids: vec![m2_alpha_id],
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                as_of: Some(270),
+                host_authority_revoked: false,
+                in_progress_page: None,
+                applied_receipts: Map::from([(m2_alpha_id.to_string(), outcome_ref.into())]),
+                allow_reset: false,
+                now: Some(271),
+                simulate_interrupted_commit: false,
+            },
+            &rev_after_ack,
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    let after_outcome_inbox = with_repo_root(&machine_2, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "workshop".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                reader_id: Some("agent-alpha".into()),
+                role: None,
+                since: Some(rev_m1.clone()),
+                revision: Some(rev_after_ack.clone()),
+                as_of: Some(270),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                host_authority_revoked: false,
+                delivered_events: vec![],
+                limit: Some(20),
+                after: None,
+            },
+            &rev_after_ack,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    let row_applied = after_outcome_inbox["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["node_id"].as_u64() == Some(m2_alpha_id as u64))
+        .unwrap();
+    assert_eq!(row_applied["delivery_state"], "applied");
+    assert_eq!(row_applied["receipt_lifecycle"]["applied"], true);
+    assert_eq!(row_applied["receipt_lifecycle"]["applied_receipt_ref"], outcome_ref);
+    assert_eq!(row_applied["receipt_lifecycle"]["receipt_grants_authority"], false);
+
+    // 5. Negative controls:
+    // 5a. Routing label `to:agent-alpha` in unauthorized `project:secret-vault` is NOT an ACL!
+    let acl_err = with_repo_root(&machine_2, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "secret-vault".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                reader_id: Some("agent-alpha".into()),
+                role: None,
+                since: None,
+                revision: Some(rev_after_ack.clone()),
+                as_of: Some(270),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                host_authority_revoked: false,
+                delivered_events: vec![],
+                limit: Some(20),
+                after: None,
+            },
+            &rev_after_ack,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap_err();
+    assert!(acl_err.contains("UNAUTHORIZED_PROJECT_SCOPE"));
+    assert!(!acl_err.contains(vault_canary));
+
+    // 5b. Narrow scope (`max_sensitivity: 2 -> 1`) between selection and delivery while passing stale
+    //     cached `delivered_events` carrying the sensitivity-2 canary message -> zero leakage & stale payload ignored!
+    let beta_cursor_before_revoke = with_repo_root(&machine_2, || {
+        ibc_cursor_get(
+            &IbcCursorGetRequest {
+                reader_id: "agent-beta".into(),
+                project: Some("workshop".into()),
+                expected_store_id: Some("workshop-store-308".into()),
+            },
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+
+    let narrowed_emb = with_repo_root(&machine_2, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "workshop".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                reader_id: Some("agent-alpha".into()),
+                role: None,
+                since: None,
+                revision: Some(rev_after_ack.clone()),
+                as_of: Some(270),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(1), // Narrowed between selection and delivery!
+                host_authority_revoked: false,
+                delivered_events: vec![
+                    IbcDeliveryEnvelope {
+                        message_node_id: m_sens2_id,
+                        revision: rev_sens2.clone(),
+                        record_sha256: Some(m_sens2_sha.clone()),
+                        arrival_seq: 1,
+                    },
+                    IbcDeliveryEnvelope {
+                        message_node_id: m2_alpha_id,
+                        revision: rev_r2_alpha.clone(),
+                        record_sha256: Some(m2_alpha_sha.clone()),
+                        arrival_seq: 2,
+                    },
+                ],
+                limit: Some(20),
+                after: None,
+            },
+            &rev_after_ack,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    assert_eq!(narrowed_emb["cursor_rebound"], true);
+    assert_eq!(narrowed_emb["cursor_mismatch_reason"], "reader_scope_changed");
+    assert_eq!(
+        narrowed_emb["delivery_envelopes"]["out_of_scope_envelopes_ignored"],
+        1
+    );
+    assert_eq!(
+        narrowed_emb["delivery_envelopes"]["unique_accepted_envelopes"],
+        1
+    );
+    assert!(!narrowed_emb.to_string().contains(sens2_canary));
+    assert!(!narrowed_emb.to_string().contains(vault_canary));
+
+    // Full host authority revocation for `agent-alpha` fails closed with zero leakage!
+    let revoked_emb = with_repo_root(&machine_2, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "workshop".into(),
+                recipient: "agent-alpha".into(),
+                recipient_ref: None,
+                reader_id: Some("agent-alpha".into()),
+                role: None,
+                since: None,
+                revision: Some(rev_after_ack.clone()),
+                as_of: Some(270),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("workshop-store-308".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(2),
+                host_authority_revoked: true,
+                delivered_events: vec![IbcDeliveryEnvelope {
+                    message_node_id: m_sens2_id,
+                    revision: rev_sens2.clone(),
+                    record_sha256: Some(m_sens2_sha.clone()),
+                    arrival_seq: 1,
+                }],
+                limit: Some(20),
+                after: None,
+            },
+            &rev_after_ack,
+            "local",
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    assert_eq!(revoked_emb["status"], "denied_recipient_revoked");
+    assert_eq!(revoked_emb["access_denied"], true);
+    assert_eq!(revoked_emb["items"], json!([]));
+    assert!(!revoked_emb.to_string().contains(sens2_canary));
+
+    // 5c. Read-only MCP (`memoria mcp serve` without `--allow-writes`) on machine_2:
+    //     - Mirrors narrowed/revoked scoped diagnostics with zero canary leakage!
+    //     - Preserves exact reply lineage on `memoria_ibc_thread`!
+    //     - Fails closed on every write tool (`send`, `reply`, `ack`, `cursor_set`)!
+    let refs_m2_before_mcp = git(&machine_2, &["show-ref"]);
+    let mcp_ro_m2 = run_mcp_jsonl(
+        &machine_2,
+        &[
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}).to_string(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "memoria_ibc_inbox",
+                    "arguments": {
+                        "project": "workshop",
+                        "recipient": "agent-alpha",
+                        "reader_id": "agent-alpha",
+                        "revision": rev_after_ack,
+                        "as_of": 270,
+                        "expected_store_id": "workshop-store-308",
+                        "authorized_projects": ["workshop"],
+                        "max_sensitivity": 1,
+                        "delivered_events": [
+                            { "message_node_id": m_sens2_id, "revision": rev_sens2, "record_sha256": m_sens2_sha, "arrival_seq": 1 }
+                        ]
+                    }
+                }
+            }).to_string(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "memoria_ibc_thread",
+                    "arguments": {
+                        "project": "workshop",
+                        "recipient": "agent-alpha",
+                        "node_id": m2_alpha_id,
+                        "revision": rev_after_ack,
+                        "as_of": 270,
+                        "expected_store_id": "workshop-store-308",
+                        "authorized_projects": ["workshop"],
+                        "max_sensitivity": 1
+                    }
+                }
+            }).to_string(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "memoria_ibc_send",
+                    "arguments": {
+                        "project": "workshop",
+                        "to": "agent-alpha",
+                        "text": "Should be denied in read-only MCP.",
+                        "source": "agent-alpha",
+                        "time": 280,
+                        "classification": full_14d(1, 0)
+                    }
+                }
+            }).to_string(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {
+                    "name": "memoria_ibc_ack",
+                    "arguments": {
+                        "project": "workshop",
+                        "to": "agent-alpha",
+                        "target_node_id": m2_alpha_id,
+                        "target_revision": rev_r2_alpha,
+                        "target_record_sha256": m2_alpha_sha,
+                        "source": "agent-alpha",
+                        "time": 281,
+                        "classification": full_14d(1, 0)
+                    }
+                }
+            }).to_string(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "tools/call",
+                "params": {
+                    "name": "memoria_ibc_cursor_set",
+                    "arguments": {
+                        "reader_id": "agent-alpha",
+                        "project": "workshop",
+                        "last_read_revision": rev_after_ack
+                    }
+                }
+            }).to_string(),
+            json!({"jsonrpc": "2.0", "id": 7, "method": "shutdown"}).to_string(),
+        ],
+        false, // strictly read-only MCP!
+    );
+    let mcp_narrow = &mcp_ro_m2[1]["result"]["structuredContent"];
+    assert_eq!(mcp_narrow["cursor_rebound"], true);
+    assert_eq!(
+        mcp_narrow["delivery_envelopes"]["out_of_scope_envelopes_ignored"],
+        1
+    );
+    assert!(!mcp_narrow.to_string().contains(sens2_canary));
+    assert!(!mcp_narrow.to_string().contains(vault_canary));
+
+    let mcp_thread = &mcp_ro_m2[2]["result"]["structuredContent"];
+    let mcp_delayed = mcp_thread["replies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["node_id"].as_u64() == Some(delayed_reply_id as u64))
+        .expect("read-only MCP preserves delayed reply lineage");
+    assert_eq!(mcp_delayed["reply_to_node_id"], m1_alpha_id);
+    assert_eq!(mcp_delayed["reply_to_revision"], rev_r1_alpha);
+    assert_eq!(mcp_delayed["reply_to_record_sha256"], m1_alpha_sha);
+    assert_eq!(mcp_delayed["stale_target"], true);
+    assert_eq!(mcp_delayed["settles_current_revision"], false);
+
+    for idx in [3usize, 4, 5] {
+        assert_eq!(
+            mcp_ro_m2[idx]["result"]["structuredContent"]["error_code"],
+            "read_only_session_denied",
+            "read-only MCP write attempt idx={idx} must fail closed"
+        );
+    }
+    assert_eq!(git(&machine_2, &["show-ref"]), refs_m2_before_mcp);
+
+    // 5d. Verify `agent-beta`'s persisted cursor & inbox progress stayed 100% untouched by `agent-alpha`'s revocation!
+    let beta_cursor_after_revoke = with_repo_root(&machine_2, || {
+        ibc_cursor_get(
+            &IbcCursorGetRequest {
+                reader_id: "agent-beta".into(),
+                project: Some("workshop".into()),
+                expected_store_id: Some("workshop-store-308".into()),
+            },
+            store_hash_m2.clone(),
+        )
+    })
+    .unwrap();
+    assert_eq!(beta_cursor_after_revoke, beta_cursor_before_revoke);
+}
