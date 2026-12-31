@@ -238,6 +238,11 @@
       "id": "chk_memoria_305_288_reconcile_4",
       "summary": "Merge origin/main c4cc79d8 (PR #334), preserving both #305/#288 and #308 authored specs and refreshing managed projections",
       "input_digest": "sha256:68bd7bd5420cd74f208977a06ea0a3165c966c99ffc16d5e7c083e4db00036fa"
+    },
+    {
+      "id": "chk_memoria_305_288_v9",
+      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212 (#305, #288)",
+      "input_digest": "sha256:ed35348ab6fe11617f72b559d913c1da8fb8912a42d2360f1a8be3d8564df1d4"
     }
   ],
   "intents": {
@@ -281,33 +286,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for active LibrarianGrant enforcement on IBC addressed_messages, policy-gated withdrawn/expired NodeKind::Reference summaries, negative now_unix fail-closed grant clocks, and 3-color DFS partial-cycle detection + individual root-origin unioning (#305, #288).",
-          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
-          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
-          "spec_material_hash": "c9d368634917c2254077d6b1c1b6fe12a8c45ce0b6c3f24ea4d5db9ecb9690b0"
+          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: preserves PR #334 #308 prose alongside #305 active LibrarianGrant IBC filtering, withdrawn restricted reference gating, negative grant clock fail-closed, and #288 3-color DFS partial-cycle detection + individual root-origin unioning.",
+          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
+          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
+          "spec_material_hash": "1309b958b4d0cf24822d2a2d719223c84dc65ec2528428beebbbb01cf473dd3e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md for active LibrarianGrant and negative now_unix enforcement across selected items, IBC addressed_messages, walkthrough/investigation references, and evaluate_view (#305).",
-          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
-          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
-          "spec_material_hash": "9d2812961d3cab997f03aaf6651a0108c4b1e4f8c43bc1840ef33076cc5c2af7"
+          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: preserves PR #334 #308 prose and 100% struct-literal compatibility for ContextPackRequest & ScopedContextPackRequest alongside active LibrarianGrant + negative now_unix enforcement across items, IBC addressed_messages, references, and evaluate_view.",
+          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
+          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
+          "spec_material_hash": "1594a4a9923342d22b56f50711510b51ed23b05c51d8469fa1d75f376325178c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational procedures and canonical v2 Git storage format remain unchanged.",
-          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
-          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
+          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: operational procedures and canonical v2 Git storage layout remain unchanged.",
+          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
+          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security posture further tightened with active LibrarianGrant enforcement on IBC, zero node-ID leakage of restricted withdrawn references, fail-closed negative grant clocks, and cycle-rejecting 3-color DFS witness lineage.",
-          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
-          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
+          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: security posture tightened via active LibrarianGrant IBC filtering, zero node-ID leakage of restricted withdrawn references, fail-closed negative grant clocks, and cycle-rejecting 3-color DFS witness lineage.",
+          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
+          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
@@ -319,7 +324,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798716835Z"
+      "updated_at": "1798717014Z"
     },
     "trajectory": {
       "active_boundaries": [
