@@ -179,6 +179,14 @@
         "tests/ibc_169.rs",
         "tests/knowledge_qualification/qualification_308_convergence.rs"
       ]
+    },
+    {
+      "id": "cp-memoria-308-entrypoints-0207",
+      "summary": "Refresh Decapod 0.207.0 release-bound entrypoints (AGENTS.md, CLAUDE.md, CODEX.md, GEMINI.md) and specs manifest",
+      "input_digest": "sha256:852e353a98eb3e8ea05fe2e4bb2a08a62196f02feae279235a822fb7a82457d9",
+      "proof_refs": [
+        ".decapod/managed/.manifest.json"
+      ]
     }
   ],
   "intents": {
@@ -224,7 +232,7 @@
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented assertions.rs dimensional units & unsupported grammar scanner, epistemic.rs byte-unit separation, ibc.rs scope-checked delivery envelopes, and views.rs blocked_from_current_answer hardening",
           "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "75895a8feff09026a38426eeeb7b2f9190a658b9b6660a36d8b6e3d1f014f300",
+          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
           "spec_material_hash": "75d8bd634cc13581d502e94c31d3fe68d4b288e45febba049c831f0ec931fd6c"
         },
         {
@@ -232,7 +240,7 @@
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented check_draft_grounding equivalent-unit and unsupported-grammar diagnostics, ibc_inbox out_of_scope_envelopes_ignored, and build_context_pack historical_stale_derivation semantics",
           "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "75895a8feff09026a38426eeeb7b2f9190a658b9b6660a36d8b6e3d1f014f300",
+          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
           "spec_material_hash": "456d4da8dee75f2087f80d838979ac290dd41849d97c17a861c746b2569299f0"
         },
         {
@@ -240,7 +248,7 @@
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "No release, deployment, or runtime operational procedure changed; only generated codebase attestation refreshed",
           "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "75895a8feff09026a38426eeeb7b2f9190a658b9b6660a36d8b6e3d1f014f300",
+          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
           "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
         },
         {
@@ -248,7 +256,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Documented Inferred non-authority under elevated confidence, unsupported quantitative grammar fail-safe, mid-flight IBC stale-envelope rejection, and stale derivation non-override",
           "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "75895a8feff09026a38426eeeb7b2f9190a658b9b6660a36d8b6e3d1f014f300",
+          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
           "spec_material_hash": "bfb2599a6694b324de567a2a5e1cd2b7a6c3f36c4ba48f4f3b3ce05984f4ebee"
         }
       ],
@@ -260,7 +268,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798692891Z"
+      "updated_at": "1798693269Z"
     },
     "trajectory": {
       "active_boundaries": [
