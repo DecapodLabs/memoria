@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1](https://github.com/DecapodLabs/memoria/compare/v0.6.0...v0.6.1) - 2026-12-31
+
+### Fixed
+
+- *(views,qual)* enforce #305 checked first-item byte budgets and #288 pinned-fixture outcome resolution ([#329](https://github.com/DecapodLabs/memoria/pull/329))
+- *(git_transport)* inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally ([#320](https://github.com/DecapodLabs/memoria/pull/320))
+- *(memoria)* close #308 dimensional grounding, IBC schedule, and stale-derivation convergence gaps
+
+### Other
+
+- Use the existing operations result type and reject unconsumed view arguments
+- Require a matching accepted tip for single-decision CLI and MCP reads ([#321](https://github.com/DecapodLabs/memoria/pull/321))
+- Stream the durable capture receipt before private synchronization on Memoria 0.6 ([#60](https://github.com/DecapodLabs/memoria/pull/60))
+- release v0.6.0
+- Update optional instruction in README
+- Modify README for private fork instructions
+- merge origin/main (c332be6) and refresh 0.207.0 spec projections ([#320](https://github.com/DecapodLabs/memoria/pull/320))
+- merge origin/main (c4cc79d) and refresh spec projections ([#320](https://github.com/DecapodLabs/memoria/pull/320))
+- merge origin/main (9d885d9) and refresh spec projections ([#320](https://github.com/DecapodLabs/memoria/pull/320))
+- *(memoria)* merge origin/main (9d885d9) and refresh 0.206.2 spec manifest
+- Reuse trigram buckets per query and report frozen retrieval limits ([#323](https://github.com/DecapodLabs/memoria/pull/323))
+
 ## [0.6.0](https://github.com/DecapodLabs/memoria/compare/v0.5.6...v0.6.0) - 2026-12-30
 
 ### Added
