@@ -61,7 +61,8 @@ use memoria::{
     unified_recall::{build_portable_handoff, run_retrieval_ablation, search_turns_and_notes},
     upgrade::{upgrade, upgrade_dry_run, verify_upgrade},
     views::{
-        build_scoped_context_pack, evaluate_view, list_view_definitions, save_view_definition_json,
+        build_scoped_context_pack_with_payload_budget, evaluate_view, list_view_definitions,
+        save_view_definition_json, PayloadBoundedContextPackRequest,
     },
     Field, Predicate, VERSION,
 };
@@ -1675,7 +1676,9 @@ fn run() -> Result<Value, String> {
             )
         }
         [op] if op == "context-pack" => {
-            build_scoped_context_pack(&input_strict_from(&input_source, cmd_name)?)
+            let raw: Value = input_strict_from(&input_source, cmd_name)?;
+            let parsed = PayloadBoundedContextPackRequest::from_json_value(raw)?;
+            build_scoped_context_pack_with_payload_budget(&parsed.scoped, parsed.max_payload_bytes)
         }
         [op] if op == "graph-analyze" => {
             analyze_graph(&input_strict_from(&input_source, cmd_name)?)

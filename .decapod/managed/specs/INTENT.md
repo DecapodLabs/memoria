@@ -2,6 +2,12 @@
 
 All subprocess `git` helpers in `memoria_core::git_transport` must fail fast rather than opening `/dev/tty` or triggering interactive credential-manager prompts when talking to unauthenticated remotes in headless CI, container workspaces, or background workflows, without mutating process-global environment variables or adding dependencies to `memoria-core`.
 
+## Exact First-Item Checked Byte Budgets, Role-Switched Source Delivery & Pinned-Fixture Outcome Resolution (#305, #288)
+
+Ensure bounded context projections and experiential outcome scoring never substitute unverified summaries for selected source material, never emit non-advancing pagination cursors, and never grant independent verification credit from actor display labels alone:
+- **Exact bounded disclosure (`#305`):** Charge the first whole serialized item against `max_bytes` with checked arithmetic (`checked_add`), distinguish selected item bytes (`selected_item_bytes`/`delivered_bytes`) from total serialized recipient payload bytes (`total_payload_bytes`, optionally bounded by `max_payload_bytes`) without breaking legacy `ContextPackRequest` semantics, return an honest incomplete zero-item page (`delivered_items: 0`, `truncated: true`, `coverage_disclosure.complete: false`, `next_cursor: null`, `current_answer: null`) with disclosed `limiting_budget` when no permitted item fits, never fall back to a shorter misleading summary when a selected source does not fit, and never drop revocation or applicability uncertainty to meet a byte cap.
+- **Independent outcome grounding (`#288`):** Keep stopped/timed-out attempts (`StoppedUnknown`) strictly distinct from observed failures (`ObservedFailure`) and verified remedies (`VerifiedRemedy`), record pre-repair predictions before applying repairs without relabeling earlier attempts, and resolve outcome independence strictly against an independently pinned, permitted outcome fixture bound to originating attempt, pinned revision, canonical edge kind, observed result, witness digest, and maker-independent lineage—never by actor string heuristics or arbitrary URI fetches, and with zero storage-format changes or automatic authority from knowledge.
+
 ## `#308` Dimensional Grounding, IBC Multi-Machine Schedule & Stale-Derivation Non-Override (`#308`, `#169`, `#227`, `#288`, `#305`)
 
 Close the remaining `#308` convergence qualification gaps without adding Cargo dependencies, changing wire formats, or hardcoding domain rules in the store:
@@ -273,7 +279,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `beb4ded2459df78448a80a5a823046eaadd7da3212aff68aae7c714823440c42`
+- Repository signal fingerprint: `1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
