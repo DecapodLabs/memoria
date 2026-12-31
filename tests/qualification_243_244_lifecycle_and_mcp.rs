@@ -19,8 +19,9 @@ use memoria::{
     },
     epistemic::evaluate_node_support_lineage,
     lifecycle_delivery::{
-        BoundedPrefetchCache, CaptureDenialReason, CaptureExclusionManifest,
-        CaptureExclusionPolicy, DeliveryCandidate, HostIntegrationPatch, HostIntegrationSpec,
+        AcceptedDelivery, AgentFactUsage, BoundedPrefetchCache, CaptureDenialReason,
+        CaptureExclusionManifest, CaptureExclusionPolicy, DeliveryAccountingKind,
+        DeliveryAckError, DeliveryCandidate, HostIntegrationPatch, HostIntegrationSpec,
         PrefetchError, PrefetchPin, PrefetchPolicy, SessionDeliveryLedger,
     },
     reading_list::{save_reading_item, ReadingSaveRequest},
@@ -507,6 +508,310 @@ fn scenario_3_session_local_delivery_deduplication_and_correction_resurfacing() 
 
     assert!(ledger.total_metrics().saved_tokens > initial_tokens);
     assert_eq!(ledger.total_metrics().resurfaced_correction_count, 2);
+}
+
+#[test]
+fn scenario_3b_delivery_preview_cancellation_partial_delivery_and_full_control() {
+    // 1. Cancellation: deliver v1, preview/prepare v2 correction and drop/cancel it, retry v2.
+    let mut ledger = SessionDeliveryLedger::new();
+    let rec1_v1 = DeliveryCandidate::new(
+        "note:326-a",
+        "Primary gateway failover timeout is 30 seconds.",
+        "status:current:v1",
+    );
+    let rec2_v1 = DeliveryCandidate::new(
+        "note:326-b",
+        "Secondary archive digest check runs nightly at 01:00 UTC.",
+        "status:current:v1",
+    );
+    let rec3_v1 = DeliveryCandidate::new(
+        "note:326-c",
+        "Audit log retention window is 90 days.",
+        "status:current:v1",
+    );
+
+    // Deliver v1 via synchronous path (full-delivery control #1).
+    let sync_pass = ledger.filter_delivery("scope:alpha", 1, std::slice::from_ref(&rec1_v1));
+    assert_eq!(sync_pass.delivered.len(), 1);
+    let baseline_metrics = ledger.total_metrics().clone();
+
+    // Prepare v2 correction and cancel/drop without acknowledging.
+    let rec1_v2 = DeliveryCandidate::new(
+        "note:326-a",
+        "CORRECTED: Primary gateway failover timeout is 45 seconds.",
+        "status:corrected:v2",
+    );
+    let dropped_stateless = ledger.preview_delivery(
+        "scope:alpha",
+        1,
+        &[rec1_v2.clone(), rec2_v1.clone(), rec3_v1.clone()],
+    );
+    assert_eq!(dropped_stateless.offered.len(), 3);
+    assert_eq!(
+        dropped_stateless.estimate.accounting_kind,
+        DeliveryAccountingKind::PreviewEstimate
+    );
+    assert_eq!(
+        dropped_stateless.estimate.agent_usage,
+        AgentFactUsage::Unmeasured
+    );
+    assert!(dropped_stateless.estimate.estimated_delivered_tokens > 0);
+    // Dropping a preview must NEVER inflate delivered or saved counts.
+    assert_eq!(ledger.total_metrics(), &baseline_metrics);
+
+    let canceled_tracked = ledger.prepare_delivery(
+        "scope:alpha",
+        1,
+        &[rec1_v2.clone(), rec2_v1.clone(), rec3_v1.clone()],
+    );
+    assert_eq!(ledger.pending_preview_count(), 1);
+    assert!(ledger.cancel_delivery(&canceled_tracked.preview_id));
+    assert_eq!(ledger.pending_preview_count(), 0);
+    assert_eq!(
+        ledger.acknowledge_delivery(&canceled_tracked, &canceled_tracked.accepted_all()),
+        Err(DeliveryAckError::PendingPreviewNotFound {
+            preview_id: canceled_tracked.preview_id.clone()
+        })
+    );
+    assert_eq!(ledger.total_metrics(), &baseline_metrics);
+
+    // 2. Partial delivery (host truncates batch to only rec1_v2 and drops rec2_v1, rec3_v1).
+    let partial_preview = ledger.prepare_delivery(
+        "scope:alpha",
+        1,
+        &[rec1_v2.clone(), rec2_v1.clone(), rec3_v1.clone()],
+    );
+    assert_eq!(partial_preview.offered.len(), 3);
+    assert_eq!(partial_preview.resurfaced_record_ids, vec!["note:326-a"]);
+
+    let partial_ack = ledger
+        .acknowledge_delivery(
+            &partial_preview,
+            &partial_preview.accepted_subset(&["note:326-a"]),
+        )
+        .expect("partial acknowledgement must succeed");
+    assert_eq!(partial_ack.accepted.len(), 1);
+    assert_eq!(partial_ack.accepted[0].record_id, "note:326-a");
+    assert_eq!(
+        partial_ack.omitted_record_ids,
+        vec!["note:326-b", "note:326-c"]
+    );
+    assert_eq!(partial_ack.resurfaced_record_ids, vec!["note:326-a"]);
+    assert_eq!(
+        partial_ack.accounting_kind,
+        DeliveryAccountingKind::AcceptedByHost
+    );
+    assert_eq!(partial_ack.agent_usage, AgentFactUsage::Unmeasured);
+    assert_eq!(partial_ack.metrics.delivered_count, 1);
+    assert_eq!(partial_ack.metrics.resurfaced_correction_count, 1);
+
+    // Repeated acknowledgement of the exact same accepted subset is idempotent.
+    let metrics_after_partial = ledger.total_metrics().clone();
+    let replay_ack = ledger
+        .record_accepted_delivery(
+            &partial_preview,
+            &partial_preview.accepted_subset(&["note:326-a"]),
+        )
+        .expect("repeated acknowledgement must be idempotent");
+    assert!(replay_ack.accepted.is_empty());
+    assert_eq!(
+        replay_ack.idempotent_replayed_record_ids,
+        vec!["note:326-a"]
+    );
+    assert_eq!(replay_ack.metrics.delivered_count, 0);
+    assert_eq!(replay_ack.metrics.saved_tokens, 0);
+    assert_eq!(ledger.total_metrics(), &metrics_after_partial);
+
+    // Retry after partial delivery: suppresses ONLY accepted rec1_v2 and offers omitted rec2, rec3!
+    let retry_preview = ledger.preview_delivery(
+        "scope:alpha",
+        1,
+        &[rec1_v2.clone(), rec2_v1.clone(), rec3_v1.clone()],
+    );
+    assert_eq!(retry_preview.suppressed_record_ids, vec!["note:326-a"]);
+    let offered_ids: Vec<&str> = retry_preview
+        .offered
+        .iter()
+        .map(|c| c.record_id.as_str())
+        .collect();
+    assert_eq!(offered_ids, vec!["note:326-b", "note:326-c"]);
+    assert!(retry_preview.estimate.estimated_saved_tokens > 0);
+    // Preview alone still has not inflated saved_tokens.
+    assert_eq!(ledger.total_metrics().saved_tokens, 0);
+
+    // Empty acknowledgement on a non-empty preview must not inflate saved_tokens either.
+    let empty_ack = ledger
+        .acknowledge_delivery(&retry_preview, &[])
+        .expect("empty acknowledgement is a valid no-op");
+    assert!(empty_ack.accepted.is_empty());
+    assert_eq!(empty_ack.metrics.saved_tokens, 0);
+    assert_eq!(ledger.total_metrics().saved_tokens, 0);
+
+    // 3. Full-delivery control via preview + acknowledge_delivery: accepts all remaining records
+    //    and accounts suppressed duplicate savings once.
+    let full_ack = ledger
+        .acknowledge_delivery(&retry_preview, &retry_preview.accepted_all())
+        .expect("full acceptance succeeds");
+    assert_eq!(full_ack.accepted.len(), 2);
+    assert!(full_ack.omitted_record_ids.is_empty());
+    assert_eq!(full_ack.suppressed_record_ids, vec!["note:326-a"]);
+    assert_eq!(full_ack.metrics.delivered_count, 2);
+    assert_eq!(full_ack.metrics.suppressed_duplicate_count, 1);
+    assert!(full_ack.metrics.saved_tokens > 0);
+
+    // Subsequent correction on accepted rec1_v2 still delivers immediately.
+    let rec1_v3 = DeliveryCandidate::new(
+        "note:326-a",
+        "CORRECTED v3: Primary gateway failover timeout is 60 seconds.",
+        "status:corrected:v3",
+    );
+    let v3_preview = ledger.preview_delivery("scope:alpha", 1, &[rec1_v3, rec2_v1, rec3_v1]);
+    assert_eq!(v3_preview.offered.len(), 1);
+    assert_eq!(v3_preview.offered[0].record_id, "note:326-a");
+    assert_eq!(v3_preview.resurfaced_record_ids, vec!["note:326-a"]);
+    assert_eq!(
+        v3_preview.suppressed_record_ids,
+        vec!["note:326-b", "note:326-c"]
+    );
+}
+
+#[test]
+fn scenario_3c_delivery_ack_rejects_out_of_order_stale_cross_session_mismatched_and_bounds_state() {
+    let mut ledger_a = SessionDeliveryLedger::with_max_pending_previews(2);
+    let mut ledger_b = SessionDeliveryLedger::new();
+    assert_ne!(ledger_a.session_id(), ledger_b.session_id());
+
+    let rec_x_v1 = DeliveryCandidate::new("rec:x", "X version 1", "status:v1");
+    let rec_x_v2 = DeliveryCandidate::new("rec:x", "X version 2 corrected", "status:v2");
+    let rec_y_v1 = DeliveryCandidate::new("rec:y", "Y version 1", "status:v1");
+
+    // Out-of-order acknowledgement for independent records succeeds cleanly.
+    let p_x = ledger_a.preview_delivery("scope:s1", 1, std::slice::from_ref(&rec_x_v1));
+    let p_y = ledger_a.preview_delivery("scope:s1", 1, std::slice::from_ref(&rec_y_v1));
+    assert!(ledger_a
+        .acknowledge_delivery(&p_y, &p_y.accepted_all())
+        .is_ok());
+
+    // Newer correction for rec:x is accepted before stale p_x arrives.
+    let p_x_v2 = ledger_a.preview_delivery("scope:s1", 1, std::slice::from_ref(&rec_x_v2));
+    assert!(ledger_a
+        .acknowledge_delivery(&p_x_v2, &p_x_v2.accepted_all())
+        .is_ok());
+
+    // Stale p_x (offering v1) MUST be rejected and cannot overwrite or suppress v2!
+    let metrics_before_reject = ledger_a.total_metrics().clone();
+    assert_eq!(
+        ledger_a.acknowledge_delivery(&p_x, &p_x.accepted_all()),
+        Err(DeliveryAckError::StaleResponseSuperseded {
+            record_id: "rec:x".to_owned(),
+            expected_record_seq: 0,
+            current_record_seq: 1,
+        })
+    );
+    assert_eq!(ledger_a.total_metrics(), &metrics_before_reject);
+    // Verify rec:x v2 is still the accepted state (v2 suppressed, v1 would resurface).
+    let check_v2 = ledger_a.preview_delivery("scope:s1", 1, &[rec_x_v2.clone()]);
+    assert!(check_v2.offered.is_empty());
+    assert_eq!(check_v2.suppressed_record_ids, vec!["rec:x"]);
+
+    // Cross-session rejection: preview from ledger_a cannot be acknowledged on ledger_b.
+    assert_eq!(
+        ledger_b.acknowledge_delivery(&p_x_v2, &p_x_v2.accepted_all()),
+        Err(DeliveryAckError::SessionMismatch {
+            expected_session_id: ledger_b.session_id(),
+            actual_session_id: ledger_a.session_id(),
+        })
+    );
+
+    // Mismatched record ID, content digest, and revision/status are all rejected atomically.
+    let rec_z = DeliveryCandidate::new("rec:z", "Z body", "status:z1");
+    let p_z = ledger_a.preview_delivery("scope:s1", 1, std::slice::from_ref(&rec_z));
+    assert!(matches!(
+        ledger_a.acknowledge_delivery(
+            &p_z,
+            &[AcceptedDelivery::new(
+                "rec:unknown",
+                rec_z.effective_content_sha256(),
+                "status:z1"
+            )]
+        ),
+        Err(DeliveryAckError::UnknownRecordId { .. })
+    ));
+    assert!(matches!(
+        ledger_a.acknowledge_delivery(
+            &p_z,
+            &[AcceptedDelivery::new("rec:z", "deadbeef", "status:z1")]
+        ),
+        Err(DeliveryAckError::ContentDigestMismatch { .. })
+    ));
+    assert!(matches!(
+        ledger_a.acknowledge_delivery(
+            &p_z,
+            &[AcceptedDelivery::new(
+                "rec:z",
+                rec_z.effective_content_sha256(),
+                "status:wrong-rev"
+            )]
+        ),
+        Err(DeliveryAckError::RevisionOrStatusMismatch { .. })
+    ));
+
+    // Cross-epoch rejection: once epoch 2 is accepted on scope:s1, epoch 1 preview is rejected.
+    let p_z_epoch2 = ledger_a.preview_delivery("scope:s1", 2, std::slice::from_ref(&rec_z));
+    assert!(ledger_a
+        .acknowledge_delivery(&p_z_epoch2, &p_z_epoch2.accepted_all())
+        .is_ok());
+    assert_eq!(
+        ledger_a.acknowledge_delivery(&p_z, &p_z.accepted_all()),
+        Err(DeliveryAckError::EpochSuperseded {
+            scope_digest: "scope:s1".to_owned(),
+            preview_epoch: 1,
+            latest_accepted_epoch: 2,
+        })
+    );
+
+    // Reset scope rejection: an old preview cannot revive a reset scope.
+    let p_before_reset = ledger_a.preview_delivery("scope:s1", 2, &[rec_x_v1.clone()]);
+    ledger_a.reset_scope("scope:s1");
+    assert_eq!(
+        ledger_a.acknowledge_delivery(&p_before_reset, &p_before_reset.accepted_all()),
+        Err(DeliveryAckError::ScopeOrLedgerReset {
+            scope_digest: "scope:s1".to_owned(),
+        })
+    );
+    // After reset, rec_z is eligible again in scope:s1 epoch 2.
+    let after_reset = ledger_a.preview_delivery("scope:s1", 2, std::slice::from_ref(&rec_z));
+    assert_eq!(after_reset.offered.len(), 1);
+
+    // Bounded outstanding pending state: max_pending_previews = 2 evicts oldest previews.
+    let t1 = ledger_a.prepare_delivery("scope:bounded", 1, std::slice::from_ref(&rec_x_v1));
+    let t2 = ledger_a.prepare_delivery("scope:bounded", 1, std::slice::from_ref(&rec_y_v1));
+    let t3 = ledger_a.prepare_delivery("scope:bounded", 1, std::slice::from_ref(&rec_z));
+    assert_eq!(ledger_a.pending_preview_count(), 2);
+    assert_eq!(ledger_a.evicted_pending_preview_count(), 1);
+    assert_eq!(
+        ledger_a.acknowledge_delivery(&t1, &t1.accepted_all()),
+        Err(DeliveryAckError::PendingPreviewNotFound {
+            preview_id: t1.preview_id.clone()
+        })
+    );
+    assert!(ledger_a
+        .acknowledge_delivery(&t2, &t2.accepted_all())
+        .is_ok());
+    assert!(ledger_a
+        .acknowledge_delivery(&t3, &t3.accepted_all())
+        .is_ok());
+
+    // Ledger-wide clear() also invalidates all prior previews.
+    let p_before_clear = ledger_a.preview_delivery("scope:bounded", 1, &[rec_x_v2]);
+    ledger_a.clear();
+    assert_eq!(ledger_a.pending_preview_count(), 0);
+    assert_eq!(
+        ledger_a.acknowledge_delivery(&p_before_clear, &p_before_clear.accepted_all()),
+        Err(DeliveryAckError::ScopeOrLedgerReset {
+            scope_digest: "scope:bounded".to_owned(),
+        })
+    );
 }
 
 // ===========================================================================

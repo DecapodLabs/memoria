@@ -273,7 +273,7 @@ For a new bundle revision, download its files anonymously, check `SHA256SUMS` an
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3`
+- Repository signal fingerprint: `12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

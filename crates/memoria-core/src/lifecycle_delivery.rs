@@ -24,12 +24,26 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 type Result<T> = std::result::Result<T, String>;
 
 fn estimate_tokens(text: &str) -> usize {
     text.len().div_ceil(4)
+}
+
+static NEXT_DELIVERY_SESSION_ID: AtomicU64 = AtomicU64::new(1);
+
+fn next_delivery_session_id() -> u64 {
+    NEXT_DELIVERY_SESSION_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Default ceiling on outstanding tracked previews retained by `SessionDeliveryLedger`.
+pub const DEFAULT_MAX_PENDING_PREVIEWS: usize = 64;
+
+fn default_max_pending_previews() -> usize {
+    DEFAULT_MAX_PENDING_PREVIEWS
 }
 
 // ---------------------------------------------------------------------------
@@ -93,6 +107,9 @@ impl DeliveryCandidate {
 }
 
 /// Measured token and deduplication accounting for one delivery pass or cumulative session.
+///
+/// Records host-accepted insertions and confirmed duplicate suppressions; acceptance does NOT
+/// imply the agent read or used the delivered fact.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeliveryMetrics {
     pub delivered_count: usize,
@@ -100,6 +117,196 @@ pub struct DeliveryMetrics {
     pub suppressed_duplicate_count: usize,
     pub saved_tokens: usize,
     pub resurfaced_correction_count: usize,
+}
+
+/// Distinguishes a read-only preview estimate from measured host acceptance (#326).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeliveryAccountingKind {
+    #[default]
+    PreviewEstimate,
+    AcceptedByHost,
+}
+
+/// Explicit usage posture: host insertion/acceptance never proves the agent used the fact (#326).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentFactUsage {
+    #[default]
+    Unmeasured,
+}
+
+/// Read-only estimate produced by `preview_delivery` or `prepare_delivery` (#326).
+///
+/// Explicitly distinct from measured host acceptance (`DeliveryMetrics`) and from agent usage.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliveryEstimate {
+    pub estimated_delivered_count: usize,
+    pub estimated_delivered_tokens: usize,
+    pub estimated_suppressed_duplicate_count: usize,
+    pub estimated_saved_tokens: usize,
+    pub estimated_resurfaced_correction_count: usize,
+    pub accounting_kind: DeliveryAccountingKind,
+    pub agent_usage: AgentFactUsage,
+}
+
+impl Default for DeliveryEstimate {
+    fn default() -> Self {
+        Self {
+            estimated_delivered_count: 0,
+            estimated_delivered_tokens: 0,
+            estimated_suppressed_duplicate_count: 0,
+            estimated_saved_tokens: 0,
+            estimated_resurfaced_correction_count: 0,
+            accounting_kind: DeliveryAccountingKind::PreviewEstimate,
+            agent_usage: AgentFactUsage::Unmeasured,
+        }
+    }
+}
+
+/// Per-record offer receipt binding an offered candidate to its authoritative content digest,
+/// status/revision digest, token estimate, and expected ledger sequence (#326).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliveryOfferReceipt {
+    pub record_id: String,
+    pub record_content_sha256: String,
+    pub status_digest: String,
+    pub estimated_tokens: usize,
+    pub is_resurfaced_correction: bool,
+    pub expected_record_seq: u64,
+}
+
+/// Explicit host acknowledgement for one record actually inserted into the host context (#326).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AcceptedDelivery {
+    pub record_id: String,
+    pub record_content_sha256: String,
+    pub status_digest: String,
+}
+
+impl AcceptedDelivery {
+    pub fn new(
+        record_id: impl Into<String>,
+        record_content_sha256: impl Into<String>,
+        status_digest: impl Into<String>,
+    ) -> Self {
+        Self {
+            record_id: record_id.into(),
+            record_content_sha256: record_content_sha256.into(),
+            status_digest: status_digest.into(),
+        }
+    }
+
+    pub fn from_candidate(candidate: &DeliveryCandidate) -> Self {
+        Self {
+            record_id: candidate.record_id.clone(),
+            record_content_sha256: candidate.effective_content_sha256(),
+            status_digest: candidate.status_digest.clone(),
+        }
+    }
+}
+
+/// Read-only prepared delivery batch produced by `preview_delivery` or `prepare_delivery` (#326).
+///
+/// Dropping or truncating a preview never mutates accepted ledger state or inflates delivered
+/// or saved counts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliveryPreview {
+    pub preview_id: String,
+    pub session_id: u64,
+    pub reset_generation: u64,
+    pub scope_reset_generation: u64,
+    pub scope_digest: String,
+    pub context_epoch: u64,
+    pub tracked_pending: bool,
+    pub offered: Vec<DeliveryCandidate>,
+    pub offer_receipts: Vec<DeliveryOfferReceipt>,
+    pub suppressed_record_ids: Vec<String>,
+    pub resurfaced_record_ids: Vec<String>,
+    pub estimate: DeliveryEstimate,
+}
+
+impl DeliveryPreview {
+    /// Build explicit acknowledgements for every record offered in this preview.
+    pub fn accepted_all(&self) -> Vec<AcceptedDelivery> {
+        self.offer_receipts
+            .iter()
+            .map(|r| AcceptedDelivery {
+                record_id: r.record_id.clone(),
+                record_content_sha256: r.record_content_sha256.clone(),
+                status_digest: r.status_digest.clone(),
+            })
+            .collect()
+    }
+
+    /// Build explicit acknowledgements for the subset of offered records matching `record_ids`.
+    pub fn accepted_subset(&self, record_ids: &[&str]) -> Vec<AcceptedDelivery> {
+        let wanted: BTreeSet<&str> = record_ids.iter().copied().collect();
+        self.offer_receipts
+            .iter()
+            .filter(|r| wanted.contains(r.record_id.as_str()))
+            .map(|r| AcceptedDelivery {
+                record_id: r.record_id.clone(),
+                record_content_sha256: r.record_content_sha256.clone(),
+                status_digest: r.status_digest.clone(),
+            })
+            .collect()
+    }
+}
+
+/// Typed fail-closed errors returned when recording delivery acceptance (#326).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "error", rename_all = "snake_case")]
+pub enum DeliveryAckError {
+    SessionMismatch {
+        expected_session_id: u64,
+        actual_session_id: u64,
+    },
+    ScopeOrLedgerReset {
+        scope_digest: String,
+    },
+    EpochSuperseded {
+        scope_digest: String,
+        preview_epoch: u64,
+        latest_accepted_epoch: u64,
+    },
+    PendingPreviewNotFound {
+        preview_id: String,
+    },
+    UnknownRecordId {
+        record_id: String,
+    },
+    ContentDigestMismatch {
+        record_id: String,
+        expected_sha256: String,
+        actual_sha256: String,
+    },
+    RevisionOrStatusMismatch {
+        record_id: String,
+        expected_status_digest: String,
+        actual_status_digest: String,
+    },
+    StaleResponseSuperseded {
+        record_id: String,
+        expected_record_seq: u64,
+        current_record_seq: u64,
+    },
+}
+
+/// Measured outcome of recording host acceptance for a subset (or full batch) of a preview (#326).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliveryAckDecision {
+    pub preview_id: String,
+    pub scope_digest: String,
+    pub context_epoch: u64,
+    pub accepted: Vec<DeliveryCandidate>,
+    pub idempotent_replayed_record_ids: Vec<String>,
+    pub omitted_record_ids: Vec<String>,
+    pub suppressed_record_ids: Vec<String>,
+    pub resurfaced_record_ids: Vec<String>,
+    pub metrics: DeliveryMetrics,
+    pub accounting_kind: DeliveryAccountingKind,
+    pub agent_usage: AgentFactUsage,
 }
 
 /// Result of filtering a batch of delivery candidates through `SessionDeliveryLedger`.
@@ -113,7 +320,15 @@ pub struct DeliveryDecision {
     pub metrics: DeliveryMetrics,
 }
 
-/// Session-local delivery deduplication ledger (#243, #244).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct PendingPreviewRecord {
+    preview_id: String,
+    scope_digest: String,
+    context_epoch: u64,
+    suppressed_accounted: bool,
+}
+
+/// Session-local delivery deduplication ledger (#243, #244, #326).
 ///
 /// Suppresses exact unchanged re-deliveries within the same `(scope_digest, context_epoch)`
 /// while guaranteeing immediate delivery whenever:
@@ -121,30 +336,113 @@ pub struct DeliveryDecision {
 /// - epistemic / correction / withdrawal / dispute status changes (`status_digest` differs),
 /// - authorization scope changes (`scope_digest` differs), or
 /// - context resets (`context_epoch` changes).
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+///
+/// Supports both:
+/// - Two-phase preview + explicit host acceptance (`preview_delivery` / `prepare_delivery` +
+///   `acknowledge_delivery` / `record_accepted_delivery`) so dropped or truncated previews never
+///   suppress unaccepted corrections or inflate delivered/saved metrics (#326).
+/// - Synchronous full-batch delivery (`filter_delivery`) for callers that insert the entire
+///   batch immediately.
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SessionDeliveryLedger {
+    #[serde(default = "next_delivery_session_id")]
+    session_id: u64,
+    #[serde(default)]
+    reset_generation: u64,
+    #[serde(default)]
+    scope_reset_generations: BTreeMap<String, u64>,
+    #[serde(default)]
+    max_accepted_epoch: BTreeMap<String, u64>,
     delivered_keys: BTreeSet<DeliveryKey>,
     /// Tracks `(record_id, scope_digest, context_epoch) -> (content_sha256, status_digest)`
     /// to measure exact resurfacing of corrections and status transitions.
     last_delivered_state: BTreeMap<(String, String, u64), (String, String)>,
+    /// Monotonic accepted transition counter per `(record_id, scope_digest, context_epoch)`
+    /// preventing stale out-of-order responses from overwriting newer corrections.
+    #[serde(default)]
+    record_revision_seq: BTreeMap<(String, String, u64), u64>,
     cumulative_metrics: DeliveryMetrics,
+    #[serde(default = "default_max_pending_previews")]
+    max_pending_previews: usize,
+    #[serde(default)]
+    next_preview_nonce: u64,
+    #[serde(default)]
+    pending_previews: VecDeque<PendingPreviewRecord>,
+    #[serde(default)]
+    evicted_pending_previews: usize,
+    #[serde(default)]
+    accounted_stateless_previews: VecDeque<String>,
+}
+
+impl Default for SessionDeliveryLedger {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl SessionDeliveryLedger {
     pub fn new() -> Self {
-        Self::default()
+        Self::with_max_pending_previews(DEFAULT_MAX_PENDING_PREVIEWS)
     }
 
-    pub fn filter_delivery(
-        &mut self,
+    /// Create a ledger with an explicit ceiling on outstanding tracked pending previews (#326).
+    /// A ceiling of `0` is clamped to `1` so at least one tracked preview can be acknowledged.
+    pub fn with_max_pending_previews(max_pending_previews: usize) -> Self {
+        Self {
+            session_id: next_delivery_session_id(),
+            reset_generation: 0,
+            scope_reset_generations: BTreeMap::new(),
+            max_accepted_epoch: BTreeMap::new(),
+            delivered_keys: BTreeSet::new(),
+            last_delivered_state: BTreeMap::new(),
+            record_revision_seq: BTreeMap::new(),
+            cumulative_metrics: DeliveryMetrics::default(),
+            max_pending_previews: max_pending_previews.max(1),
+            next_preview_nonce: 0,
+            pending_previews: VecDeque::new(),
+            evicted_pending_previews: 0,
+            accounted_stateless_previews: VecDeque::new(),
+        }
+    }
+
+    pub fn session_id(&self) -> u64 {
+        self.session_id
+    }
+
+    pub fn max_pending_previews(&self) -> usize {
+        self.max_pending_previews
+    }
+
+    pub fn pending_preview_count(&self) -> usize {
+        self.pending_previews.len()
+    }
+
+    pub fn evicted_pending_preview_count(&self) -> usize {
+        self.evicted_pending_previews
+    }
+
+    fn scope_reset_generation(&self, scope_digest: &str) -> u64 {
+        self.scope_reset_generations
+            .get(scope_digest)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    fn build_preview(
+        &self,
         scope_digest: &str,
         context_epoch: u64,
         candidates: &[DeliveryCandidate],
-    ) -> DeliveryDecision {
-        let mut delivered = Vec::new();
+        tracked_pending: bool,
+        nonce: Option<u64>,
+    ) -> DeliveryPreview {
+        let mut offered = Vec::new();
+        let mut offer_receipts = Vec::new();
         let mut suppressed_record_ids = Vec::new();
         let mut resurfaced_record_ids = Vec::new();
-        let mut metrics = DeliveryMetrics::default();
+        let mut estimate = DeliveryEstimate::default();
+        let mut simulated_last_state: BTreeMap<String, (String, String)> = BTreeMap::new();
+        let mut simulated_seq: BTreeMap<String, u64> = BTreeMap::new();
 
         for cand in candidates {
             let content_sha = cand.effective_content_sha256();
@@ -154,47 +452,513 @@ impl SessionDeliveryLedger {
                 scope_digest.to_owned(),
                 context_epoch,
             );
-            let key = DeliveryKey {
-                record_id: cand.record_id.clone(),
-                record_content_sha256: content_sha.clone(),
-                status_digest: cand.status_digest.clone(),
-                scope_digest: scope_digest.to_owned(),
-                context_epoch,
-            };
 
-            // Compare strictly against the MOST RECENT delivered state for this
-            // `(record_id, scope_digest, context_epoch)` so restoring an earlier value
-            // (`A -> B -> A`) surfaces once while identical consecutive retries are suppressed (#243).
-            if let Some((prev_sha, prev_status)) = self.last_delivered_state.get(&state_key) {
+            let current_last = simulated_last_state
+                .get(&cand.record_id)
+                .or_else(|| self.last_delivered_state.get(&state_key));
+
+            if let Some((prev_sha, prev_status)) = current_last {
                 if prev_sha == &content_sha && prev_status == &cand.status_digest {
                     suppressed_record_ids.push(cand.record_id.clone());
-                    metrics.suppressed_duplicate_count += 1;
-                    metrics.saved_tokens += tokens;
+                    estimate.estimated_suppressed_duplicate_count += 1;
+                    estimate.estimated_saved_tokens += tokens;
                     continue;
                 }
             }
+
+            let prior_changed = current_last.is_some_and(|(prev_sha, prev_status)| {
+                prev_sha != &content_sha || prev_status != &cand.status_digest
+            });
+            let is_resurfaced = prior_changed || cand.is_status_or_correction_update;
+            if is_resurfaced {
+                resurfaced_record_ids.push(cand.record_id.clone());
+                estimate.estimated_resurfaced_correction_count += 1;
+            }
+
+            let expected_record_seq = simulated_seq
+                .get(&cand.record_id)
+                .copied()
+                .unwrap_or_else(|| {
+                    self.record_revision_seq
+                        .get(&state_key)
+                        .copied()
+                        .unwrap_or(0)
+                });
+            simulated_seq.insert(cand.record_id.clone(), expected_record_seq + 1);
+            simulated_last_state.insert(
+                cand.record_id.clone(),
+                (content_sha.clone(), cand.status_digest.clone()),
+            );
+
+            let mut emitted = cand.clone();
+            emitted.record_content_sha256 = Some(content_sha.clone());
+            offered.push(emitted);
+            offer_receipts.push(DeliveryOfferReceipt {
+                record_id: cand.record_id.clone(),
+                record_content_sha256: content_sha,
+                status_digest: cand.status_digest.clone(),
+                estimated_tokens: tokens,
+                is_resurfaced_correction: is_resurfaced,
+                expected_record_seq,
+            });
+            estimate.estimated_delivered_count += 1;
+            estimate.estimated_delivered_tokens += tokens;
+        }
+
+        let scope_reset_generation = self.scope_reset_generation(scope_digest);
+        let mut digest_input = format!(
+            "session={}|reset={}|scope_reset={}|scope={}|epoch={}|tracked={}|nonce={:?}",
+            self.session_id,
+            self.reset_generation,
+            scope_reset_generation,
+            scope_digest,
+            context_epoch,
+            tracked_pending,
+            nonce
+        );
+        for receipt in &offer_receipts {
+            digest_input.push_str(&format!(
+                "|offer:{}:{}:{}:{}",
+                receipt.record_id,
+                receipt.record_content_sha256,
+                receipt.status_digest,
+                receipt.expected_record_seq
+            ));
+        }
+        for sup in &suppressed_record_ids {
+            digest_input.push_str(&format!("|sup:{sup}"));
+        }
+        let preview_id = sha256_hex(digest_input.as_bytes());
+
+        DeliveryPreview {
+            preview_id,
+            session_id: self.session_id,
+            reset_generation: self.reset_generation,
+            scope_reset_generation,
+            scope_digest: scope_digest.to_owned(),
+            context_epoch,
+            tracked_pending,
+            offered,
+            offer_receipts,
+            suppressed_record_ids,
+            resurfaced_record_ids,
+            estimate,
+        }
+    }
+
+    /// Strictly read-only delivery preview (#326).
+    ///
+    /// Computes which candidates would be offered, resurfaced, or suppressed without mutating
+    /// accepted ledger state, pending tracking, or cumulative metrics. Dropping the returned
+    /// `DeliveryPreview` leaves every unaccepted correction eligible on retry.
+    pub fn preview_delivery(
+        &self,
+        scope_digest: &str,
+        context_epoch: u64,
+        candidates: &[DeliveryCandidate],
+    ) -> DeliveryPreview {
+        self.build_preview(scope_digest, context_epoch, candidates, false, None)
+    }
+
+    /// Prepare a tracked delivery batch without mutating accepted delivery state or metrics (#326).
+    ///
+    /// Outstanding tracked previews are strictly bounded to `max_pending_previews`; when full,
+    /// the oldest pending preview is evicted so abandoned previews cannot leak memory.
+    pub fn prepare_delivery(
+        &mut self,
+        scope_digest: &str,
+        context_epoch: u64,
+        candidates: &[DeliveryCandidate],
+    ) -> DeliveryPreview {
+        self.next_preview_nonce = self.next_preview_nonce.saturating_add(1);
+        let nonce = self.next_preview_nonce;
+        let preview = self.build_preview(scope_digest, context_epoch, candidates, true, Some(nonce));
+        while self.pending_previews.len() >= self.max_pending_previews {
+            if self.pending_previews.pop_front().is_some() {
+                self.evicted_pending_previews += 1;
+            }
+        }
+        self.pending_previews.push_back(PendingPreviewRecord {
+            preview_id: preview.preview_id.clone(),
+            scope_digest: scope_digest.to_owned(),
+            context_epoch,
+            suppressed_accounted: false,
+        });
+        preview
+    }
+
+    /// Explicitly cancel a tracked pending preview without modifying accepted state or metrics.
+    /// Returns `true` if a matching pending preview was removed.
+    pub fn cancel_delivery(&mut self, preview_id: &str) -> bool {
+        if let Some(pos) = self
+            .pending_previews
+            .iter()
+            .position(|entry| entry.preview_id == preview_id)
+        {
+            self.pending_previews.remove(pos);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Record explicit host acceptance for the subset of records from `preview` actually inserted
+    /// into the host context (#326).
+    ///
+    /// Guarantees:
+    /// - Validation is atomic: any error leaves accepted state and metrics completely unchanged.
+    /// - Rejects cross-session previews, reset scopes/ledgers, superseded epochs, cancelled or
+    ///   evicted tracked previews, unknown record IDs, mismatched content digests or status
+    ///   revisions, and stale responses superseded by a newer correction.
+    /// - Repeated acknowledgement of the same accepted records is idempotent and does not
+    ///   double-count delivered/saved/resurfaced metrics.
+    /// - Omitted records remain eligible on subsequent retries.
+    pub fn acknowledge_delivery(
+        &mut self,
+        preview: &DeliveryPreview,
+        accepted: &[AcceptedDelivery],
+    ) -> std::result::Result<DeliveryAckDecision, DeliveryAckError> {
+        if preview.session_id != self.session_id {
+            return Err(DeliveryAckError::SessionMismatch {
+                expected_session_id: self.session_id,
+                actual_session_id: preview.session_id,
+            });
+        }
+        if preview.reset_generation != self.reset_generation
+            || preview.scope_reset_generation != self.scope_reset_generation(&preview.scope_digest)
+        {
+            return Err(DeliveryAckError::ScopeOrLedgerReset {
+                scope_digest: preview.scope_digest.clone(),
+            });
+        }
+        if let Some(&latest_epoch) = self.max_accepted_epoch.get(&preview.scope_digest) {
+            if preview.context_epoch < latest_epoch {
+                return Err(DeliveryAckError::EpochSuperseded {
+                    scope_digest: preview.scope_digest.clone(),
+                    preview_epoch: preview.context_epoch,
+                    latest_accepted_epoch: latest_epoch,
+                });
+            }
+        }
+        if preview.tracked_pending
+            && !self
+                .pending_previews
+                .iter()
+                .any(|p| p.preview_id == preview.preview_id)
+        {
+            return Err(DeliveryAckError::PendingPreviewNotFound {
+                preview_id: preview.preview_id.clone(),
+            });
+        }
+
+        // Phase 1: Validate every accepted item before mutating any state.
+        struct ResolvedAck {
+            receipt_index: usize,
+            is_idempotent_replay: bool,
+        }
+
+        let mut resolved: Vec<ResolvedAck> = Vec::with_capacity(accepted.len());
+        let mut seen_receipt_indices: BTreeSet<usize> = BTreeSet::new();
+        let mut planned_seq: BTreeMap<String, u64> = BTreeMap::new();
+        let mut planned_last: BTreeMap<String, (String, String)> = BTreeMap::new();
+
+        for ack in accepted {
+            let matching_id: Vec<(usize, &DeliveryOfferReceipt)> = preview
+                .offer_receipts
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| r.record_id == ack.record_id)
+                .collect();
+            if matching_id.is_empty() {
+                return Err(DeliveryAckError::UnknownRecordId {
+                    record_id: ack.record_id.clone(),
+                });
+            }
+
+            let matching_sha: Vec<(usize, &DeliveryOfferReceipt)> = matching_id
+                .iter()
+                .copied()
+                .filter(|(_, r)| r.record_content_sha256 == ack.record_content_sha256)
+                .collect();
+            if matching_sha.is_empty() {
+                let expected_sha256 = matching_id[0].1.record_content_sha256.clone();
+                return Err(DeliveryAckError::ContentDigestMismatch {
+                    record_id: ack.record_id.clone(),
+                    expected_sha256,
+                    actual_sha256: ack.record_content_sha256.clone(),
+                });
+            }
+
+            let Some((receipt_index, receipt)) = matching_sha
+                .into_iter()
+                .find(|(_, r)| r.status_digest == ack.status_digest)
+            else {
+                let expected_status_digest = matching_id[0].1.status_digest.clone();
+                return Err(DeliveryAckError::RevisionOrStatusMismatch {
+                    record_id: ack.record_id.clone(),
+                    expected_status_digest,
+                    actual_status_digest: ack.status_digest.clone(),
+                });
+            };
+
+            // Duplicate identical item in the same `accepted` slice is idempotent.
+            if !seen_receipt_indices.insert(receipt_index) {
+                resolved.push(ResolvedAck {
+                    receipt_index,
+                    is_idempotent_replay: true,
+                });
+                continue;
+            }
+
+            let state_key = (
+                receipt.record_id.clone(),
+                preview.scope_digest.clone(),
+                preview.context_epoch,
+            );
+            let current_seq = planned_seq
+                .get(&receipt.record_id)
+                .copied()
+                .unwrap_or_else(|| {
+                    self.record_revision_seq
+                        .get(&state_key)
+                        .copied()
+                        .unwrap_or(0)
+                });
+            let current_last = planned_last
+                .get(&receipt.record_id)
+                .or_else(|| self.last_delivered_state.get(&state_key));
+
+            if current_seq == receipt.expected_record_seq {
+                planned_seq.insert(receipt.record_id.clone(), current_seq + 1);
+                planned_last.insert(
+                    receipt.record_id.clone(),
+                    (
+                        receipt.record_content_sha256.clone(),
+                        receipt.status_digest.clone(),
+                    ),
+                );
+                resolved.push(ResolvedAck {
+                    receipt_index,
+                    is_idempotent_replay: false,
+                });
+            } else if current_seq == receipt.expected_record_seq + 1
+                && current_last.is_some_and(|(sha, status)| {
+                    sha == &receipt.record_content_sha256 && status == &receipt.status_digest
+                })
+            {
+                resolved.push(ResolvedAck {
+                    receipt_index,
+                    is_idempotent_replay: true,
+                });
+            } else {
+                return Err(DeliveryAckError::StaleResponseSuperseded {
+                    record_id: receipt.record_id.clone(),
+                    expected_record_seq: receipt.expected_record_seq,
+                    current_record_seq: current_seq,
+                });
+            }
+        }
+
+        // Phase 2: Commit validated state transitions atomically.
+        let mut accepted_candidates = Vec::new();
+        let mut idempotent_replayed_record_ids = Vec::new();
+        let mut resurfaced_record_ids = Vec::new();
+        let mut metrics = DeliveryMetrics::default();
+
+        for item in &resolved {
+            let receipt = &preview.offer_receipts[item.receipt_index];
+            let candidate = &preview.offered[item.receipt_index];
+            if item.is_idempotent_replay {
+                idempotent_replayed_record_ids.push(receipt.record_id.clone());
+                continue;
+            }
+
+            let state_key = (
+                receipt.record_id.clone(),
+                preview.scope_digest.clone(),
+                preview.context_epoch,
+            );
+            let key = DeliveryKey {
+                record_id: receipt.record_id.clone(),
+                record_content_sha256: receipt.record_content_sha256.clone(),
+                status_digest: receipt.status_digest.clone(),
+                scope_digest: preview.scope_digest.clone(),
+                context_epoch: preview.context_epoch,
+            };
 
             let prior_changed = self
                 .last_delivered_state
                 .get(&state_key)
                 .is_some_and(|(prev_sha, prev_status)| {
-                    prev_sha != &content_sha || prev_status != &cand.status_digest
+                    prev_sha != &receipt.record_content_sha256
+                        || prev_status != &receipt.status_digest
                 });
-            if prior_changed || cand.is_status_or_correction_update {
-                resurfaced_record_ids.push(cand.record_id.clone());
+            if prior_changed || candidate.is_status_or_correction_update {
+                resurfaced_record_ids.push(receipt.record_id.clone());
                 metrics.resurfaced_correction_count += 1;
             }
 
             self.delivered_keys.insert(key);
-            self.last_delivered_state
-                .insert(state_key, (content_sha.clone(), cand.status_digest.clone()));
+            self.last_delivered_state.insert(
+                state_key.clone(),
+                (
+                    receipt.record_content_sha256.clone(),
+                    receipt.status_digest.clone(),
+                ),
+            );
+            let seq_entry = self.record_revision_seq.entry(state_key).or_insert(0);
+            *seq_entry += 1;
 
-            let mut emitted = cand.clone();
-            emitted.record_content_sha256 = Some(content_sha);
-            delivered.push(emitted);
+            accepted_candidates.push(candidate.clone());
             metrics.delivered_count += 1;
-            metrics.delivered_tokens += tokens;
+            metrics.delivered_tokens += receipt.estimated_tokens;
         }
+
+        // Only advance epoch and account suppressed duplicates if the host confirmed at least one
+        // offered item OR the preview had nothing to offer (all candidates were duplicates).
+        let host_confirmed_batch = !accepted.is_empty() || preview.offered.is_empty();
+        let mut accounted_suppressed_now = false;
+        if host_confirmed_batch {
+            let epoch_entry = self
+                .max_accepted_epoch
+                .entry(preview.scope_digest.clone())
+                .or_insert(preview.context_epoch);
+            if preview.context_epoch > *epoch_entry {
+                *epoch_entry = preview.context_epoch;
+            }
+
+            if preview.tracked_pending {
+                if let Some(pending) = self
+                    .pending_previews
+                    .iter_mut()
+                    .find(|p| p.preview_id == preview.preview_id)
+                {
+                    if !pending.suppressed_accounted {
+                        pending.suppressed_accounted = true;
+                        accounted_suppressed_now = true;
+                    }
+                }
+            } else if !self
+                .accounted_stateless_previews
+                .iter()
+                .any(|id| id == &preview.preview_id)
+            {
+                while self.accounted_stateless_previews.len() >= self.max_pending_previews {
+                    self.accounted_stateless_previews.pop_front();
+                }
+                self.accounted_stateless_previews
+                    .push_back(preview.preview_id.clone());
+                accounted_suppressed_now = true;
+            }
+        }
+
+        let suppressed_record_ids = if accounted_suppressed_now {
+            metrics.suppressed_duplicate_count = preview.estimate.estimated_suppressed_duplicate_count;
+            metrics.saved_tokens = preview.estimate.estimated_saved_tokens;
+            preview.suppressed_record_ids.clone()
+        } else {
+            Vec::new()
+        };
+
+        self.cumulative_metrics.delivered_count += metrics.delivered_count;
+        self.cumulative_metrics.delivered_tokens += metrics.delivered_tokens;
+        self.cumulative_metrics.suppressed_duplicate_count += metrics.suppressed_duplicate_count;
+        self.cumulative_metrics.saved_tokens += metrics.saved_tokens;
+        self.cumulative_metrics.resurfaced_correction_count += metrics.resurfaced_correction_count;
+
+        let omitted_record_ids: Vec<String> = preview
+            .offer_receipts
+            .iter()
+            .enumerate()
+            .filter(|(idx, _)| !seen_receipt_indices.contains(idx))
+            .map(|(_, r)| r.record_id.clone())
+            .collect();
+
+        Ok(DeliveryAckDecision {
+            preview_id: preview.preview_id.clone(),
+            scope_digest: preview.scope_digest.clone(),
+            context_epoch: preview.context_epoch,
+            accepted: accepted_candidates,
+            idempotent_replayed_record_ids,
+            omitted_record_ids,
+            suppressed_record_ids,
+            resurfaced_record_ids,
+            metrics,
+            accounting_kind: DeliveryAccountingKind::AcceptedByHost,
+            agent_usage: AgentFactUsage::Unmeasured,
+        })
+    }
+
+    /// Alias for `acknowledge_delivery` for callers preferring explicit recording terminology (#326).
+    pub fn record_accepted_delivery(
+        &mut self,
+        preview: &DeliveryPreview,
+        accepted: &[AcceptedDelivery],
+    ) -> std::result::Result<DeliveryAckDecision, DeliveryAckError> {
+        self.acknowledge_delivery(preview, accepted)
+    }
+
+    /// Synchronous delivery path for callers that immediately insert the full returned batch.
+    pub fn filter_delivery(
+        &mut self,
+        scope_digest: &str,
+        context_epoch: u64,
+        candidates: &[DeliveryCandidate],
+    ) -> DeliveryDecision {
+        let preview = self.preview_delivery(scope_digest, context_epoch, candidates);
+        let mut delivered = Vec::with_capacity(preview.offered.len());
+        let mut resurfaced_record_ids = Vec::new();
+        let mut metrics = DeliveryMetrics::default();
+
+        for (candidate, receipt) in preview.offered.into_iter().zip(preview.offer_receipts) {
+            let state_key = (
+                receipt.record_id.clone(),
+                scope_digest.to_owned(),
+                context_epoch,
+            );
+            let key = DeliveryKey {
+                record_id: receipt.record_id.clone(),
+                record_content_sha256: receipt.record_content_sha256.clone(),
+                status_digest: receipt.status_digest.clone(),
+                scope_digest: scope_digest.to_owned(),
+                context_epoch,
+            };
+
+            let prior_changed = self
+                .last_delivered_state
+                .get(&state_key)
+                .is_some_and(|(prev_sha, prev_status)| {
+                    prev_sha != &receipt.record_content_sha256
+                        || prev_status != &receipt.status_digest
+                });
+            if prior_changed || candidate.is_status_or_correction_update {
+                resurfaced_record_ids.push(receipt.record_id.clone());
+                metrics.resurfaced_correction_count += 1;
+            }
+
+            self.delivered_keys.insert(key);
+            self.last_delivered_state.insert(
+                state_key.clone(),
+                (receipt.record_content_sha256, receipt.status_digest),
+            );
+            let seq_entry = self.record_revision_seq.entry(state_key).or_insert(0);
+            *seq_entry += 1;
+
+            delivered.push(candidate);
+            metrics.delivered_count += 1;
+            metrics.delivered_tokens += receipt.estimated_tokens;
+        }
+
+        let epoch_entry = self
+            .max_accepted_epoch
+            .entry(scope_digest.to_owned())
+            .or_insert(context_epoch);
+        if context_epoch > *epoch_entry {
+            *epoch_entry = context_epoch;
+        }
+
+        metrics.suppressed_duplicate_count = preview.estimate.estimated_suppressed_duplicate_count;
+        metrics.saved_tokens = preview.estimate.estimated_saved_tokens;
 
         self.cumulative_metrics.delivered_count += metrics.delivered_count;
         self.cumulative_metrics.delivered_tokens += metrics.delivered_tokens;
@@ -206,7 +970,7 @@ impl SessionDeliveryLedger {
             scope_digest: scope_digest.to_owned(),
             context_epoch,
             delivered,
-            suppressed_record_ids,
+            suppressed_record_ids: preview.suppressed_record_ids,
             resurfaced_record_ids,
             metrics,
         }
@@ -220,9 +984,35 @@ impl SessionDeliveryLedger {
         self.delivered_keys.len()
     }
 
+    /// Reset all accepted delivery state and pending previews for a single `scope_digest` (#326).
+    /// Existing previews created before the reset can never revive the reset scope.
+    pub fn reset_scope(&mut self, scope_digest: &str) {
+        self.delivered_keys
+            .retain(|key| key.scope_digest != scope_digest);
+        self.last_delivered_state
+            .retain(|(_, scope, _), _| scope != scope_digest);
+        self.record_revision_seq
+            .retain(|(_, scope, _), _| scope != scope_digest);
+        self.max_accepted_epoch.remove(scope_digest);
+        self.pending_previews
+            .retain(|pending| pending.scope_digest != scope_digest);
+        let gen = self
+            .scope_reset_generations
+            .entry(scope_digest.to_owned())
+            .or_insert(0);
+        *gen = gen.saturating_add(1);
+    }
+
+    /// Clear all accepted delivery state and pending previews across all scopes (#326).
+    /// Existing previews created before `clear()` can never revive cleared state.
     pub fn clear(&mut self) {
         self.delivered_keys.clear();
         self.last_delivered_state.clear();
+        self.record_revision_seq.clear();
+        self.max_accepted_epoch.clear();
+        self.pending_previews.clear();
+        self.accounted_stateless_previews.clear();
+        self.reset_generation = self.reset_generation.saturating_add(1);
     }
 }
 
@@ -1351,6 +2141,52 @@ impl HostIntegrationPatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn canceled_correction_remains_eligible_via_preview_until_acknowledged() {
+        let mut ledger = SessionDeliveryLedger::new();
+        let v1 = DeliveryCandidate::new("n", "v1 fact", "status:current:v1");
+        let v2 = DeliveryCandidate::new("n", "v2 corrected fact", "status:corrected:v2");
+
+        // Deliver and accept v1.
+        let p1 = ledger.preview_delivery("scope:a", 1, &[v1]);
+        assert_eq!(p1.offered.len(), 1);
+        assert_eq!(p1.estimate.accounting_kind, DeliveryAccountingKind::PreviewEstimate);
+        assert_eq!(p1.estimate.agent_usage, AgentFactUsage::Unmeasured);
+        let ack1 = ledger
+            .acknowledge_delivery(&p1, &p1.accepted_all())
+            .expect("v1 ack succeeds");
+        assert_eq!(ack1.accepted.len(), 1);
+        assert_eq!(ack1.accounting_kind, DeliveryAccountingKind::AcceptedByHost);
+        assert_eq!(ack1.agent_usage, AgentFactUsage::Unmeasured);
+        let metrics_after_v1 = ledger.total_metrics().clone();
+
+        // Preview v2 correction and drop it without acknowledging.
+        let _dropped_preview = ledger.preview_delivery("scope:a", 1, std::slice::from_ref(&v2));
+        assert_eq!(
+            ledger.total_metrics(),
+            &metrics_after_v1,
+            "dropped preview must not mutate cumulative metrics"
+        );
+
+        // Retry v2 in the same scope and epoch: MUST still offer v2 as a resurfaced correction!
+        let retry = ledger.preview_delivery("scope:a", 1, std::slice::from_ref(&v2));
+        assert_eq!(retry.offered.len(), 1);
+        assert_eq!(retry.offered[0].record_id, "n");
+        assert!(retry.suppressed_record_ids.is_empty());
+        assert_eq!(retry.resurfaced_record_ids, vec!["n"]);
+
+        // Once v2 is acknowledged, a subsequent retry suppresses it as duplicate.
+        let ack2 = ledger
+            .record_accepted_delivery(&retry, &retry.accepted_all())
+            .expect("v2 ack succeeds");
+        assert_eq!(ack2.accepted.len(), 1);
+        assert_eq!(ack2.resurfaced_record_ids, vec!["n"]);
+
+        let after_ack = ledger.preview_delivery("scope:a", 1, &[v2]);
+        assert!(after_ack.offered.is_empty());
+        assert_eq!(after_ack.suppressed_record_ids, vec!["n"]);
+    }
 
     #[test]
     fn glob_matcher_handles_single_and_double_star() {

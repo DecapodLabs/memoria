@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
+    "accepted_commit": "096912491e494a62a7fabbfce930b0f9dd31848b",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,94 +140,48 @@
     }
   },
   "change": {
-    "id": "change_01MB5V1VF63H36BKEGGYH92X07",
-    "base_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
+    "id": "pr-mem326-delivery-preview-ack",
+    "base_commit": "096912491e494a62a7fabbfce930b0f9dd31848b",
     "target_base": "origin/main"
   },
   "claims": {
-    "git-transport-noninteractive-320": {
-      "statement": "All subprocess git invocations in memoria_core::git_transport unconditionally inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never via per-Command::env without mutating process-global env or adding dependencies to memoria-core, failing fast against unauthenticated HTTP 401 Basic endpoints.",
-      "falsifier": "Any git_transport helper spawns git without GIT_TERMINAL_PROMPT=0 or GCM_INTERACTIVE=never, allows caller envs to re-enable prompting, mutates process-global env, adds dependencies beyond serde/serde_json, or hangs against an ephemeral loopback HTTP 401 Basic server.",
-      "status": "supported",
-      "proof_refs": [
-        "git_transport_noninteractive_tests",
-        "memoria_core_2_dep_boundary",
-        "red_before_green_320_reproduced"
-      ]
+    "claim:delivery-preview-ack-326": {
+      "statement": "SessionDeliveryLedger provides read-only preview_delivery, bounded prepare_delivery, cancel_delivery, reset_scope, and atomic fail-closed acknowledge_delivery/record_accepted_delivery while preserving synchronous filter_delivery so dropped or truncated previews keep unaccepted corrections eligible without inflating delivered or saved counts (#326).",
+      "falsifier": "Any dropped or truncated preview suppresses an omitted record or inflates delivered/saved counts, any repeated ack double-counts, any stale/cross-session/cross-epoch/reset-scope/mismatched ack succeeds, pending state grows unboundedly, or existing memoria-core/qualification tests fail.",
+      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "cp-mem-320-v2-impl",
-      "summary": "Inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport with standalone HTTP 401 regression tests (#320)",
-      "input_digest": "sha256:7cc7e6bf7089f9814f110be61cea84dedef511d9e60d608e24f6f7d2bb308c57"
+      "id": "cp-mem326-v061-final",
+      "summary": "Add read-only delivery preview, bounded pending tracking, explicit host acknowledgement, qualification tests, reviewed living specs, and v0.6.1 reviewed_sources_digest reconciliation (#326)",
+      "input_digest": "sha256:fcf5d1185e104e3d050b5f1f9cd1e8f6b4b60076cf3ea823e9662640c4b1fcfb"
     },
     {
-      "id": "cp-mem-320-v2-reviews",
-      "summary": "Bind 4 canonical diff-bound spec reviews to 24efd249..HEAD for #320",
-      "input_digest": "sha256:a5aa818ef99b1c71a91b6524fb70054da7cba0a2a541be4c53e7ba2dd2942ea4"
-    },
-    {
-      "id": "cp-mem-320-v2-merge-9d885d9",
-      "summary": "Merge origin/main (9d885d9, PR #328) and refresh 0.206.2 specs for #320",
-      "input_digest": "sha256:ffda137e4775e9e64b617c45e7ca7cbd26983df64f42bcdb37c562c498d365f6"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-9d885d9",
-      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base 9d885d9 for #320",
-      "input_digest": "sha256:f0292eb7596e2cf789e2f49738f26b4fc4687955092e8487d4f163f9103ae5ee"
-    },
-    {
-      "id": "cp-mem-320-v2-merge-c4cc79d",
-      "summary": "Merge origin/main (c4cc79d, PR #334) and refresh 0.206.2 specs for #320",
-      "input_digest": "sha256:33db92bda26dbe6ef4be78afeb84f872952862ab8ffb3a38ea5458c5053bca3c"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-c4cc79d",
-      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base c4cc79d for #320",
-      "input_digest": "sha256:b931cea4961fdee8b80839b651e30b63b42da5555f7f2ec2b0977ab21a7d16a8"
-    },
-    {
-      "id": "cp-mem-320-v2-merge-c332be6",
-      "summary": "Merge origin/main (c332be6, PR #329) and refresh 0.207.0 spec projections for #320",
-      "input_digest": "sha256:deb4807d84134c572ba479183bc9f9623d00ea18601edb733dddf69a63d7e569"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-c332be6",
-      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base c332be6 for #320",
-      "input_digest": "sha256:87e0ff5f801de0ee922e4d97c27e854a9ad0a775130310a6873a00f1dde817ee"
-    },
-    {
-      "id": "cp-mem-320-v2-decapod-02080",
-      "summary": "Refresh release-bound entrypoints, managed Dockerfile pin, and specs manifest to decapod 0.208.0 matching CI",
-      "input_digest": "sha256:3aaaca18546e854bf4ec18369306ac8bc89c2d4ec0eca6f540fce70c9b196309"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-02080",
-      "summary": "Bind 4 canonical diff-bound spec reviews after decapod 0.208.0 projection refresh for #320",
-      "input_digest": "sha256:807b3705fda810531d3660575976a2cf607222d5709aef60cb5d8cb22d7ad705"
+      "id": "cp-mem326-v061-claimed",
+      "summary": "Add read-only delivery preview, bounded pending tracking, explicit host acknowledgement, qualification tests, reviewed living specs, falsifiable claim, and v0.6.1 reviewed_sources_digest reconciliation (#326)",
+      "input_digest": "sha256:9aa63d8bfa9577533a5d7800ee4a06ec5a994d62c38a268386e519a5a30aff5b"
     }
   ],
   "intents": {
-    "intent:change_01MB5V1VF63H36BKEGGYH92X07": {
+    "intent:run-mem326-delivery-preview-ack": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+      "id": "intent:run-mem326-delivery-preview-ack",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
-      "refined_intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
+      "raw_intent": "Keep an unaccepted correction eligible when a host drops a delivery preview (#326)",
+      "refined_intent": "Add read-only preview_delivery / bounded prepare_delivery and explicit acknowledge_delivery / record_accepted_delivery to SessionDeliveryLedger while preserving filter_delivery (#326)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -240,7 +194,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
+      "intent": "Keep an unaccepted correction eligible when a host drops a delivery preview (#326)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -250,160 +204,84 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed ARCHITECTURE.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
-          "spec_material_hash": "76517df51dddb5c5cfe14a79cb707e70ee7dd3ed9bab3814ef78433637f60599"
+          "reason": "Documented two-phase delivery preview and explicit acceptance contract, bounded pending state, and accounting semantics for #326.",
+          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
+          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
+          "spec_material_hash": "c7b94e6c4f2924b6f5a399db02b54166990c481f93364fcd26bdf32ab1c24e7a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
-          "spec_material_hash": "91881cb4c30d0c1a34850815ac45acd7059a2300006502a1598aa0aa3de7c81b"
+          "reason": "Documented SessionDeliveryLedger preview_delivery, prepare_delivery, cancel_delivery, acknowledge_delivery, record_accepted_delivery, reset_scope, and typed preview/ack/estimate/error structs for #326.",
+          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
+          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
+          "spec_material_hash": "05faa867bc02eea2237d13046159270525ee09a7a49a1083b20a86913451087b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
+          "reason": "Reviewed OPERATIONS.md: #326 is a pure memoria-core library contract addition with no CLI/operational runbook or deployment changes.",
+          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
+          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
+          "reason": "Reviewed SECURITY.md: #326 adds strictly local in-memory delivery preview and fail-closed acknowledgement validation (session, scope/ledger reset, epoch, digest, status, sequence, bounded pending state) without changing trust boundaries, capture exclusions, network policy, or storage layout.",
+          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
+          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
+      "title": "Keep an unaccepted correction eligible when a host drops a delivery preview (#326)",
       "todo_ids": [
-        "code_01mb50wsgb97efjt"
+        "code_01mb6zbbzn0p250t"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798754089Z"
+      "updated_at": "1798757270Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:15998485bb43b703e0466da1d232cee4169ab57d59b912f3d8e9f53bbd7bfb88",
-      "checks": [
-        {
-          "name": "git_transport_noninteractive_tests",
-          "status": "passed"
-        },
-        {
-          "name": "memoria_core_2_dep_boundary",
-          "status": "passed"
-        },
-        {
-          "name": "red_before_green_320_reproduced",
-          "status": "passed"
-        }
-      ],
-      "current_phase": "verification",
+      "artifact_hash": "sha256:8f57c5556b69c9b64564ac0340a56568fd3bc5795d368bf98755bee8b0ac44c9",
+      "checks": [],
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+            "intent_id": "intent:run-mem326-delivery-preview-ack",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+            "intent_id": "intent:run-mem326-delivery-preview-ack",
             "kind": "refined",
             "sequence": 3
-          },
-          {
-            "detail": "trajectory:branch_01MB5V1VJMCGSGKX3CXEKT50P8",
-            "event_id": "event:4",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
-            "kind": "trajectory_step_recorded",
-            "sequence": 4
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 3,
         "schema_version": "1.1.0",
-        "trajectories": {
-          "branch_01MB5V1VJMCGSGKX3CXEKT50P8": {
-            "evidence_only": true,
-            "id": "branch_01MB5V1VJMCGSGKX3CXEKT50P8",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
-            "steps": [
-              {
-                "action": "verification",
-                "command": "cargo tree --locked -p memoria-core --depth 1",
-                "custody_event_id": "event:4",
-                "observations": [
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/git_transport/control.rs",
-                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/git_transport_noninteractive.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "Red baseline on unmodified 602156c: envprobe failed (unset|unset != 0|never) and the ephemeral loopback HTTP 401 Basic test blocked >60s prompting for interactive terminal credentials. After centralizing non_interactive_git_command() with unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 git_transport subprocess helpers (re-applied after caller envs in git_in_dir_with_env), crates/memoria-core/tests/git_transport_noninteractive.rs (2/2) and staged_control_sync_and_host_local.rs (7/7) pass with GIT_TERMINAL_PROMPT and GCM_INTERACTIVE unset; cargo tree confirms strictly 2 deps (serde, serde_json)."
-                ],
-                "proof_refs": [
-                  "red_before_green_320_reproduced",
-                  "git_transport_noninteractive_tests",
-                  "memoria_core_2_dep_boundary"
-                ],
-                "scope": [
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
-                ],
-                "sequence": 4,
-                "validation_findings": []
-              }
-            ]
-          }
-        }
+        "trajectories": {}
       },
-      "declared_commands": [
-        "cargo tree --locked -p memoria-core --depth 1",
-        "env -u GIT_TERMINAL_PROMPT -u GCM_INTERACTIVE cargo test --locked -p memoria-core --test git_transport_noninteractive --test staged_control_sync_and_host_local -- --nocapture"
-      ],
-      "destination": "pull request",
-      "evidence": [
-        "Red baseline on unmodified 602156c: envprobe failed (unset|unset != 0|never) and the ephemeral loopback HTTP 401 Basic test blocked >60s prompting for interactive terminal credentials. After centralizing non_interactive_git_command() with unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 git_transport subprocess helpers (re-applied after caller envs in git_in_dir_with_env), crates/memoria-core/tests/git_transport_noninteractive.rs (2/2) and staged_control_sync_and_host_local.rs (7/7) pass with GIT_TERMINAL_PROMPT and GCM_INTERACTIVE unset; cargo tree confirms strictly 2 deps (serde, serde_json)."
-      ],
-      "inspected_files": [
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/src/git_transport/control.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
-      ],
-      "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
-      "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
-        ".decapod/managed/specs/INTERFACES.md",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/git_transport_noninteractive.rs"
-      ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
-      ],
+      "declared_commands": [],
+      "evidence": [],
+      "inspected_files": [],
+      "intent_id": "intent:run-mem326-delivery-preview-ack",
+      "modified_files": [],
       "repo_scope": [
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
+        "root"
       ],
-      "run_id": "branch_01MB5V1VJMCGSGKX3CXEKT50P8",
+      "run_id": "run-mem326-delivery-preview-ack",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb50wsgb97efjt",
+      "task_id": "code_01mb6zbbzn0p250t",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
