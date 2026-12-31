@@ -197,6 +197,11 @@
       "id": "cp-memoria-308-merge-24efd24-02062",
       "summary": "Merge origin/main (24efd24 / #330) cleanly, align with repository-pinned decapod 0.206.2 entrypoints and Dockerfile.decapod, refresh living spec manifest, and rebind canonical spec reviews.",
       "input_digest": "sha256:910b58eb1991f2e5ad88f9b199827fdb18a364397efb444ae401f6d0fd6d2e06"
+    },
+    {
+      "id": "cp-memoria-308-rebind-reviews-24efd24",
+      "summary": "Rebind canonical spec reviews against post-merge base 24efd24 diff fingerprint.",
+      "input_digest": "sha256:9debc8aebb00dc0231a3b5175132c47c6ca924577fc03dd00adbd996aed6d049"
     }
   ],
   "intents": {
@@ -240,33 +245,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed ARCHITECTURE.md after merging origin/main (24efd24 / #330) and aligning 0.206.2 entrypoints alongside #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
+          "reason": "Re-reviewed ARCHITECTURE.md against post-merge diff (base 24efd24 / #330) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
           "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "e5fb905f7cc271a5eda187e0889182a2e4d8b4dd7ac17d66b21a0ac52590d55c",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
           "spec_material_hash": "ccd963167d46f2a91aabe5b1ef7deb6f3aaeb910fa8f52d440ae0269656b134a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES.md after merging origin/main (24efd24 / #330) and aligning 0.206.2 entrypoints alongside #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
+          "reason": "Re-reviewed INTERFACES.md against post-merge diff (base 24efd24 / #330) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
           "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "e5fb905f7cc271a5eda187e0889182a2e4d8b4dd7ac17d66b21a0ac52590d55c",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
           "spec_material_hash": "2a1ec6c6ca55427b442b61d399fdb5bcbd4f53792ed6542a2c1212b3e3f99f04"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md after merging origin/main (24efd24 / #330) and aligning 0.206.2 entrypoints alongside #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
+          "reason": "Re-reviewed OPERATIONS.md against post-merge diff (base 24efd24 / #330) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
           "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "e5fb905f7cc271a5eda187e0889182a2e4d8b4dd7ac17d66b21a0ac52590d55c",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
           "spec_material_hash": "9f1ea35f2ab95619bb08f96041f54cd82f7bf55b4fd48e3361ebd2139007b5eb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md after merging origin/main (24efd24 / #330) and aligning 0.206.2 entrypoints alongside #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
+          "reason": "Re-reviewed SECURITY.md against post-merge diff (base 24efd24 / #330) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
           "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "e5fb905f7cc271a5eda187e0889182a2e4d8b4dd7ac17d66b21a0ac52590d55c",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
           "spec_material_hash": "2e54a7bd7edabe9a5c7330f2603279545605ecf2bbd0b62f9d9a4fe86bc04192"
         }
       ],
@@ -278,7 +283,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798712647Z"
+      "updated_at": "1798712900Z"
     },
     "trajectory": {
       "active_boundaries": [
