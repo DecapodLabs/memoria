@@ -1233,11 +1233,24 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
 
     // Collect candidate records from active window + top matching archive blocks.
     // Active segment records shadow immutable sealed archive copies (e.g., redactions/updates).
+    let is_withdrawn = |id: u32| -> bool {
+        matches!(
+            dicts.bitemporal.get(&id).map(|b| &b.status),
+            Some(crate::bitemporal::GuidanceStatus::Withdrawn { .. })
+        )
+    };
+    let has_withdrawn = dicts
+        .bitemporal
+        .values()
+        .any(|b| matches!(b.status, crate::bitemporal::GuidanceStatus::Withdrawn { .. }));
     let mut seen_cand_ids: HashSet<u32> = HashSet::new();
     let mut cand_recs: Vec<ScaleRecord> = Vec::new();
     for r in active {
         seen_cand_ids.insert(r.id);
-        if r.payload != "[REDACTED]" && !dicts.redacted_ids.contains(&r.id) {
+        if r.payload != "[REDACTED]"
+            && !dicts.redacted_ids.contains(&r.id)
+            && !is_withdrawn(r.id)
+        {
             cand_recs.push(r);
         }
     }
@@ -1272,7 +1285,11 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
         }
         let mut best_slots: Vec<(u16, f64)> = slot_hits.into_iter().collect();
         best_slots.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        let slot_cap = if denied_source_ids.is_empty() { 32 } else { 256 };
+        let slot_cap = if denied_source_ids.is_empty() && !has_withdrawn {
+            32
+        } else {
+            256
+        };
         best_slots.truncate(slot_cap);
         let mut by_block: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for (s, _) in best_slots {
@@ -1289,6 +1306,7 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
                         if seen_cand_ids.insert(r.id)
                             && r.payload != "[REDACTED]"
                             && !dicts.redacted_ids.contains(&r.id)
+                            && !is_withdrawn(r.id)
                         {
                             cand_recs.push(r.clone());
                         }
@@ -1305,6 +1323,7 @@ pub fn glacier_rank(commit: &str, req: &crate::retrieval::RankRequest) -> Result
     for r in cand_recs {
         if r.payload == "[REDACTED]"
             || dicts.redacted_ids.contains(&r.id)
+            || is_withdrawn(r.id)
             || denied_source_ids.contains(&r.source_id)
         {
             continue;

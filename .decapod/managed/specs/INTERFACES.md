@@ -1,3 +1,8 @@
+## Bitemporal unknown-time exclusions & recoverable ordinary Git sync reporting (#317, #319)
+
+- **`bitemporal-recall` exclusions (`crates/memoria-core/src/bitemporal.rs`):** Additively emits `exclusions.excluded_unknown_known_time` for legacy records lacking `temporal.known_at.timestamp` when `as_of_known` is requested; `exclusions.excluded_late_evidence` continues to report records with `known_at > as_of_known`.
+- **`memoria sync` independent status fields (`src/sync.rs`):** Preserves all existing JSON keys while additively emitting `accepted_locally`, `materialized_locally`, `published_remotely`, `cleanup_complete`, `cleanup_failures`, `checkout_status` (`materialized | repaired | bare_repository | incomplete | locked | dirty_worktree_preserved`), `checkout_repaired`, `checkout_error`, and `remaining_action`. When checkout refresh fails or remains blocked after ref advancement, `sync_state` reports `"partial_checkout_pending"` with an actionable `remaining_action`.
+
 ## Local capture before private synchronization (#60)
 
 The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.
@@ -336,8 +341,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `a19e0805118aa91accd63cdc22a81190dc975ef6f8896161b74f3dc1d3b015c8`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

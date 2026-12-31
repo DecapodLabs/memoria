@@ -1,3 +1,9 @@
+## Glacier v1 withdrawal filtering, bitemporal known_at enforcement & recoverable ordinary Git sync (#316, #317, #319)
+
+- **Glacier v1 withdrawal parity (`crates/memoria-core/src/glacier_cli.rs`, `src/ops.rs`):** `glacier_rank` filters records with `GuidanceStatus::Withdrawn` in `dicts.bitemporal` across active segments, sealed `.mba` archive blocks, and `permitted_recs` (expanding ledger `slot_cap` when withdrawals exist). `ops::recall` loads `Snapshot::load(&commit)` uniformly for both flat and Glacier commits so `is_withdrawn_current`, `record_applicability_reader`, and source/label metadata apply identically across pinned CLI reads, unpinned accepted-tip reads, and native MCP `memoria_recall`.
+- **Bitemporal observation time (`src/ops.rs`, `crates/memoria-core/src/bitemporal.rs`):** `ops::remember` populates `bitemporal` on the root node with `TemporalPoint::exact(ts as i64)` for `known_at` rather than leaving `bitemporal` empty. `bitemporal_recall` excludes records whose `known_at` is absent when `req.as_of_known` is set—both during relationship precomputation and item filtering—reporting them under `exclusions.excluded_unknown_known_time` instead of inferring prior knowledge.
+- **Recoverable ordinary Git sync (`src/sync.rs`):** `advance_branch_detailed` validates OIDs, runs `preflight_checkout` (checking `<git-dir>/index.lock` and conflicting staged/unstaged/untracked changes on paths touched between `old_head` and `new_head` while allowing unrelated local edits) before CAS `update-ref --stdin`, and preserves `read-tree -m -u` failures as a structured `AdvanceOutcome` (`materialized_locally: false`, `checkout_status: "incomplete"`). `ensure_checkout_materialized` detects stale `note-data/` index trees matching a first-parent ancestor of `HEAD` and repairs them via `read-tree -m -u <ancestor> HEAD` on equal-tip retry while preserving unrelated edits, locks, and dirty `note-data/` worktrees; bare repos report `checkout_status: "bare_repository"` with no checkout obligation. `delete_pending_ref_verified` re-verifies pending ref OIDs before deletion and records failures in `cleanup_failures` without discarding them.
+
 ## Local capture before private synchronization (#60)
 
 In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.
@@ -375,8 +381,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `a19e0805118aa91accd63cdc22a81190dc975ef6f8896161b74f3dc1d3b015c8`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
