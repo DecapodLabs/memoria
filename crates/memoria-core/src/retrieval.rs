@@ -5,6 +5,7 @@
 //! - #29 Prompt injection and execution confinement (`scan_injection`, `inspect_untrusted_text`)
 
 use crate::{
+    bitemporal::logical_assertion_root,
     codec::sha256_hex,
     store::{revision, Attention, Snapshot},
     Field, MaintenanceState, VERSION,
@@ -1929,7 +1930,7 @@ struct ClaimResolution {
 
 /// A withdrawal applies to the full logical assertion in both recall and export.
 pub(crate) fn current_withdrawals(snap: &Snapshot) -> Set<u32> {
-    use crate::bitemporal::{is_withdrawn_current, logical_assertion_root};
+    use crate::bitemporal::is_withdrawn_current;
     use crate::edges::EdgeKind;
 
     let mut roots = Set::new();
@@ -2208,6 +2209,63 @@ impl TruthIndex {
     }
 }
 
+/// Resolve a hit or target node ID to its canonical logical root note and verify any
+/// declared `long_body` overflow auxiliary record (`note-data/aux/<root_id>.json`, #182/#179).
+/// Fails closed with `MISSING_OVERFLOW_DATA` or `CORRUPT_OVERFLOW_DATA` when overflow is
+/// declared on the logical root but missing or tampered at `commit`.
+pub fn resolve_logical_note(
+    snap: &Snapshot,
+    commit: &str,
+    node_id: u32,
+) -> Result<(u32, String, Option<String>)> {
+    let root_id = logical_assertion_root(&snap.graph, node_id);
+    let root = snap.records.get(&root_id).ok_or("record unavailable")?;
+    if let Some(atts) = snap.graph.attachments.get(&root_id) {
+        if let Some(att) = atts.iter().find(|a| a.kind == "long_body") {
+            let content_ref = att.content_ref.trim();
+            if content_ref.is_empty()
+                || content_ref.contains("..")
+                || !content_ref.starts_with("note-data/")
+            {
+                return Err(format!(
+                    "CORRUPT_OVERFLOW_DATA: invalid overflow content_ref '{content_ref}' on node {root_id} at {commit}"
+                ));
+            }
+            let spec = format!("{commit}:{content_ref}");
+            let raw = crate::store::git(&["cat-file", "blob", &spec], &[]).map_err(|_| {
+                format!(
+                    "MISSING_OVERFLOW_DATA: node {root_id} declares long_body overflow at '{content_ref}' which is missing at {commit}"
+                )
+            })?;
+            let aux: crate::engine::AuxiliaryRecord = serde_json::from_slice(&raw).map_err(|e| {
+                format!(
+                    "CORRUPT_OVERFLOW_DATA: malformed auxiliary overflow record at '{content_ref}' for node {root_id} at {commit}: {e}"
+                )
+            })?;
+            aux.verify_integrity(root_id).map_err(|e| {
+                format!(
+                    "CORRUPT_OVERFLOW_DATA: auxiliary overflow integrity failed for node {root_id} at {commit}: {e}"
+                )
+            })?;
+            if let Some(expected_sha) = att.sha256.as_deref() {
+                if aux.body_sha256.as_deref() != Some(expected_sha) {
+                    return Err(format!(
+                        "CORRUPT_OVERFLOW_DATA: overflow sha256 mismatch for node {root_id} at {commit}: attachment expects {expected_sha}"
+                    ));
+                }
+            }
+            let full_body = aux.long_body.ok_or_else(|| {
+                format!(
+                    "MISSING_OVERFLOW_DATA: auxiliary record '{content_ref}' for node {root_id} has no long_body at {commit}"
+                )
+            })?;
+            return Ok((root_id, full_body, aux.body_sha256));
+        }
+    }
+
+    Ok((root_id, root.payload.clone(), None))
+}
+
 /// #18 + #82 + #86 Contextual resurfacing with truth resolution, accurate serialized token budgets,
 /// deterministic oversized skipping, dismissal, and freshness/staleness.
 pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
@@ -2280,8 +2338,12 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
             continue;
         }
 
-        // Resolve explicit supersession, contradiction, and maintenance state (#82).
-        let resolution = truth.resolve_claim(&snap, id);
+        // A continuation supplies relevance. Its logical note owns the disposition.
+        let root = logical_assertion_root(&snap.graph, id);
+        if dismissed.contains(&root) || truth.withdrawn.contains(&root) {
+            continue;
+        }
+        let resolution = truth.resolve_claim(&snap, root);
         for &term_id in &resolution.terminals {
             if dismissed.contains(&term_id) || truth.unsupported.contains(&term_id) {
                 continue;
@@ -2317,7 +2379,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
                 entry.relevance = relevance;
             }
             entry.reasons.extend(reasons.iter().copied());
-            if term_id != id {
+            if term_id != root {
                 entry.reasons.insert("resolved_supersession");
                 entry
                     .superseded_from
@@ -2431,6 +2493,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
             break;
         }
         let node = &snap.records[&c.id];
+        let (_, payload, _) = resolve_logical_note(&snap, &commit, c.id)?;
         let factual_status = if !c.disputed_with.is_empty() {
             "disputed"
         } else if c.chain_uncertain {
@@ -2455,7 +2518,7 @@ pub fn resurface_context(req: &ResurfaceContextRequest) -> Result<Value> {
                 "freshness": c.freshness,
                 "stale": c.stale,
                 "estimated_tokens": est_tokens,
-                "payload": node.payload,
+                "payload": payload,
             });
             if !superseded_vec.is_empty() {
                 obj["superseded_from_node_ids"] = json!(superseded_vec);
@@ -2568,6 +2631,11 @@ pub fn evidence_query_filtered(
     let raw_qualifying: Vec<ScoredHit> = hits
         .into_iter()
         .filter(|h| h.score >= min_threshold && node_permitted(h.id))
+        .filter_map(|mut hit| {
+            // Resolve the root before walking supersession or applying the answer limit.
+            hit.id = logical_assertion_root(&snap.graph, hit.id);
+            node_permitted(hit.id).then_some(hit)
+        })
         .collect();
 
     if raw_qualifying.is_empty() {
@@ -2591,7 +2659,12 @@ pub fn evidence_query_filtered(
         }));
     }
 
-    let matched_original_ids: Vec<u32> = raw_qualifying.iter().map(|h| h.id).collect();
+    let mut seen = Set::new();
+    let matched_original_ids: Vec<u32> = raw_qualifying
+        .iter()
+        .map(|h| h.id)
+        .filter(|id| seen.insert(*id))
+        .collect();
 
     struct ResolvedEvidence {
         id: u32,
@@ -2794,6 +2867,7 @@ pub fn evidence_query_filtered(
     for &id in &selected_ids {
         let ev = &selected_meta[&id];
         let node = &snap.records[&id];
+        let (_, payload, _) = resolve_logical_note(&snap, &commit, id)?;
         let node_ts = parse_node_timestamp(&snap, node.time);
         let age_secs = node_ts.map(|ts| now.saturating_sub(ts));
         let (freshness, stale) = classify_freshness(age_secs, stale_after_secs);
@@ -2834,7 +2908,7 @@ pub fn evidence_query_filtered(
             "matched_terms": matched_terms_vec,
             "superseded_from_node_ids": superseded_vec,
             "disputed_with": disputed_vec,
-            "payload": node.payload,
+            "payload": payload,
         }));
     }
 

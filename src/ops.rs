@@ -11,7 +11,8 @@ use crate::{
     config::{is_public_memoria_url, ConfigOverrides},
     ingest::validate_safe_url,
     retrieval::{
-        evidence_query_filtered, rank_search, RankRequest, SemanticMode, DEFAULT_STALE_AFTER_SECS,
+        evidence_query_filtered, rank_search, resolve_logical_note, RankRequest, SemanticMode,
+        DEFAULT_STALE_AFTER_SECS,
     },
     store::{capture, git, recover, revision, status, Capture, Context, Edge, Input, Snapshot},
     sync::sync_with_policy_pinned,
@@ -2705,82 +2706,6 @@ pub fn ibc_cursor_set(req: crate::ibc::IbcCursorSetRequest) -> Result<Value> {
     crate::ibc::ibc_cursor_set(&req, &tip, store_binding()?)
 }
 
-/// Resolve a hit or target node ID to its canonical logical root note and verify any
-/// declared `long_body` overflow auxiliary record (`note-data/aux/<root_id>.json`, #182/#179).
-/// Fails closed with `MISSING_OVERFLOW_DATA` or `CORRUPT_OVERFLOW_DATA` when overflow is
-/// declared on the logical root but missing or tampered at `commit`.
-fn resolve_logical_note(
-    snap: &Snapshot,
-    commit: &str,
-    node_id: u32,
-) -> Result<(u32, String, Option<String>)> {
-    let mut root_id = node_id;
-    let mut visited = BTreeSet::new();
-    visited.insert(root_id);
-    while let Some(ctx) = snap.graph.nodes.get(&root_id) {
-        if ctx.edges.len() == 1
-            && ctx.edges[0].kind == "derived_from"
-            && ctx.edges[0].source_revision.is_none()
-            && snap.records.contains_key(&ctx.edges[0].target)
-            && visited.insert(ctx.edges[0].target)
-        {
-            root_id = ctx.edges[0].target;
-        } else {
-            break;
-        }
-    }
-
-    if let Some(atts) = snap.graph.attachments.get(&root_id) {
-        if let Some(att) = atts.iter().find(|a| a.kind == "long_body") {
-            let content_ref = att.content_ref.trim();
-            if content_ref.is_empty()
-                || content_ref.contains("..")
-                || !content_ref.starts_with("note-data/")
-            {
-                return Err(format!(
-                    "CORRUPT_OVERFLOW_DATA: invalid overflow content_ref '{content_ref}' on node {root_id} at {commit}"
-                ));
-            }
-            let spec = format!("{commit}:{content_ref}");
-            let raw = git(&["cat-file", "blob", &spec], &[]).map_err(|_| {
-                format!(
-                    "MISSING_OVERFLOW_DATA: node {root_id} declares long_body overflow at '{content_ref}' which is missing at {commit}"
-                )
-            })?;
-            let aux: crate::engine::AuxiliaryRecord = serde_json::from_slice(&raw).map_err(|e| {
-                format!(
-                    "CORRUPT_OVERFLOW_DATA: malformed auxiliary overflow record at '{content_ref}' for node {root_id} at {commit}: {e}"
-                )
-            })?;
-            aux.verify_integrity(root_id).map_err(|e| {
-                format!(
-                    "CORRUPT_OVERFLOW_DATA: auxiliary overflow integrity failed for node {root_id} at {commit}: {e}"
-                )
-            })?;
-            if let Some(expected_sha) = att.sha256.as_deref() {
-                if aux.body_sha256.as_deref() != Some(expected_sha) {
-                    return Err(format!(
-                        "CORRUPT_OVERFLOW_DATA: overflow sha256 mismatch for node {root_id} at {commit}: attachment expects {expected_sha}"
-                    ));
-                }
-            }
-            let full_body = aux.long_body.ok_or_else(|| {
-                format!(
-                    "MISSING_OVERFLOW_DATA: auxiliary record '{content_ref}' for node {root_id} has no long_body at {commit}"
-                )
-            })?;
-            return Ok((root_id, full_body, aux.body_sha256));
-        }
-    }
-
-    let fallback = snap
-        .records
-        .get(&node_id)
-        .map(|r| r.payload.clone())
-        .unwrap_or_default();
-    Ok((root_id, fallback, None))
-}
-
 pub fn recall(req: RecallRequest) -> Result<Value> {
     if let Some(cloud) = crate::config::open_cloud_storage_backend_if_configured("recall")? {
         return recall_via_backend(cloud.as_ref(), &req);
@@ -3114,8 +3039,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         limit,
         DEFAULT_STALE_AFTER_SECS,
         predicate.as_ref(),
-    )
-    .ok();
+    )?;
 
     Ok(json!({
         "status": "ok",

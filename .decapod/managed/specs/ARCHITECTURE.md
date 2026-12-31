@@ -1,3 +1,7 @@
+## Long-note corrections in fresh clones (#322)
+
+In `crates/memoria-core/src/retrieval.rs`, `evidence_query_filtered` and `resurface_context` resolve a matched continuation through `bitemporal::logical_assertion_root` before following supersession. An independently authored dependency keeps its own identity. Both readers and `src/ops.rs` share verification of the selected root’s `long_body` at the pinned commit. Resurfacing measures the full item against the serialized token budget.
+
 ## Local capture before private synchronization (#60)
 
 In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.
@@ -375,7 +379,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `6298d759c39a4cbebe3b1aea8c1c2fbf769844a732acc27a550eb9702dc8c619`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

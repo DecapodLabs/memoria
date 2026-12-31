@@ -1,3 +1,7 @@
+## Long-note corrections in fresh clones (#322)
+
+When a reader searches for an old value that appears only near the end of a long Git note, the accepted correction must still be visible. A read pinned to the earlier revision returns the original. Storage chunks cannot become independent current facts.
+
 ## Local capture before private synchronization (#60)
 
 A caller of memoria capture --stream can consume the local Git receipt while private synchronization continues. The default command keeps its single JSON response. Neither response promises hosted delivery until remote verification succeeds.
@@ -258,7 +262,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `6298d759c39a4cbebe3b1aea8c1c2fbf769844a732acc27a550eb9702dc8c619`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -257,6 +257,76 @@ fn make_exact_utf8_note(target_bytes: usize, tag: &str) -> String {
 }
 
 #[test]
+fn issue_322_tail_hits_follow_logical_corrections_on_clean_clones() {
+    let tmp = std::env::temp_dir().join(format!(
+        "memoria-322-{}-{}", std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
+    ));
+    std::fs::create_dir(&tmp).unwrap();
+    let writer = tmp.join("writer");
+    let reader = tmp.join("reader");
+    run_cli_json(&tmp, &["init", writer.to_str().unwrap()], None, true);
+    let prefix = "記録 note ".repeat(41);
+    let original = format!("{prefix}id 39123");
+    let correction = format!("{prefix}id 72584");
+    assert_eq!(original.find("39123"), Some(495));
+    let p1 = run_cli_json(&writer, &["remember"], Some(&json!({
+        "text": original, "source": "station-a", "classification": classification(),
+    })), true);
+    let old = &p1["node_ids"][0];
+    let mut private = classification();
+    private["fields"]["sensitivity"] = json!(2);
+    let c1 = run_cli_json(&writer, &["revise"], Some(&json!({
+        "target_id": old, "new_text": correction, "source": "station-b", "classification": private,
+    })), true);
+    let current = &c1["result"]["node_ids"][0];
+    assert_ne!(old, current);
+    git_ok(&tmp, &["clone", "--no-local", "--single-branch", "writer", "reader"]);
+    let recall = |req: Value| run_cli_json(&reader, &["recall"], Some(&req), true);
+    let surface = |query: &str, dismissed: Value, max_tokens: usize| {
+        run_cli_json(&reader, &["resurface-context"], Some(&json!({
+            "revision": "HEAD", "now": 1800000000, "query": query, "max_items": 1,
+            "max_tokens": max_tokens, "dismissed_ids": dismissed,
+        })), true)
+    };
+    for query in ["39123", "72584"] {
+        let read = recall(json!({"query": query, "limit": 1}));
+        let facts = &read["evidence"]["remembered_facts"];
+        assert_eq!(facts.as_array().unwrap().len(), 1);
+        assert_eq!(facts[0]["node_id"], *current);
+        assert_eq!(facts[0]["payload"], correction);
+        assert_eq!(facts[0]["source"], "station-b");
+        let items = &surface(query, json!([]), 2048)["items"];
+        assert_eq!(items[0]["id"], *current);
+        assert_eq!(items[0]["payload"], correction);
+        if query == "39123" {
+            assert_eq!(read["matches"][0]["applicability"], "historical_superseded");
+            assert_eq!(facts[0]["superseded_from_node_ids"], json!([old]));
+            assert_eq!(items[0]["superseded_from_node_ids"], json!([old]));
+        }
+    }
+    assert_eq!(surface("39123", json!([current]), 2048)["items"], json!([]));
+    assert_eq!(surface("72584", json!([]), 220)["items"], json!([]));
+    let historical = recall(json!({"query":"39123", "limit":1, "revision":p1["head"]}));
+    assert_eq!(historical["evidence"]["remembered_facts"][0]["payload"], original);
+    let restricted = recall(json!({"query":"39123", "limit":1, "filter":{"between":["sensitivity",0,1]}}));
+    assert_eq!(restricted["evidence"]["status"], "uncertain");
+    assert_eq!(restricted["evidence"]["remembered_facts"], json!([]));
+    run_cli_json(&reader, &["index", "HEAD"], None, true);
+    let indexed = recall(json!({"query":"39123","limit":1}));
+    assert_eq!(indexed["evidence"]["remembered_facts"][0]["payload"], correction);
+
+    // Only the replacement's overflow is missing. The raw historical hit is still readable.
+    git_ok(&reader, &["rm", &format!("note-data/aux/{current}.json")]);
+    git_ok(&reader, &["commit", "-m", "incomplete correction"]);
+    let missing = run_cli_json(&reader, &["recall"], Some(&json!({
+        "revision":"HEAD", "query":"39123", "limit":1,
+    })), false);
+    assert!(missing["error"].as_str().unwrap().starts_with("MISSING_OVERFLOW_DATA"));
+    std::fs::remove_dir_all(tmp).unwrap();
+}
+
+#[test]
 fn issue_182_long_utf8_239_240_241_tail_recovery_cli_mcp_parity_and_missing_overflow() {
     let tmp = std::env::temp_dir().join(format!(
         "memoria-182-full-{}-{}",

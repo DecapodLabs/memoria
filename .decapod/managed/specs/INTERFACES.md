@@ -1,3 +1,9 @@
+## Long-note corrections in fresh clones (#322)
+
+For flat Git notes, `recall.matches` retains the historical root and `matched_chunk_id`. `evidence.remembered_facts` and `resurface-context.items` identify the applicable root and return its complete verified payload even at a limit of one. A restricted successor leaves the answer uncertain. Missing or corrupt required overflow produces `MISSING_OVERFLOW_DATA` or `CORRUPT_OVERFLOW_DATA` even when the original match is intact.
+
+Resurfacing honors `dismissed_ids` on the matched root and the applicable correction. Its token estimate includes the full serialized item. If the item exceeds `max_tokens`, resurfacing skips it without returning a shorter storage chunk.
+
 ## Local capture before private synchronization (#60)
 
 The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.
@@ -336,7 +342,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `6298d759c39a4cbebe3b1aea8c1c2fbf769844a732acc27a550eb9702dc8c619`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

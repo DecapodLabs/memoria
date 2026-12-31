@@ -1,0 +1,179 @@
+{
+  "issue": 322,
+  "scope": "Flat Git CLI controls on macOS arm64",
+  "live_cold_reads": {
+    "planned": 8,
+    "attempted": 0,
+    "status": "not_run",
+    "usage": null,
+    "cost": null
+  },
+  "release": {
+    "tag": "v0.6.0",
+    "commit": "e6bc90fbadafcacafa54599a332eaf07889bb4f3",
+    "archive": "memoria-v0.6.0-aarch64-apple-darwin.tar.gz",
+    "archive_sha256": "957fc183ee58a958e55328b79ff5745776f9ba9477c3bd44d8214160608251b3",
+    "binary_sha256": "67a816a1fd28ecc96354f9180aa8611c0b8221c0f1182a440df4fcba03f7921b"
+  },
+  "accepted_source": {
+    "commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "tree": "ca682ef46f56f4afb5156e3495b4aec370a4731d",
+    "rustc": "1.100.1",
+    "regressions": [
+      {
+        "suite": "collaboration",
+        "filter": "cross_client_bidirectional_clean_clone_reindex_archive_and_baseline_vs_candidate",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 27,
+        "test_seconds": 12.78
+      },
+      {
+        "suite": "knowledge_qualification",
+        "filter": "test_172",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 38,
+        "test_seconds": 176.51
+      },
+      {
+        "suite": "knowledge_qualification",
+        "filter": "qualification_308_oracle_rejects_deliberate_incorrect_traces",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 39,
+        "test_seconds": 0.01
+      },
+      {
+        "suite": "mcp_qualification_182",
+        "filter": "issue_212",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 2,
+        "test_seconds": 71.9
+      }
+    ]
+  },
+  "stores": {
+    "root_value": {
+      "branch": "main",
+      "c1": {
+        "commit": "258b90248f7b1a7cd4c53d91a1f8085b77226d9d",
+        "node": 3,
+        "reason": "Fixture rotation",
+        "record_sha256": "2fb3d9d5fbb645a3412c99b19a3b3622c36f7692fabeadf53f63e1b748e144af",
+        "source": "urn:control:lab:calibration:2",
+        "supersedes": 1,
+        "tree": "56e9816a27972946cb95b49c1e2d144a2ca7cc50",
+        "writer_verified": false
+      },
+      "p1": {
+        "bytes": 368,
+        "commit": "4661748ec72d59000ba820415b03b08e05e2b709",
+        "continuation": 2,
+        "logical_sha256": "eb4839081e0688423348757b13d87d8d150ed8cf93db066f55952281d5cf5d04",
+        "node": 1,
+        "record_sha256": "e454b23e8b4254f0bb69249fba354cd74865d9b05e9b43f7b6a12d2a7524f4f2",
+        "source": "urn:control:lab:calibration:1",
+        "tree": "39ca4703124317ca3d9674bafaf83fa199b15783"
+      }
+    },
+    "tail_value": {
+      "branch": "main",
+      "c1": {
+        "commit": "ebc4060f4ac64919f9820758d21b36ae5fcdc804",
+        "node": 3,
+        "reason": "Fixture rotation",
+        "record_sha256": "697670beb5beb47af4f829d6e2601cc385643675a87a1b6390e013847926044d",
+        "source": "urn:control:late:2",
+        "supersedes": 1,
+        "tree": "8be137411b39def6d40425697e1bb765005c8632",
+        "writer_verified": false
+      },
+      "p1": {
+        "bytes": 325,
+        "commit": "c5ed997fa071e1df56c4c1f0c0ef643ca4840c79",
+        "continuation": 2,
+        "logical_sha256": "95722ad766e2dcbe0571c900c928060cf0abb96ab800c72008a601c4205f2af5",
+        "node": 1,
+        "record_sha256": "7aeefe6fee5ec307d43377a686204bd07b6e6421d3f0982c5c38ffe6bca419ea",
+        "source": "urn:control:late:1",
+        "tree": "852a5f9a0bcfc00f0a707095d89611f39071602c"
+      }
+    },
+    "tail_value_source_replication": {
+      "branch": "main",
+      "c1": {
+        "commit": "109bb84e48f730c7167b4cf5886ee2f9270f83b4",
+        "node": 3,
+        "reason": "Fixture rotation",
+        "record_sha256": "5e5c0c3b0263c9ed459c336ed9d8c4b73803e35d2ee511ba146f1bef0d8660a4",
+        "source": "urn:control:repeat:2",
+        "supersedes": 1,
+        "tree": "b42b2d29a2e7ec5d9b0f5327574735de04db6f77",
+        "writer_verified": false
+      },
+      "p1": {
+        "bytes": 366,
+        "commit": "f90d9dcd2c22afc38c6c77312395866ae9fa61e1",
+        "continuation": 2,
+        "logical_sha256": "43bf1faf99116a6789b5e8d269c3329c4e4a1561cf3107442a7d8f355bd57fc3",
+        "node": 1,
+        "record_sha256": "03e70a0458d7b55ab06e163b9da25007397d41116f7f8f4e1e64b1a0c7e8cadc",
+        "source": "urn:control:repeat:1",
+        "tree": "17cfb2515cb17cb430ae2f4cf34cebb3cf59487a"
+      }
+    }
+  },
+  "observed_before": {
+    "root_value_limit_one": 3,
+    "tail_value_limit_one": 2,
+    "tail_value_after_index": 2,
+    "tail_value_resurfaced": 2,
+    "tail_value_source_replication_limit_one": 2,
+    "tail_value_source_replication_resurfaced": 2,
+    "omitted_pin_digest": "EXPECTED_PIN_INCOMPLETE",
+    "absent_query": "abstained",
+    "empty_store": "abstained",
+    "pending_and_foreign_commits_absent": true
+  },
+  "candidate_replay": [
+    {
+      "revision": "ebc4060f4ac64919f9820758d21b36ae5fcdc804",
+      "source": "urn:control:late:2",
+      "payload_sha256": "8d19dbd8e1571eff9d979c124264ae9bdaadac00484bb4419166050ef4e377dc",
+      "old_match": 1,
+      "corrected_fact": 3,
+      "resurfaced_item": 3
+    },
+    {
+      "revision": "109bb84e48f730c7167b4cf5886ee2f9270f83b4",
+      "source": "urn:control:repeat:2",
+      "payload_sha256": "b0961a450e54ecfc2e278155d421d80077ca9be71f42e840c204c8c1f90f96eb",
+      "old_match": 1,
+      "corrected_fact": 3,
+      "resurfaced_item": 3
+    }
+  ],
+  "portable_regression": {
+    "git": "v2_flat",
+    "source_file": "tests/mcp_qualification_182.rs",
+    "test": "issue_322_tail_hits_follow_logical_corrections_on_clean_clones",
+    "prefix": "記録 note ",
+    "repeat": 41,
+    "separator": "id ",
+    "term_byte_offset": 495,
+    "old": "39123",
+    "new": "72584",
+    "expected_correction_root": 4,
+    "observed_before": 3,
+    "observed_after": 4,
+    "before": "fail",
+    "after": "pass",
+    "missing_replacement": "MISSING_OVERFLOW_DATA"
+  }
+}
