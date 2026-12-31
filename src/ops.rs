@@ -28,6 +28,7 @@ use std::{
 
 /// Presentation options belong to the adapters. Keep the core history request unchanged.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DecisionChainInput {
     #[serde(default)]
     view: DecisionView,
@@ -43,7 +44,7 @@ enum DecisionView {
     Applicable,
 }
 
-pub fn decision_chain(input: DecisionChainInput) -> Result<Value, String> {
+pub fn decision_chain(input: DecisionChainInput) -> Result<Value> {
     use crate::corrections::{resolve_decision_chain, DecisionApplicabilityStatus};
     let mut req = input.request;
     if input.view == DecisionView::Full {

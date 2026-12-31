@@ -149,6 +149,11 @@
       "id": "decision321",
       "summary": "Require a matching accepted tip for single-decision CLI and MCP reads (#321)",
       "input_digest": "sha256:9e0488e7cdb815579da484e2eee0d61f8d4fa44bfcd665ce2a173ab66eb87eaf"
+    },
+    {
+      "id": "decision321parser",
+      "summary": "Use the existing operations result type and reject unconsumed view arguments",
+      "input_digest": "sha256:906828302a1dd6b2a689f47cabd71b81d31b4f68f1528c61a9e13aa61fa0fcfb"
     }
   ],
   "intents": {
@@ -193,32 +198,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Reviewed ARCHITECTURE for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "4377918f1a28085116d34120e3f1971ee9646693b284996d1e6332f3fe161188",
-          "reviewed_diff_fingerprint": "5b8a753e492f383bbad38a355a8b7ecf57f9f0789434b09c67439e994417ee53",
+          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
+          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
           "spec_material_hash": "0b578c9bfc55f03c6dd0d93e70b898f0a96b8822bdb45d04bd4ed6906e39175b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Reviewed INTERFACES for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "4377918f1a28085116d34120e3f1971ee9646693b284996d1e6332f3fe161188",
-          "reviewed_diff_fingerprint": "5b8a753e492f383bbad38a355a8b7ecf57f9f0789434b09c67439e994417ee53",
+          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
+          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
           "spec_material_hash": "e6d6f3f1e5aa9ec0f0909c183d4161e57d7438aa5785f09a9f28994758932dfb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Reviewed OPERATIONS for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "4377918f1a28085116d34120e3f1971ee9646693b284996d1e6332f3fe161188",
-          "reviewed_diff_fingerprint": "5b8a753e492f383bbad38a355a8b7ecf57f9f0789434b09c67439e994417ee53",
+          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
+          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
           "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Reviewed SECURITY for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "4377918f1a28085116d34120e3f1971ee9646693b284996d1e6332f3fe161188",
-          "reviewed_diff_fingerprint": "5b8a753e492f383bbad38a355a8b7ecf57f9f0789434b09c67439e994417ee53",
+          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
+          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
           "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
         }
       ],
@@ -230,7 +235,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798692969Z"
+      "updated_at": "1798693634Z"
     },
     "trajectory": {
       "active_boundaries": [
