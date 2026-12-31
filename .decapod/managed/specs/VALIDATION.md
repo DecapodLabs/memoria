@@ -251,7 +251,11 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11`
+- Repository signal fingerprint: `d3ff224fb77b54efaa4a705829126be848f46f4a6d410b3f26fad731363785ee`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Applicable decision view (#321)
+
+The #251 reversal integration fixture also checks #321 CLI and MCP parity, historical ancestor rejection, strict arguments, hidden predecessors, withdrawal and competing replacements. The default report retains its original history tests.

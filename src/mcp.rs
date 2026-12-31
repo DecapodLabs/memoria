@@ -120,6 +120,7 @@ const ALLOWED_CITATION_CORRECTIONS_ARGS: &[&str] = &[
     "timeout_ms",
 ];
 const ALLOWED_DECISION_CHAIN_ARGS: &[&str] = &[
+    "view",
     "revision",
     "accepted_tip",
     "start_node_id",
@@ -553,6 +554,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "view": { "type": "string", "enum": ["full", "applicable"], "description": "Applicable requires revision to match accepted_tip and a single unambiguous decision at the requested times." },
                     "revision": { "type": "string" },
                     "accepted_tip": { "type": "string" },
                     "start_node_id": { "type": "integer", "minimum": 1 },
@@ -1731,18 +1733,11 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         if let Some(obj) = dc_args.as_object_mut() {
                             obj.remove("timeout_ms");
                         }
-                        match serde_json::from_value::<
-                            memoria_core::corrections::DecisionChainRequest,
-                        >(dc_args)
-                        {
-                            Ok(req) => match memoria_core::corrections::resolve_decision_chain(&req)
-                            {
-                                Ok(rep) => match serde_json::to_value(rep) {
-                                    Ok(v) => finalize_bounded_tool_ok(
-                                        name, v, timeout_ms, started, false, false,
-                                    ),
-                                    Err(e) => tool_err("encode_failed", &e.to_string()),
-                                },
+                        match serde_json::from_value::<crate::ops::DecisionChainInput>(dc_args) {
+                            Ok(req) => match crate::ops::decision_chain(req) {
+                                Ok(v) => finalize_bounded_tool_ok(
+                                    name, v, timeout_ms, started, false, false,
+                                ),
                                 Err(e) => tool_err_classified("decision_chain_failed", &e),
                             },
                             Err(e) => tool_err(

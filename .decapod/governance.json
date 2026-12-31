@@ -184,6 +184,11 @@
         ".decapod/managed/.manifest.json",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "chk_memoria_305_288_reconcile",
+      "summary": "merge: reconcile origin/main (79eecfdcfc6b) managed spec projections and governance journal",
+      "input_digest": "sha256:439a927ceeaf8f2fd352c596f30f394b92eac3ffa073da4f3fb8788a5ad9440c"
     }
   ],
   "intents": {
