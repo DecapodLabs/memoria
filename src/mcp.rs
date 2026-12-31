@@ -23,7 +23,9 @@ use crate::retrieval::{
 };
 use crate::review::{review_dependencies_page, ContinuityRequest, ReviewCursor, ReviewRequest};
 use crate::store::status;
-use crate::views::{build_scoped_context_pack, ScopedContextPackRequest};
+use crate::views::{
+    build_scoped_context_pack_with_payload_budget, PayloadBoundedContextPackRequest,
+};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -1506,22 +1508,24 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             if let Some(obj) = cp_args.as_object_mut() {
                                 obj.remove("timeout_ms");
                             }
-                            match serde_json::from_value::<ScopedContextPackRequest>(cp_args) {
-                                Ok(req) => match build_scoped_context_pack(&req) {
-                                    Ok(v) => finalize_bounded_tool_ok(
-                                        name,
-                                        v,
-                                        timeout_ms,
-                                        started,
-                                        scope_constrained,
-                                        false,
-                                    ),
-                                    Err(e) => tool_err_classified("context_pack_failed", &e),
-                                },
-                                Err(e) => tool_err(
-                                    "invalid_arguments",
-                                    &format!("invalid ScopedContextPackRequest: {e}"),
-                                ),
+                            match PayloadBoundedContextPackRequest::from_json_value(cp_args) {
+                                Ok(parsed) => {
+                                    match build_scoped_context_pack_with_payload_budget(
+                                        &parsed.scoped,
+                                        parsed.max_payload_bytes,
+                                    ) {
+                                        Ok(v) => finalize_bounded_tool_ok(
+                                            name,
+                                            v,
+                                            timeout_ms,
+                                            started,
+                                            scope_constrained,
+                                            false,
+                                        ),
+                                        Err(e) => tool_err_classified("context_pack_failed", &e),
+                                    }
+                                }
+                                Err(e) => tool_err("invalid_arguments", &e),
                             }
                         }
                     }

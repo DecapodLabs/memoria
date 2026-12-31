@@ -3389,8 +3389,9 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     let mut single_strict = checker_base.clone();
     single_strict.max_items = 1;
     single_strict.max_bytes = 64 * 1024;
-    single_strict.max_payload_bytes = Some(64 * 1024);
-    let probe0 = eng_a.build_scoped_context_pack(&single_strict).unwrap();
+    let probe0 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(64 * 1024))
+        .unwrap();
     let approx_total = probe0["budget"]["total_payload_bytes"].as_u64().unwrap() as usize;
     let selected_1 = probe0["budget"]["selected_item_bytes"].as_u64().unwrap() as usize;
     assert_eq!(
@@ -3410,9 +3411,9 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     // Stabilize exact 1-item total payload byte length at matching digit width (and same ms digit width).
     let mut exact_total = approx_total;
     for _ in 0..4 {
-        let mut r = single_strict.clone();
-        r.max_payload_bytes = Some(exact_total);
-        let p = eng_a.build_scoped_context_pack(&r).unwrap();
+        let p = eng_a
+            .build_scoped_context_pack_with_payload_budget(&single_strict, Some(exact_total))
+            .unwrap();
         if p["budget"]["delivered_items"] == 1 {
             let measured = p["budget"]["total_payload_bytes"].as_u64().unwrap() as usize;
             if measured == exact_total {
@@ -3425,9 +3426,9 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     }
 
     // (a) Envelope that cannot fit even 0 items (64B) MUST preserve uncertainty & mandatory metadata!
-    let mut tiny_env_req = single_strict.clone();
-    tiny_env_req.max_payload_bytes = Some(64);
-    let tiny_env = eng_a.build_scoped_context_pack(&tiny_env_req).unwrap();
+    let tiny_env = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(64))
+        .unwrap();
     assert_eq!(tiny_env["budget"]["delivered_items"], 0);
     assert_eq!(tiny_env["budget"]["envelope_exceeds_max_payload_bytes"], true);
     assert_eq!(tiny_env["budget"]["limiting_budget"], "max_payload_bytes");
@@ -3447,28 +3448,31 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     assert!(tiny_reasons.contains(&"restricted_or_revoked_supersessor"));
 
     // (a2) Host revocation MUST NEVER be dropped even under max_payload_bytes = Some(1) & max_items = 0!
-    let mut revoked_tiny = tiny_env_req.clone();
+    let mut revoked_tiny = single_strict.clone();
     revoked_tiny.host_authority_revoked = true;
     revoked_tiny.max_items = 0;
     revoked_tiny.max_bytes = 0;
-    revoked_tiny.max_payload_bytes = Some(1);
-    let revoked_res = eng_a.build_scoped_context_pack(&revoked_tiny).unwrap();
+    let revoked_res = eng_a
+        .build_scoped_context_pack_with_payload_budget(&revoked_tiny, Some(1))
+        .unwrap();
     assert_eq!(revoked_res["status"], "denied_revoked");
     assert_eq!(revoked_res["access_denied"], true);
     assert_eq!(revoked_res["authority_to_act"], false);
 
     // (b) Cannot fit 1st item under strict payload cap (0-item fits cleanly <= cap; summary NOT substituted!).
     //     Use exact_total - 1 (re-checking ms width if wall-clock crossed a power of 10).
-    let mut under_req = single_strict.clone();
-    under_req.max_payload_bytes = Some(exact_total - 1);
-    let mut under_pack = eng_a.build_scoped_context_pack(&under_req).unwrap();
+    let mut under_cap = exact_total - 1;
+    let mut under_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(under_cap))
+        .unwrap();
     if under_pack["budget"]["delivered_items"] == 1 {
         // Wall-clock measured_cost_ms dropped by 1 digit; tighten by 1 more byte to land strictly below 1 item.
         let actual = under_pack["budget"]["total_payload_bytes"].as_u64().unwrap() as usize;
-        under_req.max_payload_bytes = Some(actual - 1);
-        under_pack = eng_a.build_scoped_context_pack(&under_req).unwrap();
+        under_cap = actual - 1;
+        under_pack = eng_a
+            .build_scoped_context_pack_with_payload_budget(&single_strict, Some(under_cap))
+            .unwrap();
     }
-    let under_cap = under_req.max_payload_bytes.unwrap();
     let under_wire = serde_json::to_vec(&under_pack).unwrap().len();
     assert_eq!(
         under_wire,
@@ -3489,14 +3493,15 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     assert!(find_pack_item(&under_pack, 14).is_none());
 
     // (c) Exact fit & 1 byte over on strict max_payload_bytes!
-    let mut exact_req = single_strict.clone();
-    exact_req.max_payload_bytes = Some(exact_total);
-    let mut exact_pack = eng_a.build_scoped_context_pack(&exact_req).unwrap();
+    let mut exact_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(exact_total))
+        .unwrap();
     if exact_pack["budget"]["delivered_items"] == 0 {
         // Wall-clock ms grew by 1 digit; allow +1 byte to re-anchor exact fit.
         exact_total += 1;
-        exact_req.max_payload_bytes = Some(exact_total);
-        exact_pack = eng_a.build_scoped_context_pack(&exact_req).unwrap();
+        exact_pack = eng_a
+            .build_scoped_context_pack_with_payload_budget(&single_strict, Some(exact_total))
+            .unwrap();
     }
     let exact_wire = serde_json::to_vec(&exact_pack).unwrap().len();
     assert_eq!(exact_pack["budget"]["delivered_items"], 1);
@@ -3507,9 +3512,9 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     assert!(exact_wire <= exact_total);
     assert_eq!(collect_pack_ids(&exact_pack), vec![11]);
 
-    let mut over_req = single_strict.clone();
-    over_req.max_payload_bytes = Some(exact_total + 1);
-    let over_pack = eng_a.build_scoped_context_pack(&over_req).unwrap();
+    let over_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(exact_total + 1))
+        .unwrap();
     let over_wire = serde_json::to_vec(&over_pack).unwrap().len();
     assert_eq!(over_pack["budget"]["delivered_items"], 1);
     assert!(over_wire <= exact_total + 1);
@@ -3518,16 +3523,21 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     // 6. Independent Embedded + CLI + Native MCP parity on strict bounded pages & pinned continuation!
     let mut strict_page_req = checker_base.clone();
     strict_page_req.max_items = 1;
-    strict_page_req.max_payload_bytes = Some(exact_total + 256);
-    let emb_p1 = eng_a.build_scoped_context_pack(&strict_page_req).unwrap();
-    let emb_b_p1 = eng_b.build_scoped_context_pack(&strict_page_req).unwrap();
-    let cli_p1 = run_cli(
-        &fx_b.0,
-        &["context-pack"],
-        Some(&serde_json::to_value(&strict_page_req).unwrap()),
-        true,
-    );
-    let mcp_p1 = run_mcp_context_pack(&fx_b.0, serde_json::to_value(&strict_page_req).unwrap());
+    let strict_page_cap = Some(exact_total + 256);
+    let strict_page_json = memoria_core::views::PayloadBoundedContextPackRequest {
+        scoped: strict_page_req.clone(),
+        max_payload_bytes: strict_page_cap,
+    }
+    .to_json_value()
+    .unwrap();
+    let emb_p1 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&strict_page_req, strict_page_cap)
+        .unwrap();
+    let emb_b_p1 = eng_b
+        .build_scoped_context_pack_with_payload_budget(&strict_page_req, strict_page_cap)
+        .unwrap();
+    let cli_p1 = run_cli(&fx_b.0, &["context-pack"], Some(&strict_page_json), true);
+    let mcp_p1 = run_mcp_context_pack(&fx_b.0, strict_page_json.clone());
     for (surface, p) in [
         ("clone_b", &emb_b_p1),
         ("cli", &cli_p1),
@@ -3584,7 +3594,9 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     };
     let mut grant_req = strict_page_req.clone();
     grant_req.grant = Some(active_grant.clone());
-    let grant_p1 = eng_a.build_scoped_context_pack(&grant_req).unwrap();
+    let grant_p1 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&grant_req, strict_page_cap)
+        .unwrap();
     assert_eq!(grant_p1["budget"]["delivered_items"], 1);
     let grant_cursor = grant_p1["next_cursor"].as_str().unwrap().to_owned();
 
@@ -3593,7 +3605,7 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     old_grant_cursor_req.grant = Some(old_grant.clone());
     old_grant_cursor_req.cursor = Some(grant_cursor.clone());
     assert!(eng_a
-        .build_scoped_context_pack(&old_grant_cursor_req)
+        .build_scoped_context_pack_with_payload_budget(&old_grant_cursor_req, strict_page_cap)
         .unwrap_err()
         .to_string()
         .contains("STALE_OR_MISMATCHED_CURSOR"));
@@ -3601,7 +3613,9 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     // Advancing clock past grant expiry denies all records with zero count leakage!
     let mut expired_grant_req = grant_req.clone();
     expired_grant_req.now_unix = Some(1_765_000_100);
-    let expired_pack = eng_a.build_scoped_context_pack(&expired_grant_req).unwrap();
+    let expired_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&expired_grant_req, strict_page_cap)
+        .unwrap();
     assert_eq!(expired_pack["budget"]["delivered_items"], 0);
     assert_eq!(expired_pack["current_answer"], Value::Null);
     assert_eq!(expired_pack["next_cursor"], Value::Null);
@@ -3659,7 +3673,9 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     // Pinned rev1 continuation still deterministically advances to page 2 (item 12)!
     let mut rev1_p2_req = strict_page_req.clone();
     rev1_p2_req.cursor = Some(checker_cursor_r1.clone());
-    let rev1_p2 = eng_a.build_scoped_context_pack(&rev1_p2_req).unwrap();
+    let rev1_p2 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&rev1_p2_req, strict_page_cap)
+        .unwrap();
     assert_eq!(rev1_p2["budget"]["page_offset"], 1);
     assert_eq!(rev1_p2["budget"]["delivered_items"], 1);
     assert_eq!(collect_pack_ids(&rev1_p2), vec![12]);
@@ -3668,7 +3684,7 @@ fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope
     let mut stale_rev_cursor_req = rev1_p2_req.clone();
     stale_rev_cursor_req.revision = rev2.clone();
     assert!(eng_a
-        .build_scoped_context_pack(&stale_rev_cursor_req)
+        .build_scoped_context_pack_with_payload_budget(&stale_rev_cursor_req, strict_page_cap)
         .unwrap_err()
         .to_string()
         .contains("STALE_OR_MISMATCHED_CURSOR"));

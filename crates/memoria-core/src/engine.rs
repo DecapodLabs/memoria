@@ -85,7 +85,8 @@ use crate::{
         PortableHandoffRequest, UnifiedSearchRequest,
     },
     views::{
-        build_context_pack, build_scoped_context_pack, evaluate_view, list_view_definitions,
+        build_context_pack, build_scoped_context_pack,
+        build_scoped_context_pack_with_payload_budget, evaluate_view, list_view_definitions,
         save_view_definition_json, ContextPackRequest, ScopedContextPackRequest, ViewEvalRequest,
     },
     Predicate, VERSION,
@@ -797,6 +798,14 @@ impl MemoriaEngine {
         req: &ScopedContextPackRequest,
     ) -> Result<Value, CoreError> {
         self.run(|| build_scoped_context_pack(req))
+    }
+
+    pub fn build_scoped_context_pack_with_payload_budget(
+        &self,
+        req: &ScopedContextPackRequest,
+        max_payload_bytes: Option<usize>,
+    ) -> Result<Value, CoreError> {
+        self.run(|| build_scoped_context_pack_with_payload_budget(req, max_payload_bytes))
     }
 
     pub fn continuity(&self, req: &ContinuityRequest, tip: &str) -> Result<Value, CoreError> {

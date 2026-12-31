@@ -1783,8 +1783,6 @@ pub struct ScopedContextPackRequest {
     pub now_unix: Option<i64>,
     #[serde(default = "default_pack_bytes")]
     pub max_bytes: usize,
-    #[serde(default)]
-    pub max_payload_bytes: Option<usize>,
     #[serde(default = "default_pack_items")]
     pub max_items: usize,
     #[serde(default)]
@@ -1844,7 +1842,6 @@ impl From<&ContextPackRequest> for ScopedContextPackRequest {
             grant: r.grant.clone(),
             now_unix: r.now_unix,
             max_bytes: r.max_bytes,
-            max_payload_bytes: None,
             max_items: r.max_items,
             redact_omitted_counts: r.redact_omitted_counts,
             since: r.since.clone(),
@@ -1872,6 +1869,49 @@ impl From<&ContextPackRequest> for ScopedContextPackRequest {
 impl From<ContextPackRequest> for ScopedContextPackRequest {
     fn from(r: ContextPackRequest) -> Self {
         Self::from(&r)
+    }
+}
+
+/// Strictly-additive total-payload-bounded handoff request extending
+/// `ScopedContextPackRequest` with an optional total serialized recipient
+/// payload ceiling (`max_payload_bytes`), preserving 100% struct-literal
+/// compatibility for both `ContextPackRequest` and `ScopedContextPackRequest`.
+#[derive(Clone, Debug, Default)]
+pub struct PayloadBoundedContextPackRequest {
+    pub scoped: ScopedContextPackRequest,
+    pub max_payload_bytes: Option<usize>,
+}
+
+impl PayloadBoundedContextPackRequest {
+    pub fn from_json_value(mut value: JsonValue) -> Result<Self> {
+        let max_payload_bytes = if let Some(obj) = value.as_object_mut() {
+            match obj.remove("max_payload_bytes") {
+                None | Some(JsonValue::Null) => None,
+                Some(v) => Some(
+                    serde_json::from_value::<usize>(v)
+                        .map_err(|e| format!("invalid max_payload_bytes: {e}"))?,
+                ),
+            }
+        } else {
+            None
+        };
+        let scoped: ScopedContextPackRequest = serde_json::from_value(value)
+            .map_err(|e| format!("invalid ScopedContextPackRequest: {e}"))?;
+        Ok(Self {
+            scoped,
+            max_payload_bytes,
+        })
+    }
+
+    pub fn to_json_value(&self) -> Result<JsonValue> {
+        let mut value = serde_json::to_value(&self.scoped)
+            .map_err(|e| format!("serialize ScopedContextPackRequest: {e}"))?;
+        if let Some(cap) = self.max_payload_bytes {
+            if let Some(obj) = value.as_object_mut() {
+                obj.insert("max_payload_bytes".into(), json!(cap));
+            }
+        }
+        Ok(value)
     }
 }
 
@@ -2813,6 +2853,17 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
 /// `#177` temporal aliases, `#178` derived index diagnostics, `#243` limit-one controls,
 /// portable walkthrough/investigation references, and three-fact reliance recovery.
 pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonValue> {
+    build_scoped_context_pack_with_payload_budget(req, None)
+}
+
+/// Strictly-additive variant of `build_scoped_context_pack` supporting an optional
+/// total serialized recipient payload ceiling (`max_payload_bytes`, `#305`) while
+/// preserving 100% struct-literal compatibility for both `ContextPackRequest` and
+/// `ScopedContextPackRequest`.
+pub fn build_scoped_context_pack_with_payload_budget(
+    req: &ScopedContextPackRequest,
+    max_payload_bytes: Option<usize>,
+) -> Result<JsonValue> {
     let started = Instant::now();
     let binding_ctx = read_local_store_binding_context(store_binding_from_git(None));
     let store_hash = binding_ctx.configured_store_binding_hash.clone();
@@ -2893,7 +2944,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             "as_of_unix": as_of_unix,
             "since": req.since,
             "max_bytes": req.max_bytes,
-            "max_payload_bytes": req.max_payload_bytes,
+            "max_payload_bytes": max_payload_bytes,
             "max_items": req.max_items,
             "excerpt_max_bytes": req.excerpt_max_bytes,
             "redact_omitted_counts": req.redact_omitted_counts,
@@ -3876,7 +3927,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
 
         let budget_digest_json = json!({
             "max_bytes": req.max_bytes,
-            "max_payload_bytes": req.max_payload_bytes,
+            "max_payload_bytes": max_payload_bytes,
             "max_items": req.max_items,
             "delivered_bytes": delivered_bytes,
             "selected_item_bytes": delivered_bytes,
@@ -3961,7 +4012,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             "delta": delta_json,
             "budget": {
                 "max_bytes": req.max_bytes,
-                "max_payload_bytes": req.max_payload_bytes,
+                "max_payload_bytes": max_payload_bytes,
                 "max_items": req.max_items,
                 "delivered_bytes": delivered_bytes,
                 "selected_item_bytes": delivered_bytes,
@@ -4042,7 +4093,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         Ok((pack, total_payload_bytes))
     };
 
-    if let Some(payload_cap) = req.max_payload_bytes {
+    if let Some(payload_cap) = max_payload_bytes {
         // Strict total recipient payload cap: pick the largest prefix of item-budget-fitting
         // candidates whose complete serialized payload fits `<= payload_cap`.
         // Never skip an un-fitting selected item to substitute a smaller later summary, and

@@ -705,7 +705,6 @@ fn handoff_170_role_scoped_ibc_commitments_withdrawals_alias_index_and_isolation
         grant: None,
         now_unix: Some(2600),
         max_bytes: 24_576,
-        max_payload_bytes: None,
         max_items: 24,
         redact_omitted_counts: true,
         since: Some(rev1.clone()),

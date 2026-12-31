@@ -1,6 +1,6 @@
 ## Strict Context-Pack Budget & Recipient Payload Fields (#305)
 
-`ContextPackRequest` retains 100% struct-literal compatibility; `ScopedContextPackRequest` (`crates/memoria-core/src/views.rs`) and native stdio MCP `memoria_context_pack` (`src/mcp.rs`, `ALLOWED_CONTEXT_PACK_ARGS`) add strictly additive optional `max_payload_bytes: Option<usize>` (and permit `max_bytes: 0` / `max_items: 0` over MCP to exercise zero-item incomplete disclosure cleanly, pinned into `query_digest`):
+Both `ContextPackRequest` and `ScopedContextPackRequest` (`crates/memoria-core/src/views.rs`) retain 100% struct-literal compatibility; strictly-additive `PayloadBoundedContextPackRequest`, `build_scoped_context_pack_with_payload_budget` (`crates/memoria-core/src/views.rs`, `MemoriaEngine::build_scoped_context_pack_with_payload_budget` in `crates/memoria-core/src/engine.rs`), CLI `context-pack` (`src/main.rs`), and native stdio MCP `memoria_context_pack` (`src/mcp.rs`, `ALLOWED_CONTEXT_PACK_ARGS`) accept optional `max_payload_bytes: Option<usize>` (and permit `max_bytes: 0` / `max_items: 0` over MCP to exercise zero-item incomplete disclosure cleanly, pinned into `query_digest`):
 - **`budget` object (`memoria.context_pack.v1`):** Preserves legacy `max_bytes`, `max_items`, `delivered_bytes`, `estimated_tokens`, `delivered_items`, `omitted_by_budget`, `total_candidates`, `page_offset`, and `truncated` (now derived strictly from `omitted_by_budget > 0`), and additively emits `selected_item_bytes` (`== delivered_bytes`), `total_payload_bytes` (exact `serde_json::to_vec(&pack).len()`), `envelope_overhead_bytes`, `max_payload_bytes`, `limiting_budget` (`"max_items" | "max_bytes" | "max_payload_bytes" | null`), `next_item_bytes` (permitted omitted item size only), `envelope_exceeds_max_payload_bytes`, and `minimum_envelope_bytes` (when the mandatory 0-item envelope exceeds `max_payload_bytes`).
 - **`coverage_disclosure` & cursor contract:** Emits `limiting_budget` alongside `complete`, `truncated`, and `incomplete_reasons` (including `"budget_truncated"`, `"zero_items_fit_budget"`, `"payload_envelope_exceeds_max_payload_bytes"`, `"grant_expired_or_denied"`, and `"restricted_or_revoked_supersessor"`). `next_cursor` is guaranteed `null` whenever `delivered_items == 0`, and `decode_and_verify_cursor` rejects zero-offset, role-switched, revision-drifted, or grant-mismatched cursors with `STALE_OR_MISMATCHED_CURSOR`.
 
@@ -342,7 +342,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `d3ff224fb77b54efaa4a705829126be848f46f4a6d410b3f26fad731363785ee`
+- Repository signal fingerprint: `7b1ff67dd2671db85769b8b615e8ec336fd5ff30551f300fdfb7851a331471bb`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
