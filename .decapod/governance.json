@@ -223,6 +223,11 @@
       "id": "chk_memoria_305_288_reconcile_3",
       "summary": "merge: reconcile origin/main (9d885d9c78e7) managed spec projections and governance journal",
       "input_digest": "sha256:c50e882056a95ddc4c6bd8e3f159b1b6d6d87fdbbd6619de28dc97222fdfb4f1"
+    },
+    {
+      "id": "chk_memoria_305_288_v7",
+      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93 (#305, #288)",
+      "input_digest": "sha256:e1f9dcc6f5cdc6ba7720a4c4698f3c555128ebfa2c0584c743578fb8cd93aabc"
     }
   ],
   "intents": {
@@ -266,34 +271,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-reviewed post-reconcile onto 24efd249b5: preserves PR #330 prose and accurately documents #305 canonical payload sizing, MCP wrapper accounting, fail-closed grant clocks, IBC/view budgets, scope redaction, and #288 full-DAG lineage/stop integrity.",
-          "reviewed_code_fingerprint": "8a73ea9d47a0c8d0201f8b3f00c1878dae4cb218495738c4059bb0bbcfff6d22",
-          "reviewed_diff_fingerprint": "440f4197e57ed4b6c0ddd86c92de90eba713cc25311a793851951e5b62bcfc95",
-          "spec_material_hash": "16fe1934782745aca842c7822775f77f782436d9641e8fc2b4dcb616cb6ee59b"
+          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: preserves latest main prose and documents #305 canonical payload sizing, MCP wrapper accounting, fail-closed grant clocks, IBC/view budgets, scope redaction, and #288 full-DAG lineage/stop integrity.",
+          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
+          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
+          "spec_material_hash": "e9044952ec62a73553afbc272cbf7c9446a490ec462d4a62ee08757577520f54"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-reviewed post-reconcile onto 24efd249b5: documents 100% struct-literal compatibility for ContextPackRequest & ScopedContextPackRequest, ContextPackExecutionOptions, canonical_payload_bytes, MCP wrapper accounting, grant_clock_missing, addressed_messages_truncated, evaluate_view delivered_bytes, and expanded scope_constrained.",
-          "reviewed_code_fingerprint": "8a73ea9d47a0c8d0201f8b3f00c1878dae4cb218495738c4059bb0bbcfff6d22",
-          "reviewed_diff_fingerprint": "440f4197e57ed4b6c0ddd86c92de90eba713cc25311a793851951e5b62bcfc95",
-          "spec_material_hash": "cf69c67b06b63ba67b5fa0e5e81087756cea38a1ae4b2bae855b2511977ee541"
+          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: preserves 100% struct-literal compatibility for ContextPackRequest & ScopedContextPackRequest and documents ContextPackExecutionOptions, canonical_payload_bytes, MCP wrapper accounting, grant_clock_missing, addressed_messages_truncated, evaluate_view delivered_bytes, and expanded scope_constrained.",
+          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
+          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
+          "spec_material_hash": "e63fe9b44a4d747b494b02fc1658a6db287e900022c6bf4fbe024c64c203ed45"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-reviewed post-reconcile onto 24efd249b5: operational procedures and canonical v2 Git storage layout remain unchanged.",
-          "reviewed_code_fingerprint": "8a73ea9d47a0c8d0201f8b3f00c1878dae4cb218495738c4059bb0bbcfff6d22",
-          "reviewed_diff_fingerprint": "440f4197e57ed4b6c0ddd86c92de90eba713cc25311a793851951e5b62bcfc95",
-          "spec_material_hash": "9f1ea35f2ab95619bb08f96041f54cd82f7bf55b4fd48e3361ebd2139007b5eb"
+          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: operational procedures and canonical v2 Git storage layout remain unchanged.",
+          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
+          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
+          "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-reviewed post-reconcile onto 24efd249b5: security posture strengthened via fail-closed grant clocks, expanded scope_constrained redaction, and full-DAG witness lineage enforcement.",
-          "reviewed_code_fingerprint": "8a73ea9d47a0c8d0201f8b3f00c1878dae4cb218495738c4059bb0bbcfff6d22",
-          "reviewed_diff_fingerprint": "440f4197e57ed4b6c0ddd86c92de90eba713cc25311a793851951e5b62bcfc95",
-          "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
+          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: security posture strengthened via fail-closed grant clocks, expanded scope_constrained redaction, and full-DAG witness lineage enforcement.",
+          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
+          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
+          "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
       "state": "APPROVED",
@@ -304,7 +309,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798714459Z"
+      "updated_at": "1798715094Z"
     },
     "trajectory": {
       "active_boundaries": [
