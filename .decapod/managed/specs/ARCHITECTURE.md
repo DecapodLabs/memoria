@@ -1,6 +1,6 @@
 ## Non-interactive Git transport subprocess environment (#320)
 
-`crates/memoria-core/src/git_transport.rs` centralizes subprocess command construction in `non_interactive_git_command()` (`NON_INTERACTIVE_GIT_ENVS = [("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never")]`), applying both variables per child process via `Command::env` across `git_in_dir_with_env` (re-applied unconditionally after caller `envs` so callers cannot re-enable prompting), `GitBatchReader::open`, `partial_clone_blobless` (also binding `Stdio::null()` on stdin), and `is_commit_ancestor`. Process-global environment state is never mutated and `memoria-core` retains its 2-dependency (`serde`, `serde_json`), `#![forbid(unsafe_code)]` boundary. Verified in `crates/memoria-core/tests/staged_control_sync_and_host_local.rs` against a real loopback HTTP 401 Basic endpoint and caller-override negative controls.
+`crates/memoria-core/src/git_transport.rs` centralizes subprocess command construction in `non_interactive_git_command()` (`NON_INTERACTIVE_GIT_ENVS = [("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never")]`), applying both variables per child process via `Command::env` across `git_in_dir_with_env` (re-applied unconditionally after caller `envs` so callers cannot re-enable prompting), `GitBatchReader::open`, `partial_clone_blobless` (also binding `Stdio::null()` on stdin), and `is_commit_ancestor`. Process-global environment state is never mutated and `memoria-core` retains its 2-dependency (`serde`, `serde_json`), `#![forbid(unsafe_code)]` boundary. Verified in `crates/memoria-core/tests/git_transport_noninteractive.rs` against a real loopback HTTP 401 Basic endpoint and caller-override negative controls.
 
 ## Local capture before private synchronization (#60)
 
@@ -379,8 +379,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `92f8a37a90e5243d9f675d5942048131cfc718597fd13fdbcba49ee4ea652020`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

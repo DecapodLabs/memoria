@@ -175,6 +175,11 @@
       "id": "cp-mem-320-reviews-79eecfd",
       "summary": "Bind 4 canonical diff-bound spec reviews against merged origin/main (79eecfd) for #320",
       "input_digest": "sha256:57b393e00db4751e56a7e83aea0137ebb5004c0b393b7df3faf0a1e811f6ddcf"
+    },
+    {
+      "id": "cp-mem-320-standalone-test",
+      "summary": "Extract #320 tests into standalone crates/memoria-core/tests/git_transport_noninteractive.rs keeping existing base verifier files untouched",
+      "input_digest": "sha256:2d29189dc428fb06a7aa231570917bce62d6c5a8d75eb47f9cd43b5ece6e7098"
     }
   ],
   "intents": {
