@@ -1,3 +1,9 @@
+## Strict Context-Pack Budget & Recipient Payload Fields (#305)
+
+`ContextPackRequest` retains 100% struct-literal compatibility; `ScopedContextPackRequest` (`crates/memoria-core/src/views.rs`) and native stdio MCP `memoria_context_pack` (`src/mcp.rs`, `ALLOWED_CONTEXT_PACK_ARGS`) add strictly additive optional `max_payload_bytes: Option<usize>` (and permit `max_bytes: 0` / `max_items: 0` over MCP to exercise zero-item incomplete disclosure cleanly, pinned into `query_digest`):
+- **`budget` object (`memoria.context_pack.v1`):** Preserves legacy `max_bytes`, `max_items`, `delivered_bytes`, `estimated_tokens`, `delivered_items`, `omitted_by_budget`, `total_candidates`, `page_offset`, and `truncated` (now derived strictly from `omitted_by_budget > 0`), and additively emits `selected_item_bytes` (`== delivered_bytes`), `total_payload_bytes` (exact `serde_json::to_vec(&pack).len()`), `envelope_overhead_bytes`, `max_payload_bytes`, `limiting_budget` (`"max_items" | "max_bytes" | "max_payload_bytes" | null`), `next_item_bytes` (permitted omitted item size only), `envelope_exceeds_max_payload_bytes`, and `minimum_envelope_bytes` (when the mandatory 0-item envelope exceeds `max_payload_bytes`).
+- **`coverage_disclosure` & cursor contract:** Emits `limiting_budget` alongside `complete`, `truncated`, and `incomplete_reasons` (including `"budget_truncated"`, `"zero_items_fit_budget"`, `"payload_envelope_exceeds_max_payload_bytes"`, `"grant_expired_or_denied"`, and `"restricted_or_revoked_supersessor"`). `next_cursor` is guaranteed `null` whenever `delivered_items == 0`, and `decode_and_verify_cursor` rejects zero-offset, role-switched, revision-drifted, or grant-mismatched cursors with `STALE_OR_MISMATCHED_CURSOR`.
+
 ## Local capture before private synchronization (#60)
 
 The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.
@@ -336,7 +342,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

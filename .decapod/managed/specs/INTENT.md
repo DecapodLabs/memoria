@@ -1,3 +1,9 @@
+## Exact First-Item Checked Byte Budgets, Role-Switched Source Delivery & Pinned-Fixture Outcome Resolution (#305, #288)
+
+Ensure bounded context projections and experiential outcome scoring never substitute unverified summaries for selected source material, never emit non-advancing pagination cursors, and never grant independent verification credit from actor display labels alone:
+- **Exact bounded disclosure (`#305`):** Charge the first whole serialized item against `max_bytes` with checked arithmetic (`checked_add`), distinguish selected item bytes (`selected_item_bytes`/`delivered_bytes`) from total serialized recipient payload bytes (`total_payload_bytes`, optionally bounded by `max_payload_bytes`) without breaking legacy `ContextPackRequest` semantics, return an honest incomplete zero-item page (`delivered_items: 0`, `truncated: true`, `coverage_disclosure.complete: false`, `next_cursor: null`, `current_answer: null`) with disclosed `limiting_budget` when no permitted item fits, never fall back to a shorter misleading summary when a selected source does not fit, and never drop revocation or applicability uncertainty to meet a byte cap.
+- **Independent outcome grounding (`#288`):** Keep stopped/timed-out attempts (`StoppedUnknown`) strictly distinct from observed failures (`ObservedFailure`) and verified remedies (`VerifiedRemedy`), record pre-repair predictions before applying repairs without relabeling earlier attempts, and resolve outcome independence strictly against an independently pinned, permitted outcome fixture bound to originating attempt, pinned revision, canonical edge kind, observed result, witness digest, and maker-independent lineage—never by actor string heuristics or arbitrary URI fetches, and with zero storage-format changes or automatic authority from knowledge.
+
 ## Local capture before private synchronization (#60)
 
 A caller of memoria capture --stream can consume the local Git receipt while private synchronization continues. The default command keeps its single JSON response. Neither response promises hosted delivery until remote verification succeeds.
@@ -258,7 +264,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

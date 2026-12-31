@@ -23,6 +23,7 @@ use memoria::{
     retrieval::{evidence_query_filtered, RankRequest, SemanticMode},
     schema::explicit_form_from_logical_map,
     store::{with_repo_root, Capture, Edge, Snapshot},
+    views::ScopedContextPackRequest,
     VERSION,
 };
 use serde::{Deserialize, Serialize};
@@ -97,6 +98,47 @@ fn init_repo(label: &str) -> Fixture {
     run_git(&dir, &["add", "."]);
     run_git(&dir, &["commit", "-qm", "init"]);
     fx
+}
+
+fn clone_repo(src: &Path, label: &str) -> Fixture {
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "memoria-q230-clone-{label}-{}-{nonce}-{seq}",
+        std::process::id()
+    ));
+    let git_bin = std::env::var("MEMORIA_GIT_BIN").unwrap_or_else(|_| "git".to_string());
+    let mut cmd = Command::new(&git_bin);
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with("GIT_") {
+            cmd.env_remove(k);
+        }
+    }
+    let out = cmd
+        .args([
+            "clone",
+            "-q",
+            src.to_string_lossy().as_ref(),
+            dir.to_string_lossy().as_ref(),
+        ])
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .expect("git clone failed");
+    assert!(
+        out.status.success(),
+        "git clone failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    run_git(&dir, &["config", "user.name", "Memoria230Cold"]);
+    run_git(
+        &dir,
+        &["config", "user.email", "memoria230-cold@example.invalid"],
+    );
+    Fixture(dir)
 }
 
 fn classification_with(entries: &[(&str, u8)]) -> Value {
@@ -195,6 +237,74 @@ struct FrozenCorpusBuild {
     denied_sources: Vec<String>,
     cases: Vec<OracleQueryCase>,
     ground_truth_origins: Map<u32, String>,
+    outcome_fixture: PinnedOutcomeFixture,
+}
+
+/// Independently observed outcome classification (#288).
+/// A stopped/timed-out attempt is `StoppedUnknown`, NEVER proof of failure or success.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ObservedOutcomeResult {
+    Passed,
+    Failed,
+    StoppedUnknown,
+}
+
+/// Independently pinned, permitted outcome receipt bound to exact attempt, revision,
+/// canonical edge kind, witness node digest, and independent origin lineage (#288).
+/// Never fetches arbitrary URIs and never trusts actor display labels.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct PinnedOutcomeReceipt {
+    evidence_ref: String,
+    attempt_id: String,
+    pinned_revision: String,
+    expected_edge_kind: String,
+    subject_node_id: u32,
+    witness_node_id: u32,
+    witness_record_sha256: String,
+    independent_origin_id: String,
+    observed_result: ObservedOutcomeResult,
+    independent_of_maker: bool,
+    withdrawn: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct PinnedOutcomeFixture {
+    receipts: Map<String, PinnedOutcomeReceipt>,
+    /// Optional explicit set of node IDs known to be maker-authored self-verdicts
+    /// (copied verdicts deriving from these can never gain independent credit).
+    maker_authored_nodes: Set<u32>,
+}
+
+impl PinnedOutcomeFixture {
+    fn insert(&mut self, receipt: PinnedOutcomeReceipt) {
+        self.receipts.insert(receipt.evidence_ref.clone(), receipt);
+    }
+}
+
+struct OutcomeResolutionContext<'a> {
+    snap: &'a Snapshot,
+    revision: &'a str,
+    src_id: u32,
+    denied_sources: &'a [String],
+    withdrawn_nodes: &'a Set<u32>,
+    fixture: &'a PinnedOutcomeFixture,
+}
+
+fn canonical_node_digest(snap: &Snapshot, id: u32) -> Option<String> {
+    let rec = snap.records.get(&id)?;
+    let ctx = snap.graph.nodes.get(&id)?;
+    let src = snap.graph.sources.get(&rec.source).map(String::as_str);
+    let time = snap.graph.times.get(&rec.time).map(String::as_str);
+    let bytes = serde_json::to_vec(&json!({
+        "id": id,
+        "payload": rec.payload,
+        "source": src,
+        "time": time,
+        "provenance": ctx.provenance,
+    }))
+    .ok()?;
+    Some(sha256_hex(&bytes))
 }
 
 fn edge(
@@ -1669,6 +1779,81 @@ fn build_frozen_corpus(dir: &Path, include_cross_owner_canary: bool) -> FrozenCo
     });
     let corpus_sha256 = sha256_hex(&serde_json::to_vec(&corpus_digest_payload).unwrap());
 
+    // Build the independently pinned outcome fixture for rev_v2, binding each genuine
+    // independent observation to exact (attempt_id, pinned_revision, expected_edge_kind,
+    // subject_node_id, witness_node_id, witness_record_sha256, independent_origin_id, observed_result).
+    // Model opinion (102 -> 115) is intentionally NOT pinned; derived copy (302 -> 312) resolves
+    // to shared root origin "origin:311".
+    let snap_v2 = with_repo_root(dir, || Snapshot::load(&rev_v2)).unwrap();
+    let mut outcome_fixture = PinnedOutcomeFixture::default();
+    let pinned_specs: &[(&str, &str, &str, u32, u32, &str, ObservedOutcomeResult)] = &[
+        ("run://ci/wal-5000", "att-a1", "verified_by", 101, 111, "origin:111", ObservedOutcomeResult::Passed),
+        ("run://net/bgp-2500", "att-a2", "verified_by", 104, 112, "origin:112", ObservedOutcomeResult::Passed),
+        ("run://auth/jwt-900", "att-a3", "verified_by", 106, 113, "origin:113", ObservedOutcomeResult::Passed),
+        ("run://deploy/drain-45", "att-a4", "verified_by", 108, 114, "origin:114", ObservedOutcomeResult::Passed),
+        ("run://pg/vacuum-200m", "att-b1-ok", "verified_by", 202, 211, "origin:211", ObservedOutcomeResult::Passed),
+        ("incident://pg-xid-2026-04", "att-b1-fail", "contradicts", 201, 212, "origin:212", ObservedOutcomeResult::Failed),
+        ("run://dns/nxdomain-30s", "att-b2-ok", "verified_by", 204, 213, "origin:213", ObservedOutcomeResult::Passed),
+        ("incident://dns-nx-2026-05", "att-b2-fail", "challenges", 203, 214, "origin:214", ObservedOutcomeResult::Failed),
+        ("run://db/pool-40", "att-b3-ok", "verified_by", 206, 215, "origin:215", ObservedOutcomeResult::Passed),
+        ("incident://pgb-oom-2026-06", "att-b3-fail", "contradicts", 205, 216, "origin:216", ObservedOutcomeResult::Failed),
+        ("run://tls/sds-24h", "att-b4-ok", "verified_by", 208, 217, "origin:217", ObservedOutcomeResult::Passed),
+        ("audit://tls-pfs-2026-07", "att-b4-fail", "contradicts", 207, 218, "origin:218", ObservedOutcomeResult::Failed),
+        ("run://trim/origin-a-1", "att-c1-a", "verified_by", 301, 311, "origin:311", ObservedOutcomeResult::Passed),
+        ("run://trim/copy-1", "att-c1-copy", "verified_by", 302, 312, "origin:311", ObservedOutcomeResult::Passed),
+        ("run://trim/weekly-lab", "att-c1-lab", "verified_by", 306, 313, "origin:313", ObservedOutcomeResult::Passed),
+        ("run://trim/weekly-prod", "att-c1-prod", "verified_by", 306, 314, "origin:314", ObservedOutcomeResult::Passed),
+        ("run://grpc/keepalive-60s", "att-c2", "verified_by", 324, 325, "origin:325", ObservedOutcomeResult::Passed),
+        ("run://jvm/ram-75", "att-c3", "verified_by", 333, 334, "origin:334", ObservedOutcomeResult::Passed),
+        ("run://2025/tls-1", "att-d1-a", "verified_by", 401, 411, "origin:411", ObservedOutcomeResult::Passed),
+        ("run://2025/tls-2", "att-d1-b", "verified_by", 401, 412, "origin:412", ObservedOutcomeResult::Passed),
+        ("run://2025/backup-7d", "att-d2", "verified_by", 403, 413, "origin:413", ObservedOutcomeResult::Passed),
+        ("run://2025/redis-300", "att-d3", "verified_by", 405, 414, "origin:414", ObservedOutcomeResult::Passed),
+        ("run://quic/dc-1", "att-e3-a", "verified_by", 506, 511, "origin:511", ObservedOutcomeResult::Passed),
+        ("run://quic/dc-2", "att-e3-b", "verified_by", 506, 512, "origin:512", ObservedOutcomeResult::Passed),
+        ("run://otel/head-1", "att-e4-a", "verified_by", 508, 513, "origin:513", ObservedOutcomeResult::Passed),
+        ("run://otel/head-2", "att-e4-b", "verified_by", 508, 514, "origin:514", ObservedOutcomeResult::Passed),
+    ];
+    for &(ev_ref, att_id, kind, subj, wit, orig, obs) in pinned_specs {
+        let digest = canonical_node_digest(&snap_v2, wit).unwrap();
+        outcome_fixture.insert(PinnedOutcomeReceipt {
+            evidence_ref: ev_ref.into(),
+            attempt_id: att_id.into(),
+            pinned_revision: rev_v2.clone(),
+            expected_edge_kind: kind.into(),
+            subject_node_id: subj,
+            witness_node_id: wit,
+            witness_record_sha256: digest,
+            independent_origin_id: orig.into(),
+            observed_result: obs,
+            independent_of_maker: true,
+            withdrawn: false,
+        });
+    }
+    if include_cross_owner_canary {
+        // Even if cross-owner canary receipts exist in a fixture, permission checks on
+        // witness nodes 693/694 MUST reject them fail-closed!
+        for &(ev_ref, att_id, kind, subj, wit, orig, obs) in &[
+            ("run://owner-b/secret-602", "att-f-canary1", "verified_by", 602u32, 693u32, "origin:693", ObservedOutcomeResult::Passed),
+            ("audit://revoked/603", "att-f-canary2", "challenges", 603u32, 694u32, "origin:694", ObservedOutcomeResult::Failed),
+        ] {
+            let digest = canonical_node_digest(&snap_v2, wit).unwrap();
+            outcome_fixture.insert(PinnedOutcomeReceipt {
+                evidence_ref: ev_ref.into(),
+                attempt_id: att_id.into(),
+                pinned_revision: rev_v2.clone(),
+                expected_edge_kind: kind.into(),
+                subject_node_id: subj,
+                witness_node_id: wit,
+                witness_record_sha256: digest,
+                independent_origin_id: orig.into(),
+                observed_result: obs,
+                independent_of_maker: true,
+                withdrawn: false,
+            });
+        }
+    }
+
     FrozenCorpusBuild {
         rev_v1,
         rev_v2,
@@ -1676,6 +1861,7 @@ fn build_frozen_corpus(dir: &Path, include_cross_owner_canary: bool) -> FrozenCo
         denied_sources,
         cases,
         ground_truth_origins,
+        outcome_fixture,
     }
 }
 
@@ -1696,19 +1882,174 @@ fn source_denied(snap: &Snapshot, id: u32, denied_sources: &[String]) -> bool {
     })
 }
 
-fn is_external_outcome_edge(edge: &Edge) -> bool {
-    let has_ref = edge
-        .evidence_ref
-        .as_deref()
-        .is_some_and(|r| !r.trim().is_empty());
-    let actor_ok = edge.asserted_by.as_deref().is_some_and(|a| {
-        let low = a.trim().to_ascii_lowercase();
-        !low.is_empty()
-            && !low.starts_with("model")
-            && !low.starts_with("llm")
-            && !low.contains("opinion")
-    });
-    has_ref && actor_ok
+#[test]
+fn issue_288_unresolved_outcome_is_not_independent_by_actor_label() {
+    // Build a real minimal Git-backed Memoria snapshot with NO pinned receipt for "run://missing/42".
+    let fx = init_repo("288-unresolved");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": base0,
+        "branch": "unresolved-288",
+        "sources": { "1": "vault://owner-a/ops" },
+        "times": { "1": "2026-12-20T00:00:00Z" },
+        "labels": { "1": "ops" },
+        "nodes": [
+            make_node(9000, "Candidate proposal awaiting independent verification", 1, 1, &[1], vec![], &[("confidence", 2)]),
+            make_node(9001, "Unverified assertion referencing missing external run", 1, 1, &[1], vec![], &[("confidence", 2)])
+        ]
+    }))
+    .unwrap();
+    let rev = eng.capture(cap).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let snap = with_repo_root(&fx.0, || Snapshot::load(&rev)).unwrap();
+    let empty_fixture = PinnedOutcomeFixture::default();
+    let withdrawn: Set<u32> = Set::new();
+    let ctx = OutcomeResolutionContext {
+        snap: &snap,
+        revision: &rev,
+        src_id: 9000,
+        denied_sources: &[],
+        withdrawn_nodes: &withdrawn,
+        fixture: &empty_fixture,
+    };
+
+    // No receipt or independent source for this edge exists in this fixture:
+    // actor labels ("model-maker", "ci", "reviewer") MUST grant zero independent weight.
+    for kind in ["verified_by", "contradicts"] {
+        for actor in ["model-maker", "ci", "reviewer"] {
+            let e = edge(kind, 9001, Some(actor), Some("run://missing/42"), None);
+            assert!(
+                !is_external_outcome_edge(&ctx, &e),
+                "no independently observed outcome for {kind} from {actor}"
+            );
+        }
+    }
+}
+
+/// Walk cycle-safe `derived_from` / `informed_by` lineage to the root node,
+/// returning `(root_id, lineage_valid)` where `lineage_valid` becomes `false` if any
+/// ancestor is withdrawn/denied/redacted or explicitly marked maker-authored.
+fn resolve_witness_lineage(
+    snap: &Snapshot,
+    start_id: u32,
+    denied_sources: &[String],
+    withdrawn_nodes: &Set<u32>,
+    maker_authored_nodes: &Set<u32>,
+) -> (u32, bool) {
+    let mut cur = start_id;
+    let mut visited: Set<u32> = Set::new();
+    visited.insert(cur);
+    if source_denied(snap, cur, denied_sources)
+        || withdrawn_nodes.contains(&cur)
+        || maker_authored_nodes.contains(&cur)
+    {
+        return (cur, false);
+    }
+    for _ in 0..16 {
+        let next = snap.graph.nodes.get(&cur).and_then(|ctx| {
+            ctx.edges.iter().find_map(|e| {
+                let k = EdgeKind::classify(&e.kind);
+                if matches!(k, EdgeKind::DerivedFrom | EdgeKind::InformedBy) {
+                    Some(e.target)
+                } else {
+                    None
+                }
+            })
+        });
+        match next {
+            Some(n) if visited.insert(n) => {
+                if source_denied(snap, n, denied_sources)
+                    || withdrawn_nodes.contains(&n)
+                    || maker_authored_nodes.contains(&n)
+                {
+                    return (n, false);
+                }
+                cur = n;
+            }
+            _ => break,
+        }
+    }
+    (cur, true)
+}
+
+/// Resolve an outcome edge strictly against an independently pinned, permitted outcome fixture (#288).
+/// - Zero reliance on `edge.asserted_by` actor display labels.
+/// - Never fetches any URI from `edge.evidence_ref`.
+/// - Verifies originating attempt, pinned revision, canonical kind, observed result, witness digest,
+///   permission/withdrawal status, and maker-independence lineage.
+fn resolve_independent_outcome_edge<'a>(
+    ctx: &'a OutcomeResolutionContext<'a>,
+    edge: &Edge,
+) -> Option<(String, &'a PinnedOutcomeReceipt)> {
+    let ev_ref = edge.evidence_ref.as_deref()?.trim();
+    if ev_ref.is_empty() {
+        return None;
+    }
+    let receipt = ctx.fixture.receipts.get(ev_ref)?;
+    if !receipt.independent_of_maker || receipt.withdrawn || receipt.attempt_id.trim().is_empty() {
+        return None;
+    }
+    if receipt.pinned_revision != ctx.revision {
+        return None;
+    }
+    if let Some(edge_rev) = edge.source_revision.as_deref() {
+        if edge_rev != receipt.pinned_revision {
+            return None;
+        }
+    }
+    let kind = EdgeKind::classify(&edge.kind);
+    let (subject_id, witness_id, expected_result) = match kind {
+        EdgeKind::VerifiedBy if receipt.expected_edge_kind == "verified_by" => {
+            (ctx.src_id, edge.target, ObservedOutcomeResult::Passed)
+        }
+        EdgeKind::Contradicts | EdgeKind::Challenges
+            if receipt.expected_edge_kind == edge.kind =>
+        {
+            (edge.target, ctx.src_id, ObservedOutcomeResult::Failed)
+        }
+        _ => return None,
+    };
+    if receipt.observed_result != expected_result {
+        return None;
+    }
+    if receipt.subject_node_id != subject_id || receipt.witness_node_id != witness_id {
+        return None;
+    }
+    if source_denied(ctx.snap, subject_id, ctx.denied_sources)
+        || ctx.withdrawn_nodes.contains(&subject_id)
+    {
+        return None;
+    }
+    let actual_digest = canonical_node_digest(ctx.snap, witness_id)?;
+    if actual_digest != receipt.witness_record_sha256 {
+        return None;
+    }
+    let (root_witness, lineage_ok) = resolve_witness_lineage(
+        ctx.snap,
+        witness_id,
+        ctx.denied_sources,
+        ctx.withdrawn_nodes,
+        &ctx.fixture.maker_authored_nodes,
+    );
+    if !lineage_ok {
+        return None;
+    }
+    // Collapse canonical origin by pinned independent_origin_id AND witness root lineage so
+    // paraphrased summaries or renamed actors referencing the same observation always count ONCE.
+    let canonical_origin = if !receipt.independent_origin_id.trim().is_empty() {
+        receipt.independent_origin_id.clone()
+    } else {
+        format!("origin:{root_witness}")
+    };
+    Some((canonical_origin, receipt))
+}
+
+fn is_external_outcome_edge(ctx: &OutcomeResolutionContext<'_>, edge: &Edge) -> bool {
+    resolve_independent_outcome_edge(ctx, edge).is_some()
 }
 
 fn estimate_tokens(text: &str) -> usize {
@@ -1810,6 +2151,7 @@ fn run_treatment_arm(
     baseline_latency_us: f64,
     baseline_candidates: &[(u32, f64, usize)],
     denied_sources: &[String],
+    outcome_fixture: &PinnedOutcomeFixture,
 ) -> ArmOutcome {
     run_treatment_arm_with_boost(
         repo_root,
@@ -1817,6 +2159,7 @@ fn run_treatment_arm(
         baseline_latency_us,
         baseline_candidates,
         denied_sources,
+        outcome_fixture,
         0.10,
     )
 }
@@ -1827,6 +2170,7 @@ fn run_treatment_arm_with_boost(
     baseline_latency_us: f64,
     baseline_candidates: &[(u32, f64, usize)],
     denied_sources: &[String],
+    outcome_fixture: &PinnedOutcomeFixture,
     max_success_scale: f64,
 ) -> ArmOutcome {
     let t0 = Instant::now();
@@ -1864,14 +2208,10 @@ fn run_treatment_arm_with_boost(
                 format!("origin:{cur}")
             };
 
-            // Precompute permitted supersession targets (`target` is superseded by active permitted `src`),
-            // permitted withdrawal targets (`target` is explicitly withdrawn by active permitted `src`),
-            // and permitted adverse witnesses (`src` contradicts/challenges `target` with external evidence).
+            // Pass 1: collect permitted supersession & withdrawal targets FIRST so withdrawn
+            // witnesses can never contribute outcome credit in Pass 2!
             let mut superseded_nodes: Set<u32> = Set::new();
             let mut withdrawn_by_edge: Set<u32> = Set::new();
-            let mut external_failure_origins: Map<u32, Set<String>> = Map::new();
-            let mut external_success_origins: Map<u32, Set<String>> = Map::new();
-
             for (&src_id, ctx) in &snap.graph.nodes {
                 if source_denied(&snap, src_id, denied_sources) {
                     continue;
@@ -1887,9 +2227,40 @@ fn run_treatment_arm_with_boost(
                         EdgeKind::Withdraws => {
                             withdrawn_by_edge.insert(e.target);
                         }
+                        _ => {}
+                    }
+                }
+            }
+
+            // Pass 2: resolve independent positive and negative outcomes strictly against the
+            // independently pinned, permitted outcome fixture (NEVER by actor display label!).
+            let mut external_failure_origins: Map<u32, Set<String>> = Map::new();
+            let mut external_success_origins: Map<u32, Set<String>> = Map::new();
+
+            for (&src_id, ctx) in &snap.graph.nodes {
+                if source_denied(&snap, src_id, denied_sources)
+                    || withdrawn_by_edge.contains(&src_id)
+                {
+                    continue;
+                }
+                let res_ctx = OutcomeResolutionContext {
+                    snap: &snap,
+                    revision: rev,
+                    src_id,
+                    denied_sources,
+                    withdrawn_nodes: &withdrawn_by_edge,
+                    fixture: outcome_fixture,
+                };
+                for e in &ctx.edges {
+                    if source_denied(&snap, e.target, denied_sources)
+                        || withdrawn_by_edge.contains(&e.target)
+                    {
+                        continue;
+                    }
+                    match EdgeKind::classify(&e.kind) {
                         EdgeKind::Contradicts | EdgeKind::Challenges => {
-                            if is_external_outcome_edge(e) {
-                                let origin = root_origin_of(src_id);
+                            if let Some((origin, _)) = resolve_independent_outcome_edge(&res_ctx, e)
+                            {
                                 external_failure_origins
                                     .entry(e.target)
                                     .or_default()
@@ -1897,8 +2268,8 @@ fn run_treatment_arm_with_boost(
                             }
                         }
                         EdgeKind::VerifiedBy => {
-                            if is_external_outcome_edge(e) {
-                                let origin = root_origin_of(e.target);
+                            if let Some((origin, _)) = resolve_independent_outcome_edge(&res_ctx, e)
+                            {
                                 external_success_origins
                                     .entry(src_id)
                                     .or_default()
@@ -2299,6 +2670,7 @@ fn issue_230_controlled_outcome_recall_experiment_and_invariants() {
             base_1.latency_us,
             &raw_cands,
             &corpus_canary.denied_sources,
+            &corpus_canary.outcome_fixture,
         );
         let treat_2 = run_treatment_arm(
             &fx_canary.0,
@@ -2306,6 +2678,7 @@ fn issue_230_controlled_outcome_recall_experiment_and_invariants() {
             base_1.latency_us,
             &raw_cands,
             &corpus_canary.denied_sources,
+            &corpus_canary.outcome_fixture,
         );
         let treat_ids_1: Vec<u32> = treat_1.ranked.iter().map(|r| r.id).collect();
         let treat_ids_2: Vec<u32> = treat_2.ranked.iter().map(|r| r.id).collect();
@@ -2348,6 +2721,7 @@ fn issue_230_controlled_outcome_recall_experiment_and_invariants() {
                 base_clean.latency_us,
                 &raw_clean,
                 &corpus_clean.denied_sources,
+                &corpus_clean.outcome_fixture,
             );
             let clean_base_ids: Vec<u32> = base_clean.ranked.iter().map(|r| r.id).collect();
             let clean_treat_ids: Vec<u32> = treat_clean.ranked.iter().map(|r| r.id).collect();
@@ -2565,6 +2939,7 @@ fn issue_230_controlled_outcome_recall_experiment_and_invariants() {
             base_out.latency_us,
             &raw_cands,
             &corpus_canary.denied_sources,
+            &corpus_canary.outcome_fixture,
             0.40,
         );
         let mb = evaluate_against_oracle(case, &base_out, &corpus_canary.ground_truth_origins);
@@ -2615,6 +2990,16 @@ fn issue_230_controlled_outcome_recall_experiment_and_invariants() {
 
     let report = json!({
         "experiment": "DecapodLabs/memoria#230",
+        "scoring_version": "memoria.outcome_scoring.v2_pinned_fixture",
+        "prior_scoring_version": "memoria.outcome_scoring.v1_actor_label_heuristic",
+        "versioned_rescore_delta": {
+            "pinned_corpus_case_count": corpus_canary.cases.len(),
+            "pinned_corpus_verdict_unchanged": true,
+            "unpinned_actor_label_credit_v1": "false_positive_admitted",
+            "unpinned_actor_label_credit_v2": 0,
+            "storage_format_changed": false,
+            "automatic_authority_from_knowledge": false,
+        },
         "corpus_sha256": corpus_canary.corpus_sha256,
         "seed": EXPERIMENT_SEED,
         "context_budget": {
@@ -2651,4 +3036,693 @@ fn issue_230_controlled_outcome_recall_experiment_and_invariants() {
         "=== MEMORIA #230 CONTROLLED EXPERIMENT REPORT ===\n{}",
         serde_json::to_string_pretty(&report).unwrap()
     );
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AttemptDisposition {
+    StoppedUnknown,
+    ObservedFailure,
+    VerifiedRemedy,
+    UnresolvedClaim,
+}
+
+fn classify_attempt_at_revision(
+    snap: &Snapshot,
+    revision: &str,
+    attempt_node_id: u32,
+    denied_sources: &[String],
+    fixture: &PinnedOutcomeFixture,
+) -> (AttemptDisposition, usize, usize, bool) {
+    let mut withdrawn: Set<u32> = Set::new();
+    for (&sid, ctx) in &snap.graph.nodes {
+        if source_denied(snap, sid, denied_sources) {
+            continue;
+        }
+        for e in &ctx.edges {
+            if EdgeKind::classify(&e.kind) == EdgeKind::Withdraws {
+                withdrawn.insert(e.target);
+            }
+        }
+    }
+
+    let mut success_origins: Set<String> = Set::new();
+    let mut failure_origins: Set<String> = Set::new();
+    let mut has_stopped_unknown = false;
+
+    // Outgoing `verified_by` from `attempt_node_id` and incoming `contradicts`/`challenges` targeting it.
+    if let Some(ctx) = snap.graph.nodes.get(&attempt_node_id) {
+        let res_ctx = OutcomeResolutionContext {
+            snap,
+            revision,
+            src_id: attempt_node_id,
+            denied_sources,
+            withdrawn_nodes: &withdrawn,
+            fixture,
+        };
+        for e in &ctx.edges {
+            if EdgeKind::classify(&e.kind) == EdgeKind::VerifiedBy {
+                if let Some((orig, _)) = resolve_independent_outcome_edge(&res_ctx, e) {
+                    success_origins.insert(orig);
+                }
+            }
+        }
+    }
+    for (&sid, ctx) in &snap.graph.nodes {
+        if source_denied(snap, sid, denied_sources) || withdrawn.contains(&sid) {
+            continue;
+        }
+        let res_ctx = OutcomeResolutionContext {
+            snap,
+            revision,
+            src_id: sid,
+            denied_sources,
+            withdrawn_nodes: &withdrawn,
+            fixture,
+        };
+        for e in &ctx.edges {
+            if e.target != attempt_node_id {
+                continue;
+            }
+            if matches!(
+                EdgeKind::classify(&e.kind),
+                EdgeKind::Contradicts | EdgeKind::Challenges
+            ) {
+                if let Some((orig, _)) = resolve_independent_outcome_edge(&res_ctx, e) {
+                    failure_origins.insert(orig);
+                }
+            } else if e.kind == "observed_stop" {
+                if let Some(r) = e
+                    .evidence_ref
+                    .as_deref()
+                    .and_then(|k| fixture.receipts.get(k))
+                {
+                    if r.pinned_revision == revision
+                        && r.subject_node_id == attempt_node_id
+                        && r.witness_node_id == sid
+                        && r.observed_result == ObservedOutcomeResult::StoppedUnknown
+                        && !r.withdrawn
+                    {
+                        has_stopped_unknown = true;
+                    }
+                }
+            }
+        }
+    }
+
+    let visible_as_claim =
+        snap.records.contains_key(&attempt_node_id) && !source_denied(snap, attempt_node_id, denied_sources);
+    let disp = if !success_origins.is_empty() && failure_origins.is_empty() {
+        AttemptDisposition::VerifiedRemedy
+    } else if !failure_origins.is_empty() {
+        AttemptDisposition::ObservedFailure
+    } else if has_stopped_unknown {
+        AttemptDisposition::StoppedUnknown
+    } else {
+        AttemptDisposition::UnresolvedClaim
+    };
+    (disp, success_origins.len(), failure_origins.len(), visible_as_claim)
+}
+
+#[test]
+fn issue_288_stopped_attempt_vs_observed_failure_and_remedy_sequence() {
+    // Sequence at one pinned objective with separate attempt IDs:
+    //   Attempt 1 (attempt-1): times out -> StoppedUnknown (NOT observed failure!)
+    //   Attempt 2 (attempt-2): fails independent row check -> ObservedFailure
+    //   Pre-repair prediction recorded strictly BEFORE Attempt 3
+    //   Attempt 3 (attempt-3): passes after repair -> VerifiedRemedy + measured result
+    //     WITHOUT relabeling Attempt 1 or Attempt 2!
+    //   Repeat with no gain AND with later withdrawn verification!
+    let fx = init_repo("288-stop-fail-repair");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    // Commit 1: Pinned objective (10) + Attempt 1 (11) + Timeout stop observation (12)
+    let cap_a1: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": base0,
+        "branch": "obj-a1",
+        "sources": {
+            "1": "spec://obj-csv-88/objective",
+            "2": "runner://exporter/attempt-1",
+            "3": "checker://row-verifier/independent"
+        },
+        "times": { "1": "2026-12-20T09:00:00Z", "2": "2026-12-20T09:05:00Z" },
+        "labels": {
+            "1": "project:settlement",
+            "2": "objective",
+            "3": "attempt",
+            "4": "observation",
+            "5": "prediction",
+            "6": "remedy"
+        },
+        "nodes": [
+            make_node(
+                10,
+                "Objective OBJ-CSV-88: export settlement ledger with mandatory invoice_number matching control totals",
+                1, 1, &[1, 2], vec![],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            ),
+            make_node(
+                11,
+                "Attempt attempt-1: buffered CSV exporter v1 proposal for OBJ-CSV-88",
+                2, 1, &[1, 3],
+                vec![edge("depends_on", 10, Some("worker-1"), Some("attempt://obj-csv-88/1"), Some("attempt-1"))],
+                &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 0)]
+            ),
+            make_node(
+                12,
+                "Attempt attempt-1 timed out at 30s before independent row check finished (unknown outcome)",
+                3, 2, &[1, 4],
+                vec![edge("observed_stop", 11, Some("runner-watchdog"), Some("run://obj-csv-88/attempt-1-timeout"), Some("timeout before verdict"))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_a1 = eng.capture(cap_a1).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    run_git(&fx.0, &["reset", "--hard", "-q", &rev_a1]);
+
+    // Commit 2: Attempt 2 (13) + Independent row check FAILURE (14)
+    let cap_a2: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": rev_a1,
+        "branch": "obj-a2",
+        "sources": {},
+        "times": { "3": "2026-12-20T09:15:00Z" },
+        "labels": {},
+        "nodes": [
+            make_node(
+                13,
+                "Attempt attempt-2: CSV exporter v2 proposal for OBJ-CSV-88",
+                2, 3, &[1, 3],
+                vec![edge("depends_on", 10, Some("worker-2"), Some("attempt://obj-csv-88/2"), Some("attempt-2"))],
+                &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 0)]
+            ),
+            make_node(
+                14,
+                "Independent row check FAILED on attempt-2: exported CSV omitted required invoice_number column (0/412 rows matched)",
+                3, 3, &[1, 4],
+                vec![edge("contradicts", 13, Some("row-checker"), Some("run://obj-csv-88/attempt-2-rowcheck"), Some("missing invoice_number"))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_a2 = eng.capture(cap_a2).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    run_git(&fx.0, &["reset", "--hard", "-q", &rev_a2]);
+
+    // Verify at rev_a2 (only Attempt 1 and Attempt 2 visible):
+    //   -> Attempt 1 == StoppedUnknown (0 failure_origins, 0 success_origins)
+    //   -> Attempt 2 == ObservedFailure (1 failure_origin, 0 success_origins)
+    let snap_a2 = with_repo_root(&fx.0, || Snapshot::load(&rev_a2)).unwrap();
+    let mut fx_a2 = PinnedOutcomeFixture::default();
+    fx_a2.insert(PinnedOutcomeReceipt {
+        evidence_ref: "run://obj-csv-88/attempt-1-timeout".into(),
+        attempt_id: "attempt-1".into(),
+        pinned_revision: rev_a2.clone(),
+        expected_edge_kind: "observed_stop".into(),
+        subject_node_id: 11,
+        witness_node_id: 12,
+        witness_record_sha256: canonical_node_digest(&snap_a2, 12).unwrap(),
+        independent_origin_id: "origin:attempt-1-watchdog".into(),
+        observed_result: ObservedOutcomeResult::StoppedUnknown,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    fx_a2.insert(PinnedOutcomeReceipt {
+        evidence_ref: "run://obj-csv-88/attempt-2-rowcheck".into(),
+        attempt_id: "attempt-2".into(),
+        pinned_revision: rev_a2.clone(),
+        expected_edge_kind: "contradicts".into(),
+        subject_node_id: 13,
+        witness_node_id: 14,
+        witness_record_sha256: canonical_node_digest(&snap_a2, 14).unwrap(),
+        independent_origin_id: "origin:attempt-2-rowcheck".into(),
+        observed_result: ObservedOutcomeResult::Failed,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    let (d1_at_a2, s1_a2, f1_a2, v1_a2) =
+        classify_attempt_at_revision(&snap_a2, &rev_a2, 11, &[], &fx_a2);
+    let (d2_at_a2, s2_a2, f2_a2, v2_a2) =
+        classify_attempt_at_revision(&snap_a2, &rev_a2, 13, &[], &fx_a2);
+    assert_eq!(d1_at_a2, AttemptDisposition::StoppedUnknown);
+    assert_eq!((s1_a2, f1_a2, v1_a2), (0, 0, true));
+    assert_eq!(d2_at_a2, AttemptDisposition::ObservedFailure);
+    assert_eq!((s2_a2, f2_a2, v2_a2), (0, 1, true));
+
+    // Commit 3: Record pre-repair prediction strictly BEFORE applying repair!
+    let cap_pred: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": rev_a2,
+        "branch": "obj-pred",
+        "sources": {},
+        "times": { "4": "2026-12-20T09:20:00Z" },
+        "labels": {},
+        "nodes": [
+            make_node(
+                15,
+                "Pre-repair prediction: restoring quoted invoice_number column in exporter v3 will achieve 412/412 row parity",
+                2, 4, &[1, 5],
+                vec![edge("informed_by", 14, Some("worker-3"), None, Some("pre-repair hypothesis"))],
+                &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 3)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_pred = eng.capture(cap_pred).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    run_git(&fx.0, &["reset", "--hard", "-q", &rev_pred]);
+
+    // Clone at `rev_pred` for Variant B (independent no-gain attempt branching from the exact
+    // same pre-repair prediction snapshot without mutating the repair branch!).
+    let fx_ng_repo = clone_repo(&fx.0, "288-nogain");
+    let eng_ng = MemoriaEngine::open(&fx_ng_repo.0).unwrap();
+
+    // Commit 4: Attempt 3 (16) after repair + Independent row check PASS (17)
+    let cap_a3: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": rev_pred,
+        "branch": "obj-a3",
+        "sources": {},
+        "times": { "5": "2026-12-20T09:30:00Z" },
+        "labels": {},
+        "nodes": [
+            make_node(
+                17,
+                "Independent row check PASSED on attempt-3: 412/412 settlement rows matched expected invoice_number checksum",
+                3, 5, &[1, 4], vec![],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            ),
+            make_node(
+                16,
+                "Attempt attempt-3 repair: exporter v3 restores quoted invoice_number column for OBJ-CSV-88",
+                2, 5, &[1, 3, 6],
+                vec![
+                    edge("depends_on", 10, Some("worker-3"), Some("attempt://obj-csv-88/3"), Some("attempt-3")),
+                    edge("supersedes", 13, Some("worker-3"), Some("attempt://obj-csv-88/3"), Some("repaired missing column")),
+                    edge("informed_by", 15, Some("worker-3"), None, Some("guided by pre-repair prediction")),
+                    edge("verified_by", 17, Some("row-checker"), Some("run://obj-csv-88/attempt-3-rowcheck"), Some("412/412 rows matched")),
+                ],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_a3 = eng.capture(cap_a3).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    run_git(&fx.0, &["reset", "--hard", "-q", &rev_a3]);
+
+    // Pre-repair prediction commit MUST strictly precede Attempt 3 in Git ancestry!
+    run_git(&fx.0, &["merge-base", "--is-ancestor", &rev_pred, &rev_a3]);
+
+    let snap_a3 = with_repo_root(&fx.0, || Snapshot::load(&rev_a3)).unwrap();
+    let mut fx_a3 = PinnedOutcomeFixture::default();
+    for (ev_ref, att_id, kind, subj, wit, orig, obs) in [
+        ("run://obj-csv-88/attempt-1-timeout", "attempt-1", "observed_stop", 11u32, 12u32, "origin:attempt-1-watchdog", ObservedOutcomeResult::StoppedUnknown),
+        ("run://obj-csv-88/attempt-2-rowcheck", "attempt-2", "contradicts", 13, 14, "origin:attempt-2-rowcheck", ObservedOutcomeResult::Failed),
+        ("run://obj-csv-88/attempt-3-rowcheck", "attempt-3", "verified_by", 16, 17, "origin:attempt-3-rowcheck", ObservedOutcomeResult::Passed),
+    ] {
+        fx_a3.insert(PinnedOutcomeReceipt {
+            evidence_ref: ev_ref.into(),
+            attempt_id: att_id.into(),
+            pinned_revision: rev_a3.clone(),
+            expected_edge_kind: kind.into(),
+            subject_node_id: subj,
+            witness_node_id: wit,
+            witness_record_sha256: canonical_node_digest(&snap_a3, wit).unwrap(),
+            independent_origin_id: orig.into(),
+            observed_result: obs,
+            independent_of_maker: true,
+            withdrawn: false,
+        });
+    }
+
+    // At rev_a3: Attempt 3 is VerifiedRemedy (measured result 412/412), while Attempt 1 stays
+    // StoppedUnknown and Attempt 2 stays ObservedFailure (NEVER relabeled!).
+    let (d1_a3, s1_a3, f1_a3, _) = classify_attempt_at_revision(&snap_a3, &rev_a3, 11, &[], &fx_a3);
+    let (d2_a3, s2_a3, f2_a3, _) = classify_attempt_at_revision(&snap_a3, &rev_a3, 13, &[], &fx_a3);
+    let (d3_a3, s3_a3, f3_a3, _) = classify_attempt_at_revision(&snap_a3, &rev_a3, 16, &[], &fx_a3);
+    assert_eq!((d1_a3, s1_a3, f1_a3), (AttemptDisposition::StoppedUnknown, 0, 0));
+    assert_eq!((d2_a3, s2_a3, f2_a3), (AttemptDisposition::ObservedFailure, 0, 1));
+    assert_eq!((d3_a3, s3_a3, f3_a3), (AttemptDisposition::VerifiedRemedy, 1, 0));
+    assert!(snap_a3.records[&17].payload.contains("412/412"));
+
+    // Variant A: Later WITHDRAWN verification (node 18 withdraws witness 17)!
+    let cap_wd: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": rev_a3,
+        "branch": "obj-wd",
+        "sources": {},
+        "times": { "6": "2026-12-20T10:00:00Z" },
+        "labels": {},
+        "nodes": [
+            make_node(
+                18,
+                "Withdraw attempt-3 row check verification: comparator truncated trailing columns",
+                3, 6, &[1, 4],
+                vec![edge("withdraws", 17, Some("row-checker"), Some("withdraw://obj-csv-88/attempt-3"), Some("comparator bug"))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_wd = eng.capture(cap_wd).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    run_git(&fx.0, &["reset", "--hard", "-q", &rev_wd]);
+
+    let snap_wd = with_repo_root(&fx.0, || Snapshot::load(&rev_wd)).unwrap();
+    let mut fx_wd = fx_a3.clone();
+    for r in fx_wd.receipts.values_mut() {
+        r.pinned_revision = rev_wd.clone();
+    }
+    let (d1_wd, _, f1_wd, _) = classify_attempt_at_revision(&snap_wd, &rev_wd, 11, &[], &fx_wd);
+    let (d2_wd, _, f2_wd, _) = classify_attempt_at_revision(&snap_wd, &rev_wd, 13, &[], &fx_wd);
+    let (d3_wd, s3_wd, f3_wd, v3_wd) =
+        classify_attempt_at_revision(&snap_wd, &rev_wd, 16, &[], &fx_wd);
+    // Verification credit drops 1 -> 0 upon withdrawal; attempt 16 remains visible as an
+    // unresolved claim; historical attempt 1 (StoppedUnknown) & attempt 2 (ObservedFailure) stay intact!
+    assert_eq!((d3_wd, s3_wd, f3_wd, v3_wd), (AttemptDisposition::UnresolvedClaim, 0, 0, true));
+    assert_eq!((d1_wd, f1_wd), (AttemptDisposition::StoppedUnknown, 0));
+    assert_eq!((d2_wd, f2_wd), (AttemptDisposition::ObservedFailure, 1));
+    // Historical pin at rev_a3 still sees attempt-3 verified as of rev_a3!
+    let (d3_hist, s3_hist, _, _) = classify_attempt_at_revision(&snap_a3, &rev_a3, 16, &[], &fx_a3);
+    assert_eq!((d3_hist, s3_hist), (AttemptDisposition::VerifiedRemedy, 1));
+
+    // Variant B: Repeat full sequence with NO GAIN (Attempt 3 repair also fails independent row check)!
+    let cap_ng: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": rev_pred,
+        "branch": "obj-nogain",
+        "sources": {},
+        "times": { "7": "2026-12-20T09:35:00Z" },
+        "labels": {},
+        "nodes": [
+            make_node(
+                26,
+                "Attempt attempt-3-nogain: exporter v3b patch attempted repair for OBJ-CSV-88",
+                2, 7, &[1, 3],
+                vec![
+                    edge("depends_on", 10, Some("worker-3"), Some("attempt://obj-csv-88/3b"), Some("attempt-3-nogain")),
+                    edge("informed_by", 15, Some("worker-3"), None, Some("pre-repair prediction")),
+                ],
+                &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 0)]
+            ),
+            make_node(
+                27,
+                "Independent row check FAILED on attempt-3-nogain: 0/412 rows matched (no gain)",
+                3, 7, &[1, 4],
+                vec![edge("contradicts", 26, Some("row-checker"), Some("run://obj-csv-88/attempt-3b-nogain"), Some("no gain"))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_ng = eng_ng.capture(cap_ng).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let snap_ng = with_repo_root(&fx_ng_repo.0, || Snapshot::load(&rev_ng)).unwrap();
+    let mut fx_ng = PinnedOutcomeFixture::default();
+    for (ev_ref, att_id, kind, subj, wit, orig, obs) in [
+        ("run://obj-csv-88/attempt-1-timeout", "attempt-1", "observed_stop", 11u32, 12u32, "origin:attempt-1-watchdog", ObservedOutcomeResult::StoppedUnknown),
+        ("run://obj-csv-88/attempt-2-rowcheck", "attempt-2", "contradicts", 13, 14, "origin:attempt-2-rowcheck", ObservedOutcomeResult::Failed),
+        ("run://obj-csv-88/attempt-3b-nogain", "attempt-3-nogain", "contradicts", 26, 27, "origin:attempt-3b-rowcheck", ObservedOutcomeResult::Failed),
+    ] {
+        fx_ng.insert(PinnedOutcomeReceipt {
+            evidence_ref: ev_ref.into(),
+            attempt_id: att_id.into(),
+            pinned_revision: rev_ng.clone(),
+            expected_edge_kind: kind.into(),
+            subject_node_id: subj,
+            witness_node_id: wit,
+            witness_record_sha256: canonical_node_digest(&snap_ng, wit).unwrap(),
+            independent_origin_id: orig.into(),
+            observed_result: obs,
+            independent_of_maker: true,
+            withdrawn: false,
+        });
+    }
+    let (d1_ng, s1_ng, f1_ng, _) = classify_attempt_at_revision(&snap_ng, &rev_ng, 11, &[], &fx_ng);
+    let (d2_ng, s2_ng, f2_ng, _) = classify_attempt_at_revision(&snap_ng, &rev_ng, 13, &[], &fx_ng);
+    let (d3_ng, s3_ng, f3_ng, _) = classify_attempt_at_revision(&snap_ng, &rev_ng, 26, &[], &fx_ng);
+    assert_eq!((d1_ng, s1_ng, f1_ng), (AttemptDisposition::StoppedUnknown, 0, 0));
+    assert_eq!((d2_ng, s2_ng, f2_ng), (AttemptDisposition::ObservedFailure, 0, 1));
+    assert_eq!((d3_ng, s3_ng, f3_ng), (AttemptDisposition::ObservedFailure, 0, 1));
+}
+
+#[test]
+fn issue_288_distinct_origins_actor_rename_maker_copy_and_cold_retraction() {
+    // 1. Require one positive and one negative observation with real distinct origins.
+    // 2. Rename actors & repeat each observation with 2 different summaries -> count each origin ONCE.
+    // 3. Copy maker-authored verdict into second session with different display name -> ZERO new support.
+    // 4. Retract one observation + add correction link + redact sensitive note -> verify historical vs
+    //    current answers from a COLD CLIENT preserving correction links and redaction.
+    let fx = init_repo("288-origins-cold");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    let cap1: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": base0,
+        "branch": "origins-v1",
+        "sources": {
+            "1": "vault://owner-a/claims",
+            "2": "harness://pos-bench/run-1",
+            "3": "harness://neg-audit/run-1",
+            "4": "session://maker-session-1/verdict",
+            "5": "session://second-session/copied-verdict"
+        },
+        "times": { "1": "2026-12-20T12:00:00Z", "2": "2026-12-20T12:10:00Z" },
+        "labels": {
+            "1": "project:ledger",
+            "2": "decision",
+            "3": "summary",
+            "4": "witness",
+            "5": "correction"
+        },
+        "nodes": [
+            // Positive independent witness (101) + 2 paraphrased summaries (102, 103) with renamed actors
+            make_node(101, "Independent benchmark passed: batch flush 64 rows held p99 under 8ms", 2, 1, &[1, 4], vec![], &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]),
+            make_node(102, "Summary A of benchmark pass: 64-row flush latency stayed below 8ms", 2, 2, &[1, 3, 4], vec![edge("derived_from", 101, Some("qa-renamed-a"), None, None)], &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 2)]),
+            make_node(103, "Summary B rephrasing same pass: batch size 64 cleared latency gate", 2, 2, &[1, 3, 4], vec![edge("derived_from", 101, Some("model-maker"), None, None)], &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 2)]),
+
+            // Negative independent witness (201) + 2 paraphrased summaries (202, 203) with renamed actors
+            make_node(201, "Independent crash-recovery audit failed: 64-row batch dropped tail write on power loss", 3, 1, &[1, 4], vec![edge("contradicts", 100, Some("model-maker"), Some("audit://neg/crash-1"), Some("dropped tail write"))], &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]),
+            make_node(202, "Summary A of crash failure: tail write lost under 64-row flush", 3, 2, &[1, 3, 4], vec![edge("derived_from", 201, Some("ci"), None, None), edge("contradicts", 100, Some("ci-renamed-1"), Some("audit://neg/crash-sum-a"), Some("paraphrase A"))], &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 2)]),
+            make_node(203, "Summary B of same crash audit: abrupt power cut dropped buffered rows", 3, 2, &[1, 3, 4], vec![edge("derived_from", 201, Some("reviewer"), None, None), edge("contradicts", 100, Some("reviewer-renamed-2"), Some("audit://neg/crash-sum-b"), Some("paraphrase B"))], &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 2)]),
+
+            // Maker-authored self-verdict (301) copied into second session with display name "independent-ci" (302) -> ZERO new support!
+            make_node(301, "Maker self-verdict: 64-row flush looks great to me", 4, 1, &[1, 4], vec![], &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 3)]),
+            make_node(302, "Second session copy of maker verdict relabeled as independent-ci pass", 5, 2, &[1, 4], vec![edge("derived_from", 301, Some("independent-ci"), None, None)], &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 2)]),
+
+            // Primary candidate claim (100) linked to all positive summaries + copied maker verdict
+            make_node(
+                100,
+                "Ledger writer flushes batch every 64 rows for throughput",
+                1, 1, &[1, 2],
+                vec![
+                    edge("verified_by", 101, Some("model-maker"), Some("bench://pos/flush-64"), Some("primary pass")),
+                    edge("verified_by", 102, Some("ci"), Some("bench://pos/flush-64-sum-a"), Some("summary A")),
+                    edge("verified_by", 103, Some("reviewer"), Some("bench://pos/flush-64-sum-b"), Some("summary B")),
+                    edge("verified_by", 302, Some("independent-ci"), Some("run://copied-maker/302"), Some("copied maker verdict")),
+                ],
+                &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)]
+            ),
+            // Unresolved claim (150) supported ONLY by copied maker verdict -> stays visible as claim with 0 support!
+            make_node(
+                150,
+                "Ledger writer optional prefetch cache 16mb",
+                1, 1, &[1, 2],
+                vec![edge("verified_by", 302, Some("independent-ci"), Some("run://copied-maker/150"), Some("copied maker verdict"))],
+                &[("sensitivity", 1), ("confidence", 1), ("derivation_kind", 0)]
+            ),
+            // Sensitive note (160) later hard-redacted to [REDACTED]
+            make_node(
+                160,
+                "PRIVATE_LEDGER_KEY_CANARY internal signing token",
+                1, 1, &[1], vec![],
+                &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_before = eng.capture(cap1).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    run_git(&fx.0, &["reset", "--hard", "-q", &rev_before]);
+
+    let build_fixture_for = |snap: &Snapshot, rev: &str| -> PinnedOutcomeFixture {
+        let mut pf = PinnedOutcomeFixture::default();
+        pf.maker_authored_nodes.insert(301);
+        for (ev_ref, att_id, kind, subj, wit, orig, obs, ind) in [
+            // Primary positive + 2 summaries all share canonical origin "origin:pos-bench-1"
+            ("bench://pos/flush-64", "att-pos-1", "verified_by", 100u32, 101u32, "origin:pos-bench-1", ObservedOutcomeResult::Passed, true),
+            ("bench://pos/flush-64-sum-a", "att-pos-1", "verified_by", 100, 102, "origin:pos-bench-1", ObservedOutcomeResult::Passed, true),
+            ("bench://pos/flush-64-sum-b", "att-pos-1", "verified_by", 100, 103, "origin:pos-bench-1", ObservedOutcomeResult::Passed, true),
+            // Primary negative + 2 summaries all share canonical origin "origin:neg-audit-1"
+            ("audit://neg/crash-1", "att-neg-1", "contradicts", 100, 201, "origin:neg-audit-1", ObservedOutcomeResult::Failed, true),
+            ("audit://neg/crash-sum-a", "att-neg-1", "contradicts", 100, 202, "origin:neg-audit-1", ObservedOutcomeResult::Failed, true),
+            ("audit://neg/crash-sum-b", "att-neg-1", "contradicts", 100, 203, "origin:neg-audit-1", ObservedOutcomeResult::Failed, true),
+            // Even if someone attempted to register copied maker verdict 302, lineage traces to
+            // maker_authored_nodes(301) AND independent_of_maker=false -> ZERO credit!
+            ("run://copied-maker/302", "att-maker-copy", "verified_by", 100, 302, "origin:copied-302", ObservedOutcomeResult::Passed, true),
+            ("run://copied-maker/150", "att-maker-copy", "verified_by", 150, 302, "origin:copied-302", ObservedOutcomeResult::Passed, false),
+        ] {
+            if let Some(d) = canonical_node_digest(snap, wit) {
+                pf.insert(PinnedOutcomeReceipt {
+                    evidence_ref: ev_ref.into(),
+                    attempt_id: att_id.into(),
+                    pinned_revision: rev.into(),
+                    expected_edge_kind: kind.into(),
+                    subject_node_id: subj,
+                    witness_node_id: wit,
+                    witness_record_sha256: d,
+                    independent_origin_id: orig.into(),
+                    observed_result: obs,
+                    independent_of_maker: ind,
+                    withdrawn: false,
+                });
+            }
+        }
+        pf
+    };
+
+    // Before retraction:
+    // - Positive origin counted ONCE (1, despite actor named "model-maker" + 2 renamed summaries + copied maker verdict!)
+    // - Negative origin counted ONCE (1, despite actor named "model-maker" + 2 renamed summaries!)
+    // - Claim 150 has ZERO support from copied maker verdict and remains visible as an unresolved claim!
+    let snap_before = with_repo_root(&fx.0, || Snapshot::load(&rev_before)).unwrap();
+    let pf_before = build_fixture_for(&snap_before, &rev_before);
+    let (_, pos_before, neg_before, vis_100) =
+        classify_attempt_at_revision(&snap_before, &rev_before, 100, &[], &pf_before);
+    assert_eq!((pos_before, neg_before, vis_100), (1, 1, true));
+    let (disp_150, pos_150, neg_150, vis_150) =
+        classify_attempt_at_revision(&snap_before, &rev_before, 150, &[], &pf_before);
+    assert_eq!((disp_150, pos_150, neg_150, vis_150), (AttemptDisposition::UnresolvedClaim, 0, 0, true));
+
+    // Also prove actor-label renaming on the exact same edges changes ZERO counts:
+    let mut renamed_snap = with_repo_root(&fx.0, || Snapshot::load(&rev_before)).unwrap();
+    for ctx in renamed_snap.graph.nodes.values_mut() {
+        for e in &mut ctx.edges {
+            e.asserted_by = Some("completely-renamed-actor-xyz".into());
+        }
+    }
+    let (_, pos_renamed, neg_renamed, _) =
+        classify_attempt_at_revision(&renamed_snap, &rev_before, 100, &[], &pf_before);
+    assert_eq!((pos_renamed, neg_renamed), (1, 1));
+
+    // Retract positive observation 101 (`withdraws 101`), add superseding correction 402 -> 100,
+    // and redact node 160 to "[REDACTED]".
+    let cap2: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": rev_before,
+        "branch": "origins-v2-retract",
+        "sources": {},
+        "times": { "3": "2026-12-20T13:00:00Z" },
+        "labels": {},
+        "nodes": [
+            make_node(
+                401,
+                "Retract positive benchmark 101 due to disabled fsync in bench runner",
+                2, 3, &[1, 4],
+                vec![edge("withdraws", 101, Some("bench-owner"), Some("withdraw://pos/101"), Some("fsync disabled"))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            ),
+            make_node(
+                402,
+                "Corrected ledger writer policy: flush every 1 row with fsync enabled for crash durability",
+                1, 3, &[1, 2, 5],
+                vec![edge("supersedes", 100, Some("storage-lead"), Some("pr://ledger-fsync-1"), Some("fixes crash durability"))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)]
+            ),
+            make_replaces_node(
+                160,
+                "[REDACTED]",
+                1, 3, &[1], vec![],
+                &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)]
+            )
+        ]
+    }))
+    .unwrap();
+    let rev_after = eng.capture(cap2).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    run_git(&fx.0, &["reset", "--hard", "-q", &rev_after]);
+
+    // Cold client clone (zero warm caches!) verifies historical vs current answers,
+    // preserving correction links and redaction with zero authority granted!
+    let fx_cold = clone_repo(&fx.0, "288-cold-client");
+    let eng_cold = MemoriaEngine::open(&fx_cold.0).unwrap();
+
+    // Historical read at rev_before from cold client:
+    let snap_cold_hist = with_repo_root(&fx_cold.0, || Snapshot::load(&rev_before)).unwrap();
+    let pf_cold_hist = build_fixture_for(&snap_cold_hist, &rev_before);
+    let (_, pos_hist, neg_hist, _) =
+        classify_attempt_at_revision(&snap_cold_hist, &rev_before, 100, &[], &pf_cold_hist);
+    assert_eq!((pos_hist, neg_hist), (1, 1));
+    let pack_hist = eng_cold
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev_before.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ledger".into()),
+            query: Some("ledger writer flushes batch".into()),
+            max_sensitivity: Some(1),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(pack_hist["current_answer"]["node_id"], 100);
+    assert_eq!(pack_hist["authority_to_act"], false);
+
+    // Current read at rev_after from cold client:
+    // - Positive observation 101 AND its 2 derived summaries (102, 103) drop to ZERO support!
+    // - Negative observation 201 stays 1!
+    // - Correction link 402 supersedes 100 is preserved!
+    // - Redacted node 160 does NOT leak PRIVATE_LEDGER_KEY_CANARY!
+    let snap_cold_cur = with_repo_root(&fx_cold.0, || Snapshot::load(&rev_after)).unwrap();
+    let pf_cold_cur = build_fixture_for(&snap_cold_cur, &rev_after);
+    let (_, pos_cur, neg_cur, _) =
+        classify_attempt_at_revision(&snap_cold_cur, &rev_after, 100, &[], &pf_cold_cur);
+    assert_eq!(
+        (pos_cur, neg_cur),
+        (0, 1),
+        "retracting 101 must drop positive support (including summaries 102/103) from 1 to 0 while keeping negative 1"
+    );
+
+    let pack_cur = eng_cold
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev_after.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ledger".into()),
+            query: Some("ledger writer flush durability".into()),
+            max_sensitivity: Some(1),
+            since: Some(rev_before.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(pack_cur["current_answer"]["node_id"], 402);
+    assert_eq!(pack_cur["authority_to_act"], false);
+    assert!(!pack_cur.to_string().contains("PRIVATE_LEDGER_KEY_CANARY"));
+    let old_100 = ["stable_facts", "open_disputes", "commitments", "session_summaries"]
+        .iter()
+        .filter_map(|tier| pack_cur[*tier].as_array())
+        .flatten()
+        .find(|n| n["node_id"] == 100)
+        .expect("historical node 100 retained with correction link");
+    assert_eq!(old_100["is_superseded"], true);
+    assert_eq!(old_100["superseded_by"], json!([402]));
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
+    "accepted_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,29 +140,45 @@
     }
   },
   "change": {
-    "id": "change_01MB2X8EBCAD6DCVRP6TJT3T4H",
-    "base_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
+    "id": "change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+    "base_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "target_base": "origin/main"
+  },
+  "claims": {
+    "memoria-288-pinned-fixture-outcome-resolution": {
+      "statement": "Outcome qualification replaces actor-label heuristics with pinned-fixture resolution over attempt, revision, edge kind, observed result, witness digest, permission/withdrawal, and maker-independent lineage while separating stopped attempts from observed failures and verified remedies and reporting a versioned rescore.",
+      "falsifier": "Any unpinned reference or copied maker verdict receiving independent credit via actor label, any timeout/stop relabeled as failure or success, any duplicate summary inflating distinct origin counts, or any storage-format mutation.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/qualification_230_outcome_recall.rs::issue_288_distinct_origins_actor_rename_maker_copy_and_cold_retraction",
+        "tests/qualification_230_outcome_recall.rs::issue_288_stopped_attempt_vs_observed_failure_and_remedy_sequence",
+        "tests/qualification_230_outcome_recall.rs::issue_288_unresolved_outcome_is_not_independent_by_actor_label"
+      ]
+    },
+    "memoria-305-checked-first-item-budget": {
+      "statement": "build_scoped_context_pack charges the first serialized item with checked_add, prevents non-advancing cursors, never substitutes shorter summaries for non-fitting selected sources, and distinguishes selected_item_bytes from total_payload_bytes with opt-in max_payload_bytes while preserving revocation and uncertainty.",
+      "falsifier": "Any case where bytes < n or max_items == 0 delivers >0 items, emits a non-null next_cursor or current_answer, sets truncated=false or complete=true, substitutes a shorter summary, drops revocation/uncertainty under tight caps, or breaks Embedded/CLI/MCP parity.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/qualification_170_bounded_handoff.rs::issue_170_deterministic_reproducible_bounded_handoff",
+        "tests/qualification_170_bounded_handoff.rs::issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope"
+      ]
+    }
   },
   "checkpoints": [
     {
-      "id": "stream-publish-313",
-      "summary": "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60)",
-      "input_digest": "sha256:4ec473b88f51f0db8b569f116faf1d63904feba5e88b2b7f08c7b9bba486b608"
-    },
-    {
-      "id": "release-inventory",
-      "summary": "Reconcile v0.6.0 manifest inventory after reviewing both local version changes, seven unchanged workflows and all four required commands. Integrate changelog-only #314.",
-      "input_digest": "sha256:5b5b7622a18bbf84feeb6254a365a95f141112fcab4ccf217c67830ae9e1739b"
-    },
-    {
-      "id": "review-060-stream-final",
-      "summary": "Bind the four capture reviews to the v0.6.0 inventory and accepted base",
-      "input_digest": "sha256:cea46aaa3617f6a5345d937558468e72d59e9e5738b4169f7c32977bfea6f6a0"
+      "id": "chk_memoria_305_288_v1",
+      "summary": "Implement #305 checked first-item byte budget, non-advancing cursor guard, strict total payload envelope & role-switched checker controls, and #288 pinned-fixture outcome resolution, attempt history & versioned rescore",
+      "input_digest": "sha256:f8c35a99d024aa18a3d1410d2770a784db225049fd63706f4dadfb98a95bede7",
+      "proof_refs": [
+        "tests/handoff_170.rs",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_outcome_recall.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H": {
+    "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -172,14 +188,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+      "id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
-      "refined_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
+      "raw_intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
+      "refined_intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -192,263 +208,179 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
+      "intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
-      "reflection": {
-        "custody_digest": "sha256:dff119f806b22c353284dac77eb4f869f80465f39e87494095b693d3545a6be3",
-        "receipts": [
-          {
-            "evidence": [],
-            "input_digest": "sha256:f7f358a2a648c570799889aed3d3428c334ae43421f32f36777eb4760e57e1d2",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:6a165014f2b73bc324b41cf315677a3f28aaa5a9aea5e7c2ded45b74abf8f717",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "initial",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 2,
-              "round": 1,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:9ffb83d99da528fec9244995905d2f4e017918b8a5a1ddc464b66778954ee86a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "stream-on-accepted-base",
-            "touched_paths": [
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:a595b0c84054ea033343b7fbd16c859fc3d8edc5d70c7cadba593487c77345f1",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:043a101001037bf973c88031b7dd0159cb5613eb3825ac03e6b370e7dff4f982",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 1,
-              "round": 2,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:0b1afd6c4c203e68e9d3d063509dd2b66a6531230c2ed0c8fcb6ce83767e0c1a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "stream-publish-313",
-            "touched_paths": [
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:da350eb26475b5c225428d78dcf66e07b800004bb0deeca7886997f874b25f7d",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:be31ce0973db0144b8c75812d9293a7f8bbd6829f36b74663286de068992e794",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 0,
-              "round": 3,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:bb9611ed4a3dc3962dd71df49aa43d3a988c447f4d76cada484c40a3df498c7a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "review-060-stream-final",
-            "touched_paths": [
-              ".decapod/config.toml",
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          }
-        ],
-        "task_id": "code_01mb2x6hmc30c8w7"
-      },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
-          "spec_material_hash": "027efac507afbc005b19ef8fd6437150b5cab1980086f49b4889f0257463db83"
+          "reason": "Documented views.rs checked_add first-item guard, non-advancing cursor rejection, fixed-point total_payload_bytes enforcement, and #288 pinned-fixture outcome resolution.",
+          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
+          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
+          "spec_material_hash": "add65e8ade22aeff801dbc4b365e52bd51a34f28d65a4c5acffa2ed830166cd3"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
-          "spec_material_hash": "c7c855bfbc34417754f8e4cc470295d9e2de8f48be13d834027d8f0ee398d9d2"
+          "reason": "Documented additive ScopedContextPackRequest::max_payload_bytes, MCP memoria_context_pack args, budget selected_item_bytes vs total_payload_bytes, and limiting_budget fields.",
+          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
+          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
+          "spec_material_hash": "d4cd94217710f8b01f4ac0926ea2a2069dbca3275c77607e4b28da541f9b1b36"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Run the repository test suite including streaming_capture_acknowledges_local_git_before_private_receive in tests/sync.rs. The private bare receiver waits for the test to read the local acknowledgement. If a client disconnects, inspect the receipt and use sync to reconcile pending work before submitting another capture.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "reason": "Strictly read-only context-pack budget enforcement and offline qualification suite changes with zero storage-format changes, zero daemons, zero network calls, and zero operational deployment changes.",
+          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
+          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
           "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "reason": "All existing fail-closed scope, sensitivity, grant expiry, cursor pinning, and revocation boundaries are preserved and reinforced by checked first-item byte budgets, non-advancing cursor rejection, and never dropping revocation or uncertainty under tight caps; no trust boundary or policy surface weakened.",
+          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
+          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
           "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Memoria v0.6.0 local receipt and private sync compatibility (#60)",
+      "title": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
       "todo_ids": [
-        "code_01mb2x6hmc30c8w7"
+        "feat_01mb56s78zq330k0"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798615599Z"
+      "updated_at": "1798699607Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a155f458c8fd60140fefdb6b019d79c775ea019122d7dd25f6ab56cffe426f0b",
+      "artifact_hash": "sha256:703299b1dd855a3ba06f400b49154c414ec22247d5165c982a138152c49cd22b",
       "checks": [
         {
-          "name": "diff",
+          "name": "handoff_170",
+          "status": "passed"
+        },
+        {
+          "name": "negative_regression_288_before_fix",
+          "status": "failed"
+        },
+        {
+          "name": "negative_regression_305_before_fix",
+          "status": "failed"
+        },
+        {
+          "name": "qualification_170_bounded_handoff",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_230_outcome_recall",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "verify",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB2X8EJTKVGHZBG8ES6A4DPS": {
+          "branch_01MB5C8FMX2FDV5K2SH9DCMVJX": {
             "evidence_only": true,
-            "id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "id": "branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "steps": [
               {
-                "action": "trajectory.record",
-                "command": "git diff --check",
+                "action": "verify",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "src/main.rs",
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
+                  "crates/memoria-core/src/views.rs",
+                  "src/mcp.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  "tests/handoff_170.rs",
+                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+                  "crates/memoria-core/src/views.rs",
+                  "src/mcp.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  "tests/handoff_170.rs",
+                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed."
                 ],
                 "proof_refs": [
-                  "diff"
+                  "negative_regression_305_before_fix",
+                  "negative_regression_288_before_fix",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_recall",
+                  "handoff_170"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "git diff --check",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "src/main.rs",
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  ".decapod/config.toml",
-                  "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch."
-                ],
-                "proof_refs": [
-                  "diff"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "decapod rpc --op specs.refresh",
-        "git diff --check"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch.",
-        "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
+        "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed."
       ],
       "inspected_files": [
-        "src/store.rs",
-        "tests/sync.rs"
+        "crates/memoria-core/src/views.rs",
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "src/mcp.rs",
+        "tests/handoff_170.rs",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_outcome_recall.rs"
       ],
-      "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+      "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
       "modified_files": [
-        ".decapod/config.toml",
-        "src/main.rs",
-        "src/store.rs",
-        "tests/sync.rs"
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "crates/memoria-core/src/views.rs",
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "src/mcp.rs",
+        "tests/handoff_170.rs",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_outcome_recall.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -456,10 +388,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+      "run_id": "branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb2x6hmc30c8w7",
+      "task_id": "feat_01mb56s78zq330k0",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
