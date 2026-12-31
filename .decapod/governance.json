@@ -218,6 +218,11 @@
       "id": "chk_memoria_305_288_v6",
       "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main 24efd249b5 (#305, #288)",
       "input_digest": "sha256:313a482fd43e76d5ebf26725371102aad2859674d18dce7fcf625eb390365a7f"
+    },
+    {
+      "id": "chk_memoria_305_288_reconcile_3",
+      "summary": "merge: reconcile origin/main (9d885d9c78e7) managed spec projections and governance journal",
+      "input_digest": "sha256:c50e882056a95ddc4c6bd8e3f159b1b6d6d87fdbbd6619de28dc97222fdfb4f1"
     }
   ],
   "intents": {
