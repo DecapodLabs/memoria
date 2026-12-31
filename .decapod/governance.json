@@ -154,6 +154,11 @@
       "id": "sync330",
       "summary": "merge: reconcile origin/main (24efd249b515) managed spec projections and governance journal",
       "input_digest": "sha256:08ef528240b02dcd6c62aac39af1fa920caed18905c9899dc261a6d1d10bcfea"
+    },
+    {
+      "id": "sync330review",
+      "summary": "Bind retrieval contracts to accepted #330 documentation and tests",
+      "input_digest": "sha256:cdb8c5e6c07035e53aa9a45572f105013c78c75287133f678aa2b435a592af80"
     }
   ],
   "intents": {
@@ -197,33 +202,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
-          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
-          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
+          "reason": "The scratch map is cleared per document and retained only for the query, including the verified-fix path. The accepted benchmark documentation additions remain intact.",
+          "reviewed_code_fingerprint": "a7f23984af4b38922d54c7c369219a2ae502aca50f7fa44ea02c1e298dd5cddc",
+          "reviewed_diff_fingerprint": "92724cffb0d5a8fd249a2b99982b85e796e0b4c76c5aa558574ac5b1c8df3e85",
           "spec_material_hash": "2d2ca5d0d7e4a100d05f31bbe7fca22de7354f56ec4fd03005bca8ff11cbe5e8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
-          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
-          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
-          "spec_material_hash": "2f169404649726f01380d784cb1e897aa9617e6ed219715dc9e40c44b9b3df59"
+          "reason": "No ranking, response or wire fields changed. The frozen-budget test now reports its observed measurements and configured limits.",
+          "reviewed_code_fingerprint": "a7f23984af4b38922d54c7c369219a2ae502aca50f7fa44ea02c1e298dd5cddc",
+          "reviewed_diff_fingerprint": "92724cffb0d5a8fd249a2b99982b85e796e0b4c76c5aa558574ac5b1c8df3e85",
+          "spec_material_hash": "86d9160f03c9e04e459d4cca64e59c5b9ebd457b727df933b11a23aacc2dad27"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
-          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
-          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
-          "spec_material_hash": "2abae6f79a6f6f0f64dc1472644d3e75748db62d3573b20c5b991627c75ba960"
+          "reason": "Loaded and repeat pairs retain the original budgets. The documentation validation from #330 runs on the same merged tree.",
+          "reviewed_code_fingerprint": "a7f23984af4b38922d54c7c369219a2ae502aca50f7fa44ea02c1e298dd5cddc",
+          "reviewed_diff_fingerprint": "92724cffb0d5a8fd249a2b99982b85e796e0b4c76c5aa558574ac5b1c8df3e85",
+          "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
-          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
-          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
+          "reason": "The query-local map holds trigram counts and is never persisted. Pre-ranking scope and withdrawal checks remain in front of scoring.",
+          "reviewed_code_fingerprint": "a7f23984af4b38922d54c7c369219a2ae502aca50f7fa44ea02c1e298dd5cddc",
+          "reviewed_diff_fingerprint": "92724cffb0d5a8fd249a2b99982b85e796e0b4c76c5aa558574ac5b1c8df3e85",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
@@ -235,7 +240,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798702094Z"
+      "updated_at": "1798712619Z"
     },
     "trajectory": {
       "active_boundaries": [
