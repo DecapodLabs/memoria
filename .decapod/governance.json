@@ -171,6 +171,11 @@
       "id": "cp-mem-320-v2-merge-9d885d9",
       "summary": "Merge origin/main (9d885d9, PR #328) and refresh 0.206.2 specs for #320",
       "input_digest": "sha256:ffda137e4775e9e64b617c45e7ca7cbd26983df64f42bcdb37c562c498d365f6"
+    },
+    {
+      "id": "cp-mem-320-v2-reviews-9d885d9",
+      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base 9d885d9 for #320",
+      "input_digest": "sha256:f0292eb7596e2cf789e2f49738f26b4fc4687955092e8487d4f163f9103ae5ee"
     }
   ],
   "intents": {
@@ -215,34 +220,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for #320 non-interactive git_transport subprocess environment contract and dedicated git_transport_noninteractive.rs regression suite on base 24efd249.",
-          "reviewed_code_fingerprint": "934effee6b91994422a7e6c101e1d4c4268aa68aeb4aab8933c8a47c9d2a5dfb",
-          "reviewed_diff_fingerprint": "3413271748ca8a5a0492a3bb7ae31e5da2e288331144b200c71f28af2634afda",
-          "spec_material_hash": "3c727074585e76f734b694a5987f789ae18463acf29a22ca6186e7b10d2f9719"
+          "reason": "Reviewed ARCHITECTURE.md against merged comparison base origin/main (9d885d9)..HEAD for #320: preserves #323/#330/#321 prose and #320 non-interactive git_transport subprocess environment contract.",
+          "reviewed_code_fingerprint": "42736c4b2a42ce626ffd67719ca4894a57686b36a870e20ac4f2511018ceed59",
+          "reviewed_diff_fingerprint": "733398981a6d8d2096812ddf5f7edeb675f6f9c8eceb97ff8d4b01f753ae31e7",
+          "spec_material_hash": "fe990681ea1f3522a16a7d670d9bd243c0a1bb70f164397ad99dcde48c2e134f"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md for #320 non-interactive git_transport subprocess environment contract and dedicated git_transport_noninteractive.rs regression suite on base 24efd249.",
-          "reviewed_code_fingerprint": "934effee6b91994422a7e6c101e1d4c4268aa68aeb4aab8933c8a47c9d2a5dfb",
-          "reviewed_diff_fingerprint": "3413271748ca8a5a0492a3bb7ae31e5da2e288331144b200c71f28af2634afda",
-          "spec_material_hash": "fe85d69e2447c9b4827d7c75a0970bdf7b614aa53b98dae097dd58c4a49f130f"
+          "reason": "Reviewed INTERFACES.md against merged comparison base origin/main (9d885d9)..HEAD for #320: preserves #323/#330/#321 prose and #320 non-interactive git_transport subprocess environment contract.",
+          "reviewed_code_fingerprint": "42736c4b2a42ce626ffd67719ca4894a57686b36a870e20ac4f2511018ceed59",
+          "reviewed_diff_fingerprint": "733398981a6d8d2096812ddf5f7edeb675f6f9c8eceb97ff8d4b01f753ae31e7",
+          "spec_material_hash": "d8b788af734bddae8c0175880d1611317ec27957a960a50f6e33c845b7b01c3b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against 24efd249..HEAD for #320: unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never on git_transport subprocesses preserves all security and operational boundaries.",
-          "reviewed_code_fingerprint": "934effee6b91994422a7e6c101e1d4c4268aa68aeb4aab8933c8a47c9d2a5dfb",
-          "reviewed_diff_fingerprint": "3413271748ca8a5a0492a3bb7ae31e5da2e288331144b200c71f28af2634afda",
-          "spec_material_hash": "9f1ea35f2ab95619bb08f96041f54cd82f7bf55b4fd48e3361ebd2139007b5eb"
+          "reason": "Reviewed OPERATIONS.md against merged comparison base origin/main (9d885d9)..HEAD for #320: unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never on git_transport subprocesses leaves security and operational boundaries intact.",
+          "reviewed_code_fingerprint": "42736c4b2a42ce626ffd67719ca4894a57686b36a870e20ac4f2511018ceed59",
+          "reviewed_diff_fingerprint": "733398981a6d8d2096812ddf5f7edeb675f6f9c8eceb97ff8d4b01f753ae31e7",
+          "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md against 24efd249..HEAD for #320: unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never on git_transport subprocesses preserves all security and operational boundaries.",
-          "reviewed_code_fingerprint": "934effee6b91994422a7e6c101e1d4c4268aa68aeb4aab8933c8a47c9d2a5dfb",
-          "reviewed_diff_fingerprint": "3413271748ca8a5a0492a3bb7ae31e5da2e288331144b200c71f28af2634afda",
-          "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
+          "reason": "Reviewed SECURITY.md against merged comparison base origin/main (9d885d9)..HEAD for #320: unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never on git_transport subprocesses leaves security and operational boundaries intact.",
+          "reviewed_code_fingerprint": "42736c4b2a42ce626ffd67719ca4894a57686b36a870e20ac4f2511018ceed59",
+          "reviewed_diff_fingerprint": "733398981a6d8d2096812ddf5f7edeb675f6f9c8eceb97ff8d4b01f753ae31e7",
+          "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
       "state": "APPROVED",
@@ -253,7 +258,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798713820Z"
+      "updated_at": "1798715350Z"
     },
     "trajectory": {
       "active_boundaries": [
