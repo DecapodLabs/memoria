@@ -187,6 +187,11 @@
       "proof_refs": [
         ".decapod/managed/.manifest.json"
       ]
+    },
+    {
+      "id": "cp-memoria-308-merge-79eecfd",
+      "summary": "Merge origin/main (79eecfd / #321) cleanly into #308 convergence branch, preserving both #321 and #308 authored living specs, refreshing 0.207.0 manifest/fingerprints, and rebinding all 4 canonical spec reviews.",
+      "input_digest": "sha256:56bbd72f20a562ea46318e50675af69105ec266f218d95e04e0a671d6aff9d93"
     }
   ],
   "intents": {
@@ -230,34 +235,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented assertions.rs dimensional units & unsupported grammar scanner, epistemic.rs byte-unit separation, ibc.rs scope-checked delivery envelopes, and views.rs blocked_from_current_answer hardening",
-          "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
-          "spec_material_hash": "75d8bd634cc13581d502e94c31d3fe68d4b288e45febba049c831f0ec931fd6c"
+          "reason": "Reviewed ARCHITECTURE.md after merging origin/main (79eecfd / #321) cleanly alongside #308 dimensional grounding, IBC read/ack/completion schedule, and stale-derivation convergence updates.",
+          "reviewed_code_fingerprint": "311cf506add2c7c6929372e3ee4645a24e3eaecb0099484506f57a09cc1944e4",
+          "reviewed_diff_fingerprint": "ac231334a9e54d5c17c9faab3e8d4023f6b326486b686500120edb361556f2fe",
+          "spec_material_hash": "ccd963167d46f2a91aabe5b1ef7deb6f3aaeb910fa8f52d440ae0269656b134a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented check_draft_grounding equivalent-unit and unsupported-grammar diagnostics, ibc_inbox out_of_scope_envelopes_ignored, and build_context_pack historical_stale_derivation semantics",
-          "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
-          "spec_material_hash": "456d4da8dee75f2087f80d838979ac290dd41849d97c17a861c746b2569299f0"
+          "reason": "Reviewed INTERFACES.md after merging origin/main (79eecfd / #321) cleanly alongside #308 dimensional grounding, IBC read/ack/completion schedule, and stale-derivation convergence updates.",
+          "reviewed_code_fingerprint": "311cf506add2c7c6929372e3ee4645a24e3eaecb0099484506f57a09cc1944e4",
+          "reviewed_diff_fingerprint": "ac231334a9e54d5c17c9faab3e8d4023f6b326486b686500120edb361556f2fe",
+          "spec_material_hash": "daa8258278c0e1d462803da7d44079cf07ff967b0d508cfeee5219cd8a9b6575"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No release, deployment, or runtime operational procedure changed; only generated codebase attestation refreshed",
-          "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
-          "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
+          "reason": "Reviewed OPERATIONS.md after merging origin/main (79eecfd / #321) cleanly alongside #308 dimensional grounding, IBC read/ack/completion schedule, and stale-derivation convergence updates.",
+          "reviewed_code_fingerprint": "311cf506add2c7c6929372e3ee4645a24e3eaecb0099484506f57a09cc1944e4",
+          "reviewed_diff_fingerprint": "ac231334a9e54d5c17c9faab3e8d4023f6b326486b686500120edb361556f2fe",
+          "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Documented Inferred non-authority under elevated confidence, unsupported quantitative grammar fail-safe, mid-flight IBC stale-envelope rejection, and stale derivation non-override",
-          "reviewed_code_fingerprint": "df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf",
-          "reviewed_diff_fingerprint": "b2f999a35f35718713c325f315a472b4887ba1155e4821e76d89ae31f69337a7",
-          "spec_material_hash": "bfb2599a6694b324de567a2a5e1cd2b7a6c3f36c4ba48f4f3b3ce05984f4ebee"
+          "reason": "Reviewed SECURITY.md after merging origin/main (79eecfd / #321) cleanly alongside #308 dimensional grounding, IBC read/ack/completion schedule, and stale-derivation convergence updates.",
+          "reviewed_code_fingerprint": "311cf506add2c7c6929372e3ee4645a24e3eaecb0099484506f57a09cc1944e4",
+          "reviewed_diff_fingerprint": "ac231334a9e54d5c17c9faab3e8d4023f6b326486b686500120edb361556f2fe",
+          "spec_material_hash": "2e54a7bd7edabe9a5c7330f2603279545605ecf2bbd0b62f9d9a4fe86bc04192"
         }
       ],
       "state": "APPROVED",
@@ -268,7 +273,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798693269Z"
+      "updated_at": "1798700520Z"
     },
     "trajectory": {
       "active_boundaries": [

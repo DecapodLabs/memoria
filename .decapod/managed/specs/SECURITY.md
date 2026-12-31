@@ -313,7 +313,11 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf`
+- Repository signal fingerprint: `311cf506add2c7c6929372e3ee4645a24e3eaecb0099484506f57a09cc1944e4`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
+
+## Decision evidence boundary (#321)
+
+The caller identifies the trusted tip. Matching it is a consistency check only. The applicable view uses the existing visibility and scope filters, withholds incomplete chains and confers no authority to act.
