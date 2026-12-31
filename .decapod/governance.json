@@ -203,6 +203,11 @@
       "id": "chk_memoria_305_288_v4",
       "summary": "Preserve 100% ScopedContextPackRequest struct-literal compatibility for accepted-base verifier via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget (#305, #288)",
       "input_digest": "sha256:b5038e3d124e4a9873d1f7973e9e83f33c7085d4e3fa634fa2d44c8aeb9fa16e"
+    },
+    {
+      "id": "chk_memoria_305_288_v5",
+      "summary": "Fix all 5 false acceptances (FA-1..FA-5) and 2 residual gaps (RG-1..RG-2) with failing-before regressions for #305 and #288",
+      "input_digest": "sha256:6018e04c1691882a87a9000e01c8be00ff9433d7bd8130e0b8e0f4a7eac9673a"
     }
   ],
   "intents": {
@@ -246,33 +251,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget preserving 100% ScopedContextPackRequest struct-literal compatibility (#305, #288).",
-          "reviewed_code_fingerprint": "7b1ff67dd2671db85769b8b615e8ec336fd5ff30551f300fdfb7851a331471bb",
-          "reviewed_diff_fingerprint": "d0c578170366d76c34731b1d109096d809b9919945d53ec190421a94c94023a2",
-          "spec_material_hash": "63c3c4bafe4153055a07a1f3d62854b2e7f551c1ff1b0d59c3fcf4d244f19cd7"
+          "reason": "Updated ARCHITECTURE.md for canonical_payload_bytes wall-clock invariance, MCP wrapper accounting, fail-closed grant clocks, IBC byte/payload budgets, evaluate_view first-row guard, scope_constrained redaction, and full-DAG #288 lineage/stop integrity.",
+          "reviewed_code_fingerprint": "7bfb466f53d4e1624083c2645aa39b7ae9167bf57b485f00e29ac82e62648004",
+          "reviewed_diff_fingerprint": "e6bc91d2ae543f866054e0d586a367e029d61ae863b544d5fb9bda51d76a31a7",
+          "spec_material_hash": "16fe1934782745aca842c7822775f77f782436d9641e8fc2b4dcb616cb6ee59b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md for 100% struct-literal compatibility of both ContextPackRequest and ScopedContextPackRequest plus additive PayloadBoundedContextPackRequest / build_scoped_context_pack_with_payload_budget (#305).",
-          "reviewed_code_fingerprint": "7b1ff67dd2671db85769b8b615e8ec336fd5ff30551f300fdfb7851a331471bb",
-          "reviewed_diff_fingerprint": "d0c578170366d76c34731b1d109096d809b9919945d53ec190421a94c94023a2",
-          "spec_material_hash": "0c702583a47e41ecd41f85b072b930eb790e318b74a80de199ff28e7229c7ca4"
+          "reason": "Updated INTERFACES.md for ContextPackExecutionOptions, canonical_payload_bytes, MCP wrapper-included total_payload_bytes, grant_clock_missing, addressed_messages_truncated, evaluate_view delivered_bytes/truncated, and expanded scope_constrained.",
+          "reviewed_code_fingerprint": "7bfb466f53d4e1624083c2645aa39b7ae9167bf57b485f00e29ac82e62648004",
+          "reviewed_diff_fingerprint": "e6bc91d2ae543f866054e0d586a367e029d61ae863b544d5fb9bda51d76a31a7",
+          "spec_material_hash": "82cc5ec9febb8c472249bebbad31f789be071f799dc41f76c48124df5c4cf3df"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational procedures and canonical v2 Git storage format are unchanged.",
-          "reviewed_code_fingerprint": "7b1ff67dd2671db85769b8b615e8ec336fd5ff30551f300fdfb7851a331471bb",
-          "reviewed_diff_fingerprint": "d0c578170366d76c34731b1d109096d809b9919945d53ec190421a94c94023a2",
+          "reason": "Operational procedures and canonical v2 Git storage format remain unchanged.",
+          "reviewed_code_fingerprint": "7bfb466f53d4e1624083c2645aa39b7ae9167bf57b485f00e29ac82e62648004",
+          "reviewed_diff_fingerprint": "e6bc91d2ae543f866054e0d586a367e029d61ae863b544d5fb9bda51d76a31a7",
           "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "No security boundary downgrade; revocation, fail-closed cursor binding, and no-URI-fetch invariants remain intact with PayloadBoundedContextPackRequest.",
-          "reviewed_code_fingerprint": "7b1ff67dd2671db85769b8b615e8ec336fd5ff30551f300fdfb7851a331471bb",
-          "reviewed_diff_fingerprint": "d0c578170366d76c34731b1d109096d809b9919945d53ec190421a94c94023a2",
+          "reason": "Security posture strengthened with fail-closed missing-clock grant denial, expanded scope_constrained redaction, and full-DAG witness lineage enforcement; existing security boundaries unchanged.",
+          "reviewed_code_fingerprint": "7bfb466f53d4e1624083c2645aa39b7ae9167bf57b485f00e29ac82e62648004",
+          "reviewed_diff_fingerprint": "e6bc91d2ae543f866054e0d586a367e029d61ae863b544d5fb9bda51d76a31a7",
           "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
         }
       ],
@@ -284,16 +289,36 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798706916Z"
+      "updated_at": "1798714387Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:c82d0bdffb13da39101429dfadb9dcf75f659133157cee39f56fd37420dd2ee2",
+      "artifact_hash": "sha256:d83d50080557927a60bdf762000427a0f5c2af196051ccc779a45a52e13c9115",
       "checks": [
         {
           "name": "accepted_base_compat_handoff_170",
+          "status": "passed"
+        },
+        {
+          "name": "fa1_mcp_exact_payload_budget",
+          "status": "passed"
+        },
+        {
+          "name": "fa2_measured_cost_ms_invariance",
+          "status": "passed"
+        },
+        {
+          "name": "fa3_grant_clock_fail_closed",
+          "status": "passed"
+        },
+        {
+          "name": "fa4_ibc_budget",
+          "status": "passed"
+        },
+        {
+          "name": "fa5_outcome_dag_depth_origin_stop",
           "status": "passed"
         },
         {
@@ -313,7 +338,23 @@
           "status": "passed"
         },
         {
+          "name": "qualification_223_227",
+          "status": "passed"
+        },
+        {
           "name": "qualification_230_outcome_recall",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_243_244_lifecycle_and_mcp",
+          "status": "passed"
+        },
+        {
+          "name": "rg1_evaluate_view_first_row",
+          "status": "passed"
+        },
+        {
+          "name": "rg2_scope_constrained_redaction",
           "status": "passed"
         }
       ],
@@ -345,10 +386,17 @@
             "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MB5C8FMX2FDV5K2SH9DCMVJX": {
@@ -415,6 +463,38 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "src/mcp.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass."
+                ],
+                "proof_refs": [
+                  "fa1_mcp_exact_payload_budget",
+                  "fa2_measured_cost_ms_invariance",
+                  "fa3_grant_clock_fail_closed",
+                  "fa4_ibc_budget",
+                  "fa5_outcome_dag_depth_origin_stop",
+                  "rg1_evaluate_view_first_row",
+                  "rg2_scope_constrained_redaction",
+                  "handoff_170",
+                  "qualification_243_244_lifecycle_and_mcp",
+                  "qualification_223_227"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -423,6 +503,7 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
+        "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass.",
         "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed.",
         "Restored 100% struct-literal compatibility for ScopedContextPackRequest via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget; reverted tests/handoff_170.rs; verified 5/5 handoff_170, 7/7 qualification_170_bounded_handoff, and 4/4 qualification_230_outcome_recall pass."
       ],

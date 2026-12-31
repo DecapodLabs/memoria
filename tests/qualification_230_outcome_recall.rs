@@ -1930,60 +1930,111 @@ fn issue_288_unresolved_outcome_is_not_independent_by_actor_label() {
     }
 }
 
-/// Walk cycle-safe `derived_from` / `informed_by` lineage to the root node,
-/// returning `(root_id, lineage_valid)` where `lineage_valid` becomes `false` if any
-/// ancestor is withdrawn/denied/redacted or explicitly marked maker-authored.
+const MAX_WITNESS_LINEAGE_DEPTH: usize = 16;
+
+/// Walk ALL `derived_from` / `informed_by` parent edges (BFS with cycle tracking and strict
+/// depth cap), returning `(canonical_root_ids, lineage_valid)`.
+/// Fails CLOSED (`false`) if:
+/// - ANY reachable ancestor along ANY parent edge is withdrawn, denied/redacted, or maker-authored,
+/// - lineage traversal exceeds `MAX_WITNESS_LINEAGE_DEPTH` (16 hops), OR
+/// - a pure cycle leaves no acyclic root witness.
 fn resolve_witness_lineage(
     snap: &Snapshot,
     start_id: u32,
     denied_sources: &[String],
     withdrawn_nodes: &Set<u32>,
     maker_authored_nodes: &Set<u32>,
-) -> (u32, bool) {
-    let mut cur = start_id;
+) -> (Vec<u32>, bool) {
     let mut visited: Set<u32> = Set::new();
-    visited.insert(cur);
-    if source_denied(snap, cur, denied_sources)
-        || withdrawn_nodes.contains(&cur)
-        || maker_authored_nodes.contains(&cur)
-    {
-        return (cur, false);
-    }
-    for _ in 0..16 {
-        let next = snap.graph.nodes.get(&cur).and_then(|ctx| {
-            ctx.edges.iter().find_map(|e| {
-                let k = EdgeKind::classify(&e.kind);
-                if matches!(k, EdgeKind::DerivedFrom | EdgeKind::InformedBy) {
-                    Some(e.target)
-                } else {
-                    None
-                }
+    let mut roots: Set<u32> = Set::new();
+    let mut queue: std::collections::VecDeque<(u32, usize)> = std::collections::VecDeque::new();
+    visited.insert(start_id);
+    queue.push_back((start_id, 0));
+
+    while let Some((cur, depth)) = queue.pop_front() {
+        if source_denied(snap, cur, denied_sources)
+            || withdrawn_nodes.contains(&cur)
+            || maker_authored_nodes.contains(&cur)
+        {
+            return (Vec::new(), false);
+        }
+        let parents: Vec<u32> = snap
+            .graph
+            .nodes
+            .get(&cur)
+            .map(|ctx| {
+                ctx.edges
+                    .iter()
+                    .filter(|e| {
+                        matches!(
+                            EdgeKind::classify(&e.kind),
+                            EdgeKind::DerivedFrom | EdgeKind::InformedBy
+                        )
+                    })
+                    .map(|e| e.target)
+                    .collect()
             })
-        });
-        match next {
-            Some(n) if visited.insert(n) => {
-                if source_denied(snap, n, denied_sources)
-                    || withdrawn_nodes.contains(&n)
-                    || maker_authored_nodes.contains(&n)
-                {
-                    return (n, false);
-                }
-                cur = n;
+            .unwrap_or_default();
+        if parents.is_empty() {
+            roots.insert(cur);
+            continue;
+        }
+        if depth >= MAX_WITNESS_LINEAGE_DEPTH {
+            // Depth exceeded cap -> fail closed!
+            return (Vec::new(), false);
+        }
+        for p in parents {
+            if visited.insert(p) {
+                queue.push_back((p, depth + 1));
             }
-            _ => break,
         }
     }
-    (cur, true)
+
+    if roots.is_empty() {
+        return (Vec::new(), false);
+    }
+    (roots.into_iter().collect(), true)
 }
 
-/// Resolve an outcome edge strictly against an independently pinned, permitted outcome fixture (#288).
-/// - Zero reliance on `edge.asserted_by` actor display labels.
-/// - Never fetches any URI from `edge.evidence_ref`.
-/// - Verifies originating attempt, pinned revision, canonical kind, observed result, witness digest,
-///   permission/withdrawal status, and maker-independence lineage.
-fn resolve_independent_outcome_edge<'a>(
+/// Collapse canonical origin strictly by root witness lineage so derived summaries of the same
+/// root witness ALWAYS collapse to ONE origin even when given distinct `independent_origin_id`
+/// strings. If a root witness itself has a unique direct pinned `independent_origin_id`, that
+/// root-level origin is used so unlinked duplicate captures of the same external run also collapse.
+fn canonical_origin_for_roots(
+    fixture: &PinnedOutcomeFixture,
+    roots: &[u32],
+) -> String {
+    let mut tokens: Vec<String> = Vec::with_capacity(roots.len());
+    for &root_id in roots {
+        let mut root_origins: Set<String> = Set::new();
+        for r in fixture.receipts.values() {
+            if !r.withdrawn
+                && r.independent_of_maker
+                && r.witness_node_id == root_id
+                && !r.independent_origin_id.trim().is_empty()
+            {
+                root_origins.insert(r.independent_origin_id.trim().to_owned());
+            }
+        }
+        if root_origins.len() == 1 {
+            tokens.push(root_origins.into_iter().next().unwrap());
+        } else {
+            tokens.push(format!("node:{root_id}"));
+        }
+    }
+    tokens.sort();
+    tokens.dedup();
+    format!("lineage:{}", tokens.join("+"))
+}
+
+/// Shared cryptographic + provenance + full-DAG lineage check for pinned outcome receipts.
+fn verify_pinned_receipt<'a>(
     ctx: &'a OutcomeResolutionContext<'a>,
     edge: &Edge,
+    subject_id: u32,
+    witness_id: u32,
+    expected_edge_kind: &str,
+    expected_result: ObservedOutcomeResult,
 ) -> Option<(String, &'a PinnedOutcomeReceipt)> {
     let ev_ref = edge.evidence_ref.as_deref()?.trim();
     if ev_ref.is_empty() {
@@ -2001,22 +2052,11 @@ fn resolve_independent_outcome_edge<'a>(
             return None;
         }
     }
-    let kind = EdgeKind::classify(&edge.kind);
-    let (subject_id, witness_id, expected_result) = match kind {
-        EdgeKind::VerifiedBy if receipt.expected_edge_kind == "verified_by" => {
-            (ctx.src_id, edge.target, ObservedOutcomeResult::Passed)
-        }
-        EdgeKind::Contradicts | EdgeKind::Challenges
-            if receipt.expected_edge_kind == edge.kind =>
-        {
-            (edge.target, ctx.src_id, ObservedOutcomeResult::Failed)
-        }
-        _ => return None,
-    };
-    if receipt.observed_result != expected_result {
-        return None;
-    }
-    if receipt.subject_node_id != subject_id || receipt.witness_node_id != witness_id {
+    if receipt.expected_edge_kind != expected_edge_kind
+        || receipt.observed_result != expected_result
+        || receipt.subject_node_id != subject_id
+        || receipt.witness_node_id != witness_id
+    {
         return None;
     }
     if source_denied(ctx.snap, subject_id, ctx.denied_sources)
@@ -2028,7 +2068,7 @@ fn resolve_independent_outcome_edge<'a>(
     if actual_digest != receipt.witness_record_sha256 {
         return None;
     }
-    let (root_witness, lineage_ok) = resolve_witness_lineage(
+    let (root_witnesses, lineage_ok) = resolve_witness_lineage(
         ctx.snap,
         witness_id,
         ctx.denied_sources,
@@ -2038,14 +2078,62 @@ fn resolve_independent_outcome_edge<'a>(
     if !lineage_ok {
         return None;
     }
-    // Collapse canonical origin by pinned independent_origin_id AND witness root lineage so
-    // paraphrased summaries or renamed actors referencing the same observation always count ONCE.
-    let canonical_origin = if !receipt.independent_origin_id.trim().is_empty() {
-        receipt.independent_origin_id.clone()
-    } else {
-        format!("origin:{root_witness}")
-    };
+    let canonical_origin = canonical_origin_for_roots(ctx.fixture, &root_witnesses);
     Some((canonical_origin, receipt))
+}
+
+/// Resolve an outcome edge strictly against an independently pinned, permitted outcome fixture (#288).
+/// - Zero reliance on `edge.asserted_by` actor display labels.
+/// - Never fetches any URI from `edge.evidence_ref`.
+/// - Verifies originating attempt, pinned revision, canonical kind, observed result, witness digest,
+///   permission/withdrawal status, and full multi-parent maker-independence lineage.
+fn resolve_independent_outcome_edge<'a>(
+    ctx: &'a OutcomeResolutionContext<'a>,
+    edge: &Edge,
+) -> Option<(String, &'a PinnedOutcomeReceipt)> {
+    let kind = EdgeKind::classify(&edge.kind);
+    let (subject_id, witness_id, expected_result, expected_kind) = match kind {
+        EdgeKind::VerifiedBy => (
+            ctx.src_id,
+            edge.target,
+            ObservedOutcomeResult::Passed,
+            "verified_by",
+        ),
+        EdgeKind::Contradicts | EdgeKind::Challenges => (
+            edge.target,
+            ctx.src_id,
+            ObservedOutcomeResult::Failed,
+            edge.kind.as_str(),
+        ),
+        _ => return None,
+    };
+    verify_pinned_receipt(
+        ctx,
+        edge,
+        subject_id,
+        witness_id,
+        expected_kind,
+        expected_result,
+    )
+}
+
+/// Resolve an `observed_stop` edge with the exact same cryptographic, provenance, and lineage
+/// verification as pass/fail outcome edges so forged stop receipts are rejected fail-closed.
+fn resolve_independent_stop_edge<'a>(
+    ctx: &'a OutcomeResolutionContext<'a>,
+    edge: &Edge,
+) -> Option<(String, &'a PinnedOutcomeReceipt)> {
+    if edge.kind != "observed_stop" {
+        return None;
+    }
+    verify_pinned_receipt(
+        ctx,
+        edge,
+        edge.target,
+        ctx.src_id,
+        "observed_stop",
+        ObservedOutcomeResult::StoppedUnknown,
+    )
 }
 
 fn is_external_outcome_edge(ctx: &OutcomeResolutionContext<'_>, edge: &Edge) -> bool {
@@ -3111,19 +3199,8 @@ fn classify_attempt_at_revision(
                     failure_origins.insert(orig);
                 }
             } else if e.kind == "observed_stop" {
-                if let Some(r) = e
-                    .evidence_ref
-                    .as_deref()
-                    .and_then(|k| fixture.receipts.get(k))
-                {
-                    if r.pinned_revision == revision
-                        && r.subject_node_id == attempt_node_id
-                        && r.witness_node_id == sid
-                        && r.observed_result == ObservedOutcomeResult::StoppedUnknown
-                        && !r.withdrawn
-                    {
-                        has_stopped_unknown = true;
-                    }
+                if resolve_independent_stop_edge(&res_ctx, e).is_some() {
+                    has_stopped_unknown = true;
                 }
             }
         }
@@ -3725,4 +3802,252 @@ fn issue_288_distinct_origins_actor_rename_maker_copy_and_cold_retraction() {
         .expect("historical node 100 retained with correction link");
     assert_eq!(old_100["is_superseded"], true);
     assert_eq!(old_100["superseded_by"], json!([402]));
+}
+
+#[test]
+fn issue_288_fa5_multiparent_dag_depth_origin_collapse_and_stop_integrity() {
+    let fx = init_repo("288-fa5-adversarial");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    // Build nodes for all 4 adversarial sub-cases in one clean snapshot:
+    // (A) Multi-parent DAG: witness 603 derives from independent 601 (first edge) AND maker-authored 602 (second edge)
+    // (B) Deep chain (>16 hops): 800 -> 801 -> ... -> 818 (18 derived_from hops to maker-authored 800)
+    // (C) Origin collapse: root witness 700 + two derived summaries 701 -> 700 and 702 -> 700 with DIFFERENT independent_origin_id strings
+    // (D) Forged observed_stop: attempt 900 with stop edges backed by tampered/maker-authored/mismatched receipts
+    let mut nodes = vec![
+        // Subject claims for (A), (B), (C), (D)
+        make_node(
+            600,
+            "Claim A supported by multi-parent witness 603",
+            1, 1, &[1],
+            vec![edge("verified_by", 603, Some("checker"), Some("ev://dag/603"), Some("multi-parent"))],
+            &[("confidence", 2)],
+        ),
+        make_node(601, "Independent parent witness 601", 2, 1, &[1], vec![], &[("confidence", 3)]),
+        make_node(602, "Maker-authored parent verdict 602", 3, 1, &[1], vec![], &[("confidence", 1)]),
+        make_node(
+            603,
+            "Combined witness deriving from 601 (first) AND maker 602 (second)",
+            2, 1, &[1],
+            vec![
+                edge("derived_from", 601, Some("checker"), None, None),
+                edge("derived_from", 602, Some("checker"), None, None),
+            ],
+            &[("confidence", 2)],
+        ),
+        // (C) Root witness 700 + two derived summaries 701, 702
+        make_node(
+            750,
+            "Claim C verified by two summaries of same root witness 700",
+            1, 1, &[1],
+            vec![
+                edge("verified_by", 701, Some("checker-a"), Some("ev://collapse/701"), Some("sum 1")),
+                edge("verified_by", 702, Some("checker-b"), Some("ev://collapse/702"), Some("sum 2")),
+            ],
+            &[("confidence", 2)],
+        ),
+        make_node(700, "Single real independent witness 700", 2, 1, &[1], vec![], &[("confidence", 3)]),
+        make_node(701, "Paraphrase 1 of 700", 2, 1, &[1], vec![edge("derived_from", 700, Some("a"), None, None)], &[("confidence", 2)]),
+        make_node(702, "Paraphrase 2 of 700", 2, 1, &[1], vec![edge("derived_from", 700, Some("b"), None, None)], &[("confidence", 2)]),
+        // (D) Attempt 900 + forged stop witnesses 901 (bad sha), 902 (maker-derived), 903 (not independent_of_maker)
+        make_node(900, "Attempt 900 subject to forged stop claims", 1, 1, &[1], vec![], &[("confidence", 2)]),
+        make_node(
+            901,
+            "Stop witness 901 with forged digest",
+            2, 1, &[1],
+            vec![edge("observed_stop", 900, Some("watchdog"), Some("ev://stop/bad-sha"), Some("timeout"))],
+            &[("confidence", 2)],
+        ),
+        make_node(902, "Maker-authored stop root 902", 3, 1, &[1], vec![], &[("confidence", 1)]),
+        make_node(
+            903,
+            "Stop witness 903 derived from maker node 902",
+            2, 1, &[1],
+            vec![
+                edge("derived_from", 902, Some("watchdog"), None, None),
+                edge("observed_stop", 900, Some("watchdog"), Some("ev://stop/maker-derived"), Some("timeout")),
+            ],
+            &[("confidence", 2)],
+        ),
+        make_node(
+            904,
+            "Stop witness 904 with independent_of_maker=false",
+            2, 1, &[1],
+            vec![edge("observed_stop", 900, Some("watchdog"), Some("ev://stop/not-ind"), Some("timeout"))],
+            &[("confidence", 2)],
+        ),
+        // (B) Subject claim 850 pointing to depth-18 witness 818
+        make_node(
+            850,
+            "Claim B verified by depth-18 lineage witness 818",
+            1, 1, &[1],
+            vec![edge("verified_by", 818, Some("checker"), Some("ev://depth/818"), Some("deep chain"))],
+            &[("confidence", 2)],
+        ),
+        make_node(800, "Deep chain root 800 (maker-authored beyond depth 16)", 3, 1, &[1], vec![], &[("confidence", 1)]),
+    ];
+    for hop in 801u32..=818u32 {
+        nodes.push(make_node(
+            hop,
+            &format!("Chain hop {hop} deriving from {}", hop - 1),
+            2,
+            1,
+            &[1],
+            vec![edge("derived_from", hop - 1, Some("checker"), None, None)],
+            &[("confidence", 2)],
+        ));
+    }
+
+    let cap: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": base0,
+        "branch": "fa5-adv",
+        "sources": {
+            "1": "vault://owner/claims",
+            "2": "harness://independent/run",
+            "3": "session://maker/self"
+        },
+        "times": { "1": "2026-12-20T14:00:00Z" },
+        "labels": { "1": "project:audit" },
+        "nodes": nodes
+    }))
+    .unwrap();
+    let rev = eng.capture(cap).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let snap = with_repo_root(&fx.0, || Snapshot::load(&rev)).unwrap();
+
+    let mut pf = PinnedOutcomeFixture::default();
+    pf.maker_authored_nodes.insert(602);
+    pf.maker_authored_nodes.insert(800);
+    pf.maker_authored_nodes.insert(902);
+
+    // Register receipts for (A), (B), (C), (D)
+    pf.insert(PinnedOutcomeReceipt {
+        evidence_ref: "ev://dag/603".into(),
+        attempt_id: "att-dag".into(),
+        pinned_revision: rev.clone(),
+        expected_edge_kind: "verified_by".into(),
+        subject_node_id: 600,
+        witness_node_id: 603,
+        witness_record_sha256: canonical_node_digest(&snap, 603).unwrap(),
+        independent_origin_id: "origin:603".into(),
+        observed_result: ObservedOutcomeResult::Passed,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    pf.insert(PinnedOutcomeReceipt {
+        evidence_ref: "ev://depth/818".into(),
+        attempt_id: "att-depth".into(),
+        pinned_revision: rev.clone(),
+        expected_edge_kind: "verified_by".into(),
+        subject_node_id: 850,
+        witness_node_id: 818,
+        witness_record_sha256: canonical_node_digest(&snap, 818).unwrap(),
+        independent_origin_id: "origin:818".into(),
+        observed_result: ObservedOutcomeResult::Passed,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    // (C) Distinct independent_origin_id strings ("origin:701" vs "origin:702") on two summaries of root 700!
+    pf.insert(PinnedOutcomeReceipt {
+        evidence_ref: "ev://collapse/701".into(),
+        attempt_id: "att-c1".into(),
+        pinned_revision: rev.clone(),
+        expected_edge_kind: "verified_by".into(),
+        subject_node_id: 750,
+        witness_node_id: 701,
+        witness_record_sha256: canonical_node_digest(&snap, 701).unwrap(),
+        independent_origin_id: "origin:701".into(),
+        observed_result: ObservedOutcomeResult::Passed,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    pf.insert(PinnedOutcomeReceipt {
+        evidence_ref: "ev://collapse/702".into(),
+        attempt_id: "att-c2".into(),
+        pinned_revision: rev.clone(),
+        expected_edge_kind: "verified_by".into(),
+        subject_node_id: 750,
+        witness_node_id: 702,
+        witness_record_sha256: canonical_node_digest(&snap, 702).unwrap(),
+        independent_origin_id: "origin:702".into(),
+        observed_result: ObservedOutcomeResult::Passed,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    // (D) Three forged stop receipts
+    pf.insert(PinnedOutcomeReceipt {
+        evidence_ref: "ev://stop/bad-sha".into(),
+        attempt_id: "att-stop-1".into(),
+        pinned_revision: rev.clone(),
+        expected_edge_kind: "observed_stop".into(),
+        subject_node_id: 900,
+        witness_node_id: 901,
+        witness_record_sha256: "0000000000000000000000000000000000000000000000000000000000000000".into(),
+        independent_origin_id: "origin:stop-901".into(),
+        observed_result: ObservedOutcomeResult::StoppedUnknown,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    pf.insert(PinnedOutcomeReceipt {
+        evidence_ref: "ev://stop/maker-derived".into(),
+        attempt_id: "att-stop-2".into(),
+        pinned_revision: rev.clone(),
+        expected_edge_kind: "observed_stop".into(),
+        subject_node_id: 900,
+        witness_node_id: 903,
+        witness_record_sha256: canonical_node_digest(&snap, 903).unwrap(),
+        independent_origin_id: "origin:stop-903".into(),
+        observed_result: ObservedOutcomeResult::StoppedUnknown,
+        independent_of_maker: true,
+        withdrawn: false,
+    });
+    pf.insert(PinnedOutcomeReceipt {
+        evidence_ref: "ev://stop/not-ind".into(),
+        attempt_id: "att-stop-3".into(),
+        pinned_revision: rev.clone(),
+        expected_edge_kind: "observed_stop".into(),
+        subject_node_id: 900,
+        witness_node_id: 904,
+        witness_record_sha256: canonical_node_digest(&snap, 904).unwrap(),
+        independent_origin_id: "origin:stop-904".into(),
+        observed_result: ObservedOutcomeResult::StoppedUnknown,
+        independent_of_maker: false,
+        withdrawn: false,
+    });
+
+    // (A) Multi-parent DAG MUST fail closed because second parent 602 is maker-authored!
+    let (disp_a, pos_a, neg_a, _) = classify_attempt_at_revision(&snap, &rev, 600, &[], &pf);
+    assert_eq!(
+        (disp_a, pos_a, neg_a),
+        (AttemptDisposition::UnresolvedClaim, 0, 0),
+        "multi-parent DAG with ANY maker-authored parent MUST fail closed"
+    );
+
+    // (B) Lineage depth > 16 MUST fail closed!
+    let (disp_b, pos_b, neg_b, _) = classify_attempt_at_revision(&snap, &rev, 850, &[], &pf);
+    assert_eq!(
+        (disp_b, pos_b, neg_b),
+        (AttemptDisposition::UnresolvedClaim, 0, 0),
+        "lineage depth > 16 MUST fail closed instead of returning independent=true"
+    );
+
+    // (C) Summaries 701 & 702 sharing root witness 700 MUST collapse to 1 origin even with distinct independent_origin_id!
+    let (disp_c, pos_c, neg_c, _) = classify_attempt_at_revision(&snap, &rev, 750, &[], &pf);
+    assert_eq!(
+        (disp_c, pos_c, neg_c),
+        (AttemptDisposition::VerifiedRemedy, 1, 0),
+        "two summaries derived from same root witness 700 MUST collapse to 1 origin"
+    );
+
+    // (D) Forged stop receipts (bad digest, maker-derived, independent_of_maker=false) MUST NOT classify as StoppedUnknown!
+    let (disp_d, pos_d, neg_d, _) = classify_attempt_at_revision(&snap, &rev, 900, &[], &pf);
+    assert_eq!(
+        (disp_d, pos_d, neg_d),
+        (AttemptDisposition::UnresolvedClaim, 0, 0),
+        "forged observed_stop receipts MUST be rejected"
+    );
 }

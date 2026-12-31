@@ -871,7 +871,15 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
     let (snap, blobs_read, bytes_read) = Snapshot::load_with_counts(&commit)?;
     let reading_entries = load_all_reading_entries(&commit).unwrap_or_default();
     let all_aux = load_all_auxiliary(&commit).unwrap_or_default();
-    let now = req.now_unix.unwrap_or(0);
+    let view_grant_clock_missing = req.grant.is_some() && req.now_unix.is_none();
+    let grant_now = match req.now_unix {
+        Some(ts) => ts,
+        None if req.grant.is_some() => i64::MAX,
+        None => 0,
+    };
+    let view_grant_expired_or_denied = req.grant.as_ref().is_some_and(|g| {
+        g.denied_by_empty_intersection || view_grant_clock_missing || grant_now >= g.expires_at
+    });
 
     let mut permitted_ids = Set::new();
     let mut redacted_or_denied_count = 0usize;
@@ -889,7 +897,7 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
             id,
             req.max_sensitivity,
             req.grant.as_ref(),
-            now,
+            grant_now,
             req.project.as_deref(),
             None,
         );
@@ -1213,42 +1221,6 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
         None
     };
 
-    // Paginate cleanly with byte bound + snapshot/query-pinned cursor.
-    let limit = req.descriptor.bounds.limit;
-    let slice = if start_offset < rows.len() {
-        &rows[start_offset..]
-    } else {
-        &[]
-    };
-    let mut page_rows: Vec<&EvalRow> = Vec::new();
-    let mut approx_bytes = 0usize;
-    let mut byte_truncated = false;
-    for r in slice.iter().take(limit) {
-        let est = r
-            .canonical
-            .get("payload")
-            .map(|v| v.as_key_string().len() + 256)
-            .unwrap_or(256);
-        if !page_rows.is_empty() && approx_bytes + est > req.descriptor.bounds.max_bytes {
-            byte_truncated = true;
-            break;
-        }
-        approx_bytes += est;
-        page_rows.push(r);
-    }
-    let next_offset = start_offset + page_rows.len();
-    let next_cursor = if next_offset < rows.len() {
-        let last_id = page_rows.last().map(|r| r.node_id).unwrap_or(0);
-        Some(encode_cursor(&ViewCursor {
-            revision: commit.clone(),
-            query_digest: query_digest.clone(),
-            offset: next_offset,
-            last_node_id: last_id,
-        })?)
-    } else {
-        None
-    };
-
     let projected_fields: Vec<String> = if req.descriptor.fields.is_empty() {
         vec![
             "node_id".into(),
@@ -1263,51 +1235,89 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
         req.descriptor.fields.clone()
     };
 
-    let elapsed_ms = started.elapsed().as_millis() as u64;
-    let coverage_label = if scan_truncated || byte_truncated || next_cursor.is_some() {
-        "partial"
-    } else {
-        "total"
-    };
-    let redacted_count_json =
-        if req.redact_omitted_counts && (req.max_sensitivity.is_some() || req.grant.is_some()) {
-            JsonValue::Null
-        } else {
-            json!(redacted_or_denied_count)
-        };
-
-    // Build canonical structured row payloads (clean separation of canonical, derived, presentation, layout).
-    let rows_json: Vec<JsonValue> = page_rows
-        .iter()
-        .map(|r| {
-            let mut canonical_fields = JsonMap::new();
-            for f in &projected_fields {
-                if let Some(v) = r.canonical.get(f) {
-                    canonical_fields.insert(f.clone(), v.to_json());
-                }
+    let serialize_eval_row = |r: &EvalRow| -> JsonValue {
+        let mut canonical_fields = JsonMap::new();
+        for f in &projected_fields {
+            if let Some(v) = r.canonical.get(f) {
+                canonical_fields.insert(f.clone(), v.to_json());
             }
-            let mut derived_values = JsonMap::new();
-            for (k, v) in &r.derived {
-                derived_values.insert(k.clone(), v.to_json());
-            }
-            json!({
+        }
+        let mut derived_values = JsonMap::new();
+        for (k, v) in &r.derived {
+            derived_values.insert(k.clone(), v.to_json());
+        }
+        json!({
+            "node_id": r.node_id,
+            "record_sha256": r.record_sha256,
+            "canonical_fields": canonical_fields,
+            "derived_values": derived_values,
+            "presentation_labels": {
+                "record_role": r.source_or_interpretation,
+                "temporal_status": r.temporal_status,
+            },
+            "citations": {
+                "revision": commit,
                 "node_id": r.node_id,
                 "record_sha256": r.record_sha256,
-                "canonical_fields": canonical_fields,
-                "derived_values": derived_values,
-                "presentation_labels": {
-                    "record_role": r.source_or_interpretation,
-                    "temporal_status": r.temporal_status,
-                },
-                "citations": {
-                    "revision": commit,
-                    "node_id": r.node_id,
-                    "record_sha256": r.record_sha256,
-                },
-                "edges": r.edges_json,
-            })
+            },
+            "edges": r.edges_json,
         })
-        .collect();
+    };
+
+    // Paginate cleanly with checked first-row serialized byte bound + snapshot/query-pinned cursor.
+    let limit = req.descriptor.bounds.limit;
+    let slice = if start_offset < rows.len() {
+        &rows[start_offset..]
+    } else {
+        &[]
+    };
+    let mut page_rows: Vec<&EvalRow> = Vec::new();
+    let mut rows_json: Vec<JsonValue> = Vec::new();
+    let mut delivered_bytes = 0usize;
+    let mut byte_truncated = false;
+    if limit == 0 && !slice.is_empty() {
+        byte_truncated = true;
+    }
+    for r in slice.iter().take(limit) {
+        let row_val = serialize_eval_row(r);
+        let row_bytes = serde_json::to_vec(&row_val).map(|v| v.len()).unwrap_or(256);
+        let Some(next_bytes) = delivered_bytes.checked_add(row_bytes) else {
+            byte_truncated = true;
+            break;
+        };
+        if next_bytes > req.descriptor.bounds.max_bytes {
+            byte_truncated = true;
+            break;
+        }
+        delivered_bytes = next_bytes;
+        page_rows.push(r);
+        rows_json.push(row_val);
+    }
+    let next_offset = start_offset + page_rows.len();
+    // Never emit a non-advancing cursor when 0 rows fit.
+    let next_cursor = if !page_rows.is_empty() && next_offset < rows.len() {
+        let last_id = page_rows.last().map(|r| r.node_id).unwrap_or(0);
+        Some(encode_cursor(&ViewCursor {
+            revision: commit.clone(),
+            query_digest: query_digest.clone(),
+            offset: next_offset,
+            last_node_id: last_id,
+        })?)
+    } else {
+        None
+    };
+
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    let view_truncated =
+        scan_truncated || byte_truncated || next_offset < rows.len() || view_grant_expired_or_denied;
+    let coverage_label = if view_truncated { "partial" } else { "total" };
+    let view_scope_constrained =
+        req.max_sensitivity.is_some() || req.grant.is_some() || req.project.is_some();
+    let redacted_count_json = if req.redact_omitted_counts && view_scope_constrained {
+        JsonValue::Null
+    } else {
+        json!(redacted_or_denied_count)
+    };
 
     match req.format {
         ViewOutputFormat::Json => Ok(json!({
@@ -1320,6 +1330,8 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
             "accepted_ancestry_verified": accepted_ancestry_verified,
             "query_digest": query_digest,
             "coverage": coverage_label,
+            "truncated": view_truncated,
+            "delivered_bytes": delivered_bytes,
             "total_matched": total_matched,
             "returned": rows_json.len(),
             "next_cursor": next_cursor,
@@ -2848,6 +2860,24 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
     build_scoped_context_pack(&ScopedContextPackRequest::from(req))
 }
 
+/// Strictly-additive execution options for `build_scoped_context_pack_with_options`,
+/// carrying an optional total serialized recipient payload ceiling (`max_payload_bytes`),
+/// optional transport-wrapper extra fields (such as MCP `timed_out`/`partial_failure`)
+/// accounted inside payload-budget convergence, and an optional deterministic `elapsed_ms`
+/// override for invariance testing.
+#[derive(Clone, Debug, Default)]
+pub struct ContextPackExecutionOptions {
+    pub max_payload_bytes: Option<usize>,
+    pub extra_envelope_fields: Vec<(String, JsonValue)>,
+    pub elapsed_ms_override: Option<u64>,
+}
+
+/// Canonical fixed-width worst-case `measured_cost_ms` placeholder (9 digits, covering up to
+/// ~11.5 days) used to compute deterministic `canonical_payload_bytes` so selection and
+/// exact-fit `max_payload_bytes` gating are 100% invariant to wall-clock timing jitter while
+/// guaranteeing actual serialized wire bytes NEVER exceed `max_payload_bytes`.
+const CANONICAL_MEASURED_COST_MS_PLACEHOLDER: u64 = 999_999_999;
+
 /// Build a full bounded, role-scoped handoff view from one accepted snapshot (#170),
 /// integrating `#169` IBC messages, `#176` commitments, `#171` withdrawals/corrections,
 /// `#177` temporal aliases, `#178` derived index diagnostics, `#243` limit-one controls,
@@ -2864,6 +2894,23 @@ pub fn build_scoped_context_pack_with_payload_budget(
     req: &ScopedContextPackRequest,
     max_payload_bytes: Option<usize>,
 ) -> Result<JsonValue> {
+    build_scoped_context_pack_with_options(
+        req,
+        &ContextPackExecutionOptions {
+            max_payload_bytes,
+            ..Default::default()
+        },
+    )
+}
+
+/// Strictly-additive variant of `build_scoped_context_pack` accounting for optional
+/// `max_payload_bytes`, transport envelope extra fields (e.g. MCP `timed_out`/`partial_failure`),
+/// and deterministic `elapsed_ms` overrides.
+pub fn build_scoped_context_pack_with_options(
+    req: &ScopedContextPackRequest,
+    options: &ContextPackExecutionOptions,
+) -> Result<JsonValue> {
+    let max_payload_bytes = options.max_payload_bytes;
     let started = Instant::now();
     let binding_ctx = read_local_store_binding_context(store_binding_from_git(None));
     let store_hash = binding_ctx.configured_store_binding_hash.clone();
@@ -2871,7 +2918,10 @@ pub fn build_scoped_context_pack_with_payload_budget(
 
     // Fail-closed revocation gate before reading any repository records.
     if req.host_authority_revoked {
-        return Ok(json!({
+        let elapsed_ms = options
+            .elapsed_ms_override
+            .unwrap_or_else(|| started.elapsed().as_millis() as u64);
+        let mut revoked = json!({
             "schema_version": CONTEXT_PACK_SCHEMA_VERSION,
             "status": "denied_revoked",
             "access_denied": true,
@@ -2888,8 +2938,14 @@ pub fn build_scoped_context_pack_with_payload_budget(
             "untrusted_data": true,
             "authority_to_act": false,
             "llm_invoked": false,
-            "measured_cost_ms": started.elapsed().as_millis() as u64,
-        }));
+            "measured_cost_ms": elapsed_ms,
+        });
+        if let Some(obj) = revoked.as_object_mut() {
+            for (k, v) in &options.extra_envelope_fields {
+                obj.insert(k.clone(), v.clone());
+            }
+        }
+        return Ok(revoked);
     }
 
     // Fail-closed store binding check (#169/#171).
@@ -2962,10 +3018,15 @@ pub fn build_scoped_context_pack_with_payload_budget(
 
     let snap = Snapshot::load(&commit)?;
     let all_aux = load_all_auxiliary(&commit).unwrap_or_default();
-    let now = req.now_unix.unwrap_or(0);
+    let grant_clock_missing = req.grant.is_some() && req.now_unix.is_none();
+    let grant_now = match req.now_unix {
+        Some(ts) => ts,
+        None if req.grant.is_some() => i64::MAX,
+        None => 0,
+    };
     let as_of_u64 = as_of_unix
         .and_then(|v| u64::try_from(v).ok())
-        .or_else(|| u64::try_from(now).ok().filter(|&n| n > 0))
+        .or_else(|| req.now_unix.and_then(|n| u64::try_from(n).ok()).filter(|&n| n > 0))
         .unwrap_or(u64::MAX / 2);
 
     let raw_query_tokens: Vec<String> = req
@@ -2998,7 +3059,7 @@ pub fn build_scoped_context_pack_with_payload_budget(
         &commit,
         req.max_sensitivity,
         req.grant.as_ref(),
-        now,
+        grant_now,
         req.project.as_deref(),
         as_of_unix,
         req.role.as_deref(),
@@ -3037,7 +3098,7 @@ pub fn build_scoped_context_pack_with_payload_budget(
                 &since_oid,
                 req.max_sensitivity,
                 req.grant.as_ref(),
-                now,
+                grant_now,
                 req.project.as_deref(),
                 as_of_unix,
                 req.role.as_deref(),
@@ -3584,9 +3645,15 @@ pub fn build_scoped_context_pack_with_payload_budget(
         item_budget_candidates.push((cand, item_bytes));
     }
 
-    let scope_constrained = req.max_sensitivity.is_some() || req.grant.is_some();
+    let scope_constrained = req.max_sensitivity.is_some()
+        || req.grant.is_some()
+        || req.project.is_some()
+        || req.role.is_some()
+        || req.recipient.is_some()
+        || req.recipient_ref.is_some()
+        || req.authorized_projects.is_some();
     let grant_expired_or_denied = req.grant.as_ref().is_some_and(|g| {
-        g.denied_by_empty_intersection || (now > 0 && g.expires_at > 0 && now >= g.expires_at)
+        g.denied_by_empty_intersection || grant_clock_missing || grant_now >= g.expires_at
     });
     let applicability_currency = if scope_constrained {
         "unknown_under_scoped_view"
@@ -3599,8 +3666,10 @@ pub fn build_scoped_context_pack_with_payload_budget(
         json!(denied_or_redacted)
     };
 
-    // Optional `#169` addressed IBC messages within the same authorized scope & budget (strictly read-only!).
-    let addressed_messages_section = if req.max_items > 0
+    // Optional `#169` addressed IBC messages within the same authorized scope & checked byte/item
+    // budget (strictly read-only; never bypasses `max_bytes == 0`, `max_items == 0`, expired grants,
+    // or `max_payload_bytes`).
+    let raw_ibc_out: Option<JsonValue> = if !grant_expired_or_denied
         && (req.include_ibc || req.recipient.is_some())
         && req.project.is_some()
         && req.recipient.is_some()
@@ -3628,32 +3697,129 @@ pub fn build_scoped_context_pack_with_payload_budget(
             limit: Some(req.max_items.clamp(1, 100)),
             after: None,
         };
-        let ibc_out = ibc_inbox(&ibc_req, &commit, "pinned_snapshot", store_hash.clone())?;
-        json!({
-            "schema_version": ibc_out["schema_version"],
-            "status": ibc_out["status"],
-            "identity": ibc_out["identity"],
-            "items": ibc_out["items"],
-            "outstanding": ibc_out["outstanding"],
-            "superseded_or_withdrawn": ibc_out["superseded_or_withdrawn"],
-            "dependency_advisories": ibc_out["dependency_advisories"],
-            "non_propagating_citations": ibc_out["non_propagating_citations"],
-            "routing_hint_not_acl": true,
-            "grants_authority": false,
-            "establishes_ownership": false,
-            "read_only": true,
-            "mutates_git_store": false,
-            "durable_knowledge": false,
-        })
+        Some(ibc_inbox(
+            &ibc_req,
+            &commit,
+            "pinned_snapshot",
+            store_hash.clone(),
+        )?)
     } else {
-        json!({
-            "items": [],
-            "outstanding": [],
-            "routing_hint_not_acl": true,
-            "grants_authority": false,
-            "establishes_ownership": false,
-            "read_only": true,
-        })
+        None
+    };
+
+    let all_ibc_items: Vec<JsonValue> = raw_ibc_out
+        .as_ref()
+        .and_then(|v| v["items"].as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut ibc_item_budget_count = 0usize;
+    let mut ibc_limiting_budget: Option<&'static str> = None;
+    if req.max_items == 0 {
+        if !all_ibc_items.is_empty() {
+            ibc_limiting_budget = Some("max_items");
+        }
+    } else if req.max_bytes == 0 {
+        if !all_ibc_items.is_empty() {
+            ibc_limiting_budget = Some("max_bytes");
+        }
+    } else {
+        let mut ibc_bytes_sum = 0usize;
+        for ibc_item in &all_ibc_items {
+            if ibc_item_budget_count >= req.max_items {
+                ibc_limiting_budget = Some("max_items");
+                break;
+            }
+            let ibc_bytes = serde_json::to_vec(ibc_item).map(|v| v.len()).unwrap_or(256);
+            let Some(next_bytes) = ibc_bytes_sum.checked_add(ibc_bytes) else {
+                ibc_limiting_budget = Some("max_bytes");
+                break;
+            };
+            if next_bytes > req.max_bytes {
+                ibc_limiting_budget = Some("max_bytes");
+                break;
+            }
+            ibc_bytes_sum = next_bytes;
+            ibc_item_budget_count += 1;
+        }
+    }
+
+    let build_addressed_messages = |take_ibc: usize| -> (JsonValue, usize) {
+        if let Some(ref ibc_out) = raw_ibc_out {
+            let kept_items: Vec<JsonValue> = all_ibc_items.iter().take(take_ibc).cloned().collect();
+            let omitted_ibc = all_ibc_items.len().saturating_sub(kept_items.len());
+            let kept_ids: Set<u64> = kept_items
+                .iter()
+                .filter_map(|it| it.get("node_id").and_then(JsonValue::as_u64))
+                .collect();
+            let kept_outstanding: Vec<JsonValue> = if kept_items.is_empty() {
+                Vec::new()
+            } else {
+                ibc_out["outstanding"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter(|entry| {
+                                entry
+                                    .as_u64()
+                                    .or_else(|| entry.get("node_id").and_then(JsonValue::as_u64))
+                                    .is_some_and(|nid| kept_ids.contains(&nid))
+                            })
+                            .cloned()
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let (sup_or_wd, dep_adv, non_prop) = if kept_items.is_empty() && omitted_ibc > 0 {
+                (json!([]), json!([]), json!([]))
+            } else {
+                (
+                    ibc_out["superseded_or_withdrawn"].clone(),
+                    ibc_out["dependency_advisories"].clone(),
+                    ibc_out["non_propagating_citations"].clone(),
+                )
+            };
+            let ibc_truncated = omitted_ibc > 0 || ibc_out["truncated"] == JsonValue::Bool(true);
+            let omitted_ibc_json = if req.redact_omitted_counts && scope_constrained {
+                JsonValue::Null
+            } else {
+                json!(omitted_ibc)
+            };
+            (
+                json!({
+                    "schema_version": ibc_out["schema_version"],
+                    "status": ibc_out["status"],
+                    "identity": ibc_out["identity"],
+                    "items": kept_items,
+                    "outstanding": kept_outstanding,
+                    "superseded_or_withdrawn": sup_or_wd,
+                    "dependency_advisories": dep_adv,
+                    "non_propagating_citations": non_prop,
+                    "truncated": ibc_truncated,
+                    "omitted_by_budget": omitted_ibc_json,
+                    "routing_hint_not_acl": true,
+                    "grants_authority": false,
+                    "establishes_ownership": false,
+                    "read_only": true,
+                    "mutates_git_store": false,
+                    "durable_knowledge": false,
+                }),
+                omitted_ibc,
+            )
+        } else {
+            (
+                json!({
+                    "items": [],
+                    "outstanding": [],
+                    "truncated": false,
+                    "omitted_by_budget": 0usize,
+                    "routing_hint_not_acl": true,
+                    "grants_authority": false,
+                    "establishes_ownership": false,
+                    "read_only": true,
+                }),
+                0,
+            )
+        }
     };
 
     // `#177` Temporal scoped alias resolution when `alias` is requested (scoped strictly to permitted records!).
@@ -3755,7 +3921,7 @@ pub fn build_scoped_context_pack_with_payload_budget(
         &restricted_superseded_ids,
         &withdrawn_by_edge,
         req.project.as_deref(),
-        now,
+        req.now_unix.unwrap_or(0),
     );
 
     let delta_json = json!({
@@ -3774,14 +3940,20 @@ pub fn build_scoped_context_pack_with_payload_budget(
     });
 
     let glacier_store = crate::glacier_cli::is_glacier_commit(&commit);
-    let elapsed_ms = started.elapsed().as_millis() as u64;
+    let elapsed_ms = options
+        .elapsed_ms_override
+        .unwrap_or_else(|| started.elapsed().as_millis() as u64);
 
-    // Assemble a complete response envelope for the first `take_k` item-budget-fitting candidates,
-    // measuring BOTH selected item bytes (`delivered_bytes` / `selected_item_bytes`) and exact
-    // total serialized recipient payload bytes (`total_payload_bytes`, including facets, repeated
-    // `current_answer`, references, deltas, `coverage_disclosure`, and all mandatory metadata).
+    // Assemble a complete response envelope for the first `take_k` item-budget-fitting candidates
+    // and first `take_ibc` addressed IBC messages, measuring BOTH selected item bytes
+    // (`delivered_bytes` / `selected_item_bytes`), deterministic `canonical_payload_bytes` (using
+    // a fixed canonical `measured_cost_ms` placeholder so selection and `max_payload_bytes` gating
+    // are 100% invariant to wall-clock jitter), and exact serialized recipient wire bytes
+    // (`total_payload_bytes == serde_json::to_vec(&pack).len()`, including any transport envelope
+    // fields such as MCP `timed_out`/`partial_failure`).
     // Never drops revocation, uncertainty, or mandatory metadata to meet a budget cap.
     let assemble_pack = |take_k: usize,
+                         take_ibc: usize,
                          limiting_budget: Option<&'static str>,
                          next_omitted_bytes: Option<usize>,
                          envelope_exceeds_cap: bool|
@@ -3878,9 +4050,16 @@ pub fn build_scoped_context_pack_with_payload_budget(
         } else {
             None
         };
+        let (addressed_messages_section, ibc_omitted_by_budget) =
+            build_addressed_messages(take_ibc);
+        let effective_truncated = budget_truncated || ibc_omitted_by_budget > 0;
         let approx_tokens = delivered_bytes.div_ceil(4);
-        let disclosed_limiting_budget = if budget_truncated || envelope_exceeds_cap {
-            limiting_budget
+        let disclosed_limiting_budget = if effective_truncated || envelope_exceeds_cap {
+            limiting_budget.or(if ibc_omitted_by_budget > 0 {
+                ibc_limiting_budget.or(Some("max_payload_bytes"))
+            } else {
+                None
+            })
         } else {
             None
         };
@@ -3897,11 +4076,17 @@ pub fn build_scoped_context_pack_with_payload_budget(
                 incomplete_reasons.push("zero_items_fit_budget");
             }
         }
+        if ibc_omitted_by_budget > 0 {
+            incomplete_reasons.push("addressed_messages_truncated");
+        }
         if envelope_exceeds_cap {
             incomplete_reasons.push("payload_envelope_exceeds_max_payload_bytes");
         }
         if grant_expired_or_denied {
             incomplete_reasons.push("grant_expired_or_denied");
+            if grant_clock_missing {
+                incomplete_reasons.push("grant_clock_missing");
+            }
         }
         if unknown_history {
             incomplete_reasons.push("checkpoint_outside_accepted_history");
@@ -3920,7 +4105,7 @@ pub fn build_scoped_context_pack_with_payload_budget(
             "incomplete_reasons": incomplete_reasons,
             "index_status": index_status,
             "applicability_uncertain": any_applicability_uncertain,
-            "truncated": budget_truncated,
+            "truncated": effective_truncated,
             "limiting_budget": disclosed_limiting_budget,
             "unknown_history": unknown_history,
         });
@@ -3936,7 +4121,7 @@ pub fn build_scoped_context_pack_with_payload_budget(
             "omitted_by_budget": omitted_by_budget,
             "total_candidates": total_candidates,
             "page_offset": start_offset,
-            "truncated": budget_truncated,
+            "truncated": effective_truncated,
             "limiting_budget": disclosed_limiting_budget,
             "next_item_bytes": disclosed_next_item_bytes,
             "envelope_exceeds_max_payload_bytes": envelope_exceeds_cap,
@@ -4016,6 +4201,7 @@ pub fn build_scoped_context_pack_with_payload_budget(
                 "max_items": req.max_items,
                 "delivered_bytes": delivered_bytes,
                 "selected_item_bytes": delivered_bytes,
+                "canonical_payload_bytes": 0usize,
                 "total_payload_bytes": 0usize,
                 "envelope_overhead_bytes": 0usize,
                 "minimum_envelope_bytes": if envelope_exceeds_cap { json!(0usize) } else { JsonValue::Null },
@@ -4024,13 +4210,13 @@ pub fn build_scoped_context_pack_with_payload_budget(
                 "omitted_by_budget": omitted_by_budget,
                 "total_candidates": total_candidates,
                 "page_offset": start_offset,
-                "truncated": budget_truncated,
+                "truncated": effective_truncated,
                 "limiting_budget": disclosed_limiting_budget,
                 "next_item_bytes": disclosed_next_item_bytes,
                 "envelope_exceeds_max_payload_bytes": envelope_exceeds_cap,
             },
             "next_cursor": next_cursor,
-            "truncated": budget_truncated,
+            "truncated": effective_truncated,
             "scope_constrained": scope_constrained,
             "applicability_currency": applicability_currency,
             "denied_or_redacted_count": denied_json,
@@ -4069,12 +4255,52 @@ pub fn build_scoped_context_pack_with_payload_budget(
             "untrusted_data": true,
             "authority_to_act": false,
             "llm_invoked": false,
-            "measured_cost_ms": elapsed_ms,
+            "measured_cost_ms": CANONICAL_MEASURED_COST_MS_PLACEHOLDER,
         });
 
-        // Converge exact total serialized recipient payload bytes (fixed-point over decimal digit width).
+        // Account for any transport envelope wrapper fields (e.g. MCP `timed_out`/`partial_failure`)
+        // INSIDE payload-budget measurement so wire bytes match `total_payload_bytes` identically.
+        if let Some(obj) = pack.as_object_mut() {
+            for (k, v) in &options.extra_envelope_fields {
+                obj.insert(k.clone(), v.clone());
+            }
+        }
+
+        // Phase 1: Converge deterministic `canonical_payload_bytes` using the fixed worst-case
+        // `measured_cost_ms` placeholder so selection & exact-fit gating NEVER vary with wall-clock timing.
+        let mut canonical_payload_bytes = 0usize;
+        for _ in 0..8 {
+            let measured = serde_json::to_vec(&pack)
+                .map_err(|e| format!("measure canonical context pack payload bytes: {e}"))?
+                .len();
+            if measured == canonical_payload_bytes {
+                break;
+            }
+            canonical_payload_bytes = measured;
+            let overhead = canonical_payload_bytes.saturating_sub(delivered_bytes);
+            let b_obj = pack["budget"].as_object_mut().unwrap();
+            b_obj.insert(
+                "canonical_payload_bytes".into(),
+                json!(canonical_payload_bytes),
+            );
+            b_obj.insert("total_payload_bytes".into(), json!(canonical_payload_bytes));
+            b_obj.insert("envelope_overhead_bytes".into(), json!(overhead));
+            if envelope_exceeds_cap {
+                b_obj.insert(
+                    "minimum_envelope_bytes".into(),
+                    json!(canonical_payload_bytes),
+                );
+            }
+        }
+
+        // Phase 2: Plug in actual `elapsed_ms` and converge exact wire `total_payload_bytes`
+        // while keeping `canonical_payload_bytes` fixed. Because `elapsed_ms <= placeholder`
+        // has `<= 9` decimal digits, `total_payload_bytes <= canonical_payload_bytes` always holds.
+        pack.as_object_mut()
+            .unwrap()
+            .insert("measured_cost_ms".into(), json!(elapsed_ms));
         let mut total_payload_bytes = 0usize;
-        for _ in 0..6 {
+        for _ in 0..8 {
             let measured = serde_json::to_vec(&pack)
                 .map_err(|e| format!("measure context pack payload bytes: {e}"))?
                 .len();
@@ -4090,14 +4316,15 @@ pub fn build_scoped_context_pack_with_payload_budget(
                 b_obj.insert("minimum_envelope_bytes".into(), json!(total_payload_bytes));
             }
         }
-        Ok((pack, total_payload_bytes))
+        Ok((pack, canonical_payload_bytes))
     };
 
     if let Some(payload_cap) = max_payload_bytes {
         // Strict total recipient payload cap: pick the largest prefix of item-budget-fitting
-        // candidates whose complete serialized payload fits `<= payload_cap`.
-        // Never skip an un-fitting selected item to substitute a smaller later summary, and
-        // never drop revocation, uncertainty, or mandatory metadata to meet the cap.
+        // candidates (and addressed IBC messages) whose deterministic `canonical_payload_bytes`
+        // fits `<= payload_cap` (guaranteeing actual wire bytes `<= payload_cap` regardless of
+        // wall-clock timing). Never skip an un-fitting selected item to substitute a smaller later
+        // summary, and never drop revocation, uncertainty, or mandatory metadata to meet the cap.
         for take_k in (1..=item_budget_candidates.len()).rev() {
             let (lim, next_b) = if take_k < item_budget_candidates.len() {
                 (
@@ -4107,9 +4334,17 @@ pub fn build_scoped_context_pack_with_payload_budget(
             } else {
                 (item_limiting_budget, item_next_omitted_bytes)
             };
-            let (pack, total_bytes) = assemble_pack(take_k, lim, next_b, false)?;
-            if total_bytes <= payload_cap {
-                return Ok(pack);
+            for take_ibc in (0..=ibc_item_budget_count).rev() {
+                let lim_eff = if take_ibc < ibc_item_budget_count {
+                    lim.or(Some("max_payload_bytes"))
+                } else {
+                    lim
+                };
+                let (pack, canonical_bytes) =
+                    assemble_pack(take_k, take_ibc, lim_eff, next_b, false)?;
+                if canonical_bytes <= payload_cap {
+                    return Ok(pack);
+                }
             }
         }
         // No item fits within `payload_cap` (or 0 items fit item budget).
@@ -4121,19 +4356,28 @@ pub fn build_scoped_context_pack_with_payload_budget(
         } else {
             (item_limiting_budget, item_next_omitted_bytes)
         };
-        let (pack0, min_bytes) = assemble_pack(0, lim0, next_b0, false)?;
-        if min_bytes <= payload_cap {
-            return Ok(pack0);
+        for take_ibc in (0..=ibc_item_budget_count).rev() {
+            let lim_eff = if take_ibc < ibc_item_budget_count {
+                lim0.or(Some("max_payload_bytes"))
+            } else {
+                lim0
+            };
+            let (pack0, min_canonical_bytes) =
+                assemble_pack(0, take_ibc, lim_eff, next_b0, false)?;
+            if min_canonical_bytes <= payload_cap {
+                return Ok(pack0);
+            }
         }
         // Even the mandatory 0-item metadata/uncertainty/revocation envelope exceeds `payload_cap`.
         // Keep mandatory metadata intact and disclose `envelope_exceeds_max_payload_bytes: true`
         // + `complete: false`.
-        let (pack_over, _) = assemble_pack(0, Some("max_payload_bytes"), next_b0, true)?;
+        let (pack_over, _) = assemble_pack(0, 0, Some("max_payload_bytes"), next_b0, true)?;
         return Ok(pack_over);
     }
 
     let (pack, _) = assemble_pack(
         item_budget_candidates.len(),
+        ibc_item_budget_count,
         item_limiting_budget,
         item_next_omitted_bytes,
         false,

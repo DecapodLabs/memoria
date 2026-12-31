@@ -24,7 +24,8 @@ use crate::retrieval::{
 use crate::review::{review_dependencies_page, ContinuityRequest, ReviewCursor, ReviewRequest};
 use crate::store::status;
 use crate::views::{
-    build_scoped_context_pack_with_payload_budget, PayloadBoundedContextPackRequest,
+    build_scoped_context_pack_with_options, ContextPackExecutionOptions,
+    PayloadBoundedContextPackRequest,
 };
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
@@ -1498,7 +1499,14 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         let scope_constrained = args
                             .get("max_sensitivity")
                             .is_some_and(|v| !v.is_null())
-                            || args.get("grant").is_some_and(|v| !v.is_null());
+                            || args.get("grant").is_some_and(|v| !v.is_null())
+                            || args.get("project").is_some_and(|v| !v.is_null())
+                            || args.get("role").is_some_and(|v| !v.is_null())
+                            || args.get("recipient").is_some_and(|v| !v.is_null())
+                            || args.get("recipient_ref").is_some_and(|v| !v.is_null())
+                            || args
+                                .get("authorized_projects")
+                                .is_some_and(|v| !v.is_null());
                         let rev = args.get("revision").and_then(|v| v.as_str());
                         if timeout_ms == Some(0) {
                             timeout_partial_response(name, 0, 0, scope_constrained, rev, None)
@@ -1510,9 +1518,17 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             }
                             match PayloadBoundedContextPackRequest::from_json_value(cp_args) {
                                 Ok(parsed) => {
-                                    match build_scoped_context_pack_with_payload_budget(
+                                    let exec_opts = ContextPackExecutionOptions {
+                                        max_payload_bytes: parsed.max_payload_bytes,
+                                        extra_envelope_fields: vec![
+                                            ("timed_out".into(), json!(false)),
+                                            ("partial_failure".into(), json!(false)),
+                                        ],
+                                        elapsed_ms_override: None,
+                                    };
+                                    match build_scoped_context_pack_with_options(
                                         &parsed.scoped,
-                                        parsed.max_payload_bytes,
+                                        &exec_opts,
                                     ) {
                                         Ok(v) => finalize_bounded_tool_ok(
                                             name,
