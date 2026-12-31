@@ -1,3 +1,7 @@
+## Non-interactive Git transport subprocess safety (#320)
+
+All subprocess `git` helpers in `memoria_core::git_transport` must fail fast rather than opening `/dev/tty` or triggering interactive credential-manager prompts when talking to unauthenticated remotes in headless CI, container workspaces, or background workflows, without mutating process-global environment variables or adding dependencies to `memoria-core`.
+
 ## Local capture before private synchronization (#60)
 
 A caller of memoria capture --stream can consume the local Git receipt while private synchronization continues. The default command keeps its single JSON response. Neither response promises hosted delivery until remote verification succeeds.
@@ -254,7 +258,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 173 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (76)
+- Tracked significant codebase files: 174 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (63), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (76)
 - Core modules: 13 | Workflows: 7 | Integration targets: 73
 <!-- decapod:codebase-contract:end -->
 
@@ -262,8 +266,8 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `2e8d5318a685bcc1e78eb44d66ca3e58f31f706e973c23e6c8c23d84f0154de0`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `934effee6b91994422a7e6c101e1d4c4268aa68aeb4aab8933c8a47c9d2a5dfb`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
