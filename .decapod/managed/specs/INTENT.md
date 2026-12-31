@@ -1,3 +1,10 @@
+## `#308` Dimensional Grounding, IBC Multi-Machine Schedule & Stale-Derivation Non-Override (`#308`, `#169`, `#227`, `#288`, `#305`)
+
+Close the remaining `#308` convergence qualification gaps without adding Cargo dependencies, changing wire formats, or hardcoding domain rules in the store:
+- **Dimensional grounding & clean post-publication invariants (`crates/memoria-core/src/assertions.rs`):** Ground quantitative drafts using generic SI/IEC time and byte unit equivalence so equivalent expressions (`45s` vs `45000ms`, `1 KiB` vs `1024 bytes`) no longer emit false value-mismatch alarms, real value transpositions (`54s` vs `45s`) and unit slips (`45ms` vs `45s`) remain detected, unsupported quantitative grammars (ISO-8601 durations such as `PT54S`, spelled-out quantities such as `forty-five seconds`, and underscore/scientific/compound numeric literals such as `45_000ms`) report `unknown_requires_agent_judgment` honestly instead of silently emitting `"supported"` or bogus units, and synthesized/inferred derivations never gain verified-publication authority from elevated `Confidence::Verified` alone.
+- **Two-machine IBC read/ack/completion schedule & stale-envelope scope filtering (`crates/memoria-core/src/ibc.rs`, `tests/ibc_169.rs`):** Keep reading, receipt-only acknowledgment, and outcome-evidenced completion independently observable across separate machine clones, embedded and read-only MCP consumers, delayed replies, corrections, and mid-flight scope narrowing/revocation (ignoring stale cached `delivered_events` for out-of-scope records with zero canary leakage while preserving peer cursors).
+- **Race-correction staleness blocking & concurrent head preservation (`crates/memoria-core/src/views.rs`, `tests/knowledge_qualification/qualification_308_convergence.rs`):** Block `MaintenanceState::Stale`, `historical-speculative`, and `derived_from_superseded` records from ever surfacing as `current_answer` even when retained in accepted history with later timestamps or repeated citations, while keeping independently valid neighbors applicable, selectively invalidating only dependent `DerivedViewStore` projections, matching resumed pre-correction reads against clean reads on full consumed IDs/revisions/digests, and preserving competing concurrent correction heads explicitly in `open_disputes` and `list_disputes`.
+
 ## Local capture before private synchronization (#60)
 
 A caller of memoria capture --stream can consume the local Git receipt while private synchronization continues. The default command keeps its single JSON response. Neither response promises hosted delivery until remote verification succeeds.
@@ -258,7 +265,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `df9b5cf0111085872af432bbe36018bad5c33ffe8c89682c0cb1486eab1bf9cf`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
