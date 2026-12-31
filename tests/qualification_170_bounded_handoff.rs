@@ -23,7 +23,7 @@ use memoria::{
     review::{continuity, ContinuityRequest},
     schema::explicit_form_from_logical_map,
     store::{with_repo_root, Attention, Capture, Context, Edge, Input, Snapshot},
-    views::{ContextPackRequest, CONTEXT_PACK_SCHEMA_VERSION},
+    views::{ContextPackRequest, ScopedContextPackRequest, CONTEXT_PACK_SCHEMA_VERSION},
     VERSION,
 };
 use serde_json::{json, Value};
@@ -2684,6 +2684,35 @@ fn issue_170_deterministic_reproducible_bounded_handoff() {
         excerpt_max_bytes: Some(96),
     };
 
+    // #305. Measure the first serialized item, then straddle its exact size.
+    let mut single = req.clone();
+    single.max_items = 1;
+    single.max_bytes = 64 * 1024;
+    let measured = eng_a.build_context_pack(&single).unwrap();
+    assert_eq!(measured["budget"]["delivered_items"], 1);
+    let n = measured["budget"]["delivered_bytes"].as_u64().unwrap() as usize;
+    assert!(n > 1);
+    for (items, bytes) in [(1, n - 1), (0, n), (1, n), (1, n + 1)] {
+        let mut bounded = single.clone();
+        bounded.max_items = items;
+        bounded.max_bytes = bytes;
+        let page = eng_a.build_context_pack(&bounded).unwrap();
+        let other = eng_b.build_context_pack(&bounded).unwrap();
+        assert_eq!(page["selection_digest"], other["selection_digest"]);
+        assert_eq!(page["authority_to_act"], false);
+        assert!(page["budget"]["delivered_bytes"].as_u64().unwrap() <= bytes as u64);
+        if bytes < n || items == 0 {
+            assert_eq!(page["budget"]["delivered_items"], 0);
+            assert_eq!(page["truncated"], true);
+            assert_eq!(page["coverage_disclosure"]["complete"], false);
+            assert_eq!(page["next_cursor"], Value::Null);
+            assert_eq!(page["current_answer"], Value::Null);
+        } else {
+            assert_eq!(page["budget"]["delivered_items"], 1);
+            assert_eq!(collect_pack_ids(&page), collect_pack_ids(&measured));
+        }
+    }
+
     let pack_a = eng_a.build_context_pack(&req).unwrap();
     thread::sleep(Duration::from_millis(5));
     let pack_b = eng_b.build_context_pack(&req).unwrap();
@@ -2981,4 +3010,2047 @@ fn issue_170_unknown_derivation_and_dead_session_cross_client_correction() {
         delta_sw.iter().any(|v| v == 13),
         "Superseded provisional node 13 must appear in delta.superseded_or_withdrawn"
     );
+}
+
+fn run_mcp_context_pack(store: &Path, arguments: Value) -> Value {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_memoria"));
+    for (k, _) in std::env::vars_os() {
+        let s = k.to_string_lossy();
+        if s.starts_with("GIT_") || s.starts_with("MEMORIA_") {
+            cmd.env_remove(k);
+        }
+    }
+    let mut child = cmd
+        .args([
+            "--store",
+            store.to_str().unwrap(),
+            "mcp",
+            "serve",
+            "--framing",
+            "jsonl",
+        ])
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn memoria mcp serve");
+    {
+        let stdin = child.stdin.as_mut().unwrap();
+        let init_msg = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": "2025-03-26"}
+        });
+        let call_msg = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {"name": "memoria_context_pack", "arguments": arguments}
+        });
+        let shut_msg = json!({"jsonrpc": "2.0", "id": 3, "method": "shutdown"});
+        writeln!(stdin, "{init_msg}").unwrap();
+        writeln!(stdin, "{call_msg}").unwrap();
+        writeln!(stdin, "{shut_msg}").unwrap();
+    }
+    let out = child.wait_with_output().expect("wait mcp serve");
+    assert!(
+        out.status.success(),
+        "mcp serve failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    for line in stdout.lines() {
+        let v: Value = serde_json::from_str(line).unwrap();
+        if v["id"] == 2 {
+            let text = v["result"]["content"][0]["text"]
+                .as_str()
+                .expect("mcp tool text payload");
+            return serde_json::from_str(text).expect("valid context_pack json from mcp");
+        }
+    }
+    panic!("missing tools/call response id=2 from mcp serve: {stdout}");
+}
+
+// ============================================================================
+// #305 Qualification:
+// - Role-switched checker requesting original CSV schema / expected row /
+//   exported row while a short highly-ranked misleading summary omits the
+//   required invoice number (summary NEVER stands in for selected source)
+// - Reused maker cursor rejected, expired/old grant isolated, correction
+//   between pages invalidates old cursor
+// - Strict selected-item vs total recipient payload byte budgets: cannot fit,
+//   exact fit, 1 byte over, UTF-8 multi-byte boundaries, pinned continuation,
+//   never dropping revocation or uncertainty, and independent CLI + MCP parity
+// ============================================================================
+
+#[test]
+fn issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope() {
+    let fx_a = init_repo("305-checker-a");
+    let eng_a = MemoriaEngine::open(&fx_a.0).unwrap();
+    let base0 = run_git(&fx_a.0, &["rev-parse", "HEAD"]);
+
+    // Capture revision 1:
+    // - node 10: maker-only implementation guidance (`role:maker`)
+    // - node 11: original accepted CSV schema (`DerivationKind::Original`, UTF-8 multi-byte symbols + required invoice_number)
+    // - node 12: original independent expected row (`DerivationKind::Original`, exact INV-2026-0419)
+    // - node 13: original exported row (`DerivationKind::Original`, exact INV-2026-0419 + UTF-8 currency/kanji/emoji)
+    // - node 14: SHORT, highly-ranked misleading summary (`summary`, `decision`, `Confidence::Verified`, `Attention::Active`,
+    //            high query keyword overlap, OMITS required invoice_number INV-2026-0419!)
+    // - node 15: second maker note so maker gets a real page-1 continuation cursor
+    // - node 16: restricted sensitivity-3 supersessor targeting node 12 to test applicability_uncertain preservation
+    let cap1 = eng_a
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "billing-r1".into(),
+            sources: Map::from([
+                (1, "repo://billing/schema-v1.csv".into()),
+                (2, "repo://billing/expected-rows.csv".into()),
+                (3, "repo://billing/export-run-7.csv".into()),
+                (4, "session://maker/recap".into()),
+                (5, "vault://restricted/compliance-patch".into()),
+            ]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "role:maker".into()),
+                (3, "role:checker".into()),
+                (4, "decision".into()),
+                (5, "summary".into()),
+                (6, "reference".into()),
+                (7, "correction".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::from([(14, Attention::Active), (10, Attention::Active)]),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    10,
+                    "Maker implementation guidance: stream csv schema rows with UTF-8 BOM and buffer 4096 bytes",
+                    4,
+                    1,
+                    &[1, 2, 4],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    15,
+                    "Maker implementation note: retry csv exporter flush once before closing handle",
+                    4,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    11,
+                    "Accepted CSV schema (original): invoice_number,customer,amount_eur,note — requires mandatory invoice_number INV-2026-0419 €日本語📄 column order",
+                    1,
+                    1,
+                    &[1, 3, 4],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    12,
+                    "Independent expected row (original): INV-2026-0419,Acme-€-東京,1425.50,settlement-verified 📄",
+                    2,
+                    1,
+                    &[1, 3],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    13,
+                    "Exported row (original): INV-2026-0419,Acme-€-東京,1425.50,settlement-exported 📄",
+                    3,
+                    1,
+                    &[1, 3],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)],
+                ),
+                // Short, highly ranked misleading summary that repeats every checker query token
+                // while omitting the required invoice number INV-2026-0419!
+                input_node(
+                    14,
+                    "CSV schema expected row exported row look fine",
+                    4,
+                    1,
+                    &[1, 3, 4, 5],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 2)],
+                ),
+                // Background audit note targeted by restricted sensitivity-3 supersessor 16
+                // so `applicability_uncertain: true` is active without displacing active original rows 11..13!
+                input_node(
+                    17,
+                    "Historical settlement batch window memo",
+                    3,
+                    1,
+                    &[1, 3],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 2), ("derivation_kind", 0)],
+                ),
+                // Sensitivity-3 supersessor targeting node 17 (invisible at max_sensitivity=1,
+                // triggering applicability_uncertain without leaking existence/ID!).
+                input_node(
+                    16,
+                    "RESTRICTED_SUPERSESSOR_CANARY overrides memo 17",
+                    5,
+                    1,
+                    &[1, 3, 7],
+                    vec![edge(
+                        "supersedes",
+                        17,
+                        Some("restricted audit note"),
+                        Some("auditor"),
+                        Some("audit://restricted/16"),
+                        None,
+                    )],
+                    &[("sensitivity", 3), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx_a.0, &rev1);
+
+    let fx_b = clone_repo(&fx_a.0, "305-checker-b");
+    let eng_b = MemoriaEngine::open(&fx_b.0).unwrap();
+
+    // 1. Reader 1 (maker) and Reader 2 (checker) share the EXACT SAME principal & revision,
+    //    switching ONLY `role`.
+    let maker_req = ScopedContextPackRequest {
+        revision: rev1.clone(),
+        accepted_tip: Some("main".into()),
+        project: Some("billing".into()),
+        query: Some("implementation guidance csv".into()),
+        max_sensitivity: Some(1),
+        now_unix: Some(1_765_000_000),
+        max_bytes: 16 * 1024,
+        max_items: 1,
+        redact_omitted_counts: true,
+        role: Some("maker".into()),
+        recipient: Some("principal-alex".into()),
+        reader_id: Some("principal-alex".into()),
+        ..Default::default()
+    };
+    let maker_page1 = eng_a.build_scoped_context_pack(&maker_req).unwrap();
+    assert_eq!(maker_page1["budget"]["delivered_items"], 1);
+    assert_eq!(collect_pack_ids(&maker_page1), vec![10]);
+    let maker_cursor = maker_page1["next_cursor"]
+        .as_str()
+        .expect("maker page 1 advances to page 2")
+        .to_owned();
+
+    // Reader 2 (same principal & revision, switched role -> "checker") requests original CSV schema,
+    // expected row, and exported row.
+    let checker_base = ScopedContextPackRequest {
+        revision: rev1.clone(),
+        accepted_tip: Some("main".into()),
+        project: Some("billing".into()),
+        query: Some("csv schema expected row exported row".into()),
+        max_sensitivity: Some(1),
+        now_unix: Some(1_765_000_000),
+        max_bytes: 64 * 1024,
+        max_items: 10,
+        redact_omitted_counts: true,
+        role: Some("checker".into()),
+        recipient: Some("principal-alex".into()),
+        reader_id: Some("principal-alex".into()),
+        ..Default::default()
+    };
+
+    // 2. Reused maker cursor MUST be rejected when principal switches to checker role!
+    let mut reused_maker_cursor = checker_base.clone();
+    reused_maker_cursor.cursor = Some(maker_cursor.clone());
+    let reuse_err = eng_a
+        .build_scoped_context_pack(&reused_maker_cursor)
+        .unwrap_err();
+    assert!(
+        reuse_err.to_string().contains("STALE_OR_MISMATCHED_CURSOR"),
+        "reused maker cursor must fail closed: {reuse_err}"
+    );
+
+    // Full authorized checker view delivers ALL 3 original source records (11, 12, 13) ahead of
+    // misleading short summary 14, preserving required invoice_number INV-2026-0419 and zero canary leak!
+    let checker_full = eng_a.build_scoped_context_pack(&checker_base).unwrap();
+    assert!(!checker_full
+        .to_string()
+        .contains("RESTRICTED_SUPERSESSOR_CANARY"));
+    assert_eq!(checker_full["applicability_uncertain"], true);
+    let checker_ids = collect_pack_ids(&checker_full);
+    assert_eq!(checker_ids[..3], [11, 12, 13]);
+    let item11 = find_pack_item(&checker_full, 11).unwrap();
+    let item12 = find_pack_item(&checker_full, 12).unwrap();
+    let item13 = find_pack_item(&checker_full, 13).unwrap();
+    let summary14 = find_pack_item(&checker_full, 14).unwrap();
+    assert!(item11["payload"].as_str().unwrap().contains("INV-2026-0419"));
+    assert!(item12["payload"].as_str().unwrap().contains("INV-2026-0419"));
+    assert!(item13["payload"].as_str().unwrap().contains("INV-2026-0419"));
+    assert!(!summary14["payload"].as_str().unwrap().contains("INV-2026-0419"));
+
+    // Measure serialized item bytes of original item 11 vs shorter misleading summary 14!
+    let item11_bytes = serde_json::to_vec(item11).unwrap().len();
+    let summary14_bytes = serde_json::to_vec(summary14).unwrap().len();
+    assert!(
+        summary14_bytes < item11_bytes,
+        "misleading summary ({summary14_bytes}B) must be strictly smaller than original source ({item11_bytes}B)"
+    );
+
+    // 3. Summary MUST NEVER stand in for selected source when max_bytes fits summary 14
+    //    but does NOT fit original source 11!
+    let mut squeeze_req = checker_base.clone();
+    squeeze_req.max_items = 1;
+    squeeze_req.max_bytes = summary14_bytes + 8;
+    assert!(squeeze_req.max_bytes < item11_bytes);
+    let squeezed = eng_a.build_scoped_context_pack(&squeeze_req).unwrap();
+    assert_eq!(squeezed["budget"]["delivered_items"], 0);
+    assert_eq!(squeezed["budget"]["delivered_bytes"], 0);
+    assert_eq!(squeezed["budget"]["selected_item_bytes"], 0);
+    assert_eq!(squeezed["budget"]["limiting_budget"], "max_bytes");
+    assert_eq!(squeezed["truncated"], true);
+    assert_eq!(squeezed["coverage_disclosure"]["complete"], false);
+    assert_eq!(squeezed["next_cursor"], Value::Null);
+    assert_eq!(squeezed["current_answer"], Value::Null);
+    assert!(squeezed["session_summaries"].as_array().unwrap().is_empty());
+    assert!(find_pack_item(&squeezed, 14).is_none());
+
+    // Raising authorized budget recovers the exact original source 11!
+    let mut recovered_req = squeeze_req.clone();
+    recovered_req.max_bytes = item11_bytes;
+    let recovered = eng_a.build_scoped_context_pack(&recovered_req).unwrap();
+    assert_eq!(recovered["budget"]["delivered_items"], 1);
+    assert_eq!(
+        recovered["budget"]["selected_item_bytes"].as_u64().unwrap() as usize,
+        item11_bytes
+    );
+    assert_eq!(collect_pack_ids(&recovered), vec![11]);
+    assert!(recovered["current_answer"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("INV-2026-0419"));
+
+    // 4. UTF-8 multi-byte boundary checks (excerpt_max_bytes inside 3-byte & 4-byte codepoints +
+    //    exact item byte straddle around UTF-8 item 11).
+    let mut utf8_req = checker_base.clone();
+    utf8_req.max_items = 1;
+    utf8_req.excerpt_max_bytes = Some(128); // cuts right inside 3-byte UTF-8 '日' in item 11!
+    let utf8_pack = eng_a.build_scoped_context_pack(&utf8_req).unwrap();
+    let utf8_item = find_pack_item(&utf8_pack, 11).unwrap();
+    let rendered = utf8_item["payload"].as_str().unwrap();
+    assert!(rendered.len() < 128, "must back off to valid UTF-8 char boundary");
+    assert!(std::str::from_utf8(rendered.as_bytes()).is_ok());
+    assert_eq!(utf8_item["excerpt_truncated"], true);
+    assert!(utf8_item["full_payload_bytes"].as_u64().unwrap() as usize > rendered.len());
+
+    let mut utf8_emoji_req = utf8_req.clone();
+    utf8_emoji_req.excerpt_max_bytes = Some(138); // cuts right inside 4-byte UTF-8 '📄' in item 11!
+    let utf8_emoji_pack = eng_a.build_scoped_context_pack(&utf8_emoji_req).unwrap();
+    let rendered_emoji = find_pack_item(&utf8_emoji_pack, 11).unwrap()["payload"]
+        .as_str()
+        .unwrap();
+    assert!(rendered_emoji.len() < 138, "must back off to valid 4-byte UTF-8 boundary");
+    assert!(std::str::from_utf8(rendered_emoji.as_bytes()).is_ok());
+    let utf8_item_bytes = utf8_pack["budget"]["selected_item_bytes"]
+        .as_u64()
+        .unwrap() as usize;
+    for (cap, expect_items) in [
+        (utf8_item_bytes - 1, 0),
+        (utf8_item_bytes, 1),
+        (utf8_item_bytes + 1, 1),
+    ] {
+        let mut r = utf8_req.clone();
+        r.max_bytes = cap;
+        let p = eng_a.build_scoped_context_pack(&r).unwrap();
+        assert_eq!(p["budget"]["delivered_items"], expect_items);
+        assert!(p["budget"]["selected_item_bytes"].as_u64().unwrap() as usize <= cap);
+        if expect_items == 0 {
+            assert_eq!(p["truncated"], true);
+            assert_eq!(p["next_cursor"], Value::Null);
+            assert_eq!(p["current_answer"], Value::Null);
+        }
+    }
+
+    // 5. Distinguish selected_item_bytes from total_payload_bytes + strict max_payload_bytes:
+    //    cannot fit (0-item impossible + 1-item impossible), exact fit, 1 byte over,
+    //    never dropping revocation or uncertainty!
+    let mut single_strict = checker_base.clone();
+    single_strict.max_items = 1;
+    single_strict.max_bytes = 64 * 1024;
+    let probe0 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(64 * 1024))
+        .unwrap();
+    let approx_total = probe0["budget"]["total_payload_bytes"].as_u64().unwrap() as usize;
+    let selected_1 = probe0["budget"]["selected_item_bytes"].as_u64().unwrap() as usize;
+    assert_eq!(
+        serde_json::to_vec(&probe0).unwrap().len(),
+        approx_total,
+        "total_payload_bytes must equal exact serialized recipient JSON bytes"
+    );
+    assert!(
+        approx_total > selected_1,
+        "total recipient payload ({approx_total}B) must exceed selected item bytes ({selected_1}B)"
+    );
+    assert_eq!(
+        probe0["budget"]["envelope_overhead_bytes"].as_u64().unwrap() as usize,
+        approx_total - selected_1
+    );
+
+    // Anchor exact 1-item deterministic `canonical_payload_bytes` (invariant to wall-clock `measured_cost_ms`).
+    let mut exact_total = probe0["budget"]["canonical_payload_bytes"].as_u64().unwrap() as usize;
+    for _ in 0..4 {
+        let p = eng_a
+            .build_scoped_context_pack_with_payload_budget(&single_strict, Some(exact_total))
+            .unwrap();
+        if p["budget"]["delivered_items"] == 1 {
+            let measured = p["budget"]["canonical_payload_bytes"].as_u64().unwrap() as usize;
+            if measured == exact_total {
+                break;
+            }
+            exact_total = measured;
+        } else {
+            exact_total += 1;
+        }
+    }
+
+    // (a) Envelope that cannot fit even 0 items (64B) MUST preserve uncertainty & mandatory metadata!
+    let tiny_env = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(64))
+        .unwrap();
+    assert_eq!(tiny_env["budget"]["delivered_items"], 0);
+    assert_eq!(tiny_env["budget"]["envelope_exceeds_max_payload_bytes"], true);
+    assert_eq!(tiny_env["budget"]["limiting_budget"], "max_payload_bytes");
+    assert!(tiny_env["budget"]["minimum_envelope_bytes"].as_u64().unwrap() > 64);
+    assert_eq!(tiny_env["applicability_uncertain"], true);
+    assert_eq!(tiny_env["coverage_disclosure"]["complete"], false);
+    assert_eq!(tiny_env["next_cursor"], Value::Null);
+    assert_eq!(tiny_env["current_answer"], Value::Null);
+    assert_eq!(tiny_env["authority_to_act"], false);
+    let tiny_reasons: Vec<&str> = tiny_env["coverage_disclosure"]["incomplete_reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(tiny_reasons.contains(&"payload_envelope_exceeds_max_payload_bytes"));
+    assert!(tiny_reasons.contains(&"restricted_or_revoked_supersessor"));
+
+    // (a2) Host revocation MUST NEVER be dropped even under max_payload_bytes = Some(1) & max_items = 0!
+    let mut revoked_tiny = single_strict.clone();
+    revoked_tiny.host_authority_revoked = true;
+    revoked_tiny.max_items = 0;
+    revoked_tiny.max_bytes = 0;
+    let revoked_res = eng_a
+        .build_scoped_context_pack_with_payload_budget(&revoked_tiny, Some(1))
+        .unwrap();
+    assert_eq!(revoked_res["status"], "denied_revoked");
+    assert_eq!(revoked_res["access_denied"], true);
+    assert_eq!(revoked_res["authority_to_act"], false);
+
+    // (b) Cannot fit 1st item under strict payload cap (0-item fits cleanly <= cap; summary NOT substituted!).
+    let under_cap = exact_total - 1;
+    let under_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(under_cap))
+        .unwrap();
+    let under_wire = serde_json::to_vec(&under_pack).unwrap().len();
+    assert_eq!(
+        under_wire,
+        under_pack["budget"]["total_payload_bytes"].as_u64().unwrap() as usize
+    );
+    assert!(
+        under_wire <= under_cap,
+        "0-item strict envelope ({under_wire}B) must fit within cap ({under_cap}B)"
+    );
+    assert_eq!(under_pack["budget"]["delivered_items"], 0);
+    assert_eq!(under_pack["budget"]["envelope_exceeds_max_payload_bytes"], false);
+    assert_eq!(under_pack["budget"]["limiting_budget"], "max_payload_bytes");
+    assert_eq!(under_pack["truncated"], true);
+    assert_eq!(under_pack["coverage_disclosure"]["complete"], false);
+    assert_eq!(under_pack["next_cursor"], Value::Null);
+    assert_eq!(under_pack["current_answer"], Value::Null);
+    assert_eq!(under_pack["applicability_uncertain"], true);
+    assert!(find_pack_item(&under_pack, 14).is_none());
+
+    // (c) Exact fit & 1 byte over on strict max_payload_bytes (zero wall-clock jitter!).
+    let exact_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(exact_total))
+        .unwrap();
+    let exact_wire = serde_json::to_vec(&exact_pack).unwrap().len();
+    assert_eq!(exact_pack["budget"]["delivered_items"], 1);
+    assert_eq!(
+        exact_wire,
+        exact_pack["budget"]["total_payload_bytes"].as_u64().unwrap() as usize
+    );
+    assert!(exact_wire <= exact_total);
+    assert_eq!(collect_pack_ids(&exact_pack), vec![11]);
+
+    let over_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&single_strict, Some(exact_total + 1))
+        .unwrap();
+    let over_wire = serde_json::to_vec(&over_pack).unwrap().len();
+    assert_eq!(over_pack["budget"]["delivered_items"], 1);
+    assert!(over_wire <= exact_total + 1);
+    assert_eq!(collect_pack_ids(&over_pack), vec![11]);
+
+    // 6. Independent Embedded + CLI + Native MCP parity on strict bounded pages & pinned continuation!
+    let mut strict_page_req = checker_base.clone();
+    strict_page_req.max_items = 1;
+    let strict_page_cap = Some(exact_total + 256);
+    let strict_page_json = memoria_core::views::PayloadBoundedContextPackRequest {
+        scoped: strict_page_req.clone(),
+        max_payload_bytes: strict_page_cap,
+    }
+    .to_json_value()
+    .unwrap();
+    let emb_p1 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&strict_page_req, strict_page_cap)
+        .unwrap();
+    let emb_b_p1 = eng_b
+        .build_scoped_context_pack_with_payload_budget(&strict_page_req, strict_page_cap)
+        .unwrap();
+    let cli_p1 = run_cli(&fx_b.0, &["context-pack"], Some(&strict_page_json), true);
+    let mcp_p1 = run_mcp_context_pack(&fx_b.0, strict_page_json.clone());
+    for (surface, p) in [
+        ("clone_b", &emb_b_p1),
+        ("cli", &cli_p1),
+        ("mcp", &mcp_p1),
+    ] {
+        assert_eq!(
+            p["selection_digest"], emb_p1["selection_digest"],
+            "{surface} page-1 selection_digest parity"
+        );
+        assert_eq!(p["budget"]["delivered_items"], 1, "{surface} page-1 items");
+        assert_eq!(collect_pack_ids(p), vec![11], "{surface} page-1 ids");
+        assert!(
+            p["budget"]["total_payload_bytes"].as_u64().unwrap() as usize <= exact_total + 256,
+            "{surface} page-1 strict payload cap"
+        );
+    }
+
+    // Zero-item incomplete page parity across Embedded, CLI, and Native MCP!
+    let cli_zero = run_cli(
+        &fx_b.0,
+        &["context-pack"],
+        Some(&serde_json::to_value(&squeeze_req).unwrap()),
+        true,
+    );
+    let mcp_zero = run_mcp_context_pack(&fx_b.0, serde_json::to_value(&squeeze_req).unwrap());
+    for (surface, p) in [("cli", &cli_zero), ("mcp", &mcp_zero)] {
+        assert_eq!(
+            p["selection_digest"], squeezed["selection_digest"],
+            "{surface} zero-item selection_digest parity"
+        );
+        assert_eq!(p["budget"]["delivered_items"], 0, "{surface} zero items");
+        assert_eq!(p["truncated"], true, "{surface} truncated");
+        assert_eq!(p["coverage_disclosure"]["complete"], false, "{surface} incomplete");
+        assert_eq!(p["next_cursor"], Value::Null, "{surface} null cursor");
+        assert_eq!(p["current_answer"], Value::Null, "{surface} null current_answer");
+    }
+
+    // 7. Old / expired grant isolation & cursor binding!
+    let active_grant = LibrarianGrant {
+        grant_id: "grant-checker-v1".into(),
+        caller_id: "principal-alex".into(),
+        audience: "checker".into(),
+        purpose: "verify csv export".into(),
+        permitted_projects: vec!["billing".into()],
+        max_sensitivity: 1,
+        allowed_actions: Set::from([LibrarianAction::Disclose]),
+        expires_at: 1_765_000_050,
+        ..Default::default()
+    };
+    let old_grant = LibrarianGrant {
+        grant_id: "grant-checker-old".into(),
+        expires_at: 1_764_999_000,
+        ..active_grant.clone()
+    };
+    let mut grant_req = strict_page_req.clone();
+    grant_req.grant = Some(active_grant.clone());
+    let grant_p1 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&grant_req, strict_page_cap)
+        .unwrap();
+    assert_eq!(grant_p1["budget"]["delivered_items"], 1);
+    let grant_cursor = grant_p1["next_cursor"].as_str().unwrap().to_owned();
+
+    // Swapping to an old grant with the active grant's cursor fails closed!
+    let mut old_grant_cursor_req = grant_req.clone();
+    old_grant_cursor_req.grant = Some(old_grant.clone());
+    old_grant_cursor_req.cursor = Some(grant_cursor.clone());
+    assert!(eng_a
+        .build_scoped_context_pack_with_payload_budget(&old_grant_cursor_req, strict_page_cap)
+        .unwrap_err()
+        .to_string()
+        .contains("STALE_OR_MISMATCHED_CURSOR"));
+
+    // Advancing clock past grant expiry denies all records with zero count leakage!
+    let mut expired_grant_req = grant_req.clone();
+    expired_grant_req.now_unix = Some(1_765_000_100);
+    let expired_pack = eng_a
+        .build_scoped_context_pack_with_payload_budget(&expired_grant_req, strict_page_cap)
+        .unwrap();
+    assert_eq!(expired_pack["budget"]["delivered_items"], 0);
+    assert_eq!(expired_pack["current_answer"], Value::Null);
+    assert_eq!(expired_pack["next_cursor"], Value::Null);
+    assert_eq!(expired_pack["denied_or_redacted_count"], Value::Null);
+    assert_eq!(expired_pack["coverage_disclosure"]["complete"], false);
+    assert!(expired_pack["coverage_disclosure"]["incomplete_reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == "grant_expired_or_denied"));
+
+    // 8. Correction between pages (rev1 -> rev2): pinned rev1 continuation stays consistent,
+    //    reusing rev1 cursor against rev2 fails closed, fresh rev2 query surfaces correction!
+    let checker_cursor_r1 = emb_p1["next_cursor"].as_str().unwrap().to_owned();
+    let cap2 = eng_a
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "billing-r2".into(),
+            sources: Map::new(),
+            times: Map::from([(2, "2026-12-20T10:30:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                20,
+                "Exported row correction (original): INV-2026-0419-REV2,Acme-€-東京,1425.50,settlement-reexported 📄",
+                3,
+                2,
+                &[1, 3, 7],
+                vec![edge(
+                    "supersedes",
+                    13,
+                    Some("corrected exported invoice row"),
+                    Some("checker"),
+                    Some("check://csv/export-rev2"),
+                    Some(&rev1),
+                )],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx_a.0, &rev2);
+
+    // Pinned rev1 continuation still deterministically advances to page 2 (item 12)!
+    let mut rev1_p2_req = strict_page_req.clone();
+    rev1_p2_req.cursor = Some(checker_cursor_r1.clone());
+    let rev1_p2 = eng_a
+        .build_scoped_context_pack_with_payload_budget(&rev1_p2_req, strict_page_cap)
+        .unwrap();
+    assert_eq!(rev1_p2["budget"]["page_offset"], 1);
+    assert_eq!(rev1_p2["budget"]["delivered_items"], 1);
+    assert_eq!(collect_pack_ids(&rev1_p2), vec![12]);
+
+    // Reusing rev1 cursor against rev2 MUST fail closed!
+    let mut stale_rev_cursor_req = rev1_p2_req.clone();
+    stale_rev_cursor_req.revision = rev2.clone();
+    assert!(eng_a
+        .build_scoped_context_pack_with_payload_budget(&stale_rev_cursor_req, strict_page_cap)
+        .unwrap_err()
+        .to_string()
+        .contains("STALE_OR_MISMATCHED_CURSOR"));
+
+    // Fresh query at rev2 with `since = rev1` exposes corrected exported row 20 and marks 13 superseded!
+    let mut rev2_req = checker_base.clone();
+    rev2_req.revision = rev2.clone();
+    rev2_req.since = Some(rev1.clone());
+    let rev2_pack = eng_a.build_scoped_context_pack(&rev2_req).unwrap();
+    let item20 = find_pack_item(&rev2_pack, 20).expect("corrected exported row 20 visible at rev2");
+    assert!(item20["payload"]
+        .as_str()
+        .unwrap()
+        .contains("INV-2026-0419-REV2"));
+    assert_eq!(item20["change"], "added");
+    assert!(rev2_pack["delta"]["superseded_or_withdrawn"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == 13));
+}
+
+fn run_mcp_context_pack_wire(store: &Path, arguments: Value) -> (usize, Value) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_memoria"));
+    for (k, _) in std::env::vars_os() {
+        let s = k.to_string_lossy();
+        if s.starts_with("GIT_") || s.starts_with("MEMORIA_") {
+            cmd.env_remove(k);
+        }
+    }
+    let mut child = cmd
+        .args([
+            "--store",
+            store.to_str().unwrap(),
+            "mcp",
+            "serve",
+            "--framing",
+            "jsonl",
+        ])
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn memoria mcp serve");
+    {
+        let stdin = child.stdin.as_mut().unwrap();
+        let init_msg = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": "2025-03-26"}
+        });
+        let call_msg = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {"name": "memoria_context_pack", "arguments": arguments}
+        });
+        let shut_msg = json!({"jsonrpc": "2.0", "id": 3, "method": "shutdown"});
+        writeln!(stdin, "{init_msg}").unwrap();
+        writeln!(stdin, "{call_msg}").unwrap();
+        writeln!(stdin, "{shut_msg}").unwrap();
+    }
+    let out = child.wait_with_output().expect("mcp wait");
+    assert!(
+        out.status.success(),
+        "mcp stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    let mut result_obj: Option<Value> = None;
+    for line in stdout.lines().filter(|l| !l.trim().is_empty()) {
+        let v: Value = serde_json::from_str(line).unwrap();
+        if v.get("id") == Some(&json!(2)) {
+            result_obj = Some(v["result"].clone());
+            break;
+        }
+    }
+    let res = result_obj.expect("missing MCP response id=2");
+    assert_eq!(res["isError"], false, "unexpected MCP error: {res}");
+    let text_len = res["content"][0]["text"].as_str().unwrap().len();
+    (text_len, res["structuredContent"].clone())
+}
+
+#[test]
+fn issue_305_fa1_mcp_exact_payload_budget_no_wrapper_overrun() {
+    let fx = init_repo("305-fa1-mcp-exact");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "mcp-exact".into(),
+            sources: Map::from([(1, "vault://billing/source".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([(1, "project:billing".into()), (2, "role:checker".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    1,
+                    "Accepted CSV schema row: invoice_id,customer_name,total_cents,status (INV-2026-8801)",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    2,
+                    "Independent expected export row: INV-2026-8801,Northwind,4900,settled",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    // Probe MCP 1-item payload size with generous cap first.
+    let probe_args = json!({
+        "revision": rev,
+        "accepted_tip": "main",
+        "project": "billing",
+        "role": "checker",
+        "query": "CSV schema INV-2026-8801",
+        "max_sensitivity": 1,
+        "max_items": 1,
+        "max_bytes": 65536,
+        "max_payload_bytes": 65536
+    });
+    let (probe_text_len, probe_sc) = run_mcp_context_pack_wire(&fx.0, probe_args.clone());
+    let probe_sc_len = serde_json::to_vec(&probe_sc).unwrap().len();
+    let probe_reported = probe_sc["budget"]["total_payload_bytes"].as_u64().unwrap() as usize;
+    assert_eq!(
+        probe_text_len, probe_reported,
+        "MCP text wire bytes ({probe_text_len}) MUST equal budget.total_payload_bytes ({probe_reported})"
+    );
+    assert_eq!(
+        probe_sc_len, probe_reported,
+        "MCP structuredContent bytes ({probe_sc_len}) MUST equal budget.total_payload_bytes ({probe_reported})"
+    );
+
+    // Stabilize exact 1-item MCP `canonical_payload_bytes` at matching `max_payload_bytes` digit width
+    // (5-digit probe `65536` vs 4-digit exact cap differs by 1 byte in `"max_payload_bytes"`).
+    let mut canonical_cap = probe_sc["budget"]["canonical_payload_bytes"]
+        .as_u64()
+        .expect("budget.canonical_payload_bytes must be present") as usize;
+    for _ in 0..4 {
+        let mut args = probe_args.clone();
+        args["max_payload_bytes"] = json!(canonical_cap);
+        let (_, sc) = run_mcp_context_pack_wire(&fx.0, args);
+        if sc["budget"]["delivered_items"] == 1 {
+            let measured = sc["budget"]["canonical_payload_bytes"].as_u64().unwrap() as usize;
+            if measured == canonical_cap {
+                break;
+            }
+            canonical_cap = measured;
+        } else {
+            canonical_cap += 1;
+        }
+    }
+    for (label, cap_bytes, expect_items) in [
+        ("exact_minus_1", canonical_cap - 1, 0u64),
+        ("exact_fit", canonical_cap, 1u64),
+        ("wire_plus_10", probe_text_len + 10, 1u64),
+    ] {
+        let mut args = probe_args.clone();
+        args["max_payload_bytes"] = json!(cap_bytes);
+        let (text_len, sc) = run_mcp_context_pack_wire(&fx.0, args);
+        let sc_len = serde_json::to_vec(&sc).unwrap().len();
+        let reported = sc["budget"]["total_payload_bytes"].as_u64().unwrap() as usize;
+        assert_eq!(sc["budget"]["delivered_items"], expect_items, "{label}");
+        assert_eq!(text_len, reported, "{label}: text_len == total_payload_bytes");
+        assert_eq!(sc_len, reported, "{label}: sc_len == total_payload_bytes");
+        assert!(
+            text_len <= cap_bytes,
+            "{label}: MCP wire bytes ({text_len}) MUST NEVER exceed max_payload_bytes ({cap_bytes})"
+        );
+    }
+}
+
+#[test]
+fn issue_305_fa3_grant_expiry_fails_closed_when_now_unix_omitted_or_zero() {
+    let fx = init_repo("305-fa3-grant-clock");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "grant-clock".into(),
+            sources: Map::from([(1, "vault://billing/secret".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([(1, "project:billing".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                1,
+                "GRANT_CLOCK_CANARY_305 invoice ledger entry",
+                1,
+                1,
+                &[1],
+                vec![],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    // Case A: Expired grant (expires_at = 1_700_000_000) with now_unix: None MUST FAIL CLOSED!
+    let expired_grant = LibrarianGrant {
+        grant_id: "grant-expired-no-clock".into(),
+        caller_id: "reader-a".into(),
+        audience: "checker".into(),
+        purpose: "audit".into(),
+        permitted_projects: vec!["billing".into()],
+        max_sensitivity: 1,
+        allowed_actions: Set::from([LibrarianAction::Disclose]),
+        expires_at: 1_700_000_000,
+        ..Default::default()
+    };
+    let pack_expired_no_clock = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            query: Some("GRANT_CLOCK_CANARY_305".into()),
+            grant: Some(expired_grant),
+            now_unix: None,
+            redact_omitted_counts: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(
+        pack_expired_no_clock["budget"]["delivered_items"], 0,
+        "omitting now_unix with a grant MUST fail closed and disclose 0 items"
+    );
+    assert!(!pack_expired_no_clock.to_string().contains("GRANT_CLOCK_CANARY_305"));
+    assert_eq!(pack_expired_no_clock["coverage_disclosure"]["complete"], false);
+    assert!(pack_expired_no_clock["coverage_disclosure"]["incomplete_reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == "grant_expired_or_denied"));
+
+    // Case B: Zero-expiry grant (expires_at = 0) with now_unix: None MUST report complete: false!
+    let zero_expiry_grant = LibrarianGrant {
+        grant_id: "grant-zero-exp".into(),
+        caller_id: "reader-a".into(),
+        audience: "checker".into(),
+        purpose: "audit".into(),
+        permitted_projects: vec!["billing".into()],
+        max_sensitivity: 1,
+        allowed_actions: Set::from([LibrarianAction::Disclose]),
+        expires_at: 0,
+        ..Default::default()
+    };
+    let pack_zero_exp = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            query: Some("GRANT_CLOCK_CANARY_305".into()),
+            grant: Some(zero_expiry_grant),
+            now_unix: None,
+            redact_omitted_counts: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(pack_zero_exp["budget"]["delivered_items"], 0);
+    assert_eq!(
+        pack_zero_exp["coverage_disclosure"]["complete"], false,
+        "zero-expiry denied grant MUST report coverage_disclosure.complete == false"
+    );
+    assert!(pack_zero_exp["coverage_disclosure"]["incomplete_reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == "grant_expired_or_denied"));
+}
+
+#[test]
+fn issue_305_fa4_ibc_addressed_messages_respect_max_bytes_and_payload_cap() {
+    let fx = init_repo("305-fa4-ibc-budget");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "ibc-budget".into(),
+            sources: Map::from([(1, "ibc://sender-bob/msg".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:atlas".into()),
+                (2, "to:alice".into()),
+                (3, "ibc".into()),
+                (4, "role:checker".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    1,
+                    "IBC_BODY_CANARY_305_FULL_DIRECTED_MESSAGE_TEXT_SHOULD_NOT_BYPASS_ZERO_BYTES",
+                    1,
+                    1,
+                    &[1, 2, 3, 4],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    2,
+                    "Normal atlas checker specification note",
+                    1,
+                    1,
+                    &[1, 4],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    // 1. max_bytes = 0 with max_items = 1 + recipient = "alice" MUST NOT emit full IBC message text!
+    let zero_bytes_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("atlas".into()),
+            role: Some("checker".into()),
+            recipient: Some("alice".into()),
+            include_ibc: true,
+            max_sensitivity: Some(1),
+            max_items: 1,
+            max_bytes: 0,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(
+        zero_bytes_pack["addressed_messages"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0,
+        "addressed_messages.items MUST be empty when max_bytes == 0"
+    );
+    assert!(
+        !zero_bytes_pack
+            .to_string()
+            .contains("IBC_BODY_CANARY_305_FULL_DIRECTED_MESSAGE_TEXT_SHOULD_NOT_BYPASS_ZERO_BYTES"),
+        "max_bytes == 0 MUST NOT leak IBC message text"
+    );
+    assert_eq!(zero_bytes_pack["truncated"], true);
+    assert_eq!(zero_bytes_pack["coverage_disclosure"]["complete"], false);
+
+    // 2. Tight max_payload_bytes that can fit the 0-item envelope without IBC text MUST trim IBC items
+    //    and fit cleanly <= max_payload_bytes!
+    let empty_ibc_env_bytes = serde_json::to_vec(&zero_bytes_pack).unwrap().len();
+    let strict_cap = empty_ibc_env_bytes + 64;
+    let tight_payload_pack = eng
+        .build_scoped_context_pack_with_payload_budget(
+            &ScopedContextPackRequest {
+                revision: rev.clone(),
+                accepted_tip: Some("main".into()),
+                project: Some("atlas".into()),
+                role: Some("checker".into()),
+                recipient: Some("alice".into()),
+                include_ibc: true,
+                max_sensitivity: Some(1),
+                max_items: 4,
+                max_bytes: 16_384,
+                ..Default::default()
+            },
+            Some(strict_cap),
+        )
+        .unwrap();
+    assert!(
+        serde_json::to_vec(&tight_payload_pack).unwrap().len() <= strict_cap,
+        "tight max_payload_bytes MUST trim IBC messages rather than overflowing envelope"
+    );
+    assert!(
+        !tight_payload_pack
+            .to_string()
+            .contains("IBC_BODY_CANARY_305_FULL_DIRECTED_MESSAGE_TEXT_SHOULD_NOT_BYPASS_ZERO_BYTES")
+    );
+}
+
+#[test]
+fn issue_305_rg1_evaluate_view_first_row_checked_byte_guard() {
+    let fx = init_repo("305-rg1-view-first-row");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "view-first-row".into(),
+            sources: Map::from([(1, "vault://ops/view".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([(1, "project:ops".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                1,
+                "OVERSIZED_VIEW_FIRST_ROW_PAYLOAD_EXCEEDS_TINY_MAX_BYTES_CAP_305",
+                1,
+                1,
+                &[1],
+                vec![],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    let out = eng
+        .evaluate_view(&memoria::views::ViewEvalRequest {
+            revision: rev,
+            accepted_tip: Some("main".into()),
+            descriptor: memoria::views::ViewDescriptor {
+                schema_version: memoria::views::VIEW_SCHEMA_VERSION.into(),
+                view_id: "rg1-first-row-guard".into(),
+                name: "RG-1 first row byte guard".into(),
+                description: String::new(),
+                filter: None,
+                as_of_valid: None,
+                as_of_known: None,
+                time_window_start: None,
+                time_window_end: None,
+                fields: vec!["node_id".into(), "payload".into()],
+                sort: vec![],
+                group_by: None,
+                aggregates: vec![],
+                computed_fields: vec![],
+                presentation: memoria::views::ViewPresentation::Table,
+                layout: Map::new(),
+                bounds: memoria::views::ViewBounds {
+                    limit: 5,
+                    max_bytes: 32,
+                    ..Default::default()
+                },
+            },
+            cursor: None,
+            max_sensitivity: Some(1),
+            grant: None,
+            now_unix: Some(1_765_000_000),
+            project: Some("ops".into()),
+            redact_omitted_counts: true,
+            format: memoria::views::ViewOutputFormat::Json,
+        })
+        .unwrap();
+    assert_eq!(
+        out["returned"], 0,
+        "evaluate_view MUST NOT emit an oversized first row when max_bytes cannot fit it"
+    );
+    assert_eq!(out["rows"].as_array().unwrap().len(), 0);
+    assert_eq!(out["coverage"], "partial");
+    assert_eq!(
+        out["next_cursor"],
+        Value::Null,
+        "evaluate_view MUST NOT emit a non-advancing cursor when 0 rows fit"
+    );
+}
+
+#[test]
+fn issue_305_rg2_scope_constrained_redacts_omitted_counts_for_project_and_role() {
+    let fx = init_repo("305-rg2-scope-redact");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "scope-redact".into(),
+            sources: Map::from([(1, "vault://multi/notes".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:alpha".into()),
+                (2, "role:checker".into()),
+                (3, "project:beta".into()),
+                (4, "role:maker".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    1,
+                    "Alpha checker note visible",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    2,
+                    "Beta maker secret excluded by project+role scope",
+                    1,
+                    1,
+                    &[3, 4],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    // Constrained ONLY by project + role (NO max_sensitivity, NO grant!) + redact_omitted_counts: true
+    let pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev,
+            accepted_tip: Some("main".into()),
+            project: Some("alpha".into()),
+            role: Some("checker".into()),
+            max_sensitivity: None,
+            grant: None,
+            redact_omitted_counts: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(
+        pack["scope_constrained"], true,
+        "project+role scoping MUST set scope_constrained = true"
+    );
+    assert_eq!(
+        pack["denied_or_redacted_count"],
+        Value::Null,
+        "redact_omitted_counts: true MUST redact omitted counts when constrained by project+role"
+    );
+}
+
+#[test]
+fn issue_305_fa2_measured_cost_ms_invariance() {
+    let fx = init_repo("305-fa2-cost-invariance");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "cost-invariance".into(),
+            sources: Map::from([(1, "vault://billing/source".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([(1, "project:billing".into()), (2, "role:checker".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    1,
+                    "Deterministic invoice row A: INV-2026-9910,Acme,1200.00,paid",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    2,
+                    "Deterministic invoice row B: INV-2026-9911,Northwind,4400.00,open",
+                    1,
+                    1,
+                    &[1, 2],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    let req = ScopedContextPackRequest {
+        revision: rev,
+        accepted_tip: Some("main".into()),
+        project: Some("billing".into()),
+        role: Some("checker".into()),
+        query: Some("invoice INV-2026".into()),
+        max_sensitivity: Some(1),
+        max_items: 1,
+        max_bytes: 65536,
+        ..Default::default()
+    };
+
+    // Stabilize exact 1-item `canonical_payload_bytes`
+    let probe = eng
+        .build_scoped_context_pack_with_options(
+            &req,
+            &memoria_core::views::ContextPackExecutionOptions {
+                max_payload_bytes: Some(65536),
+                extra_envelope_fields: vec![],
+                elapsed_ms_override: Some(0),
+            },
+        )
+        .unwrap();
+    let mut exact_canonical = probe["budget"]["canonical_payload_bytes"].as_u64().unwrap() as usize;
+    for _ in 0..4 {
+        let p = eng
+            .build_scoped_context_pack_with_options(
+                &req,
+                &memoria_core::views::ContextPackExecutionOptions {
+                    max_payload_bytes: Some(exact_canonical),
+                    extra_envelope_fields: vec![],
+                    elapsed_ms_override: Some(0),
+                },
+            )
+            .unwrap();
+        if p["budget"]["delivered_items"] == 1 {
+            let measured = p["budget"]["canonical_payload_bytes"].as_u64().unwrap() as usize;
+            if measured == exact_canonical {
+                break;
+            }
+            exact_canonical = measured;
+        } else {
+            exact_canonical += 1;
+        }
+    }
+
+    // Across 0ms, 9ms (1 digit), 10ms (2 digits), and 999_999ms (6 digits), selection &
+    // `selection_digest` MUST be 100% invariant at exact_canonical - 1, exact_canonical, and +1,
+    // and actual wire bytes MUST equal `budget.total_payload_bytes` and NEVER exceed the cap!
+    for (label, cap_bytes, expect_items) in [
+        ("canonical_minus_1", exact_canonical - 1, 0u64),
+        ("canonical_exact", exact_canonical, 1u64),
+        ("canonical_plus_1", exact_canonical + 1, 1u64),
+    ] {
+        let mut baseline_digest: Option<String> = None;
+        let mut baseline_canonical: Option<u64> = None;
+        let mut baseline_cursor: Option<Value> = None;
+        for ms in [0u64, 9, 10, 999_999] {
+            let pack = eng
+                .build_scoped_context_pack_with_options(
+                    &req,
+                    &memoria_core::views::ContextPackExecutionOptions {
+                        max_payload_bytes: Some(cap_bytes),
+                        extra_envelope_fields: vec![],
+                        elapsed_ms_override: Some(ms),
+                    },
+                )
+                .unwrap();
+            let wire_len = serde_json::to_vec(&pack).unwrap().len();
+            let reported = pack["budget"]["total_payload_bytes"].as_u64().unwrap() as usize;
+            assert_eq!(pack["measured_cost_ms"], ms, "{label} ms={ms}");
+            assert_eq!(pack["budget"]["delivered_items"], expect_items, "{label} ms={ms}");
+            assert_eq!(wire_len, reported, "{label} ms={ms}: wire == total_payload_bytes");
+            assert!(
+                wire_len <= cap_bytes,
+                "{label} ms={ms}: wire ({wire_len}B) MUST NEVER exceed cap ({cap_bytes}B)"
+            );
+            let dig = pack["selection_digest"].as_str().unwrap().to_owned();
+            let can = pack["budget"]["canonical_payload_bytes"].as_u64().unwrap();
+            if let Some(ref b) = baseline_digest {
+                assert_eq!(&dig, b, "{label} ms={ms}: selection_digest MUST be wall-clock invariant");
+                assert_eq!(Some(can), baseline_canonical, "{label} ms={ms}: canonical_payload_bytes invariant");
+                assert_eq!(Some(pack["next_cursor"].clone()), baseline_cursor, "{label} ms={ms}: next_cursor invariant");
+            } else {
+                baseline_digest = Some(dig);
+                baseline_canonical = Some(can);
+                baseline_cursor = Some(pack["next_cursor"].clone());
+            }
+        }
+    }
+}
+
+#[test]
+fn issue_305_fa6_active_grant_policy_enforced_on_ibc_addressed_messages() {
+    let fx = init_repo("305-fa6-ibc-grant");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "ibc-grant".into(),
+            sources: Map::from([(1, "ibc://sender-bob/msg".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "to:alice".into()),
+                (3, "ibc".into()),
+                (4, "role:checker".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                1,
+                "SENSITIVE_BILLING_IBC_CANARY_FA6 restricted sensitivity-2 message to Alice",
+                1,
+                1,
+                &[1, 2, 3, 4],
+                vec![],
+                &[("sensitivity", 2), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    // Active (non-expired) grant with max_sensitivity: 0, permitted_projects: ["other-project-only"],
+    // and EMPTY allowed_actions MUST NOT disclose sensitivity-2 billing IBC message!
+    let restrictive_active_grant = LibrarianGrant {
+        grant_id: "grant-restrictive-active".into(),
+        caller_id: "reader-alice".into(),
+        audience: "checker".into(),
+        purpose: "narrow audit".into(),
+        permitted_projects: vec!["other-project-only".into()],
+        max_sensitivity: 0,
+        allowed_actions: Set::new(),
+        expires_at: 2_000_000_000,
+        ..Default::default()
+    };
+    let pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev,
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            role: Some("checker".into()),
+            recipient: Some("alice".into()),
+            include_ibc: true,
+            grant: Some(restrictive_active_grant),
+            now_unix: Some(1_798_000_000),
+            redact_omitted_counts: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(pack["budget"]["delivered_items"], 0);
+    assert_eq!(
+        pack["addressed_messages"]["items"].as_array().unwrap().len(),
+        0,
+        "active restrictive LibrarianGrant MUST suppress unauthorized IBC items"
+    );
+    assert_eq!(
+        pack["addressed_messages"]["outstanding"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0,
+        "active restrictive LibrarianGrant MUST suppress unauthorized IBC outstanding entries"
+    );
+    assert!(
+        !pack.to_string().contains("SENSITIVE_BILLING_IBC_CANARY_FA6"),
+        "unauthorized IBC canary MUST NOT appear anywhere in response"
+    );
+}
+
+#[test]
+fn issue_305_fa8_withdrawn_restricted_reference_never_leaks_node_id() {
+    let fx = init_repo("305-fa8-withdrawn-ref");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap1 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "ref-v1".into(),
+            sources: Map::from([(1, "vault://sec/walkthrough".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "walkthrough".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                77,
+                "SENSITIVITY_3_WALKTHROUGH_CANARY_FA8 restricted internal playbook",
+                1,
+                1,
+                &[1, 2],
+                vec![],
+                &[
+                    ("sensitivity", 3),
+                    ("confidence", 3),
+                    ("node_kind", 6),
+                    ("derivation_kind", 0),
+                ],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev1);
+
+    // Withdraw sensitivity-3 walkthrough node 77 in rev2
+    let cap2 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "ref-v2".into(),
+            sources: Map::new(),
+            times: Map::from([(2, "2026-12-20T11:00:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                78,
+                "Withdraw restricted walkthrough 77",
+                1,
+                2,
+                &[1],
+                vec![edge("withdraws", 77, Some("retired"), Some("sec"), None, Some(&rev1))],
+                &[("sensitivity", 3), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev2);
+
+    // Case A: max_sensitivity: Some(0), redact_omitted_counts: true MUST NOT leak withdrawn sens-3 node 77!
+    let low_sens_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            max_sensitivity: Some(0),
+            redact_omitted_counts: true,
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let low_wts = low_sens_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        low_wts.iter().all(|w| w["node_id"] != 77),
+        "max_sensitivity=0 MUST NOT leak withdrawn sensitivity-3 walkthrough node_id 77: {low_wts:?}"
+    );
+    assert!(!low_sens_pack.to_string().contains("SENSITIVITY_3_WALKTHROUGH_CANARY_FA8"));
+
+    // Case B: expired/clockless grant (now_unix: None) MUST NOT leak withdrawn sens-3 node 77!
+    let expired_grant = LibrarianGrant {
+        grant_id: "grant-exp-ref".into(),
+        caller_id: "reader-x".into(),
+        audience: "checker".into(),
+        purpose: "audit".into(),
+        permitted_projects: vec!["billing".into()],
+        max_sensitivity: 3,
+        allowed_actions: Set::from([LibrarianAction::Disclose]),
+        expires_at: 1_700_000_000,
+        ..Default::default()
+    };
+    let exp_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            grant: Some(expired_grant),
+            now_unix: None,
+            redact_omitted_counts: true,
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let exp_wts = exp_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        exp_wts.iter().all(|w| w["node_id"] != 77),
+        "expired/clockless grant MUST NOT leak withdrawn sensitivity-3 walkthrough node_id 77: {exp_wts:?}"
+    );
+
+    // Case C: Authorized sensitivity-3 caller (no expired grant) MAY still observe withdrawn status for 77!
+    let auth_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2,
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            max_sensitivity: Some(3),
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let auth_wts = auth_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        auth_wts
+            .iter()
+            .any(|w| w["node_id"] == 77 && w["reference_status"] == "withdrawn"),
+        "authorized sensitivity-3 caller should still observe withdrawn reference status"
+    );
+}
+
+#[test]
+fn issue_305_rg6_negative_now_unix_fails_closed_for_grant() {
+    let fx = init_repo("305-rg6-neg-clock");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "neg-clock".into(),
+            sources: Map::from([(1, "vault://billing/secret".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "to:alice".into()),
+                (3, "ibc".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                1,
+                "NEGATIVE_CLOCK_CANARY_RG6 secret billing message",
+                1,
+                1,
+                &[1, 2, 3],
+                vec![],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    for exp in [0i64, 1_700_000_000i64] {
+        let g = LibrarianGrant {
+            grant_id: format!("grant-neg-{exp}"),
+            caller_id: "alice".into(),
+            audience: "alice".into(),
+            purpose: "audit".into(),
+            permitted_projects: vec!["billing".into()],
+            max_sensitivity: 1,
+            allowed_actions: Set::from([LibrarianAction::Disclose]),
+            expires_at: exp,
+            ..Default::default()
+        };
+        let pack = eng
+            .build_scoped_context_pack(&ScopedContextPackRequest {
+                revision: rev.clone(),
+                accepted_tip: Some("main".into()),
+                project: Some("billing".into()),
+                recipient: Some("alice".into()),
+                include_ibc: true,
+                grant: Some(g),
+                now_unix: Some(-1),
+                redact_omitted_counts: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(
+            pack["budget"]["delivered_items"], 0,
+            "negative now_unix (-1) with expires_at={exp} MUST fail closed with 0 items"
+        );
+        assert_eq!(
+            pack["addressed_messages"]["items"].as_array().unwrap().len(),
+            0,
+            "negative now_unix (-1) MUST fail closed with 0 IBC items"
+        );
+        assert!(!pack.to_string().contains("NEGATIVE_CLOCK_CANARY_RG6"));
+        assert_eq!(pack["coverage_disclosure"]["complete"], false);
+        let reasons: Vec<&str> = pack["coverage_disclosure"]["incomplete_reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(reasons.contains(&"grant_expired_or_denied"));
+        assert!(reasons.contains(&"grant_clock_missing"));
+    }
+}
+
+#[test]
+fn issue_305_reg1_ibc_advisories_and_citations_preserved_when_authorized_and_filtered_when_denied() {
+    let fx = init_repo("305-reg1-ibc-adv-cite");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    // rev1:
+    //  - 10: billing upstream spec (sens 1)
+    //  - 11: billing advisory cited note (sens 1)
+    //  - 12: IBC directed message to Alice (`depends_on` 10 AND `informed_by` 11, sens 1)
+    //  - 13: restricted upstream spec (sens 2)
+    //  - 14: IBC directed message to Alice (`depends_on` 13 AND `informed_by` 13, sens 1)
+    let cap1 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "reg1-r1".into(),
+            sources: Map::from([(1, "ibc://sender-bob/msg".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "to:alice".into()),
+                (3, "ibc".into()),
+                (4, "role:checker".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    10,
+                    "Billing upstream schema v1",
+                    1, 1, &[1, 4], vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    11,
+                    "Billing cited pricing note v1",
+                    1, 1, &[1, 4], vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    12,
+                    "IBC to Alice: verify invoice pipeline depending on 10 and citing 11",
+                    1, 1, &[1, 2, 3, 4],
+                    vec![
+                        edge("depends_on", 10, None, Some("bob"), None, None),
+                        edge("informed_by", 11, None, Some("bob"), None, None),
+                    ],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    13,
+                    "RESTRICTED_UPSTREAM_REG1 sensitivity-2 internal threshold",
+                    1, 1, &[1, 4], vec![],
+                    &[("sensitivity", 2), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    14,
+                    "IBC to Alice: follow up on restricted upstream 13",
+                    1, 1, &[1, 2, 3, 4],
+                    vec![
+                        edge("depends_on", 13, None, Some("bob"), None, None),
+                        edge("informed_by", 13, None, Some("bob"), None, None),
+                    ],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev1);
+
+    // rev2: supersede 10 -> 20 (sens 1), supersede 11 -> 21 (sens 1), supersede 13 -> 23 (sens 2)
+    let cap2 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "reg1-r2".into(),
+            sources: Map::new(),
+            times: Map::from([(2, "2026-12-20T11:00:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    20,
+                    "Billing upstream schema v2",
+                    1, 2, &[1, 4],
+                    vec![edge("supersedes", 10, Some("updated"), Some("lead"), None, Some(&rev1))],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    21,
+                    "Billing cited pricing note v2",
+                    1, 2, &[1, 4],
+                    vec![edge("supersedes", 11, Some("updated"), Some("lead"), None, Some(&rev1))],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    23,
+                    "RESTRICTED_UPSTREAM_REG1 v2 sensitivity-2",
+                    1, 2, &[1, 4],
+                    vec![edge("supersedes", 13, Some("updated"), Some("lead"), None, Some(&rev1))],
+                    &[("sensitivity", 2), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev2);
+
+    // 1. Authorized sens-1 reader MUST receive dependency_advisories for 12->10(->20) AND
+    //    non_propagating_citations for 12->11, while sens-2 nodes 13/23 MUST NOT leak!
+    let auth_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            role: Some("checker".into()),
+            recipient: Some("alice".into()),
+            include_ibc: true,
+            max_sensitivity: Some(1),
+            since: Some(rev1.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+    let advs = auth_pack["addressed_messages"]["dependency_advisories"]
+        .as_array()
+        .unwrap();
+    let cites = auth_pack["addressed_messages"]["non_propagating_citations"]
+        .as_array()
+        .unwrap();
+    assert!(
+        advs.iter().any(|a| {
+            a["dependent_node_id"] == 12
+                && a["changed_upstreams"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|u| u["upstream_node_id"] == 10 && u["superseded_by"] == json!([20]))
+        }),
+        "authorized dependency_advisories for 12->10(->20) MUST be preserved: {advs:?}"
+    );
+    assert!(
+        cites
+            .iter()
+            .any(|c| c["citing_node_id"] == 12 && c["cited_node_id"] == 11),
+        "authorized non_propagating_citations for 12->11 MUST be preserved: {cites:?}"
+    );
+    assert!(
+        advs.iter().all(|a| a["dependent_node_id"] != 14),
+        "unauthorized sens-2 upstream 13 MUST NOT leak in dependency_advisories: {advs:?}"
+    );
+    assert!(
+        cites.iter().all(|c| c["cited_node_id"] != 13),
+        "unauthorized sens-2 cited node 13 MUST NOT leak in non_propagating_citations: {cites:?}"
+    );
+
+    // 2. Restrictive active grant (max_sensitivity: 0) MUST withhold ALL advisories & citations!
+    let deny_grant = LibrarianGrant {
+        grant_id: "grant-deny-adv".into(),
+        caller_id: "alice".into(),
+        audience: "checker".into(),
+        purpose: "audit".into(),
+        permitted_projects: vec!["billing".into()],
+        max_sensitivity: 0,
+        allowed_actions: Set::from([LibrarianAction::Disclose]),
+        expires_at: 2_000_000_000,
+        ..Default::default()
+    };
+    let denied_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2,
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            role: Some("checker".into()),
+            recipient: Some("alice".into()),
+            include_ibc: true,
+            grant: Some(deny_grant),
+            now_unix: Some(1_798_000_000),
+            since: Some(rev1),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(denied_pack["addressed_messages"]["dependency_advisories"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert!(denied_pack["addressed_messages"]["non_propagating_citations"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn issue_305_fa9_unscoped_withdrawn_reference_not_leaked_into_project_pack() {
+    let fx = init_repo("305-fa9-unscoped-ref");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    // rev1: unscoped (NO project:* label!) walkthrough NodeKind::Reference 88 (sens 1)
+    let cap1 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "fa9-r1".into(),
+            sources: Map::from([(1, "vault://global/walkthrough".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([(1, "walkthrough".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                88,
+                "UNSCOPED_WALKTHROUGH_CANARY_FA9 no project label",
+                1,
+                1,
+                &[1],
+                vec![],
+                &[
+                    ("sensitivity", 1),
+                    ("confidence", 3),
+                    ("node_kind", 6),
+                    ("derivation_kind", 0),
+                ],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev1);
+
+    // rev2: withdraw unscoped walkthrough 88
+    let cap2 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "fa9-r2".into(),
+            sources: Map::new(),
+            times: Map::from([(2, "2026-12-20T11:00:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                89,
+                "Withdraw unscoped walkthrough 88",
+                1,
+                2,
+                &[1],
+                vec![edge("withdraws", 88, Some("retired"), Some("ops"), None, Some(&rev1))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev2);
+
+    // Project-scoped query (`project: Some("billing")`) MUST NOT leak unscoped withdrawn node 88!
+    let billing_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            max_sensitivity: Some(1),
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let wts = billing_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        wts.iter().all(|w| w["node_id"] != 88),
+        "project=billing pack MUST NOT leak unscoped withdrawn walkthrough node 88: {wts:?}"
+    );
+
+    // Unscoped query (`project: None`) MAY still observe withdrawn walkthrough 88!
+    let unscoped_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2,
+            accepted_tip: Some("main".into()),
+            project: None,
+            max_sensitivity: Some(1),
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(unscoped_pack["walkthrough_references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|w| w["node_id"] == 88 && w["reference_status"] == "withdrawn"));
 }

@@ -89,3 +89,20 @@ Both arms executed offline against the **exact identical** real Git-backed Memor
 4. **Shared-Lineage Collapse:** Repeated copies (`301..305`) collapsed to `<= 1` independent origin while `306` retained `2` independent external origins.
 5. **Deterministic Replay & Direct Lookup Invariance:** Repeated runs in both arms had `1.0000` rank stability; historic replay at `rev_v1` returned `401` unchanged after `rev_v2`; direct `engine.lookup(&rev_v2, "networking", 0)` preserved `401` unchanged.
 6. **Abstention Accuracy:** `1.0000` (`3/3` on `F3`, `G1`, `G2`) in both arms.
+
+---
+
+## Versioned Rescore (`memoria.outcome_scoring.v2_pinned_fixture`, `#288`)
+
+To close the `#288` actor-label scoring defect without altering the canonical record storage layout or overwriting the historical `v1` baseline above, `tests/qualification_230_outcome_recall.rs` replaces the `v1` actor-label heuristic (`!asserted_by.starts_with("model")`) with `resolve_independent_outcome_edge` against an independently pinned, permitted `PinnedOutcomeFixture` matching originating `attempt_id`, `pinned_revision`, canonical edge kind, `ObservedOutcomeResult` (`Passed`, `Failed`, `StoppedUnknown`), witness record digest, permission/withdrawal status, and maker-independence lineage (zero URI fetches, zero actor-label trust).
+
+| Scoring Version | Frozen 24-Query Corpus Verdict | `rarely_used_decisive` R@1 / MRR | `frequently_retrieved_wrong_stale` R@1 / MRR | `repeated_copies_shared_lineage` R@1 / MRR | `explicit_corrections_withdrawals` R@1 / MRR | `cold_start_no_feedback` Regressions (`0.10` / `0.40`) | Unpinned `"ci"` / `"reviewer"` Edge Credit | Copied Maker Verdict Support | Storage Format Changed |
+| --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- |
+| `v1_actor_label_heuristic` (historical) | `retain_shipped_ranking` | `0.0000` / `0.5000` | `1.0000` / `1.0000` | `0.6667` / `0.8333` | `1.0000` / `1.0000` | `0` / `1` (`-0.5000` MRR Δ) | False positive (`1`) | Vulnerable if relabeled | No |
+| `v2_pinned_fixture` (`#288` rescore) | `retain_shipped_ranking` (unchanged) | `0.0000` / `0.5000` | `1.0000` / `1.0000` | `0.6667` / `0.8333` | `1.0000` / `1.0000` | `0` / `1` (`-0.5000` MRR Δ) | **`0`** (rejected) | **`0`** (rejected) | No |
+
+### Additional `#288` Qualification Controls Verified in `tests/qualification_230_outcome_recall.rs`
+1. **Unresolved actor-label negative control (`issue_288_unresolved_outcome_is_not_independent_by_actor_label`):** `verified_by` and `contradicts` edges referencing an unpinned `"run://missing/42"` receive zero independent weight across all actor labels (`"model-maker"`, `"ci"`, `"reviewer"`).
+2. **Stopped attempt vs observed failure vs pre-repair prediction vs verified remedy (`issue_288_stopped_attempt_vs_observed_failure_and_remedy_sequence`):** At one pinned objective (`OBJ-CSV-88`) with distinct attempt IDs, Attempt 1 timeout resolves as `StoppedUnknown` (`0` failure origins, `0` success origins), Attempt 2 row-check failure resolves as `ObservedFailure` (`1` failure origin), pre-repair prediction strictly precedes Attempt 3 in Git ancestry, and Attempt 3 passing repair resolves as `VerifiedRemedy` (`412/412` measured result) without relabeling Attempt 1 or Attempt 2; verified across both no-gain and later-withdrawn-verification variants.
+3. **Distinct origins, actor renaming, duplicate summaries, maker-verdict copy & cold-client retraction (`issue_288_distinct_origins_actor_rename_maker_copy_and_cold_retraction`):** Repeating one positive and one negative independent observation across renamed actors and two paraphrased summaries each counts each origin exactly once (`1` positive, `1` negative); copying a maker-authored verdict into a second session under a different display name adds `0` support while keeping unresolved claims visible as claims; retracting the positive observation drops positive support (including its derived summaries) `1 -> 0` on a fresh cold clone while preserving historical readback, explicit `supersedes` correction links, `[REDACTED]` exclusion, and `authority_to_act: false`.
+

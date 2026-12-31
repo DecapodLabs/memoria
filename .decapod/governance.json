@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
+    "accepted_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,55 +140,118 @@
     }
   },
   "change": {
-    "id": "change_01MB5TTM88ZMGDDGJVJSDB4HBG",
-    "base_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
+    "id": "change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+    "base_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim-308-section-a-grounding": {
-      "statement": "check_draft_grounding resolves SI/IEC dimensional unit equivalence (45s vs 45000ms), flags transpositions (54s) and unit mismatches (45ms), reports unsupported quantitative grammar honestly (unknown_requires_agent_judgment), and clean-reader verification confirms no sensitivity widening, no self-corroboration, and no authority from elevated confidence.",
-      "falsifier": "Any Section A dimensional equivalence, unsupported grammar, pre-promotion accepted-tip, or 4-variant clean-reader check in qualification_308_section_a_grounding_dimensional_units_and_clean_publication fails.",
+    "memoria-288-pinned-fixture-outcome-resolution": {
+      "statement": "Outcome qualification replaces actor-label heuristics with pinned-fixture resolution over attempt, revision, edge kind, observed result, witness digest, permission/withdrawal, and maker-independent lineage while separating stopped attempts from observed failures and verified remedies and reporting a versioned rescore.",
+      "falsifier": "Any unpinned reference or copied maker verdict receiving independent credit via actor label, any timeout/stop relabeled as failure or success, any duplicate summary inflating distinct origin counts, or any storage-format mutation.",
       "status": "supported",
       "proof_refs": [
-        "tests/knowledge_qualification/qualification_308_convergence.rs#qualification_308_section_a_grounding_dimensional_units_and_clean_publication"
+        "tests/qualification_230_outcome_recall.rs::issue_288_distinct_origins_actor_rename_maker_copy_and_cold_retraction",
+        "tests/qualification_230_outcome_recall.rs::issue_288_stopped_attempt_vs_observed_failure_and_remedy_sequence",
+        "tests/qualification_230_outcome_recall.rs::issue_288_unresolved_outcome_is_not_independent_by_actor_label"
       ]
     },
-    "claim-308-section-b-ibc": {
-      "statement": "Two-machine bare-remote IBC read/ack/completion schedule preserves read-only side-effect invariance, exact stale reply and stale acknowledgment lineage across R2 corrections, receipt-only ack separation from applied_receipt_ref completion, live scope filtering of stale cached delivered_events (out_of_scope_envelopes_ignored), and read-only MCP parity with write refusal.",
-      "falsifier": "Any two-machine IBC cursor, delayed reply, stale ack, mid-flight scope revocation, or read-only MCP assertion in ibc_308_workshop_read_ack_completion_two_machines_and_scope_revocation fails.",
+    "memoria-305-checked-first-item-budget": {
+      "statement": "build_scoped_context_pack charges the first serialized item with checked_add, prevents non-advancing cursors, never substitutes shorter summaries for non-fitting selected sources, and distinguishes selected_item_bytes from total_payload_bytes with opt-in max_payload_bytes while preserving revocation and uncertainty.",
+      "falsifier": "Any case where bytes < n or max_items == 0 delivers >0 items, emits a non-null next_cursor or current_answer, sets truncated=false or complete=true, substitutes a shorter summary, drops revocation/uncertainty under tight caps, or breaks Embedded/CLI/MCP parity.",
       "status": "supported",
       "proof_refs": [
-        "tests/ibc_169.rs#ibc_308_workshop_read_ack_completion_two_machines_and_scope_revocation"
-      ]
-    },
-    "claim-308-section-c-continuity": {
-      "statement": "views::blocked_from_current_answer prevents MaintenanceState::Stale, historical-speculative, and derived_from_superseded records from surfacing as current_answer; race-correction tests verify Reject/RetainHistorical and late repeated-citation derivations, selective DerivedViewStore invalidation, duplicate envelope collapse, pre-R2 checkpoint restart equivalence, and competing concurrent heads preserved unresolved in open_disputes.",
-      "falsifier": "Any race-correction, selective invalidation, checkpoint restart, or competing concurrent head assertion in qualification_308_section_c_race_correction_selective_invalidation_and_concurrent_heads fails.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/knowledge_qualification/qualification_308_convergence.rs#qualification_308_section_c_race_correction_selective_invalidation_and_concurrent_heads"
+        "tests/qualification_170_bounded_handoff.rs::issue_170_deterministic_reproducible_bounded_handoff",
+        "tests/qualification_170_bounded_handoff.rs::issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-memoria-308-v2-clean",
-      "summary": "Close #308 dimensional grounding, IBC two-machine read/ack/completion schedule, and stale-derivation race-correction convergence gaps on clean 0.206.2 single-commit branch.",
-      "input_digest": "sha256:c353f385233da6ec3ea8a4ffdd2f393f4bb87ea57a1bed3c96a1fafb6f5859e9"
+      "id": "chk_memoria_305_288_v1",
+      "summary": "Implement #305 checked first-item byte budget, non-advancing cursor guard, strict total payload envelope & role-switched checker controls, and #288 pinned-fixture outcome resolution, attempt history & versioned rescore",
+      "input_digest": "sha256:f8c35a99d024aa18a3d1410d2770a784db225049fd63706f4dadfb98a95bede7",
+      "proof_refs": [
+        "tests/handoff_170.rs",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_outcome_recall.rs"
+      ]
     },
     {
-      "id": "cp-memoria-308-v2-merge-9d885d9",
-      "summary": "Merge origin/main (9d885d9 / #328) cleanly into #308 v2 branch and refresh 0.206.2 spec manifest.",
-      "input_digest": "sha256:9113243c79e0ae11e42d5573d3ee14dff3eaa196a265dda287361f0469582ad1"
+      "id": "chk_memoria_305_288_v2",
+      "summary": "Refresh release-bound 0.207.0 agent entrypoints and rebind canonical spec reviews and manifest",
+      "input_digest": "sha256:940bcd548bdaf052ef8e3d1c1b6380f0cf32d3ba2a8c5a56cd54d6812fe7e72a",
+      "proof_refs": [
+        ".decapod/managed/.manifest.json",
+        "AGENTS.md"
+      ]
     },
     {
-      "id": "cp-memoria-308-v2-reviews-9d885d9",
-      "summary": "Rebind canonical spec reviews against post-merge 9d885d9 diff fingerprint.",
-      "input_digest": "sha256:4e07a0f1f607ce3d45b8df8da41cb2d7e96572cc9d935b5f2b5b5666919fe1d0"
+      "id": "chk_memoria_305_288_reconcile",
+      "summary": "merge: reconcile origin/main (79eecfdcfc6b) managed spec projections and governance journal",
+      "input_digest": "sha256:439a927ceeaf8f2fd352c596f30f394b92eac3ffa073da4f3fb8788a5ad9440c"
+    },
+    {
+      "id": "chk_memoria_305_288_v3",
+      "summary": "Rebind canonical spec reviews against reconciled origin/main 79eecfd",
+      "input_digest": "sha256:8fc02d66ac13db458e1e726a58b53cd299940ed24dfa05dc582ac57974d8af00",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md"
+      ]
+    },
+    {
+      "id": "chk_memoria_305_288_v4",
+      "summary": "Preserve 100% ScopedContextPackRequest struct-literal compatibility for accepted-base verifier via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget (#305, #288)",
+      "input_digest": "sha256:b5038e3d124e4a9873d1f7973e9e83f33c7085d4e3fa634fa2d44c8aeb9fa16e"
+    },
+    {
+      "id": "chk_memoria_305_288_v5",
+      "summary": "Fix all 5 false acceptances (FA-1..FA-5) and 2 residual gaps (RG-1..RG-2) with failing-before regressions for #305 and #288",
+      "input_digest": "sha256:6018e04c1691882a87a9000e01c8be00ff9433d7bd8130e0b8e0f4a7eac9673a"
+    },
+    {
+      "id": "chk_memoria_305_288_reconcile_2",
+      "summary": "merge: reconcile origin/main (24efd249b515) managed spec projections and governance journal",
+      "input_digest": "sha256:35a344573036349137b239485e75c17ad9bc1147767fd2f04ccdda9f0ba9d2e3"
+    },
+    {
+      "id": "chk_memoria_305_288_v6",
+      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main 24efd249b5 (#305, #288)",
+      "input_digest": "sha256:313a482fd43e76d5ebf26725371102aad2859674d18dce7fcf625eb390365a7f"
+    },
+    {
+      "id": "chk_memoria_305_288_reconcile_3",
+      "summary": "merge: reconcile origin/main (9d885d9c78e7) managed spec projections and governance journal",
+      "input_digest": "sha256:c50e882056a95ddc4c6bd8e3f159b1b6d6d87fdbbd6619de28dc97222fdfb4f1"
+    },
+    {
+      "id": "chk_memoria_305_288_v7",
+      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93 (#305, #288)",
+      "input_digest": "sha256:e1f9dcc6f5cdc6ba7720a4c4698f3c555128ebfa2c0584c743578fb8cd93aabc"
+    },
+    {
+      "id": "chk_memoria_305_288_v8",
+      "summary": "Fix active LibrarianGrant IBC filtering (FA-6), 3-color DFS partial-cycle + individual root-origin unioning (FA-7), withdrawn restricted reference gating (FA-8), and negative now_unix fail-closed clock (RG-6)",
+      "input_digest": "sha256:c8b7a7bcfc07d4b0c979681d005a8ba04e2fa288afecb4a15d51ed8fe5ad3a85"
+    },
+    {
+      "id": "chk_memoria_305_288_reconcile_4",
+      "summary": "Merge origin/main c4cc79d8 (PR #334), preserving both #305/#288 and #308 authored specs and refreshing managed projections",
+      "input_digest": "sha256:68bd7bd5420cd74f208977a06ea0a3165c966c99ffc16d5e7c083e4db00036fa"
+    },
+    {
+      "id": "chk_memoria_305_288_v9",
+      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212 (#305, #288)",
+      "input_digest": "sha256:ed35348ab6fe11617f72b559d913c1da8fb8912a42d2360f1a8be3d8564df1d4"
+    },
+    {
+      "id": "chk_memoria_305_288_v10",
+      "summary": "Preserve authorized IBC dependency_advisories/non_propagating_citations while filtering unauthorized nested IDs (REG-1) and enforce strict project:<proj> on withdrawn references (FA-9)",
+      "input_digest": "sha256:54e02e4820a9687fe56bea80bcedd8b064be151f6fa4f23963fa33932e676736"
     }
   ],
   "intents": {
-    "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG": {
+    "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -198,14 +261,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
+      "id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
-      "refined_intent": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
+      "raw_intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
+      "refined_intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -218,7 +281,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
+      "intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -228,135 +291,346 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-reviewed ARCHITECTURE.md against post-merge diff (base 9d885d9 / #328) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
-          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
-          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
-          "spec_material_hash": "acc30c049607cc8ace45c8d95a0a2d82706d4e9178ef58d7ebeda99715cc6bd2"
+          "reason": "Updated ARCHITECTURE.md for IBC dependency_advisories (dependent_node_id + nested changed_upstreams/superseded_by) and non_propagating_citations (citing_node_id/cited_node_id) policy filtering (REG-1), plus strict project:<proj> membership in node_policy_authorized_ignoring_lifecycle (FA-9).",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
+          "spec_material_hash": "e571612f80f82bdde1753a49f516c86ffa5a7a639addc3d2d0c7011a306be9f3"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-reviewed INTERFACES.md against post-merge diff (base 9d885d9 / #328) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
-          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
-          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
-          "spec_material_hash": "60a851be372af8466bcf7868c13610e344b3a9bded776e9b4364de3bff2539b5"
+          "reason": "INTERFACES.md remains accurate: authorized IBC dependency_advisories/non_propagating_citations are preserved under policy filtering and project-scoped reference visibility matches node_permitted_fail_closed.",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
+          "spec_material_hash": "1594a4a9923342d22b56f50711510b51ed23b05c51d8469fa1d75f376325178c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No release, deployment, or runtime operational procedure changed; only generated codebase attestation refreshed after merging #328.",
-          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
-          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
+          "reason": "Operational procedures and canonical v2 Git storage format remain unchanged.",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-reviewed SECURITY.md against post-merge diff (base 9d885d9 / #328) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
-          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
-          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
-          "spec_material_hash": "2713366b82222d543af86c6bca11cbfdc70ae3afe6166dff28fd06f4aea1942e"
+          "reason": "Security posture tightened by filtering nested IBC changed_upstreams/superseded_by IDs and requiring exact project:<proj> membership for withdrawn NodeKind::Reference disclosure.",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
+          "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
+      "title": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
       "todo_ids": [
-        "test_01mb51q4c1jxyp3n"
+        "feat_01mb56s78zq330k0"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798715083Z"
+      "updated_at": "1798718001Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:7683616a94797d67df9779852c634fcb589dfe2fc68049f0422c336e754f7974",
+      "artifact_hash": "sha256:2d5e6befb62ebbf4d373ec01f2cea9bae34bb9b5bed8621ece1bb19301d3eace",
       "checks": [
         {
-          "name": "memoria-cloud-dactyl-e2e",
+          "name": "accepted_base_compat_handoff_170",
           "status": "passed"
         },
         {
-          "name": "memoria-journey-fixture",
+          "name": "fa1_mcp_exact_payload_budget",
           "status": "passed"
         },
         {
-          "name": "memoria-retrieval-fixture",
+          "name": "fa2_measured_cost_ms_invariance",
           "status": "passed"
         },
         {
-          "name": "memoria-schema-fixtures",
+          "name": "fa3_grant_clock_fail_closed",
+          "status": "passed"
+        },
+        {
+          "name": "fa4_ibc_budget",
+          "status": "passed"
+        },
+        {
+          "name": "fa5_outcome_dag_depth_origin_stop",
+          "status": "passed"
+        },
+        {
+          "name": "fa6_ibc_active_grant_policy",
+          "status": "passed"
+        },
+        {
+          "name": "fa7_composite_origin_and_partial_cycle",
+          "status": "passed"
+        },
+        {
+          "name": "fa8_withdrawn_restricted_reference_no_leak",
+          "status": "passed"
+        },
+        {
+          "name": "fa9_unscoped_withdrawn_reference_project_isolation",
+          "status": "passed"
+        },
+        {
+          "name": "handoff_170",
+          "status": "passed"
+        },
+        {
+          "name": "negative_regression_288_before_fix",
+          "status": "failed"
+        },
+        {
+          "name": "negative_regression_305_before_fix",
+          "status": "failed"
+        },
+        {
+          "name": "qualification_170_bounded_handoff",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_223_227",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_230_outcome_recall",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_243_244_lifecycle_and_mcp",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_308_section_c",
+          "status": "passed"
+        },
+        {
+          "name": "reg1_ibc_advisories_and_citations",
+          "status": "passed"
+        },
+        {
+          "name": "rg1_evaluate_view_first_row",
+          "status": "passed"
+        },
+        {
+          "name": "rg2_scope_constrained_redaction",
+          "status": "passed"
+        },
+        {
+          "name": "rg6_negative_now_unix_grant_fail_closed",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "verify",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB5TTMD1KQJJGQM35JSRY0BW",
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB5TTMD1KQJJGQM35JSRY0BW": {
+          "branch_01MB5C8FMX2FDV5K2SH9DCMVJX": {
             "evidence_only": true,
-            "id": "branch_01MB5TTMD1KQJJGQM35JSRY0BW",
-            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
+            "id": "branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "steps": [
               {
-                "action": "trajectory.record",
+                "action": "verify",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/assertions.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "crates/memoria-core/src/ibc.rs",
                   "crates/memoria-core/src/views.rs",
-                  "tests/ibc_169.rs",
-                  "tests/knowledge_qualification/qualification_308_convergence.rs",
-                  "crates/memoria-core/src/assertions.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "crates/memoria-core/src/ibc.rs",
+                  "src/mcp.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  "tests/handoff_170.rs",
+                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
                   "crates/memoria-core/src/views.rs",
-                  "tests/ibc_169.rs",
-                  "tests/knowledge_qualification/qualification_308_convergence.rs",
+                  "src/mcp.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  "tests/handoff_170.rs",
+                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
                   ".decapod/managed/specs/VALIDATION.md",
-                  "All #308 Sections A/B/C implemented with zero Cargo dependency changes; verified across dual-root accepted-base verifier overlays and candidate native Linux ARM64 proof suites."
+                  "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed."
                 ],
                 "proof_refs": [
-                  "memoria-journey-fixture",
-                  "memoria-retrieval-fixture",
-                  "memoria-schema-fixtures",
-                  "memoria-cloud-dactyl-e2e"
+                  "negative_regression_305_before_fix",
+                  "negative_regression_288_before_fix",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_recall",
+                  "handoff_170"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:5",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "src/main.rs",
+                  "src/mcp.rs",
+                  "tests/handoff_170.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  "Restored 100% struct-literal compatibility for ScopedContextPackRequest via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget; reverted tests/handoff_170.rs; verified 5/5 handoff_170, 7/7 qualification_170_bounded_handoff, and 4/4 qualification_230_outcome_recall pass."
+                ],
+                "proof_refs": [
+                  "accepted_base_compat_handoff_170",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_recall"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "src/mcp.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass."
+                ],
+                "proof_refs": [
+                  "fa1_mcp_exact_payload_budget",
+                  "fa2_measured_cost_ms_invariance",
+                  "fa3_grant_clock_fail_closed",
+                  "fa4_ibc_budget",
+                  "fa5_outcome_dag_depth_origin_stop",
+                  "rg1_evaluate_view_first_row",
+                  "rg2_scope_constrained_redaction",
+                  "handoff_170",
+                  "qualification_243_244_lifecycle_and_mcp",
+                  "qualification_223_227"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Added negative-case-first regressions for FA-6, FA-7, FA-8, and RG-6, implemented all 4 fixes, and verified 45/45 tests pass across handoff_170 (5/5), qualification_170_bounded_handoff (16/16), qualification_230_outcome_recall (6/6), qualification_243_244_lifecycle_and_mcp (12/12), and knowledge_qualification::qualification_223_227 (6/6)."
+                ],
+                "proof_refs": [
+                  "fa6_ibc_active_grant_policy",
+                  "fa7_composite_origin_and_partial_cycle",
+                  "fa8_withdrawn_restricted_reference_no_leak",
+                  "rg6_negative_now_unix_grant_fail_closed",
+                  "handoff_170",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_recall",
+                  "qualification_243_244_lifecycle_and_mcp",
+                  "qualification_223_227"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Added negative-case-first regressions for REG-1 (IBC dependency_advisories/non_propagating_citations field names and nested changed_upstreams filtering) and FA-9 (strict project:<proj> membership on withdrawn NodeKind::Reference), implemented both fixes, and verified 48/48 tests pass."
+                ],
+                "proof_refs": [
+                  "reg1_ibc_advisories_and_citations",
+                  "fa9_unscoped_withdrawn_reference_project_isolation",
+                  "handoff_170",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_recall",
+                  "qualification_243_244_lifecycle_and_mcp",
+                  "qualification_223_227",
+                  "qualification_308_section_c"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
                 "validation_findings": []
               }
             ]
@@ -366,30 +640,34 @@
       "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "All #308 Sections A/B/C implemented with zero Cargo dependency changes; verified across dual-root accepted-base verifier overlays and candidate native Linux ARM64 proof suites."
+        "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass.",
+        "Added negative-case-first regressions for FA-6, FA-7, FA-8, and RG-6, implemented all 4 fixes, and verified 45/45 tests pass across handoff_170 (5/5), qualification_170_bounded_handoff (16/16), qualification_230_outcome_recall (6/6), qualification_243_244_lifecycle_and_mcp (12/12), and knowledge_qualification::qualification_223_227 (6/6).",
+        "Added negative-case-first regressions for REG-1 (IBC dependency_advisories/non_propagating_citations field names and nested changed_upstreams filtering) and FA-9 (strict project:<proj> membership on withdrawn NodeKind::Reference), implemented both fixes, and verified 48/48 tests pass.",
+        "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed.",
+        "Restored 100% struct-literal compatibility for ScopedContextPackRequest via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget; reverted tests/handoff_170.rs; verified 5/5 handoff_170, 7/7 qualification_170_bounded_handoff, and 4/4 qualification_230_outcome_recall pass."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/assertions.rs",
-        "crates/memoria-core/src/epistemic.rs",
-        "crates/memoria-core/src/ibc.rs",
         "crates/memoria-core/src/views.rs",
-        "tests/ibc_169.rs",
-        "tests/knowledge_qualification/qualification_308_convergence.rs"
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "src/mcp.rs",
+        "tests/handoff_170.rs",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_outcome_recall.rs"
       ],
-      "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
+      "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SECURITY.md",
-        ".decapod/managed/specs/SEMANTICS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "crates/memoria-core/src/assertions.rs",
-        "crates/memoria-core/src/epistemic.rs",
-        "crates/memoria-core/src/ibc.rs",
+        "crates/memoria-core/src/engine.rs",
         "crates/memoria-core/src/views.rs",
-        "tests/ibc_169.rs",
-        "tests/knowledge_qualification/qualification_308_convergence.rs"
+        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+        "src/main.rs",
+        "src/mcp.rs",
+        "tests/handoff_170.rs",
+        "tests/qualification_170_bounded_handoff.rs",
+        "tests/qualification_230_outcome_recall.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -397,10 +675,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB5TTMD1KQJJGQM35JSRY0BW",
+      "run_id": "branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "test_01mb51q4c1jxyp3n",
+      "task_id": "feat_01mb56s78zq330k0",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

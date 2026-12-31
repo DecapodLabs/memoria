@@ -1,3 +1,9 @@
+## Exact First-Item Checked Byte Budgets, Role-Switched Source Delivery & Pinned-Fixture Outcome Resolution (#305, #288)
+
+Ensure bounded context projections and experiential outcome scoring never substitute unverified summaries for selected source material, never emit non-advancing pagination cursors, and never grant independent verification credit from actor display labels alone:
+- **Exact bounded disclosure (`#305`):** Charge the first whole serialized item against `max_bytes` with checked arithmetic (`checked_add`), distinguish selected item bytes (`selected_item_bytes`/`delivered_bytes`) from total serialized recipient payload bytes (`total_payload_bytes`, optionally bounded by `max_payload_bytes`) without breaking legacy `ContextPackRequest` semantics, return an honest incomplete zero-item page (`delivered_items: 0`, `truncated: true`, `coverage_disclosure.complete: false`, `next_cursor: null`, `current_answer: null`) with disclosed `limiting_budget` when no permitted item fits, never fall back to a shorter misleading summary when a selected source does not fit, and never drop revocation or applicability uncertainty to meet a byte cap.
+- **Independent outcome grounding (`#288`):** Keep stopped/timed-out attempts (`StoppedUnknown`) strictly distinct from observed failures (`ObservedFailure`) and verified remedies (`VerifiedRemedy`), record pre-repair predictions before applying repairs without relabeling earlier attempts, and resolve outcome independence strictly against an independently pinned, permitted outcome fixture bound to originating attempt, pinned revision, canonical edge kind, observed result, witness digest, and maker-independent lineage—never by actor string heuristics or arbitrary URI fetches, and with zero storage-format changes or automatic authority from knowledge.
+
 ## `#308` Dimensional Grounding, IBC Multi-Machine Schedule & Stale-Derivation Non-Override (`#308`, `#169`, `#227`, `#288`, `#305`)
 
 Close the remaining `#308` convergence qualification gaps without adding Cargo dependencies, changing wire formats, or hardcoding domain rules in the store:
@@ -269,7 +275,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3`
+- Repository signal fingerprint: `1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

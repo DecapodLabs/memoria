@@ -23,7 +23,10 @@ use crate::retrieval::{
 };
 use crate::review::{review_dependencies_page, ContinuityRequest, ReviewCursor, ReviewRequest};
 use crate::store::status;
-use crate::views::{build_scoped_context_pack, ScopedContextPackRequest};
+use crate::views::{
+    build_scoped_context_pack_with_options, ContextPackExecutionOptions,
+    PayloadBoundedContextPackRequest,
+};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -58,6 +61,7 @@ const ALLOWED_CONTEXT_PACK_ARGS: &[&str] = &[
     "grant",
     "now_unix",
     "max_bytes",
+    "max_payload_bytes",
     "max_items",
     "redact_omitted_counts",
     "since",
@@ -320,8 +324,9 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
                     "grant": { "type": "object" },
                     "now_unix": { "type": "integer" },
-                    "max_bytes": { "type": "integer", "minimum": 1 },
-                    "max_items": { "type": "integer", "minimum": 1, "maximum": 200 },
+                    "max_bytes": { "type": "integer", "minimum": 0 },
+                    "max_payload_bytes": { "type": "integer", "minimum": 0 },
+                    "max_items": { "type": "integer", "minimum": 0, "maximum": 200 },
                     "redact_omitted_counts": { "type": "boolean" },
                     "since": { "type": "string" },
                     "cursor": { "type": "string" },
@@ -1494,7 +1499,14 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                         let scope_constrained = args
                             .get("max_sensitivity")
                             .is_some_and(|v| !v.is_null())
-                            || args.get("grant").is_some_and(|v| !v.is_null());
+                            || args.get("grant").is_some_and(|v| !v.is_null())
+                            || args.get("project").is_some_and(|v| !v.is_null())
+                            || args.get("role").is_some_and(|v| !v.is_null())
+                            || args.get("recipient").is_some_and(|v| !v.is_null())
+                            || args.get("recipient_ref").is_some_and(|v| !v.is_null())
+                            || args
+                                .get("authorized_projects")
+                                .is_some_and(|v| !v.is_null());
                         let rev = args.get("revision").and_then(|v| v.as_str());
                         if timeout_ms == Some(0) {
                             timeout_partial_response(name, 0, 0, scope_constrained, rev, None)
@@ -1504,22 +1516,32 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             if let Some(obj) = cp_args.as_object_mut() {
                                 obj.remove("timeout_ms");
                             }
-                            match serde_json::from_value::<ScopedContextPackRequest>(cp_args) {
-                                Ok(req) => match build_scoped_context_pack(&req) {
-                                    Ok(v) => finalize_bounded_tool_ok(
-                                        name,
-                                        v,
-                                        timeout_ms,
-                                        started,
-                                        scope_constrained,
-                                        false,
-                                    ),
-                                    Err(e) => tool_err_classified("context_pack_failed", &e),
-                                },
-                                Err(e) => tool_err(
-                                    "invalid_arguments",
-                                    &format!("invalid ScopedContextPackRequest: {e}"),
-                                ),
+                            match PayloadBoundedContextPackRequest::from_json_value(cp_args) {
+                                Ok(parsed) => {
+                                    let exec_opts = ContextPackExecutionOptions {
+                                        max_payload_bytes: parsed.max_payload_bytes,
+                                        extra_envelope_fields: vec![
+                                            ("timed_out".into(), json!(false)),
+                                            ("partial_failure".into(), json!(false)),
+                                        ],
+                                        elapsed_ms_override: None,
+                                    };
+                                    match build_scoped_context_pack_with_options(
+                                        &parsed.scoped,
+                                        &exec_opts,
+                                    ) {
+                                        Ok(v) => finalize_bounded_tool_ok(
+                                            name,
+                                            v,
+                                            timeout_ms,
+                                            started,
+                                            scope_constrained,
+                                            false,
+                                        ),
+                                        Err(e) => tool_err_classified("context_pack_failed", &e),
+                                    }
+                                }
+                                Err(e) => tool_err("invalid_arguments", &e),
                             }
                         }
                     }

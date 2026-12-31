@@ -1,10 +1,3 @@
-## `#308` Stale-Envelope Scope Revocation, Derived Non-Authority & Unparsed-Grammar Fail-Safe (`#308`, `#169`, `#227`, `#305`)
-
-- **No silent authority from confidence (`crates/memoria-core/src/assertions.rs`):** Synthesized and inferred derivations remain `EpistemicStatus::Inferred` (`approval_present: false`, `authority_to_act: false`) even if their `Confidence` is elevated to `Verified` and `SourceKind` to `Publication`.
-- **Unparsed quantitative expressions fail safe (`crates/memoria-core/src/assertions.rs`):** Unsupported numeric/duration grammars (`PT54S`, `forty-five seconds`, `45_000ms`) never silently pass as `"supported"` against quantitative sources and never corrupt `ParsedMeasurement.unit` with truncated suffixes (`"_000ms"`).
-- **Stale cached IBC delivery envelopes rejected after scope narrowing (`crates/memoria-core/src/ibc.rs`):** `collapse_delivered_envelopes` filters every envelope against the reader's live permitted scope (`idx.notes` + resolved `reader_identity`) before counting accepted deliveries or marking `receipt_lifecycle.delivered`, ensuring zero canary leakage when scope narrows or revokes between selection and delivery while leaving unrelated readers' cursors untouched.
-- **Stale derivations blocked from `current_answer` (`crates/memoria-core/src/views.rs`):** Retained `MaintenanceState::Stale`, `historical-speculative`, and `derived_from_superseded` records cannot hijack `current_answer` regardless of later timestamps, repeated citations, or elevated confidence.
-
 ## Local capture before private synchronization (#60)
 
 A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.
@@ -313,7 +306,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3`
+- Repository signal fingerprint: `1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
