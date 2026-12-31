@@ -255,7 +255,7 @@ For a new bundle revision, download its files anonymously, check `SHA256SUMS` an
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455`
+- Repository signal fingerprint: `0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -263,3 +263,7 @@ For a new bundle revision, download its files anonymously, check `SHA256SUMS` an
 ## Applicable decision view (#321)
 
 The #251 reversal integration fixture also checks #321 CLI and MCP parity, historical ancestor rejection, strict arguments, hidden predecessors, withdrawal and competing replacements. The default report retains its original history tests.
+
+## Retrieval allocation and budget checks (#323)
+
+The recall suite compares reused and independent trigram scores across matching, unrelated, empty and multilingual documents. The six-case benchmark retains its original latency and resource limits and reports measured values alongside the limits on failure.

@@ -175,6 +175,11 @@
       "id": "cp-memoria-308-v2-clean",
       "summary": "Close #308 dimensional grounding, IBC two-machine read/ack/completion schedule, and stale-derivation race-correction convergence gaps on clean 0.206.2 single-commit branch.",
       "input_digest": "sha256:c353f385233da6ec3ea8a4ffdd2f393f4bb87ea57a1bed3c96a1fafb6f5859e9"
+    },
+    {
+      "id": "cp-memoria-308-v2-merge-9d885d9",
+      "summary": "Merge origin/main (9d885d9 / #328) cleanly into #308 v2 branch and refresh 0.206.2 spec manifest.",
+      "input_digest": "sha256:9113243c79e0ae11e42d5573d3ee14dff3eaa196a265dda287361f0469582ad1"
     }
   ],
   "intents": {

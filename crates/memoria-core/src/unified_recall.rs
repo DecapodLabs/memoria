@@ -369,8 +369,17 @@ fn parse_query(query: &str) -> ParsedQuery {
     }
 }
 
+// Reuse buckets within one query. Iterating a HashMap visits empty buckets too,
+// so discard a large outlier before scoring a much smaller document.
+fn trigram_score(pq: &ParsedQuery, text: &str, scratch: &mut HashMap<u32, u32>) -> f64 {
+    if scratch.capacity() / 4 > text.len().max(256) {
+        *scratch = HashMap::new();
+    }
+    packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[text], scratch)
+}
+
 /// Score a single turn against a parsed query (lexical + exact error + quoted phrase + trigram + epistemic).
-fn score_turn(pq: &ParsedQuery, turn: &IndexedTurn) -> f64 {
+fn score_turn(pq: &ParsedQuery, turn: &IndexedTurn, scratch: &mut HashMap<u32, u32>) -> f64 {
     let text_low = turn.text.to_ascii_lowercase();
     let title_low = turn.title.as_deref().unwrap_or("").to_ascii_lowercase();
     let combined = format!("{title_low} {text_low}");
@@ -420,8 +429,7 @@ fn score_turn(pq: &ParsedQuery, turn: &IndexedTurn) -> f64 {
     };
 
     // 4. Fuzzy trigram cosine similarity.
-    let mut scratch = HashMap::new();
-    let tri_score = packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&combined], &mut scratch);
+    let tri_score = trigram_score(pq, &combined, scratch);
 
     let base = 0.50 * lex_score + 0.30 * tri_score + phrase_bonus + err_bonus;
     if base <= 0.0 {
@@ -475,6 +483,7 @@ pub fn search_turns_and_notes(req: &UnifiedSearchRequest) -> Result<UnifiedSearc
     let min_score = req.min_score.unwrap_or(0.18);
 
     // Pre-ranking scope & #110 withdrawal filtering.
+    let mut scratch = HashMap::new();
     let mut by_thread: Map<String, Vec<&IndexedTurn>> = Map::new();
     for turn in idx.turns.values() {
         if idx.is_withdrawn(&turn.identity, &turn.root_id) {
@@ -526,7 +535,7 @@ pub fn search_turns_and_notes(req: &UnifiedSearchRequest) -> Result<UnifiedSearc
                 }
             }
 
-            let s = score_turn(&pq, t);
+            let s = score_turn(&pq, t, &mut scratch);
             if s >= min_score && best_pos.is_none_or(|(_, bs)| s > bs) {
                 best_pos = Some((i, s));
             }
@@ -1200,9 +1209,10 @@ pub fn run_retrieval_ablation(budgets: Option<AblationBudgets>) -> AblationBench
             let mut ent_scores: Vec<(&BenchDoc, f64)> = Vec::new();
             let mut temp_scores: Vec<(&BenchDoc, f64)> = Vec::new();
 
+            let mut scratch = HashMap::new();
             for &d in &filtered {
-                let low = d.text.to_ascii_lowercase();
                 if cfg.lexical_trigram {
+                    let low = d.text.to_ascii_lowercase();
                     let stems: Set<String> =
                         tokenize(&low).into_iter().map(|t| stem_token(&t)).collect();
                     let lex = if pq.stemmed_tokens.is_empty() {
@@ -1214,9 +1224,7 @@ pub fn run_retrieval_ablation(budgets: Option<AblationBudgets>) -> AblationBench
                             .count() as f64
                             / pq.stemmed_tokens.len() as f64
                     };
-                    let mut scratch = HashMap::new();
-                    let tri =
-                        packed_trigram_cosine(&pq.q_trigrams, pq.q_norm, &[&low], &mut scratch);
+                    let tri = trigram_score(&pq, &low, &mut scratch);
                     let s = 0.65 * lex + 0.35 * tri;
                     if s > 0.15 {
                         lex_scores.push((d, s));
@@ -1681,6 +1689,7 @@ pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedF
     let pq = parse_query(&effective_query);
     let min_score = req.min_score.unwrap_or(0.10);
 
+    let mut scratch = HashMap::new();
     let mut by_thread: Map<String, Vec<&IndexedTurn>> = Map::new();
     for turn in idx.turns.values() {
         if idx.is_withdrawn(&turn.identity, &turn.root_id) || !req.scope.permits_turn(turn) {
@@ -1778,7 +1787,7 @@ pub fn search_verified_fixes(req: &VerifiedFixSearchRequest) -> Result<VerifiedF
                 }
             }
 
-            let mut s = score_turn(&pq, t);
+            let mut s = score_turn(&pq, t, &mut scratch);
             if s < min_score {
                 continue;
             }

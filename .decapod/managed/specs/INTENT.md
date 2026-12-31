@@ -269,7 +269,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455`
+- Repository signal fingerprint: `0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -294,3 +294,7 @@ A replacement reader should recover the applicable dated decision and its dissen
 ## Applicable decision view (#321)
 
 A reader requesting one applicable decision must be able to distinguish the supplied accepted tip from an older accepted ancestor. Historical rationale remains available through the default full report.
+
+## Retrieval allocation and budget checks (#323)
+
+A long history should be searchable without repeatedly allocating a new table of trigram counts for every eligible turn. Identical evidence must receive the same score regardless of the preceding result.
