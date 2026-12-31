@@ -189,6 +189,15 @@
       "id": "chk_memoria_305_288_reconcile",
       "summary": "merge: reconcile origin/main (79eecfdcfc6b) managed spec projections and governance journal",
       "input_digest": "sha256:439a927ceeaf8f2fd352c596f30f394b92eac3ffa073da4f3fb8788a5ad9440c"
+    },
+    {
+      "id": "chk_memoria_305_288_v3",
+      "summary": "Rebind canonical spec reviews against reconciled origin/main 79eecfd",
+      "input_digest": "sha256:8fc02d66ac13db458e1e726a58b53cd299940ed24dfa05dc582ac57974d8af00",
+      "proof_refs": [
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md"
+      ]
     }
   ],
   "intents": {
@@ -232,34 +241,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented views.rs checked_add first-item guard, non-advancing cursor rejection, fixed-point total_payload_bytes enforcement, and #288 pinned-fixture outcome resolution alongside 0.207.0 entrypoint refresh.",
-          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
-          "spec_material_hash": "add65e8ade22aeff801dbc4b365e52bd51a34f28d65a4c5acffa2ed830166cd3"
+          "reason": "Re-reviewed post-reconcile onto 79eecfd: preserves PR #324 prose and documents views.rs checked_add first-item guard, non-advancing cursor rejection, fixed-point total_payload_bytes enforcement, and #288 pinned-fixture outcome resolution.",
+          "reviewed_code_fingerprint": "d3ff224fb77b54efaa4a705829126be848f46f4a6d410b3f26fad731363785ee",
+          "reviewed_diff_fingerprint": "a3806fdbb5ff33321ec8045c719569342d71d51d7fa088f4b7aa3dcf99a22d28",
+          "spec_material_hash": "5f0572fcb6dd7002cd2b4cae243fe6692112bac7d79abc8d5a8da33220046435"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented additive ScopedContextPackRequest::max_payload_bytes, MCP memoria_context_pack args, budget selected_item_bytes vs total_payload_bytes, and limiting_budget fields alongside 0.207.0 entrypoint refresh.",
-          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
-          "spec_material_hash": "d4cd94217710f8b01f4ac0926ea2a2069dbca3275c77607e4b28da541f9b1b36"
+          "reason": "Re-reviewed post-reconcile onto 79eecfd: preserves PR #324 prose and documents additive ScopedContextPackRequest::max_payload_bytes, MCP memoria_context_pack args, budget selected_item_bytes vs total_payload_bytes, and limiting_budget fields.",
+          "reviewed_code_fingerprint": "d3ff224fb77b54efaa4a705829126be848f46f4a6d410b3f26fad731363785ee",
+          "reviewed_diff_fingerprint": "a3806fdbb5ff33321ec8045c719569342d71d51d7fa088f4b7aa3dcf99a22d28",
+          "spec_material_hash": "b5b87d7c616eac137f67cd240d688a653759f133c667b75a2cbfb107291fa4c0"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Strictly read-only context-pack budget enforcement, offline qualification suite changes, and 0.207.0 release entrypoint refresh with zero storage-format changes, zero daemons, and zero operational deployment changes.",
-          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
-          "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
+          "reason": "Re-reviewed post-reconcile onto 79eecfd: strictly read-only context-pack budget enforcement, offline qualification controls, and 0.207.0 release entrypoint refresh with zero storage-format or daemon changes.",
+          "reviewed_code_fingerprint": "d3ff224fb77b54efaa4a705829126be848f46f4a6d410b3f26fad731363785ee",
+          "reviewed_diff_fingerprint": "a3806fdbb5ff33321ec8045c719569342d71d51d7fa088f4b7aa3dcf99a22d28",
+          "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "All existing fail-closed scope, sensitivity, grant expiry, cursor pinning, and revocation boundaries are preserved and reinforced by checked first-item byte budgets, non-advancing cursor rejection, and never dropping revocation or uncertainty under tight caps; no trust boundary or policy surface weakened.",
-          "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
-          "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
+          "reason": "Re-reviewed post-reconcile onto 79eecfd: all fail-closed scope, sensitivity, grant expiry, cursor pinning, and revocation boundaries remain intact and reinforced without weakening any policy surface.",
+          "reviewed_code_fingerprint": "d3ff224fb77b54efaa4a705829126be848f46f4a6d410b3f26fad731363785ee",
+          "reviewed_diff_fingerprint": "a3806fdbb5ff33321ec8045c719569342d71d51d7fa088f4b7aa3dcf99a22d28",
+          "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
         }
       ],
       "state": "APPROVED",
@@ -270,7 +279,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798700076Z"
+      "updated_at": "1798700329Z"
     },
     "trajectory": {
       "active_boundaries": [
