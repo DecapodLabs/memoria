@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
+    "accepted_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,29 +140,34 @@
     }
   },
   "change": {
-    "id": "change_01MB2X8EBCAD6DCVRP6TJT3T4H",
-    "base_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
+    "id": "change_01MB5C92WHMCZNC8ZHGJWXQVDW",
+    "base_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "target_base": "origin/main"
+  },
+  "claims": {
+    "qualification-evidence": {
+      "statement": "The release reproduces a continuation-only correction failure under the native Git CLI. The report separates observed controls from eight unattempted agent reads.",
+      "falsifier": "The pinned old-term fixture already returns the current complete record on the release, or any absent agent read is counted as a pass.",
+      "status": "supported",
+      "proof_refs": [
+        "docs/benchmarks/issue-322-native-qualification.json",
+        "docs/benchmarks/issue-322-native-qualification.md"
+      ]
+    }
   },
   "checkpoints": [
     {
-      "id": "stream-publish-313",
-      "summary": "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60)",
-      "input_digest": "sha256:4ec473b88f51f0db8b569f116faf1d63904feba5e88b2b7f08c7b9bba486b608"
-    },
-    {
-      "id": "release-inventory",
-      "summary": "Reconcile v0.6.0 manifest inventory after reviewing both local version changes, seven unchanged workflows and all four required commands. Integrate changelog-only #314.",
-      "input_digest": "sha256:5b5b7622a18bbf84feeb6254a365a95f141112fcab4ccf217c67830ae9e1739b"
-    },
-    {
-      "id": "review-060-stream-final",
-      "summary": "Bind the four capture reviews to the v0.6.0 inventory and accepted base",
-      "input_digest": "sha256:cea46aaa3617f6a5345d937558468e72d59e9e5738b4169f7c32977bfea6f6a0"
+      "id": "qualification-evidence",
+      "summary": "Publish the native correction control, release and unmerged observations, and unattempted live slots.",
+      "input_digest": "sha256:19f6a6d87e4c8ab337a8ecfe13d7eb905c515012d31de438700070e06311f053",
+      "proof_refs": [
+        "docs/benchmarks/issue-322-native-qualification.json",
+        "docs/benchmarks/issue-322-native-qualification.md"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H": {
+    "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -172,14 +177,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+      "id": "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
-      "refined_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
+      "raw_intent": "Memoria #322 publish portable long-note qualification control report\n\nPublish measured Memoria release and accepted-source control evidence, portable reproduction and independent candidate readbacks, clearly identifying unmerged source and unexecuted agent lanes. Documentation and reviewed specs only.",
+      "refined_intent": "Memoria #322 publish portable long-note qualification control report\n\nPublish measured Memoria release and accepted-source control evidence, portable reproduction and independent candidate readbacks, clearly identifying unmerged source and unexecuted agent lanes. Documentation and reviewed specs only.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -192,21 +197,22 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
+      "intent": "Publish measured release and source evidence, the independent unmerged candidate replay and eight unattempted agent reads. Only documentation and living-spec prose, with no code, configuration or tool changes.",
       "phases": [],
       "proof_hooks": [
+        "Validate JSON statuses, artifact pins and regression selection counts against the retained evidence",
         "decapod validate"
       ],
       "reflection": {
-        "custody_digest": "sha256:dff119f806b22c353284dac77eb4f869f80465f39e87494095b693d3545a6be3",
+        "custody_digest": "sha256:40e486a0f4c2b53c77339f72e68bc7568ef31b0f409fe2bb17824b172be7bb02",
         "receipts": [
           {
             "evidence": [],
-            "input_digest": "sha256:f7f358a2a648c570799889aed3d3428c334ae43421f32f36777eb4760e57e1d2",
+            "input_digest": "sha256:b6993a5f9ae5f9cba3af06d45632f72056a54a51a7fe7eb021a3e0a758c70a9d",
             "outcome": {
               "challenge": null,
               "completion_proven": false,
-              "context_digest": "sha256:6a165014f2b73bc324b41cf315677a3f28aaa5a9aea5e7c2ded45b74abf8f717",
+              "context_digest": "sha256:2e749e43bada7fcb147d85c078e0d0f21bdcd61b7923c6addad2c9b259f530aa",
               "disposition": "proceed",
               "execution_blocked": false,
               "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
@@ -216,131 +222,95 @@
               "round": 1,
               "schema_version": "decapod.reflection.v1",
               "terminal": false,
-              "token": "sha256:9ffb83d99da528fec9244995905d2f4e017918b8a5a1ddc464b66778954ee86a"
+              "token": "sha256:5c1742596d992ddfbf0480cca012de5b1283b8acc9391b5cc6daafdaa5ca3be9"
             },
             "pending_ids": [],
             "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
             "resolved_ids": [],
-            "submission_id": "stream-on-accepted-base",
+            "submission_id": "qualification-documentation",
             "touched_paths": [
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:a595b0c84054ea033343b7fbd16c859fc3d8edc5d70c7cadba593487c77345f1",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:043a101001037bf973c88031b7dd0159cb5613eb3825ac03e6b370e7dff4f982",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 1,
-              "round": 2,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:0b1afd6c4c203e68e9d3d063509dd2b66a6531230c2ed0c8fcb6ce83767e0c1a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "stream-publish-313",
-            "touched_paths": [
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:da350eb26475b5c225428d78dcf66e07b800004bb0deeca7886997f874b25f7d",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:be31ce0973db0144b8c75812d9293a7f8bbd6829f36b74663286de068992e794",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 0,
-              "round": 3,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:bb9611ed4a3dc3962dd71df49aa43d3a988c447f4d76cada484c40a3df498c7a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "review-060-stream-final",
-            "touched_paths": [
-              ".decapod/config.toml",
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
+              ".decapod/governance.json",
+              ".decapod/managed/.manifest.json",
+              ".decapod/managed/specs/architecture.md",
+              ".decapod/managed/specs/intent.md",
+              ".decapod/managed/specs/interfaces.md",
+              ".decapod/managed/specs/operations.md",
+              ".decapod/managed/specs/readme.md",
+              ".decapod/managed/specs/security.md",
+              ".decapod/managed/specs/semantics.md",
+              ".decapod/managed/specs/validation.md",
+              "docs/benchmarks/issue-322-native-qualification.json",
+              "docs/benchmarks/issue-322-native-qualification.md"
             ]
           }
         ],
-        "task_id": "code_01mb2x6hmc30c8w7"
+        "task_id": "code_01mb5c7md0qhbe7n"
       },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "reason": "The report reproduces the accepted Git note layout and compares an unmerged candidate. This branch introduces no storage or retrieval implementation change.",
+          "reviewed_code_fingerprint": "3037b4400c0f965ee589a6c43d48dfe4ef285ded99d39622f141725ff1201f6d",
+          "reviewed_diff_fingerprint": "34f0d854d4f53705e703386b599e4a53b205b6def3855526b27ed7e4f33c349d",
           "spec_material_hash": "027efac507afbc005b19ef8fd6437150b5cab1980086f49b4889f0257463db83"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "reason": "The fixture uses existing init, remember, revise, recall and resurface-context requests. No request type, response field or command changes on this branch.",
+          "reviewed_code_fingerprint": "3037b4400c0f965ee589a6c43d48dfe4ef285ded99d39622f141725ff1201f6d",
+          "reviewed_diff_fingerprint": "34f0d854d4f53705e703386b599e4a53b205b6def3855526b27ed7e4f33c349d",
           "spec_material_hash": "c7c855bfbc34417754f8e4cc470295d9e2de8f48be13d834027d8f0ee398d9d2"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Run the repository test suite including streaming_capture_acknowledges_local_git_before_private_receive in tests/sync.rs. The private bare receiver waits for the test to read the local acknowledgement. If a client disconnects, inspect the receipt and use sync to reconcile pending work before submitting another capture.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "reason": "The reproduction runs on disposable local stores with isolated configuration. It adds no installation requirement, shared service or production operator workflow.",
+          "reviewed_code_fingerprint": "3037b4400c0f965ee589a6c43d48dfe4ef285ded99d39622f141725ff1201f6d",
+          "reviewed_diff_fingerprint": "34f0d854d4f53705e703386b599e4a53b205b6def3855526b27ed7e4f33c349d",
           "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
+          "reason": "The evidence contains synthetic public control values and hashes. Agent fixtures remain withheld and the unverified writer status remains explicit. No grants or trust boundaries change.",
+          "reviewed_code_fingerprint": "3037b4400c0f965ee589a6c43d48dfe4ef285ded99d39622f141725ff1201f6d",
+          "reviewed_diff_fingerprint": "34f0d854d4f53705e703386b599e4a53b205b6def3855526b27ed7e4f33c349d",
           "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Memoria v0.6.0 local receipt and private sync compatibility (#60)",
+      "title": "Memoria #322 portable correction control evidence",
       "todo_ids": [
-        "code_01mb2x6hmc30c8w7"
+        "code_01mb5c7md0qhbe7n"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798615599Z"
+      "updated_at": "1798698539Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a155f458c8fd60140fefdb6b019d79c775ea019122d7dd25f6ab56cffe426f0b",
+      "artifact_hash": "sha256:b2bddc4f55854dd4c9ef3dbaba9931cf8396e4ac2cf6b99fb0d34bb18865d6a4",
       "checks": [
         {
-          "name": "diff",
+          "name": "candidate-current-note",
+          "status": "passed"
+        },
+        {
+          "name": "live-hosts",
+          "status": "unavailable"
+        },
+        {
+          "name": "release-current-note",
+          "status": "failed"
+        },
+        {
+          "name": "report-consistency",
           "status": "passed"
         }
       ],
@@ -349,27 +319,27 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+            "detail": "trajectory:branch_01MB5C934VECJNQQ48K6CG6SA7",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+            "detail": "trajectory:branch_01MB5C934VECJNQQ48K6CG6SA7",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW",
             "kind": "trajectory_step_recorded",
             "sequence": 5
           }
@@ -378,26 +348,22 @@
         "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB2X8EJTKVGHZBG8ES6A4DPS": {
+          "branch_01MB5C934VECJNQQ48K6CG6SA7": {
             "evidence_only": true,
-            "id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "id": "branch_01MB5C934VECJNQQ48K6CG6SA7",
+            "intent_id": "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW",
             "steps": [
               {
                 "action": "trajectory.record",
-                "command": "git diff --check",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "src/main.rs",
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
+                  "docs/benchmarks/issue-212-omnigent-qualification.md",
+                  "src/ops.rs",
+                  "tests/mcp_qualification_182.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "Inspected the signed unmerged repair and its independent results separately from the published release."
                 ],
-                "proof_refs": [
-                  "diff"
-                ],
+                "proof_refs": [],
                 "scope": [
                   "root"
                 ],
@@ -406,19 +372,21 @@
               },
               {
                 "action": "trajectory.record",
-                "command": "git diff --check",
+                "command": "Run the report fixture twice per binary in fresh local Git stores",
                 "custody_event_id": "event:5",
                 "observations": [
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "src/main.rs",
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  ".decapod/config.toml",
-                  "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch."
+                  "docs/benchmarks/issue-322-native-qualification.md",
+                  "docs/benchmarks/issue-322-native-qualification.json",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "docs/benchmarks/issue-322-native-qualification.json",
+                  "Two repeatable release and two unmerged debug runs agree. Each host slot has zero attempts. The product branch remains independently gated."
                 ],
                 "proof_refs": [
-                  "diff"
+                  "release-current-note",
+                  "candidate-current-note",
+                  "report-consistency",
+                  "live-hosts"
                 ],
                 "scope": [
                   "root"
@@ -431,24 +399,27 @@
         }
       },
       "declared_commands": [
-        "decapod rpc --op specs.refresh",
-        "git diff --check"
+        "Compare exact receipt references, selected regression counts and host statuses",
+        "Run the report fixture twice per binary in fresh local Git stores"
       ],
       "destination": "pull request",
       "evidence": [
-        "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch.",
-        "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
+        "Inspected the signed unmerged repair and its independent results separately from the published release.",
+        "Two repeatable release and two unmerged debug runs agree. Each host slot has zero attempts. The product branch remains independently gated.",
+        "docs/benchmarks/issue-322-native-qualification.json"
       ],
       "inspected_files": [
-        "src/store.rs",
-        "tests/sync.rs"
+        "crates/memoria-core/src/retrieval.rs",
+        "docs/benchmarks/issue-212-omnigent-qualification.md",
+        "src/ops.rs",
+        "tests/mcp_qualification_182.rs"
       ],
-      "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+      "intent_id": "intent:change_01MB5C92WHMCZNC8ZHGJWXQVDW",
       "modified_files": [
-        ".decapod/config.toml",
-        "src/main.rs",
-        "src/store.rs",
-        "tests/sync.rs"
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "docs/benchmarks/issue-322-native-qualification.json",
+        "docs/benchmarks/issue-322-native-qualification.md"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -456,10 +427,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+      "run_id": "branch_01MB5C934VECJNQQ48K6CG6SA7",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb2x6hmc30c8w7",
+      "task_id": "code_01mb5c7md0qhbe7n",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

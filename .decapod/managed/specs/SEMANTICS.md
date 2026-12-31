@@ -98,7 +98,7 @@ record that it is not applicable; this example is not a replay guarantee.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `3037b4400c0f965ee589a6c43d48dfe4ef285ded99d39622f141725ff1201f6d`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

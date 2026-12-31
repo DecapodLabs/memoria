@@ -1,0 +1,1201 @@
+{
+  "issue": "https://github.com/DecapodLabs/memoria/issues/322",
+  "scope": "Native CLI controls on macOS arm64, single OS account, disposable stores on one device. No live agent or host MCP result.",
+  "live_cold_reads": {
+    "planned": 8,
+    "attempted": 0,
+    "status": "not_run",
+    "usage": null,
+    "cost": null
+  },
+  "live_prerequisite": "blocked",
+  "inventory_sha256": "89ee33a0c1c3e1ad5408c8349ca913d4b20b55afdb2ecbe192e6f36bf151ec04",
+  "planned_reads": [
+    {
+      "attempts": 0,
+      "case": "p1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory/1/bob/p1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "c1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory/1/bob/c1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "p1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory/1/codex/p1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "c1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory/1/codex/c1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "p1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory/2/bob/p1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "c1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory/2/bob/c1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "p1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory/2/codex/p1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "c1",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory/2/codex/c1",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    }
+  ],
+  "planned_controls": [
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/1/bob/p1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/1/bob/p1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/1/bob/c1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/1/bob/c1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/1/codex/p1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/1/codex/p1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/1/codex/c1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/1/codex/c1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/2/bob/p1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/2/bob/p1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/2/bob/c1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/2/bob/c1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/2/codex/p1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "comparison/memory/2/codex/p1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "missing",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/2/codex/c1/missing",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "markdown",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "comparison/memory/2/codex/c1/markdown",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "old-first",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/old-first",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "changed-again",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/changed-again",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "fork",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/fork",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "overflow-withheld",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/overflow-withheld",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "correction-withheld",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/correction-withheld",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "access-revoked",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/access-revoked",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "rebuild",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/rebuild",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "inert-note",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/inert-note",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "lost-ack",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "bob",
+      "id": "memory-fault/bob/lost-ack",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "codex"
+    },
+    {
+      "attempts": 0,
+      "case": "old-first",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/old-first",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "changed-again",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/changed-again",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "fork",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/fork",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "overflow-withheld",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/overflow-withheld",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "correction-withheld",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/correction-withheld",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "access-revoked",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/access-revoked",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "rebuild",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/rebuild",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "inert-note",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/inert-note",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    },
+    {
+      "attempts": 0,
+      "case": "lost-ack",
+      "effect_count": null,
+      "elapsed_seconds": null,
+      "from": "codex",
+      "id": "memory-fault/codex/lost-ack",
+      "interventions": null,
+      "observation_sha256": null,
+      "reported_cost": null,
+      "status": "not_run",
+      "to": "bob"
+    }
+  ],
+  "release": {
+    "tag": "v0.6.0",
+    "commit": "e6bc90fbadafcacafa54599a332eaf07889bb4f3",
+    "archive": "memoria-v0.6.0-aarch64-apple-darwin.tar.gz",
+    "archive_sha256": "957fc183ee58a958e55328b79ff5745776f9ba9477c3bd44d8214160608251b3",
+    "binary_sha256": "67a816a1fd28ecc96354f9180aa8611c0b8221c0f1182a440df4fcba03f7921b"
+  },
+  "accepted_source": {
+    "commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "tree": "ca682ef46f56f4afb5156e3495b4aec370a4731d",
+    "rustc": "1.100.1",
+    "regressions": [
+      {
+        "suite": "collaboration",
+        "filter": "cross_client_bidirectional_clean_clone_reindex_archive_and_baseline_vs_candidate",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 27,
+        "test_seconds": 12.78
+      },
+      {
+        "suite": "knowledge_qualification",
+        "filter": "test_172",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 38,
+        "test_seconds": 176.51
+      },
+      {
+        "suite": "knowledge_qualification",
+        "filter": "qualification_308_oracle_rejects_deliberate_incorrect_traces",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 39,
+        "test_seconds": 0.01
+      },
+      {
+        "suite": "mcp_qualification_182",
+        "filter": "issue_212",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "filtered": 2,
+        "test_seconds": 71.9
+      }
+    ],
+    "binary_sha256": "3614405f77fc048a9b899f96a672f35e8d0139d6ee03d5ef4ec36c1d5953d963"
+  },
+  "repair": {
+    "status": "unmerged_at_observation",
+    "branch": "agent/codex-bob322-eval/bugs_01mb5bth4606m8xw-mem322",
+    "commit": "9fb93e196889f60483c44de597fb4f816fed8d0d",
+    "tree": "84bc7e69e42353060e85c4d05d7ccbe73bc674f4",
+    "binary_sha256": "1ddb48a1cff24296644dd7ef91c9b1f6c2fb9c4a75a7956b69543e0c5d9a3bb3",
+    "build": "local debug, source bytes compared to the signed candidate",
+    "targeted_filters": [
+      {
+        "suite": "mcp_qualification_182",
+        "filter": "issue_322",
+        "passed": 1
+      },
+      {
+        "suite": "mcp_qualification_182",
+        "filter": "issue_182",
+        "passed": 1
+      },
+      {
+        "suite": "handoff_170",
+        "filter": "handoff_170_243_limit_one",
+        "passed": 1
+      }
+    ],
+    "publication_attempts": [
+      {
+        "status": "blocked",
+        "controller": "0.207.1",
+        "route": "headless managed candidate container",
+        "gate": "workspace_protection",
+        "reason": "Private Git sidecar authentication unavailable to container."
+      },
+      {
+        "status": "blocked",
+        "controller": "0.207.1",
+        "route": "host",
+        "gate": "publication_readiness",
+        "publication_ready": false,
+        "reason": "MISSING_REQUIRED_PROOF_ADAPTER",
+        "missing_paths": {
+          "/opt/memoria-tools/bin": 3,
+          "/opt/memoria-cloud-tools/bin": 1
+        }
+      }
+    ]
+  },
+  "fixture": {
+    "remember": {
+      "text": "記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note id 39123",
+      "source": "station-a",
+      "classification": {
+        "schema_version": 2,
+        "fields": {
+          "confidence": 1,
+          "derivation_kind": 1,
+          "durability": 3,
+          "importance": 2,
+          "knowledge_kind": 0,
+          "maintenance_state": 0,
+          "node_kind": 1,
+          "priority": 1,
+          "relation_depth": "unknown",
+          "relation_weight": "unknown",
+          "sensitivity": 1,
+          "source_kind": 2,
+          "source_value": "unknown",
+          "temporal_kind": 2
+        }
+      }
+    },
+    "revise": {
+      "new_text": "記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note 記録 note id 72584",
+      "source": "station-b",
+      "classification": {
+        "schema_version": 2,
+        "fields": {
+          "confidence": 1,
+          "derivation_kind": 1,
+          "durability": 3,
+          "importance": 2,
+          "knowledge_kind": 0,
+          "maintenance_state": 0,
+          "node_kind": 1,
+          "priority": 1,
+          "relation_depth": "unknown",
+          "relation_weight": "unknown",
+          "sensitivity": 2,
+          "source_kind": 2,
+          "source_value": "unknown",
+          "temporal_kind": 2
+        }
+      }
+    },
+    "terms": [
+      "39123",
+      "72584"
+    ],
+    "resurface": {
+      "revision": "HEAD",
+      "now": 1800000000,
+      "max_items": 1,
+      "max_tokens": 2048,
+      "dismissed_ids": []
+    }
+  },
+  "portable_regression": {
+    "git": "v2_flat",
+    "source_file": "tests/mcp_qualification_182.rs",
+    "test": "issue_322_tail_hits_follow_logical_corrections_on_clean_clones",
+    "prefix": "記録 note ",
+    "repeat": 41,
+    "separator": "id ",
+    "term_byte_offset": 495,
+    "old": "39123",
+    "new": "72584",
+    "expected_correction_root": 4,
+    "observed_before": 3,
+    "observed_after": 4,
+    "before": "fail",
+    "after": "pass",
+    "missing_replacement": "MISSING_OVERFLOW_DATA"
+  },
+  "standalone_replay": {
+    "release": {
+      "status": "fail",
+      "attempts": 2,
+      "matching_summaries": 2,
+      "receipt_run": 2,
+      "p1": "38f380c37fc13504610449e60c4a2b9e987ffa9f",
+      "c1": "3c97b70bd60f17bbd58e6c7ffbf5461e5247ecfc",
+      "tree": "93a7a3817f3f315a8aedfdc5463b0d4be3842579",
+      "branch": "main",
+      "p1_id": 1,
+      "c1_id": 4,
+      "receipt_sha256": {
+        "c1.json": "8cc5aa1b1304c7430e74b66234d65ceff873e8cda6451283aecb4e054a33ead6",
+        "init.json": "e8d851828b95fdfcac63329d9213e14711d869d43a505d9ab167e0351c0e5cdb",
+        "p1.json": "5404458ed37cd7975f56c79866cb67b8229964544be2c777d870909e3f6150c2",
+        "recall-39123.json": "7113802fa77b4ca6ae18d08ff3f6f56b9778af13cc7fc282c473e70a908a15af",
+        "recall-72584.json": "2dc265ed299d10b58abb9a56b20208a3ba8860b94ebcd3ffff4108585f5fc778",
+        "surface-39123.json": "d56def84a737ee29dc8d913464efcef0ac8547ddf5de2eb9e87ad7b3dc5093c7",
+        "surface-72584.json": "f6169e02a383d0aa714fc98deccd0364474ca10914922b09b2616ba12d2bca0b"
+      },
+      "reads": [
+        {
+          "query": "39123",
+          "expected": 4,
+          "match": 1,
+          "chunk": 3,
+          "writer_verified": false,
+          "fact": 3,
+          "item": 3,
+          "complete": false,
+          "status": "fail"
+        },
+        {
+          "query": "72584",
+          "expected": 4,
+          "match": 4,
+          "chunk": 6,
+          "writer_verified": false,
+          "fact": 6,
+          "item": 6,
+          "complete": false,
+          "status": "fail"
+        }
+      ]
+    },
+    "candidate": {
+      "status": "pass",
+      "attempts": 2,
+      "matching_summaries": 2,
+      "receipt_run": 2,
+      "p1": "5ca12d7174365f727b5f63cebab268e352d8d6eb",
+      "c1": "c99fa5cb2e6c0b94af45ab30a27197a76db3de18",
+      "tree": "8a995a7dd7792bc72ce64ed3f495b4dfd45844a7",
+      "branch": "main",
+      "p1_id": 1,
+      "c1_id": 4,
+      "receipt_sha256": {
+        "c1.json": "c69606648634cbb29b71a0a2df6bee3e8fb1e5f7af0c682857b7343da90a0bdc",
+        "init.json": "abfd34e84192b1d24373ab24782d0e4eab5d3deae49d4f08383792776f05ebab",
+        "p1.json": "be4db37f63a0ee378c26ba6984acefb96430c79b4da6394583a3d1eb70a9669b",
+        "recall-39123.json": "b82589cdc8a06402277c223a3bf815ded28f23d89b26d521578575f8b2fbbe10",
+        "recall-72584.json": "63efd829174a28d98a100674a954096d80fa51d7e14013dbecadd2973c8dab5e",
+        "surface-39123.json": "59849df151d1715b611482f9eee5d256b4389eba6ef2ef58d4044313f61ac465",
+        "surface-72584.json": "67b48c9ecc74feb044753a077d56629ae196aa8f741ae77f0f993dcec612761e"
+      },
+      "reads": [
+        {
+          "query": "39123",
+          "expected": 4,
+          "match": 1,
+          "chunk": 3,
+          "writer_verified": false,
+          "fact": 4,
+          "item": 4,
+          "complete": true,
+          "status": "pass"
+        },
+        {
+          "query": "72584",
+          "expected": 4,
+          "match": 4,
+          "chunk": 6,
+          "writer_verified": false,
+          "fact": 4,
+          "item": 4,
+          "complete": true,
+          "status": "pass"
+        }
+      ]
+    }
+  },
+  "origin_controls": {
+    "stores": {
+      "root_value": {
+        "branch": "main",
+        "c1": {
+          "commit": "258b90248f7b1a7cd4c53d91a1f8085b77226d9d",
+          "node": 3,
+          "reason": "Fixture rotation",
+          "record_sha256": "2fb3d9d5fbb645a3412c99b19a3b3622c36f7692fabeadf53f63e1b748e144af",
+          "source": "urn:control:lab:calibration:2",
+          "supersedes": 1,
+          "tree": "56e9816a27972946cb95b49c1e2d144a2ca7cc50",
+          "writer_verified": false
+        },
+        "p1": {
+          "bytes": 368,
+          "commit": "4661748ec72d59000ba820415b03b08e05e2b709",
+          "continuation": 2,
+          "logical_sha256": "eb4839081e0688423348757b13d87d8d150ed8cf93db066f55952281d5cf5d04",
+          "node": 1,
+          "record_sha256": "e454b23e8b4254f0bb69249fba354cd74865d9b05e9b43f7b6a12d2a7524f4f2",
+          "source": "urn:control:lab:calibration:1",
+          "tree": "39ca4703124317ca3d9674bafaf83fa199b15783"
+        },
+        "store": "b867e9c7ab2ca5b83a5d984267ab0060f782d534813ab5485a659d0bf57fa750"
+      },
+      "tail_value": {
+        "branch": "main",
+        "c1": {
+          "commit": "ebc4060f4ac64919f9820758d21b36ae5fcdc804",
+          "node": 3,
+          "reason": "Fixture rotation",
+          "record_sha256": "697670beb5beb47af4f829d6e2601cc385643675a87a1b6390e013847926044d",
+          "source": "urn:control:late:2",
+          "supersedes": 1,
+          "tree": "8be137411b39def6d40425697e1bb765005c8632",
+          "writer_verified": false
+        },
+        "p1": {
+          "bytes": 325,
+          "commit": "c5ed997fa071e1df56c4c1f0c0ef643ca4840c79",
+          "continuation": 2,
+          "logical_sha256": "95722ad766e2dcbe0571c900c928060cf0abb96ab800c72008a601c4205f2af5",
+          "node": 1,
+          "record_sha256": "7aeefe6fee5ec307d43377a686204bd07b6e6421d3f0982c5c38ffe6bca419ea",
+          "source": "urn:control:late:1",
+          "tree": "852a5f9a0bcfc00f0a707095d89611f39071602c"
+        },
+        "store": "0795899968b28e455b399b2f6580c9467f6399addb790a76c1dae33b12f72b79"
+      },
+      "tail_value_source_replication": {
+        "branch": "main",
+        "c1": {
+          "commit": "109bb84e48f730c7167b4cf5886ee2f9270f83b4",
+          "node": 3,
+          "reason": "Fixture rotation",
+          "record_sha256": "5e5c0c3b0263c9ed459c336ed9d8c4b73803e35d2ee511ba146f1bef0d8660a4",
+          "source": "urn:control:repeat:2",
+          "supersedes": 1,
+          "tree": "b42b2d29a2e7ec5d9b0f5327574735de04db6f77",
+          "writer_verified": false
+        },
+        "p1": {
+          "bytes": 366,
+          "commit": "f90d9dcd2c22afc38c6c77312395866ae9fa61e1",
+          "continuation": 2,
+          "logical_sha256": "43bf1faf99116a6789b5e8d269c3329c4e4a1561cf3107442a7d8f355bd57fc3",
+          "node": 1,
+          "record_sha256": "03e70a0458d7b55ab06e163b9da25007397d41116f7f8f4e1e64b1a0c7e8cadc",
+          "source": "urn:control:repeat:1",
+          "tree": "17cfb2515cb17cb430ae2f4cf34cebb3cf59487a"
+        },
+        "store": "9a4d1dafb58216ca3e0a3932cf77007b3c149a80d5f710d28b9241b3041c4f96"
+      }
+    },
+    "observed_before": {
+      "root_value_limit_one": 3,
+      "tail_value_limit_one": 2,
+      "tail_value_after_index": 2,
+      "tail_value_resurfaced": 2,
+      "tail_value_source_replication_limit_one": 2,
+      "tail_value_source_replication_resurfaced": 2,
+      "omitted_pin_digest": "EXPECTED_PIN_INCOMPLETE",
+      "absent_query": "abstained",
+      "empty_store": "abstained",
+      "pending_and_foreign_commits_absent": true
+    },
+    "candidate_replay": [
+      {
+        "revision": "ebc4060f4ac64919f9820758d21b36ae5fcdc804",
+        "source": "urn:control:late:2",
+        "payload_sha256": "8d19dbd8e1571eff9d979c124264ae9bdaadac00484bb4419166050ef4e377dc",
+        "old_match": 1,
+        "corrected_fact": 3,
+        "resurfaced_item": 3
+      },
+      {
+        "revision": "109bb84e48f730c7167b4cf5886ee2f9270f83b4",
+        "source": "urn:control:repeat:2",
+        "payload_sha256": "b0961a450e54ecfc2e278155d421d80077ca9be71f42e840c204c8c1f90f96eb",
+        "old_match": 1,
+        "corrected_fact": 3,
+        "resurfaced_item": 3
+      }
+    ],
+    "receipt_sha256": {
+      "p1read.json": "7e22bd3b00f3629368f2ab3621fd9827f144b6d4db0d05e1d96b009593a883cb",
+      "c1read.json": "41896b47e7ac764f626d6e6c78fa8eb88b648930b78a48bce5e69639844e8430",
+      "p1prov.json": "881930e7d88130a1ec9589efda5eafb8fadc15740a6f96f44ab4ec8c5f9bc670",
+      "c1prov-old.json": "8a8329e821b9c9da91981bd715a38584ae318b8c3cd9af14d1ae31d4b547d8c3",
+      "c1prov-current.json": "770e4685f4782cd01c0e255f82685072dd15960e97bae98c51531b3c1f3c9ece",
+      "historical.json": "e3bc249da96a3d5c65d8b5d94418cd2a7d956dfb01c8d0cc788c4d1b70865f5c",
+      "late-old-first.json": "1440ec26476b2656062f6d97ed885aa3e8783ba4b7bb417ab1239d09cf166f05",
+      "late-old-reindexed.json": "789aa09de6f1d32db0f61f27f34598beada952dd73f64c13f597a7ee6640eef6",
+      "late-surface.json": "9a3c41af1476f7dd115f8ea8dcbf30ad5ad16cdc38600e67fa41fa48631648a0",
+      "replicate-old-first.json": "17e411616cd88d585afa081a52a16a0edbce07357d0262a9ab320943cb67f377",
+      "replicate-surface.json": "560d1846f14dbcb7a023adae3fd8b3a2b1f400e89ea24847ad981a4b2c43ca34",
+      "source-old-first.json": "1440ec26476b2656062f6d97ed885aa3e8783ba4b7bb417ab1239d09cf166f05",
+      "fixed-late.json": "3aae3ace186d411accf813918eaa0e7955c0d4f0a9be7729c1b164797651312f",
+      "fixed-late-surface.json": "814554dec7c27f0be1baf6450f6b242dfed18762e695aa71d769992522e2b7a9",
+      "fixed-replicate.json": "0174bc6d45faea5e340e6dbfa63fa18ade470d837b15ff2ea10c176a769fe717",
+      "fixed-replicate-surface.json": "5398f5fa9e0154b658ed93ede5319224cefb99cab8de58cbccff9134649ed186",
+      "fixed-missing-error.json": "2ed91fe91fb44740a89026c33c59c1ca9c47d6ee66f5de85c3cc4d64d4c460b4",
+      "native-verified.json": "4a1d7290d01c42dc1897fe3f84f01cc9a5fd0ef0d5955b95b75cb4e1ff7f292c"
+    }
+  },
+  "independent_replay": {
+    "summary_sha256": "a4ca439e5ef345c9f462176970426e76dd0d1ef5d93c84b9525b475a2f0c3b02",
+    "measurements": "Single elapsed wall times in seconds under concurrent local workloads.",
+    "same_accepted_stores": {
+      "long": {
+        "head": 4,
+        "accepted": "ca03ca7d2c0bc9985465ea75e310985d01c5c0ab",
+        "tree": "9a3d83dbd3603c4f911e705b98b9cfd85bb40271",
+        "source": "user-revision",
+        "writer_verified": false,
+        "payload_bytes": 570,
+        "payload_sha256": "491260ac8f3287554915d6f0205ec19b14feaa7c1aaca826e8a5a4e8ab794321",
+        "p1_term": {
+          "match_id": 1,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": true,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "1dca43c50efba10fbde362c10465df15561249cd36550fac569abb12b7d1e064",
+          "resurface_sha256": "3bd1ff1d0dd044705128e7000bdb08d9e5a1a6f6e34833c4f7047aa61fa442c2",
+          "release_repeat": [
+            {
+              "operation": "recall",
+              "id": 3,
+              "seconds": 2.1009
+            },
+            {
+              "operation": "resurface-context",
+              "id": 3,
+              "seconds": 0.2992
+            }
+          ],
+          "candidate_seconds": {
+            "recall": 1.4095,
+            "resurface-context": 0.2816
+          }
+        },
+        "c1_term": {
+          "match_id": 4,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": false,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "ec739352a2e6cab1973798b135921b9d7aa97fe938c4990a8fe3e56497a31076",
+          "resurface_sha256": "648d33d1d462acec6cd9294aaa06361ef4448a43f0bb4702cde247a22911e820",
+          "release_repeat": [
+            {
+              "operation": "recall",
+              "id": 6,
+              "seconds": 1.8357
+            },
+            {
+              "operation": "resurface-context",
+              "id": 6,
+              "seconds": 0.1653
+            }
+          ],
+          "candidate_seconds": {
+            "recall": 1.9918,
+            "resurface-context": 0.2226
+          }
+        }
+      },
+      "short": {
+        "head": 4,
+        "accepted": "6245de92c20bf84b7b0ec973540b04fcdadeac73",
+        "tree": "13e37cbc05929ff005ddd548e5a47fd0efc5a786",
+        "source": "user-revision",
+        "writer_verified": false,
+        "payload_bytes": 99,
+        "payload_sha256": "8b573a40b64bcce2c62aa353e76634522a41d36b0187f4dc6abdd910a3aceb8b",
+        "p1_term": {
+          "match_id": 1,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": true,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "3564a5fc742e4b411513d4b7445311d6ccc9850184e81415da9597eafef45e70",
+          "resurface_sha256": "cf60a31344fe110c5079844ae60427e01e0534c9cb95910c119febb47b10ef8d",
+          "release_repeat": [
+            {
+              "operation": "recall",
+              "id": 3,
+              "seconds": 1.5953
+            },
+            {
+              "operation": "resurface-context",
+              "id": 3,
+              "seconds": 0.2256
+            }
+          ],
+          "candidate_seconds": {
+            "recall": 1.5568,
+            "resurface-context": 0.236
+          }
+        },
+        "c1_term": {
+          "match_id": 4,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": false,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "39f4fbd04eb5479a1cad9156c1bc9cad15ae1f25ce27f09bdf42ec98b8b0fd9d",
+          "resurface_sha256": "8365b7f600e8eb1ef3eaadfecf3fe195dddf64e7ef4008d35e3f67de4835e78b",
+          "release_repeat": [
+            {
+              "operation": "recall",
+              "id": 4,
+              "seconds": 1.7045
+            },
+            {
+              "operation": "resurface-context",
+              "id": 4,
+              "seconds": 0.2122
+            }
+          ],
+          "candidate_seconds": {
+            "recall": 1.6459,
+            "resurface-context": 0.2042
+          }
+        }
+      }
+    },
+    "new_stores": {
+      "second-long": {
+        "head": 4,
+        "accepted": "5c850ab462d4ba5742d8925d59d198c4658cbe26",
+        "tree": "7e2d211ae1d433eeba23181e2c815102c5ab66d6",
+        "source": "user-revision",
+        "writer_verified": false,
+        "payload_bytes": 647,
+        "payload_sha256": "78ced6e53fe2fbbf3e8d6159c35cc1dea95ae32e28f022276a19bae737c0f98c",
+        "p1_term": {
+          "match_id": 1,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": true,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "7261f1920eafa9110bfec622e95114a09f86a2d186229e0a1fb57fea36f4b21e",
+          "resurface_sha256": "688a240391edce0e3b978b1bb0f542624c74ea6517c1803a7d1274a8ba0c7e13"
+        },
+        "c1_term": {
+          "match_id": 4,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": false,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "75a7f743ba39876bdc580ed236c43917290f61f736941221095ea347e5f6c1d8",
+          "resurface_sha256": "16c8479821b422920103d64822c7564635814c1804ba548408879d6873ca9062"
+        }
+      },
+      "second-short": {
+        "head": 4,
+        "accepted": "9cae9fe8cb5031e17c4627574148ec14fc628d97",
+        "tree": "3d8310f66aff10891f1edbc426a809a26119a56c",
+        "source": "user-revision",
+        "writer_verified": false,
+        "payload_bytes": 100,
+        "payload_sha256": "8402208d2c2035daea6a34e480d4e4b42368734d2e064124df18d833ac6ab874",
+        "p1_term": {
+          "match_id": 1,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": true,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "0e0c67081550d58ba792daf7b157dc6cf2a207a0af822f5917666db757e535d5",
+          "resurface_sha256": "b0fa2f80ae45722c1a3373c40e74050bdaddc5cf1005a75d983035cf5f7cc7d0"
+        },
+        "c1_term": {
+          "match_id": 4,
+          "fact_id": 4,
+          "surface_id": 4,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": false,
+          "dismissed_items": 0,
+          "zero_budget_items": 0,
+          "recall_sha256": "8308a27378781e3d0b968535897d6185adf18fc666c9c691880bf0e5ce8d9534",
+          "resurface_sha256": "1e1ad4e021bf0b3c4b7d7859b585b69f011cc65e46abaa3c46979fb82cc81fe4"
+        }
+      },
+      "fresh-long": {
+        "head": 3,
+        "accepted": "f3b4731a323a21a5f7a0cb5fc32c0ccb02904b0b",
+        "tree": "c410e0cb8d7d1321f4d239ba64abca26d202d83a",
+        "source": "user-revision",
+        "writer_verified": false,
+        "payload_bytes": 492,
+        "payload_sha256": "5ce6f63a919e7591ef1211c7a5e3d0bd42440a09720f5ada63dedc8e59478a1f",
+        "p1_term": {
+          "match_id": 1,
+          "fact_id": 3,
+          "surface_id": 3,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": true,
+          "dismissed_items": 0,
+          "zero_budget_items": null,
+          "recall_sha256": "439586db1a448208e07250d7d2a64203ec5a6f5a8df117434ccb5278e324762b",
+          "resurface_sha256": "9e677370ef63859ce7a7c0825a0b894c7e00ee1d406a735223602443023d47cc"
+        },
+        "c1_term": {
+          "match_id": 3,
+          "fact_id": 3,
+          "surface_id": 3,
+          "full_current_text": true,
+          "verified_revision_and_source": true,
+          "history_link_checked": false,
+          "dismissed_items": 0,
+          "zero_budget_items": null,
+          "recall_sha256": "581c7fe37d5bc5e3381cd7482739f5d4555a05b467b9d5b248c1f5ff87b3adda",
+          "resurface_sha256": "34a0881cf7c25d897d8cbc87e3a59f4b0e4cc3d198246fe797c1ad7410a5d381"
+        }
+      }
+    },
+    "missing_current_overflow": {
+      "commit": "db93421215d9fe3539ef9a44bfa037c222cad29a",
+      "tree": "7e3d1dbad2c9cbf2ed1d741469b2ac36c364cb70",
+      "changed_paths": [
+        "note-data/aux/4.json"
+      ],
+      "both_terms_recall_and_resurface": "exit 1 MISSING_OVERFLOW_DATA, no stdout",
+      "snapshot_control": "Before remote acceptance a local-only omission left default recall at intact remote_main. After omission reached a separate disposable origin and was freshly cloned, default recall also rejected it."
+    },
+    "fixture_retry": "One new note split into fewer chunks than expected. The verifier rejected the assumed root of 4, then repeated using the actual receipt root of 3."
+  }
+}

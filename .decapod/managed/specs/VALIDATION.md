@@ -1,3 +1,7 @@
+## Long-note correction evidence (#322)
+
+The native CLI control in `docs/benchmarks/issue-322-native-qualification.md` checks the complete current payload from a clean Git clone when a term first appears after byte 256. Compare the returned fact and resurfaced item with the correction receipt. Preserve a historical raw match separately. A passing client trial also requires an independent host's cold read against accepted evidence, with withheld values and a separate verifier. The accompanying JSON distinguishes unattempted host reads, release failures and candidate results.
+
 ## `#308` Convergence Oracle & `#287` Remedy Scorer Qualification (`#308`, `#287`, `#302`, `#305`, `#288`, `#244`)
 
 - **Independent expected-state oracle & deliberate fault rejection (`tests/knowledge_qualification/qualification_308_convergence.rs`):** Executes an independent expected-state oracle (reusing zero production logic) across all 5 `#308` contracts (version-fenced derivation & same-text evidence; recoverable incremental indexing, non-text digests, no-op stability, schema fail-closed, & share-queue crash reconciliation; durable change discovery, scope/query rebinding, `as_of` transitions, interrupted multi-page pagination, 5-state receipt lifecycle, history discontinuity, & Embedded/CLI/Native MCP parity; `#302` export/exchange pruning & referential verification, `audit_graph_integrity` tamper rejection, `evidence_query_v2`/`bitemporal_recall` non-interference, & `DerivedViewStore` transitive revocation/pinned-question invalidation; and `#196`/`#195` snapshot boundary, `publish_status`, distinct same-text publish idempotency, `follow_recall` pagination, & honest Git immutability). Proves the oracle rejects all 6 deliberate fault classes (`omitted_change`, `stale_revision`, `unsupported_source`, `duplicate_logical_output`, `wrong_acknowledgment`, `unrelated_result`) and measures baseline full-rescan vs candidate incremental convergence across 5 checkpoints (`QUAL_308_TELEMETRY`: `141,671 B -> 47,171 B` `-66.7%`, `425 -> 145` tokens `-65.9%`, `1499.32 ms -> 840.40 ms` p50, `248.48 ms` recovery, `5/5` oracle match).
@@ -241,7 +245,7 @@ flowchart LR
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `3037b4400c0f965ee589a6c43d48dfe4ef285ded99d39622f141725ff1201f6d`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

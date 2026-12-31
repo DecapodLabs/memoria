@@ -1,3 +1,7 @@
+## Cross-client evidence for long notes (#322)
+
+A reader needs to know whether another client can recover the original fact and then its correction from a clean store. Report native CLI controls separately from real client outcomes. Keep release, accepted-source and unmerged observations distinct so maintainers can reproduce gaps without exposing private reader fixtures.
+
 ## Local capture before private synchronization (#60)
 
 A caller of memoria capture --stream can consume the local Git receipt while private synchronization continues. The default command keeps its single JSON response. Neither response promises hosted delivery until remote verification succeeds.
@@ -258,7 +262,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `3037b4400c0f965ee589a6c43d48dfe4ef285ded99d39622f141725ff1201f6d`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
