@@ -11,7 +11,7 @@ use memoria::{
     schema::explicit_form_from_logical_map,
     store::{capture_local, with_repo_root, Capture, Context, Edge, Input, Snapshot},
     views::{
-        build_scoped_context_pack, ProjectionSelectionSpec, ScopedContextPackRequest,
+        build_bounded_projection, BoundedProjectionRequest, ProjectionSelectionSpec,
         PROJECTION_SELECTION_SCHEMA_VERSION,
     },
     VERSION,
@@ -276,7 +276,7 @@ fn qualification_305_deterministic_content_digest_vs_provenance_receipt_and_sele
         ..Default::default()
     };
 
-    let req_r1 = ScopedContextPackRequest {
+    let req_r1 = BoundedProjectionRequest {
         revision: r1.clone(),
         accepted_tip: Some(r1.clone()),
         project: Some("alpha".into()),
@@ -289,8 +289,8 @@ fn qualification_305_deterministic_content_digest_vs_provenance_receipt_and_sele
 
     // Two independent clients on the same snapshot produce bit-identical content_digest,
     // selection_digest, and provenance_receipt.cache_key.
-    let p1 = with_repo_root(&repo, || build_scoped_context_pack(&req_r1)).unwrap();
-    let p2 = with_repo_root(&repo, || build_scoped_context_pack(&req_r1)).unwrap();
+    let p1 = with_repo_root(&repo, || build_bounded_projection(&req_r1)).unwrap();
+    let p2 = with_repo_root(&repo, || build_bounded_projection(&req_r1)).unwrap();
     assert_eq!(p1["content_digest"], p2["content_digest"]);
     assert_eq!(p1["selection_digest"], p2["selection_digest"]);
     assert_eq!(
@@ -338,12 +338,12 @@ fn qualification_305_deterministic_content_digest_vs_provenance_receipt_and_sele
         },
     );
 
-    let req_r2 = ScopedContextPackRequest {
+    let req_r2 = BoundedProjectionRequest {
         revision: r2.clone(),
         accepted_tip: Some(r2.clone()),
         ..req_r1.clone()
     };
-    let p_r2 = with_repo_root(&repo, || build_scoped_context_pack(&req_r2)).unwrap();
+    let p_r2 = with_repo_root(&repo, || build_bounded_projection(&req_r2)).unwrap();
     assert_eq!(
         p_r2["content_digest"], p1["content_digest"],
         "unrelated edit must preserve canonical content_digest"
@@ -358,11 +358,11 @@ fn qualification_305_deterministic_content_digest_vs_provenance_receipt_and_sele
     );
 
     // Changing authorization_epoch invalidates cache_key while keeping content_digest identical.
-    let req_epoch2 = ScopedContextPackRequest {
+    let req_epoch2 = BoundedProjectionRequest {
         authorization_epoch: Some("epoch-2".into()),
         ..req_r2.clone()
     };
-    let p_epoch2 = with_repo_root(&repo, || build_scoped_context_pack(&req_epoch2)).unwrap();
+    let p_epoch2 = with_repo_root(&repo, || build_bounded_projection(&req_epoch2)).unwrap();
     assert_eq!(p_epoch2["content_digest"], p_r2["content_digest"]);
     assert_ne!(
         p_epoch2["provenance_receipt"]["cache_key"],
@@ -370,20 +370,20 @@ fn qualification_305_deterministic_content_digest_vs_provenance_receipt_and_sele
     );
 
     // Malformed selection_spec fails closed!
-    let bad_spec_req = ScopedContextPackRequest {
+    let bad_spec_req = BoundedProjectionRequest {
         selection_spec: Some(ProjectionSelectionSpec {
             schema_version: "memoria.projection_selection.v999".into(),
             ..Default::default()
         }),
         ..req_r2.clone()
     };
-    let err = with_repo_root(&repo, || build_scoped_context_pack(&bad_spec_req)).unwrap_err();
+    let err = with_repo_root(&repo, || build_bounded_projection(&bad_spec_req)).unwrap_err();
     assert!(err.contains("MALFORMED_SELECTION_SPEC"));
 
     // Conflicting selection categories surface explicitly without silently choosing a winner,
     // AND denied vs absent IDs under scope constraints both report "unavailable" without leaking
     // denied existence or counts!
-    let conflict_and_scope_req = ScopedContextPackRequest {
+    let conflict_and_scope_req = BoundedProjectionRequest {
         selection_spec: Some(ProjectionSelectionSpec {
             schema_version: PROJECTION_SELECTION_SCHEMA_VERSION.into(),
             purpose: Some("conflict-and-omission-test".into()),
@@ -395,7 +395,7 @@ fn qualification_305_deterministic_content_digest_vs_provenance_receipt_and_sele
         ..req_r2.clone()
     };
     let p_conf =
-        with_repo_root(&repo, || build_scoped_context_pack(&conflict_and_scope_req)).unwrap();
+        with_repo_root(&repo, || build_bounded_projection(&conflict_and_scope_req)).unwrap();
     assert_eq!(p_conf["projection_status"], "partial");
     assert_eq!(p_conf["selection_conflicts"].as_array().unwrap().len(), 1);
     assert_eq!(p_conf["selection_conflicts"][0]["node_id"], 1);
@@ -411,12 +411,12 @@ fn qualification_305_deterministic_content_digest_vs_provenance_receipt_and_sele
     assert_eq!(reason_for(999), Some("unavailable"));
 
     // Without scope constraints, absent (999) and withdrawn (4) are explicitly distinguished!
-    let unscoped_req = ScopedContextPackRequest {
+    let unscoped_req = BoundedProjectionRequest {
         max_sensitivity: None,
         redact_omitted_counts: false,
         ..conflict_and_scope_req
     };
-    let p_unscoped = with_repo_root(&repo, || build_scoped_context_pack(&unscoped_req)).unwrap();
+    let p_unscoped = with_repo_root(&repo, || build_bounded_projection(&unscoped_req)).unwrap();
     let u_omitted = p_unscoped["omitted_records"].as_array().unwrap();
     let u_reason_for = |nid: u64| {
         u_omitted
@@ -525,7 +525,7 @@ fn qualification_305_one_item_budget_preserves_r2_correction_and_fresh_recovery_
     // Independent recipient with no acknowledged base and `max_items: 1`:
     // Even though raw query tokens match R1 (node 1) directly, R2 (node 3) MUST be selected
     // with its own exact attribution (`release-lead://verified`, r2, record_sha256)!
-    let one_item_req = ScopedContextPackRequest {
+    let one_item_req = BoundedProjectionRequest {
         revision: r2.clone(),
         accepted_tip: Some(r2.clone()),
         project: Some("ops".into()),
@@ -535,7 +535,7 @@ fn qualification_305_one_item_budget_preserves_r2_correction_and_fresh_recovery_
         max_sensitivity: Some(1),
         ..Default::default()
     };
-    let p_one = with_repo_root(&repo, || build_scoped_context_pack(&one_item_req)).unwrap();
+    let p_one = with_repo_root(&repo, || build_bounded_projection(&one_item_req)).unwrap();
     assert_eq!(p_one["budget"]["delivered_items"], 1);
     assert_eq!(p_one["current_answer"]["node_id"], 3);
     assert_eq!(
@@ -548,7 +548,7 @@ fn qualification_305_one_item_budget_preserves_r2_correction_and_fresh_recovery_
     // Fresh recovery context for newly authorized recipient after worker-held-1 is held/replaced:
     // Displaced worker context is excluded from `current_answer` and `stable_facts`, while
     // historical rationale is retained ONLY in `historical_rationale` when authorized & requested.
-    let recovery_req = ScopedContextPackRequest {
+    let recovery_req = BoundedProjectionRequest {
         revision: r2.clone(),
         accepted_tip: Some(r2.clone()),
         project: Some("ops".into()),
@@ -558,7 +558,7 @@ fn qualification_305_one_item_budget_preserves_r2_correction_and_fresh_recovery_
         authorization_epoch: Some("recovery-epoch-2".into()),
         ..Default::default()
     };
-    let p_rec = with_repo_root(&repo, || build_scoped_context_pack(&recovery_req)).unwrap();
+    let p_rec = with_repo_root(&repo, || build_bounded_projection(&recovery_req)).unwrap();
     let stable_ids: Vec<u32> = p_rec["stable_facts"]
         .as_array()
         .unwrap()
@@ -580,11 +580,11 @@ fn qualification_305_one_item_budget_preserves_r2_correction_and_fresh_recovery_
     assert_eq!(p_rec["durable_writes"], 0);
 
     // Revoked recipient cannot disclose prior context!
-    let revoked_req = ScopedContextPackRequest {
+    let revoked_req = BoundedProjectionRequest {
         host_authority_revoked: true,
         ..recovery_req
     };
-    let p_rev = with_repo_root(&repo, || build_scoped_context_pack(&revoked_req)).unwrap();
+    let p_rev = with_repo_root(&repo, || build_bounded_projection(&revoked_req)).unwrap();
     assert_eq!(p_rev["status"], "denied_revoked");
     assert_eq!(p_rev["access_denied"], true);
     assert!(p_rev["stable_facts"].as_array().unwrap().is_empty());
@@ -699,7 +699,7 @@ fn qualification_305_four_duration_bounded_budget_54s_derivative_and_3way_parity
 
     // 1. Ordinary accepted-tip recall MUST reject/exclude the pending commit!
     let pending_err = with_repo_root(&repo, || {
-        build_scoped_context_pack(&ScopedContextPackRequest {
+        build_bounded_projection(&BoundedProjectionRequest {
             revision: pending_rev.clone(),
             accepted_tip: Some(r1.clone()),
             ..Default::default()
@@ -710,7 +710,7 @@ fn qualification_305_four_duration_bounded_budget_54s_derivative_and_3way_parity
 
     // Explicit read of pending commit without accepted_tip succeeds and sets accepted_ancestry_verified=false.
     let pending_read = with_repo_root(&repo, || {
-        build_scoped_context_pack(&ScopedContextPackRequest {
+        build_bounded_projection(&BoundedProjectionRequest {
             revision: pending_rev.clone(),
             accepted_tip: None,
             ..Default::default()
@@ -726,7 +726,7 @@ fn qualification_305_four_duration_bounded_budget_54s_derivative_and_3way_parity
     assert_eq!(accepted, pending_rev);
 
     // Full budget: measure exact serialized sizes of the 54s derivative vs the two 45s sources.
-    let full_req = ScopedContextPackRequest {
+    let full_req = BoundedProjectionRequest {
         revision: accepted.clone(),
         accepted_tip: Some(accepted.clone()),
         query: Some("Redis pipeline idle_timeout".into()),
@@ -735,7 +735,7 @@ fn qualification_305_four_duration_bounded_budget_54s_derivative_and_3way_parity
         max_sensitivity: Some(1),
         ..Default::default()
     };
-    let full_pack = with_repo_root(&repo, || build_scoped_context_pack(&full_req)).unwrap();
+    let full_pack = with_repo_root(&repo, || build_bounded_projection(&full_req)).unwrap();
     assert_eq!(full_pack["projection_status"], "complete");
     let sel = full_pack["selected_records"].as_array().unwrap();
     let deriv_bytes = sel.iter().find(|s| s["node_id"] == deriv_id).unwrap()["serialized_bytes"]
@@ -752,11 +752,11 @@ fn qualification_305_four_duration_bounded_budget_54s_derivative_and_3way_parity
     // 3. Budget where 54s derivative fits while its two 45s sources do NOT!
     let tight_budget = deriv_bytes + 32;
     assert!(tight_budget < src1_bytes);
-    let tight_req = ScopedContextPackRequest {
+    let tight_req = BoundedProjectionRequest {
         max_bytes: tight_budget,
         ..full_req.clone()
     };
-    let emb_tight = with_repo_root(&repo, || build_scoped_context_pack(&tight_req)).unwrap();
+    let emb_tight = with_repo_root(&repo, || build_bounded_projection(&tight_req)).unwrap();
     assert_eq!(emb_tight["budget"]["delivered_items"], 1);
     assert!(emb_tight["budget"]["delivered_bytes"].as_u64().unwrap() as usize <= tight_budget);
     assert_eq!(emb_tight["selected_records"][0]["node_id"], deriv_id);
@@ -800,44 +800,44 @@ fn qualification_305_four_duration_bounded_budget_54s_derivative_and_3way_parity
     );
 
     // 4. One byte below the smallest complete answer -> empty, 0 delivered bytes, honest status!
-    let under_req = ScopedContextPackRequest {
+    let under_req = BoundedProjectionRequest {
         max_bytes: deriv_bytes - 1,
         ..full_req.clone()
     };
-    let emb_under = with_repo_root(&repo, || build_scoped_context_pack(&under_req)).unwrap();
+    let emb_under = with_repo_root(&repo, || build_bounded_projection(&under_req)).unwrap();
     assert_eq!(emb_under["budget"]["delivered_items"], 0);
     assert_eq!(emb_under["budget"]["delivered_bytes"], 0);
     assert_eq!(emb_under["projection_status"], "empty");
     assert_eq!(emb_under["insufficient_evidence"], true);
 
     // 5. Stale cursor / grant change between pages MUST fail closed!
-    let page1_req = ScopedContextPackRequest {
+    let page1_req = BoundedProjectionRequest {
         max_items: 1,
         max_bytes: 16_384,
         ..full_req.clone()
     };
-    let page1 = with_repo_root(&repo, || build_scoped_context_pack(&page1_req)).unwrap();
+    let page1 = with_repo_root(&repo, || build_bounded_projection(&page1_req)).unwrap();
     let cursor = page1["next_cursor"].as_str().unwrap().to_owned();
 
-    let stale_grant_req = ScopedContextPackRequest {
+    let stale_grant_req = BoundedProjectionRequest {
         cursor: Some(cursor.clone()),
         max_sensitivity: Some(0),
         ..page1_req.clone()
     };
     let cursor_err =
-        with_repo_root(&repo, || build_scoped_context_pack(&stale_grant_req)).unwrap_err();
+        with_repo_root(&repo, || build_bounded_projection(&stale_grant_req)).unwrap_err();
     assert!(
         cursor_err.contains("STALE_OR_MISMATCHED_CURSOR"),
         "expected cursor mismatch on grant change, got: {cursor_err}"
     );
 
-    let stale_rev_req = ScopedContextPackRequest {
+    let stale_rev_req = BoundedProjectionRequest {
         revision: r1.clone(),
         accepted_tip: Some(r1.clone()),
         cursor: Some(cursor),
         ..page1_req
     };
-    let rev_err = with_repo_root(&repo, || build_scoped_context_pack(&stale_rev_req)).unwrap_err();
+    let rev_err = with_repo_root(&repo, || build_bounded_projection(&stale_rev_req)).unwrap_err();
     assert!(
         rev_err.contains("STALE_OR_MISMATCHED_CURSOR"),
         "expected cursor revision mismatch, got: {rev_err}"

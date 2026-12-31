@@ -171,6 +171,15 @@
         "tests/knowledge_qualification/qualification_305_bounded_projection.rs",
         "tests/knowledge_qualification/qualification_308_convergence.rs"
       ]
+    },
+    {
+      "id": "cp-305-308-compat",
+      "summary": "Restore 100% ScopedContextPackRequest struct-literal compatibility via BoundedProjectionRequest",
+      "input_digest": "sha256:1995b9d128fe068f260cb26c42744f03c9eb0731f36e3d82778e6278cff0f502",
+      "proof_refs": [
+        "crates/memoria-core/src/views.rs",
+        "tests/knowledge_qualification/qualification_305_bounded_projection.rs"
+      ]
     }
   ],
   "intents": {
@@ -215,32 +224,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented views.rs bounded projection architecture and assertions.rs dimensional unit normalization.",
-          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
-          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
+          "reviewed_code_fingerprint": "c5380194f4c5829185fd3263d990208e08a48f604e97129bc64b153f9563f61d",
+          "reviewed_diff_fingerprint": "1b478c871c546b3cc318425fe27d308966ae5dc0b5ad79cb06a83bb9b437b446",
           "spec_material_hash": "a9bd6c8ce45c19a89c71bcb1ce6694ba9439d5b67e560c2008cb2177351c9160"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented additive ScopedContextPackRequest fields, projection response fields, and MCP parity.",
-          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
-          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
-          "spec_material_hash": "2dd334ccb6998f28ffbae8c7a0bb4d9e213e8b6589b53930b766942f78d09323"
+          "reason": "Documented strictly-additive BoundedProjectionRequest preserving 100% ScopedContextPackRequest struct-literal compatibility.",
+          "reviewed_code_fingerprint": "c5380194f4c5829185fd3263d990208e08a48f604e97129bc64b153f9563f61d",
+          "reviewed_diff_fingerprint": "1b478c871c546b3cc318425fe27d308966ae5dc0b5ad79cb06a83bb9b437b446",
+          "spec_material_hash": "59392197c1c8d55c138723bb899fea162e1fbc34047c6d182c36037ff4b45020"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Documented offline #305 and #308 qualification suites in knowledge_qualification.",
-          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
-          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
+          "reviewed_code_fingerprint": "c5380194f4c5829185fd3263d990208e08a48f604e97129bc64b153f9563f61d",
+          "reviewed_diff_fingerprint": "1b478c871c546b3cc318425fe27d308966ae5dc0b5ad79cb06a83bb9b437b446",
           "spec_material_hash": "11e6a0d7920bf0494b4220e5c4b29ab453715223356b7174c4e372b67970aea0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Documented digest/authorization separation, non-leaking omission classification, and displaced-worker containment.",
-          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
-          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
+          "reviewed_code_fingerprint": "c5380194f4c5829185fd3263d990208e08a48f604e97129bc64b153f9563f61d",
+          "reviewed_diff_fingerprint": "1b478c871c546b3cc318425fe27d308966ae5dc0b5ad79cb06a83bb9b437b446",
           "spec_material_hash": "5545bed074f42e54bdfd9871664114e79709870d0c693154393ec439126e8391"
         }
       ],
@@ -252,7 +261,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798686594Z"
+      "updated_at": "1798692767Z"
     },
     "trajectory": {
       "active_boundaries": [

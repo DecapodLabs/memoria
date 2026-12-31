@@ -1,7 +1,7 @@
 ## Deterministic Bounded Projection Extensions (`#305`, `#308`)
 
-Exposed identically across `MemoriaEngine::build_scoped_context_pack`, `memoria context-pack`, and native stdio MCP `memoria_context_pack` (`ALLOWED_CONTEXT_PACK_ARGS` in `src/mcp.rs`):
-- **Additive `ScopedContextPackRequest` fields (`crates/memoria-core/src/views.rs`):** Optional `selection_spec: Option<ProjectionSelectionSpec>` (`schema_version = "memoria.projection_selection.v1"`, `purpose`, `identity`, `preferences`, `principles`, `decisions`, `current_state`, `unresolved_questions`), `authorization_epoch: Option<String>`, `displaced_sources: Vec<String>`, and `include_historical_rationale: bool` (all `#[serde(default)]`, preserving 100% backward compatibility). All four fields bind into `query_digest` so stale cursors fail closed (`STALE_OR_MISMATCHED_CURSOR`) on any epoch, selection, grant, or revision change.
+Exposed identically across `MemoriaEngine::build_bounded_projection` (and `build_scoped_context_pack`), `memoria context-pack`, and native stdio MCP `memoria_context_pack` (`ALLOWED_CONTEXT_PACK_ARGS` in `src/mcp.rs`):
+- **Strictly-additive `BoundedProjectionRequest` (`crates/memoria-core/src/views.rs`):** Extends `ScopedContextPackRequest` without modifying its struct layout (preserving 100% struct-literal compatibility for both `ContextPackRequest` and `ScopedContextPackRequest`), adding optional `selection_spec: Option<ProjectionSelectionSpec>` (`schema_version = "memoria.projection_selection.v1"`, `purpose`, `identity`, `preferences`, `principles`, `decisions`, `current_state`, `unresolved_questions`), `authorization_epoch: Option<String>`, `displaced_sources: Vec<String>`, and `include_historical_rationale: bool`. All four fields bind into `query_digest` so stale cursors fail closed (`STALE_OR_MISMATCHED_CURSOR`) on any epoch, selection, grant, or revision change.
 - **Additive projection response fields:** `content_digest`, `provenance_receipt` (`store`, `revision`, `accepted_ancestry_verified`, `authorization_epoch`, `viewer_scope_digest`, `selection_spec_digest`, `policy_binding_digest`, `cache_key`, `global_shared_prefix: false`, `requires_revalidation_on_scope_or_revision_change: true`), `projection_status` (`complete` | `partial` | `empty`), `insufficient_evidence`, `selected_records`, `omitted_records`, `selection_conflicts`, `synthesis_coverage`, `historical_rationale`, `read_only: true`, and `durable_writes: 0`.
 
 ## Local capture before private synchronization (#60)
@@ -342,7 +342,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c`
+- Repository signal fingerprint: `c5380194f4c5829185fd3263d990208e08a48f604e97129bc64b153f9563f61d`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

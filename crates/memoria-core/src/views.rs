@@ -1908,6 +1908,71 @@ pub struct ScopedContextPackRequest {
     pub delivered_evidence: Vec<DeliveredEvidenceRecord>,
     #[serde(default)]
     pub verification_claims: Vec<VerificationClaimRecord>,
+}
+
+/// Strictly-additive `#305` bounded projection request extending `ScopedContextPackRequest`
+/// with versioned `selection_spec`, `authorization_epoch`, `displaced_sources`, and
+/// `include_historical_rationale` while preserving 100% struct-literal compatibility for
+/// both `ContextPackRequest` and `ScopedContextPackRequest`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoundedProjectionRequest {
+    #[serde(default = "default_head")]
+    pub revision: String,
+    #[serde(default)]
+    pub accepted_tip: Option<String>,
+    #[serde(default)]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub query: Option<String>,
+    #[serde(default)]
+    pub max_sensitivity: Option<u8>,
+    #[serde(default)]
+    pub grant: Option<LibrarianGrant>,
+    #[serde(default)]
+    pub now_unix: Option<i64>,
+    #[serde(default = "default_pack_bytes")]
+    pub max_bytes: usize,
+    #[serde(default = "default_pack_items")]
+    pub max_items: usize,
+    #[serde(default)]
+    pub redact_omitted_counts: bool,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub cursor: Option<String>,
+    #[serde(default)]
+    pub as_of: Option<String>,
+    #[serde(default)]
+    pub excerpt_max_bytes: Option<usize>,
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub recipient: Option<String>,
+    #[serde(default)]
+    pub recipient_ref: Option<String>,
+    #[serde(default)]
+    pub reader_id: Option<String>,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub expected_store_id: Option<String>,
+    #[serde(default)]
+    pub authorized_projects: Option<Vec<String>>,
+    #[serde(default)]
+    pub host_authority_revoked: bool,
+    #[serde(default)]
+    pub check_index: bool,
+    #[serde(default)]
+    pub include_ibc: bool,
+    #[serde(default)]
+    pub include_reliance: bool,
+    #[serde(default)]
+    pub include_references: bool,
+    #[serde(default)]
+    pub delivered_evidence: Vec<DeliveredEvidenceRecord>,
+    #[serde(default)]
+    pub verification_claims: Vec<VerificationClaimRecord>,
     #[serde(default)]
     pub selection_spec: Option<ProjectionSelectionSpec>,
     #[serde(default)]
@@ -1916,6 +1981,57 @@ pub struct ScopedContextPackRequest {
     pub displaced_sources: Vec<String>,
     #[serde(default)]
     pub include_historical_rationale: bool,
+}
+
+impl Default for BoundedProjectionRequest {
+    fn default() -> Self {
+        Self::from(&ScopedContextPackRequest::default())
+    }
+}
+
+impl From<&ScopedContextPackRequest> for BoundedProjectionRequest {
+    fn from(r: &ScopedContextPackRequest) -> Self {
+        Self {
+            revision: r.revision.clone(),
+            accepted_tip: r.accepted_tip.clone(),
+            project: r.project.clone(),
+            query: r.query.clone(),
+            max_sensitivity: r.max_sensitivity,
+            grant: r.grant.clone(),
+            now_unix: r.now_unix,
+            max_bytes: r.max_bytes,
+            max_items: r.max_items,
+            redact_omitted_counts: r.redact_omitted_counts,
+            since: r.since.clone(),
+            cursor: r.cursor.clone(),
+            as_of: r.as_of.clone(),
+            excerpt_max_bytes: r.excerpt_max_bytes,
+            role: r.role.clone(),
+            recipient: r.recipient.clone(),
+            recipient_ref: r.recipient_ref.clone(),
+            reader_id: r.reader_id.clone(),
+            alias: r.alias.clone(),
+            expected_store_id: r.expected_store_id.clone(),
+            authorized_projects: r.authorized_projects.clone(),
+            host_authority_revoked: r.host_authority_revoked,
+            check_index: r.check_index,
+            include_ibc: r.include_ibc,
+            include_reliance: r.include_reliance,
+            include_references: r.include_references,
+            delivered_evidence: r.delivered_evidence.clone(),
+            verification_claims: r.verification_claims.clone(),
+            selection_spec: None,
+            authorization_epoch: None,
+            displaced_sources: Vec::new(),
+            include_historical_rationale: false,
+        }
+    }
+}
+
+impl From<ScopedContextPackRequest> for BoundedProjectionRequest {
+    fn from(r: ScopedContextPackRequest) -> Self {
+        Self::from(&r)
+    }
 }
 
 impl Default for ScopedContextPackRequest {
@@ -1955,10 +2071,6 @@ impl From<&ContextPackRequest> for ScopedContextPackRequest {
             include_references: false,
             delivered_evidence: Vec::new(),
             verification_claims: Vec::new(),
-            selection_spec: None,
-            authorization_epoch: None,
-            displaced_sources: Vec::new(),
-            include_historical_rationale: false,
         }
     }
 }
@@ -2410,7 +2522,7 @@ fn build_reliance_recovery(
     disputed_node_ids: &Set<u32>,
     prior_snap_opt: Option<(&str, &Snapshot, &Set<u32>, &Map<u32, Vec<u32>>)>,
     delivered_items_snapshot: &[(u32, String)],
-    req: &ScopedContextPackRequest,
+    req: &BoundedProjectionRequest,
 ) -> Result<JsonValue> {
     // (a) What was delivered — strictly descriptive of delivery/exposure, NEVER proves reliance or truth!
     // Storeless deliveries (`store == None`) MUST stay unbound (`store: null`, `store_matches_current: false`)
@@ -2907,6 +3019,14 @@ pub fn build_context_pack(req: &ContextPackRequest) -> Result<JsonValue> {
 /// `#177` temporal aliases, `#178` derived index diagnostics, `#243` limit-one controls,
 /// portable walkthrough/investigation references, and three-fact reliance recovery.
 pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonValue> {
+    build_bounded_projection(&BoundedProjectionRequest::from(req))
+}
+
+/// Build a deterministic, bounded, read-only knowledge projection (#305) extending
+/// `build_scoped_context_pack` with versioned `ProjectionSelectionSpec`, separated
+/// `content_digest` vs `provenance_receipt`, strict whole-record byte budgets,
+/// synthesis coverage, and displaced-worker containment.
+pub fn build_bounded_projection(req: &BoundedProjectionRequest) -> Result<JsonValue> {
     let started = Instant::now();
     let binding_ctx = read_local_store_binding_context(store_binding_from_git(None));
     let store_hash = binding_ctx.configured_store_binding_hash.clone();

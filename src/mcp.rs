@@ -23,7 +23,7 @@ use crate::retrieval::{
 };
 use crate::review::{review_dependencies_page, ContinuityRequest, ReviewCursor, ReviewRequest};
 use crate::store::status;
-use crate::views::{build_scoped_context_pack, ScopedContextPackRequest};
+use crate::views::{build_bounded_projection, BoundedProjectionRequest};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -1512,8 +1512,8 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             if let Some(obj) = cp_args.as_object_mut() {
                                 obj.remove("timeout_ms");
                             }
-                            match serde_json::from_value::<ScopedContextPackRequest>(cp_args) {
-                                Ok(req) => match build_scoped_context_pack(&req) {
+                            match serde_json::from_value::<BoundedProjectionRequest>(cp_args) {
+                                Ok(req) => match build_bounded_projection(&req) {
                                     Ok(v) => finalize_bounded_tool_ok(
                                         name,
                                         v,
@@ -1526,7 +1526,7 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                                 },
                                 Err(e) => tool_err(
                                     "invalid_arguments",
-                                    &format!("invalid ScopedContextPackRequest: {e}"),
+                                    &format!("invalid BoundedProjectionRequest: {e}"),
                                 ),
                             }
                         }

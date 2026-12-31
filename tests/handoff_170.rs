@@ -725,7 +725,6 @@ fn handoff_170_role_scoped_ibc_commitments_withdrawals_alias_index_and_isolation
         include_references: false,
         delivered_evidence: Vec::new(),
         verification_claims: Vec::new(),
-        ..Default::default()
     };
 
     // Execute across Embedded API, CLI, and Native MCP and verify 3-way parity!
