@@ -149,6 +149,11 @@
       "id": "recall323",
       "summary": "Reuse trigram buckets per query and report frozen retrieval limits (#323)",
       "input_digest": "sha256:10339293a19d9cb6562aaa30b652148986cc31cdb82509597aa7cc763b55aa15"
+    },
+    {
+      "id": "sync330",
+      "summary": "merge: reconcile origin/main (24efd249b515) managed spec projections and governance journal",
+      "input_digest": "sha256:08ef528240b02dcd6c62aac39af1fa920caed18905c9899dc261a6d1d10bcfea"
     }
   ],
   "intents": {

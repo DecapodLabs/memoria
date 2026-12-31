@@ -1,5 +1,7 @@
 # Issue #170: Bounded Role-Scoped Handoff, Runbook, Walkthrough, Investigation & Deterministic Replay Qualification Report
 
+For the live CLI handoff and the limits of its replay, see [Omnigent public evidence](issue-212-omnigent-qualification.md#public-evidence). The [Decapod clean-clone guide](https://github.com/DecapodLabs/decapod/blob/25359ac60abc098d44448b404342f704c0a1f45f/docs/book/src/workflows/clean-clone-continuity.md) explains how a fresh checkout recovers accepted state. This benchmark measures bounded context selection on a separate synthetic corpus.
+
 ## Summary & Scope
 
 This report records the offline, zero-LLM (`llm_invoked == false`) qualification measurements for `DecapodLabs/memoria#170` (including `flight-path-direction-20261224:memoria/170`, `empirical-investigation-20261224:memoria/170`, and Comment 3 reproducible bounded handoff), executed directly against real Git-backed Memoria repositories using pure-Rust fixtures (`tests/qualification_170_bounded_handoff.rs`) and strictly additive refinements to `crates/memoria-core/src/views.rs::build_context_pack`.

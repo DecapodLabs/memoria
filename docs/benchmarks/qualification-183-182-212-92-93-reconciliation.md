@@ -8,6 +8,8 @@
 
 ---
 
+For the [Omnigent CLI run and native MCP prototype](issue-212-omnigent-qualification.md#public-evidence), compare the three evaluated binaries with the published crate below. The release status and timings in this report describe the original qualification.
+
 ## 1. `#183` — Released `v0.2.0` `crates.io` Proof & Single-Version Release Preparation
 
 ### 1.1 Released `crates.io` Artifact Verification (`memoria-core 0.2.0` & `memoria-ai 0.2.0`)
@@ -21,14 +23,15 @@ Sparse index metadata (`https://index.crates.io/me/mo/{memoria-core,memoria-ai}`
 
 Clean locked install verification:
 ```bash
-cargo install memoria-ai --version 0.2.0 --locked --root /tmp/memoria-v020-install
-/tmp/memoria-v020-install/bin/memoria --version
-/tmp/memoria-v020-install/bin/memoria discover
+install_root="$(mktemp -d)"
+cargo install memoria-ai --version '=0.2.0' --locked --root "$install_root"
+"$install_root/bin/memoria" --version
+"$install_root/bin/memoria" discover
 ```
 - **Installed binary SHA-256:** `0c29e111847f418b15fcc1e376227709893db960ec4e4636afc7984c99f56cc4` (`2m 43s` release compile).
-- **`--version` output:** `{"crate_name":"memoria-ai","decapod_required_for_core":false,"name":"memoria","schema_version":2,"storage_formats":["v2_flat","memoria.scale.v1"],"version":"0.2.0"}`.
+- **Selected fields from `--version`:** `{"crate_name":"memoria-ai","decapod_required_for_core":false,"name":"memoria","schema_version":2,"storage_formats":["v2_flat","memoria.scale.v1"],"version":"0.2.0"}`.
 - **`discover` output:** `99` advertised commands, `has_mcp: false`.
-- **Released vs. `main` MCP boundary:** Running `/tmp/memoria-v020-install/bin/memoria mcp schema` exited with code `1` (`{"error":"unknown command or arguments, use memoria discover"}`), confirming `NO_MCP_IN_v0.2.0` (`v0.2.0` tag `900ad4be` predates PR #213 which landed `src/mcp.rs` on `main`). Native Rust stdio MCP is verified on `main` (`--release` binary) and awaits the next reviewed release cut to become a released binary artifact.
+- **Released vs. `main` MCP boundary:** Running `"$install_root/bin/memoria" mcp schema` exited with code `1` (`{"error":"unknown command or arguments, use memoria discover"}`), confirming `NO_MCP_IN_v0.2.0` (`v0.2.0` tag `900ad4be` predates PR #213 which landed `src/mcp.rs` on `main`). Native Rust stdio MCP is verified on `main` (`--release` binary) and awaits the next reviewed release cut to become a released binary artifact.
 
 ### 1.2 Independent External Rust Consumer (`memoria-core = "=0.2.0"` from `crates.io`)
 

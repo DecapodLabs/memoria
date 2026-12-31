@@ -336,8 +336,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `a7f23984af4b38922d54c7c369219a2ae502aca50f7fa44ea02c1e298dd5cddc`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
@@ -360,7 +360,7 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
 
 - **Entrypoints:** `memoria [--store <PATH>] mcp schema [--allow-writes]` and `memoria [--store <PATH>] mcp serve [--framing jsonl|content-length] [--allow-writes]`.
 - **Store scoping & fail-closed boundaries:** Tool arguments cannot override the configured `--store` / `MEMORIA_STORE` (`store_override_denied`). Default mode is read-only (`memoria_recall`, `memoria_provenance`, `memoria_status`, `memoria_scan_injection`); write tools (`memoria_remember`, `memoria_revise`) require explicit `--allow-writes` (`read_only_session_denied` otherwise) and preserve mandatory 14-field classification and append-only revision lineage. Destructive host memory verbs (`memory_write`, `memory_delete`) are refused by design (`destructive_mutation_unsupported`).
-- **Verification:** Covered by `tests/mcp_qualification_182.rs` and the sanitized Omnigent `0.27.0` qualification report in `docs/benchmarks/issue-212-omnigent-qualification.md`.
+- `tests/mcp_qualification_182.rs` exercises CLI and MCP with disposable stores. The live Omnigent 0.27.0 exchange in `docs/benchmarks/issue-212-omnigent-qualification.md` used the 0.1.1 CLI. Both archived MCP summaries record partial results because the ambiguous revision control failed. Explicit target revisions passed. The published 0.2.0 crate lacked MCP.
 
 - **Release-profile MCP verification:** `target/release/memoria` (`SHA-256: ad86b7c4d90ab2c44f1fd37129d8798fb9a99689f0b543ec9a58c56487fd02c3`) independently qualified separately from dev build across Content-Length & JSONL framing and `CLI <-> MCP` parity.
 
