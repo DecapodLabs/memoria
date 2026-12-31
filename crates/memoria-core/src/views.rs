@@ -871,10 +871,12 @@ pub fn evaluate_view(req: &ViewEvalRequest) -> Result<JsonValue> {
     let (snap, blobs_read, bytes_read) = Snapshot::load_with_counts(&commit)?;
     let reading_entries = load_all_reading_entries(&commit).unwrap_or_default();
     let all_aux = load_all_auxiliary(&commit).unwrap_or_default();
-    let view_grant_clock_missing = req.grant.is_some() && req.now_unix.is_none();
+    let view_grant_clock_missing =
+        req.grant.is_some() && req.now_unix.is_none_or(|ts| ts < 0);
     let grant_now = match req.now_unix {
+        Some(ts) if ts >= 0 => ts,
+        _ if req.grant.is_some() => i64::MAX,
         Some(ts) => ts,
-        None if req.grant.is_some() => i64::MAX,
         None => 0,
     };
     let view_grant_expired_or_denied = req.grant.as_ref().is_some_and(|g| {
@@ -2703,6 +2705,88 @@ fn build_reliance_recovery(
     }))
 }
 
+/// Checks whether the caller's policy scope (`max_sensitivity`, `grant` at `grant_now`,
+/// `project`, `role`, `grant_expired_or_denied`, and non-redaction) authorizes visibility
+/// of `id` independently of withdrawal or retention expiry.
+/// Prevents withdrawn/expired restricted `NodeKind::Reference` entries, withdrawn linked
+/// targets, or unauthorized IBC sibling arrays from leaking node IDs or existence.
+#[allow(clippy::too_many_arguments)]
+fn node_policy_authorized_ignoring_lifecycle(
+    snap: &Snapshot,
+    id: u32,
+    max_sensitivity: Option<u8>,
+    grant: Option<&LibrarianGrant>,
+    grant_now: i64,
+    grant_expired_or_denied: bool,
+    project: Option<&str>,
+    role: Option<&str>,
+) -> bool {
+    if grant_expired_or_denied {
+        return false;
+    }
+    let Some(rec) = snap.records.get(&id) else {
+        return false;
+    };
+    if rec.payload == "[REDACTED]" {
+        return false;
+    }
+    if node_belongs_to_conflicting_project(snap, id, project) {
+        return false;
+    }
+    if let Some(max_s) = max_sensitivity {
+        let allowed = rec
+            .metadata
+            .get(Field::Sensitivity)
+            .is_some_and(|v| v.code() <= max_s);
+        if !allowed {
+            return false;
+        }
+    }
+    let labels = node_labels_lower(snap, id);
+    if labels.iter().any(|l| l.starts_with("role:")) {
+        let norm_role = role.map(|r| r.trim().to_ascii_lowercase());
+        let matches_role = norm_role
+            .as_deref()
+            .is_some_and(|r| node_single_label_field(&labels, "role:").as_deref() == Some(r));
+        if !matches_role {
+            return false;
+        }
+    }
+    if let Some(g) = grant {
+        let proj = labels
+            .iter()
+            .find_map(|l| l.strip_prefix("project:").map(str::to_owned));
+        let allowed_audiences: Vec<String> = labels
+            .iter()
+            .filter_map(|l| {
+                l.strip_prefix("audience:")
+                    .or_else(|| l.strip_prefix("to:"))
+                    .map(str::to_owned)
+            })
+            .collect();
+        let is_personal = labels.contains("personal") || labels.contains("scope:personal");
+        let sensitivity = rec
+            .metadata
+            .get(Field::Sensitivity)
+            .map(|v| v.code())
+            .unwrap_or(3);
+        let boundary = SourceAccessBoundary {
+            store_id: None,
+            root_id: Some(format!("node:{id}")),
+            project: proj,
+            is_personal,
+            allowed_audiences,
+            sensitivity,
+            ..Default::default()
+        };
+        if !g.permits_source(&boundary, grant_now, LibrarianAction::Disclose) {
+            return false;
+        }
+    }
+    true
+}
+
+#[allow(clippy::too_many_arguments)]
 fn build_portable_references_summary(
     snap: &Snapshot,
     commit: &str,
@@ -2711,11 +2795,19 @@ fn build_portable_references_summary(
     superseded_by_map: &Map<u32, Vec<u32>>,
     restricted_superseded_ids: &Set<u32>,
     withdrawn_by_edge: &Set<u32>,
+    max_sensitivity: Option<u8>,
+    grant: Option<&LibrarianGrant>,
+    grant_now: i64,
+    grant_expired_or_denied: bool,
     project: Option<&str>,
+    role: Option<&str>,
     now: i64,
 ) -> (Vec<JsonValue>, Vec<JsonValue>) {
     let mut walkthroughs = Vec::new();
     let mut investigations = Vec::new();
+    if grant_expired_or_denied {
+        return (walkthroughs, investigations);
+    }
 
     for (&id, rec) in &snap.records {
         let is_ref_kind = rec.metadata.get(Field::NodeKind) == Some(NodeKind::Reference.into());
@@ -2749,9 +2841,23 @@ fn build_portable_references_summary(
                 .get(&id)
                 .and_then(|b| b.retention_until)
                 .is_some_and(|ret| now >= ret);
-        if !is_permitted && !is_withdrawn && !is_expired {
-            // Do not leak restricted/different-owner references!
-            continue;
+        if !is_permitted {
+            // Disclose withdrawn/expired status ONLY if the caller's policy scope (sensitivity,
+            // grant, project, role) authorizes visibility of this reference prior to withdrawal/expiry.
+            let lifecycle_disclosable = (is_withdrawn || is_expired)
+                && node_policy_authorized_ignoring_lifecycle(
+                    snap,
+                    id,
+                    max_sensitivity,
+                    grant,
+                    grant_now,
+                    grant_expired_or_denied,
+                    project,
+                    role,
+                );
+            if !lifecycle_disclosable {
+                continue;
+            }
         }
 
         let aux = all_aux.get(&id);
@@ -2789,16 +2895,24 @@ fn build_portable_references_summary(
                             "status": if t_sup { "corrected" } else { "current" },
                             "superseded_by": superseded_by_map.get(&e.target).cloned().unwrap_or_default(),
                         }));
-                    } else if withdrawn_by_edge.contains(&e.target)
-                        || is_withdrawn_current(&snap.graph, e.target)
+                    } else if (withdrawn_by_edge.contains(&e.target)
+                        || is_withdrawn_current(&snap.graph, e.target))
+                        && node_policy_authorized_ignoring_lifecycle(
+                            snap,
+                            e.target,
+                            max_sensitivity,
+                            grant,
+                            grant_now,
+                            grant_expired_or_denied,
+                            project,
+                            role,
+                        )
                     {
-                        if !node_belongs_to_conflicting_project(snap, e.target, project) {
-                            linked_sources.push(json!({
-                                "node_id": e.target,
-                                "edge_kind": e.kind,
-                                "status": "withdrawn",
-                            }));
-                        }
+                        linked_sources.push(json!({
+                            "node_id": e.target,
+                            "edge_kind": e.kind,
+                            "status": "withdrawn",
+                        }));
                     } else {
                         // Never leak restricted target ID or payload!
                         restricted_links_omitted = true;
@@ -3018,10 +3132,11 @@ pub fn build_scoped_context_pack_with_options(
 
     let snap = Snapshot::load(&commit)?;
     let all_aux = load_all_auxiliary(&commit).unwrap_or_default();
-    let grant_clock_missing = req.grant.is_some() && req.now_unix.is_none();
+    let grant_clock_missing = req.grant.is_some() && req.now_unix.is_none_or(|ts| ts < 0);
     let grant_now = match req.now_unix {
+        Some(ts) if ts >= 0 => ts,
+        _ if req.grant.is_some() => i64::MAX,
         Some(ts) => ts,
-        None if req.grant.is_some() => i64::MAX,
         None => 0,
     };
     let as_of_u64 = as_of_unix
@@ -3669,6 +3784,12 @@ pub fn build_scoped_context_pack_with_options(
     // Optional `#169` addressed IBC messages within the same authorized scope & checked byte/item
     // budget (strictly read-only; never bypasses `max_bytes == 0`, `max_items == 0`, expired grants,
     // or `max_payload_bytes`).
+    let effective_ibc_max_sensitivity = match (req.max_sensitivity, req.grant.as_ref()) {
+        (Some(a), Some(g)) => Some(a.min(g.max_sensitivity)),
+        (Some(a), None) => Some(a),
+        (None, Some(g)) => Some(g.max_sensitivity),
+        (None, None) => None,
+    };
     let raw_ibc_out: Option<JsonValue> = if !grant_expired_or_denied
         && (req.include_ibc || req.recipient.is_some())
         && req.project.is_some()
@@ -3691,7 +3812,7 @@ pub fn build_scoped_context_pack_with_options(
             outstanding_only: false,
             expected_store_id: req.expected_store_id.clone(),
             authorized_projects: req.authorized_projects.clone(),
-            max_sensitivity: req.max_sensitivity,
+            max_sensitivity: effective_ibc_max_sensitivity,
             host_authority_revoked: req.host_authority_revoked,
             delivered_events: Vec::new(),
             limit: Some(req.max_items.clamp(1, 100)),
@@ -3707,11 +3828,81 @@ pub fn build_scoped_context_pack_with_options(
         None
     };
 
+    // Enforce active `LibrarianGrant` / sensitivity / project / role policy strictly on IBC items
+    // by intersecting with `permitted_ids` (never disclosing unauthorized IBC messages even when
+    // the grant is active / unexpired).
     let all_ibc_items: Vec<JsonValue> = raw_ibc_out
         .as_ref()
         .and_then(|v| v["items"].as_array())
-        .cloned()
+        .map(|arr| {
+            arr.iter()
+                .filter(|item| {
+                    item.get("node_id")
+                        .and_then(JsonValue::as_u64)
+                        .and_then(|n| u32::try_from(n).ok())
+                        .is_some_and(|nid| permitted_ids.contains(&nid))
+                })
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
+    let ibc_entry_policy_allowed = |entry: &JsonValue| -> bool {
+        if let Some(n) = entry.as_u64() {
+            return u32::try_from(n).ok().is_some_and(|nid| {
+                permitted_ids.contains(&nid)
+                    || node_policy_authorized_ignoring_lifecycle(
+                        &snap,
+                        nid,
+                        req.max_sensitivity,
+                        req.grant.as_ref(),
+                        grant_now,
+                        grant_expired_or_denied,
+                        req.project.as_deref(),
+                        req.role.as_deref(),
+                    )
+            });
+        }
+        let mut checked_any = false;
+        for key in [
+            "node_id",
+            "message_id",
+            "source_id",
+            "target_id",
+            "dependency_node_id",
+            "affected_node_id",
+        ] {
+            if let Some(n) = entry.get(key).and_then(JsonValue::as_u64) {
+                checked_any = true;
+                let ok = u32::try_from(n).ok().is_some_and(|nid| {
+                    permitted_ids.contains(&nid)
+                        || node_policy_authorized_ignoring_lifecycle(
+                            &snap,
+                            nid,
+                            req.max_sensitivity,
+                            req.grant.as_ref(),
+                            grant_now,
+                            grant_expired_or_denied,
+                            req.project.as_deref(),
+                            req.role.as_deref(),
+                        )
+                });
+                if !ok {
+                    return false;
+                }
+            }
+        }
+        checked_any
+    };
+    let filter_ibc_array = |arr_val: &JsonValue| -> JsonValue {
+        match arr_val.as_array() {
+            Some(arr) => json!(arr
+                .iter()
+                .filter(|entry| ibc_entry_policy_allowed(entry))
+                .cloned()
+                .collect::<Vec<_>>()),
+            None => json!([]),
+        }
+    };
     let mut ibc_item_budget_count = 0usize;
     let mut ibc_limiting_budget: Option<&'static str> = None;
     if req.max_items == 0 {
@@ -3773,9 +3964,9 @@ pub fn build_scoped_context_pack_with_options(
                 (json!([]), json!([]), json!([]))
             } else {
                 (
-                    ibc_out["superseded_or_withdrawn"].clone(),
-                    ibc_out["dependency_advisories"].clone(),
-                    ibc_out["non_propagating_citations"].clone(),
+                    filter_ibc_array(&ibc_out["superseded_or_withdrawn"]),
+                    filter_ibc_array(&ibc_out["dependency_advisories"]),
+                    filter_ibc_array(&ibc_out["non_propagating_citations"]),
                 )
             };
             let ibc_truncated = omitted_ibc > 0 || ibc_out["truncated"] == JsonValue::Bool(true);
@@ -3920,7 +4111,12 @@ pub fn build_scoped_context_pack_with_options(
         &superseded_by_map,
         &restricted_superseded_ids,
         &withdrawn_by_edge,
+        req.max_sensitivity,
+        req.grant.as_ref(),
+        grant_now,
+        grant_expired_or_denied,
         req.project.as_deref(),
+        req.role.as_deref(),
         req.now_unix.unwrap_or(0),
     );
 

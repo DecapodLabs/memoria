@@ -1932,12 +1932,13 @@ fn issue_288_unresolved_outcome_is_not_independent_by_actor_label() {
 
 const MAX_WITNESS_LINEAGE_DEPTH: usize = 16;
 
-/// Walk ALL `derived_from` / `informed_by` parent edges (BFS with cycle tracking and strict
-/// depth cap), returning `(canonical_root_ids, lineage_valid)`.
+/// Walk ALL `derived_from` / `informed_by` parent edges via 3-color DFS with exact subtree
+/// height memoization and strict depth cap, returning `(canonical_root_ids, lineage_valid)`.
 /// Fails CLOSED (`false`) if:
-/// - ANY reachable ancestor along ANY parent edge is withdrawn, denied/redacted, or maker-authored,
-/// - lineage traversal exceeds `MAX_WITNESS_LINEAGE_DEPTH` (16 hops), OR
-/// - a pure cycle leaves no acyclic root witness.
+/// - ANY reachable ancestor along ANY parent branch is withdrawn, denied/redacted, or maker-authored,
+/// - ANY reachable parent branch contains a cycle (even if another branch reaches a clean root!),
+/// - ANY path from `start_id` to a root exceeds `MAX_WITNESS_LINEAGE_DEPTH` (16 hops), OR
+/// - no acyclic root witnesses exist.
 fn resolve_witness_lineage(
     snap: &Snapshot,
     start_id: u32,
@@ -1945,19 +1946,42 @@ fn resolve_witness_lineage(
     withdrawn_nodes: &Set<u32>,
     maker_authored_nodes: &Set<u32>,
 ) -> (Vec<u32>, bool) {
-    let mut visited: Set<u32> = Set::new();
+    // color: 1 = visiting (on active DFS stack), 2 = verified acyclic with memoized max height to root
+    let mut color: Map<u32, u8> = Map::new();
+    let mut max_height: Map<u32, usize> = Map::new();
     let mut roots: Set<u32> = Set::new();
-    let mut queue: std::collections::VecDeque<(u32, usize)> = std::collections::VecDeque::new();
-    visited.insert(start_id);
-    queue.push_back((start_id, 0));
 
-    while let Some((cur, depth)) = queue.pop_front() {
+    #[allow(clippy::too_many_arguments)]
+    fn dfs(
+        snap: &Snapshot,
+        cur: u32,
+        depth: usize,
+        denied_sources: &[String],
+        withdrawn_nodes: &Set<u32>,
+        maker_authored_nodes: &Set<u32>,
+        color: &mut Map<u32, u8>,
+        max_height: &mut Map<u32, usize>,
+        roots: &mut Set<u32>,
+    ) -> Option<usize> {
         if source_denied(snap, cur, denied_sources)
             || withdrawn_nodes.contains(&cur)
             || maker_authored_nodes.contains(&cur)
         {
-            return (Vec::new(), false);
+            return None;
         }
+        match color.get(&cur).copied() {
+            Some(1) => return None, // Cycle detected on reachable branch -> fail closed!
+            Some(2) => {
+                let h = max_height.get(&cur).copied().unwrap_or(0);
+                if depth.saturating_add(h) > MAX_WITNESS_LINEAGE_DEPTH {
+                    return None; // Path through memoized DAG exceeds depth cap -> fail closed!
+                }
+                return Some(h);
+            }
+            _ => {}
+        }
+        color.insert(cur, 1);
+
         let parents: Vec<u32> = snap
             .graph
             .nodes
@@ -1975,41 +1999,77 @@ fn resolve_witness_lineage(
                     .collect()
             })
             .unwrap_or_default();
-        if parents.is_empty() {
+
+        let computed_height = if parents.is_empty() {
             roots.insert(cur);
-            continue;
-        }
-        if depth >= MAX_WITNESS_LINEAGE_DEPTH {
-            // Depth exceeded cap -> fail closed!
-            return (Vec::new(), false);
-        }
-        for p in parents {
-            if visited.insert(p) {
-                queue.push_back((p, depth + 1));
+            0usize
+        } else {
+            if depth >= MAX_WITNESS_LINEAGE_DEPTH {
+                return None; // Depth exceeded cap -> fail closed!
             }
-        }
+            let mut best = 0usize;
+            for p in parents {
+                let ph = dfs(
+                    snap,
+                    p,
+                    depth + 1,
+                    denied_sources,
+                    withdrawn_nodes,
+                    maker_authored_nodes,
+                    color,
+                    max_height,
+                    roots,
+                )?;
+                let h = ph.saturating_add(1);
+                if depth.saturating_add(h) > MAX_WITNESS_LINEAGE_DEPTH {
+                    return None;
+                }
+                if h > best {
+                    best = h;
+                }
+            }
+            best
+        };
+
+        color.insert(cur, 2);
+        max_height.insert(cur, computed_height);
+        Some(computed_height)
     }
 
-    if roots.is_empty() {
+    if dfs(
+        snap,
+        start_id,
+        0,
+        denied_sources,
+        withdrawn_nodes,
+        maker_authored_nodes,
+        &mut color,
+        &mut max_height,
+        &mut roots,
+    )
+    .is_none()
+        || roots.is_empty()
+    {
         return (Vec::new(), false);
     }
     (roots.into_iter().collect(), true)
 }
 
-/// Collapse canonical origin strictly by root witness lineage so derived summaries of the same
-/// root witness ALWAYS collapse to ONE origin even when given distinct `independent_origin_id`
-/// strings. If a root witness itself has a unique direct pinned `independent_origin_id`, that
-/// root-level origin is used so unlinked duplicate captures of the same external run also collapse.
-fn canonical_origin_for_roots(
+/// Return individual canonical root origin tokens so multi-parent composite summaries union cleanly
+/// with their constituent root witnesses (`{101} ∪ {102} ∪ {101, 102}` == 2, never 3!), and
+/// scope root-origin receipt lookup strictly to `r.pinned_revision == revision`.
+fn canonical_origins_for_roots(
     fixture: &PinnedOutcomeFixture,
+    revision: &str,
     roots: &[u32],
-) -> String {
+) -> Vec<String> {
     let mut tokens: Vec<String> = Vec::with_capacity(roots.len());
     for &root_id in roots {
         let mut root_origins: Set<String> = Set::new();
         for r in fixture.receipts.values() {
             if !r.withdrawn
                 && r.independent_of_maker
+                && r.pinned_revision == revision
                 && r.witness_node_id == root_id
                 && !r.independent_origin_id.trim().is_empty()
             {
@@ -2017,14 +2077,14 @@ fn canonical_origin_for_roots(
             }
         }
         if root_origins.len() == 1 {
-            tokens.push(root_origins.into_iter().next().unwrap());
+            tokens.push(format!("root:{}", root_origins.into_iter().next().unwrap()));
         } else {
             tokens.push(format!("node:{root_id}"));
         }
     }
     tokens.sort();
     tokens.dedup();
-    format!("lineage:{}", tokens.join("+"))
+    tokens
 }
 
 /// Shared cryptographic + provenance + full-DAG lineage check for pinned outcome receipts.
@@ -2035,7 +2095,7 @@ fn verify_pinned_receipt<'a>(
     witness_id: u32,
     expected_edge_kind: &str,
     expected_result: ObservedOutcomeResult,
-) -> Option<(String, &'a PinnedOutcomeReceipt)> {
+) -> Option<(Vec<String>, &'a PinnedOutcomeReceipt)> {
     let ev_ref = edge.evidence_ref.as_deref()?.trim();
     if ev_ref.is_empty() {
         return None;
@@ -2078,19 +2138,20 @@ fn verify_pinned_receipt<'a>(
     if !lineage_ok {
         return None;
     }
-    let canonical_origin = canonical_origin_for_roots(ctx.fixture, &root_witnesses);
-    Some((canonical_origin, receipt))
+    let canonical_origins =
+        canonical_origins_for_roots(ctx.fixture, ctx.revision, &root_witnesses);
+    Some((canonical_origins, receipt))
 }
 
 /// Resolve an outcome edge strictly against an independently pinned, permitted outcome fixture (#288).
 /// - Zero reliance on `edge.asserted_by` actor display labels.
 /// - Never fetches any URI from `edge.evidence_ref`.
 /// - Verifies originating attempt, pinned revision, canonical kind, observed result, witness digest,
-///   permission/withdrawal status, and full multi-parent maker-independence lineage.
+///   permission/withdrawal status, and full multi-parent acyclic maker-independence lineage.
 fn resolve_independent_outcome_edge<'a>(
     ctx: &'a OutcomeResolutionContext<'a>,
     edge: &Edge,
-) -> Option<(String, &'a PinnedOutcomeReceipt)> {
+) -> Option<(Vec<String>, &'a PinnedOutcomeReceipt)> {
     let kind = EdgeKind::classify(&edge.kind);
     let (subject_id, witness_id, expected_result, expected_kind) = match kind {
         EdgeKind::VerifiedBy => (
@@ -2122,7 +2183,7 @@ fn resolve_independent_outcome_edge<'a>(
 fn resolve_independent_stop_edge<'a>(
     ctx: &'a OutcomeResolutionContext<'a>,
     edge: &Edge,
-) -> Option<(String, &'a PinnedOutcomeReceipt)> {
+) -> Option<(Vec<String>, &'a PinnedOutcomeReceipt)> {
     if edge.kind != "observed_stop" {
         return None;
     }
@@ -2347,21 +2408,23 @@ fn run_treatment_arm_with_boost(
                     }
                     match EdgeKind::classify(&e.kind) {
                         EdgeKind::Contradicts | EdgeKind::Challenges => {
-                            if let Some((origin, _)) = resolve_independent_outcome_edge(&res_ctx, e)
+                            if let Some((origins, _)) =
+                                resolve_independent_outcome_edge(&res_ctx, e)
                             {
                                 external_failure_origins
                                     .entry(e.target)
                                     .or_default()
-                                    .insert(origin);
+                                    .extend(origins);
                             }
                         }
                         EdgeKind::VerifiedBy => {
-                            if let Some((origin, _)) = resolve_independent_outcome_edge(&res_ctx, e)
+                            if let Some((origins, _)) =
+                                resolve_independent_outcome_edge(&res_ctx, e)
                             {
                                 external_success_origins
                                     .entry(src_id)
                                     .or_default()
-                                    .insert(origin);
+                                    .extend(origins);
                             }
                         }
                         _ => {}
@@ -3169,8 +3232,8 @@ fn classify_attempt_at_revision(
         };
         for e in &ctx.edges {
             if EdgeKind::classify(&e.kind) == EdgeKind::VerifiedBy {
-                if let Some((orig, _)) = resolve_independent_outcome_edge(&res_ctx, e) {
-                    success_origins.insert(orig);
+                if let Some((origins, _)) = resolve_independent_outcome_edge(&res_ctx, e) {
+                    success_origins.extend(origins);
                 }
             }
         }
@@ -3195,8 +3258,8 @@ fn classify_attempt_at_revision(
                 EdgeKind::classify(&e.kind),
                 EdgeKind::Contradicts | EdgeKind::Challenges
             ) {
-                if let Some((orig, _)) = resolve_independent_outcome_edge(&res_ctx, e) {
-                    failure_origins.insert(orig);
+                if let Some((origins, _)) = resolve_independent_outcome_edge(&res_ctx, e) {
+                    failure_origins.extend(origins);
                 }
             } else if e.kind == "observed_stop" {
                 if resolve_independent_stop_edge(&res_ctx, e).is_some() {
@@ -4049,5 +4112,131 @@ fn issue_288_fa5_multiparent_dag_depth_origin_collapse_and_stop_integrity() {
         (disp_d, pos_d, neg_d),
         (AttemptDisposition::UnresolvedClaim, 0, 0),
         "forged observed_stop receipts MUST be rejected"
+    );
+}
+
+#[test]
+fn issue_288_fa7_composite_origin_inflation_and_partial_cycle_rejection() {
+    let fx = init_repo("288-fa7-inflation-cycle");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    let cap: Capture = serde_json::from_value(json!({
+        "version": VERSION,
+        "base": base0,
+        "branch": "fa7-adv",
+        "sources": {
+            "1": "vault://owner/claims",
+            "2": "harness://independent/run-1",
+            "3": "harness://independent/run-2"
+        },
+        "times": { "1": "2026-12-20T15:00:00Z" },
+        "labels": { "1": "project:audit" },
+        "nodes": [
+            // (A) Composite-origin inflation: root 101 + root 102 + multi-parent summary 103 -> [101, 102]
+            make_node(
+                100,
+                "Claim A verified by 101, 102, AND composite summary 103 -> [101, 102]",
+                1, 1, &[1],
+                vec![
+                    edge("verified_by", 101, Some("checker"), Some("ev://fa7/101"), Some("root 1")),
+                    edge("verified_by", 102, Some("checker"), Some("ev://fa7/102"), Some("root 2")),
+                    edge("verified_by", 103, Some("checker"), Some("ev://fa7/103"), Some("composite 1+2")),
+                ],
+                &[("confidence", 2)],
+            ),
+            make_node(101, "Independent root witness 101", 2, 1, &[1], vec![], &[("confidence", 3)]),
+            make_node(102, "Independent root witness 102", 3, 1, &[1], vec![], &[("confidence", 3)]),
+            make_node(
+                103,
+                "Composite summary deriving from BOTH 101 and 102",
+                2, 1, &[1],
+                vec![
+                    edge("derived_from", 101, Some("checker"), None, None),
+                    edge("derived_from", 102, Some("checker"), None, None),
+                ],
+                &[("confidence", 2)],
+            ),
+
+            // (B) Partial cycle: witness 205 derives from clean root 200 AND cycle 202 <-> 203
+            make_node(
+                210,
+                "Claim B verified by witness 205 with one clean root and one cyclic branch",
+                1, 1, &[1],
+                vec![edge("verified_by", 205, Some("checker"), Some("ev://fa7/205"), Some("partial cycle"))],
+                &[("confidence", 2)],
+            ),
+            make_node(200, "Clean independent root 200", 2, 1, &[1], vec![], &[("confidence", 3)]),
+            make_node(
+                202,
+                "Cyclic parent 202 -> 203",
+                2, 1, &[1],
+                vec![edge("derived_from", 203, Some("checker"), None, None)],
+                &[("confidence", 2)],
+            ),
+            make_node(
+                203,
+                "Cyclic parent 203 -> 202",
+                2, 1, &[1],
+                vec![edge("derived_from", 202, Some("checker"), None, None)],
+                &[("confidence", 2)],
+            ),
+            make_node(
+                205,
+                "Witness deriving from clean root 200 AND cyclic branch 202 <-> 203",
+                2, 1, &[1],
+                vec![
+                    edge("derived_from", 200, Some("checker"), None, None),
+                    edge("derived_from", 202, Some("checker"), None, None),
+                ],
+                &[("confidence", 2)],
+            )
+        ]
+    }))
+    .unwrap();
+    let rev = eng.capture(cap).unwrap()["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let snap = with_repo_root(&fx.0, || Snapshot::load(&rev)).unwrap();
+
+    let mut pf = PinnedOutcomeFixture::default();
+    for (ev_ref, att_id, subj, wit, orig, rev_pin) in [
+        ("ev://fa7/101", "att-101", 100u32, 101u32, "origin:bench-1", rev.as_str()),
+        ("ev://fa7/102", "att-102", 100, 102, "origin:bench-2", rev.as_str()),
+        ("ev://fa7/103", "att-103", 100, 103, "origin:composite-103", rev.as_str()),
+        // Stale-revision receipt on root 101 MUST NOT poison/collide with current revision lookup!
+        ("ev://fa7/101-old-rev", "att-101-old", 100, 101, "origin:stale-other-rev", "0000000000000000000000000000000000000000"),
+        ("ev://fa7/205", "att-205", 210, 205, "origin:partial-cycle-205", rev.as_str()),
+    ] {
+        pf.insert(PinnedOutcomeReceipt {
+            evidence_ref: ev_ref.into(),
+            attempt_id: att_id.into(),
+            pinned_revision: rev_pin.into(),
+            expected_edge_kind: "verified_by".into(),
+            subject_node_id: subj,
+            witness_node_id: wit,
+            witness_record_sha256: canonical_node_digest(&snap, wit).unwrap(),
+            independent_origin_id: orig.into(),
+            observed_result: ObservedOutcomeResult::Passed,
+            independent_of_maker: true,
+            withdrawn: false,
+        });
+    }
+
+    // (A) {101} U {102} U {101, 102} MUST count exactly 2 unique roots, NEVER 3!
+    let (disp_a, pos_a, neg_a, _) = classify_attempt_at_revision(&snap, &rev, 100, &[], &pf);
+    assert_eq!(
+        (disp_a, pos_a, neg_a),
+        (AttemptDisposition::VerifiedRemedy, 2, 0),
+        "composite summary deriving from [101, 102] MUST NOT inflate 2 roots to 3"
+    );
+
+    // (B) Partial cycle [clean root 200, cycle 202 <-> 203] MUST fail closed!
+    let (disp_b, pos_b, neg_b, _) = classify_attempt_at_revision(&snap, &rev, 210, &[], &pf);
+    assert_eq!(
+        (disp_b, pos_b, neg_b),
+        (AttemptDisposition::UnresolvedClaim, 0, 0),
+        "any reachable cycle on any parent branch MUST fail closed even when another branch reaches a clean root"
     );
 }

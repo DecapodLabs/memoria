@@ -4400,3 +4400,331 @@ fn issue_305_fa2_measured_cost_ms_invariance() {
         }
     }
 }
+
+#[test]
+fn issue_305_fa6_active_grant_policy_enforced_on_ibc_addressed_messages() {
+    let fx = init_repo("305-fa6-ibc-grant");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "ibc-grant".into(),
+            sources: Map::from([(1, "ibc://sender-bob/msg".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "to:alice".into()),
+                (3, "ibc".into()),
+                (4, "role:checker".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                1,
+                "SENSITIVE_BILLING_IBC_CANARY_FA6 restricted sensitivity-2 message to Alice",
+                1,
+                1,
+                &[1, 2, 3, 4],
+                vec![],
+                &[("sensitivity", 2), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    // Active (non-expired) grant with max_sensitivity: 0, permitted_projects: ["other-project-only"],
+    // and EMPTY allowed_actions MUST NOT disclose sensitivity-2 billing IBC message!
+    let restrictive_active_grant = LibrarianGrant {
+        grant_id: "grant-restrictive-active".into(),
+        caller_id: "reader-alice".into(),
+        audience: "checker".into(),
+        purpose: "narrow audit".into(),
+        permitted_projects: vec!["other-project-only".into()],
+        max_sensitivity: 0,
+        allowed_actions: Set::new(),
+        expires_at: 2_000_000_000,
+        ..Default::default()
+    };
+    let pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev,
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            role: Some("checker".into()),
+            recipient: Some("alice".into()),
+            include_ibc: true,
+            grant: Some(restrictive_active_grant),
+            now_unix: Some(1_798_000_000),
+            redact_omitted_counts: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(pack["budget"]["delivered_items"], 0);
+    assert_eq!(
+        pack["addressed_messages"]["items"].as_array().unwrap().len(),
+        0,
+        "active restrictive LibrarianGrant MUST suppress unauthorized IBC items"
+    );
+    assert_eq!(
+        pack["addressed_messages"]["outstanding"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0,
+        "active restrictive LibrarianGrant MUST suppress unauthorized IBC outstanding entries"
+    );
+    assert!(
+        !pack.to_string().contains("SENSITIVE_BILLING_IBC_CANARY_FA6"),
+        "unauthorized IBC canary MUST NOT appear anywhere in response"
+    );
+}
+
+#[test]
+fn issue_305_fa8_withdrawn_restricted_reference_never_leaks_node_id() {
+    let fx = init_repo("305-fa8-withdrawn-ref");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap1 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "ref-v1".into(),
+            sources: Map::from([(1, "vault://sec/walkthrough".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "walkthrough".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                77,
+                "SENSITIVITY_3_WALKTHROUGH_CANARY_FA8 restricted internal playbook",
+                1,
+                1,
+                &[1, 2],
+                vec![],
+                &[
+                    ("sensitivity", 3),
+                    ("confidence", 3),
+                    ("node_kind", 6),
+                    ("derivation_kind", 0),
+                ],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev1);
+
+    // Withdraw sensitivity-3 walkthrough node 77 in rev2
+    let cap2 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "ref-v2".into(),
+            sources: Map::new(),
+            times: Map::from([(2, "2026-12-20T11:00:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                78,
+                "Withdraw restricted walkthrough 77",
+                1,
+                2,
+                &[1],
+                vec![edge("withdraws", 77, Some("retired"), Some("sec"), None, Some(&rev1))],
+                &[("sensitivity", 3), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev2);
+
+    // Case A: max_sensitivity: Some(0), redact_omitted_counts: true MUST NOT leak withdrawn sens-3 node 77!
+    let low_sens_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            max_sensitivity: Some(0),
+            redact_omitted_counts: true,
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let low_wts = low_sens_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        low_wts.iter().all(|w| w["node_id"] != 77),
+        "max_sensitivity=0 MUST NOT leak withdrawn sensitivity-3 walkthrough node_id 77: {low_wts:?}"
+    );
+    assert!(!low_sens_pack.to_string().contains("SENSITIVITY_3_WALKTHROUGH_CANARY_FA8"));
+
+    // Case B: expired/clockless grant (now_unix: None) MUST NOT leak withdrawn sens-3 node 77!
+    let expired_grant = LibrarianGrant {
+        grant_id: "grant-exp-ref".into(),
+        caller_id: "reader-x".into(),
+        audience: "checker".into(),
+        purpose: "audit".into(),
+        permitted_projects: vec!["billing".into()],
+        max_sensitivity: 3,
+        allowed_actions: Set::from([LibrarianAction::Disclose]),
+        expires_at: 1_700_000_000,
+        ..Default::default()
+    };
+    let exp_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            grant: Some(expired_grant),
+            now_unix: None,
+            redact_omitted_counts: true,
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let exp_wts = exp_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        exp_wts.iter().all(|w| w["node_id"] != 77),
+        "expired/clockless grant MUST NOT leak withdrawn sensitivity-3 walkthrough node_id 77: {exp_wts:?}"
+    );
+
+    // Case C: Authorized sensitivity-3 caller (no expired grant) MAY still observe withdrawn status for 77!
+    let auth_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2,
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            max_sensitivity: Some(3),
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let auth_wts = auth_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        auth_wts
+            .iter()
+            .any(|w| w["node_id"] == 77 && w["reference_status"] == "withdrawn"),
+        "authorized sensitivity-3 caller should still observe withdrawn reference status"
+    );
+}
+
+#[test]
+fn issue_305_rg6_negative_now_unix_fails_closed_for_grant() {
+    let fx = init_repo("305-rg6-neg-clock");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+    let cap = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "neg-clock".into(),
+            sources: Map::from([(1, "vault://billing/secret".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "to:alice".into()),
+                (3, "ibc".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                1,
+                "NEGATIVE_CLOCK_CANARY_RG6 secret billing message",
+                1,
+                1,
+                &[1, 2, 3],
+                vec![],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev = cap["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev);
+
+    for exp in [0i64, 1_700_000_000i64] {
+        let g = LibrarianGrant {
+            grant_id: format!("grant-neg-{exp}"),
+            caller_id: "alice".into(),
+            audience: "alice".into(),
+            purpose: "audit".into(),
+            permitted_projects: vec!["billing".into()],
+            max_sensitivity: 1,
+            allowed_actions: Set::from([LibrarianAction::Disclose]),
+            expires_at: exp,
+            ..Default::default()
+        };
+        let pack = eng
+            .build_scoped_context_pack(&ScopedContextPackRequest {
+                revision: rev.clone(),
+                accepted_tip: Some("main".into()),
+                project: Some("billing".into()),
+                recipient: Some("alice".into()),
+                include_ibc: true,
+                grant: Some(g),
+                now_unix: Some(-1),
+                redact_omitted_counts: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(
+            pack["budget"]["delivered_items"], 0,
+            "negative now_unix (-1) with expires_at={exp} MUST fail closed with 0 items"
+        );
+        assert_eq!(
+            pack["addressed_messages"]["items"].as_array().unwrap().len(),
+            0,
+            "negative now_unix (-1) MUST fail closed with 0 IBC items"
+        );
+        assert!(!pack.to_string().contains("NEGATIVE_CLOCK_CANARY_RG6"));
+        assert_eq!(pack["coverage_disclosure"]["complete"], false);
+        let reasons: Vec<&str> = pack["coverage_disclosure"]["incomplete_reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(reasons.contains(&"grant_expired_or_denied"));
+        assert!(reasons.contains(&"grant_clock_missing"));
+    }
+}

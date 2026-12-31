@@ -228,6 +228,11 @@
       "id": "chk_memoria_305_288_v7",
       "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93 (#305, #288)",
       "input_digest": "sha256:e1f9dcc6f5cdc6ba7720a4c4698f3c555128ebfa2c0584c743578fb8cd93aabc"
+    },
+    {
+      "id": "chk_memoria_305_288_v8",
+      "summary": "Fix active LibrarianGrant IBC filtering (FA-6), 3-color DFS partial-cycle + individual root-origin unioning (FA-7), withdrawn restricted reference gating (FA-8), and negative now_unix fail-closed clock (RG-6)",
+      "input_digest": "sha256:c8b7a7bcfc07d4b0c979681d005a8ba04e2fa288afecb4a15d51ed8fe5ad3a85"
     }
   ],
   "intents": {
@@ -271,33 +276,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: preserves latest main prose and documents #305 canonical payload sizing, MCP wrapper accounting, fail-closed grant clocks, IBC/view budgets, scope redaction, and #288 full-DAG lineage/stop integrity.",
-          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
-          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
-          "spec_material_hash": "e9044952ec62a73553afbc272cbf7c9446a490ec462d4a62ee08757577520f54"
+          "reason": "Updated ARCHITECTURE.md for active LibrarianGrant enforcement on IBC addressed_messages, policy-gated withdrawn/expired NodeKind::Reference summaries, negative now_unix fail-closed grant clocks, and 3-color DFS partial-cycle detection + individual root-origin unioning (#305, #288).",
+          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
+          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
+          "spec_material_hash": "c9d368634917c2254077d6b1c1b6fe12a8c45ce0b6c3f24ea4d5db9ecb9690b0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: preserves 100% struct-literal compatibility for ContextPackRequest & ScopedContextPackRequest and documents ContextPackExecutionOptions, canonical_payload_bytes, MCP wrapper accounting, grant_clock_missing, addressed_messages_truncated, evaluate_view delivered_bytes, and expanded scope_constrained.",
-          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
-          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
-          "spec_material_hash": "e63fe9b44a4d747b494b02fc1658a6db287e900022c6bf4fbe024c64c203ed45"
+          "reason": "Updated INTERFACES.md for active LibrarianGrant and negative now_unix enforcement across selected items, IBC addressed_messages, walkthrough/investigation references, and evaluate_view (#305).",
+          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
+          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
+          "spec_material_hash": "9d2812961d3cab997f03aaf6651a0108c4b1e4f8c43bc1840ef33076cc5c2af7"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: operational procedures and canonical v2 Git storage layout remain unchanged.",
-          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
-          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
+          "reason": "Operational procedures and canonical v2 Git storage format remain unchanged.",
+          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
+          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-reviewed post-reconcile onto 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93: security posture strengthened via fail-closed grant clocks, expanded scope_constrained redaction, and full-DAG witness lineage enforcement.",
-          "reviewed_code_fingerprint": "da9d6b57603c3a645801143ab4f3ce1e46b0f293483e2997ea56dfe3c4356eb1",
-          "reviewed_diff_fingerprint": "fe755ac0021a811f91d0c8487f2073fc079d15af8c540ac9f6b315358d8db369",
+          "reason": "Security posture further tightened with active LibrarianGrant enforcement on IBC, zero node-ID leakage of restricted withdrawn references, fail-closed negative grant clocks, and cycle-rejecting 3-color DFS witness lineage.",
+          "reviewed_code_fingerprint": "6ecd9bd5d559189c2a90e668745cb0d5e10195c887cf8efa6cf799b5eea8e842",
+          "reviewed_diff_fingerprint": "da7c8644b4c3b78cd94bcf7783493dea14840e047979ac3a1ff2f6fedce0b13e",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
@@ -309,13 +314,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798715094Z"
+      "updated_at": "1798716835Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:d83d50080557927a60bdf762000427a0f5c2af196051ccc779a45a52e13c9115",
+      "artifact_hash": "sha256:f65a081424fc58ff8c5762719942ba9d607e50d20144837087a2961c203e481f",
       "checks": [
         {
           "name": "accepted_base_compat_handoff_170",
@@ -339,6 +344,18 @@
         },
         {
           "name": "fa5_outcome_dag_depth_origin_stop",
+          "status": "passed"
+        },
+        {
+          "name": "fa6_ibc_active_grant_policy",
+          "status": "passed"
+        },
+        {
+          "name": "fa7_composite_origin_and_partial_cycle",
+          "status": "passed"
+        },
+        {
+          "name": "fa8_withdrawn_restricted_reference_no_leak",
           "status": "passed"
         },
         {
@@ -375,6 +392,10 @@
         },
         {
           "name": "rg2_scope_constrained_redaction",
+          "status": "passed"
+        },
+        {
+          "name": "rg6_negative_now_unix_grant_fail_closed",
           "status": "passed"
         }
       ],
@@ -413,10 +434,17 @@
             "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "trajectory_step_recorded",
             "sequence": 6
+          },
+          {
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "event_id": "event:7",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 7,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MB5C8FMX2FDV5K2SH9DCMVJX": {
@@ -515,6 +543,35 @@
                 ],
                 "sequence": 6,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:7",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  "tests/qualification_230_outcome_recall.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Added negative-case-first regressions for FA-6, FA-7, FA-8, and RG-6, implemented all 4 fixes, and verified 45/45 tests pass across handoff_170 (5/5), qualification_170_bounded_handoff (16/16), qualification_230_outcome_recall (6/6), qualification_243_244_lifecycle_and_mcp (12/12), and knowledge_qualification::qualification_223_227 (6/6)."
+                ],
+                "proof_refs": [
+                  "fa6_ibc_active_grant_policy",
+                  "fa7_composite_origin_and_partial_cycle",
+                  "fa8_withdrawn_restricted_reference_no_leak",
+                  "rg6_negative_now_unix_grant_fail_closed",
+                  "handoff_170",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_recall",
+                  "qualification_243_244_lifecycle_and_mcp",
+                  "qualification_223_227"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 7,
+                "validation_findings": []
               }
             ]
           }
@@ -524,6 +581,7 @@
       "destination": "pull request",
       "evidence": [
         "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass.",
+        "Added negative-case-first regressions for FA-6, FA-7, FA-8, and RG-6, implemented all 4 fixes, and verified 45/45 tests pass across handoff_170 (5/5), qualification_170_bounded_handoff (16/16), qualification_230_outcome_recall (6/6), qualification_243_244_lifecycle_and_mcp (12/12), and knowledge_qualification::qualification_223_227 (6/6).",
         "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed.",
         "Restored 100% struct-literal compatibility for ScopedContextPackRequest via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget; reverted tests/handoff_170.rs; verified 5/5 handoff_170, 7/7 qualification_170_bounded_handoff, and 4/4 qualification_230_outcome_recall pass."
       ],
