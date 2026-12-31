@@ -1,9 +1,9 @@
 """Synthetic paired retrieval & graph-PRISM qualification harness (#138).
 
-Run against an already built Memoria CLI:
-  python3 -B tests/qualification138/measure.py /abs/path/to/memoria
-  python3 -B tests/qualification138/measure.py /abs/path/to/memoria --baseline-only
-  python3 -B tests/qualification138/measure.py /abs/path/to/memoria --scenarios
+Run from the checkout documented in tests/qualification138/README.md:
+  python3 -B tests/qualification138/measure.py "$PWD/target/release/memoria"
+  python3 -B tests/qualification138/measure.py "$PWD/target/release/memoria" --baseline-only
+  python3 -B tests/qualification138/measure.py "$PWD/target/release/memoria" --scenarios
 """
 import argparse
 import hashlib

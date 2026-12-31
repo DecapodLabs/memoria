@@ -193,6 +193,11 @@
       "proof_refs": [
         ".decapod/managed/specs/INTERFACES.md"
       ]
+    },
+    {
+      "id": "cp-305-308-merge-24efd24",
+      "summary": "merge: reconcile origin/main (24efd249b515) managed spec projections and governance journal",
+      "input_digest": "sha256:4f6d76029f76b1a8e05de2bf5ceba4f2635d65b7d80f4d6ff52791b55fb0e173"
     }
   ],
   "intents": {

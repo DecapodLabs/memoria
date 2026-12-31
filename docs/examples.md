@@ -335,7 +335,7 @@ MCP_OUT="$(cat <<'EOF' | memoria --store "$WORK/third" mcp serve --framing jsonl
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memoria_recall","arguments":{"query":"Gate 7"}}}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"memoria_remember","arguments":{"text":"blocked","classification":{}}}}
-{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"memoria_recall","arguments":{"query":"Gate","store":"/tmp/evil"}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"memoria_recall","arguments":{"query":"Gate","store":"./unapproved-store"}}}
 {"jsonrpc":"2.0","id":5,"method":"shutdown"}
 EOF
 )"
