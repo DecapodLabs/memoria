@@ -6,9 +6,9 @@
 
 The frozen design (SHA-256 fed10f9bf9f6639d239f065ff3a19d95817dc6570b621a3b4d90ae24b7093654) sets the expected sources, forbidden text, k=5 and 8,192-byte response ceiling. A writer captures ten synthetic dated documents and later appends one correction. A separate CLI process sees the query and Git revision, without target record IDs. For each trial the historical snapshot precedes correction. The larger corpora add botanical records. The last fixture migrates to Glacier with 4,096 sealed and four active records. Fixed Git identity, dates and order replace randomness.
 
-For the current capture contract each synthetic record supplies all 14 dimensions as explicit `unknown` values. The earlier baseline used the legacy capture format at [42e96fd](https://github.com/DecapodLabs/memoria/tree/42e96fd/tests/qualification138).
+For the current capture contract each synthetic record supplies all 14 dimensions as explicit `unknown` values. The earlier baseline used the legacy capture format at [42e96fd](https://github.com/DecapodLabs/memoria/tree/42e96fda69c01b2d5ffbbaa5111e1fee02ef6b22/tests/qualification138).
 
-Use `python3 -B tests/qualification138/measure.py /absolute/path/to/memoria --baseline-only` with a CLI that implements the mandatory classification contract. Remove the flag to include the candidate transformation. This is a retrieval probe, with no LLM answer or user attribution assessment. PRISM takes a supplied history with validity intervals and reason kinds. Its transformation cost excludes assembling that input and cannot establish faster storage or ranking. The negative test in tests/cold_prism.rs independently supplies denied, revoked, future and replayed generated evidence without the target question containing an ID.
+Follow the [source checkout and build steps](../../docs/benchmarks/issue-138-168-172-qualification.md) for the archived pilot. In that checkout, run `python3 -B tests/qualification138/measure.py "$PWD/target/release/memoria" --baseline-only` with the resulting CLI. Remove the flag to include the candidate transformation. This is a retrieval probe, with no LLM answer or user attribution assessment. PRISM takes a supplied history with validity intervals and reason kinds. Its transformation cost excludes assembling that input and cannot establish faster storage or ranking. The negative test in tests/cold_prism.rs independently supplies denied, revoked, future and replayed generated evidence without the target question containing an ID.
 
 ## Historical baseline
 
@@ -58,12 +58,12 @@ The ordinary retrieval path stays available and remains the default.
 
 ## Graph-derived PRISM (`prism-graph`) & 10-scenario qualification (#138)
 
-`measure.py` now executes three paired arms by default (`rank`, `prism-relevance`,
+At the pinned revision, `measure.py` executes three paired arms by default (`rank`, `prism-relevance`,
 and `prism-graph`) and exposes `--scenarios` for all 10 required `#138` scenarios
 with pre-declared acceptance thresholds (`THRESHOLDS`):
 
 ```bash
-python3 -B tests/qualification138/measure.py /abs/path/to/memoria --scenarios
+python3 -B tests/qualification138/measure.py "$PWD/target/release/memoria" --scenarios
 ```
 
 Unlike `prism-relevance`, `prism-graph` reads accepted Git graph state directly

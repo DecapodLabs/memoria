@@ -208,6 +208,11 @@
       "id": "chk_memoria_305_288_v5",
       "summary": "Fix all 5 false acceptances (FA-1..FA-5) and 2 residual gaps (RG-1..RG-2) with failing-before regressions for #305 and #288",
       "input_digest": "sha256:6018e04c1691882a87a9000e01c8be00ff9433d7bd8130e0b8e0f4a7eac9673a"
+    },
+    {
+      "id": "chk_memoria_305_288_reconcile_2",
+      "summary": "merge: reconcile origin/main (24efd249b515) managed spec projections and governance journal",
+      "input_digest": "sha256:35a344573036349137b239485e75c17ad9bc1147767fd2f04ccdda9f0ba9d2e3"
     }
   ],
   "intents": {
