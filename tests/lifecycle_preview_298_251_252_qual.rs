@@ -2061,6 +2061,37 @@ fn qual_251_decision_reversal_30_7_30_rationale_and_non_applicable_controls() {
     assert_mcp_matches_cli(&mcp_dc[1]["result"]["structuredContent"], &cli_dc);
     assert_eq!(mcp_dc[2]["error"]["code"], -32602);
 
+    // #321: distinguish the accepted tip from an accepted historical ancestor.
+    let mut single = serde_json::to_value(&dc_req).unwrap();
+    single["view"] = json!("applicable");
+    single["accepted_tip"] = json!("HEAD");
+    let answer = cli_env(repo.path(), &["decision-chain"], Some(&single), &[], true);
+    assert_eq!(answer["revision"], rev);
+    assert_eq!(answer["decision"], cli_dc["applicable_decisions"][0]);
+    assert_eq!(answer["authority_to_act"], false);
+    assert!(answer.get("predecessor_chain").is_none());
+    assert!(!answer.to_string().contains("unaccepted draft"));
+    let mut stale = single.clone();
+    stale["revision"] = json!("HEAD^");
+    let err = cli_env(repo.path(), &["decision-chain"], Some(&stale), &[], false);
+    assert!(err.to_string().contains("DECISION_REVISION_MISMATCH"));
+    let mut invalid = single.clone();
+    invalid["unexpected"] = json!(true);
+    cli_env(repo.path(), &["decision-chain"], Some(&invalid), &[], false);
+    invalid = single.clone();
+    invalid.as_object_mut().unwrap().remove("accepted_tip");
+    cli_env(repo.path(), &["decision-chain"], Some(&invalid), &[], false);
+    let calls = run_mcp_jsonl(
+        repo.path(),
+        &[
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}).to_string(),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memoria_decision_chain","arguments":single}}).to_string(),
+            json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"memoria_decision_chain","arguments":stale}}).to_string(),
+        ],
+    );
+    assert_mcp_matches_cli(&calls[1]["result"]["structuredContent"], &answer);
+    assert!(calls[2].to_string().contains("DECISION_REVISION_MISMATCH"));
+
     // Edge cases: UnresolvedAlternatives (concurrent fork never broken by timestamp),
     // WithdrawnNoSuccessor, hidden predecessor (`incomplete_history=true`), AND
     // 3-revision hiding in ALL orders (hide middle V2, hide newest V3, restore V2 while V3 hidden ->
@@ -2175,6 +2206,14 @@ fn qual_251_decision_reversal_30_7_30_rationale_and_non_applicable_controls() {
     assert!(!serde_json::to_string(&hidden_dc)
         .unwrap()
         .contains("RESTRICTED_PREDECESSOR_CANARY"));
+
+    for topic in ["fork", "hidden-pred", "withdrawn-end"] {
+        let req = json!({"view":"applicable","revision":edge_rev,"accepted_tip":"HEAD",
+            "repository":"edge","topic_key":topic,"max_sensitivity":1});
+        let err = cli_env(edge_repo.path(), &["decision-chain"], Some(&req), &[], false);
+        assert!(err.to_string().contains("DECISION_UNAVAILABLE"), "{err}");
+        assert!(!err.to_string().contains("RESTRICTED_PREDECESSOR_CANARY"));
+    }
 
     // 3-revision hiding in ALL orders:
     // Step A: Hide middle V2(41) -> V3(42) remains current!

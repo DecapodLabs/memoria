@@ -180,6 +180,11 @@
         "crates/memoria-core/src/views.rs",
         "tests/knowledge_qualification/qualification_305_bounded_projection.rs"
       ]
+    },
+    {
+      "id": "cp-305-308-merge-79eecfd",
+      "summary": "merge: reconcile origin/main (79eecfdcfc6b) managed spec projections and governance journal",
+      "input_digest": "sha256:37ab2ae52ea1e538920ca6eb7bbcce21878387a0f4c9c1605a83b9d50371c07c"
     }
   ],
   "intents": {

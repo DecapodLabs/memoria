@@ -6,7 +6,7 @@ use memoria::{
     cited_retrieval::{extract_authorized_document, recall_cited_passages},
     config::{migrate_config, retention_preview, show_config, show_config_view, ConfigOverrides},
     conversation_recall::conversation_recall,
-    corrections::{resolve_decision_chain, resolve_scoped_citation_corrections},
+    corrections::resolve_scoped_citation_corrections,
     derived_views::handle_derived_view,
     edges::edge_inventory,
     engine::core_info,
@@ -1246,9 +1246,7 @@ fn run() -> Result<Value, String> {
             serde_json::to_value(batch).map_err(|e| e.to_string())
         }
         [op] if op == "decision-chain" => {
-            let req = input_from(&input_source, cmd_name)?;
-            let rep = resolve_decision_chain(&req)?;
-            serde_json::to_value(rep).map_err(|e| e.to_string())
+            memoria::ops::decision_chain(input_from(&input_source, cmd_name)?)
         }
         [op] if op == "shared-origins" => {
             let req = input_from(&input_source, cmd_name)?;
