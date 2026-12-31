@@ -1,3 +1,7 @@
+## Glacier v1 withdrawal parity, bitemporal observation time, recoverable Git sync & clean-room recovery guide (#316, #317, #319, #303)
+
+Keep Glacier v1 `rank`, `recall`, MCP `memoria_recall`, and `evidence` consistent on withdrawn notes (suppressing withdrawn records without deleting history while retaining active neighbors, replacements, and authorized historical recall); freeze store observation time (`known_at`) on ordinary `remember` and conservatively exclude legacy records with missing `known_at` from `as_of_known` historical queries; make ordinary Git `sync` preflight checkout safety, expose recoverable partial results and pending-ref cleanup failures, repair safe incomplete checkouts on equal-tip retry without destroying unrelated local edits or locks, and support bare/detached/two-writer stores; and document clean-room bundle recovery for data-only stores without requiring a source build on the destination machine.
+
 ## Local capture before private synchronization (#60)
 
 A caller of memoria capture --stream can consume the local Git receipt while private synchronization continues. The default command keeps its single JSON response. Neither response promises hosted delivery until remote verification succeeds.
@@ -250,16 +254,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 172 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (75)
-- Core modules: 13 | Workflows: 7 | Integration targets: 72
+- Tracked significant codebase files: 173 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (76)
+- Core modules: 13 | Workflows: 7 | Integration targets: 73
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `a19e0805118aa91accd63cdc22a81190dc975ef6f8896161b74f3dc1d3b015c8`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

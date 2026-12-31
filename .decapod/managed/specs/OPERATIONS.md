@@ -1,3 +1,8 @@
+## Clean-room bundle recovery & ordinary Git sync recovery (#303, #319)
+
+- **Clean-room recovery (`docs/sync-backup-and-migration.md`):** Documents transferring a named snapshot tag via `git bundle create` to a private second machine with an independently installed `memoria` binary, verifying `EXPECTED_COMMIT` and `EXPECTED_TREE` before `git checkout --detach` and `memoria --store restored-notes recover`, and confirming post-recovery recall/citations and withdrawal suppression before resuming writes. Verified in both SHA-1 and SHA-256 disposable stores.
+- **Ordinary Git sync recovery (`src/sync.rs`, `tests/regression_316_317_319.rs`):** When `.git/index.lock` or a conflicting edit under `note-data/` blocks checkout, `memoria sync` refuses before ref advancement or surfaces `sync_state: "partial_checkout_pending"` with `remaining_action` without deleting locks or overwriting local edits. Once the blocker is cleared, re-running `memoria sync` repairs the incomplete checkout idempotently and retries any pending-ref cleanup failures.
+
 ## Local capture before private synchronization (#60)
 
 Run the repository test suite including streaming_capture_acknowledges_local_git_before_private_receive in tests/sync.rs. The private bare receiver waits for the test to read the local acknowledgement. If a client disconnects, inspect the receipt and use sync to reconcile pending work before submitting another capture.
@@ -269,8 +274,8 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `a19e0805118aa91accd63cdc22a81190dc975ef6f8896161b74f3dc1d3b015c8`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
