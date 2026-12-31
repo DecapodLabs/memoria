@@ -1,3 +1,7 @@
+## Non-interactive Git transport subprocess environment (#320)
+
+`crates/memoria-core/src/git_transport.rs` centralizes subprocess command construction in `non_interactive_git_command()` (`NON_INTERACTIVE_GIT_ENVS = [("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never")]`), applying both variables per child process via `Command::env` across `git_in_dir_with_env` (re-applied unconditionally after caller `envs` so callers cannot re-enable prompting), `GitBatchReader::open`, `partial_clone_blobless` (also binding `Stdio::null()` on stdin), and `is_commit_ancestor`. Process-global environment state is never mutated and `memoria-core` retains its 2-dependency (`serde`, `serde_json`), `#![forbid(unsafe_code)]` boundary. Verified in `crates/memoria-core/tests/staged_control_sync_and_host_local.rs` against a real loopback HTTP 401 Basic endpoint and caller-override negative controls.
+
 ## Local capture before private synchronization (#60)
 
 In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.
@@ -375,7 +379,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
