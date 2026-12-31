@@ -166,6 +166,11 @@
       "id": "cp-mem-320-v2-reviews",
       "summary": "Bind 4 canonical diff-bound spec reviews to 24efd249..HEAD for #320",
       "input_digest": "sha256:a5aa818ef99b1c71a91b6524fb70054da7cba0a2a541be4c53e7ba2dd2942ea4"
+    },
+    {
+      "id": "cp-mem-320-v2-merge-9d885d9",
+      "summary": "Merge origin/main (9d885d9, PR #328) and refresh 0.206.2 specs for #320",
+      "input_digest": "sha256:ffda137e4775e9e64b617c45e7ca7cbd26983df64f42bcdb37c562c498d365f6"
     }
   ],
   "intents": {

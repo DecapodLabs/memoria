@@ -379,7 +379,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `934effee6b91994422a7e6c101e1d4c4268aa68aeb4aab8933c8a47c9d2a5dfb`
+- Repository signal fingerprint: `42736c4b2a42ce626ffd67719ca4894a57686b36a870e20ac4f2511018ceed59`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -421,3 +421,7 @@ In crates/memoria-core/src/prism.rs, build_disposable_prism_index drops observat
 ## Applicable decision view (#321)
 
 The CLI and MCP share a decision projection in the application layer. It pins both requested Git revisions before invoking the existing scoped decision resolver. It adds no persistence, ranking or authority source.
+
+## Retrieval allocation and budget checks (#323)
+
+In `crates/memoria-core/src/unified_recall.rs`, turn search, verified-fix search and each ablation query reuse a local count table. The packed cosine routine clears counts for each document. The scorer discards an oversized table before a much shorter document to bound the cost of scanning empty buckets.
