@@ -201,6 +201,11 @@
       "id": "cp-mem-320-v2-decapod-02080",
       "summary": "Refresh release-bound entrypoints, managed Dockerfile pin, and specs manifest to decapod 0.208.0 matching CI",
       "input_digest": "sha256:3aaaca18546e854bf4ec18369306ac8bc89c2d4ec0eca6f540fce70c9b196309"
+    },
+    {
+      "id": "cp-mem-320-v2-reviews-02080",
+      "summary": "Bind 4 canonical diff-bound spec reviews after decapod 0.208.0 projection refresh for #320",
+      "input_digest": "sha256:807b3705fda810531d3660575976a2cf607222d5709aef60cb5d8cb22d7ad705"
     }
   ],
   "intents": {
@@ -245,33 +250,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed ARCHITECTURE.md against merged comparison base origin/main (c332be6)..HEAD for #320: preserves #305/#288/#308/#323/#330/#321 prose and #320 non-interactive git_transport subprocess environment contract.",
+          "reason": "Reviewed ARCHITECTURE.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
           "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "c65e0e4d30cb9007bd399b0d150f0da440d78ba60630d113d7d24c968c29288b",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
           "spec_material_hash": "76517df51dddb5c5cfe14a79cb707e70ee7dd3ed9bab3814ef78433637f60599"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES.md against merged comparison base origin/main (c332be6)..HEAD for #320: preserves #305/#288/#308/#323/#330/#321 prose and #320 non-interactive git_transport subprocess environment contract.",
+          "reason": "Reviewed INTERFACES.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
           "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "c65e0e4d30cb9007bd399b0d150f0da440d78ba60630d113d7d24c968c29288b",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
           "spec_material_hash": "91881cb4c30d0c1a34850815ac45acd7059a2300006502a1598aa0aa3de7c81b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against merged comparison base origin/main (c332be6)..HEAD for #320: unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never on git_transport subprocesses leaves security and operational boundaries intact.",
+          "reason": "Reviewed OPERATIONS.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
           "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "c65e0e4d30cb9007bd399b0d150f0da440d78ba60630d113d7d24c968c29288b",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md against merged comparison base origin/main (c332be6)..HEAD for #320: unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never on git_transport subprocesses leaves security and operational boundaries intact.",
+          "reason": "Reviewed SECURITY.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
           "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "c65e0e4d30cb9007bd399b0d150f0da440d78ba60630d113d7d24c968c29288b",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
@@ -283,7 +288,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798751561Z"
+      "updated_at": "1798754089Z"
     },
     "trajectory": {
       "active_boundaries": [
