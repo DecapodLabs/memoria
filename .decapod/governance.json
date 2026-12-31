@@ -196,6 +196,11 @@
       "id": "cp-mem-320-v2-reviews-c332be6",
       "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base c332be6 for #320",
       "input_digest": "sha256:87e0ff5f801de0ee922e4d97c27e854a9ad0a775130310a6873a00f1dde817ee"
+    },
+    {
+      "id": "cp-mem-320-v2-decapod-02080",
+      "summary": "Refresh release-bound entrypoints, managed Dockerfile pin, and specs manifest to decapod 0.208.0 matching CI",
+      "input_digest": "sha256:3aaaca18546e854bf4ec18369306ac8bc89c2d4ec0eca6f540fce70c9b196309"
     }
   ],
   "intents": {
