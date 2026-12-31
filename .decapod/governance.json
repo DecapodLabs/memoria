@@ -165,6 +165,15 @@
         "docs/benchmarks/issue-212-omnigent-qualification.md",
         "tests/cli_and_distribution/public_documentation.rs"
       ]
+    },
+    {
+      "id": "historical-replay",
+      "summary": "Record the measured historical replay and refresh review of both verified Decapod pins.",
+      "input_digest": "sha256:c34992719003f9047736e12be6847e688d6b3fc3d8ae26d5db65230835f39c5f",
+      "proof_refs": [
+        "docs/benchmarks/issue-138-168-172-qualification.md",
+        "tests/cli_and_distribution/public_documentation.rs"
+      ]
     }
   ],
   "intents": {
@@ -252,6 +261,51 @@
               "tests/qualification138/measure.py",
               "tests/qualification138/readme.md"
             ]
+          },
+          {
+            "evidence": [],
+            "input_digest": "sha256:6a16f6f84528549a5de6e2165749bc702b5edde2694771ba983133401a7e779c",
+            "outcome": {
+              "challenge": null,
+              "completion_proven": false,
+              "context_digest": "sha256:bc4be6352ea4760e2e976834b3e96af270059960b93d10ab443bd8eaecfe53e7",
+              "disposition": "proceed",
+              "execution_blocked": false,
+              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
+              "progress": "stagnant",
+              "reason": "no_outstanding_reflective_gap",
+              "remaining_rounds": 1,
+              "round": 2,
+              "schema_version": "decapod.reflection.v1",
+              "terminal": false,
+              "token": "sha256:77c310191faee0b70b8b47f0e594615062ad417f86ed6ccca1a8324c23b44735"
+            },
+            "pending_ids": [],
+            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "resolved_ids": [],
+            "submission_id": "public-replay-2",
+            "touched_paths": [
+              ".decapod/governance.json",
+              ".decapod/managed/.manifest.json",
+              ".decapod/managed/specs/architecture.md",
+              ".decapod/managed/specs/intent.md",
+              ".decapod/managed/specs/interfaces.md",
+              ".decapod/managed/specs/operations.md",
+              ".decapod/managed/specs/readme.md",
+              ".decapod/managed/specs/security.md",
+              ".decapod/managed/specs/semantics.md",
+              ".decapod/managed/specs/validation.md",
+              "docs/benchmarks/issue-138-168-172-qualification.md",
+              "docs/benchmarks/issue-170-handoff-qualification.md",
+              "docs/benchmarks/issue-212-omnigent-qualification.md",
+              "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
+              "docs/examples.md",
+              "docs/installation.md",
+              "tests/cli_and_distribution/main.rs",
+              "tests/cli_and_distribution/public_documentation.rs",
+              "tests/qualification138/measure.py",
+              "tests/qualification138/readme.md"
+            ]
           }
         ],
         "task_id": "cicd_01mb5fn9xhf7qnt7"
@@ -262,32 +316,32 @@
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Only the qualification documents and their offline CI checks change. The Git storage model and the boundaries between the library, CLI and MCP remain intact.",
-          "reviewed_code_fingerprint": "a7f87a2a138380e749ca6d063366054879a671c11e6fb4aebf860118456da431",
-          "reviewed_diff_fingerprint": "aca80407f3ac10c7e069042829f94ef678045635512052e4348fa05e50cfcdf5",
+          "reviewed_code_fingerprint": "512db7db0c0629de06daf8e8bf3ec24b657cfa94d79b3ecfe6349f43b32e29d0",
+          "reviewed_diff_fingerprint": "4e9c437821aff766f9f78285b803f2471f971034e7239be811cf324c35b68a63",
           "spec_material_hash": "0b578c9bfc55f03c6dd0d93e70b898f0a96b8822bdb45d04bd4ed6906e39175b"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "The MCP interface section now identifies the CLI used in the live trial and records the partial results from both local builds. No released interface changed.",
-          "reviewed_code_fingerprint": "a7f87a2a138380e749ca6d063366054879a671c11e6fb4aebf860118456da431",
-          "reviewed_diff_fingerprint": "aca80407f3ac10c7e069042829f94ef678045635512052e4348fa05e50cfcdf5",
+          "reviewed_code_fingerprint": "512db7db0c0629de06daf8e8bf3ec24b657cfa94d79b3ecfe6349f43b32e29d0",
+          "reviewed_diff_fingerprint": "4e9c437821aff766f9f78285b803f2471f971034e7239be811cf324c35b68a63",
           "spec_material_hash": "9abc59cbb4315a542a09a9ac81a8acc719dd415526271819fa3e0c144d21d98e"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "The Linux proof description preserves the image version and mounting requirements without exposing a workstation registry as a public dependency.",
-          "reviewed_code_fingerprint": "a7f87a2a138380e749ca6d063366054879a671c11e6fb4aebf860118456da431",
-          "reviewed_diff_fingerprint": "aca80407f3ac10c7e069042829f94ef678045635512052e4348fa05e50cfcdf5",
+          "reviewed_code_fingerprint": "512db7db0c0629de06daf8e8bf3ec24b657cfa94d79b3ecfe6349f43b32e29d0",
+          "reviewed_diff_fingerprint": "4e9c437821aff766f9f78285b803f2471f971034e7239be811cf324c35b68a63",
           "spec_material_hash": "9f1ea35f2ab95619bb08f96041f54cd82f7bf55b4fd48e3361ebd2139007b5eb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "The public replay uses synthetic stores. No private transcript, secret, store, authorization rule, isolation boundary or deployment grant was introduced.",
-          "reviewed_code_fingerprint": "a7f87a2a138380e749ca6d063366054879a671c11e6fb4aebf860118456da431",
-          "reviewed_diff_fingerprint": "aca80407f3ac10c7e069042829f94ef678045635512052e4348fa05e50cfcdf5",
+          "reviewed_code_fingerprint": "512db7db0c0629de06daf8e8bf3ec24b657cfa94d79b3ecfe6349f43b32e29d0",
+          "reviewed_diff_fingerprint": "4e9c437821aff766f9f78285b803f2471f971034e7239be811cf324c35b68a63",
           "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
         }
       ],
@@ -299,13 +353,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798702687Z"
+      "updated_at": "1798703646Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:42a44a5c60656b9cca5724fb5780ef91206c4757b106c70dac5a0cc7e9d4624f",
+      "artifact_hash": "sha256:23145eb23da253fc18596487501ca4c105e2a8bfaaa47681bd17b9b6289cdea7",
       "checks": [
         {
           "name": "anonymous_bundle",
@@ -322,6 +376,14 @@
         {
           "name": "historical_binary",
           "status": "passed"
+        },
+        {
+          "name": "historical_scenarios",
+          "status": "passed"
+        },
+        {
+          "name": "initial_preflight",
+          "status": "failed"
         },
         {
           "name": "native_mcp",
@@ -360,10 +422,17 @@
             "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MB5FSXMX7Y3D9EMPEMKKAQ99",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MB5FSXMX7Y3D9EMPEMKKAQ99": {
@@ -431,6 +500,27 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "command": "python3 -B tests/qualification138/measure.py \"$PWD/target/release/memoria\" --scenarios",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "docs/benchmarks/issue-138-168-172-qualification.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Fresh checkout of 6a67cc517ab579afc376272cb5cb23f0044bc4f0 reproduced release digest 0874ff7a1f41b439a4ca795f4c11441638649157743fdc5a3a3ebe1e96bff3b1, 75 paired rows and 10 of 10 scenarios. All 17 linked public pages returned HTTP 200.",
+                  "The host rejected a review predating the final Decapod pin. Reviewed the current content and refreshed the projections. Linux VM Git took 42s and 27s to enumerate registered worktrees, exceeding the 15s custody check deadline. Full publication readiness remains unproven."
+                ],
+                "proof_refs": [
+                  "historical_scenarios",
+                  "initial_preflight",
+                  "portable_corpus"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -441,12 +531,16 @@
         "cargo test --locked --test cli_and_distribution public_documentation",
         "cargo test --locked --test mcp_qualification_182",
         "cargo test --locked --test qualification_170_bounded_handoff -- --nocapture",
+        "decapod validate",
+        "python3 -B tests/qualification138/measure.py \"$PWD/target/release/memoria\" --scenarios",
         "python3 replay.py --native"
       ],
       "destination": "pull request",
       "evidence": [
         "All four pinned historical Memoria documents match DL-RES-002 by anonymous download. The original fixture and five summary receipts match all six archived byte lengths and hashes. Raw transcripts remain private.",
+        "Fresh checkout of 6a67cc517ab579afc376272cb5cb23f0044bc4f0 reproduced release digest 0874ff7a1f41b439a4ca795f4c11441638649157743fdc5a3a3ebe1e96bff3b1, 75 paired rows and 10 of 10 scenarios. All 17 linked public pages returned HTTP 200.",
         "Scanned 76 tracked documentation, research and configuration files. Three public source checks, one CLI cross-clone test, four MCP and six bounded handoff tests passed. The 0.2.0 crate rebuild matched the archived binary hash, with 99 commands and no MCP.",
+        "The host rejected a review predating the final Decapod pin. Reviewed the current content and refreshed the projections. Linux VM Git took 42s and 27s to enumerate registered worktrees, exceeding the 15s custody check deadline. Full publication readiness remains unproven.",
         "Two synthetic MCP checks were partial and two matrix revisions have unresolved failures. The unrelated historical PRISM study expects five sources while 0.6.0 returned one. Its replay now selects the historical publication commit without changing the assertion.",
         "Verified the 17 files listed in the public SHA256SUMS and both replay modes, including three fresh native clones. Checked all six Memoria derivatives against original byte counts, hashes and manifest transformations. Anonymous Decapod report and guide downloads at 25359ac succeeded."
       ],

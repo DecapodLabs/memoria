@@ -215,7 +215,7 @@ flowchart LR
 
 ### Public qualification sources (#212)
 
-Run `cargo test --locked --test cli_and_distribution public_documentation` to check the public corpus from the Git index. The standard Rust job in `.github/workflows/memoria.yml` includes these tests. The checks reject workstation references, verify relative Markdown targets and bind the six Memoria supplements and replay instructions to the reviewed research commit and manifest digest. The #138 design is hashed from the checked-in bytes.
+Run `cargo test --locked --test cli_and_distribution public_documentation` to check the public corpus from the Git index. The standard Rust job in `.github/workflows/memoria.yml` includes these tests. The checks reject workstation references, verify relative Markdown targets and bind the six Memoria supplements and replay instructions to the reviewed research commit and manifest digest. The #138 design is hashed from the checked-in bytes. Rebuild the historical source revision pinned in `docs/benchmarks/issue-138-168-172-qualification.md` to reproduce its paired trials. The release-profile binary and the published crate share a version string but have different digests. Preserve the predeclared thresholds when a later CLI gives a different result.
 
 For a new bundle revision, download its files anonymously, check `SHA256SUMS` and compare public and original lengths and digests separately in the manifest. Verify the transformations before updating the pins. Run the disposable controls in `docs/benchmarks/issue-212-omnigent-qualification.md`. Preserve contradictory historical statuses and keep transcripts outside Git. A fresh clone check establishes the accepted fixture revision only.
 - Baseline references:

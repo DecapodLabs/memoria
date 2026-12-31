@@ -63,6 +63,8 @@ cargo build --release --locked
 python3 -B tests/qualification138/measure.py "$PWD/target/release/memoria" --scenarios
 ```
 
+A clean anonymous fetch of `6a67cc517ab579afc376272cb5cb23f0044bc4f0` and a locked release build with Rust 1.100.1 on macOS arm64 reproduced the binary SHA-256 above. The replay returned all 75 paired rows, with five verbatim citations per row and 5/5 relevance for every graph row. All 10 scenarios passed. The timings below remain the original observations.
+
 - **Paired trials (`5` stores × `5` sizes × `3` arms = `75` paired rows, `2,250` passage checks):**
   - **Verbatim citations:** `2,250 / 2,250` (`100%`), `0` forbidden strings, peak child RSS `11,927,552` bytes (`11.37 MiB`).
   - **Ordinary `rank` (`local_hybrid`):** `5/5` on historical size `10`; **`4/5` (`dissent_preserved: false`, displaced `#5`)** on all current sizes `11`, `2,000`, `2,001`, `4,100` (`5,412–5,449 B` / `1,353–1,363` est. tokens flat; `3,924 B` / `981` tok, `186,946` bytes read, `1` block on Glacier 4,100).
