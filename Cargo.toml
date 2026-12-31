@@ -3,7 +3,7 @@ members = [".", "crates/memoria-core"]
 resolver = "2"
 
 [workspace.package]
-version = "0.6.0"
+version = "0.6.1"
 
 # Keep source locations in test backtraces without linking full variable
 # and type information into every integration test executable.
@@ -41,6 +41,6 @@ default = []
 cloud-dactyl = ["memoria-core/cloud-dactyl", "memoria-core/data-handler-supabase"]
 
 [dependencies]
-memoria-core = { path = "crates/memoria-core", version = "=0.6.0" }
+memoria-core = { path = "crates/memoria-core", version = "=0.6.1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
