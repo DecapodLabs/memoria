@@ -180,6 +180,11 @@
       "id": "cp-mem-320-standalone-test",
       "summary": "Extract #320 tests into standalone crates/memoria-core/tests/git_transport_noninteractive.rs keeping existing base verifier files untouched",
       "input_digest": "sha256:2d29189dc428fb06a7aa231570917bce62d6c5a8d75eb47f9cd43b5ece6e7098"
+    },
+    {
+      "id": "cp-mem-320-reviews-standalone",
+      "summary": "Bind 4 canonical diff-bound spec reviews for dedicated #320 test layout",
+      "input_digest": "sha256:311d4d24425dbe5afa6268f5f443cca7308974729640eeca58bb0b36f1f1fe2c"
     }
   ],
   "intents": {
@@ -225,33 +230,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for #320 non-interactive git_transport subprocess environment injection across all 4 Command::new sites and verified post-merge parity against origin/main (79eecfd).",
-          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
-          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
-          "spec_material_hash": "9c5be6d201700d1a3646851da5ad1a9fa9c05064ed67a418b0d09ad416b91e2d"
+          "reason": "Reviewed ARCHITECTURE.md against origin/main (79eecfd)..HEAD after extracting #320 regression tests to crates/memoria-core/tests/git_transport_noninteractive.rs while keeping all existing base tests byte-for-byte untouched.",
+          "reviewed_code_fingerprint": "92f8a37a90e5243d9f675d5942048131cfc718597fd13fdbcba49ee4ea652020",
+          "reviewed_diff_fingerprint": "522c6db73b868f9a0bd263d7fb7f6406328f382fcb965f998d1fc0bafd1c421f",
+          "spec_material_hash": "3c727074585e76f734b694a5987f789ae18463acf29a22ca6186e7b10d2f9719"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md for #320 documenting unchanged public signatures and unconditional GIT_TERMINAL_PROMPT=0 + GCM_INTERACTIVE=never enforcement against origin/main (79eecfd).",
-          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
-          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
+          "reason": "Reviewed INTERFACES.md against origin/main (79eecfd)..HEAD after extracting #320 regression tests to crates/memoria-core/tests/git_transport_noninteractive.rs while keeping all existing base tests byte-for-byte untouched.",
+          "reviewed_code_fingerprint": "92f8a37a90e5243d9f675d5942048131cfc718597fd13fdbcba49ee4ea652020",
+          "reviewed_diff_fingerprint": "522c6db73b868f9a0bd263d7fb7f6406328f382fcb965f998d1fc0bafd1c421f",
           "spec_material_hash": "f6c05c71d3bdb6005a4ab6d37c2934dabe14658896c2ca056f9fc6a3768e0872"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against merged diff origin/main (79eecfd)..HEAD: #320 eliminates headless TTY hangs on unauthenticated git remotes without changing operational commands or recovery runbooks.",
-          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
-          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
+          "reason": "Reviewed OPERATIONS.md against origin/main (79eecfd)..HEAD: #320 disables interactive TTY/GCM prompts on git_transport subprocesses and tests in dedicated git_transport_noninteractive.rs without changing security boundaries or operational contracts.",
+          "reviewed_code_fingerprint": "92f8a37a90e5243d9f675d5942048131cfc718597fd13fdbcba49ee4ea652020",
+          "reviewed_diff_fingerprint": "522c6db73b868f9a0bd263d7fb7f6406328f382fcb965f998d1fc0bafd1c421f",
           "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md against merged diff origin/main (79eecfd)..HEAD: #320 only disables interactive TTY/GCM prompts on git subprocesses without weakening trust, visibility, or 2-dep memoria-core boundaries.",
-          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
-          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
+          "reason": "Reviewed SECURITY.md against origin/main (79eecfd)..HEAD: #320 disables interactive TTY/GCM prompts on git_transport subprocesses and tests in dedicated git_transport_noninteractive.rs without changing security boundaries or operational contracts.",
+          "reviewed_code_fingerprint": "92f8a37a90e5243d9f675d5942048131cfc718597fd13fdbcba49ee4ea652020",
+          "reviewed_diff_fingerprint": "522c6db73b868f9a0bd263d7fb7f6406328f382fcb965f998d1fc0bafd1c421f",
           "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
         }
       ],
@@ -263,7 +268,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798700477Z"
+      "updated_at": "1798708344Z"
     },
     "trajectory": {
       "active_boundaries": [
