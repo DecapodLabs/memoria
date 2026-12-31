@@ -4728,3 +4728,329 @@ fn issue_305_rg6_negative_now_unix_fails_closed_for_grant() {
         assert!(reasons.contains(&"grant_clock_missing"));
     }
 }
+
+#[test]
+fn issue_305_reg1_ibc_advisories_and_citations_preserved_when_authorized_and_filtered_when_denied() {
+    let fx = init_repo("305-reg1-ibc-adv-cite");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    // rev1:
+    //  - 10: billing upstream spec (sens 1)
+    //  - 11: billing advisory cited note (sens 1)
+    //  - 12: IBC directed message to Alice (`depends_on` 10 AND `informed_by` 11, sens 1)
+    //  - 13: restricted upstream spec (sens 2)
+    //  - 14: IBC directed message to Alice (`depends_on` 13 AND `informed_by` 13, sens 1)
+    let cap1 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "reg1-r1".into(),
+            sources: Map::from([(1, "ibc://sender-bob/msg".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([
+                (1, "project:billing".into()),
+                (2, "to:alice".into()),
+                (3, "ibc".into()),
+                (4, "role:checker".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    10,
+                    "Billing upstream schema v1",
+                    1, 1, &[1, 4], vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    11,
+                    "Billing cited pricing note v1",
+                    1, 1, &[1, 4], vec![],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    12,
+                    "IBC to Alice: verify invoice pipeline depending on 10 and citing 11",
+                    1, 1, &[1, 2, 3, 4],
+                    vec![
+                        edge("depends_on", 10, None, Some("bob"), None, None),
+                        edge("informed_by", 11, None, Some("bob"), None, None),
+                    ],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    13,
+                    "RESTRICTED_UPSTREAM_REG1 sensitivity-2 internal threshold",
+                    1, 1, &[1, 4], vec![],
+                    &[("sensitivity", 2), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    14,
+                    "IBC to Alice: follow up on restricted upstream 13",
+                    1, 1, &[1, 2, 3, 4],
+                    vec![
+                        edge("depends_on", 13, None, Some("bob"), None, None),
+                        edge("informed_by", 13, None, Some("bob"), None, None),
+                    ],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev1);
+
+    // rev2: supersede 10 -> 20 (sens 1), supersede 11 -> 21 (sens 1), supersede 13 -> 23 (sens 2)
+    let cap2 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "reg1-r2".into(),
+            sources: Map::new(),
+            times: Map::from([(2, "2026-12-20T11:00:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                input_node(
+                    20,
+                    "Billing upstream schema v2",
+                    1, 2, &[1, 4],
+                    vec![edge("supersedes", 10, Some("updated"), Some("lead"), None, Some(&rev1))],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    21,
+                    "Billing cited pricing note v2",
+                    1, 2, &[1, 4],
+                    vec![edge("supersedes", 11, Some("updated"), Some("lead"), None, Some(&rev1))],
+                    &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+                input_node(
+                    23,
+                    "RESTRICTED_UPSTREAM_REG1 v2 sensitivity-2",
+                    1, 2, &[1, 4],
+                    vec![edge("supersedes", 13, Some("updated"), Some("lead"), None, Some(&rev1))],
+                    &[("sensitivity", 2), ("confidence", 3), ("derivation_kind", 0)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev2);
+
+    // 1. Authorized sens-1 reader MUST receive dependency_advisories for 12->10(->20) AND
+    //    non_propagating_citations for 12->11, while sens-2 nodes 13/23 MUST NOT leak!
+    let auth_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            role: Some("checker".into()),
+            recipient: Some("alice".into()),
+            include_ibc: true,
+            max_sensitivity: Some(1),
+            since: Some(rev1.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+    let advs = auth_pack["addressed_messages"]["dependency_advisories"]
+        .as_array()
+        .unwrap();
+    let cites = auth_pack["addressed_messages"]["non_propagating_citations"]
+        .as_array()
+        .unwrap();
+    assert!(
+        advs.iter().any(|a| {
+            a["dependent_node_id"] == 12
+                && a["changed_upstreams"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|u| u["upstream_node_id"] == 10 && u["superseded_by"] == json!([20]))
+        }),
+        "authorized dependency_advisories for 12->10(->20) MUST be preserved: {advs:?}"
+    );
+    assert!(
+        cites
+            .iter()
+            .any(|c| c["citing_node_id"] == 12 && c["cited_node_id"] == 11),
+        "authorized non_propagating_citations for 12->11 MUST be preserved: {cites:?}"
+    );
+    assert!(
+        advs.iter().all(|a| a["dependent_node_id"] != 14),
+        "unauthorized sens-2 upstream 13 MUST NOT leak in dependency_advisories: {advs:?}"
+    );
+    assert!(
+        cites.iter().all(|c| c["cited_node_id"] != 13),
+        "unauthorized sens-2 cited node 13 MUST NOT leak in non_propagating_citations: {cites:?}"
+    );
+
+    // 2. Restrictive active grant (max_sensitivity: 0) MUST withhold ALL advisories & citations!
+    let deny_grant = LibrarianGrant {
+        grant_id: "grant-deny-adv".into(),
+        caller_id: "alice".into(),
+        audience: "checker".into(),
+        purpose: "audit".into(),
+        permitted_projects: vec!["billing".into()],
+        max_sensitivity: 0,
+        allowed_actions: Set::from([LibrarianAction::Disclose]),
+        expires_at: 2_000_000_000,
+        ..Default::default()
+    };
+    let denied_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2,
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            role: Some("checker".into()),
+            recipient: Some("alice".into()),
+            include_ibc: true,
+            grant: Some(deny_grant),
+            now_unix: Some(1_798_000_000),
+            since: Some(rev1),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(denied_pack["addressed_messages"]["dependency_advisories"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert!(denied_pack["addressed_messages"]["non_propagating_citations"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn issue_305_fa9_unscoped_withdrawn_reference_not_leaked_into_project_pack() {
+    let fx = init_repo("305-fa9-unscoped-ref");
+    let eng = MemoriaEngine::open(&fx.0).unwrap();
+    let base0 = run_git(&fx.0, &["rev-parse", "HEAD"]);
+
+    // rev1: unscoped (NO project:* label!) walkthrough NodeKind::Reference 88 (sens 1)
+    let cap1 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: base0,
+            branch: "fa9-r1".into(),
+            sources: Map::from([(1, "vault://global/walkthrough".into())]),
+            times: Map::from([(1, "2026-12-20T10:00:00Z".into())]),
+            labels: Map::from([(1, "walkthrough".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                88,
+                "UNSCOPED_WALKTHROUGH_CANARY_FA9 no project label",
+                1,
+                1,
+                &[1],
+                vec![],
+                &[
+                    ("sensitivity", 1),
+                    ("confidence", 3),
+                    ("node_kind", 6),
+                    ("derivation_kind", 0),
+                ],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev1 = cap1["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev1);
+
+    // rev2: withdraw unscoped walkthrough 88
+    let cap2 = eng
+        .capture(Capture {
+            version: VERSION,
+            base: rev1.clone(),
+            branch: "fa9-r2".into(),
+            sources: Map::new(),
+            times: Map::from([(2, "2026-12-20T11:00:00Z".into())]),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![input_node(
+                89,
+                "Withdraw unscoped walkthrough 88",
+                1,
+                2,
+                &[1],
+                vec![edge("withdraws", 88, Some("retired"), Some("ops"), None, Some(&rev1))],
+                &[("sensitivity", 1), ("confidence", 3), ("derivation_kind", 0)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let rev2 = cap2["commit"].as_str().unwrap().to_owned();
+    commit_main(&fx.0, &rev2);
+
+    // Project-scoped query (`project: Some("billing")`) MUST NOT leak unscoped withdrawn node 88!
+    let billing_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("billing".into()),
+            max_sensitivity: Some(1),
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let wts = billing_pack["walkthrough_references"].as_array().unwrap();
+    assert!(
+        wts.iter().all(|w| w["node_id"] != 88),
+        "project=billing pack MUST NOT leak unscoped withdrawn walkthrough node 88: {wts:?}"
+    );
+
+    // Unscoped query (`project: None`) MAY still observe withdrawn walkthrough 88!
+    let unscoped_pack = eng
+        .build_scoped_context_pack(&ScopedContextPackRequest {
+            revision: rev2,
+            accepted_tip: Some("main".into()),
+            project: None,
+            max_sensitivity: Some(1),
+            include_references: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(unscoped_pack["walkthrough_references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|w| w["node_id"] == 88 && w["reference_status"] == "withdrawn"));
+}

@@ -2730,8 +2730,12 @@ fn node_policy_authorized_ignoring_lifecycle(
     if rec.payload == "[REDACTED]" {
         return false;
     }
-    if node_belongs_to_conflicting_project(snap, id, project) {
-        return false;
+    let labels = node_labels_lower(snap, id);
+    if let Some(proj) = project {
+        let target = format!("project:{}", proj.trim().to_ascii_lowercase());
+        if !labels.contains(&target) {
+            return false;
+        }
     }
     if let Some(max_s) = max_sensitivity {
         let allowed = rec
@@ -2742,7 +2746,6 @@ fn node_policy_authorized_ignoring_lifecycle(
             return false;
         }
     }
-    let labels = node_labels_lower(snap, id);
     if labels.iter().any(|l| l.starts_with("role:")) {
         let norm_role = role.map(|r| r.trim().to_ascii_lowercase());
         let matches_role = norm_role
@@ -3873,59 +3876,109 @@ pub fn build_scoped_context_pack_with_options(
                 .collect()
         })
         .unwrap_or_default();
-    let ibc_entry_policy_allowed = |entry: &JsonValue| -> bool {
+    let ibc_node_allowed = |nid: u32| -> bool {
+        permitted_ids.contains(&nid)
+            || node_policy_authorized_ignoring_lifecycle(
+                &snap,
+                nid,
+                req.max_sensitivity,
+                req.grant.as_ref(),
+                grant_now,
+                grant_expired_or_denied,
+                req.project.as_deref(),
+                req.role.as_deref(),
+            )
+    };
+    let filter_ibc_entry = |entry: &JsonValue| -> Option<JsonValue> {
         if let Some(n) = entry.as_u64() {
-            return u32::try_from(n).ok().is_some_and(|nid| {
-                permitted_ids.contains(&nid)
-                    || node_policy_authorized_ignoring_lifecycle(
-                        &snap,
-                        nid,
-                        req.max_sensitivity,
-                        req.grant.as_ref(),
-                        grant_now,
-                        grant_expired_or_denied,
-                        req.project.as_deref(),
-                        req.role.as_deref(),
-                    )
-            });
+            return u32::try_from(n)
+                .ok()
+                .filter(|&nid| ibc_node_allowed(nid))
+                .map(|_| entry.clone());
         }
+        let obj = entry.as_object()?;
         let mut checked_any = false;
         for key in [
             "node_id",
             "message_id",
             "source_id",
             "target_id",
+            "dependent_node_id",
+            "citing_node_id",
+            "cited_node_id",
+            "upstream_node_id",
             "dependency_node_id",
             "affected_node_id",
         ] {
-            if let Some(n) = entry.get(key).and_then(JsonValue::as_u64) {
+            if let Some(n) = obj.get(key).and_then(JsonValue::as_u64) {
                 checked_any = true;
-                let ok = u32::try_from(n).ok().is_some_and(|nid| {
-                    permitted_ids.contains(&nid)
-                        || node_policy_authorized_ignoring_lifecycle(
-                            &snap,
-                            nid,
-                            req.max_sensitivity,
-                            req.grant.as_ref(),
-                            grant_now,
-                            grant_expired_or_denied,
-                            req.project.as_deref(),
-                            req.role.as_deref(),
-                        )
-                });
+                let ok = u32::try_from(n).ok().is_some_and(&ibc_node_allowed);
                 if !ok {
-                    return false;
+                    return None;
                 }
             }
         }
-        checked_any
+        let mut out_obj = obj.clone();
+        if let Some(sup_arr) = obj.get("superseded_by").and_then(JsonValue::as_array) {
+            let filtered_sup: Vec<JsonValue> = sup_arr
+                .iter()
+                .filter(|v| {
+                    v.as_u64()
+                        .and_then(|n| u32::try_from(n).ok())
+                        .is_some_and(&ibc_node_allowed)
+                })
+                .cloned()
+                .collect();
+            out_obj.insert("superseded_by".into(), json!(filtered_sup));
+        }
+        if let Some(up_arr) = obj.get("changed_upstreams").and_then(JsonValue::as_array) {
+            checked_any = true;
+            let mut filtered_upstreams: Vec<JsonValue> = Vec::new();
+            for u in up_arr {
+                let Some(u_obj) = u.as_object() else {
+                    continue;
+                };
+                let Some(uid) = u_obj
+                    .get("upstream_node_id")
+                    .and_then(JsonValue::as_u64)
+                    .and_then(|n| u32::try_from(n).ok())
+                else {
+                    continue;
+                };
+                if !ibc_node_allowed(uid) {
+                    continue;
+                }
+                let mut u_clean = u_obj.clone();
+                if let Some(sup_arr) = u_obj.get("superseded_by").and_then(JsonValue::as_array) {
+                    let filtered_sup: Vec<JsonValue> = sup_arr
+                        .iter()
+                        .filter(|v| {
+                            v.as_u64()
+                                .and_then(|n| u32::try_from(n).ok())
+                                .is_some_and(&ibc_node_allowed)
+                        })
+                        .cloned()
+                        .collect();
+                    u_clean.insert("superseded_by".into(), json!(filtered_sup));
+                }
+                filtered_upstreams.push(JsonValue::Object(u_clean));
+            }
+            if filtered_upstreams.is_empty() {
+                return None;
+            }
+            out_obj.insert("changed_upstreams".into(), json!(filtered_upstreams));
+        }
+        if checked_any {
+            Some(JsonValue::Object(out_obj))
+        } else {
+            None
+        }
     };
     let filter_ibc_array = |arr_val: &JsonValue| -> JsonValue {
         match arr_val.as_array() {
             Some(arr) => json!(arr
                 .iter()
-                .filter(|entry| ibc_entry_policy_allowed(entry))
-                .cloned()
+                .filter_map(&filter_ibc_entry)
                 .collect::<Vec<_>>()),
             None => json!([]),
         }

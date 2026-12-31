@@ -243,6 +243,11 @@
       "id": "chk_memoria_305_288_v9",
       "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212 (#305, #288)",
       "input_digest": "sha256:ed35348ab6fe11617f72b559d913c1da8fb8912a42d2360f1a8be3d8564df1d4"
+    },
+    {
+      "id": "chk_memoria_305_288_v10",
+      "summary": "Preserve authorized IBC dependency_advisories/non_propagating_citations while filtering unauthorized nested IDs (REG-1) and enforce strict project:<proj> on withdrawn references (FA-9)",
+      "input_digest": "sha256:54e02e4820a9687fe56bea80bcedd8b064be151f6fa4f23963fa33932e676736"
     }
   ],
   "intents": {
@@ -286,33 +291,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: preserves PR #334 #308 prose alongside #305 active LibrarianGrant IBC filtering, withdrawn restricted reference gating, negative grant clock fail-closed, and #288 3-color DFS partial-cycle detection + individual root-origin unioning.",
-          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
-          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
-          "spec_material_hash": "1309b958b4d0cf24822d2a2d719223c84dc65ec2528428beebbbb01cf473dd3e"
+          "reason": "Updated ARCHITECTURE.md for IBC dependency_advisories (dependent_node_id + nested changed_upstreams/superseded_by) and non_propagating_citations (citing_node_id/cited_node_id) policy filtering (REG-1), plus strict project:<proj> membership in node_policy_authorized_ignoring_lifecycle (FA-9).",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
+          "spec_material_hash": "e571612f80f82bdde1753a49f516c86ffa5a7a639addc3d2d0c7011a306be9f3"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: preserves PR #334 #308 prose and 100% struct-literal compatibility for ContextPackRequest & ScopedContextPackRequest alongside active LibrarianGrant + negative now_unix enforcement across items, IBC addressed_messages, references, and evaluate_view.",
-          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
-          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
+          "reason": "INTERFACES.md remains accurate: authorized IBC dependency_advisories/non_propagating_citations are preserved under policy filtering and project-scoped reference visibility matches node_permitted_fail_closed.",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
           "spec_material_hash": "1594a4a9923342d22b56f50711510b51ed23b05c51d8469fa1d75f376325178c"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: operational procedures and canonical v2 Git storage layout remain unchanged.",
-          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
-          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
+          "reason": "Operational procedures and canonical v2 Git storage format remain unchanged.",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-reviewed post-reconcile onto c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212: security posture tightened via active LibrarianGrant IBC filtering, zero node-ID leakage of restricted withdrawn references, fail-closed negative grant clocks, and cycle-rejecting 3-color DFS witness lineage.",
-          "reviewed_code_fingerprint": "6a4e529a74bf41d9d94a9e246d7ddfdab3239f4284fac15e42c4f07f3d51a0cb",
-          "reviewed_diff_fingerprint": "e0845cb30b647caf64b632648aaa43528df4588c9dc0fea53b30709a6d4f57ec",
+          "reason": "Security posture tightened by filtering nested IBC changed_upstreams/superseded_by IDs and requiring exact project:<proj> membership for withdrawn NodeKind::Reference disclosure.",
+          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
+          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
@@ -324,13 +329,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798717014Z"
+      "updated_at": "1798718001Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:f65a081424fc58ff8c5762719942ba9d607e50d20144837087a2961c203e481f",
+      "artifact_hash": "sha256:2d5e6befb62ebbf4d373ec01f2cea9bae34bb9b5bed8621ece1bb19301d3eace",
       "checks": [
         {
           "name": "accepted_base_compat_handoff_170",
@@ -369,6 +374,10 @@
           "status": "passed"
         },
         {
+          "name": "fa9_unscoped_withdrawn_reference_project_isolation",
+          "status": "passed"
+        },
+        {
           "name": "handoff_170",
           "status": "passed"
         },
@@ -394,6 +403,14 @@
         },
         {
           "name": "qualification_243_244_lifecycle_and_mcp",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_308_section_c",
+          "status": "passed"
+        },
+        {
+          "name": "reg1_ibc_advisories_and_citations",
           "status": "passed"
         },
         {
@@ -451,10 +468,17 @@
             "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
             "kind": "trajectory_step_recorded",
             "sequence": 7
+          },
+          {
+            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "event_id": "event:8",
+            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "kind": "trajectory_step_recorded",
+            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 8,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MB5C8FMX2FDV5K2SH9DCMVJX": {
@@ -582,6 +606,32 @@
                 ],
                 "sequence": 7,
                 "validation_findings": []
+              },
+              {
+                "action": "trajectory.record",
+                "custody_event_id": "event:8",
+                "observations": [
+                  "crates/memoria-core/src/views.rs",
+                  "tests/qualification_170_bounded_handoff.rs",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "Added negative-case-first regressions for REG-1 (IBC dependency_advisories/non_propagating_citations field names and nested changed_upstreams filtering) and FA-9 (strict project:<proj> membership on withdrawn NodeKind::Reference), implemented both fixes, and verified 48/48 tests pass."
+                ],
+                "proof_refs": [
+                  "reg1_ibc_advisories_and_citations",
+                  "fa9_unscoped_withdrawn_reference_project_isolation",
+                  "handoff_170",
+                  "qualification_170_bounded_handoff",
+                  "qualification_230_outcome_recall",
+                  "qualification_243_244_lifecycle_and_mcp",
+                  "qualification_223_227",
+                  "qualification_308_section_c"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 8,
+                "validation_findings": []
               }
             ]
           }
@@ -592,6 +642,7 @@
       "evidence": [
         "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass.",
         "Added negative-case-first regressions for FA-6, FA-7, FA-8, and RG-6, implemented all 4 fixes, and verified 45/45 tests pass across handoff_170 (5/5), qualification_170_bounded_handoff (16/16), qualification_230_outcome_recall (6/6), qualification_243_244_lifecycle_and_mcp (12/12), and knowledge_qualification::qualification_223_227 (6/6).",
+        "Added negative-case-first regressions for REG-1 (IBC dependency_advisories/non_propagating_citations field names and nested changed_upstreams filtering) and FA-9 (strict project:<proj> membership on withdrawn NodeKind::Reference), implemented both fixes, and verified 48/48 tests pass.",
         "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed.",
         "Restored 100% struct-literal compatibility for ScopedContextPackRequest via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget; reverted tests/handoff_170.rs; verified 5/5 handoff_170, 7/7 qualification_170_bounded_handoff, and 4/4 qualification_230_outcome_recall pass."
       ],
