@@ -130,6 +130,44 @@ fn normalize_unit(u: &str) -> String {
     }
 }
 
+/// Convert standard time and byte units to a canonical base unit for
+/// unit-equivalent quantitative comparison (e.g., `45s` == `45000ms`),
+/// without hardcoding domain-specific semantics.
+fn canonical_dimensional_value(value: f64, unit: Option<&str>) -> Option<(&'static str, f64)> {
+    match unit? {
+        "ms" => Some(("time_ms", value)),
+        "s" => Some(("time_ms", value * 1_000.0)),
+        "min" => Some(("time_ms", value * 60_000.0)),
+        "hour" => Some(("time_ms", value * 3_600_000.0)),
+        "day" => Some(("time_ms", value * 86_400_000.0)),
+        "bytes" => Some(("bytes", value)),
+        "kb" => Some(("bytes", value * 1_024.0)),
+        "mb" => Some(("bytes", value * 1_024.0 * 1_024.0)),
+        "gb" => Some(("bytes", value * 1_024.0 * 1_024.0 * 1_024.0)),
+        "tb" => Some(("bytes", value * 1_024.0 * 1_024.0 * 1_024.0 * 1_024.0)),
+        _ => None,
+    }
+}
+
+fn measurements_dimensionally_equivalent(a: &ParsedMeasurement, b: &ParsedMeasurement) -> bool {
+    if a.denominator != b.denominator {
+        return false;
+    }
+    if (a.value - b.value).abs() < 1e-6 && a.unit == b.unit {
+        return true;
+    }
+    match (
+        canonical_dimensional_value(a.value, a.unit.as_deref()),
+        canonical_dimensional_value(b.value, b.unit.as_deref()),
+    ) {
+        (Some((dim_a, val_a)), Some((dim_b, val_b))) if dim_a == dim_b => {
+            let tol = 1e-6 * val_a.abs().max(val_b.abs()).max(1.0);
+            (val_a - val_b).abs() <= tol
+        }
+        _ => false,
+    }
+}
+
 fn text_has_explicit_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     for i in 0..bytes.len().saturating_sub(3) {
@@ -1186,10 +1224,29 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
                 if let Some(sm) = best
                     .measurements
                     .iter()
-                    .find(|m| (m.value - cm.value).abs() < 1e-6)
+                    .find(|m| measurements_dimensionally_equivalent(m, cm))
+                    .or_else(|| {
+                        best.measurements
+                            .iter()
+                            .find(|m| (m.value - cm.value).abs() < 1e-6)
+                    })
                     .or_else(|| best.measurements.first())
                 {
-                    if (sm.value - cm.value).abs() >= 1e-6 {
+                    if measurements_dimensionally_equivalent(sm, cm) {
+                        if sm.unit != cm.unit {
+                            details.push(format!(
+                                "equivalent unit conversion matched: draft '{}' ({:?}) == source '{}' ({:?}) (node {})",
+                                cm.raw, cm.unit, sm.raw, sm.unit, best.node_id
+                            ));
+                        }
+                        if sm.approximate && !cm.approximate {
+                            codes.push("approximate_vs_exact_mismatch");
+                            details.push(format!(
+                                "source value '{}' is approximate, but draft presents it as exact",
+                                sm.raw
+                            ));
+                        }
+                    } else if (sm.value - cm.value).abs() >= 1e-6 {
                         codes.push("outdated_or_reversed_claim");
                         details.push(format!(
                             "value mismatch: draft states {} vs source {} (node {})",

@@ -1,3 +1,10 @@
+## Deterministic, Bounded Knowledge Projections & Dimensional Grounding Qualification (`#305`, `#308`)
+
+Deliver opt-in, deterministic, read-only knowledge projections from verified Memoria revisions for independent agent context reuse while tightening `#308` revision-fenced derivation and report-only grounding convergence:
+- **Deterministic projection & digest separation (`#305`):** Extend `context-pack` / `memoria_context_pack` / `build_scoped_context_pack` with versioned `ProjectionSelectionSpec` (`memoria.projection_selection.v1`), canonical `content_digest` strictly separated from `provenance_receipt` (`revision`, `store`, `authorization_epoch`, `viewer_scope_digest`, `selection_spec_digest`, `policy_binding_digest`, `cache_key`), explicit `projection_status` (`complete` / `partial` / `empty`), `selected_records`, `omitted_records` (distinguishing `omitted_by_budget`, `absent`, `withdrawn`, `unavailable`, and `displaced_worker_excluded` without leaking denied existence or counts under scope constraints), and explicit `selection_conflicts` surfacing.
+- **Strict whole-record budgets, synthesis coverage, one-item correction priority & fresh recovery (`#305`):** Never overshoot `max_bytes` even on the first record; skip oversized whole records so smaller eligible records can fit while exposing `synthesis_coverage` (`all_sources_visible`, `sources_verified_to_agree: false`, `expansion_hint`) and `insufficient_evidence` whenever a compact synthesized claim fits without its supporting originals; propagate query-match priority from superseded R1 records to active R2 supersessors so a one-item budget always delivers R2 with exact attribution; and support fresh recovery context (`displaced_sources`, `include_historical_rationale`) excluding held/replaced worker guidance from active facts while retaining authorized historical rationale read-only (`authority_to_act: false`, `durable_writes: 0`).
+- **Four-duration grounding & convergence schedules (`#308`):** Normalize standard time and byte units in report-only draft grounding (`assertions::check_draft_grounding`) so equivalent units (e.g., `45s` == `45000ms`) do not trigger false-alarm mismatch findings while transpositions (`54s`) and wrong units (`45ms`) remain detected; qualify race-against-correction derivation, IBC read/ack/completion/revocation schedules, and pending-vs-accepted recall separation across Embedded, CLI, and MCP.
+
 ## Local capture before private synchronization (#60)
 
 A caller of memoria capture --stream can consume the local Git receipt while private synchronization continues. The default command keeps its single JSON response. Neither response promises hosted delivery until remote verification succeeds.
@@ -250,16 +257,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 172 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (75)
-- Core modules: 13 | Workflows: 7 | Integration targets: 72
+- Tracked significant codebase files: 173 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (76)
+- Core modules: 13 | Workflows: 7 | Integration targets: 73
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

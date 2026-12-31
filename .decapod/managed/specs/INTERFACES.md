@@ -1,3 +1,9 @@
+## Deterministic Bounded Projection Extensions (`#305`, `#308`)
+
+Exposed identically across `MemoriaEngine::build_scoped_context_pack`, `memoria context-pack`, and native stdio MCP `memoria_context_pack` (`ALLOWED_CONTEXT_PACK_ARGS` in `src/mcp.rs`):
+- **Additive `ScopedContextPackRequest` fields (`crates/memoria-core/src/views.rs`):** Optional `selection_spec: Option<ProjectionSelectionSpec>` (`schema_version = "memoria.projection_selection.v1"`, `purpose`, `identity`, `preferences`, `principles`, `decisions`, `current_state`, `unresolved_questions`), `authorization_epoch: Option<String>`, `displaced_sources: Vec<String>`, and `include_historical_rationale: bool` (all `#[serde(default)]`, preserving 100% backward compatibility). All four fields bind into `query_digest` so stale cursors fail closed (`STALE_OR_MISMATCHED_CURSOR`) on any epoch, selection, grant, or revision change.
+- **Additive projection response fields:** `content_digest`, `provenance_receipt` (`store`, `revision`, `accepted_ancestry_verified`, `authorization_epoch`, `viewer_scope_digest`, `selection_spec_digest`, `policy_binding_digest`, `cache_key`, `global_shared_prefix: false`, `requires_revalidation_on_scope_or_revision_change: true`), `projection_status` (`complete` | `partial` | `empty`), `insufficient_evidence`, `selected_records`, `omitted_records`, `selection_conflicts`, `synthesis_coverage`, `historical_rationale`, `read_only: true`, and `durable_writes: 0`.
+
 ## Local capture before private synchronization (#60)
 
 The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.
@@ -336,8 +342,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

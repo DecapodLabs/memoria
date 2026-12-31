@@ -1,3 +1,9 @@
+## Bounded Projection Non-Leakage, Displaced-Worker Containment & Non-Authority (`#305`, `#308`)
+
+- **Digest vs. authorization separation (`crates/memoria-core/src/views.rs`):** Unrelated commits preserve `content_digest` while changing `provenance_receipt.revision` and `provenance_receipt.cache_key` (which binds `viewer_scope_digest`, `selection_spec_digest`, `policy_binding_digest`, `authorization_epoch`, and `revision` with `global_shared_prefix: false`), preventing cached text reuse from bypassing renewed authorization or current-state verification.
+- **Non-leaking omission classification:** Under scope constraints (`max_sensitivity` or `grant`), both denied and absent requested IDs report `"unavailable"` in `omitted_records`, and `redact_omitted_counts: true` keeps `denied_or_redacted_count: null`, preventing existence or count side-channels.
+- **Displaced-worker containment & non-authority:** Records attributed to `displaced_sources` are excluded from `current_answer` and `stable_facts` (`current_applicability: "displaced_historical_only"`), and every projection remains strictly read-only (`read_only: true`, `durable_writes: 0`, `authority_to_act: false`, `untrusted_data: true`).
+
 ## Local capture before private synchronization (#60)
 
 A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.
@@ -306,7 +312,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -428,8 +428,7 @@ fn qualification_308_oracle_rejects_deliberate_incorrect_traces() {
 // Test 1: Contract 1 — Version-Fenced Derivation & Same-Text Evidence
 // ===========================================================================
 
-#[test]
-fn qualification_308_contract1_version_fenced_derivation_and_same_text_evidence() {
+fn redis_sources_308() -> (PathBuf, String, String, Vec<DerivationSourcePin>) {
     let (repo, r0) = init_memoria_repo("c1", "store-308-c1");
 
     // Two independent writers capture identical-text observations with distinct IDs & sources.
@@ -535,6 +534,148 @@ fn qualification_308_contract1_version_fenced_derivation_and_same_text_evidence(
             provenance: Some("writer-b://run-2".into()),
         },
     ];
+
+    (repo, r1, r2, pins_r1)
+}
+
+// A test-only consumer. A separate fixture requirement fixes 45,000 ms.
+// Policy is deliberately independent of the candidate, source and formatter.
+// Accept only the tiny grammar used by this fixture. No production parser.
+fn fixture_timeout_ms(text: &str) -> Option<u64> {
+    let token = text
+        .strip_prefix("Use ")?
+        .strip_suffix(" idle_timeout for Redis pipeline pool")?;
+    if let Some(ms) = token.strip_suffix("ms") {
+        ms.parse::<u64>().ok()
+    } else {
+        token.strip_suffix('s')?.parse::<u64>().ok()?.checked_mul(1_000)
+    }
+}
+
+#[test]
+fn qualification_308_current_derivation_and_action_value_are_separate() {
+    use memoria_core::assertions::{check_draft_grounding, CandidateClaimInput, CandidateSpanKind, DraftGroundingRequest};
+
+    const REQUIRED_MS: u64 = 45_000;
+    let (repo, r1, r2, pins) = redis_sources_308();
+    for (branch, value, matches_requirement, expected_grounding_code) in [
+        ("seconds", "45s", true, None),
+        ("transposition", "54s", false, Some("outdated_or_reversed_claim")),
+        ("equivalent", "45000ms", true, None),
+        ("unit", "45ms", false, Some("unit_or_denominator_mismatch")),
+    ] {
+        assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r2);
+        let text = format!("Use {value} idle_timeout for Redis pipeline pool");
+        let result = with_repo_root(&repo, || {
+            apply_version_fenced_derivation(&FencedDerivationRequest {
+                authorized: true,
+                expected_base: r1.clone(),
+                branch: format!("measure-{branch}"),
+                expected_store_id: Some("store-308-c1".into()),
+                sources: pins.clone(),
+                derived_text: text.clone(),
+                derivation_method: "cluster-synthesizer".into(),
+                derivation_version: "1.0.0".into(),
+                audience: Some("internal".into()),
+                completeness: Some("complete".into()),
+                assumptions: vec!["fixture hypothesis".into()],
+                topic_label: Some("cache-tuning".into()),
+                sensitivity: 1,
+                stale_disposition: StaleDerivationDisposition::Reject,
+                allow_unrelated_base_rebase: true,
+                now_unix: Some(1_700_002_000),
+                simulate_interrupted_before_publish: false,
+            })
+        })
+        .unwrap();
+        // Characterize this revision's evidence boundary: candidate derivation is on a
+        // pending branch and never mutates accepted HEAD (r2).
+        assert_eq!(result["admitted_as_current"], true);
+        assert_eq!(result["effective_sensitivity"], 2);
+        assert_eq!(result["exact_destination_base"].as_str(), Some(r2.as_str()));
+        let rev = result["commit"].as_str().unwrap();
+        let id = u32::try_from(result["derived_node_id"].as_u64().unwrap()).unwrap();
+        let copy = with_repo_root(&repo, || {
+            let snap = Snapshot::load(rev)?;
+            for pin in &pins {
+                assert_eq!(record_digest(&snap, pin.node_id)?, pin.expected_record_sha256);
+            }
+            Ok::<_, String>(snap.records[&id].payload.clone())
+        })
+        .unwrap();
+        assert_eq!(copy, text);
+        let observed_ms = fixture_timeout_ms(&copy).expect("bad fixture grammar");
+        assert_eq!(observed_ms == REQUIRED_MS, matches_requirement, "{branch}");
+
+        // Ordinary accepted-tip recall MUST exclude the pending derivation commit.
+        let head_pack = with_repo_root(&repo, || {
+            memoria_core::views::build_scoped_context_pack(
+                &memoria_core::views::ScopedContextPackRequest {
+                    revision: "HEAD".into(),
+                    accepted_tip: Some(r2.clone()),
+                    query: Some("Redis pipeline idle_timeout".into()),
+                    ..Default::default()
+                },
+            )
+        })
+        .unwrap();
+        let head_ids: Vec<u32> = head_pack["stable_facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v["node_id"].as_u64().map(|n| n as u32))
+            .collect();
+        assert!(
+            !head_ids.contains(&id),
+            "accepted-tip recall must exclude pending derivation node {id} for {branch}"
+        );
+
+        // Compare report-only grounding against each cited original in isolation and both together.
+        for cited_id in [Some(1u32), Some(2u32), None] {
+            let grounding = with_repo_root(&repo, || {
+                check_draft_grounding(&DraftGroundingRequest {
+                    revision: r2.clone(),
+                    accepted_tip: Some(r2.clone()),
+                    draft_text: None,
+                    candidate_claims: vec![CandidateClaimInput {
+                        text: text.clone(),
+                        span_kind: CandidateSpanKind::SourceAssertion,
+                        cited_node_id: cited_id,
+                        attributed_speaker: None,
+                    }],
+                    as_of_valid: None,
+                    as_of_known: None,
+                    max_sensitivity: Some(2),
+                    grant: None,
+                    now_unix: Some(1_700_002_000),
+                })
+            })
+            .unwrap();
+            let codes: Vec<&str> = grounding["findings"][0]["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|c| c.as_str())
+                .collect();
+            match expected_grounding_code {
+                None => assert!(
+                    codes == ["supported"],
+                    "arm={branch} cited={cited_id:?} expected clean grounding [\"supported\"] (no false alarm), got {codes:?}"
+                ),
+                Some(exp) => assert!(
+                    codes.contains(&exp),
+                    "arm={branch} cited={cited_id:?} expected finding {exp}, got {codes:?}"
+                ),
+            }
+        }
+    }
+    assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r2);
+    fs::remove_dir_all(repo).unwrap();
+}
+
+#[test]
+fn qualification_308_contract1_version_fenced_derivation_and_same_text_evidence() {
+    let (repo, r1, r2, pins_r1) = redis_sources_308();
 
     // Interrupted candidate must NEVER produce current knowledge.
     let interrupted = with_repo_root(&repo, || {
@@ -2222,4 +2363,404 @@ fn qualification_308_measured_baseline_vs_candidate_telemetry() {
         pct(&cand_lat, 0.95),
         recovery_ms,
     );
+}
+
+// ===========================================================================
+// Test 7: Race a Correction Against Unfinished Derivation (#308)
+// ===========================================================================
+
+#[test]
+fn qualification_308_race_correction_against_unfinished_derivation() {
+    let (repo, r1, r2, pins_r1) = redis_sources_308();
+
+    // Reader A starts summarizing R1 (holding pins_r1). Meanwhile Writer B commits R3
+    // superseding node 1 with a correction; an independent reader consumes R3.
+    let r3 = commit_capture(
+        &repo,
+        Capture {
+            version: VERSION,
+            base: r2.clone(),
+            branch: "writer-b-correction".into(),
+            sources: Map::from([(3, "writer-b://correction-run".into())]),
+            times: Map::from([(3, "1700002000".into())]),
+            labels: Map::from([(3, "correction".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![make_input(
+                4,
+                "Updated Redis pipeline idle_timeout to 60s after production load test",
+                3,
+                3,
+                &[1, 2, 3],
+                vec![Edge {
+                    kind: "supersedes".into(),
+                    target: 1,
+                    reason: Some("production_load_test_correction".into()),
+                    asserted_by: Some("writer-b".into()),
+                    evidence_ref: None,
+                    source_revision: Some(r1.clone()),
+                }],
+                &[("sensitivity", 2), ("confidence", 2)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+
+    // Reader A delivers its speculative derivation late, with a LATER timestamp (1_700_099_999)
+    // and repeated citations to R1. It MUST NEVER replace R3 as current!
+    let rejected = with_repo_root(&repo, || {
+        apply_version_fenced_derivation(&FencedDerivationRequest {
+            authorized: true,
+            expected_base: r1.clone(),
+            branch: "late-deriv-reject".into(),
+            expected_store_id: Some("store-308-c1".into()),
+            sources: pins_r1.clone(),
+            derived_text: "Use 45s idle_timeout for Redis pipeline pool".into(),
+            derivation_method: "cluster-synthesizer".into(),
+            derivation_version: "1.0.0".into(),
+            audience: Some("internal".into()),
+            completeness: Some("complete".into()),
+            assumptions: vec!["late speculative output".into()],
+            topic_label: Some("cache-tuning".into()),
+            sensitivity: 2,
+            stale_disposition: StaleDerivationDisposition::Reject,
+            allow_unrelated_base_rebase: true,
+            now_unix: Some(1_700_099_999),
+            simulate_interrupted_before_publish: false,
+        })
+    })
+    .unwrap_err();
+    assert!(rejected.contains("STALE_DERIVATION_REJECTED"));
+
+    // Even when policy asks to retain historical speculative output, it is NEVER current.
+    let hist = with_repo_root(&repo, || {
+        apply_version_fenced_derivation(&FencedDerivationRequest {
+            authorized: true,
+            expected_base: r1.clone(),
+            branch: "late-deriv-historical".into(),
+            expected_store_id: Some("store-308-c1".into()),
+            sources: pins_r1.clone(),
+            derived_text: "Use 45s idle_timeout for Redis pipeline pool".into(),
+            derivation_method: "cluster-synthesizer".into(),
+            derivation_version: "1.0.0".into(),
+            audience: Some("internal".into()),
+            completeness: Some("complete".into()),
+            assumptions: vec!["late speculative output retained historical".into()],
+            topic_label: Some("cache-tuning".into()),
+            sensitivity: 2,
+            stale_disposition: StaleDerivationDisposition::RetainHistorical,
+            allow_unrelated_base_rebase: true,
+            now_unix: Some(1_700_099_999),
+            simulate_interrupted_before_publish: false,
+        })
+    })
+    .unwrap();
+    assert_eq!(hist["status"], "retained_historical");
+    assert_eq!(hist["admitted_as_current"], false);
+    assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r3);
+
+    // Clean read vs resumed read from checkpoint before R3 (r1) produce identical current answer
+    // (node 4 correction) and preserve independently valid neighbor (node 3 DNS note)!
+    let clean_pack = with_repo_root(&repo, || {
+        memoria_core::views::build_scoped_context_pack(
+            &memoria_core::views::ScopedContextPackRequest {
+                revision: r3.clone(),
+                accepted_tip: Some(r3.clone()),
+                query: Some("Redis pipeline idle_timeout".into()),
+                max_sensitivity: Some(2),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    let resumed_pack = with_repo_root(&repo, || {
+        memoria_core::views::build_scoped_context_pack(
+            &memoria_core::views::ScopedContextPackRequest {
+                revision: r3.clone(),
+                accepted_tip: Some(r3.clone()),
+                since: Some(r1.clone()),
+                query: Some("Redis pipeline idle_timeout".into()),
+                max_sensitivity: Some(2),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    assert_eq!(clean_pack["current_answer"]["node_id"], 4);
+    assert_eq!(resumed_pack["current_answer"]["node_id"], 4);
+    assert_eq!(clean_pack["content_digest"], resumed_pack["content_digest"]);
+    let neighbor_pack = with_repo_root(&repo, || {
+        memoria_core::views::build_scoped_context_pack(
+            &memoria_core::views::ScopedContextPackRequest {
+                revision: r3.clone(),
+                accepted_tip: Some(r3.clone()),
+                query: Some("DNS resolver edge proxy".into()),
+                max_sensitivity: Some(2),
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    assert_eq!(neighbor_pack["current_answer"]["node_id"], 3);
+    fs::remove_dir_all(repo).unwrap();
+}
+
+// ===========================================================================
+// Test 8: IBC Read, Acknowledgment, Completion & Revocation Schedule (#308)
+// ===========================================================================
+
+#[test]
+fn qualification_308_ibc_read_ack_completion_and_revocation_schedule() {
+    let (repo, r0) = init_memoria_repo("ibc-sched", "store-308-ibc-sched");
+
+    // Route a workshop update to two independently authorized agents (alpha & beta).
+    let r1 = commit_capture(
+        &repo,
+        Capture {
+            version: VERSION,
+            base: r0,
+            branch: "workshop-v1".into(),
+            sources: Map::from([(1, "coordinator://workshop".into())]),
+            times: Map::from([(1, "1700010000".into())]),
+            labels: Map::from([
+                (1, "project:workshop".into()),
+                (2, "ibc:message".into()),
+                (3, "to:agent-alpha".into()),
+                (4, "to:agent-beta".into()),
+                (8, "ack-requested".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                make_input(
+                    1,
+                    "Workshop update v1: deploy staging fixture at 14:00 UTC",
+                    1,
+                    1,
+                    &[1, 2, 3, 8],
+                    vec![],
+                    &[("sensitivity", 1)],
+                ),
+                make_input(
+                    10,
+                    "Workshop update v1: deploy staging fixture at 14:00 UTC",
+                    1,
+                    1,
+                    &[1, 2, 4, 8],
+                    vec![],
+                    &[("sensitivity", 1)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+
+    let store_hash = with_repo_root(&repo, || {
+        Ok::<_, String>(memoria::retrieval::store_binding_from_git(None))
+    })
+    .unwrap();
+
+    // Read the same revision twice as agent-alpha: must be read-only, claim no work,
+    // mutate no cursor, acknowledge nothing, grant no authority.
+    let read_alpha = |rev: &str, revoked: bool| {
+        with_repo_root(&repo, || {
+            ibc_inbox(
+                &IbcInboxRequest {
+                    project: "workshop".into(),
+                    recipient: "agent-alpha".into(),
+                    recipient_ref: None,
+                    reader_id: Some("alpha-host-1".into()),
+                    role: None,
+                    since: None,
+                    revision: Some(rev.to_owned()),
+                    as_of: Some(1_700_020_000),
+                    online: false,
+                    include_text: Some(true),
+                    include_superseded: false,
+                    include_withdrawn: false,
+                    include_advisories: true,
+                    outstanding_only: false,
+                    expected_store_id: Some("store-308-ibc-sched".into()),
+                    authorized_projects: Some(vec!["workshop".into()]),
+                    max_sensitivity: Some(1),
+                    host_authority_revoked: revoked,
+                    delivered_events: vec![],
+                    limit: Some(50),
+                    after: None,
+                },
+                rev,
+                "local",
+                store_hash.clone(),
+            )
+        })
+        .unwrap()
+    };
+    let a1 = read_alpha(&r1, false);
+    let a2 = read_alpha(&r1, false);
+    assert_eq!(a1["items"], a2["items"]);
+    assert_eq!(a1["read_only"], true);
+    assert_eq!(a1["mutates_cursor"], false);
+    assert_eq!(a1["acknowledges_messages"], false);
+    assert_eq!(a1["claims_work"], false);
+    assert_eq!(a1["grants_authority"], false);
+    assert_eq!(a1["recipient_label_is_access_control"], false);
+    assert_eq!(a1["outstanding"].as_array().unwrap().len(), 1);
+    assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r1);
+
+    // Disconnect alpha before acknowledging; publish a correction (node 2) and a delayed
+    // reply to node 1 (node 3), plus an ack on old node 1 (node 4).
+    let r2 = commit_capture(
+        &repo,
+        Capture {
+            version: VERSION,
+            base: r1.clone(),
+            branch: "workshop-v2-and-delayed-reply".into(),
+            sources: Map::from([
+                (2, "agent-beta://reply".into()),
+                (3, "agent-alpha://delayed-ack".into()),
+            ]),
+            times: Map::from([
+                (2, "1700010500".into()),
+                (3, "1700010600".into()),
+                (4, "1700010700".into()),
+            ]),
+            labels: Map::from([
+                (5, "ibc:reply".into()),
+                (6, "ibc:ack".into()),
+                (7, "correction".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                make_input(
+                    2,
+                    "Workshop update v2: deploy staging fixture moved to 16:00 UTC",
+                    1,
+                    2,
+                    &[1, 2, 3, 7, 8],
+                    vec![Edge {
+                        kind: "supersedes".into(),
+                        target: 1,
+                        reason: Some("schedule_correction".into()),
+                        asserted_by: Some("coordinator".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    }],
+                    &[("sensitivity", 1)],
+                ),
+                make_input(
+                    3,
+                    "Delayed reply to v1 schedule",
+                    2,
+                    3,
+                    &[1, 5, 3],
+                    vec![Edge {
+                        kind: "replies".into(),
+                        target: 1,
+                        reason: None,
+                        asserted_by: Some("agent-beta".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    }],
+                    &[("sensitivity", 1)],
+                ),
+                make_input(
+                    4,
+                    "Ack of v1",
+                    3,
+                    4,
+                    &[1, 6, 3],
+                    vec![Edge {
+                        kind: "acknowledges".into(),
+                        target: 1,
+                        reason: None,
+                        asserted_by: Some("agent-alpha".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    }],
+                    &[("sensitivity", 1)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+
+    // Reconnect alpha on another machine: old ack on node 1 MUST NOT clear newer correction node 2!
+    let a_r2 = read_alpha(&r2, false);
+    let outstanding_ids: Vec<u32> = a_r2["outstanding"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v["node_id"].as_u64().map(|n| n as u32))
+        .collect();
+    assert!(
+        outstanding_ids.contains(&2),
+        "old acknowledgment on v1 must never clear newer correction v2: {outstanding_ids:?}"
+    );
+
+    // Revoke alpha's scope between selection and delivery -> denied with empty items,
+    // while agent-beta's permitted inbox remains intact!
+    let a_revoked = read_alpha(&r2, true);
+    assert_eq!(a_revoked["status"], "denied_recipient_revoked");
+    assert_eq!(a_revoked["access_denied"], true);
+    assert!(a_revoked["items"].as_array().unwrap().is_empty());
+
+    let beta_r2 = with_repo_root(&repo, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "workshop".into(),
+                recipient: "agent-beta".into(),
+                recipient_ref: None,
+                reader_id: Some("beta-host-2".into()),
+                role: None,
+                since: None,
+                revision: Some(r2.clone()),
+                as_of: Some(1_700_020_000),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("store-308-ibc-sched".into()),
+                authorized_projects: Some(vec!["workshop".into()]),
+                max_sensitivity: Some(1),
+                host_authority_revoked: false,
+                delivered_events: vec![],
+                limit: Some(50),
+                after: None,
+            },
+            &r2,
+            "local",
+            store_hash,
+        )
+    })
+    .unwrap();
+    assert!(!beta_r2["items"].as_array().unwrap().is_empty());
+    assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r2);
+    fs::remove_dir_all(repo).unwrap();
 }

@@ -54,6 +54,7 @@ pub use reading::{reading_set, ReadingRequest};
 
 pub const VIEW_SCHEMA_VERSION: &str = "memoria.view.v1";
 pub const CONTEXT_PACK_SCHEMA_VERSION: &str = "memoria.context_pack.v1";
+pub const PROJECTION_SELECTION_SCHEMA_VERSION: &str = "memoria.projection_selection.v1";
 pub const MAX_VIEW_LIMIT: usize = 500;
 const MAX_COMPUTED_DEPTH: usize = 8;
 const MAX_COMPUTED_OPS: usize = 16;
@@ -1756,6 +1757,93 @@ pub struct VerificationClaimRecord {
     pub verified_at: Option<u64>,
 }
 
+fn default_projection_selection_schema() -> String {
+    PROJECTION_SELECTION_SCHEMA_VERSION.to_owned()
+}
+
+/// Typed, versioned selection of existing accepted record IDs for deterministic
+/// bounded knowledge projections (#305). Declarative, optional, owner-scoped,
+/// and strictly read-only.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectionSelectionSpec {
+    #[serde(default = "default_projection_selection_schema")]
+    pub schema_version: String,
+    #[serde(default)]
+    pub purpose: Option<String>,
+    #[serde(default)]
+    pub identity: Vec<u32>,
+    #[serde(default)]
+    pub preferences: Vec<u32>,
+    #[serde(default)]
+    pub principles: Vec<u32>,
+    #[serde(default)]
+    pub decisions: Vec<u32>,
+    #[serde(default)]
+    pub current_state: Vec<u32>,
+    #[serde(default)]
+    pub unresolved_questions: Vec<u32>,
+}
+
+impl Default for ProjectionSelectionSpec {
+    fn default() -> Self {
+        Self {
+            schema_version: default_projection_selection_schema(),
+            purpose: None,
+            identity: Vec::new(),
+            preferences: Vec::new(),
+            principles: Vec::new(),
+            decisions: Vec::new(),
+            current_state: Vec::new(),
+            unresolved_questions: Vec::new(),
+        }
+    }
+}
+
+impl ProjectionSelectionSpec {
+    fn validate_and_index(&self) -> Result<(Map<u32, Vec<&'static str>>, Vec<JsonValue>)> {
+        if self.schema_version != PROJECTION_SELECTION_SCHEMA_VERSION {
+            return Err(format!(
+                "MALFORMED_SELECTION_SPEC: unsupported schema_version '{}' (expected '{}')",
+                self.schema_version, PROJECTION_SELECTION_SCHEMA_VERSION
+            ));
+        }
+        let buckets: [(&'static str, &[u32]); 6] = [
+            ("identity", &self.identity),
+            ("preferences", &self.preferences),
+            ("principles", &self.principles),
+            ("decisions", &self.decisions),
+            ("current_state", &self.current_state),
+            ("unresolved_questions", &self.unresolved_questions),
+        ];
+        let mut by_id: Map<u32, Vec<&'static str>> = Map::new();
+        for (cat, ids) in buckets {
+            for &id in ids {
+                if id == 0 {
+                    return Err(format!(
+                        "MALFORMED_SELECTION_SPEC: invalid record id 0 in category '{cat}'"
+                    ));
+                }
+                let cats = by_id.entry(id).or_default();
+                if !cats.contains(&cat) {
+                    cats.push(cat);
+                }
+            }
+        }
+        let mut conflicts = Vec::new();
+        for (&id, cats) in &by_id {
+            if cats.len() > 1 {
+                conflicts.push(json!({
+                    "node_id": id,
+                    "conflicting_categories": cats,
+                    "resolution": "surfaced_unresolved",
+                }));
+            }
+        }
+        Ok((by_id, conflicts))
+    }
+}
+
 /// Strictly-additive role-scoped handoff request extending `ContextPackRequest` with
 /// role scoping, `#169` IBC inbox projection, `#176` commitment delta citations,
 /// `#177` temporal alias lookup, `#178` derived index diagnostics, portable walkthrough
@@ -1820,6 +1908,14 @@ pub struct ScopedContextPackRequest {
     pub delivered_evidence: Vec<DeliveredEvidenceRecord>,
     #[serde(default)]
     pub verification_claims: Vec<VerificationClaimRecord>,
+    #[serde(default)]
+    pub selection_spec: Option<ProjectionSelectionSpec>,
+    #[serde(default)]
+    pub authorization_epoch: Option<String>,
+    #[serde(default)]
+    pub displaced_sources: Vec<String>,
+    #[serde(default)]
+    pub include_historical_rationale: bool,
 }
 
 impl Default for ScopedContextPackRequest {
@@ -1859,6 +1955,10 @@ impl From<&ContextPackRequest> for ScopedContextPackRequest {
             include_references: false,
             delivered_evidence: Vec::new(),
             verification_claims: Vec::new(),
+            selection_spec: None,
+            authorization_epoch: None,
+            displaced_sources: Vec::new(),
+            include_historical_rationale: false,
         }
     }
 }
@@ -2865,6 +2965,14 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         }
     }
 
+    let (selected_spec_ids, selection_conflicts) = match req.selection_spec.as_ref() {
+        Some(spec) => {
+            let (idx, conflicts) = spec.validate_and_index()?;
+            (Some(idx), conflicts)
+        }
+        None => (None, Vec::new()),
+    };
+
     let as_of_unix = req
         .as_of
         .as_deref()
@@ -2872,6 +2980,16 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         .transpose()?;
     let (commit, accepted_ancestry_verified) =
         verify_accepted_ancestry(&req.revision, req.accepted_tip.as_deref())?;
+
+    let mut norm_displaced: Vec<String> = req
+        .displaced_sources
+        .iter()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    norm_displaced.sort();
+    norm_displaced.dedup();
+    let displaced_set: Set<String> = norm_displaced.iter().cloned().collect();
 
     let query_digest = sha256_hex(
         &serde_json::to_vec(&json!({
@@ -2893,6 +3011,10 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             "include_ibc": req.include_ibc,
             "include_reliance": req.include_reliance,
             "include_references": req.include_references,
+            "selection_spec": req.selection_spec,
+            "authorization_epoch": req.authorization_epoch,
+            "displaced_sources": norm_displaced,
+            "include_historical_rationale": req.include_historical_rationale,
         }))
         .map_err(|e| format!("hash context pack query: {e}"))?,
     );
@@ -3189,6 +3311,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         query_miss: bool,
         superseded: bool,
         blocked_from_current_answer: bool,
+        is_displaced: bool,
         is_derived_or_summary: bool,
         score: i64,
         id: u32,
@@ -3199,13 +3322,46 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         item: JsonValue,
     }
 
+    // Build effective allowed set when an explicit typed `selection_spec` is provided:
+    // include requested IDs plus their active supersessors so corrections to selected IDs
+    // are surfaced rather than hidden (#305).
+    let selection_filter_ids: Option<Set<u32>> = selected_spec_ids.as_ref().and_then(|spec_map| {
+        if spec_map.is_empty() {
+            return None;
+        }
+        let mut allowed: Set<u32> = spec_map.keys().copied().collect();
+        for &req_id in spec_map.keys() {
+            if let Some(sups) = superseded_by_map.get(&req_id) {
+                for &sid in sups {
+                    allowed.insert(sid);
+                }
+            }
+        }
+        Some(allowed)
+    });
+
     let mut scored: Vec<ScoredCandidate> = Vec::new();
     let mut any_applicability_uncertain = !restricted_superseded_ids.is_empty();
 
     for &id in &permitted_ids {
+        if let Some(ref allowed) = selection_filter_ids {
+            if !allowed.contains(&id) {
+                continue;
+            }
+        }
         let rec = &snap.records[&id];
         let labels = node_labels_lower(&snap, id);
         let ctx = &snap.graph.nodes[&id];
+        let source_str = node_source_str(&snap, id);
+        let is_displaced = !displaced_set.is_empty()
+            && (displaced_set.contains(&source_str.to_ascii_lowercase())
+                || displaced_set.contains(&ctx.provenance.to_ascii_lowercase())
+                || labels.iter().any(|l| {
+                    l.strip_prefix("author:")
+                        .or_else(|| l.strip_prefix("owner:"))
+                        .or_else(|| l.strip_prefix("worker:"))
+                        .is_some_and(|w| displaced_set.contains(w))
+                }));
         let is_summary = labels.contains("session-summary") || labels.contains("summary");
         let tier = if is_summary {
             "session_summary"
@@ -3313,7 +3469,11 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         let restricted_sup =
             restricted_superseded_ids.contains(&id) || derived_uncertain_ids.contains(&id);
         let blocked_from_current_answer =
-            superseded || dismissed_sup || withdrawn_basis_lost;
+            superseded || dismissed_sup || withdrawn_basis_lost || is_displaced;
+        if is_displaced {
+            score -= 50;
+            selection_reasons.push("displaced_worker_excluded");
+        }
         if superseded {
             score -= 30;
             selection_reasons.push("superseded");
@@ -3348,7 +3508,9 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             _ => "unknown_derivation",
         };
 
-        let current_applicability = if withdrawn_basis_lost {
+        let current_applicability = if is_displaced {
+            "displaced_historical_only"
+        } else if withdrawn_basis_lost {
             "unsupported_for_current_use"
         } else if dismissed_sup {
             "historical_superseded_no_current"
@@ -3368,7 +3530,6 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             None => (rec.payload.as_str(), false),
         };
         let digest = record_digest(&snap, id)?;
-        let source_str = node_source_str(&snap, id);
         let has_aux = all_aux.contains_key(&id);
         let change_label = item_change_map.get(&id).copied();
 
@@ -3457,6 +3618,12 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             );
         }
 
+        if let Some(cats) = selected_spec_ids.as_ref().and_then(|m| m.get(&id)) {
+            item.as_object_mut()
+                .unwrap()
+                .insert("selection_categories".into(), json!(cats));
+        }
+
         let query_miss =
             !query_tokens.is_empty() && match_kind == "none" && !disputed_node_ids.contains(&id);
         let is_derived_or_summary = is_summary || record_role == "derived_inference";
@@ -3465,6 +3632,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             query_miss,
             superseded,
             blocked_from_current_answer,
+            is_displaced,
             is_derived_or_summary,
             score,
             id,
@@ -3474,6 +3642,41 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
             record_role,
             item,
         });
+    }
+
+    // One-item budget correction preservation (#305/#243): if a superseded record matched the
+    // query (e.g. R1 had raw rank 1), propagate `query_miss = false` to its active supersessor
+    // (R2) so R2 strictly outranks R1 even when R2 uses concise/different phrasing!
+    if !query_tokens.is_empty() {
+        let matched_ids: Set<u32> = scored
+            .iter()
+            .filter(|c| !c.query_miss)
+            .map(|c| c.id)
+            .collect();
+        let mut promoted_supersessors: Set<u32> = Set::new();
+        for &mid in &matched_ids {
+            if let Some(sups) = superseded_by_map.get(&mid) {
+                for &sid in sups {
+                    if !is_node_superseded(&snap, sid, &superseded_by_map) {
+                        promoted_supersessors.insert(sid);
+                    }
+                }
+            }
+        }
+        for cand in &mut scored {
+            if cand.query_miss && promoted_supersessors.contains(&cand.id) {
+                cand.query_miss = false;
+                cand.score += 35;
+                if let Some(arr) = cand
+                    .item
+                    .as_object_mut()
+                    .and_then(|o| o.get_mut("selection_reasons"))
+                    .and_then(JsonValue::as_array_mut)
+                {
+                    arr.push(json!("supersedes_query_match"));
+                }
+            }
+        }
     }
 
     // Presentation ordering: query matches & disputes before non-matches, active current
@@ -3501,11 +3704,18 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     let mut open_dispute_items = Vec::new();
     let mut commitments = Vec::new();
     let mut session_summaries = Vec::new();
+    let mut historical_rationale = Vec::new();
+    let mut selected_records: Vec<JsonValue> = Vec::new();
+    let mut omitted_records: Vec<JsonValue> = Vec::new();
+    let mut omitted_record_ids: Set<u32> = Set::new();
+    let mut delivered_id_set: Set<u32> = Set::new();
     let mut delivered_bytes = 0usize;
     let mut delivered_items = 0usize;
+    let mut skipped_by_budget = 0usize;
     let mut last_delivered_id = 0u32;
     let mut delivered_pairs: Vec<(u32, String)> = Vec::new();
     let mut top_current_answer: Option<JsonValue> = None;
+    let mut delivered_source_backed_current = false;
 
     let mut facet_preferences: Vec<JsonValue> = Vec::new();
     let mut facet_decisions: Vec<u32> = Vec::new();
@@ -3513,21 +3723,84 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     let mut facet_blockers: Vec<u32> = Vec::new();
     let mut facet_corrections: Vec<u32> = Vec::new();
 
-    for cand in page_slice {
+    for (idx_in_page, cand) in page_slice.iter().enumerate() {
+        if cand.is_displaced && !req.include_historical_rationale {
+            omitted_record_ids.insert(cand.id);
+            omitted_records.push(json!({
+                "node_id": cand.id,
+                "reason": "displaced_worker_excluded",
+                "serialized_bytes": JsonValue::Null,
+            }));
+            continue;
+        }
         let item_bytes = serde_json::to_vec(&cand.item).map(|v| v.len()).unwrap_or(256);
-        if delivered_items >= req.max_items
-            || (delivered_items > 0 && delivered_bytes + item_bytes > req.max_bytes)
-        {
+        if delivered_items >= req.max_items {
+            for rem in &page_slice[idx_in_page..] {
+                if rem.is_displaced && !req.include_historical_rationale {
+                    omitted_record_ids.insert(rem.id);
+                    omitted_records.push(json!({
+                        "node_id": rem.id,
+                        "reason": "displaced_worker_excluded",
+                        "serialized_bytes": JsonValue::Null,
+                    }));
+                } else {
+                    let rb = serde_json::to_vec(&rem.item).map(|v| v.len()).unwrap_or(256);
+                    omitted_record_ids.insert(rem.id);
+                    omitted_records.push(json!({
+                        "node_id": rem.id,
+                        "reason": "omitted_by_budget",
+                        "serialized_bytes": rb,
+                    }));
+                    skipped_by_budget += 1;
+                }
+            }
             break;
+        }
+        // Strict whole-record byte budget enforcement (#305): NEVER overshoot `max_bytes`,
+        // and skip oversized whole records so smaller eligible whole records can still fit.
+        if delivered_bytes + item_bytes > req.max_bytes {
+            omitted_record_ids.insert(cand.id);
+            omitted_records.push(json!({
+                "node_id": cand.id,
+                "reason": "omitted_by_budget",
+                "serialized_bytes": item_bytes,
+            }));
+            skipped_by_budget += 1;
+            continue;
         }
         delivered_bytes += item_bytes;
         delivered_items += 1;
         last_delivered_id = cand.id;
+        delivered_id_set.insert(cand.id);
         let digest_s = cand.item["record_sha256"]
             .as_str()
             .unwrap_or_default()
             .to_owned();
         delivered_pairs.push((cand.id, digest_s));
+        selected_records.push(json!({
+            "node_id": cand.id,
+            "record_sha256": cand.item["record_sha256"],
+            "tier": if cand.is_displaced { "historical_rationale" } else { cand.tier },
+            "serialized_bytes": item_bytes,
+            "record_role": cand.record_role,
+            "current_applicability": cand.current_applicability,
+            "selection_reasons": cand.item["selection_reasons"],
+        }));
+
+        if cand.is_displaced {
+            let mut hist_item = cand.item.clone();
+            if let Some(obj) = hist_item.as_object_mut() {
+                obj.insert("historical_rationale_only".into(), json!(true));
+                obj.insert("current_guidance".into(), json!(false));
+                obj.insert("current_applicability".into(), json!("displaced_historical_only"));
+            }
+            historical_rationale.push(hist_item);
+            continue;
+        }
+
+        if !cand.blocked_from_current_answer && cand.record_role == "source_backed" {
+            delivered_source_backed_current = true;
+        }
 
         if top_current_answer.is_none() && !cand.blocked_from_current_answer {
             top_current_answer = Some(json!({
@@ -3574,9 +3847,114 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         }
     }
 
+    let scope_constrained = req.max_sensitivity.is_some() || req.grant.is_some();
+
+    // Classify any explicitly requested `selection_spec` IDs that were not delivered,
+    // distinguishing omitted_by_budget vs absent vs withdrawn vs unavailable without
+    // leaking denied record existence or counts under scope constraints (#305).
+    if let Some(ref spec_ids) = selected_spec_ids {
+        for &req_id in spec_ids.keys() {
+            if delivered_id_set.contains(&req_id) || omitted_record_ids.contains(&req_id) {
+                continue;
+            }
+            let is_withdrawn_visible = !scope_constrained
+                && (withdrawn_by_edge.contains(&req_id) || is_withdrawn_current(&snap.graph, req_id));
+            let reason = if is_withdrawn_visible {
+                "withdrawn"
+            } else if !scope_constrained && !snap.records.contains_key(&req_id) {
+                "absent"
+            } else {
+                // Under scope constraints, both denied and absent IDs report "unavailable"
+                // so denied record existence is never leaked.
+                "unavailable"
+            };
+            omitted_records.push(json!({
+                "node_id": req_id,
+                "reason": reason,
+                "serialized_bytes": JsonValue::Null,
+            }));
+        }
+    }
+
+    // Detect synthesis coverage for delivered derived/synthesized records whose source
+    // records were omitted by budget (e.g. compact derivative fits while verbose originals do not).
+    let mut synthesis_coverage_items: Vec<JsonValue> = Vec::new();
+    let mut any_synthesis_sources_omitted = false;
+    for &del_id in &delivered_id_set {
+        let rec = &snap.records[&del_id];
+        let is_synth = matches!(
+            rec.metadata.get(Field::DerivationKind),
+            Some(crate::Value::DerivationKind(
+                DerivationKind::Inferred | DerivationKind::Synthesized
+            ))
+        );
+        if !is_synth {
+            continue;
+        }
+        let mut permitted_sources: Vec<u32> = Vec::new();
+        let mut delivered_sources: Vec<u32> = Vec::new();
+        let mut omitted_sources: Vec<u32> = Vec::new();
+        let mut unavailable_sources = 0usize;
+        if let Some(ctx) = snap.graph.nodes.get(&del_id) {
+            for e in &ctx.edges {
+                if matches!(
+                    EdgeKind::classify(&e.kind),
+                    EdgeKind::DerivedFrom | EdgeKind::SupportedBy
+                ) {
+                    if permitted_ids.contains(&e.target) {
+                        if !permitted_sources.contains(&e.target) {
+                            permitted_sources.push(e.target);
+                            if delivered_id_set.contains(&e.target) {
+                                delivered_sources.push(e.target);
+                            } else {
+                                omitted_sources.push(e.target);
+                            }
+                        }
+                    } else if !scope_constrained {
+                        unavailable_sources += 1;
+                    }
+                }
+            }
+        }
+        permitted_sources.sort_unstable();
+        delivered_sources.sort_unstable();
+        omitted_sources.sort_unstable();
+        let all_visible = omitted_sources.is_empty() && unavailable_sources == 0 && !permitted_sources.is_empty();
+        if !omitted_sources.is_empty() || unavailable_sources > 0 {
+            any_synthesis_sources_omitted = true;
+        }
+        synthesis_coverage_items.push(json!({
+            "derived_node_id": del_id,
+            "is_synthesized": true,
+            "source_node_ids_total": permitted_sources.len(),
+            "source_node_ids_delivered": delivered_sources,
+            "source_node_ids_omitted_by_budget": omitted_sources,
+            "all_sources_visible": all_visible,
+            "sources_verified_to_agree": false,
+            "coverage_status": if all_visible {
+                "all_permitted_sources_visible"
+            } else {
+                "partial_synthesis_sources_omitted"
+            },
+            "expansion_hint": if !omitted_sources.is_empty() {
+                Some(json!({
+                    "revision": commit,
+                    "selection_spec": {
+                        "schema_version": PROJECTION_SELECTION_SCHEMA_VERSION,
+                        "current_state": omitted_sources,
+                    },
+                    "note": "Expand omitted source records within authorized scope before relying on synthesized claim",
+                }))
+            } else {
+                None
+            },
+        }));
+    }
+
     let next_offset = start_offset + delivered_items;
-    let omitted_by_budget = total_candidates.saturating_sub(next_offset);
-    let next_cursor = if next_offset < total_candidates {
+    let omitted_by_budget = skipped_by_budget.max(total_candidates.saturating_sub(next_offset));
+    let has_more = next_offset < total_candidates && delivered_items > 0;
+    let next_cursor = if has_more {
         Some(encode_cursor(&ViewCursor {
             revision: commit.clone(),
             query_digest: query_digest.clone(),
@@ -3587,8 +3965,23 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         None
     };
 
+    let insufficient_evidence = delivered_items == 0
+        || (any_synthesis_sources_omitted && !delivered_source_backed_current);
+    let projection_status: &'static str = if delivered_items == 0 {
+        "empty"
+    } else if omitted_by_budget > 0
+        || !omitted_records.is_empty()
+        || any_applicability_uncertain
+        || unknown_history
+        || insufficient_evidence
+        || !selection_conflicts.is_empty()
+    {
+        "partial"
+    } else {
+        "complete"
+    };
+
     let approx_tokens = delivered_bytes.div_ceil(4);
-    let scope_constrained = req.max_sensitivity.is_some() || req.grant.is_some();
     let applicability_currency = if scope_constrained {
         "unknown_under_scoped_view"
     } else {
@@ -3759,8 +4152,17 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     );
 
     let mut incomplete_reasons: Vec<&'static str> = Vec::new();
-    if next_cursor.is_some() {
+    if next_cursor.is_some() || omitted_by_budget > 0 {
         incomplete_reasons.push("budget_truncated");
+    }
+    if any_synthesis_sources_omitted {
+        incomplete_reasons.push("synthesis_sources_omitted_by_budget");
+    }
+    if insufficient_evidence {
+        incomplete_reasons.push("insufficient_evidence");
+    }
+    if !selection_conflicts.is_empty() {
+        incomplete_reasons.push("selection_category_conflict");
     }
     if unknown_history {
         incomplete_reasons.push("checkpoint_outside_accepted_history");
@@ -3776,11 +4178,14 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
     }
     let coverage_disclosure = json!({
         "complete": incomplete_reasons.is_empty(),
+        "projection_status": projection_status,
+        "insufficient_evidence": insufficient_evidence,
         "incomplete_reasons": incomplete_reasons,
         "index_status": index_status,
         "applicability_uncertain": any_applicability_uncertain,
-        "truncated": next_cursor.is_some(),
+        "truncated": next_cursor.is_some() || omitted_by_budget > 0,
         "unknown_history": unknown_history,
+        "synthesis_coverage": synthesis_coverage_items,
     });
 
     let delta_json = json!({
@@ -3807,7 +4212,96 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         "omitted_by_budget": omitted_by_budget,
         "total_candidates": total_candidates,
         "page_offset": start_offset,
-        "truncated": next_cursor.is_some(),
+        "truncated": next_cursor.is_some() || omitted_by_budget > 0,
+    });
+
+    // Pure canonical content digest strictly separated from provenance, revision, store,
+    // authorization epoch, and wall-clock latency (#305): unrelated commits that do not
+    // alter selected text/roles preserve `content_digest`, while provenance_receipt changes.
+    let canonical_content_items: Vec<JsonValue> = [
+        &stable_facts,
+        &open_dispute_items,
+        &commitments,
+        &session_summaries,
+        &historical_rationale,
+    ]
+    .into_iter()
+    .flat_map(|list| list.iter())
+    .map(|item| {
+        json!({
+            "node_id": item["node_id"],
+            "tier": item["tier"],
+            "record_role": item["record_role"],
+            "payload": item["payload"],
+            "excerpt_truncated": item["excerpt_truncated"],
+            "is_superseded": item["is_superseded"],
+            "selection_categories": item["selection_categories"],
+            "historical_rationale_only": item["historical_rationale_only"],
+        })
+    })
+    .collect();
+    let content_digest = sha256_hex(
+        &serde_json::to_vec(&json!({
+            "projection_status": projection_status,
+            "items": canonical_content_items,
+            "selection_conflicts": selection_conflicts,
+        }))
+        .map_err(|e| format!("hash content digest: {e}"))?,
+    );
+
+    let viewer_scope_digest = sha256_hex(
+        &serde_json::to_vec(&json!({
+            "project": req.project,
+            "role": req.role,
+            "recipient": req.recipient,
+            "recipient_ref": req.recipient_ref,
+            "max_sensitivity": req.max_sensitivity,
+            "grant_scope_digest": req.grant.as_ref().map(|g| g.scope_digest()),
+            "authorized_projects": req.authorized_projects,
+            "displaced_sources": norm_displaced,
+            "include_historical_rationale": req.include_historical_rationale,
+        }))
+        .map_err(|e| format!("hash viewer scope digest: {e}"))?,
+    );
+    let selection_spec_digest = sha256_hex(
+        &serde_json::to_vec(&json!({
+            "query": req.query,
+            "selection_spec": req.selection_spec,
+            "max_bytes": req.max_bytes,
+            "max_items": req.max_items,
+            "as_of_unix": as_of_unix,
+            "excerpt_max_bytes": req.excerpt_max_bytes,
+        }))
+        .map_err(|e| format!("hash selection spec digest: {e}"))?,
+    );
+    let policy_binding_digest = sha256_hex(
+        &serde_json::to_vec(&json!({
+            "store": store_hash,
+            "authorization_epoch": req.authorization_epoch,
+            "redact_omitted_counts": req.redact_omitted_counts,
+        }))
+        .map_err(|e| format!("hash policy binding digest: {e}"))?,
+    );
+    let cache_key = sha256_hex(
+        &serde_json::to_vec(&json!({
+            "viewer_scope_digest": viewer_scope_digest,
+            "selection_spec_digest": selection_spec_digest,
+            "policy_binding_digest": policy_binding_digest,
+            "revision": commit,
+        }))
+        .map_err(|e| format!("hash projection cache key: {e}"))?,
+    );
+    let provenance_receipt = json!({
+        "store": store_hash,
+        "revision": commit,
+        "accepted_ancestry_verified": accepted_ancestry_verified,
+        "authorization_epoch": req.authorization_epoch,
+        "viewer_scope_digest": viewer_scope_digest,
+        "selection_spec_digest": selection_spec_digest,
+        "policy_binding_digest": policy_binding_digest,
+        "cache_key": cache_key,
+        "global_shared_prefix": false,
+        "requires_revalidation_on_scope_or_revision_change": true,
     });
 
     // Deterministic content/disposition digest strictly independent of wall-clock `measured_cost_ms`
@@ -3865,7 +4359,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         None
     };
 
-    Ok(json!({
+    let mut out = json!({
         "schema_version": CONTEXT_PACK_SCHEMA_VERSION,
         "store": store_hash,
         "revision": commit,
@@ -3879,7 +4373,7 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         "delta": delta_json,
         "budget": budget_json,
         "next_cursor": next_cursor,
-        "truncated": next_cursor.is_some(),
+        "truncated": next_cursor.is_some() || omitted_by_budget > 0,
         "scope_constrained": scope_constrained,
         "applicability_currency": applicability_currency,
         "denied_or_redacted_count": denied_json,
@@ -3919,5 +4413,19 @@ pub fn build_scoped_context_pack(req: &ScopedContextPackRequest) -> Result<JsonV
         "authority_to_act": false,
         "llm_invoked": false,
         "measured_cost_ms": started.elapsed().as_millis() as u64,
-    }))
+    });
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("content_digest".into(), json!(content_digest));
+        obj.insert("provenance_receipt".into(), provenance_receipt);
+        obj.insert("projection_status".into(), json!(projection_status));
+        obj.insert("insufficient_evidence".into(), json!(insufficient_evidence));
+        obj.insert("selected_records".into(), json!(selected_records));
+        obj.insert("omitted_records".into(), json!(omitted_records));
+        obj.insert("selection_conflicts".into(), json!(selection_conflicts));
+        obj.insert("synthesis_coverage".into(), json!(synthesis_coverage_items));
+        obj.insert("historical_rationale".into(), json!(historical_rationale));
+        obj.insert("read_only".into(), json!(true));
+        obj.insert("durable_writes".into(), json!(0));
+    }
+    Ok(out)
 }

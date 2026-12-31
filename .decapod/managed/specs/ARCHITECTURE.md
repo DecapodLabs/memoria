@@ -1,3 +1,8 @@
+## Deterministic Bounded Projections & Dimensional Grounding (`#305`, `#308`)
+
+- **Bounded read-only projections (`crates/memoria-core/src/views.rs`, `src/mcp.rs`):** `build_scoped_context_pack` validates optional `ProjectionSelectionSpec` (`memoria.projection_selection.v1`) fail-closed (`MALFORMED_SELECTION_SPEC`) and surfaces multi-category ID collisions in `selection_conflicts`. Query-match propagation transfers `!query_miss` from superseded nodes to their active supersessors so `max_items: 1` always selects R2 over R1 even when R1 has higher raw lexical rank. Packing enforces strict whole-record `delivered_bytes + item_bytes <= max_bytes` (even on item 0), skipping oversized whole records (`omitted_by_budget`) so smaller eligible records can fit, computing `synthesis_coverage` (`source_node_ids_omitted_by_budget`, `all_sources_visible`, `sources_verified_to_agree: false`, `expansion_hint`), `insufficient_evidence`, and `projection_status` (`complete` / `partial` / `empty`). `displaced_sources` routes held/replaced worker nodes out of `current_answer`/`stable_facts` into `historical_rationale` (when `include_historical_rationale: true`) or `omitted_records`. `content_digest` hashes only canonical selected content/roles/conflicts, strictly decoupled from `provenance_receipt` (`revision`, `store`, `authorization_epoch`, `cache_key`).
+- **Dimensional unit equivalence in report-only grounding (`crates/memoria-core/src/assertions.rs`):** `canonical_dimensional_value` and `measurements_dimensionally_equivalent` normalize standard time (`ms`/`s`/`min`/`hour`/`day`) and byte (`bytes`/`kb`/`mb`/`gb`/`tb`) units inside `check_draft_grounding` before emitting value or unit mismatch findings, eliminating false alarms on equivalent units (`45s` vs `45000ms`) while preserving `outdated_or_reversed_claim` (`54s`) and `unit_or_denominator_mismatch` (`45ms`).
+
 ## Local capture before private synchronization (#60)
 
 In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.
@@ -375,8 +380,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

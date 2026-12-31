@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
+    "accepted_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,29 +140,41 @@
     }
   },
   "change": {
-    "id": "change_01MB2X8EBCAD6DCVRP6TJT3T4H",
-    "base_commit": "6af1d38a71afd658c288d2ed7ce3d937ece2f0b8",
+    "id": "change_01MB4ZZHHG9B60PBGVCRGV1FW0",
+    "base_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
     "target_base": "origin/main"
+  },
+  "claims": {
+    "claim-305-projections": {
+      "statement": "Deterministic read-only knowledge projections separate content_digest from provenance_receipt, enforce strict whole-record byte budgets, preserve R2 over R1 at max_items=1, expose synthesis coverage, exclude displaced workers from current guidance, and maintain Embedded/CLI/MCP parity with zero Git writes.",
+      "falsifier": "Any test in qualification_305_bounded_projection.rs fails or mutates HEAD.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/knowledge_qualification/qualification_305_bounded_projection.rs"
+      ]
+    },
+    "claim-308-grounding": {
+      "statement": "Report-only draft grounding recognizes equivalent time/byte units (e.g. 45s == 45000ms) without false alarms while flagging transpositions (54s) and wrong units (45ms).",
+      "falsifier": "qualification_308_current_derivation_and_action_value_are_separate fails on any of the four duration arms.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/knowledge_qualification/qualification_308_convergence.rs::qualification_308_current_derivation_and_action_value_are_separate"
+      ]
+    }
   },
   "checkpoints": [
     {
-      "id": "stream-publish-313",
-      "summary": "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60)",
-      "input_digest": "sha256:4ec473b88f51f0db8b569f116faf1d63904feba5e88b2b7f08c7b9bba486b608"
-    },
-    {
-      "id": "release-inventory",
-      "summary": "Reconcile v0.6.0 manifest inventory after reviewing both local version changes, seven unchanged workflows and all four required commands. Integrate changelog-only #314.",
-      "input_digest": "sha256:5b5b7622a18bbf84feeb6254a365a95f141112fcab4ccf217c67830ae9e1739b"
-    },
-    {
-      "id": "review-060-stream-final",
-      "summary": "Bind the four capture reviews to the v0.6.0 inventory and accepted base",
-      "input_digest": "sha256:cea46aaa3617f6a5345d937558468e72d59e9e5738b4169f7c32977bfea6f6a0"
+      "id": "cp-305-308",
+      "summary": "Implement DecapodLabs/memoria#305 deterministic bounded knowledge projections and #308 dimensional grounding & convergence qualification",
+      "input_digest": "sha256:d9cf151a939fc813ea647f6c6294ac2f6a9c2e9f16ff8bc04051a65c57b08780",
+      "proof_refs": [
+        "tests/knowledge_qualification/qualification_305_bounded_projection.rs",
+        "tests/knowledge_qualification/qualification_308_convergence.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H": {
+    "intent:change_01MB4ZZHHG9B60PBGVCRGV1FW0": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -172,14 +184,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+      "id": "intent:change_01MB4ZZHHG9B60PBGVCRGV1FW0",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
-      "refined_intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
+      "raw_intent": "Implement DecapodLabs/memoria#305 deterministic bounded knowledge projections and #308 revision-fenced derivation convergence",
+      "refined_intent": "Implement DecapodLabs/memoria#305 deterministic bounded knowledge projections and #308 revision-fenced derivation convergence",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -192,263 +204,176 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Memoria v0.6.0 local receipt and private sync compatibility (#60)\n\nRequalify the streaming change preserved at 6cc8963 with released v0.6.0 package pins after #310. Validate the exact accepted base. Keep the legacy CLI contract and read back a real delayed remote.",
+      "intent": "Implement DecapodLabs/memoria#305 deterministic bounded knowledge projections and #308 revision-fenced derivation convergence",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
       ],
-      "reflection": {
-        "custody_digest": "sha256:dff119f806b22c353284dac77eb4f869f80465f39e87494095b693d3545a6be3",
-        "receipts": [
-          {
-            "evidence": [],
-            "input_digest": "sha256:f7f358a2a648c570799889aed3d3428c334ae43421f32f36777eb4760e57e1d2",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:6a165014f2b73bc324b41cf315677a3f28aaa5a9aea5e7c2ded45b74abf8f717",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "initial",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 2,
-              "round": 1,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:9ffb83d99da528fec9244995905d2f4e017918b8a5a1ddc464b66778954ee86a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "stream-on-accepted-base",
-            "touched_paths": [
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:a595b0c84054ea033343b7fbd16c859fc3d8edc5d70c7cadba593487c77345f1",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:043a101001037bf973c88031b7dd0159cb5613eb3825ac03e6b370e7dff4f982",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 1,
-              "round": 2,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:0b1afd6c4c203e68e9d3d063509dd2b66a6531230c2ed0c8fcb6ce83767e0c1a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "stream-publish-313",
-            "touched_paths": [
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:da350eb26475b5c225428d78dcf66e07b800004bb0deeca7886997f874b25f7d",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:be31ce0973db0144b8c75812d9293a7f8bbd6829f36b74663286de068992e794",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 0,
-              "round": 3,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:bb9611ed4a3dc3962dd71df49aa43d3a988c447f4d76cada484c40a3df498c7a"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "review-060-stream-final",
-            "touched_paths": [
-              ".decapod/config.toml",
-              "src/main.rs",
-              "src/store.rs",
-              "tests/sync.rs"
-            ]
-          }
-        ],
-        "task_id": "code_01mb2x6hmc30c8w7"
-      },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "In src/store.rs capture_with_local_ack shares capture routing and sync configuration with the ordinary command. When sync is requested the local commit is published before the callback runs. The same foreground process then calls sync_repo. There is no background queue or extra writer.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
-          "spec_material_hash": "027efac507afbc005b19ef8fd6437150b5cab1980086f49b4889f0257463db83"
+          "reason": "Documented views.rs bounded projection architecture and assertions.rs dimensional unit normalization.",
+          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
+          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
+          "spec_material_hash": "a9bd6c8ce45c19a89c71bcb1ce6694ba9439d5b67e560c2008cb2177351c9160"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The capture --stream arm in src/main.rs emits newline-delimited JSON. A local event contains the capture result. When synchronization is requested a second sync event contains the existing sync result. A local failure produces no event. A sync error can follow a local receipt and uses the normal nonzero exit and stderr error. Consumers must read through completion to observe delivery.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
-          "spec_material_hash": "c7c855bfbc34417754f8e4cc470295d9e2de8f48be13d834027d8f0ee398d9d2"
+          "reason": "Documented additive ScopedContextPackRequest fields, projection response fields, and MCP parity.",
+          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
+          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
+          "spec_material_hash": "2dd334ccb6998f28ffbae8c7a0bb4d9e213e8b6589b53930b766942f78d09323"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Run the repository test suite including streaming_capture_acknowledges_local_git_before_private_receive in tests/sync.rs. The private bare receiver waits for the test to read the local acknowledgement. If a client disconnects, inspect the receipt and use sync to reconcile pending work before submitting another capture.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
-          "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
+          "reason": "Documented offline #305 and #308 qualification suites in knowledge_qualification.",
+          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
+          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
+          "spec_material_hash": "11e6a0d7920bf0494b4220e5c4b29ab453715223356b7174c4e372b67970aea0"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.",
-          "reviewed_code_fingerprint": "f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069",
-          "reviewed_diff_fingerprint": "ded7da94db00eb27c625207b23c4d6abad6735a116b9a868c6b0934d216399dc",
-          "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
+          "reason": "Documented digest/authorization separation, non-leaking omission classification, and displaced-worker containment.",
+          "reviewed_code_fingerprint": "ff1e50c889cdd03e2466a8d0d1b0f9ed5cab33e26c23b13b7ecd98ef89e6db7c",
+          "reviewed_diff_fingerprint": "f4bc6fd4bc56333c51220fd3cefc4ee3cb548fdc13ec7b227ee4493031dacd99",
+          "spec_material_hash": "5545bed074f42e54bdfd9871664114e79709870d0c693154393ec439126e8391"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Memoria v0.6.0 local receipt and private sync compatibility (#60)",
+      "title": "Implement DecapodLabs/memoria#305 deterministic bounded knowledge projections and #308 revision-fenced derivation convergence",
       "todo_ids": [
-        "code_01mb2x6hmc30c8w7"
+        "feat_01mb4zy8f90pm43g"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798615599Z"
+      "updated_at": "1798686594Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:a155f458c8fd60140fefdb6b019d79c775ea019122d7dd25f6ab56cffe426f0b",
+      "artifact_hash": "sha256:716d3d14bd3dd062e31afe88bc3d3988e369658bcbe574c97ce1d53c7c77bb34",
       "checks": [
         {
-          "name": "diff",
+          "name": "handoff_170",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_223_227",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_243_244",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_305",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_308",
+          "status": "passed"
+        },
+        {
+          "name": "rustfmt_new_file",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB4ZZHHG9B60PBGVCRGV1FW0",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB4ZZHHG9B60PBGVCRGV1FW0",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+            "detail": "trajectory:branch_01MB4ZZHPS6V06GMGYVHY77JTG",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "intent_id": "intent:change_01MB4ZZHHG9B60PBGVCRGV1FW0",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB2X8EJTKVGHZBG8ES6A4DPS": {
+          "branch_01MB4ZZHPS6V06GMGYVHY77JTG": {
             "evidence_only": true,
-            "id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
-            "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+            "id": "branch_01MB4ZZHPS6V06GMGYVHY77JTG",
+            "intent_id": "intent:change_01MB4ZZHHG9B60PBGVCRGV1FW0",
             "steps": [
               {
-                "action": "trajectory.record",
-                "command": "git diff --check",
+                "action": "verification",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "src/main.rs",
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/lifecycle_preview.rs",
+                  "crates/memoria-core/src/ibc.rs",
+                  "src/mcp.rs",
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "src/mcp.rs",
+                  "tests/handoff_170.rs",
+                  "tests/knowledge_qualification/main.rs",
+                  "tests/knowledge_qualification/qualification_305_bounded_projection.rs",
+                  "tests/knowledge_qualification/qualification_308_convergence.rs",
+                  "3/3 qualification_305_, 9/9 qualification_308_ (red->green on 45000ms), 6/6 qualification_223_227, 12/12 qualification_243_244_lifecycle_and_mcp, 5/5 handoff_170 passed"
                 ],
                 "proof_refs": [
-                  "diff"
+                  "qualification_305",
+                  "qualification_308",
+                  "qualification_223_227",
+                  "qualification_243_244",
+                  "handoff_170",
+                  "rustfmt_new_file"
                 ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "git diff --check",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  "src/main.rs",
-                  "src/store.rs",
-                  "tests/sync.rs",
-                  ".decapod/config.toml",
-                  "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch."
-                ],
-                "proof_refs": [
-                  "diff"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "decapod rpc --op specs.refresh",
-        "git diff --check"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Bind the four capture reviews to the v0.6.0 inventory and accepted base. Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 landed. Original journal remains on the stopped branch.",
-        "Stream the durable capture receipt before private synchronization on Memoria 0.6 (#60). Ported only authored code and tests from 47ec5f94d56db5365f24bb6a0f46787a5ed219fc after #313 and #310 landed. Product files match 6cc8963. Original journal remains on the stopped branch."
+        "3/3 qualification_305_, 9/9 qualification_308_ (red->green on 45000ms), 6/6 qualification_223_227, 12/12 qualification_243_244_lifecycle_and_mcp, 5/5 handoff_170 passed"
       ],
       "inspected_files": [
-        "src/store.rs",
-        "tests/sync.rs"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/ibc.rs",
+        "crates/memoria-core/src/lifecycle_preview.rs",
+        "crates/memoria-core/src/views.rs",
+        "src/mcp.rs"
       ],
-      "intent_id": "intent:change_01MB2X8EBCAD6DCVRP6TJT3T4H",
+      "intent_id": "intent:change_01MB4ZZHHG9B60PBGVCRGV1FW0",
       "modified_files": [
-        ".decapod/config.toml",
-        "src/main.rs",
-        "src/store.rs",
-        "tests/sync.rs"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/views.rs",
+        "src/mcp.rs",
+        "tests/handoff_170.rs",
+        "tests/knowledge_qualification/main.rs",
+        "tests/knowledge_qualification/qualification_305_bounded_projection.rs",
+        "tests/knowledge_qualification/qualification_308_convergence.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -456,10 +381,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB2X8EJTKVGHZBG8ES6A4DPS",
+      "run_id": "branch_01MB4ZZHPS6V06GMGYVHY77JTG",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb2x6hmc30c8w7",
+      "task_id": "feat_01mb4zy8f90pm43g",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

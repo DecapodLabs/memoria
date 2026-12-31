@@ -78,6 +78,10 @@ const ALLOWED_CONTEXT_PACK_ARGS: &[&str] = &[
     "include_references",
     "delivered_evidence",
     "verification_claims",
+    "selection_spec",
+    "authorization_epoch",
+    "displaced_sources",
+    "include_historical_rationale",
     "timeout_ms",
 ];
 const ALLOWED_REVIEW_DEPENDENCIES_ARGS: &[&str] = &[
@@ -306,45 +310,51 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                 "additionalProperties": false
             }
         }),
-        json!({
-            "name": "memoria_context_pack",
-            "description": "Build a bounded, role-scoped, revision-pinned, scope-safe session handoff context pack (#170, #243) prioritizing current verified corrections over superseded records and session summaries, with revision deltas, #169 IBC messages, #176 commitments, #177 aliases, #178 index diagnostics, portable walkthrough/investigation references, and three-fact reliance recovery.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "revision": { "type": "string", "description": "Optional pinned Git revision (defaults to HEAD)" },
-                    "accepted_tip": { "type": "string" },
-                    "project": { "type": "string" },
-                    "query": { "type": "string" },
-                    "max_sensitivity": { "type": "integer", "minimum": 0, "maximum": 3 },
-                    "grant": { "type": "object" },
-                    "now_unix": { "type": "integer" },
-                    "max_bytes": { "type": "integer", "minimum": 1 },
-                    "max_items": { "type": "integer", "minimum": 1, "maximum": 200 },
-                    "redact_omitted_counts": { "type": "boolean" },
-                    "since": { "type": "string" },
-                    "cursor": { "type": "string" },
-                    "as_of": { "type": "string" },
-                    "excerpt_max_bytes": { "type": "integer", "minimum": 1 },
-                    "role": { "type": "string" },
-                    "recipient": { "type": "string" },
-                    "recipient_ref": { "type": "string" },
-                    "reader_id": { "type": "string" },
-                    "alias": { "type": "string" },
-                    "expected_store_id": { "type": "string" },
-                    "authorized_projects": { "type": "array", "items": { "type": "string" } },
-                    "host_authority_revoked": { "type": "boolean" },
-                    "check_index": { "type": "boolean" },
-                    "include_ibc": { "type": "boolean" },
-                    "include_reliance": { "type": "boolean" },
-                    "include_references": { "type": "boolean" },
-                    "delivered_evidence": { "type": "array", "items": { "type": "object" } },
-                    "verification_claims": { "type": "array", "items": { "type": "object" } },
-                    "timeout_ms": { "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }
-                },
-                "additionalProperties": false
-            }
-        }),
+        {
+            let mut props = serde_json::Map::new();
+            props.insert("revision".into(), json!({ "type": "string", "description": "Optional pinned Git revision (defaults to HEAD)" }));
+            props.insert("accepted_tip".into(), json!({ "type": "string" }));
+            props.insert("project".into(), json!({ "type": "string" }));
+            props.insert("query".into(), json!({ "type": "string" }));
+            props.insert("max_sensitivity".into(), json!({ "type": "integer", "minimum": 0, "maximum": 3 }));
+            props.insert("grant".into(), json!({ "type": "object" }));
+            props.insert("now_unix".into(), json!({ "type": "integer" }));
+            props.insert("max_bytes".into(), json!({ "type": "integer", "minimum": 1 }));
+            props.insert("max_items".into(), json!({ "type": "integer", "minimum": 1, "maximum": 200 }));
+            props.insert("redact_omitted_counts".into(), json!({ "type": "boolean" }));
+            props.insert("since".into(), json!({ "type": "string" }));
+            props.insert("cursor".into(), json!({ "type": "string" }));
+            props.insert("as_of".into(), json!({ "type": "string" }));
+            props.insert("excerpt_max_bytes".into(), json!({ "type": "integer", "minimum": 1 }));
+            props.insert("role".into(), json!({ "type": "string" }));
+            props.insert("recipient".into(), json!({ "type": "string" }));
+            props.insert("recipient_ref".into(), json!({ "type": "string" }));
+            props.insert("reader_id".into(), json!({ "type": "string" }));
+            props.insert("alias".into(), json!({ "type": "string" }));
+            props.insert("expected_store_id".into(), json!({ "type": "string" }));
+            props.insert("authorized_projects".into(), json!({ "type": "array", "items": { "type": "string" } }));
+            props.insert("host_authority_revoked".into(), json!({ "type": "boolean" }));
+            props.insert("check_index".into(), json!({ "type": "boolean" }));
+            props.insert("include_ibc".into(), json!({ "type": "boolean" }));
+            props.insert("include_reliance".into(), json!({ "type": "boolean" }));
+            props.insert("include_references".into(), json!({ "type": "boolean" }));
+            props.insert("delivered_evidence".into(), json!({ "type": "array", "items": { "type": "object" } }));
+            props.insert("verification_claims".into(), json!({ "type": "array", "items": { "type": "object" } }));
+            props.insert("selection_spec".into(), json!({ "type": "object" }));
+            props.insert("authorization_epoch".into(), json!({ "type": "string" }));
+            props.insert("displaced_sources".into(), json!({ "type": "array", "items": { "type": "string" } }));
+            props.insert("include_historical_rationale".into(), json!({ "type": "boolean" }));
+            props.insert("timeout_ms".into(), json!({ "type": "integer", "minimum": 0, "maximum": MAX_TIMEOUT_MS }));
+            json!({
+                "name": "memoria_context_pack",
+                "description": "Build a bounded, role-scoped, revision-pinned, scope-safe deterministic knowledge projection and session handoff context pack (#170, #243, #305) prioritizing current verified corrections over superseded records and session summaries, with content_digest separated from provenance_receipt, strict whole-record budgets, synthesis coverage, displaced-worker containment, revision deltas, #169 IBC messages, #176 commitments, #177 aliases, #178 index diagnostics, portable walkthrough/investigation references, and three-fact reliance recovery.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": Value::Object(props),
+                    "additionalProperties": false
+                }
+            })
+        },
         json!({
             "name": "memoria_status",
             "description": "Inspect store status at a Git revision (defaults to HEAD).",
