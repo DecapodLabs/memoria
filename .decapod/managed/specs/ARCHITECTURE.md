@@ -1,3 +1,7 @@
+## Non-interactive Git transport subprocess environment (#320)
+
+`crates/memoria-core/src/git_transport.rs` centralizes subprocess command construction in `non_interactive_git_command()` (`NON_INTERACTIVE_GIT_ENVS = [("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never")]`), applying both variables per child process via `Command::env` across `git_in_dir_with_env` (re-applied unconditionally after caller `envs` so callers cannot re-enable prompting), `GitBatchReader::open`, `partial_clone_blobless` (also binding `Stdio::null()` on stdin), and `is_commit_ancestor`. Process-global environment state is never mutated and `memoria-core` retains its 2-dependency (`serde`, `serde_json`), `#![forbid(unsafe_code)]` boundary. Verified in `crates/memoria-core/tests/git_transport_noninteractive.rs` against a real loopback HTTP 401 Basic endpoint and caller-override negative controls.
+
 ## Checked First-Item Context Budgets, Strict Payload Envelopes & Pinned-Fixture Outcome Resolution (#305, #288)
 
 - **Bounded selection loop, deterministic canonical payload assembly, fail-closed grant clock & view first-row guard (`crates/memoria-core/src/views.rs::build_scoped_context_pack`, `build_scoped_context_pack_with_payload_budget`, `build_scoped_context_pack_with_options`, `ContextPackExecutionOptions`, `PayloadBoundedContextPackRequest`, `evaluate_view`, `decode_and_verify_cursor`, `src/mcp.rs`):**
@@ -393,8 +397,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "accepted_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,135 +140,94 @@
     }
   },
   "change": {
-    "id": "change_01MB5C8FD7AFXRTYAVTCWQFP7X",
-    "base_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "id": "change_01MB5V1VF63H36BKEGGYH92X07",
+    "base_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
     "target_base": "origin/main"
   },
   "claims": {
-    "memoria-288-pinned-fixture-outcome-resolution": {
-      "statement": "Outcome qualification replaces actor-label heuristics with pinned-fixture resolution over attempt, revision, edge kind, observed result, witness digest, permission/withdrawal, and maker-independent lineage while separating stopped attempts from observed failures and verified remedies and reporting a versioned rescore.",
-      "falsifier": "Any unpinned reference or copied maker verdict receiving independent credit via actor label, any timeout/stop relabeled as failure or success, any duplicate summary inflating distinct origin counts, or any storage-format mutation.",
+    "git-transport-noninteractive-320": {
+      "statement": "All subprocess git invocations in memoria_core::git_transport unconditionally inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never via per-Command::env without mutating process-global env or adding dependencies to memoria-core, failing fast against unauthenticated HTTP 401 Basic endpoints.",
+      "falsifier": "Any git_transport helper spawns git without GIT_TERMINAL_PROMPT=0 or GCM_INTERACTIVE=never, allows caller envs to re-enable prompting, mutates process-global env, adds dependencies beyond serde/serde_json, or hangs against an ephemeral loopback HTTP 401 Basic server.",
       "status": "supported",
       "proof_refs": [
-        "tests/qualification_230_outcome_recall.rs::issue_288_distinct_origins_actor_rename_maker_copy_and_cold_retraction",
-        "tests/qualification_230_outcome_recall.rs::issue_288_stopped_attempt_vs_observed_failure_and_remedy_sequence",
-        "tests/qualification_230_outcome_recall.rs::issue_288_unresolved_outcome_is_not_independent_by_actor_label"
-      ]
-    },
-    "memoria-305-checked-first-item-budget": {
-      "statement": "build_scoped_context_pack charges the first serialized item with checked_add, prevents non-advancing cursors, never substitutes shorter summaries for non-fitting selected sources, and distinguishes selected_item_bytes from total_payload_bytes with opt-in max_payload_bytes while preserving revocation and uncertainty.",
-      "falsifier": "Any case where bytes < n or max_items == 0 delivers >0 items, emits a non-null next_cursor or current_answer, sets truncated=false or complete=true, substitutes a shorter summary, drops revocation/uncertainty under tight caps, or breaks Embedded/CLI/MCP parity.",
-      "status": "supported",
-      "proof_refs": [
-        "tests/qualification_170_bounded_handoff.rs::issue_170_deterministic_reproducible_bounded_handoff",
-        "tests/qualification_170_bounded_handoff.rs::issue_305_role_switched_checker_source_vs_summary_and_strict_payload_envelope"
+        "git_transport_noninteractive_tests",
+        "memoria_core_2_dep_boundary",
+        "red_before_green_320_reproduced"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk_memoria_305_288_v1",
-      "summary": "Implement #305 checked first-item byte budget, non-advancing cursor guard, strict total payload envelope & role-switched checker controls, and #288 pinned-fixture outcome resolution, attempt history & versioned rescore",
-      "input_digest": "sha256:f8c35a99d024aa18a3d1410d2770a784db225049fd63706f4dadfb98a95bede7",
-      "proof_refs": [
-        "tests/handoff_170.rs",
-        "tests/qualification_170_bounded_handoff.rs",
-        "tests/qualification_230_outcome_recall.rs"
-      ]
+      "id": "cp-mem-320-v2-impl",
+      "summary": "Inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport with standalone HTTP 401 regression tests (#320)",
+      "input_digest": "sha256:7cc7e6bf7089f9814f110be61cea84dedef511d9e60d608e24f6f7d2bb308c57"
     },
     {
-      "id": "chk_memoria_305_288_v2",
-      "summary": "Refresh release-bound 0.207.0 agent entrypoints and rebind canonical spec reviews and manifest",
-      "input_digest": "sha256:940bcd548bdaf052ef8e3d1c1b6380f0cf32d3ba2a8c5a56cd54d6812fe7e72a",
-      "proof_refs": [
-        ".decapod/managed/.manifest.json",
-        "AGENTS.md"
-      ]
+      "id": "cp-mem-320-v2-reviews",
+      "summary": "Bind 4 canonical diff-bound spec reviews to 24efd249..HEAD for #320",
+      "input_digest": "sha256:a5aa818ef99b1c71a91b6524fb70054da7cba0a2a541be4c53e7ba2dd2942ea4"
     },
     {
-      "id": "chk_memoria_305_288_reconcile",
-      "summary": "merge: reconcile origin/main (79eecfdcfc6b) managed spec projections and governance journal",
-      "input_digest": "sha256:439a927ceeaf8f2fd352c596f30f394b92eac3ffa073da4f3fb8788a5ad9440c"
+      "id": "cp-mem-320-v2-merge-9d885d9",
+      "summary": "Merge origin/main (9d885d9, PR #328) and refresh 0.206.2 specs for #320",
+      "input_digest": "sha256:ffda137e4775e9e64b617c45e7ca7cbd26983df64f42bcdb37c562c498d365f6"
     },
     {
-      "id": "chk_memoria_305_288_v3",
-      "summary": "Rebind canonical spec reviews against reconciled origin/main 79eecfd",
-      "input_digest": "sha256:8fc02d66ac13db458e1e726a58b53cd299940ed24dfa05dc582ac57974d8af00",
-      "proof_refs": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTERFACES.md"
-      ]
+      "id": "cp-mem-320-v2-reviews-9d885d9",
+      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base 9d885d9 for #320",
+      "input_digest": "sha256:f0292eb7596e2cf789e2f49738f26b4fc4687955092e8487d4f163f9103ae5ee"
     },
     {
-      "id": "chk_memoria_305_288_v4",
-      "summary": "Preserve 100% ScopedContextPackRequest struct-literal compatibility for accepted-base verifier via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget (#305, #288)",
-      "input_digest": "sha256:b5038e3d124e4a9873d1f7973e9e83f33c7085d4e3fa634fa2d44c8aeb9fa16e"
+      "id": "cp-mem-320-v2-merge-c4cc79d",
+      "summary": "Merge origin/main (c4cc79d, PR #334) and refresh 0.206.2 specs for #320",
+      "input_digest": "sha256:33db92bda26dbe6ef4be78afeb84f872952862ab8ffb3a38ea5458c5053bca3c"
     },
     {
-      "id": "chk_memoria_305_288_v5",
-      "summary": "Fix all 5 false acceptances (FA-1..FA-5) and 2 residual gaps (RG-1..RG-2) with failing-before regressions for #305 and #288",
-      "input_digest": "sha256:6018e04c1691882a87a9000e01c8be00ff9433d7bd8130e0b8e0f4a7eac9673a"
+      "id": "cp-mem-320-v2-reviews-c4cc79d",
+      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base c4cc79d for #320",
+      "input_digest": "sha256:b931cea4961fdee8b80839b651e30b63b42da5555f7f2ec2b0977ab21a7d16a8"
     },
     {
-      "id": "chk_memoria_305_288_reconcile_2",
-      "summary": "merge: reconcile origin/main (24efd249b515) managed spec projections and governance journal",
-      "input_digest": "sha256:35a344573036349137b239485e75c17ad9bc1147767fd2f04ccdda9f0ba9d2e3"
+      "id": "cp-mem-320-v2-merge-c332be6",
+      "summary": "Merge origin/main (c332be6, PR #329) and refresh 0.207.0 spec projections for #320",
+      "input_digest": "sha256:deb4807d84134c572ba479183bc9f9623d00ea18601edb733dddf69a63d7e569"
     },
     {
-      "id": "chk_memoria_305_288_v6",
-      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main 24efd249b5 (#305, #288)",
-      "input_digest": "sha256:313a482fd43e76d5ebf26725371102aad2859674d18dce7fcf625eb390365a7f"
+      "id": "cp-mem-320-v2-reviews-c332be6",
+      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base c332be6 for #320",
+      "input_digest": "sha256:87e0ff5f801de0ee922e4d97c27e854a9ad0a775130310a6873a00f1dde817ee"
     },
     {
-      "id": "chk_memoria_305_288_reconcile_3",
-      "summary": "merge: reconcile origin/main (9d885d9c78e7) managed spec projections and governance journal",
-      "input_digest": "sha256:c50e882056a95ddc4c6bd8e3f159b1b6d6d87fdbbd6619de28dc97222fdfb4f1"
+      "id": "cp-mem-320-v2-decapod-02080",
+      "summary": "Refresh release-bound entrypoints, managed Dockerfile pin, and specs manifest to decapod 0.208.0 matching CI",
+      "input_digest": "sha256:3aaaca18546e854bf4ec18369306ac8bc89c2d4ec0eca6f540fce70c9b196309"
     },
     {
-      "id": "chk_memoria_305_288_v7",
-      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main 9d885d9c78e7fe7e1577bc0b7df03c69e180ec93 (#305, #288)",
-      "input_digest": "sha256:e1f9dcc6f5cdc6ba7720a4c4698f3c555128ebfa2c0584c743578fb8cd93aabc"
-    },
-    {
-      "id": "chk_memoria_305_288_v8",
-      "summary": "Fix active LibrarianGrant IBC filtering (FA-6), 3-color DFS partial-cycle + individual root-origin unioning (FA-7), withdrawn restricted reference gating (FA-8), and negative now_unix fail-closed clock (RG-6)",
-      "input_digest": "sha256:c8b7a7bcfc07d4b0c979681d005a8ba04e2fa288afecb4a15d51ed8fe5ad3a85"
-    },
-    {
-      "id": "chk_memoria_305_288_reconcile_4",
-      "summary": "Merge origin/main c4cc79d8 (PR #334), preserving both #305/#288 and #308 authored specs and refreshing managed projections",
-      "input_digest": "sha256:68bd7bd5420cd74f208977a06ea0a3165c966c99ffc16d5e7c083e4db00036fa"
-    },
-    {
-      "id": "chk_memoria_305_288_v9",
-      "summary": "Re-bind canonical spec reviews post-reconcile onto origin/main c4cc79d86ea4a53a749b2ad24ce4f05a08cc6212 (#305, #288)",
-      "input_digest": "sha256:ed35348ab6fe11617f72b559d913c1da8fb8912a42d2360f1a8be3d8564df1d4"
-    },
-    {
-      "id": "chk_memoria_305_288_v10",
-      "summary": "Preserve authorized IBC dependency_advisories/non_propagating_citations while filtering unauthorized nested IDs (REG-1) and enforce strict project:<proj> on withdrawn references (FA-9)",
-      "input_digest": "sha256:54e02e4820a9687fe56bea80bcedd8b064be151f6fa4f23963fa33932e676736"
+      "id": "cp-mem-320-v2-reviews-02080",
+      "summary": "Bind 4 canonical diff-bound spec reviews after decapod 0.208.0 projection refresh for #320",
+      "input_digest": "sha256:807b3705fda810531d3660575976a2cf607222d5709aef60cb5d8cb22d7ad705"
     }
   ],
   "intents": {
-    "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X": {
+    "intent:change_01MB5V1VF63H36BKEGGYH92X07": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+      "id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
-      "refined_intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
+      "raw_intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
+      "refined_intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -281,7 +240,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
+      "intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -291,394 +250,160 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for IBC dependency_advisories (dependent_node_id + nested changed_upstreams/superseded_by) and non_propagating_citations (citing_node_id/cited_node_id) policy filtering (REG-1), plus strict project:<proj> membership in node_policy_authorized_ignoring_lifecycle (FA-9).",
-          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
-          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
-          "spec_material_hash": "e571612f80f82bdde1753a49f516c86ffa5a7a639addc3d2d0c7011a306be9f3"
+          "reason": "Reviewed ARCHITECTURE.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
+          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
+          "spec_material_hash": "76517df51dddb5c5cfe14a79cb707e70ee7dd3ed9bab3814ef78433637f60599"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "INTERFACES.md remains accurate: authorized IBC dependency_advisories/non_propagating_citations are preserved under policy filtering and project-scoped reference visibility matches node_permitted_fail_closed.",
-          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
-          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
-          "spec_material_hash": "1594a4a9923342d22b56f50711510b51ed23b05c51d8469fa1d75f376325178c"
+          "reason": "Reviewed INTERFACES.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
+          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
+          "spec_material_hash": "91881cb4c30d0c1a34850815ac45acd7059a2300006502a1598aa0aa3de7c81b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational procedures and canonical v2 Git storage format remain unchanged.",
-          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
-          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
+          "reason": "Reviewed OPERATIONS.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
+          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Security posture tightened by filtering nested IBC changed_upstreams/superseded_by IDs and requiring exact project:<proj> membership for withdrawn NodeKind::Reference disclosure.",
-          "reviewed_code_fingerprint": "1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0",
-          "reviewed_diff_fingerprint": "5e60ab958f22ede4c99fc1d7c25bec8823706f7c65e88ca068f33102213a7819",
+          "reason": "Reviewed SECURITY.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
+          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
+          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Implement #305 exact first-item checked byte budget, non-advancing cursor guard, and #288 pinned-fixture outcome resolution",
+      "title": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
       "todo_ids": [
-        "feat_01mb56s78zq330k0"
+        "code_01mb50wsgb97efjt"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798718001Z"
+      "updated_at": "1798754089Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:2d5e6befb62ebbf4d373ec01f2cea9bae34bb9b5bed8621ece1bb19301d3eace",
+      "artifact_hash": "sha256:15998485bb43b703e0466da1d232cee4169ab57d59b912f3d8e9f53bbd7bfb88",
       "checks": [
         {
-          "name": "accepted_base_compat_handoff_170",
+          "name": "git_transport_noninteractive_tests",
           "status": "passed"
         },
         {
-          "name": "fa1_mcp_exact_payload_budget",
+          "name": "memoria_core_2_dep_boundary",
           "status": "passed"
         },
         {
-          "name": "fa2_measured_cost_ms_invariance",
-          "status": "passed"
-        },
-        {
-          "name": "fa3_grant_clock_fail_closed",
-          "status": "passed"
-        },
-        {
-          "name": "fa4_ibc_budget",
-          "status": "passed"
-        },
-        {
-          "name": "fa5_outcome_dag_depth_origin_stop",
-          "status": "passed"
-        },
-        {
-          "name": "fa6_ibc_active_grant_policy",
-          "status": "passed"
-        },
-        {
-          "name": "fa7_composite_origin_and_partial_cycle",
-          "status": "passed"
-        },
-        {
-          "name": "fa8_withdrawn_restricted_reference_no_leak",
-          "status": "passed"
-        },
-        {
-          "name": "fa9_unscoped_withdrawn_reference_project_isolation",
-          "status": "passed"
-        },
-        {
-          "name": "handoff_170",
-          "status": "passed"
-        },
-        {
-          "name": "negative_regression_288_before_fix",
-          "status": "failed"
-        },
-        {
-          "name": "negative_regression_305_before_fix",
-          "status": "failed"
-        },
-        {
-          "name": "qualification_170_bounded_handoff",
-          "status": "passed"
-        },
-        {
-          "name": "qualification_223_227",
-          "status": "passed"
-        },
-        {
-          "name": "qualification_230_outcome_recall",
-          "status": "passed"
-        },
-        {
-          "name": "qualification_243_244_lifecycle_and_mcp",
-          "status": "passed"
-        },
-        {
-          "name": "qualification_308_section_c",
-          "status": "passed"
-        },
-        {
-          "name": "reg1_ibc_advisories_and_citations",
-          "status": "passed"
-        },
-        {
-          "name": "rg1_evaluate_view_first_row",
-          "status": "passed"
-        },
-        {
-          "name": "rg2_scope_constrained_redaction",
-          "status": "passed"
-        },
-        {
-          "name": "rg6_negative_now_unix_grant_fail_closed",
+          "name": "red_before_green_320_reproduced",
           "status": "passed"
         }
       ],
-      "current_phase": "verify",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+            "detail": "trajectory:branch_01MB5V1VJMCGSGKX3CXEKT50P8",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
-          },
-          {
-            "detail": "trajectory:branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
-            "event_id": "event:8",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
-            "kind": "trajectory_step_recorded",
-            "sequence": 8
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 8,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB5C8FMX2FDV5K2SH9DCMVJX": {
+          "branch_01MB5V1VJMCGSGKX3CXEKT50P8": {
             "evidence_only": true,
-            "id": "branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
-            "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+            "id": "branch_01MB5V1VJMCGSGKX3CXEKT50P8",
+            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
             "steps": [
               {
-                "action": "verify",
+                "action": "verification",
+                "command": "cargo tree --locked -p memoria-core --depth 1",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/views.rs",
-                  "src/mcp.rs",
-                  "tests/qualification_170_bounded_handoff.rs",
-                  "tests/qualification_230_outcome_recall.rs",
-                  "tests/handoff_170.rs",
-                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
-                  "crates/memoria-core/src/views.rs",
-                  "src/mcp.rs",
-                  "tests/qualification_170_bounded_handoff.rs",
-                  "tests/qualification_230_outcome_recall.rs",
-                  "tests/handoff_170.rs",
-                  "docs/benchmarks/issue-230-outcome-recall-experiment.md",
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/git_transport/control.rs",
+                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/tests/git_transport_noninteractive.rs",
                   ".decapod/managed/specs/INTENT.md",
                   ".decapod/managed/specs/ARCHITECTURE.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed."
+                  "Red baseline on unmodified 602156c: envprobe failed (unset|unset != 0|never) and the ephemeral loopback HTTP 401 Basic test blocked >60s prompting for interactive terminal credentials. After centralizing non_interactive_git_command() with unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 git_transport subprocess helpers (re-applied after caller envs in git_in_dir_with_env), crates/memoria-core/tests/git_transport_noninteractive.rs (2/2) and staged_control_sync_and_host_local.rs (7/7) pass with GIT_TERMINAL_PROMPT and GCM_INTERACTIVE unset; cargo tree confirms strictly 2 deps (serde, serde_json)."
                 ],
                 "proof_refs": [
-                  "negative_regression_305_before_fix",
-                  "negative_regression_288_before_fix",
-                  "qualification_170_bounded_handoff",
-                  "qualification_230_outcome_recall",
-                  "handoff_170"
+                  "red_before_green_320_reproduced",
+                  "git_transport_noninteractive_tests",
+                  "memoria_core_2_dep_boundary"
                 ],
                 "scope": [
-                  "root"
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:5",
-                "observations": [
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
-                  "tests/handoff_170.rs",
-                  "tests/qualification_170_bounded_handoff.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  "Restored 100% struct-literal compatibility for ScopedContextPackRequest via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget; reverted tests/handoff_170.rs; verified 5/5 handoff_170, 7/7 qualification_170_bounded_handoff, and 4/4 qualification_230_outcome_recall pass."
-                ],
-                "proof_refs": [
-                  "accepted_base_compat_handoff_170",
-                  "qualification_170_bounded_handoff",
-                  "qualification_230_outcome_recall"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/engine.rs",
-                  "src/mcp.rs",
-                  "tests/qualification_170_bounded_handoff.rs",
-                  "tests/qualification_230_outcome_recall.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass."
-                ],
-                "proof_refs": [
-                  "fa1_mcp_exact_payload_budget",
-                  "fa2_measured_cost_ms_invariance",
-                  "fa3_grant_clock_fail_closed",
-                  "fa4_ibc_budget",
-                  "fa5_outcome_dag_depth_origin_stop",
-                  "rg1_evaluate_view_first_row",
-                  "rg2_scope_constrained_redaction",
-                  "handoff_170",
-                  "qualification_243_244_lifecycle_and_mcp",
-                  "qualification_223_227"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "crates/memoria-core/src/views.rs",
-                  "tests/qualification_170_bounded_handoff.rs",
-                  "tests/qualification_230_outcome_recall.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "Added negative-case-first regressions for FA-6, FA-7, FA-8, and RG-6, implemented all 4 fixes, and verified 45/45 tests pass across handoff_170 (5/5), qualification_170_bounded_handoff (16/16), qualification_230_outcome_recall (6/6), qualification_243_244_lifecycle_and_mcp (12/12), and knowledge_qualification::qualification_223_227 (6/6)."
-                ],
-                "proof_refs": [
-                  "fa6_ibc_active_grant_policy",
-                  "fa7_composite_origin_and_partial_cycle",
-                  "fa8_withdrawn_restricted_reference_no_leak",
-                  "rg6_negative_now_unix_grant_fail_closed",
-                  "handoff_170",
-                  "qualification_170_bounded_handoff",
-                  "qualification_230_outcome_recall",
-                  "qualification_243_244_lifecycle_and_mcp",
-                  "qualification_223_227"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 7,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "custody_event_id": "event:8",
-                "observations": [
-                  "crates/memoria-core/src/views.rs",
-                  "tests/qualification_170_bounded_handoff.rs",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "Added negative-case-first regressions for REG-1 (IBC dependency_advisories/non_propagating_citations field names and nested changed_upstreams filtering) and FA-9 (strict project:<proj> membership on withdrawn NodeKind::Reference), implemented both fixes, and verified 48/48 tests pass."
-                ],
-                "proof_refs": [
-                  "reg1_ibc_advisories_and_citations",
-                  "fa9_unscoped_withdrawn_reference_project_isolation",
-                  "handoff_170",
-                  "qualification_170_bounded_handoff",
-                  "qualification_230_outcome_recall",
-                  "qualification_243_244_lifecycle_and_mcp",
-                  "qualification_223_227",
-                  "qualification_308_section_c"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 8,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [],
+      "declared_commands": [
+        "cargo tree --locked -p memoria-core --depth 1",
+        "env -u GIT_TERMINAL_PROMPT -u GCM_INTERACTIVE cargo test --locked -p memoria-core --test git_transport_noninteractive --test staged_control_sync_and_host_local -- --nocapture"
+      ],
       "destination": "pull request",
       "evidence": [
-        "Added negative-case-first regressions for FA-1..FA-5 and RG-1..RG-2, implemented all fixes, verified 5/5 handoff_170, 13/13 qualification_170_bounded_handoff, 5/5 qualification_230_outcome_recall, 12/12 qualification_243_244_lifecycle_and_mcp, and 6/6 qualification_223_227 pass.",
-        "Added negative-case-first regressions for FA-6, FA-7, FA-8, and RG-6, implemented all 4 fixes, and verified 45/45 tests pass across handoff_170 (5/5), qualification_170_bounded_handoff (16/16), qualification_230_outcome_recall (6/6), qualification_243_244_lifecycle_and_mcp (12/12), and knowledge_qualification::qualification_223_227 (6/6).",
-        "Added negative-case-first regressions for REG-1 (IBC dependency_advisories/non_propagating_citations field names and nested changed_upstreams filtering) and FA-9 (strict project:<proj> membership on withdrawn NodeKind::Reference), implemented both fixes, and verified 48/48 tests pass.",
-        "Negative regressions reproduced before fixes (EXIT_305=101 delivered_bytes<=bytes failed; EXIT_288=101 verified_by from ci falsely admitted); after fixes qualification_170_bounded_handoff 7/7 passed, qualification_230_outcome_recall 4/4 passed, handoff_170 5/5 passed.",
-        "Restored 100% struct-literal compatibility for ScopedContextPackRequest via additive PayloadBoundedContextPackRequest and build_scoped_context_pack_with_payload_budget; reverted tests/handoff_170.rs; verified 5/5 handoff_170, 7/7 qualification_170_bounded_handoff, and 4/4 qualification_230_outcome_recall pass."
+        "Red baseline on unmodified 602156c: envprobe failed (unset|unset != 0|never) and the ephemeral loopback HTTP 401 Basic test blocked >60s prompting for interactive terminal credentials. After centralizing non_interactive_git_command() with unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 git_transport subprocess helpers (re-applied after caller envs in git_in_dir_with_env), crates/memoria-core/tests/git_transport_noninteractive.rs (2/2) and staged_control_sync_and_host_local.rs (7/7) pass with GIT_TERMINAL_PROMPT and GCM_INTERACTIVE unset; cargo tree confirms strictly 2 deps (serde, serde_json)."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/views.rs",
-        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
-        "src/mcp.rs",
-        "tests/handoff_170.rs",
-        "tests/qualification_170_bounded_handoff.rs",
-        "tests/qualification_230_outcome_recall.rs"
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/src/git_transport/control.rs",
+        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
       ],
-      "intent_id": "intent:change_01MB5C8FD7AFXRTYAVTCWQFP7X",
+      "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
       "modified_files": [
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/VALIDATION.md",
-        "crates/memoria-core/src/engine.rs",
-        "crates/memoria-core/src/views.rs",
-        "docs/benchmarks/issue-230-outcome-recall-experiment.md",
-        "src/main.rs",
-        "src/mcp.rs",
-        "tests/handoff_170.rs",
-        "tests/qualification_170_bounded_handoff.rs",
-        "tests/qualification_230_outcome_recall.rs"
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/tests/git_transport_noninteractive.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
       ],
-      "run_id": "branch_01MB5C8FMX2FDV5K2SH9DCMVJX",
+      "run_id": "branch_01MB5V1VJMCGSGKX3CXEKT50P8",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "feat_01mb56s78zq330k0",
+      "task_id": "code_01mb50wsgb97efjt",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

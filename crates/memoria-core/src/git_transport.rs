@@ -25,9 +25,27 @@ static STAGING_SEQ: AtomicU64 = AtomicU64::new(1);
 
 pub const ZERO_OID: &str = "0000000000000000000000000000000000000000";
 
+/// Non-interactive Git environment defaults injected unconditionally onto every
+/// `git_transport` subprocess via per-`Command::env` (thread-safe, zero process-global
+/// env mutation; prevents `git-remote-https` and Git Credential Manager from opening
+/// `/dev/tty` and hanging indefinitely in headless CI or containers, #320).
+const NON_INTERACTIVE_GIT_ENVS: [(&str, &str); 2] = [
+    ("GIT_TERMINAL_PROMPT", "0"),
+    ("GCM_INTERACTIVE", "never"),
+];
+
 /// Returns the configured Git executable (`MEMORIA_GIT_BIN` or `"git"`).
 pub fn git_binary() -> String {
     std::env::var("MEMORIA_GIT_BIN").unwrap_or_else(|_| "git".to_string())
+}
+
+fn non_interactive_git_command() -> Command {
+    let mut cmd = Command::new(git_binary());
+    cmd.arg("--no-replace-objects");
+    for &(k, v) in &NON_INTERACTIVE_GIT_ENVS {
+        cmd.env(k, v);
+    }
+    cmd
 }
 
 /// Returns `true` iff `path` is a bare Git repository (`HEAD`, `objects/`, `refs/`).
@@ -42,27 +60,32 @@ pub fn is_git_repository(path: &Path) -> bool {
 }
 
 /// Run a Git command explicitly scoped to `repo_root` with optional stdin bytes.
-/// Uses `MEMORIA_GIT_BIN`, `--no-replace-objects`, and deadlock-safe threaded stdin
-/// writing above 32 KiB.
+/// Uses `MEMORIA_GIT_BIN`, `--no-replace-objects`, unconditional non-interactive
+/// `GIT_TERMINAL_PROMPT=0` / `GCM_INTERACTIVE=never` subprocess envs (#320), and
+/// deadlock-safe concurrent threaded stdin streaming (#299).
 pub fn git_in_dir(repo_root: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
     git_in_dir_with_env(repo_root, args, input, &[])
 }
 
 /// Run a Git command explicitly scoped to `repo_root` with extra environment variables.
+/// Unconditionally injects `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` per
+/// subprocess via `Command::env` so callers cannot accidentally re-enable interactive prompts (#320).
 pub fn git_in_dir_with_env(
     repo_root: &Path,
     args: &[&str],
     input: &[u8],
     envs: &[(&str, &str)],
 ) -> Result<Vec<u8>> {
-    let mut cmd = Command::new(git_binary());
+    let mut cmd = non_interactive_git_command();
     cmd.current_dir(repo_root)
-        .arg("--no-replace-objects")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     for &(k, v) in envs {
+        cmd.env(k, v);
+    }
+    for &(k, v) in &NON_INTERACTIVE_GIT_ENVS {
         cmd.env(k, v);
     }
     let mut child = cmd.spawn().map_err(|e| format!("spawn git failed: {e}"))?;
@@ -123,9 +146,8 @@ impl GitBatchReader {
                 repo_root.display()
             ));
         }
-        let mut child = Command::new(git_binary())
+        let mut child = non_interactive_git_command()
             .current_dir(repo_root)
-            .arg("--no-replace-objects")
             .args(["cat-file", "--batch"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -260,9 +282,9 @@ pub fn partial_clone_blobless(
         .ok_or("destination path contains non-UTF-8 characters")?;
     args.push(dest_str);
 
-    let out = Command::new(git_binary())
-        .arg("--no-replace-objects")
+    let out = non_interactive_git_command()
         .args(&args)
+        .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("git clone --filter=blob:none failed: {e}"))?;
     if !out.status.success() {
@@ -866,9 +888,8 @@ pub fn is_commit_ancestor(
 ) -> Result<bool> {
     validate_oid(ancestor_oid)?;
     validate_oid(descendant_oid)?;
-    let out = Command::new(git_binary())
+    let out = non_interactive_git_command()
         .current_dir(repo_root)
-        .arg("--no-replace-objects")
         .args(["merge-base", "--is-ancestor", ancestor_oid, descendant_oid])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -1,3 +1,7 @@
+## Non-interactive `memoria_core::git_transport` contract (#320)
+
+Public function signatures in `memoria_core::git_transport` (`git_in_dir`, `git_in_dir_with_env`, `GitBatchReader::open`, `partial_clone_blobless`, `fetch_targeted_refs`, `sync_control_refs_staged`, `is_commit_ancestor`) remain unchanged. Every spawned `git` subprocess unconditionally receives `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` (including overriding any `GIT_TERMINAL_PROMPT` or `GCM_INTERACTIVE` entries passed in `git_in_dir_with_env` `envs`), ensuring unauthenticated HTTP/HTTPS remotes fail fast with a non-zero Git error (`terminal prompts disabled` / auth failure) instead of blocking on `/dev/tty`.
+
 ## Strict Context-Pack Budget & Recipient Payload Fields (#305)
 
 Both `ContextPackRequest` and `ScopedContextPackRequest` (`crates/memoria-core/src/views.rs`) retain 100% struct-literal compatibility; strictly-additive `PayloadBoundedContextPackRequest`, `ContextPackExecutionOptions`, `build_scoped_context_pack_with_payload_budget`, `build_scoped_context_pack_with_options` (`crates/memoria-core/src/views.rs`, mirrored on `MemoriaEngine` in `crates/memoria-core/src/engine.rs`), CLI `context-pack` (`src/main.rs`), and native stdio MCP `memoria_context_pack` (`src/mcp.rs`, `ALLOWED_CONTEXT_PACK_ARGS`) accept optional `max_payload_bytes: Option<usize>` (and permit `max_bytes: 0` / `max_items: 0` over MCP to exercise zero-item incomplete disclosure cleanly, pinned into `query_digest`):
@@ -349,8 +353,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
