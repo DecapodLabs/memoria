@@ -67,18 +67,34 @@ memoria snapshot HEAD pre-migration-2026
 ```
 
 ### Clean-Room Recovery (`memoria recover`)
-Your entire knowledge graph lives in `note-data/` inside Git. Derived caches under `<git-common-dir>/memoria/` (`index/`, `archive/`, `inbox/`) are strictly disposable.
 
-To verify a backup or recover onto a brand-new machine:
+An agent can check a saved snapshot in an empty directory on a second machine. Install a verified Memoria release separately on both machines. A private knowledge store can contain only data, so it need not contain the Rust project that builds the CLI.
+
+On the source machine, keep the `commit` and `tree` values returned by the snapshot above in an independent, trusted record. Also save a current answer and its source citation for comparison. A snapshot tag is local until transferred. From the source store, put the snapshot and its reachable Git history in a new private bundle outside the store.
 
 ```bash
-git clone git@github.com:<your-username>/memoria.git
-cd memoria
-cargo build --release --locked
-memoria recover HEAD <expected-note-data-tree-oid>
+git bundle create ../memoria-backup.bundle refs/tags/memoria/pre-migration-2026
 ```
 
-`memoria recover` verifies the exact `note-data` tree OID and validates every graph invariant without needing any prior cache or Decapod state.
+Protect the bundle like the original store. It may include superseded or sensitive history. This example saves one snapshot. Inventory and back up other required refs, pending proposals, attachments stored elsewhere and machine-local material separately.
+
+On the second machine, place the bundle in a new private directory. Set `EXPECTED_COMMIT` and `EXPECTED_TREE` from the independent record. Run the following from that directory with a fresh destination. This example assumes the same Git object format on both machines.
+
+```bash
+set -eu
+: "${EXPECTED_COMMIT:?Use the original snapshot commit}"
+: "${EXPECTED_TREE:?Use the original note-data tree}"
+tag=refs/tags/memoria/pre-migration-2026
+mkdir restored-notes
+git init -q restored-notes
+git -C restored-notes fetch --no-tags ../memoria-backup.bundle "$tag:$tag"
+test "$(git -C restored-notes rev-parse --verify "$tag^{commit}")" = "$EXPECTED_COMMIT"
+test "$(git -C restored-notes rev-parse --verify "$EXPECTED_COMMIT:note-data")" = "$EXPECTED_TREE"
+git -C restored-notes checkout --quiet --detach "$EXPECTED_COMMIT"
+memoria --store restored-notes recover "$EXPECTED_COMMIT" "$EXPECTED_TREE"
+```
+
+Stop if any check fails. Keep the original backup and expected identifiers intact. A passing `recover` checks the graph against the recorded tree. It does not establish search readiness or remote synchronization. Repeat the saved query pinned to the same revision, compare the answer and source citation, and confirm that any withdrawn claim stays out of current results before resuming writes.
 
 ### Age-Based Local Archival (`memoria archive`)
 Create atomic `.tar.gz` archives of older records under `<git-common-dir>/memoria/` (outside `note-data/`):

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "accepted_commit": "79eecfdcfc6b97b9984c1fb3debdc98e6ab4fb76",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,41 +140,77 @@
     }
   },
   "change": {
-    "id": "change_01MB57476FYQYHV0GRC411SGDV",
-    "base_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "id": "change_memoria_316_317_319_303",
+    "base_commit": "79eecfdcfc6b97b9984c1fb3debdc98e6ab4fb76",
     "target_base": "origin/main"
+  },
+  "claims": {
+    "claim-303": {
+      "statement": "Clean-room bundle recovery guide in docs/sync-backup-and-migration.md verified in SHA-1 and SHA-256 disposable stores",
+      "falsifier": "Bundle restore fails to verify expected commit/tree or fails post-recovery memoria recover and recall in SHA-1 or SHA-256 stores",
+      "status": "supported",
+      "proof_refs": [
+        "docs/sync-backup-and-migration.md:SHA-1+SHA-256 clean-room bundle recovery verified"
+      ]
+    },
+    "claim-316": {
+      "statement": "Glacier v1 rank, recall, and MCP memoria_recall suppress withdrawn notes consistently with evidence while preserving active neighbors, replacements, and pre-withdrawal historical recall",
+      "falsifier": "Any withdrawn note appears in Glacier v1 rank hits or as applicability=current in pinned/unpinned/MCP recall, or active neighbor/replacement/historical recall fails",
+      "status": "supported",
+      "proof_refs": [
+        "hall_recall.py:#316 PASS",
+        "tests/regression_316_317_319.rs::issue_316_glacier_v1_withdrawn_note_suppressed_in_rank_recall_and_mcp"
+      ]
+    },
+    "claim-317": {
+      "statement": "Ordinary remember populates known_at and bitemporal_recall excludes late evidence and missing-known_at legacy records under as_of_known",
+      "falsifier": "A replacement note captured after cutoff leaks into earlier as_of_known recall, or a legacy record without known_at is inferred to be known before cutoff",
+      "status": "supported",
+      "proof_refs": [
+        "hall_recall.py:#317 PASS",
+        "tests/regression_316_317_319.rs::issue_317_bitemporal_known_at_populated_and_missing_known_at_excluded"
+      ]
+    },
+    "claim-319": {
+      "statement": "Ordinary Git sync preflights checkout safety, reports incomplete checkouts and pending-ref cleanup failures, repairs safe incomplete checkouts on equal-tip retry, preserves unrelated edits and locks, and handles bare/detached/two-writer stores",
+      "falsifier": "index.lock or conflicting note-data edit is silently overwritten or deleted, checkout failure is silently discarded, equal-tip retry fails to repair a safe stale checkout, or pending-ref cleanup failure is hidden",
+      "status": "supported",
+      "proof_refs": [
+        "tests/regression_316_317_319.rs::issue_319_ordinary_git_sync_preflight_repair_local_edits_bare_detached_and_cleanup"
+      ]
+    }
   },
   "checkpoints": [
     {
-      "id": "decision321",
-      "summary": "Require a matching accepted tip for single-decision CLI and MCP reads (#321)",
-      "input_digest": "sha256:9e0488e7cdb815579da484e2eee0d61f8d4fa44bfcd665ce2a173ab66eb87eaf"
+      "id": "cp-memoria-316-317-319-303-79eecfd",
+      "summary": "Rebased on origin/main 79eecfd with canonical 0.207.0 entrypoints, claims, trajectory, plan, and spec reviews",
+      "input_digest": "sha256:5b0a8e9e2b5949bc20fdc96dacf995bede41300d51b38c9293a06b41715c27e5"
     },
     {
-      "id": "decision321parser",
-      "summary": "Use the existing operations result type and reject unconsumed view arguments",
-      "input_digest": "sha256:906828302a1dd6b2a689f47cabd71b81d31b4f68f1528c61a9e13aa61fa0fcfb"
+      "id": "cp-memoria-316-317-319-303-bound",
+      "summary": "Bound trajectory to task bugs_01mb4t8dsfvs3m4h and ready for full containerized decapod validate",
+      "input_digest": "sha256:ab435f6c5d4ba51b8e71ff0da8af569c1203fc44eb1234740e631d46c8c082a8"
     }
   ],
   "intents": {
-    "intent:change_01MB57476FYQYHV0GRC411SGDV": {
+    "intent:run_memoria_316_317_319_303": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Current claimed task and isolated work branch"
+        "Public DecapodLabs/memoria repository; isolated worktree from origin/main 79eecfd; zero private identifiers"
       ],
       "constraints": [
-        "root"
+        "crates/memoria-core/src/glacier_cli.rs,crates/memoria-core/src/bitemporal.rs,src/ops.rs,src/sync.rs,docs/sync-backup-and-migration.md,tests/regression_316_317_319.rs,.decapod/managed/specs/*"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+      "id": "intent:run_memoria_316_317_319_303",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
-      "refined_intent": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
+      "raw_intent": "Fix Glacier v1 withdrawal recall/rank (#316), bitemporal known_at default (#317), recoverable Git sync (#319), and clean-room recovery guide (#303)",
+      "refined_intent": "Suppress withdrawn Glacier v1 notes in rank/recall/MCP, populate known_at on ordinary remember and exclude missing known_at under as_of_known, make ordinary Git sync preflight/repair/report checkout and cleanup states safely, and apply clean-room bundle recovery guide",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -187,7 +223,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
+      "intent": "Fix Glacier v1 withdrawal recall/rank (#316), bitemporal known_at default (#317), recoverable Git sync (#319), and clean-room recovery guide (#303)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -197,76 +233,84 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed ARCHITECTURE for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
-          "spec_material_hash": "0b578c9bfc55f03c6dd0d93e70b898f0a96b8822bdb45d04bd4ed6906e39175b"
+          "reason": "Verified ARCHITECTURE.md against rebased 79eecfd candidate for #316, #317, #319, and #303",
+          "reviewed_code_fingerprint": "73ca574548a6a87bb74babc81659723df5906000ecff9f59c3a5d27609571a92",
+          "reviewed_diff_fingerprint": "e27fad1846eba6667282b6b5ec1185cb6c56de90e48e8fdef9ddee7643466dd5",
+          "spec_material_hash": "2f6ecaf53ba65a9ca490273c6e2f14ab65576d668fba90ed554de85e452f8068"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
-          "spec_material_hash": "e6d6f3f1e5aa9ec0f0909c183d4161e57d7438aa5785f09a9f28994758932dfb"
+          "reason": "Verified INTERFACES.md against rebased 79eecfd candidate for #317 and #319",
+          "reviewed_code_fingerprint": "73ca574548a6a87bb74babc81659723df5906000ecff9f59c3a5d27609571a92",
+          "reviewed_diff_fingerprint": "e27fad1846eba6667282b6b5ec1185cb6c56de90e48e8fdef9ddee7643466dd5",
+          "spec_material_hash": "e92a5035a38cc07eb2ff84e71b206365ac631bbc69dd58c9705f19f0d8c30698"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
-          "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
+          "reason": "Verified OPERATIONS.md against rebased 79eecfd candidate for #303 and #319",
+          "reviewed_code_fingerprint": "73ca574548a6a87bb74babc81659723df5906000ecff9f59c3a5d27609571a92",
+          "reviewed_diff_fingerprint": "e27fad1846eba6667282b6b5ec1185cb6c56de90e48e8fdef9ddee7643466dd5",
+          "spec_material_hash": "329e04b61f4a5735b3d2af5aa0687ccd7489f67b7b14f375ad96fc21ca01c89c"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
+          "reason": "Verified SECURITY.md against rebased 79eecfd candidate: strengthens withdrawal suppression, hindsight-leak prevention, and lock/edit preservation",
+          "reviewed_code_fingerprint": "73ca574548a6a87bb74babc81659723df5906000ecff9f59c3a5d27609571a92",
+          "reviewed_diff_fingerprint": "e27fad1846eba6667282b6b5ec1185cb6c56de90e48e8fdef9ddee7643466dd5",
           "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
+      "title": "Fix Glacier v1 withdrawal recall/rank (#316), bitemporal known_at default (#317), recoverable Git sync (#319), and clean-room recovery guide (#303)",
       "todo_ids": [
-        "cicd_01mb5737yjkqbjxh"
+        "bugs_01mb4t8dsfvs3m4h"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798693634Z"
+      "updated_at": "1798701236Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Public DecapodLabs/memoria repository; isolated worktree from origin/main 79eecfd; zero private identifiers"
       ],
-      "artifact_hash": "sha256:d7738b8b6d70f536f2e62861295ae986d112134da5e4b5f10d2b08612ea35f9c",
+      "artifact_hash": "sha256:72f8423da160def0820a5e1aeafb8824858955c5322f18c17d38edba71cc67b4",
       "checks": [
         {
-          "name": "git-diff",
+          "name": "clean_room_bundle_recovery_sha1_sha256",
+          "status": "passed"
+        },
+        {
+          "name": "hall_recall_316_317",
+          "status": "passed"
+        },
+        {
+          "name": "regression_316_317_319",
           "status": "passed"
         }
       ],
-      "current_phase": "intent",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "intent_id": "intent:run_memoria_316_317_319_303",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "intent_id": "intent:run_memoria_316_317_319_303",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB5747CPJGRRW6TQ3QQ3626C",
+            "detail": "trajectory:run_memoria_316_317_319_303",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "intent_id": "intent:run_memoria_316_317_319_303",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -275,28 +319,34 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB5747CPJGRRW6TQ3QQ3626C": {
+          "run_memoria_316_317_319_303": {
             "evidence_only": true,
-            "id": "branch_01MB5747CPJGRRW6TQ3QQ3626C",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "id": "run_memoria_316_317_319_303",
+            "intent_id": "intent:run_memoria_316_317_319_303",
             "steps": [
               {
                 "action": "trajectory.record",
-                "command": "git diff --check",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/corrections.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
                   "src/ops.rs",
-                  "tests/lifecycle_preview_298_251_252_qual.rs"
+                  "src/sync.rs",
+                  "docs/sync-backup-and-migration.md",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "src/ops.rs",
+                  "src/sync.rs",
+                  "docs/sync-backup-and-migration.md",
+                  "tests/regression_316_317_319.rs"
                 ],
                 "proof_refs": [
-                  "git-diff"
+                  "hall_recall_316_317",
+                  "regression_316_317_319",
+                  "clean_room_bundle_recovery_sha1_sha256"
                 ],
                 "scope": [
-                  "root"
+                  "crates/memoria-core/src/glacier_cli.rs,crates/memoria-core/src/bitemporal.rs,src/ops.rs,src/sync.rs,docs/sync-backup-and-migration.md,tests/regression_316_317_319.rs,.decapod/managed/specs/*"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -305,32 +355,32 @@
           }
         }
       },
-      "declared_commands": [
-        "git diff --check"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [],
       "inspected_files": [
-        "crates/memoria-core/src/corrections.rs",
-        "crates/memoria-core/src/epistemic.rs"
-      ],
-      "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
-      "modified_files": [
-        "src/main.rs",
-        "src/mcp.rs",
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "docs/sync-backup-and-migration.md",
         "src/ops.rs",
-        "tests/lifecycle_preview_298_251_252_qual.rs"
+        "src/sync.rs"
       ],
-      "next_transitions": [
-        "Refine plan and declare falsifiable checks"
+      "intent_id": "intent:run_memoria_316_317_319_303",
+      "modified_files": [
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "docs/sync-backup-and-migration.md",
+        "src/ops.rs",
+        "src/sync.rs",
+        "tests/regression_316_317_319.rs"
       ],
       "repo_scope": [
-        "root"
+        "crates/memoria-core/src/glacier_cli.rs,crates/memoria-core/src/bitemporal.rs,src/ops.rs,src/sync.rs,docs/sync-backup-and-migration.md,tests/regression_316_317_319.rs,.decapod/managed/specs/*"
       ],
-      "run_id": "branch_01MB5747CPJGRRW6TQ3QQ3626C",
+      "run_id": "run_memoria_316_317_319_303",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mb5737yjkqbjxh",
+      "task_id": "bugs_01mb4t8dsfvs3m4h",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

@@ -1663,6 +1663,18 @@ fn remember_attempt_with_opts(
         None
     };
 
+    let mut bitemporal = BTreeMap::new();
+    bitemporal.insert(
+        first_id,
+        crate::bitemporal::BitemporalRecord {
+            temporal: crate::bitemporal::TemporalEnvelope {
+                known_at: Some(crate::bitemporal::TemporalPoint::exact(ts as i64)),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
+
     let do_sync = req.sync.unwrap_or(true);
     let cap = Capture {
         version: VERSION,
@@ -1674,7 +1686,7 @@ fn remember_attempt_with_opts(
         rename_labels: BTreeMap::new(),
         attention: BTreeMap::new(),
         attachments: BTreeMap::new(),
-        bitemporal: BTreeMap::new(),
+        bitemporal,
         auxiliary,
         nodes,
         archive_now: None,
@@ -2891,11 +2903,7 @@ pub fn recall(req: RecallRequest) -> Result<Value> {
         .and_then(Value::as_array)
         .cloned()
         .ok_or("missing ranking results")?;
-    let snap = if crate::glacier_cli::is_glacier_commit(&commit) {
-        None
-    } else {
-        Some(Snapshot::load(&commit).map_err(|_| "invalid snapshot at pinned revision")?)
-    };
+    let snap = Some(Snapshot::load(&commit).map_err(|_| "invalid snapshot at pinned revision")?);
 
     // If lexical/hybrid ranking returned no hits, check label postings for query tokens
     // (e.g., "What was that comic I saved?" when "comic" is a label rather than payload prose).

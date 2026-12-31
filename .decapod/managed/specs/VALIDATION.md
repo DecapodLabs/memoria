@@ -234,15 +234,15 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (7): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release-cut.yml`, `.github/workflows/release.yml`
-- Integration test targets (72): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/capture_and_lineage/bare_init_and_provision_private_273.rs`, `tests/capture_and_lineage/capture_latency.rs`, `tests/capture_and_lineage/cli_get_and_stdin_219_220.rs`, `tests/capture_and_lineage/ingest.rs`, `tests/capture_and_lineage/lifecycle.rs`, `tests/capture_and_lineage/lineage_and_edges.rs`, `tests/capture_and_lineage/lineage_qualification.rs`, `tests/capture_and_lineage/main.rs`, `tests/capture_and_lineage/mandatory_classification_186_127.rs`, `tests/capture_and_lineage/versioned_scoped_edits_171.rs`, `tests/cli_and_distribution/dependency_review.rs`, `tests/cli_and_distribution/main.rs`, `tests/cli_and_distribution/mascot.rs`, `tests/cli_and_distribution/ops_and_docs_142_144.rs`, (+56 more)
+- Integration test targets (73): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/capture_and_lineage/bare_init_and_provision_private_273.rs`, `tests/capture_and_lineage/capture_latency.rs`, `tests/capture_and_lineage/cli_get_and_stdin_219_220.rs`, `tests/capture_and_lineage/ingest.rs`, `tests/capture_and_lineage/lifecycle.rs`, `tests/capture_and_lineage/lineage_and_edges.rs`, `tests/capture_and_lineage/lineage_qualification.rs`, `tests/capture_and_lineage/main.rs`, `tests/capture_and_lineage/mandatory_classification_186_127.rs`, `tests/capture_and_lineage/versioned_scoped_edits_171.rs`, `tests/cli_and_distribution/dependency_review.rs`, `tests/cli_and_distribution/main.rs`, `tests/cli_and_distribution/mascot.rs`, `tests/cli_and_distribution/ops_and_docs_142_144.rs`, (+57 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `73ca574548a6a87bb74babc81659723df5906000ecff9f59c3a5d27609571a92`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
