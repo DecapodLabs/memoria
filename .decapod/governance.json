@@ -160,6 +160,11 @@
       "id": "cp-mem-320-impl",
       "summary": "Inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally across all memoria_core::git_transport subprocess helpers with red-before-green HTTP 401 Basic and env-override regression tests (#320).",
       "input_digest": "sha256:07c02a8325b9a7e6b68b776ea32fa2e11464760ebbc803b96eea65a089ed081c"
+    },
+    {
+      "id": "cp-mem-320-reviews-fcb0594",
+      "summary": "Bound all 4 canonical spec reviews to #320 implementation commit fcb0594.",
+      "input_digest": "sha256:3fb1613995368affd181d2340866bbd318ed25551b6b9457ecc367ae69c5d5ce"
     }
   ],
   "intents": {
@@ -201,6 +206,40 @@
         "cargo test --locked -p memoria-core --test staged_control_sync_and_host_local"
       ],
       "schema_version": "1.1.0",
+      "spec_reviews": [
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/ARCHITECTURE.md",
+          "reason": "Documented non_interactive_git_command() and unconditional per-Command::env injection of GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 subprocess call sites in crates/memoria-core/src/git_transport.rs (fcb0594).",
+          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
+          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
+          "spec_material_hash": "2457919b6ce9d151bd74e6c0c29f018b73517ae6fa6e7a4d4cdf4e28679e63f7"
+        },
+        {
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/INTERFACES.md",
+          "reason": "Documented unchanged memoria_core::git_transport public signatures with unconditional non-interactive subprocess env guarantees and fail-fast HTTP 401 behavior (fcb0594).",
+          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
+          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
+          "spec_material_hash": "0c1f2fac4386b719e65f52d53f2d3363f2b0c95c40523368bc66be8cf387fa16"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Existing required proof lanes and container toolchain closures remain unchanged; new #320 regression tests run inside memoria-journey-fixture (fcb0594).",
+          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
+          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
+          "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
+        },
+        {
+          "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/SECURITY.md",
+          "reason": "Non-interactive prompt suppression strengthens headless fail-closed safety without relaxing any repository, credential, or custody boundary (fcb0594).",
+          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
+          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
+          "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
+        }
+      ],
       "state": "APPROVED",
       "stop_conditions": [],
       "title": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
@@ -209,7 +248,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798686921Z"
+      "updated_at": "1798687339Z"
     },
     "trajectory": {
       "active_boundaries": [
