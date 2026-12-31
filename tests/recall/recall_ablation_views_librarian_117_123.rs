@@ -163,6 +163,20 @@ fn issue_117_search_turns_filters_handoff_and_inert_instructions() {
 }
 
 #[test]
+fn issue_323_reused_trigrams_match_independent_document_scores() {
+    use memoria::retrieval::{packed_trigram_cosine, packed_trigrams};
+    use std::collections::HashMap;
+
+    let (query, norm) = packed_trigrams("renewal window");
+    let mut reused = HashMap::new();
+    for text in ["renewal window", "unrelated", "", "東京", "window", "renewal window"] {
+        let score = packed_trigram_cosine(&query, norm, &[text], &mut reused);
+        let fresh = packed_trigram_cosine(&query, norm, &[text], &mut HashMap::new());
+        assert_eq!(score, fresh, "residual counts for {text:?}");
+    }
+}
+
+#[test]
 fn issue_118_frozen_threshold_retrieval_ablation_benchmark() {
     let report = run_retrieval_ablation(None);
     assert_eq!(report.results.len(), 6);
@@ -182,8 +196,13 @@ fn issue_118_frozen_threshold_retrieval_ablation_benchmark() {
 
     assert_eq!(baseline.abstention_errors, 0);
     assert_eq!(full_rrf.abstention_errors, 0);
-    assert!(baseline.within_budget);
-    assert!(full_rrf.within_budget);
+    for result in [baseline, full_rrf] {
+        assert!(
+            result.within_budget,
+            "retrieval budget exceeded: {result:?}, limits={:?}",
+            report.budgets
+        );
+    }
     assert!(baseline.blocks_read_hot > 0 && baseline.blocks_read_archived > 0);
     assert!(!report.selected_strategy.is_empty());
     assert!(!report.decision_rationale.is_empty());

@@ -336,7 +336,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89`
+- Repository signal fingerprint: `ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -385,3 +385,7 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
 ## Applicable decision view (#321)
 
 For `decision-chain` and `memoria_decision_chain`, omit `view` or pass `full` for the existing response. With `view: "applicable"`, supply a trusted `accepted_tip` matching the resolved revision (default HEAD). The response `memoria.applicable_decision.v1` carries the resolved revision, one decision at the requested time and authority flags. An absent tip, revision mismatch, incomplete history or ambiguous result fails without returning decision payloads. A matching commit does not authenticate the supplied tip or authorize action.
+
+## Retrieval allocation and budget checks (#323)
+
+Turn search, verified-fix search and `ablation-bench` retain their existing request and response schemas. Allocation reuse leaves the lexical weight, score thresholds and tie order unchanged.

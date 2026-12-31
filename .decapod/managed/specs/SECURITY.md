@@ -306,7 +306,7 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89`
+- Repository signal fingerprint: `ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -314,3 +314,7 @@ Describe the security primitives and security controls implemented in this repos
 ## Decision evidence boundary (#321)
 
 The caller identifies the trusted tip. Matching it is a consistency check only. The applicable view uses the existing visibility and scope filters, withholds incomplete chains and confers no authority to act.
+
+## Retrieval allocation and budget checks (#323)
+
+Scope and withdrawal checks still precede scoring. Scratch space belongs to one query and never enters a shared cache or durable store. Failure diagnostics use aggregate fixture measurements and limits.

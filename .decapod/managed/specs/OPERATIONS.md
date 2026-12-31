@@ -269,7 +269,7 @@ Use structured logging (pino/winston) with request_id, actor, latency_ms, and er
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89`
+- Repository signal fingerprint: `ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -298,3 +298,7 @@ Keep proof evidence specific to the tested architecture and execution environmen
 ## Decision read recovery (#321)
 
 On DECISION_REVISION_MISMATCH, reconcile the local checkout with the accepted source before retrying. If the accepted revision is unavailable, report that gap. Use full history only for an explicit historical request.
+
+## Retrieval allocation and budget checks (#323)
+
+When the retrieval budget check fails, compare the reported p95, resident bytes, archive reads and abstentions with their limits. Record concurrent load and repeat the same binary and corpus under lighter load. Keep the original failure in the comparison.

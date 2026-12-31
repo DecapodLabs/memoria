@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "accepted_commit": "79eecfdcfc6b97b9984c1fb3debdc98e6ab4fb76",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,24 +140,19 @@
     }
   },
   "change": {
-    "id": "change_01MB57476FYQYHV0GRC411SGDV",
-    "base_commit": "602156ccf18b89cb0e642ae047941de7ee3deb9f",
+    "id": "change_01MB5FTEPHK9NAKXDY5BKV6W78",
+    "base_commit": "79eecfdcfc6b97b9984c1fb3debdc98e6ab4fb76",
     "target_base": "origin/main"
   },
   "checkpoints": [
     {
-      "id": "decision321",
-      "summary": "Require a matching accepted tip for single-decision CLI and MCP reads (#321)",
-      "input_digest": "sha256:9e0488e7cdb815579da484e2eee0d61f8d4fa44bfcd665ce2a173ab66eb87eaf"
-    },
-    {
-      "id": "decision321parser",
-      "summary": "Use the existing operations result type and reject unconsumed view arguments",
-      "input_digest": "sha256:906828302a1dd6b2a689f47cabd71b81d31b4f68f1528c61a9e13aa61fa0fcfb"
+      "id": "recall323",
+      "summary": "Reuse trigram buckets per query and report frozen retrieval limits (#323)",
+      "input_digest": "sha256:10339293a19d9cb6562aaa30b652148986cc31cdb82509597aa7cc763b55aa15"
     }
   ],
   "intents": {
-    "intent:change_01MB57476FYQYHV0GRC411SGDV": {
+    "intent:change_01MB5FTEPHK9NAKXDY5BKV6W78": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -167,14 +162,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+      "id": "intent:change_01MB5FTEPHK9NAKXDY5BKV6W78",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
-      "refined_intent": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
+      "raw_intent": "Memoria #323 reduce repeated retrieval work and diagnose ablation budgets\n\nReuse lexical scratch across candidates. Keep ranking, fixed corpus and all thresholds unchanged. Compare repeated queries and verify accepted and candidate suites.",
+      "refined_intent": "Memoria #323 reduce repeated retrieval work and diagnose ablation budgets\n\nReuse lexical scratch across candidates. Keep ranking, fixed corpus and all thresholds unchanged. Compare repeated queries and verify accepted and candidate suites.",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -187,7 +182,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
+      "intent": "Memoria #323 reduce repeated retrieval work and diagnose ablation budgets\n\nReuse lexical scratch across candidates. Keep ranking, fixed corpus and all thresholds unchanged. Compare repeated queries and verify accepted and candidate suites.",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -197,55 +192,56 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed ARCHITECTURE for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
-          "spec_material_hash": "0b578c9bfc55f03c6dd0d93e70b898f0a96b8822bdb45d04bd4ed6906e39175b"
+          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
+          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
+          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
+          "spec_material_hash": "2d2ca5d0d7e4a100d05f31bbe7fca22de7354f56ec4fd03005bca8ff11cbe5e8"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
-          "spec_material_hash": "e6d6f3f1e5aa9ec0f0909c183d4161e57d7438aa5785f09a9f28994758932dfb"
+          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
+          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
+          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
+          "spec_material_hash": "2f169404649726f01380d784cb1e897aa9617e6ed219715dc9e40c44b9b3df59"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
-          "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
+          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
+          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
+          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
+          "spec_material_hash": "2abae6f79a6f6f0f64dc1472644d3e75748db62d3573b20c5b991627c75ba960"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY for #321. The opt-in decision projection compares resolved commits, retains visibility gates and leaves full history intact.",
-          "reviewed_code_fingerprint": "dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89",
-          "reviewed_diff_fingerprint": "ee53775808a8d6a841d596cbd5f05156149d5f30905d339e1327749a6f801dd2",
-          "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
+          "reason": "Reviewed query-local scratch reuse, unchanged retrieval contract and the frozen budget diagnostics for #323 against this source.",
+          "reviewed_code_fingerprint": "ab8e2bababa348ccf6a4790638a47dd7abbbdb7762a4e0860b2c32c3462061e2",
+          "reviewed_diff_fingerprint": "19498b9a760444a5ff8d79bf43b78016fc6b3143e45331f4868e05b61f56a871",
+          "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Expose exact accepted-tip applicable decision evidence on CLI and MCP",
+      "title": "Memoria #323 reduce repeated retrieval work and diagnose ablation budgets",
       "todo_ids": [
-        "cicd_01mb5737yjkqbjxh"
+        "code_01mb5fnqjrnxp5hz"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798693634Z"
+      "updated_at": "1798702094Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Current claimed task and isolated work branch"
+        "Current claimed task and isolated work branch",
+        "Keep fixed corpus, scoring and all resource limits unchanged"
       ],
-      "artifact_hash": "sha256:d7738b8b6d70f536f2e62861295ae986d112134da5e4b5f10d2b08612ea35f9c",
+      "artifact_hash": "sha256:4f81ed4dce5587d0a513c3b1a5a1f099ab66649caad039798f308043bc1f4bdf",
       "checks": [
         {
-          "name": "git-diff",
-          "status": "passed"
+          "name": "prior-loaded-ablation",
+          "status": "failed"
         }
       ],
       "current_phase": "intent",
@@ -253,20 +249,20 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "intent_id": "intent:change_01MB5FTEPHK9NAKXDY5BKV6W78",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "intent_id": "intent:change_01MB5FTEPHK9NAKXDY5BKV6W78",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB5747CPJGRRW6TQ3QQ3626C",
+            "detail": "trajectory:branch_01MB5FTF6Q08CNGBK05XYNB864",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "intent_id": "intent:change_01MB5FTEPHK9NAKXDY5BKV6W78",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -275,25 +271,22 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB5747CPJGRRW6TQ3QQ3626C": {
+          "branch_01MB5FTF6Q08CNGBK05XYNB864": {
             "evidence_only": true,
-            "id": "branch_01MB5747CPJGRRW6TQ3QQ3626C",
-            "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+            "id": "branch_01MB5FTF6Q08CNGBK05XYNB864",
+            "intent_id": "intent:change_01MB5FTEPHK9NAKXDY5BKV6W78",
             "steps": [
               {
                 "action": "trajectory.record",
-                "command": "git diff --check",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/corrections.rs",
-                  "crates/memoria-core/src/epistemic.rs",
-                  "src/main.rs",
-                  "src/mcp.rs",
-                  "src/ops.rs",
-                  "tests/lifecycle_preview_298_251_252_qual.rs"
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/unified_recall.rs",
+                  "tests/recall/recall_ablation_views_librarian_117_123.rs",
+                  "Memoria #323, repeat runs under different concurrent load"
                 ],
                 "proof_refs": [
-                  "git-diff"
+                  "prior-loaded-ablation"
                 ],
                 "scope": [
                   "root"
@@ -305,21 +298,18 @@
           }
         }
       },
-      "declared_commands": [
-        "git diff --check"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
-      "evidence": [],
-      "inspected_files": [
-        "crates/memoria-core/src/corrections.rs",
-        "crates/memoria-core/src/epistemic.rs"
+      "evidence": [
+        "Memoria #323, repeat runs under different concurrent load"
       ],
-      "intent_id": "intent:change_01MB57476FYQYHV0GRC411SGDV",
+      "inspected_files": [
+        "crates/memoria-core/src/retrieval.rs"
+      ],
+      "intent_id": "intent:change_01MB5FTEPHK9NAKXDY5BKV6W78",
       "modified_files": [
-        "src/main.rs",
-        "src/mcp.rs",
-        "src/ops.rs",
-        "tests/lifecycle_preview_298_251_252_qual.rs"
+        "crates/memoria-core/src/unified_recall.rs",
+        "tests/recall/recall_ablation_views_librarian_117_123.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -327,10 +317,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB5747CPJGRRW6TQ3QQ3626C",
+      "run_id": "branch_01MB5FTF6Q08CNGBK05XYNB864",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mb5737yjkqbjxh",
+      "task_id": "code_01mb5fnqjrnxp5hz",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
