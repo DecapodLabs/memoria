@@ -159,6 +159,11 @@
       "id": "cp-pin-decapod-ci-336",
       "summary": "Pin exact decapod-release version in .github/workflows/decapod-validate.yml with fail-closed parser, v2 version-keyed cache, version verification, Rust test, and Living Specs (#336)",
       "input_digest": "sha256:00252ad35c0526d2bafcaad9f4d618b1fd5ff9e742fb028959896fe9df7395dd"
+    },
+    {
+      "id": "cp-pin-decapod-ci-336-reconcile",
+      "summary": "Reconcile proof.required_profile.reviewed_sources_digest for .github/workflows/decapod-validate.yml (#336)",
+      "input_digest": "sha256:2fcbf7811b7ae927b433bcbcab03b46260d3fc2bfd3270588555064e616d726f"
     }
   ],
   "intents": {
@@ -202,33 +207,33 @@
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed for #336 (CI decapod-validate.yml exact version pinning); only OPERATIONS.md and INTERFACES.md required authored prose updates.",
+          "reason": "Reviewed for #336 after reconciling reviewed_sources_digest in .decapod/config.toml; only OPERATIONS.md and INTERFACES.md required authored prose updates.",
           "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
-          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
+          "reviewed_diff_fingerprint": "98e3151b5f35e5827bfaf8c9ecae485b7ca9dd5f01390fff4ac36ee68bd75618",
           "spec_material_hash": "76517df51dddb5c5cfe14a79cb707e70ee7dd3ed9bab3814ef78433637f60599"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented decapod_pin step contract, exact --version installation, and decapod system version verification in .github/workflows/decapod-validate.yml (#336).",
+          "reason": "Documented decapod_pin step contract, exact --version installation, and decapod system version verification in .github/workflows/decapod-validate.yml (#336); reconciled reviewed_sources_digest.",
           "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
-          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
+          "reviewed_diff_fingerprint": "98e3151b5f35e5827bfaf8c9ecae485b7ca9dd5f01390fff4ac36ee68bd75618",
           "spec_material_hash": "9fd5351de934a0bdd05af61941e7c7ea056eb753f4c48f8ccc190eaa8f11b0cc"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Documented pinned AGENTS.md decapod-release resolution, v2 version-keyed cache, exact --version cargo binstall, and decapod system version fail-closed check in .github/workflows/decapod-validate.yml (#336).",
+          "reason": "Documented pinned AGENTS.md decapod-release resolution, v2 version-keyed cache, exact --version cargo binstall, and decapod system version fail-closed check in .github/workflows/decapod-validate.yml (#336); reconciled reviewed_sources_digest.",
           "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
-          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
+          "reviewed_diff_fingerprint": "98e3151b5f35e5827bfaf8c9ecae485b7ca9dd5f01390fff4ac36ee68bd75618",
           "spec_material_hash": "389f7889793bbc71304800a7552e5705d89d56bc3ccf5997636e8e5df29226b3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed for #336 (CI decapod-validate.yml exact version pinning); only OPERATIONS.md and INTERFACES.md required authored prose updates.",
+          "reason": "Reviewed for #336 after reconciling reviewed_sources_digest in .decapod/config.toml; only OPERATIONS.md and INTERFACES.md required authored prose updates.",
           "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
-          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
+          "reviewed_diff_fingerprint": "98e3151b5f35e5827bfaf8c9ecae485b7ca9dd5f01390fff4ac36ee68bd75618",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
@@ -240,7 +245,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798758672Z"
+      "updated_at": "1798758854Z"
     },
     "trajectory": {
       "active_boundaries": [
