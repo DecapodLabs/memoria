@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "79eecfdcfc6b97b9984c1fb3debdc98e6ab4fb76",
+    "accepted_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,53 +140,45 @@
     }
   },
   "change": {
-    "id": "change_01MB5FSX5WAGZPFM7Q4PGSHST7",
-    "base_commit": "79eecfdcfc6b97b9984c1fb3debdc98e6ab4fb76",
+    "id": "change_01MB5TTM88ZMGDDGJVJSDB4HBG",
+    "base_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
     "target_base": "origin/main"
   },
   "claims": {
-    "omnigent-public-replay": {
-      "statement": "Readers can find the archived Memoria fixture and receipts, distinguish the released CLI from the MCP builds, and reproduce current clean-clone controls with public inputs.",
-      "falsifier": "A linked receipt needs a private workstation, disagrees with the pinned inventory or cannot be distinguished from an independent live run.",
+    "claim-308-section-a-grounding": {
+      "statement": "check_draft_grounding resolves SI/IEC dimensional unit equivalence (45s vs 45000ms), flags transpositions (54s) and unit mismatches (45ms), reports unsupported quantitative grammar honestly (unknown_requires_agent_judgment), and clean-reader verification confirms no sensitivity widening, no self-corroboration, and no authority from elevated confidence.",
+      "falsifier": "Any Section A dimensional equivalence, unsupported grammar, pre-promotion accepted-tip, or 4-variant clean-reader check in qualification_308_section_a_grounding_dimensional_units_and_clean_publication fails.",
       "status": "supported",
       "proof_refs": [
-        "docs/benchmarks/issue-212-omnigent-qualification.md",
-        "tests/cli_and_distribution/public_documentation.rs",
-        "tests/mcp_qualification_182.rs"
+        "tests/knowledge_qualification/qualification_308_convergence.rs#qualification_308_section_a_grounding_dimensional_units_and_clean_publication"
+      ]
+    },
+    "claim-308-section-b-ibc": {
+      "statement": "Two-machine bare-remote IBC read/ack/completion schedule preserves read-only side-effect invariance, exact stale reply and stale acknowledgment lineage across R2 corrections, receipt-only ack separation from applied_receipt_ref completion, live scope filtering of stale cached delivered_events (out_of_scope_envelopes_ignored), and read-only MCP parity with write refusal.",
+      "falsifier": "Any two-machine IBC cursor, delayed reply, stale ack, mid-flight scope revocation, or read-only MCP assertion in ibc_308_workshop_read_ack_completion_two_machines_and_scope_revocation fails.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/ibc_169.rs#ibc_308_workshop_read_ack_completion_two_machines_and_scope_revocation"
+      ]
+    },
+    "claim-308-section-c-continuity": {
+      "statement": "views::blocked_from_current_answer prevents MaintenanceState::Stale, historical-speculative, and derived_from_superseded records from surfacing as current_answer; race-correction tests verify Reject/RetainHistorical and late repeated-citation derivations, selective DerivedViewStore invalidation, duplicate envelope collapse, pre-R2 checkpoint restart equivalence, and competing concurrent heads preserved unresolved in open_disputes.",
+      "falsifier": "Any race-correction, selective invalidation, checkpoint restart, or competing concurrent head assertion in qualification_308_section_c_race_correction_selective_invalidation_and_concurrent_heads fails.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/knowledge_qualification/qualification_308_convergence.rs#qualification_308_section_c_race_correction_selective_invalidation_and_concurrent_heads"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "omnigent-repro",
-      "summary": "Pin the public #212 evidence at DL-RES-002, reconcile the historical matrix and MCP statuses and check portable sources in ordinary Rust CI.",
-      "input_digest": "sha256:bc546914e7e0cfc0d94380f5f45e5ae28ed1d2a5a42ec2ca49bff8c600037e1f",
-      "proof_refs": [
-        "docs/benchmarks/issue-212-omnigent-qualification.md",
-        "tests/cli_and_distribution/public_documentation.rs"
-      ]
-    },
-    {
-      "id": "historical-replay",
-      "summary": "Record the measured historical replay and refresh review of both verified Decapod pins.",
-      "input_digest": "sha256:c34992719003f9047736e12be6847e688d6b3fc3d8ae26d5db65230835f39c5f",
-      "proof_refs": [
-        "docs/benchmarks/issue-138-168-172-qualification.md",
-        "tests/cli_and_distribution/public_documentation.rs"
-      ]
-    },
-    {
-      "id": "journal-projection",
-      "summary": "Inspect indexed governance evidence while rejecting absent public documents.",
-      "input_digest": "sha256:68da8cbc2971a8af2dc5a7381cd34b8ac56323b07a0c3a03723ae78d1fe4f9f7",
-      "proof_refs": [
-        ".decapod/managed/specs/VALIDATION.md",
-        "tests/cli_and_distribution/public_documentation.rs"
-      ]
+      "id": "cp-memoria-308-v2-clean",
+      "summary": "Close #308 dimensional grounding, IBC two-machine read/ack/completion schedule, and stale-derivation race-correction convergence gaps on clean 0.206.2 single-commit branch.",
+      "input_digest": "sha256:c353f385233da6ec3ea8a4ffdd2f393f4bb87ea57a1bed3c96a1fafb6f5859e9"
     }
   ],
   "intents": {
-    "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7": {
+    "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -196,14 +188,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
+      "id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Memoria Omnigent reproducibility and public evidence audits (#212)\n\nRecover the public qualification and clean-clone evidence, pin immutable links, document provenance and limitations, audit public documentation, and enforce reference integrity in CI.",
-      "refined_intent": "Memoria Omnigent reproducibility and public evidence audits (#212)\n\nRecover the public qualification and clean-clone evidence, pin immutable links, document provenance and limitations, audit public documentation, and enforce reference integrity in CI.",
+      "raw_intent": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
+      "refined_intent": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -216,248 +208,77 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Connect the original Memoria CLI and MCP records to the immutable public DL-RES-002 reproducibility bundle, Decapod host report and clean-clone continuity. Audit public research and documentation for local-only references and protect links and digests with automated tests in existing CI. Keep historical provenance and limitations.",
+      "intent": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
       "phases": [],
       "proof_hooks": [
-        "cargo test --locked --test cli_and_distribution public_documentation",
-        "Anonymous artifact downloads and SHA-256 verification",
         "decapod validate"
       ],
-      "reflection": {
-        "custody_digest": "sha256:3c65c64b4e10bce6df58363cbf726babbd40bb05da5172c403e79838fddcd1fb",
-        "receipts": [
-          {
-            "evidence": [],
-            "input_digest": "sha256:a5450dcff07676d6c3ec7c7f8c3ec0cefcac0deee25b90a4cefa699236c4571d",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:054c93d54627f4e52f7cf3dc15c724db8048a37ea559144f398ff53360b7e2bb",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "initial",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 2,
-              "round": 1,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:34fe8f9e5d1ebc4eec86fb6b7e8f4506cdc0ffb1e35e645b55c19dc94528ea17"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "public-replay-1",
-            "touched_paths": [
-              ".decapod/governance.json",
-              ".decapod/managed/.manifest.json",
-              ".decapod/managed/specs/architecture.md",
-              ".decapod/managed/specs/intent.md",
-              ".decapod/managed/specs/interfaces.md",
-              ".decapod/managed/specs/operations.md",
-              ".decapod/managed/specs/readme.md",
-              ".decapod/managed/specs/security.md",
-              ".decapod/managed/specs/semantics.md",
-              ".decapod/managed/specs/validation.md",
-              "docs/benchmarks/issue-138-168-172-qualification.md",
-              "docs/benchmarks/issue-170-handoff-qualification.md",
-              "docs/benchmarks/issue-212-omnigent-qualification.md",
-              "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-              "docs/examples.md",
-              "docs/installation.md",
-              "tests/cli_and_distribution/main.rs",
-              "tests/cli_and_distribution/public_documentation.rs",
-              "tests/qualification138/measure.py",
-              "tests/qualification138/readme.md"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:6a16f6f84528549a5de6e2165749bc702b5edde2694771ba983133401a7e779c",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:bc4be6352ea4760e2e976834b3e96af270059960b93d10ab443bd8eaecfe53e7",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 1,
-              "round": 2,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:77c310191faee0b70b8b47f0e594615062ad417f86ed6ccca1a8324c23b44735"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "public-replay-2",
-            "touched_paths": [
-              ".decapod/governance.json",
-              ".decapod/managed/.manifest.json",
-              ".decapod/managed/specs/architecture.md",
-              ".decapod/managed/specs/intent.md",
-              ".decapod/managed/specs/interfaces.md",
-              ".decapod/managed/specs/operations.md",
-              ".decapod/managed/specs/readme.md",
-              ".decapod/managed/specs/security.md",
-              ".decapod/managed/specs/semantics.md",
-              ".decapod/managed/specs/validation.md",
-              "docs/benchmarks/issue-138-168-172-qualification.md",
-              "docs/benchmarks/issue-170-handoff-qualification.md",
-              "docs/benchmarks/issue-212-omnigent-qualification.md",
-              "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-              "docs/examples.md",
-              "docs/installation.md",
-              "tests/cli_and_distribution/main.rs",
-              "tests/cli_and_distribution/public_documentation.rs",
-              "tests/qualification138/measure.py",
-              "tests/qualification138/readme.md"
-            ]
-          },
-          {
-            "evidence": [],
-            "input_digest": "sha256:f1ca7f7494393131b42267457f8741ef5b5e31928e3cbc4f27f59a2647191533",
-            "outcome": {
-              "challenge": null,
-              "completion_proven": false,
-              "context_digest": "sha256:1da4dd5d80a74423f4a3f14ea8405efae2d697fcb91dae987fbaadba811b1932",
-              "disposition": "proceed",
-              "execution_blocked": false,
-              "next_action": "Reflection has no current gap. Check existing plan approval, custody, scope and execution gates; implement and independently validate before claiming completion.",
-              "progress": "stagnant",
-              "reason": "no_outstanding_reflective_gap",
-              "remaining_rounds": 0,
-              "round": 3,
-              "schema_version": "decapod.reflection.v1",
-              "terminal": false,
-              "token": "sha256:b78b01017c773f40d6ce4b2a5adc56790a5d90bec93b91214189533aae421dfb"
-            },
-            "pending_ids": [],
-            "progress_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-            "resolved_ids": [],
-            "submission_id": "public-replay-3",
-            "touched_paths": [
-              ".decapod/governance.json",
-              ".decapod/managed/.manifest.json",
-              ".decapod/managed/specs/architecture.md",
-              ".decapod/managed/specs/intent.md",
-              ".decapod/managed/specs/interfaces.md",
-              ".decapod/managed/specs/operations.md",
-              ".decapod/managed/specs/readme.md",
-              ".decapod/managed/specs/security.md",
-              ".decapod/managed/specs/semantics.md",
-              ".decapod/managed/specs/validation.md",
-              "docs/benchmarks/issue-138-168-172-qualification.md",
-              "docs/benchmarks/issue-170-handoff-qualification.md",
-              "docs/benchmarks/issue-212-omnigent-qualification.md",
-              "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-              "docs/examples.md",
-              "docs/installation.md",
-              "tests/cli_and_distribution/main.rs",
-              "tests/cli_and_distribution/public_documentation.rs",
-              "tests/qualification138/measure.py",
-              "tests/qualification138/readme.md"
-            ]
-          }
-        ],
-        "task_id": "cicd_01mb5fn9xhf7qnt7"
-      },
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Only the qualification documents and their offline CI checks change. The Git storage model and the boundaries between the library, CLI and MCP remain intact.",
-          "reviewed_code_fingerprint": "2e8d5318a685bcc1e78eb44d66ca3e58f31f706e973c23e6c8c23d84f0154de0",
-          "reviewed_diff_fingerprint": "6948679d73310234652c499e99b9b7969a17f8a114be2327192ab5bcab46a11b",
-          "spec_material_hash": "0b578c9bfc55f03c6dd0d93e70b898f0a96b8822bdb45d04bd4ed6906e39175b"
+          "reason": "Updated ARCHITECTURE.md for #308 dimensional unit grounding, unsupported quantitative grammar reporting, IBC mid-flight scope filtering and two-machine schedule, and stale-derivation non-override.",
+          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
+          "spec_material_hash": "ccd963167d46f2a91aabe5b1ef7deb6f3aaeb910fa8f52d440ae0269656b134a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "The MCP interface section now identifies the CLI used in the live trial and records the partial results from both local builds. No released interface changed.",
-          "reviewed_code_fingerprint": "2e8d5318a685bcc1e78eb44d66ca3e58f31f706e973c23e6c8c23d84f0154de0",
-          "reviewed_diff_fingerprint": "6948679d73310234652c499e99b9b7969a17f8a114be2327192ab5bcab46a11b",
-          "spec_material_hash": "9abc59cbb4315a542a09a9ac81a8acc719dd415526271819fa3e0c144d21d98e"
-        },
-        {
-          "disposition": "updated",
-          "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "The Linux proof description preserves the image version and mounting requirements without exposing a workstation registry as a public dependency.",
-          "reviewed_code_fingerprint": "2e8d5318a685bcc1e78eb44d66ca3e58f31f706e973c23e6c8c23d84f0154de0",
-          "reviewed_diff_fingerprint": "6948679d73310234652c499e99b9b7969a17f8a114be2327192ab5bcab46a11b",
-          "spec_material_hash": "9f1ea35f2ab95619bb08f96041f54cd82f7bf55b4fd48e3361ebd2139007b5eb"
+          "reason": "Updated INTERFACES.md for #308 dimensional unit grounding, unsupported quantitative grammar reporting, IBC mid-flight scope filtering and two-machine schedule, and stale-derivation non-override.",
+          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
+          "spec_material_hash": "2a1ec6c6ca55427b442b61d399fdb5bcbd4f53792ed6542a2c1212b3e3f99f04"
         },
         {
           "disposition": "unchanged_with_reason",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "No release, deployment, or runtime operational procedure changed; only generated codebase attestation refreshed.",
+          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
+          "spec_material_hash": "9f1ea35f2ab95619bb08f96041f54cd82f7bf55b4fd48e3361ebd2139007b5eb"
+        },
+        {
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "The public replay uses synthetic stores. No private transcript, secret, store, authorization rule, isolation boundary or deployment grant was introduced.",
-          "reviewed_code_fingerprint": "2e8d5318a685bcc1e78eb44d66ca3e58f31f706e973c23e6c8c23d84f0154de0",
-          "reviewed_diff_fingerprint": "6948679d73310234652c499e99b9b7969a17f8a114be2327192ab5bcab46a11b",
-          "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
+          "reason": "Updated SECURITY.md for #308 dimensional unit grounding, unsupported quantitative grammar reporting, IBC mid-flight scope filtering and two-machine schedule, and stale-derivation non-override.",
+          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
+          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
+          "spec_material_hash": "2e54a7bd7edabe9a5c7330f2603279545605ecf2bbd0b62f9d9a4fe86bc04192"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Memoria #212 public Omnigent evidence and reproducibility",
+      "title": "Close #308 convergence gaps: dimensional unit grounding, IBC read/ack/completion schedule, and race-correction/views staleness",
       "todo_ids": [
-        "cicd_01mb5fn9xhf7qnt7"
+        "test_01mb51q4c1jxyp3n"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798710513Z"
+      "updated_at": "1798713578Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:356dea3bab1b5c7e929a307efaac91479fba0dc4116fbec1ff433b45a3769e9d",
+      "artifact_hash": "sha256:7683616a94797d67df9779852c634fcb589dfe2fc68049f0422c336e754f7974",
       "checks": [
         {
-          "name": "accepted_base_commands",
+          "name": "memoria-cloud-dactyl-e2e",
           "status": "passed"
         },
         {
-          "name": "anonymous_bundle",
+          "name": "memoria-journey-fixture",
           "status": "passed"
         },
         {
-          "name": "bounded_handoff",
+          "name": "memoria-retrieval-fixture",
           "status": "passed"
         },
         {
-          "name": "fresh_cli",
+          "name": "memoria-schema-fixtures",
           "status": "passed"
-        },
-        {
-          "name": "historical_binary",
-          "status": "passed"
-        },
-        {
-          "name": "historical_scenarios",
-          "status": "passed"
-        },
-        {
-          "name": "initial_preflight",
-          "status": "failed"
-        },
-        {
-          "name": "journal_and_missing_document_controls",
-          "status": "passed"
-        },
-        {
-          "name": "native_mcp",
-          "status": "passed"
-        },
-        {
-          "name": "portable_corpus",
-          "status": "passed"
-        },
-        {
-          "name": "prior_candidate_scanner",
-          "status": "failed"
         }
       ],
       "current_phase": "intent",
@@ -465,210 +286,100 @@
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
+            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
+            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB5FSXMX7Y3D9EMPEMKKAQ99",
+            "detail": "trajectory:branch_01MB5TTMD1KQJJGQM35JSRY0BW",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
+            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
             "kind": "trajectory_step_recorded",
             "sequence": 4
-          },
-          {
-            "detail": "trajectory:branch_01MB5FSXMX7Y3D9EMPEMKKAQ99",
-            "event_id": "event:5",
-            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MB5FSXMX7Y3D9EMPEMKKAQ99",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
-          },
-          {
-            "detail": "trajectory:branch_01MB5FSXMX7Y3D9EMPEMKKAQ99",
-            "event_id": "event:7",
-            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
-            "kind": "trajectory_step_recorded",
-            "sequence": 7
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 7,
+        "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB5FSXMX7Y3D9EMPEMKKAQ99": {
+          "branch_01MB5TTMD1KQJJGQM35JSRY0BW": {
             "evidence_only": true,
-            "id": "branch_01MB5FSXMX7Y3D9EMPEMKKAQ99",
-            "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
+            "id": "branch_01MB5TTMD1KQJJGQM35JSRY0BW",
+            "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
             "steps": [
               {
                 "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "docs/benchmarks/issue-212-omnigent-qualification.md",
-                  "docs/benchmarks/issue-138-168-172-qualification.md",
-                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-                  "docs/benchmarks/issue-170-handoff-qualification.md",
-                  "tests/cli_and_distribution/ops_and_docs_142_144.rs",
-                  ".github/workflows/memoria.yml",
-                  "All four pinned historical Memoria documents match DL-RES-002 by anonymous download. The original fixture and five summary receipts match all six archived byte lengths and hashes. Raw transcripts remain private."
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/epistemic.rs",
+                  "crates/memoria-core/src/ibc.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "tests/ibc_169.rs",
+                  "tests/knowledge_qualification/qualification_308_convergence.rs",
+                  "crates/memoria-core/src/assertions.rs",
+                  "crates/memoria-core/src/epistemic.rs",
+                  "crates/memoria-core/src/ibc.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "tests/ibc_169.rs",
+                  "tests/knowledge_qualification/qualification_308_convergence.rs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "All #308 Sections A/B/C implemented with zero Cargo dependency changes; verified across dual-root accepted-base verifier overlays and candidate native Linux ARM64 proof suites."
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "memoria-journey-fixture",
+                  "memoria-retrieval-fixture",
+                  "memoria-schema-fixtures",
+                  "memoria-cloud-dactyl-e2e"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 4,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "cargo test --locked --test cli_and_distribution public_documentation",
-                "custody_event_id": "event:5",
-                "observations": [
-                  ".decapod/managed/.manifest.json",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/OPERATIONS.md",
-                  ".decapod/managed/specs/README.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/SEMANTICS.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "docs/benchmarks/issue-138-168-172-qualification.md",
-                  "docs/benchmarks/issue-170-handoff-qualification.md",
-                  "docs/benchmarks/issue-212-omnigent-qualification.md",
-                  "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-                  "docs/examples.md",
-                  "docs/installation.md",
-                  "tests/cli_and_distribution/main.rs",
-                  "tests/cli_and_distribution/public_documentation.rs",
-                  "tests/qualification138/README.md",
-                  "tests/qualification138/measure.py",
-                  "Scanned 76 tracked documentation, research and configuration files. Three public source checks, one CLI cross-clone test, four MCP and six bounded handoff tests passed. The 0.2.0 crate rebuild matched the archived binary hash, with 99 commands and no MCP.",
-                  "Verified the 17 files listed in the public SHA256SUMS and both replay modes, including three fresh native clones. Checked all six Memoria derivatives against original byte counts, hashes and manifest transformations. Anonymous Decapod report and guide downloads at 25359ac succeeded.",
-                  "Two synthetic MCP checks were partial and two matrix revisions have unresolved failures. The unrelated historical PRISM study expects five sources while 0.6.0 returned one. Its replay now selects the historical publication commit without changing the assertion."
-                ],
-                "proof_refs": [
-                  "portable_corpus",
-                  "fresh_cli",
-                  "native_mcp",
-                  "bounded_handoff",
-                  "anonymous_bundle",
-                  "historical_binary"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "python3 -B tests/qualification138/measure.py \"$PWD/target/release/memoria\" --scenarios",
-                "custody_event_id": "event:6",
-                "observations": [
-                  "docs/benchmarks/issue-138-168-172-qualification.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "Fresh checkout of 6a67cc517ab579afc376272cb5cb23f0044bc4f0 reproduced release digest 0874ff7a1f41b439a4ca795f4c11441638649157743fdc5a3a3ebe1e96bff3b1, 75 paired rows and 10 of 10 scenarios. All 17 linked public pages returned HTTP 200.",
-                  "The host rejected a review predating the final Decapod pin. Reviewed the current content and refreshed the projections. Linux VM Git took 42s and 27s to enumerate registered worktrees, exceeding the 15s custody check deadline. Full publication readiness remains unproven."
-                ],
-                "proof_refs": [
-                  "historical_scenarios",
-                  "initial_preflight",
-                  "portable_corpus"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
-                "validation_findings": []
-              },
-              {
-                "action": "trajectory.record",
-                "command": "cargo test --locked --test cli_and_distribution public_documentation",
-                "custody_event_id": "event:7",
-                "observations": [
-                  "tests/cli_and_distribution/public_documentation.rs",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "On 3c5a6c5 the four Linux accepted-base commands passed. The candidate scanner required a materialized governance journal, which the Decapod snapshot deliberately omits. Retain coverage by reading that one missing regular file from its index entry.",
-                  "Four documentation tests passed, including a real Git fixture with two unmaterialized entries. A local reference in the journal remained detectable and a missing ordinary report produced NotFound. Repeat full proof on this commit."
-                ],
-                "proof_refs": [
-                  "accepted_base_commands",
-                  "prior_candidate_scanner",
-                  "journal_and_missing_document_controls"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 7,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "cargo test --locked --test cli_and_distribution end_to_end_remember_idempotent_retry_cross_clone_recall_revise_provenance_and_recover",
-        "cargo test --locked --test cli_and_distribution public_documentation",
-        "cargo test --locked --test mcp_qualification_182",
-        "cargo test --locked --test qualification_170_bounded_handoff -- --nocapture",
-        "decapod validate",
-        "python3 -B tests/qualification138/measure.py \"$PWD/target/release/memoria\" --scenarios",
-        "python3 replay.py --native"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "All four pinned historical Memoria documents match DL-RES-002 by anonymous download. The original fixture and five summary receipts match all six archived byte lengths and hashes. Raw transcripts remain private.",
-        "Four documentation tests passed, including a real Git fixture with two unmaterialized entries. A local reference in the journal remained detectable and a missing ordinary report produced NotFound. Repeat full proof on this commit.",
-        "Fresh checkout of 6a67cc517ab579afc376272cb5cb23f0044bc4f0 reproduced release digest 0874ff7a1f41b439a4ca795f4c11441638649157743fdc5a3a3ebe1e96bff3b1, 75 paired rows and 10 of 10 scenarios. All 17 linked public pages returned HTTP 200.",
-        "On 3c5a6c5 the four Linux accepted-base commands passed. The candidate scanner required a materialized governance journal, which the Decapod snapshot deliberately omits. Retain coverage by reading that one missing regular file from its index entry.",
-        "Scanned 76 tracked documentation, research and configuration files. Three public source checks, one CLI cross-clone test, four MCP and six bounded handoff tests passed. The 0.2.0 crate rebuild matched the archived binary hash, with 99 commands and no MCP.",
-        "The host rejected a review predating the final Decapod pin. Reviewed the current content and refreshed the projections. Linux VM Git took 42s and 27s to enumerate registered worktrees, exceeding the 15s custody check deadline. Full publication readiness remains unproven.",
-        "Two synthetic MCP checks were partial and two matrix revisions have unresolved failures. The unrelated historical PRISM study expects five sources while 0.6.0 returned one. Its replay now selects the historical publication commit without changing the assertion.",
-        "Verified the 17 files listed in the public SHA256SUMS and both replay modes, including three fresh native clones. Checked all six Memoria derivatives against original byte counts, hashes and manifest transformations. Anonymous Decapod report and guide downloads at 25359ac succeeded."
+        "All #308 Sections A/B/C implemented with zero Cargo dependency changes; verified across dual-root accepted-base verifier overlays and candidate native Linux ARM64 proof suites."
       ],
       "inspected_files": [
-        ".github/workflows/memoria.yml",
-        "docs/benchmarks/issue-138-168-172-qualification.md",
-        "docs/benchmarks/issue-170-handoff-qualification.md",
-        "docs/benchmarks/issue-212-omnigent-qualification.md",
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "tests/cli_and_distribution/ops_and_docs_142_144.rs"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/epistemic.rs",
+        "crates/memoria-core/src/ibc.rs",
+        "crates/memoria-core/src/views.rs",
+        "tests/ibc_169.rs",
+        "tests/knowledge_qualification/qualification_308_convergence.rs"
       ],
-      "intent_id": "intent:change_01MB5FSX5WAGZPFM7Q4PGSHST7",
+      "intent_id": "intent:change_01MB5TTM88ZMGDDGJVJSDB4HBG",
       "modified_files": [
-        ".decapod/managed/.manifest.json",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/OPERATIONS.md",
-        ".decapod/managed/specs/README.md",
         ".decapod/managed/specs/SECURITY.md",
         ".decapod/managed/specs/SEMANTICS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "docs/benchmarks/issue-138-168-172-qualification.md",
-        "docs/benchmarks/issue-170-handoff-qualification.md",
-        "docs/benchmarks/issue-212-omnigent-qualification.md",
-        "docs/benchmarks/qualification-183-182-212-92-93-reconciliation.md",
-        "docs/examples.md",
-        "docs/installation.md",
-        "tests/cli_and_distribution/main.rs",
-        "tests/cli_and_distribution/public_documentation.rs",
-        "tests/qualification138/README.md",
-        "tests/qualification138/measure.py"
+        "crates/memoria-core/src/assertions.rs",
+        "crates/memoria-core/src/epistemic.rs",
+        "crates/memoria-core/src/ibc.rs",
+        "crates/memoria-core/src/views.rs",
+        "tests/ibc_169.rs",
+        "tests/knowledge_qualification/qualification_308_convergence.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
@@ -676,10 +387,10 @@
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB5FSXMX7Y3D9EMPEMKKAQ99",
+      "run_id": "branch_01MB5TTMD1KQJJGQM35JSRY0BW",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "cicd_01mb5fn9xhf7qnt7",
+      "task_id": "test_01mb51q4c1jxyp3n",
       "tool_calls": [],
       "unresolved_assumptions": []
     }
