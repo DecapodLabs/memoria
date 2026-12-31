@@ -1,6 +1,65 @@
 //! Public qualifications must survive cloning without the operator's machine.
 use memoria_core::codec::sha256_hex;
-use std::{fs, path::Path, process::Command};
+use std::{fs, io, path::Path, process::Command};
+
+const JOURNAL: &str = ".decapod/governance.json";
+
+fn read_document(root: &Path, file: &str) -> io::Result<String> {
+    let source = root.join(file);
+    match fs::symlink_metadata(&source) {
+        Ok(meta) if meta.is_file() => fs::read_to_string(source),
+        Ok(_) => Err(io::Error::other("expected a regular file")),
+        // Decapod preserves the Git index but omits bookkeeping from its proof checkout.
+        Err(err) if err.kind() == io::ErrorKind::NotFound && file == JOURNAL => {
+            let blob = Command::new("git")
+                .args(["cat-file", "blob", &format!(":{file}")])
+                .current_dir(root)
+                .output()?;
+            if !blob.status.success() {
+                return Err(err);
+            }
+            String::from_utf8(blob.stdout).map_err(io::Error::other)
+        }
+        Err(err) => Err(err),
+    }
+}
+
+#[test]
+fn only_the_omitted_journal_can_be_read_from_the_index() {
+    let root = std::env::temp_dir().join(format!("memoria-docs-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    git(&["init", "-q"]);
+    let sentinel = r#"{"report":"file:///tmp/result"}"#;
+    fs::write(root.join("fixture"), sentinel).unwrap();
+    let hash = git(&["hash-object", "-w", "fixture"]);
+    for file in [JOURNAL, "report.md"] {
+        git(&[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            "100644",
+            hash.trim(),
+            file,
+        ]);
+    }
+    let journal = read_document(&root, JOURNAL).unwrap();
+    assert_eq!(journal, sentinel);
+    assert!(workstation_reference(&journal));
+    assert_eq!(
+        read_document(&root, "report.md").unwrap_err().kind(),
+        io::ErrorKind::NotFound
+    );
+    fs::remove_dir_all(root).unwrap();
+}
 
 fn workstation_reference(line: &str) -> bool {
     // Normalize URL escapes, JSON-escaped slashes, and Windows separators.
@@ -59,14 +118,15 @@ fn detects_local_links_and_receipt_paths() {
 fn public_corpus_uses_portable_sources() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let files = Command::new("git")
-        .args(["ls-files", "-z"])
+        .args(["ls-files", "--stage", "-z"])
         .current_dir(root)
         .output()
         .unwrap();
     assert!(files.status.success());
     let paths = String::from_utf8(files.stdout).unwrap();
     let mut scanned = 0;
-    for file in paths.split_terminator('\0') {
+    for entry in paths.split_terminator('\0') {
+        let (index, file) = entry.split_once('\t').unwrap();
         if file.starts_with("note-data/") {
             continue;
         }
@@ -93,10 +153,10 @@ fn public_corpus_uses_portable_sources() {
         scanned += 1;
         let source = root.join(file);
         assert!(
-            source.is_file() && !source.is_symlink(),
-            "expected a regular file at {file}"
+            index.starts_with("100644 ") || index.starts_with("100755 "),
+            "{file}"
         );
-        let text = fs::read_to_string(&source).unwrap();
+        let text = read_document(root, file).unwrap_or_else(|err| panic!("{file}: {err}"));
         for (i, line) in text.lines().enumerate() {
             assert!(
                 !workstation_reference(line),

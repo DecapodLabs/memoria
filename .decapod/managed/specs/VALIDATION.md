@@ -217,6 +217,8 @@ flowchart LR
 
 Run `cargo test --locked --test cli_and_distribution public_documentation` to check the public corpus from the Git index. The standard Rust job in `.github/workflows/memoria.yml` includes these tests. The checks reject workstation references, verify relative Markdown targets and bind the six Memoria supplements and replay instructions to the reviewed research commit and manifest digest. The #138 design is hashed from the checked-in bytes. Rebuild the historical source revision pinned in `docs/benchmarks/issue-138-168-172-qualification.md` to reproduce its paired trials. The release-profile binary and the published crate share a version string but have different digests. Preserve the predeclared thresholds when a later CLI gives a different result.
 
+The Decapod proof checkout omits `.decapod/governance.json` while retaining its index entry. When the journal alone is absent, scan its indexed blob. The regression fixture puts the same local reference in two indexed files and confirms the journal is still inspected and an absent Markdown report fails the check. Symlinks are rejected.
+
 For a new bundle revision, download its files anonymously, check `SHA256SUMS` and compare public and original lengths and digests separately in the manifest. Verify the transformations before updating the pins. Run the disposable controls in `docs/benchmarks/issue-212-omnigent-qualification.md`. Preserve contradictory historical statuses and keep transcripts outside Git. A fresh clone check establishes the accepted fixture revision only.
 - Baseline references:
 - Statistical thresholds (if non-deterministic):
@@ -247,7 +249,7 @@ For a new bundle revision, download its files anonymously, check `SHA256SUMS` an
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `512db7db0c0629de06daf8e8bf3ec24b657cfa94d79b3ecfe6349f43b32e29d0`
+- Repository signal fingerprint: `2e8d5318a685bcc1e78eb44d66ca3e58f31f706e973c23e6c8c23d84f0154de0`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
