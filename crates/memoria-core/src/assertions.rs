@@ -108,6 +108,7 @@ pub struct ParsedMeasurement {
 
 fn normalize_unit(u: &str) -> String {
     match u.trim().to_ascii_lowercase().as_str() {
+        "us" | "usec" | "usecs" | "microsecond" | "microseconds" => "us".into(),
         "ms" | "millisecond" | "milliseconds" => "ms".into(),
         "s" | "sec" | "secs" | "second" | "seconds" => "s".into(),
         "min" | "mins" | "minute" | "minutes" => "min".into(),
@@ -122,12 +123,423 @@ fn normalize_unit(u: &str) -> String {
         "mb" => "mb".into(),
         "gb" => "gb".into(),
         "tb" => "tb".into(),
+        "kib" => "kib".into(),
+        "mib" => "mib".into(),
+        "gib" => "gib".into(),
+        "tib" => "tib".into(),
         "b" | "byte" | "bytes" => "bytes".into(),
         "req" | "reqs" | "request" | "requests" => "requests".into(),
         "user" | "users" => "users".into(),
         "engineer" | "engineers" | "person" | "people" | "report" | "reports" => "people".into(),
         other => other.to_owned(),
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UnitDimension {
+    TimeSeconds,
+    Bytes,
+}
+
+impl UnitDimension {
+    fn base_label(self) -> &'static str {
+        match self {
+            Self::TimeSeconds => "s",
+            Self::Bytes => "bytes",
+        }
+    }
+}
+
+/// Generic dimensional conversion scale to canonical base units (seconds for time, bytes for size).
+/// Strictly domain-independent: encodes only SI/IEC unit factors.
+fn canonical_unit_scale(unit: &str) -> Option<(UnitDimension, f64)> {
+    match unit {
+        "us" => Some((UnitDimension::TimeSeconds, 1e-6)),
+        "ms" => Some((UnitDimension::TimeSeconds, 1e-3)),
+        "s" => Some((UnitDimension::TimeSeconds, 1.0)),
+        "min" => Some((UnitDimension::TimeSeconds, 60.0)),
+        "hour" => Some((UnitDimension::TimeSeconds, 3_600.0)),
+        "day" => Some((UnitDimension::TimeSeconds, 86_400.0)),
+        "week" => Some((UnitDimension::TimeSeconds, 604_800.0)),
+        "bytes" => Some((UnitDimension::Bytes, 1.0)),
+        "kb" => Some((UnitDimension::Bytes, 1_000.0)),
+        "mb" => Some((UnitDimension::Bytes, 1_000_000.0)),
+        "gb" => Some((UnitDimension::Bytes, 1_000_000_000.0)),
+        "tb" => Some((UnitDimension::Bytes, 1_000_000_000_000.0)),
+        "kib" => Some((UnitDimension::Bytes, 1_024.0)),
+        "mib" => Some((UnitDimension::Bytes, 1_048_576.0)),
+        "gib" => Some((UnitDimension::Bytes, 1_073_741_824.0)),
+        "tib" => Some((UnitDimension::Bytes, 1_099_511_627_776.0)),
+        _ => None,
+    }
+}
+
+fn approx_canonical_equal(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-6_f64.max(b.abs() * 1e-9)
+}
+
+fn format_canonical_number(v: f64) -> String {
+    if (v - v.round()).abs() < 1e-9 && v.abs() < 1e15 {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{v:.6}")
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_owned()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum MeasurementComparison {
+    ExactMatch,
+    EquivalentUnit {
+        diagnostic: String,
+    },
+    ValueMismatch {
+        diagnostic: String,
+    },
+    UnitOrDenominatorMismatch {
+        diagnostic: String,
+    },
+}
+
+fn compare_measurements(
+    cm: &ParsedMeasurement,
+    sm: &ParsedMeasurement,
+    source_node_id: u32,
+) -> MeasurementComparison {
+    if sm.unit == cm.unit && sm.denominator == cm.denominator {
+        if (sm.value - cm.value).abs() < 1e-6 {
+            return MeasurementComparison::ExactMatch;
+        }
+        return MeasurementComparison::ValueMismatch {
+            diagnostic: format!(
+                "value mismatch: draft states {} vs source {} (node {})",
+                cm.value, sm.value, source_node_id
+            ),
+        };
+    }
+
+    // Check generic dimensional equivalence when denominators match.
+    if cm.denominator == sm.denominator {
+        if let (Some(cu), Some(su)) = (cm.unit.as_deref(), sm.unit.as_deref()) {
+            if let (Some((cdim, cscale)), Some((sdim, sscale))) =
+                (canonical_unit_scale(cu), canonical_unit_scale(su))
+            {
+                if cdim == sdim {
+                    let c_canon = cm.value * cscale;
+                    let s_canon = sm.value * sscale;
+                    if approx_canonical_equal(c_canon, s_canon) {
+                        return MeasurementComparison::EquivalentUnit {
+                            diagnostic: format!(
+                                "equivalent unit conversion: draft '{}' ({} {}) matches source '{}' ({} {}) (node {})",
+                                cm.raw,
+                                format_canonical_number(c_canon),
+                                cdim.base_label(),
+                                sm.raw,
+                                format_canonical_number(s_canon),
+                                sdim.base_label(),
+                                source_node_id
+                            ),
+                        };
+                    }
+                    if (sm.value - cm.value).abs() < 1e-6 {
+                        return MeasurementComparison::UnitOrDenominatorMismatch {
+                            diagnostic: format!(
+                                "unit/denominator mismatch: draft ({:?}/{:?}) vs source ({:?}/{:?})",
+                                cm.unit, cm.denominator, sm.unit, sm.denominator
+                            ),
+                        };
+                    }
+                    return MeasurementComparison::ValueMismatch {
+                        diagnostic: format!(
+                            "value mismatch after unit normalization: draft '{}' ({} {}) vs source '{}' ({} {}) (node {})",
+                            cm.raw,
+                            format_canonical_number(c_canon),
+                            cdim.base_label(),
+                            sm.raw,
+                            format_canonical_number(s_canon),
+                            sdim.base_label(),
+                            source_node_id
+                        ),
+                    };
+                }
+            }
+        }
+    }
+
+    // Check generic dimensional rate equivalence when units match and denominators convert (e.g., req/hour vs req/min).
+    if cm.unit == sm.unit {
+        if let (Some(cd), Some(sd)) = (cm.denominator.as_deref(), sm.denominator.as_deref()) {
+            if let (Some((cdim, cscale)), Some((sdim, sscale))) =
+                (canonical_unit_scale(cd), canonical_unit_scale(sd))
+            {
+                if cdim == sdim {
+                    let c_rate = cm.value / cscale;
+                    let s_rate = sm.value / sscale;
+                    if approx_canonical_equal(c_rate, s_rate) {
+                        return MeasurementComparison::EquivalentUnit {
+                            diagnostic: format!(
+                                "equivalent rate unit conversion: draft '{}' ({}/{}) matches source '{}' ({}/{}) (node {})",
+                                cm.raw,
+                                cm.unit.as_deref().unwrap_or("unit"),
+                                cd,
+                                sm.raw,
+                                sm.unit.as_deref().unwrap_or("unit"),
+                                sd,
+                                source_node_id
+                            ),
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    // Check combined unit + denominator dimensional conversion (e.g., KB/s vs bytes/ms).
+    if let (Some(cu), Some(su), Some(cd), Some(sd)) = (
+        cm.unit.as_deref(),
+        sm.unit.as_deref(),
+        cm.denominator.as_deref(),
+        sm.denominator.as_deref(),
+    ) {
+        if let (
+            Some((cudim, cuscale)),
+            Some((sudim, suscale)),
+            Some((cddim, cdscale)),
+            Some((sddim, sdscale)),
+        ) = (
+            canonical_unit_scale(cu),
+            canonical_unit_scale(su),
+            canonical_unit_scale(cd),
+            canonical_unit_scale(sd),
+        ) {
+            if cudim == sudim && cddim == sddim {
+                let c_canon = (cm.value * cuscale) / cdscale;
+                let s_canon = (sm.value * suscale) / sdscale;
+                if approx_canonical_equal(c_canon, s_canon) {
+                    return MeasurementComparison::EquivalentUnit {
+                        diagnostic: format!(
+                            "equivalent unit conversion: draft '{}' ({} {}/{}) matches source '{}' ({} {}/{}) (node {})",
+                            cm.raw,
+                            format_canonical_number(c_canon),
+                            cudim.base_label(),
+                            cddim.base_label(),
+                            sm.raw,
+                            format_canonical_number(s_canon),
+                            sudim.base_label(),
+                            sddim.base_label(),
+                            source_node_id
+                        ),
+                    };
+                }
+            }
+        }
+    }
+
+    if (sm.value - cm.value).abs() < 1e-6 {
+        MeasurementComparison::UnitOrDenominatorMismatch {
+            diagnostic: format!(
+                "unit/denominator mismatch: draft ({:?}/{:?}) vs source ({:?}/{:?})",
+                cm.unit, cm.denominator, sm.unit, sm.denominator
+            ),
+        }
+    } else {
+        MeasurementComparison::UnitOrDenominatorMismatch {
+            diagnostic: format!(
+                "unit/denominator mismatch: draft '{}' ({:?}/{:?}) vs source '{}' ({:?}/{:?})",
+                cm.raw, cm.unit, cm.denominator, sm.raw, sm.unit, sm.denominator
+            ),
+        }
+    }
+}
+
+fn is_spelled_number_word(w: &str) -> bool {
+    matches!(
+        w,
+        "zero"
+            | "one"
+            | "two"
+            | "three"
+            | "four"
+            | "five"
+            | "six"
+            | "seven"
+            | "eight"
+            | "nine"
+            | "ten"
+            | "eleven"
+            | "twelve"
+            | "thirteen"
+            | "fourteen"
+            | "fifteen"
+            | "sixteen"
+            | "seventeen"
+            | "eighteen"
+            | "nineteen"
+            | "twenty"
+            | "thirty"
+            | "forty"
+            | "fifty"
+            | "sixty"
+            | "seventy"
+            | "eighty"
+            | "ninety"
+            | "hundred"
+            | "thousand"
+            | "million"
+            | "billion"
+            | "half"
+            | "quarter"
+            | "dozen"
+    )
+}
+
+fn is_iso8601_duration_token(tok: &str) -> bool {
+    let up = tok.to_ascii_uppercase();
+    let Some(rest) = up.strip_prefix('P') else {
+        return false;
+    };
+    if rest.is_empty() {
+        return false;
+    }
+    let mut saw_digit = false;
+    let mut saw_unit = false;
+    let mut last_ch = '\0';
+    for ch in rest.chars() {
+        if ch.is_ascii_digit() {
+            saw_digit = true;
+        } else if matches!(ch, 'T' | 'Y' | 'M' | 'W' | 'D' | 'H' | 'S') {
+            if ch != 'T' {
+                saw_unit = true;
+            }
+        } else if matches!(ch, '.' | ',') {
+            if !saw_digit {
+                return false;
+            }
+        } else {
+            return false;
+        }
+        last_ch = ch;
+    }
+    saw_digit && saw_unit && matches!(last_ch, 'Y' | 'M' | 'W' | 'D' | 'H' | 'S')
+}
+
+fn classify_unsupported_numeric_suffix(suffix: &str) -> Option<&'static str> {
+    if suffix.is_empty() {
+        return None;
+    }
+    if suffix.starts_with('_') && suffix[1..].chars().any(|c| c.is_ascii_digit()) {
+        return Some("underscore_numeric_literal");
+    }
+    if let Some(rest) = suffix.strip_prefix('e').or_else(|| suffix.strip_prefix('E')) {
+        let rest = rest
+            .strip_prefix('+')
+            .or_else(|| rest.strip_prefix('-'))
+            .unwrap_or(rest);
+        if rest.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            return Some("scientific_notation_literal");
+        }
+    }
+    if suffix.chars().any(|c| c.is_ascii_digit()) {
+        return Some("compound_numeric_literal");
+    }
+    None
+}
+
+/// Detect quantitative / duration expressions that `extract_measurements` intentionally
+/// does not parse so `check_draft_grounding` never silently certifies unparsed quantities.
+fn detect_unsupported_quantitative_grammar(text: &str) -> Vec<String> {
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    let mut out = Vec::new();
+    let mut idx = 0usize;
+    while idx < tokens.len() {
+        let raw_tok = tokens[idx];
+        let tok = raw_tok
+            .trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '"' | '\'' | '.'));
+        if tok.is_empty() {
+            idx += 1;
+            continue;
+        }
+
+        if is_iso8601_duration_token(tok) {
+            out.push(format!("{tok} (iso8601_duration)"));
+            idx += 1;
+            continue;
+        }
+
+        // Check numeric literal with unsupported suffix (e.g. `45_000ms`, `4.5e4ms`, `1m30s`).
+        let stripped = tok
+            .strip_prefix('~')
+            .unwrap_or(tok)
+            .strip_prefix('$')
+            .unwrap_or_else(|| tok.strip_prefix('~').unwrap_or(tok));
+        let mut num_end = 0usize;
+        let mut seen_dot = false;
+        for (bi, ch) in stripped.char_indices() {
+            if ch.is_ascii_digit() || (bi == 0 && ch == '-') {
+                num_end = bi + ch.len_utf8();
+            } else if ch == '.' && !seen_dot && num_end > 0 {
+                seen_dot = true;
+                num_end = bi + 1;
+            } else if ch == ',' && num_end > 0 {
+                num_end = bi + 1;
+            } else {
+                break;
+            }
+        }
+        if num_end > 0 {
+            let suffix = &stripped[num_end..];
+            if let Some(kind) = classify_unsupported_numeric_suffix(suffix) {
+                out.push(format!("{tok} ({kind})"));
+                idx += 1;
+                continue;
+            }
+        }
+
+        // Check spelled-out cardinal/compound numbers (e.g. "forty-five seconds", "fifty-four").
+        let low = tok.to_ascii_lowercase();
+        let parts: Vec<&str> = low.split('-').filter(|p| !p.is_empty()).collect();
+        let is_compound_spelled =
+            parts.len() >= 2 && parts.iter().all(|p| is_spelled_number_word(p));
+        let is_single_spelled = parts.len() == 1 && is_spelled_number_word(parts[0]);
+        if is_compound_spelled || is_single_spelled {
+            let next_clean = tokens
+                .get(idx + 1)
+                .map(|s| {
+                    s.trim_matches(|c: char| matches!(c, ',' | ';' | '.' | ')' | '('))
+                        .to_ascii_lowercase()
+                })
+                .unwrap_or_default();
+            let next2_clean = tokens
+                .get(idx + 2)
+                .map(|s| {
+                    s.trim_matches(|c: char| matches!(c, ',' | ';' | '.' | ')' | '('))
+                        .to_ascii_lowercase()
+                })
+                .unwrap_or_default();
+            if is_known_unit_word(&next_clean) {
+                out.push(format!("{tok} {next_clean} (spelled_out_quantity)"));
+                idx += 2;
+                continue;
+            } else if (next_clean == "a" || next_clean == "an" || is_spelled_number_word(&next_clean))
+                && is_known_unit_word(&next2_clean)
+            {
+                out.push(format!(
+                    "{tok} {next_clean} {next2_clean} (spelled_out_quantity)"
+                ));
+                idx += 3;
+                continue;
+            } else if is_compound_spelled {
+                out.push(format!("{tok} (spelled_out_quantity)"));
+                idx += 1;
+                continue;
+            }
+        }
+
+        idx += 1;
+    }
+    out
 }
 
 fn text_has_explicit_date(text: &str) -> bool {
@@ -210,6 +622,11 @@ pub fn extract_measurements(text: &str) -> Vec<ParsedMeasurement> {
         }
         // Skip bare 4-digit calendar years (1900..=2100) with no attached unit or denominator.
         let suffix = &tok[num_end..];
+        // Do not misparse unsupported numeric literals (e.g. `45_000ms`, `4.5e4ms`, `1m30s`)
+        // into truncated values with bogus units; let unsupported-grammar detection report them honestly.
+        if classify_unsupported_numeric_suffix(suffix).is_some() {
+            continue;
+        }
         let next_tok = tokens
             .get(idx + 1)
             .map(|s| s.trim_matches(|c: char| matches!(c, ',' | ';' | '.' | ')' | '(')))
@@ -293,7 +710,12 @@ pub fn extract_measurements(text: &str) -> Vec<ParsedMeasurement> {
 fn is_known_unit_word(w: &str) -> bool {
     matches!(
         w,
-        "ms" | "millisecond"
+        "us" | "usec"
+            | "usecs"
+            | "microsecond"
+            | "microseconds"
+            | "ms"
+            | "millisecond"
             | "milliseconds"
             | "s"
             | "sec"
@@ -325,6 +747,10 @@ fn is_known_unit_word(w: &str) -> bool {
             | "mb"
             | "gb"
             | "tb"
+            | "kib"
+            | "mib"
+            | "gib"
+            | "tib"
             | "byte"
             | "bytes"
             | "req"
@@ -799,6 +1225,13 @@ fn project_assertions_from_snapshot(
             .and_then(|a| a.metadata.get(AUX_HUMAN_REVIEW_KEY))
             .and_then(|v| serde_json::from_value(v.clone()).ok());
 
+        let is_derived_or_inferred = matches!(
+            rec.metadata.get(Field::DerivationKind),
+            Some(crate::Value::DerivationKind(
+                DerivationKind::Inferred | DerivationKind::Synthesized
+            ))
+        );
+
         let (epistemic_status, approval_present) = if let Some(att) = review_att {
             let mut stale = att.reviewed_record_sha256 != sha;
             let mut stale_reason = if stale {
@@ -829,18 +1262,14 @@ fn project_assertions_from_snapshot(
                 },
                 !stale,
             )
+        } else if is_derived_or_inferred {
+            // Synthesized or inferred derivations never gain verified-publication authority from confidence alone.
+            (EpistemicStatus::Inferred, false)
         } else if rec.metadata.get(Field::Confidence) == Some(Confidence::Verified.into())
             && rec.metadata.get(Field::SourceKind) == Some(SourceKind::Publication.into())
             && independent_support_count >= 1
         {
             (EpistemicStatus::IndependentlyVerifiedPublication, false)
-        } else if matches!(
-            rec.metadata.get(Field::DerivationKind),
-            Some(crate::Value::DerivationKind(
-                DerivationKind::Inferred | DerivationKind::Synthesized
-            ))
-        ) {
-            (EpistemicStatus::Inferred, false)
         } else {
             (EpistemicStatus::Asserted, false)
         };
@@ -992,6 +1421,7 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
         let low = claim.text.to_ascii_lowercase();
         let claim_stems = content_stems(&claim.text);
         let claim_meas = extract_measurements(&claim.text);
+        let unsupported_quant = detect_unsupported_quantitative_grammar(&claim.text);
         let mut codes: Vec<&'static str> = Vec::new();
         let mut details: Vec<String> = Vec::new();
 
@@ -1174,7 +1604,8 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
                 }
             }
 
-            // Quantitative checks: unit/denominator mismatch, approximate-vs-exact omission, undated numbers.
+            // Quantitative checks: generic dimensional equivalence, unit/denominator mismatch,
+            // approximate-vs-exact omission, undated numbers, and honest unsupported-grammar reporting.
             for cm in &claim_meas {
                 if !cm.dated && best.effective_until.is_some() {
                     codes.push("unsupported_or_undated_number");
@@ -1183,32 +1614,77 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
                         cm.raw, best.node_id
                     ));
                 }
-                if let Some(sm) = best
+                let best_sm = best
                     .measurements
                     .iter()
-                    .find(|m| (m.value - cm.value).abs() < 1e-6)
-                    .or_else(|| best.measurements.first())
-                {
-                    if (sm.value - cm.value).abs() >= 1e-6 {
-                        codes.push("outdated_or_reversed_claim");
-                        details.push(format!(
-                            "value mismatch: draft states {} vs source {} (node {})",
-                            cm.value, sm.value, best.node_id
-                        ));
-                    } else {
-                        if sm.unit != cm.unit || sm.denominator != cm.denominator {
-                            codes.push("unit_or_denominator_mismatch");
-                            details.push(format!(
-                                "unit/denominator mismatch: draft ({:?}/{:?}) vs source ({:?}/{:?})",
-                                cm.unit, cm.denominator, sm.unit, sm.denominator
-                            ));
+                    .find(|m| {
+                        matches!(
+                            compare_measurements(cm, m, best.node_id),
+                            MeasurementComparison::ExactMatch
+                        )
+                    })
+                    .or_else(|| {
+                        best.measurements.iter().find(|m| {
+                            matches!(
+                                compare_measurements(cm, m, best.node_id),
+                                MeasurementComparison::EquivalentUnit { .. }
+                            )
+                        })
+                    })
+                    .or_else(|| {
+                        best.measurements
+                            .iter()
+                            .find(|m| (m.value - cm.value).abs() < 1e-6)
+                    })
+                    .or_else(|| {
+                        best.measurements.iter().find(|m| {
+                            m.unit == cm.unit
+                                || match (
+                                    m.unit.as_deref().and_then(canonical_unit_scale),
+                                    cm.unit.as_deref().and_then(canonical_unit_scale),
+                                ) {
+                                    (Some((sd, _)), Some((cd, _))) => sd == cd,
+                                    _ => false,
+                                }
+                        })
+                    })
+                    .or_else(|| best.measurements.first());
+
+                if let Some(sm) = best_sm {
+                    match compare_measurements(cm, sm, best.node_id) {
+                        MeasurementComparison::ExactMatch => {
+                            if sm.approximate && !cm.approximate {
+                                codes.push("approximate_vs_exact_mismatch");
+                                details.push(format!(
+                                    "source value '{}' is approximate, but draft presents it as exact",
+                                    sm.raw
+                                ));
+                            }
                         }
-                        if sm.approximate && !cm.approximate {
-                            codes.push("approximate_vs_exact_mismatch");
-                            details.push(format!(
-                                "source value '{}' is approximate, but draft presents it as exact",
-                                sm.raw
-                            ));
+                        MeasurementComparison::EquivalentUnit { diagnostic } => {
+                            details.push(diagnostic);
+                            if sm.approximate && !cm.approximate {
+                                codes.push("approximate_vs_exact_mismatch");
+                                details.push(format!(
+                                    "source value '{}' is approximate, but draft presents it as exact",
+                                    sm.raw
+                                ));
+                            }
+                        }
+                        MeasurementComparison::ValueMismatch { diagnostic } => {
+                            codes.push("outdated_or_reversed_claim");
+                            details.push(diagnostic);
+                        }
+                        MeasurementComparison::UnitOrDenominatorMismatch { diagnostic } => {
+                            codes.push("unit_or_denominator_mismatch");
+                            details.push(diagnostic);
+                            if sm.approximate && !cm.approximate {
+                                codes.push("approximate_vs_exact_mismatch");
+                                details.push(format!(
+                                    "source value '{}' is approximate, but draft presents it as exact",
+                                    sm.raw
+                                ));
+                            }
                         }
                     }
                 } else {
@@ -1218,6 +1694,15 @@ pub fn check_draft_grounding(req: &DraftGroundingRequest) -> Result<JsonValue> {
                         cm.raw, best.node_id
                     ));
                 }
+            }
+
+            if !unsupported_quant.is_empty() && !best.measurements.is_empty() {
+                codes.push("unknown_requires_agent_judgment");
+                details.push(format!(
+                    "unsupported quantitative grammar [{}] against quantitative source node {}; deterministic grounding cannot certify unparsed expressions",
+                    unsupported_quant.join(", "),
+                    best.node_id
+                ));
             }
 
             // Omitted qualifier or non-global scope check.

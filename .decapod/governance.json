@@ -233,6 +233,11 @@
       "id": "chk_memoria_305_288_v8",
       "summary": "Fix active LibrarianGrant IBC filtering (FA-6), 3-color DFS partial-cycle + individual root-origin unioning (FA-7), withdrawn restricted reference gating (FA-8), and negative now_unix fail-closed clock (RG-6)",
       "input_digest": "sha256:c8b7a7bcfc07d4b0c979681d005a8ba04e2fa288afecb4a15d51ed8fe5ad3a85"
+    },
+    {
+      "id": "chk_memoria_305_288_reconcile_4",
+      "summary": "Merge origin/main c4cc79d8 (PR #334), preserving both #305/#288 and #308 authored specs and refreshing managed projections",
+      "input_digest": "sha256:68bd7bd5420cd74f208977a06ea0a3165c966c99ffc16d5e7c083e4db00036fa"
     }
   ],
   "intents": {
