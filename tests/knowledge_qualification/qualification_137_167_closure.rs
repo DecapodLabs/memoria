@@ -242,6 +242,113 @@ fn release_only_workflow_installs_decapod_before_cargo_test() {
     );
 }
 
+#[test]
+fn decapod_validate_workflow_pins_and_verifies_exact_decapod_version() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let yml = fs::read_to_string(repo_root.join(".github/workflows/decapod-validate.yml"))
+        .expect("read decapod-validate.yml");
+    let agents_md = fs::read_to_string(repo_root.join("AGENTS.md")).expect("read AGENTS.md");
+
+    let first_line = agents_md.lines().next().expect("AGENTS.md first line");
+    let pinned_version = first_line
+        .strip_prefix("<!-- decapod-release: ")
+        .and_then(|s| s.strip_suffix(" -->"))
+        .expect("AGENTS.md line 1 must declare <!-- decapod-release: X.Y.Z -->");
+    let parts: Vec<&str> = pinned_version.split('.').collect();
+    assert_eq!(
+        parts.len(),
+        3,
+        "AGENTS.md decapod-release must be exact MAJOR.MINOR.PATCH semver, got {pinned_version:?}"
+    );
+    assert!(
+        parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())),
+        "AGENTS.md decapod-release must be numeric semver, got {pinned_version:?}"
+    );
+
+    let pin_pos = yml
+        .find("- name: Resolve pinned Decapod version from AGENTS.md")
+        .expect("Resolve pinned Decapod version step present");
+    let cache_pos = yml
+        .find("- name: Cache cargo-binstall and Decapod")
+        .expect("Cache cargo-binstall and Decapod step present");
+    let install_pos = yml
+        .find("- name: Install Decapod")
+        .expect("Install Decapod step present");
+    let verify_pos = yml
+        .find("- name: Verify pinned Decapod version")
+        .expect("Verify pinned Decapod version step present");
+    let validate_pos = yml
+        .find("- name: Decapod Validate")
+        .expect("Decapod Validate step present");
+
+    assert!(
+        pin_pos < cache_pos && cache_pos < install_pos && install_pos < verify_pos && verify_pos < validate_pos,
+        "decapod-validate.yml must resolve pin -> cache -> install -> verify version -> run decapod validate"
+    );
+
+    let pin_block = &yml[pin_pos..cache_pos];
+    assert!(
+        pin_block.contains("decapod-release:") && pin_block.contains("AGENTS.md") && pin_block.contains("exit 1"),
+        "Resolve pinned Decapod version step must parse AGENTS.md decapod-release and fail closed on invalid/missing version"
+    );
+
+    let cache_block = &yml[cache_pos..install_pos];
+    assert!(
+        cache_block.contains("steps.decapod_pin.outputs.version"),
+        "Cache key must be keyed on the resolved pinned Decapod version"
+    );
+
+    let install_block = &yml[install_pos..verify_pos];
+    assert!(
+        install_block.contains(r#"cargo binstall --no-confirm --version "=${DECAPOD_VERSION}" decapod"#),
+        "Install Decapod must pin exact --version \"=${{DECAPOD_VERSION}}\""
+    );
+
+    for line in yml.lines() {
+        let trimmed = line.trim();
+        if trimmed.contains("cargo binstall") && trimmed.contains("decapod") {
+            assert!(
+                trimmed.contains("--version"),
+                "decapod-validate.yml must never invoke unpinned cargo binstall for decapod: {trimmed}"
+            );
+        }
+    }
+
+    let verify_block = &yml[verify_pos..validate_pos];
+    assert!(
+        verify_block.contains("decapod system version")
+            && verify_block.contains(r#"[ "${INSTALLED_VERSION}" != "${DECAPOD_VERSION}" ]"#)
+            && verify_block.contains("exit 1"),
+        "Verify pinned Decapod version step must check `decapod system version` against DECAPOD_VERSION and fail closed on mismatch"
+    );
+
+    // Verify `decapod system version` output matches the line format parsed by the workflow.
+    let ver_out = Command::new("decapod")
+        .args(["system", "version"])
+        .output()
+        .expect("run decapod system version");
+    assert!(ver_out.status.success(), "decapod system version must exit 0");
+    let ver_stdout = String::from_utf8_lossy(&ver_out.stdout);
+    let reported_version = ver_stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("Decapod version: "))
+        .expect("decapod system version must emit 'Decapod version: X.Y.Z'");
+    let reported_parts: Vec<&str> = reported_version.trim().split('.').collect();
+    assert_eq!(
+        reported_parts.len(),
+        3,
+        "decapod system version must report MAJOR.MINOR.PATCH, got {reported_version:?}"
+    );
+    assert!(
+        reported_parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())),
+        "decapod system version must report numeric semver, got {reported_version:?}"
+    );
+}
+
 // ===========================================================================
 // 2. #137 PRISM Incremental-vs-Clean Recomputation Controls
 //    (Branch Merge, Reverted Correction, Archived Source, Interrupted Refresh)

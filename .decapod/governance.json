@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
+    "accepted_commit": "096912491e494a62a7fabbfce930b0f9dd31848b",
     "unresolved": {
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
@@ -140,94 +140,46 @@
     }
   },
   "change": {
-    "id": "change_01MB5V1VF63H36BKEGGYH92X07",
-    "base_commit": "24efd249b5157d5b83483fc576123ebaaa82602b",
+    "id": "change_01MB74H8D0CQXMDD99TC2V62E2",
+    "base_commit": "096912491e494a62a7fabbfce930b0f9dd31848b",
     "target_base": "origin/main"
   },
   "claims": {
-    "git-transport-noninteractive-320": {
-      "statement": "All subprocess git invocations in memoria_core::git_transport unconditionally inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never via per-Command::env without mutating process-global env or adding dependencies to memoria-core, failing fast against unauthenticated HTTP 401 Basic endpoints.",
-      "falsifier": "Any git_transport helper spawns git without GIT_TERMINAL_PROMPT=0 or GCM_INTERACTIVE=never, allows caller envs to re-enable prompting, mutates process-global env, adds dependencies beyond serde/serde_json, or hangs against an ephemeral loopback HTTP 401 Basic server.",
+    "ci-decapod-version-pin-336": {
+      "statement": ".github/workflows/decapod-validate.yml parses exact MAJOR.MINOR.PATCH semver decapod-release from line 1 of AGENTS.md (failing closed if missing or invalid), caches and installs that exact version via cargo binstall --no-confirm --version =DECAPOD_VERSION decapod, and verifies decapod system version matches before running validation.",
+      "falsifier": "Any unpinned cargo binstall decapod invocation, missing fail-closed AGENTS.md parser, cache key not bound to resolved version, missing decapod system version mismatch check, or failing workflow/packaging/Rust test.",
       "status": "supported",
       "proof_refs": [
-        "git_transport_noninteractive_tests",
-        "memoria_core_2_dep_boundary",
-        "red_before_green_320_reproduced"
+        "tests/knowledge_qualification/qualification_137_167_closure.rs::decapod_validate_workflow_pins_and_verifies_exact_decapod_version"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-mem-320-v2-impl",
-      "summary": "Inject GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport with standalone HTTP 401 regression tests (#320)",
-      "input_digest": "sha256:7cc7e6bf7089f9814f110be61cea84dedef511d9e60d608e24f6f7d2bb308c57"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews",
-      "summary": "Bind 4 canonical diff-bound spec reviews to 24efd249..HEAD for #320",
-      "input_digest": "sha256:a5aa818ef99b1c71a91b6524fb70054da7cba0a2a541be4c53e7ba2dd2942ea4"
-    },
-    {
-      "id": "cp-mem-320-v2-merge-9d885d9",
-      "summary": "Merge origin/main (9d885d9, PR #328) and refresh 0.206.2 specs for #320",
-      "input_digest": "sha256:ffda137e4775e9e64b617c45e7ca7cbd26983df64f42bcdb37c562c498d365f6"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-9d885d9",
-      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base 9d885d9 for #320",
-      "input_digest": "sha256:f0292eb7596e2cf789e2f49738f26b4fc4687955092e8487d4f163f9103ae5ee"
-    },
-    {
-      "id": "cp-mem-320-v2-merge-c4cc79d",
-      "summary": "Merge origin/main (c4cc79d, PR #334) and refresh 0.206.2 specs for #320",
-      "input_digest": "sha256:33db92bda26dbe6ef4be78afeb84f872952862ab8ffb3a38ea5458c5053bca3c"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-c4cc79d",
-      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base c4cc79d for #320",
-      "input_digest": "sha256:b931cea4961fdee8b80839b651e30b63b42da5555f7f2ec2b0977ab21a7d16a8"
-    },
-    {
-      "id": "cp-mem-320-v2-merge-c332be6",
-      "summary": "Merge origin/main (c332be6, PR #329) and refresh 0.207.0 spec projections for #320",
-      "input_digest": "sha256:deb4807d84134c572ba479183bc9f9623d00ea18601edb733dddf69a63d7e569"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-c332be6",
-      "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base c332be6 for #320",
-      "input_digest": "sha256:87e0ff5f801de0ee922e4d97c27e854a9ad0a775130310a6873a00f1dde817ee"
-    },
-    {
-      "id": "cp-mem-320-v2-decapod-02080",
-      "summary": "Refresh release-bound entrypoints, managed Dockerfile pin, and specs manifest to decapod 0.208.0 matching CI",
-      "input_digest": "sha256:3aaaca18546e854bf4ec18369306ac8bc89c2d4ec0eca6f540fce70c9b196309"
-    },
-    {
-      "id": "cp-mem-320-v2-reviews-02080",
-      "summary": "Bind 4 canonical diff-bound spec reviews after decapod 0.208.0 projection refresh for #320",
-      "input_digest": "sha256:807b3705fda810531d3660575976a2cf607222d5709aef60cb5d8cb22d7ad705"
+      "id": "cp-pin-decapod-ci-336",
+      "summary": "Pin exact decapod-release version in .github/workflows/decapod-validate.yml with fail-closed parser, v2 version-keyed cache, version verification, Rust test, and Living Specs (#336)",
+      "input_digest": "sha256:00252ad35c0526d2bafcaad9f4d618b1fd5ff9e742fb028959896fe9df7395dd"
     }
   ],
   "intents": {
-    "intent:change_01MB5V1VF63H36BKEGGYH92X07": {
+    "intent:change_01MB74H8D0CQXMDD99TC2V62E2": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
         "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+      "id": "intent:change_01MB74H8D0CQXMDD99TC2V62E2",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
-      "refined_intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
+      "raw_intent": "Pin exact decapod version in .github/workflows/decapod-validate.yml (#336)",
+      "refined_intent": "Pin exact decapod version in .github/workflows/decapod-validate.yml (#336)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -240,7 +192,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
+      "intent": "Pin exact decapod version in .github/workflows/decapod-validate.yml (#336)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -248,86 +200,78 @@
       "schema_version": "1.1.0",
       "spec_reviews": [
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reviewed ARCHITECTURE.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
+          "reason": "Reviewed for #336 (CI decapod-validate.yml exact version pinning); only OPERATIONS.md and INTERFACES.md required authored prose updates.",
+          "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
+          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
           "spec_material_hash": "76517df51dddb5c5cfe14a79cb707e70ee7dd3ed9bab3814ef78433637f60599"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Reviewed INTERFACES.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
-          "spec_material_hash": "91881cb4c30d0c1a34850815ac45acd7059a2300006502a1598aa0aa3de7c81b"
+          "reason": "Documented decapod_pin step contract, exact --version installation, and decapod system version verification in .github/workflows/decapod-validate.yml (#336).",
+          "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
+          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
+          "spec_material_hash": "9fd5351de934a0bdd05af61941e7c7ea056eb753f4c48f8ccc190eaa8f11b0cc"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
-          "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
+          "reason": "Documented pinned AGENTS.md decapod-release resolution, v2 version-keyed cache, exact --version cargo binstall, and decapod system version fail-closed check in .github/workflows/decapod-validate.yml (#336).",
+          "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
+          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
+          "spec_material_hash": "389f7889793bbc71304800a7552e5705d89d56bc3ccf5997636e8e5df29226b3"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md against origin/main (c332be6)..HEAD after decapod 0.208.0 release projection refresh for #320: boundaries unchanged.",
-          "reviewed_code_fingerprint": "1b6ec3471fc35d39c74842236344bf53e1ab7898e3d71fb3e223e640582930a3",
-          "reviewed_diff_fingerprint": "757dc9731c06aeef48a6c711d7aec210d9fc9c493843dd54b12430f33d8ad960",
+          "reason": "Reviewed for #336 (CI decapod-validate.yml exact version pinning); only OPERATIONS.md and INTERFACES.md required authored prose updates.",
+          "reviewed_code_fingerprint": "7c77319396631afc70dc33224ae626ad0bf90fbd52fe0f0ae7f969a215d4b18d",
+          "reviewed_diff_fingerprint": "4bea18d8f56fa95b5f85b98789af597ae8d2fc4017e6ec9ebdaa9a64c5281b69",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never unconditionally in memoria_core::git_transport subprocess helpers (#320)",
+      "title": "Pin exact decapod version in .github/workflows/decapod-validate.yml (#336)",
       "todo_ids": [
-        "code_01mb50wsgb97efjt"
+        "cicd_01mb74fqyp4kqpjs"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798754089Z"
+      "updated_at": "1798758672Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:15998485bb43b703e0466da1d232cee4169ab57d59b912f3d8e9f53bbd7bfb88",
+      "artifact_hash": "sha256:c3cc8729f2310d31511558bda86773a446c7efb0cdf144585c45042658d55cde",
       "checks": [
         {
-          "name": "git_transport_noninteractive_tests",
-          "status": "passed"
-        },
-        {
-          "name": "memoria_core_2_dep_boundary",
-          "status": "passed"
-        },
-        {
-          "name": "red_before_green_320_reproduced",
+          "name": "cargo-test-locked",
           "status": "passed"
         }
       ],
-      "current_phase": "verification",
+      "current_phase": "intent",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+            "intent_id": "intent:change_01MB74H8D0CQXMDD99TC2V62E2",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+            "intent_id": "intent:change_01MB74H8D0CQXMDD99TC2V62E2",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB5V1VJMCGSGKX3CXEKT50P8",
+            "detail": "trajectory:branch_01MB74H8HD4M60NMA50GJKMKSY",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+            "intent_id": "intent:change_01MB74H8D0CQXMDD99TC2V62E2",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           }
@@ -336,34 +280,30 @@
         "next_sequence": 4,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB5V1VJMCGSGKX3CXEKT50P8": {
+          "branch_01MB74H8HD4M60NMA50GJKMKSY": {
             "evidence_only": true,
-            "id": "branch_01MB5V1VJMCGSGKX3CXEKT50P8",
-            "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+            "id": "branch_01MB74H8HD4M60NMA50GJKMKSY",
+            "intent_id": "intent:change_01MB74H8D0CQXMDD99TC2V62E2",
             "steps": [
               {
-                "action": "verification",
-                "command": "cargo tree --locked -p memoria-core --depth 1",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/src/git_transport/control.rs",
-                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs",
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/git_transport_noninteractive.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".github/workflows/decapod-validate.yml",
+                  "AGENTS.md",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  "packaging/test_release.py",
+                  ".github/workflows/decapod-validate.yml",
+                  "tests/knowledge_qualification/qualification_137_167_closure.rs",
+                  ".decapod/managed/specs/OPERATIONS.md",
                   ".decapod/managed/specs/INTERFACES.md",
-                  "Red baseline on unmodified 602156c: envprobe failed (unset|unset != 0|never) and the ephemeral loopback HTTP 401 Basic test blocked >60s prompting for interactive terminal credentials. After centralizing non_interactive_git_command() with unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 git_transport subprocess helpers (re-applied after caller envs in git_in_dir_with_env), crates/memoria-core/tests/git_transport_noninteractive.rs (2/2) and staged_control_sync_and_host_local.rs (7/7) pass with GIT_TERMINAL_PROMPT and GCM_INTERACTIVE unset; cargo tree confirms strictly 2 deps (serde, serde_json)."
+                  "cargo test --locked passed with 0 failures including decapod_validate_workflow_pins_and_verifies_exact_decapod_version"
                 ],
                 "proof_refs": [
-                  "red_before_green_320_reproduced",
-                  "git_transport_noninteractive_tests",
-                  "memoria_core_2_dep_boundary"
+                  "cargo-test-locked"
                 ],
                 "scope": [
-                  "crates/memoria-core/src/git_transport.rs",
-                  "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
+                  "root"
                 ],
                 "sequence": 4,
                 "validation_findings": []
@@ -372,38 +312,34 @@
           }
         }
       },
-      "declared_commands": [
-        "cargo tree --locked -p memoria-core --depth 1",
-        "env -u GIT_TERMINAL_PROMPT -u GCM_INTERACTIVE cargo test --locked -p memoria-core --test git_transport_noninteractive --test staged_control_sync_and_host_local -- --nocapture"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "Red baseline on unmodified 602156c: envprobe failed (unset|unset != 0|never) and the ephemeral loopback HTTP 401 Basic test blocked >60s prompting for interactive terminal credentials. After centralizing non_interactive_git_command() with unconditional GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 git_transport subprocess helpers (re-applied after caller envs in git_in_dir_with_env), crates/memoria-core/tests/git_transport_noninteractive.rs (2/2) and staged_control_sync_and_host_local.rs (7/7) pass with GIT_TERMINAL_PROMPT and GCM_INTERACTIVE unset; cargo tree confirms strictly 2 deps (serde, serde_json)."
+        "cargo test --locked passed with 0 failures including decapod_validate_workflow_pins_and_verifies_exact_decapod_version"
       ],
       "inspected_files": [
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/src/git_transport/control.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
+        ".github/workflows/decapod-validate.yml",
+        "AGENTS.md",
+        "packaging/test_release.py",
+        "tests/knowledge_qualification/qualification_137_167_closure.rs"
       ],
-      "intent_id": "intent:change_01MB5V1VF63H36BKEGGYH92X07",
+      "intent_id": "intent:change_01MB74H8D0CQXMDD99TC2V62E2",
       "modified_files": [
-        ".decapod/managed/specs/ARCHITECTURE.md",
-        ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/git_transport_noninteractive.rs"
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".github/workflows/decapod-validate.yml",
+        "tests/knowledge_qualification/qualification_137_167_closure.rs"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "crates/memoria-core/src/git_transport.rs",
-        "crates/memoria-core/tests/staged_control_sync_and_host_local.rs"
+        "root"
       ],
-      "run_id": "branch_01MB5V1VJMCGSGKX3CXEKT50P8",
+      "run_id": "branch_01MB74H8HD4M60NMA50GJKMKSY",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb50wsgb97efjt",
+      "task_id": "cicd_01mb74fqyp4kqpjs",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

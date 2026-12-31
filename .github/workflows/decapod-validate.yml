@@ -148,6 +148,17 @@ jobs:
           fi
           echo "### Verified release-only PR governance boundary" >> "$GITHUB_STEP_SUMMARY"
           echo "- Confirmed \`.decapod/\` and root agent entrypoints (\`AGENTS.md\`, \`CLAUDE.md\`, \`CODEX.md\`, \`GEMINI.md\`) are untouched between \`${CHANGE_BASE}\` and \`${CHANGE_HEAD}\`." >> "$GITHUB_STEP_SUMMARY"
+      - name: Resolve pinned Decapod version from AGENTS.md
+        if: steps.classify.outputs.data_only != 'true'
+        id: decapod_pin
+        run: |
+          set -euo pipefail
+          DECAPOD_VERSION=$(sed -n '1s/^<!-- decapod-release: \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\) -->$/\1/p' AGENTS.md)
+          if [ -z "${DECAPOD_VERSION}" ] || ! printf '%s' "${DECAPOD_VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Failed to parse exact semver decapod-release from line 1 of AGENTS.md."
+            exit 1
+          fi
+          echo "version=${DECAPOD_VERSION}" >> "$GITHUB_OUTPUT"
       - name: Cache cargo-binstall and Decapod
         if: steps.classify.outputs.data_only != 'true'
         id: cache_decapod_tools
@@ -156,13 +167,28 @@ jobs:
           path: |
             ~/.cargo/bin/cargo-binstall
             ~/.cargo/bin/decapod
-          key: ${{ runner.os }}-decapod-tools-v1-${{ hashFiles('AGENTS.md') }}
+          key: ${{ runner.os }}-decapod-tools-v2-${{ steps.decapod_pin.outputs.version }}
       - name: Install cargo-binstall
         if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
         uses: cargo-bins/cargo-binstall@main
       - name: Install Decapod
         if: steps.classify.outputs.data_only != 'true' && steps.cache_decapod_tools.outputs.cache-hit != 'true'
-        run: cargo binstall --no-confirm decapod
+        env:
+          DECAPOD_VERSION: ${{ steps.decapod_pin.outputs.version }}
+        run: |
+          set -euo pipefail
+          cargo binstall --no-confirm --version "=${DECAPOD_VERSION}" decapod
+      - name: Verify pinned Decapod version
+        if: steps.classify.outputs.data_only != 'true'
+        env:
+          DECAPOD_VERSION: ${{ steps.decapod_pin.outputs.version }}
+        run: |
+          set -euo pipefail
+          INSTALLED_VERSION=$(decapod system version | sed -n 's/^Decapod version: \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' | head -n 1)
+          if [ "${INSTALLED_VERSION}" != "${DECAPOD_VERSION}" ]; then
+            echo "::error::Installed decapod version '${INSTALLED_VERSION:-<unknown>}' does not match pinned AGENTS.md decapod-release '${DECAPOD_VERSION}'."
+            exit 1
+          fi
       - name: Verify Rust and packaging tests (verified release-only PR)
         if: steps.classify.outputs.release_only == 'true'
         run: |
