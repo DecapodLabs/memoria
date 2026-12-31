@@ -1,3 +1,7 @@
+## Glacier v1 withdrawal parity, bitemporal observation time, recoverable Git sync & clean-room recovery guide (#316, #317, #319, #303)
+
+Keep Glacier v1 `rank`, `recall`, MCP `memoria_recall`, and `evidence` consistent on withdrawn notes (suppressing withdrawn records without deleting history while retaining active neighbors, replacements, and authorized historical recall); freeze store observation time (`known_at`) on ordinary `remember` and conservatively exclude legacy records with missing `known_at` from `as_of_known` historical queries; make ordinary Git `sync` preflight checkout safety, expose recoverable partial results and pending-ref cleanup failures, repair safe incomplete checkouts on equal-tip retry without destroying unrelated local edits or locks, and support bare/detached/two-writer stores; and document clean-room bundle recovery for data-only stores without requiring a source build on the destination machine.
+
 ## Exact First-Item Checked Byte Budgets, Role-Switched Source Delivery & Pinned-Fixture Outcome Resolution (#305, #288)
 
 Ensure bounded context projections and experiential outcome scoring never substitute unverified summaries for selected source material, never emit non-advancing pagination cursors, and never grant independent verification credit from actor display labels alone:
@@ -267,16 +271,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 173 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (76)
-- Core modules: 13 | Workflows: 7 | Integration targets: 73
+- Tracked significant codebase files: 174 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (62), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (77)
+- Core modules: 13 | Workflows: 7 | Integration targets: 74
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `d96eaf206ce3cc2f81623ac45b394a5aea0adeb7c045f538c0621b999e914221`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

@@ -749,12 +749,304 @@ fn commit_tree_on(parent: &str, tree: &str, msg: &str) -> Result<String> {
     oid(&args, &[])
 }
 
-pub(crate) fn advance_branch(branch: &str, old_head: &str, new_head: &str) -> Result<()> {
+#[derive(Clone, Debug)]
+pub(crate) struct AdvanceOutcome {
+    pub accepted_revision: String,
+    pub materialized_locally: bool,
+    pub checkout_status: &'static str,
+    pub checkout_error: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+struct CheckoutState {
+    materialized_locally: bool,
+    checkout_repaired: bool,
+    checkout_status: &'static str,
+    checkout_error: Option<String>,
+    remaining_action: Option<String>,
+}
+
+fn is_bare_repo() -> bool {
+    git(&["rev-parse", "--is-bare-repository"], &[])
+        .map(|b| String::from_utf8_lossy(&b).trim() == "true")
+        .unwrap_or(false)
+}
+
+fn index_lock_path() -> Result<std::path::PathBuf> {
+    let raw = git(&["rev-parse", "--absolute-git-dir"], &[])?;
+    let dir = std::str::from_utf8(&raw)
+        .map_err(|_| "invalid Git directory")?
+        .trim_end_matches(['\r', '\n']);
+    Ok(std::path::Path::new(dir).join("index.lock"))
+}
+
+fn parse_nul_paths(raw: &[u8]) -> std::collections::BTreeSet<String> {
+    raw.split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s).into_owned())
+        .collect()
+}
+
+fn is_valid_oid(s: &str) -> bool {
+    matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn preflight_checkout(old_head: &str, new_head: &str) -> Result<()> {
+    if index_lock_path()?.exists() {
+        return Err(
+            "checkout preflight blocked: .git/index.lock is present; release or inspect lock before retrying sync"
+                .into(),
+        );
+    }
+    let changed = parse_nul_paths(&git(&["diff", "--name-only", "-z", old_head, new_head], &[])?);
+    if changed.is_empty() {
+        return Ok(());
+    }
+    let staged = parse_nul_paths(&git(&["diff", "--cached", "--name-only", "-z", old_head], &[])?);
+    if let Some(conflict) = staged.intersection(&changed).next() {
+        return Err(format!(
+            "checkout preflight blocked: staged local change on '{conflict}' conflicts with incoming update; local edit preserved"
+        ));
+    }
+    let unstaged = parse_nul_paths(&git(&["diff", "--name-only", "-z"], &[])?);
+    if let Some(conflict) = unstaged.intersection(&changed).next() {
+        return Err(format!(
+            "checkout preflight blocked: unstaged local change on '{conflict}' conflicts with incoming update; local edit preserved"
+        ));
+    }
+    let untracked = parse_nul_paths(&git(
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+        &[],
+    )?);
+    if let Some(conflict) = untracked.intersection(&changed).next() {
+        return Err(format!(
+            "checkout preflight blocked: untracked file '{conflict}' conflicts with incoming update; local file preserved"
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn advance_branch_detailed(
+    branch: &str,
+    old_head: &str,
+    new_head: &str,
+) -> Result<AdvanceOutcome> {
+    if !is_valid_oid(old_head) || !is_valid_oid(new_head) {
+        return Err("invalid object ID for branch advancement".into());
+    }
     let full_ref = format!("refs/heads/{branch}");
+    let bare = is_bare_repo();
+    if !bare {
+        preflight_checkout(old_head, new_head)?;
+    }
     let txn = format!("update {full_ref} {new_head} {old_head}\n");
     git(&["update-ref", "--stdin"], txn.as_bytes())?;
-    // Sync index and working tree cleanly when worktree is clean (best-effort for bare/worktree).
-    let _ = git(&["read-tree", "-m", "-u", old_head, new_head], &[]);
+    if bare {
+        return Ok(AdvanceOutcome {
+            accepted_revision: new_head.to_owned(),
+            materialized_locally: false,
+            checkout_status: "bare_repository",
+            checkout_error: None,
+        });
+    }
+    match git(&["read-tree", "-m", "-u", old_head, new_head], &[]) {
+        Ok(_) => Ok(AdvanceOutcome {
+            accepted_revision: new_head.to_owned(),
+            materialized_locally: true,
+            checkout_status: "materialized",
+            checkout_error: None,
+        }),
+        Err(err) => Ok(AdvanceOutcome {
+            accepted_revision: new_head.to_owned(),
+            materialized_locally: false,
+            checkout_status: "incomplete",
+            checkout_error: Some(err),
+        }),
+    }
+}
+
+pub(crate) fn advance_branch(branch: &str, old_head: &str, new_head: &str) -> Result<()> {
+    let outcome = advance_branch_detailed(branch, old_head, new_head)?;
+    if !outcome.materialized_locally && outcome.checkout_status != "bare_repository" {
+        return Err(format!(
+            "branch {branch} advanced to {} but checkout refresh failed: {}",
+            outcome.accepted_revision,
+            outcome
+                .checkout_error
+                .unwrap_or_else(|| "unknown checkout error".into())
+        ));
+    }
+    Ok(())
+}
+
+fn ensure_checkout_materialized(head: &str) -> Result<CheckoutState> {
+    if is_bare_repo() {
+        return Ok(CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: "bare_repository",
+            checkout_error: None,
+            remaining_action: None,
+        });
+    }
+    if index_lock_path()?.exists() {
+        return Ok(CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: "locked",
+            checkout_error: Some(".git/index.lock is present".into()),
+            remaining_action: Some(
+                "Remove stale .git/index.lock after confirming no other Git writer is active, then re-run `memoria sync` to materialize the accepted revision."
+                    .into(),
+            ),
+        });
+    }
+    let head_nd_tree = oid(&["rev-parse", "--verify", &format!("{head}:note-data")], &[]).ok();
+    let Some(head_nd) = head_nd_tree else {
+        return Ok(CheckoutState {
+            materialized_locally: true,
+            checkout_repaired: false,
+            checkout_status: "materialized",
+            checkout_error: None,
+            remaining_action: None,
+        });
+    };
+    let index_nd = oid(&["write-tree", "--prefix=note-data/"], &[]).ok();
+    if index_nd.as_deref() == Some(head_nd.as_str()) {
+        let dirty_nd = parse_nul_paths(&git(&["diff", "--name-only", "-z", "--", "note-data"], &[])?);
+        if dirty_nd.is_empty() {
+            return Ok(CheckoutState {
+                materialized_locally: true,
+                checkout_repaired: false,
+                checkout_status: "materialized",
+                checkout_error: None,
+                remaining_action: None,
+            });
+        }
+        return Ok(CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: "dirty_worktree_preserved",
+            checkout_error: Some("unstaged local edits exist under note-data/".into()),
+            remaining_action: Some(
+                "Inspect or resolve unstaged local edits under note-data/ before retrying `memoria sync`; local edits were preserved."
+                    .into(),
+            ),
+        });
+    }
+
+    // Index `note-data/` differs from `HEAD:note-data`. Only repair automatically if the index
+    // matches a recent first-parent ancestor's `note-data` tree AND the worktree has no
+    // conflicting unstaged or untracked edits under `note-data/`.
+    let log_raw = git(&["log", "--first-parent", "-n", "64", "--format=%H", head], &[])?;
+    let mut matched_ancestor: Option<String> = None;
+    for anc in String::from_utf8_lossy(&log_raw).lines().skip(1) {
+        let anc = anc.trim();
+        if anc.is_empty() {
+            continue;
+        }
+        let anc_nd = oid(&["rev-parse", "--verify", &format!("{anc}:note-data")], &[]).ok();
+        if anc_nd == index_nd {
+            matched_ancestor = Some(anc.to_owned());
+            break;
+        }
+    }
+    let Some(anc) = matched_ancestor else {
+        return Ok(CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: "dirty_worktree_preserved",
+            checkout_error: Some(
+                "staged local changes under note-data/ do not match a prior accepted ancestor"
+                    .into(),
+            ),
+            remaining_action: Some(
+                "Inspect staged local changes under note-data/ before retrying `memoria sync`; local edits were preserved."
+                    .into(),
+            ),
+        });
+    };
+
+    let dirty_nd = parse_nul_paths(&git(&["diff", "--name-only", "-z", "--", "note-data"], &[])?);
+    if !dirty_nd.is_empty() {
+        return Ok(CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: "dirty_worktree_preserved",
+            checkout_error: Some("unstaged local edits exist under note-data/".into()),
+            remaining_action: Some(
+                "Inspect or resolve unstaged local edits under note-data/ before retrying `memoria sync`; local edits were preserved."
+                    .into(),
+            ),
+        });
+    }
+    let head_nd_paths = parse_nul_paths(&git(
+        &["ls-tree", "-r", "-z", "--name-only", head, "--", "note-data"],
+        &[],
+    )?);
+    let untracked_nd = parse_nul_paths(&git(
+        &["ls-files", "--others", "--exclude-standard", "-z", "--", "note-data"],
+        &[],
+    )?);
+    if untracked_nd.intersection(&head_nd_paths).next().is_some() {
+        return Ok(CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: "dirty_worktree_preserved",
+            checkout_error: Some("untracked files under note-data/ collide with accepted tip".into()),
+            remaining_action: Some(
+                "Move or inspect colliding untracked files under note-data/ before retrying `memoria sync`; local files were preserved."
+                    .into(),
+            ),
+        });
+    }
+
+    match git(&["read-tree", "-m", "-u", &anc, head], &[]) {
+        Ok(_) => {
+            let post_nd = oid(&["write-tree", "--prefix=note-data/"], &[]).ok();
+            if post_nd.as_deref() == Some(head_nd.as_str()) {
+                Ok(CheckoutState {
+                    materialized_locally: true,
+                    checkout_repaired: true,
+                    checkout_status: "repaired",
+                    checkout_error: None,
+                    remaining_action: None,
+                })
+            } else {
+                Ok(CheckoutState {
+                    materialized_locally: false,
+                    checkout_repaired: false,
+                    checkout_status: "incomplete",
+                    checkout_error: Some("index still differs from HEAD:note-data after read-tree".into()),
+                    remaining_action: Some(
+                        "Inspect Git index and worktree under note-data/, then re-run `memoria sync`."
+                            .into(),
+                    ),
+                })
+            }
+        }
+        Err(err) => Ok(CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: "incomplete",
+            checkout_error: Some(err),
+            remaining_action: Some(
+                "Resolve checkout blocker and re-run `memoria sync` to materialize the accepted revision."
+                    .into(),
+            ),
+        }),
+    }
+}
+
+fn delete_pending_ref_verified(pending_ref: &str, expected_sha: &str) -> Result<()> {
+    let live_sha = revision(pending_ref)
+        .map_err(|_| format!("pending ref {pending_ref} not found during cleanup"))?;
+    if live_sha != expected_sha {
+        return Err(format!(
+            "pending ref {pending_ref} moved from {expected_sha} to {live_sha}; refusing to delete"
+        ));
+    }
+    git(&["update-ref", "-d", pending_ref, expected_sha], &[])?;
     Ok(())
 }
 
@@ -806,18 +1098,18 @@ fn reconcile_with_remote(
     branch: &str,
     remote: &str,
     pinned_target: Option<u32>,
-) -> Result<bool> {
+) -> Result<Option<AdvanceOutcome>> {
     let remote_ref = format!("refs/remotes/{remote}/{branch}");
     let Ok(remote_tip) = revision(&remote_ref) else {
-        return Ok(false);
+        return Ok(None);
     };
     let head = revision("HEAD")?;
     if head == remote_tip || is_ancestor(&remote_tip, &head) {
-        return Ok(false);
+        return Ok(None);
     }
     if is_ancestor(&head, &remote_tip) {
-        advance_branch(branch, &head, &remote_tip)?;
-        return Ok(true);
+        let outcome = advance_branch_detailed(branch, &head, &remote_tip)?;
+        return Ok(Some(outcome));
     }
     // Diverged: semantic 3-way reconcile on top of remote_tip.
     let base = unique_merge_base(&head, &remote_tip)?;
@@ -842,8 +1134,8 @@ fn reconcile_with_remote(
         verify_data_only(&remote_tip, &c)?;
         c
     };
-    advance_branch(branch, &head, &new_head)?;
-    Ok(true)
+    let outcome = advance_branch_detailed(branch, &head, &new_head)?;
+    Ok(Some(outcome))
 }
 
 /// Resolve only the configured remote's main ref. No mutable FETCH_HEAD is shared
@@ -976,9 +1268,10 @@ pub(crate) fn sync_with_policy_pinned(
     allow_pr: bool,
     pinned_target: Option<u32>,
 ) -> Result<Value> {
-    if !git(&["rev-parse", "--show-prefix"], &[])?
-        .iter()
-        .all(u8::is_ascii_whitespace)
+    if !is_bare_repo()
+        && !git(&["rev-parse", "--show-prefix"], &[])?
+            .iter()
+            .all(u8::is_ascii_whitespace)
     {
         return Err("sync requires repository root".into());
     }
@@ -1038,16 +1331,35 @@ pub(crate) fn sync_with_policy_pinned(
         }
     };
 
+    let mut checkout_incomplete: Option<AdvanceOutcome> = None;
+
     if fetch_status == "fetched" {
-        reconcile_with_remote(&branch, &cfg.remote, pinned_target)?;
+        if let Some(outcome) = reconcile_with_remote(&branch, &cfg.remote, pinned_target)? {
+            if !outcome.materialized_locally && outcome.checkout_status != "bare_repository" {
+                checkout_incomplete = Some(outcome);
+            }
+        }
     }
 
     let mut drained: Vec<String> = Vec::new();
     let mut conflicts: Vec<Value> = Vec::new();
+    let mut cleanup_failures: Vec<Value> = Vec::new();
 
-    if cfg.auto_merge {
+    if cfg.auto_merge && checkout_incomplete.is_none() {
         for (pending_ref, pending_sha) in list_pending_branches()? {
             let head = revision("HEAD")?;
+            if is_ancestor(&pending_sha, &head) {
+                match delete_pending_ref_verified(&pending_ref, &pending_sha) {
+                    Ok(()) => drained.push(pending_ref),
+                    Err(e) => cleanup_failures.push(json!({
+                        "branch": pending_ref,
+                        "expected_oid": pending_sha,
+                        "incorporated": true,
+                        "error": e
+                    })),
+                }
+                continue;
+            }
             let Ok(pending_base) =
                 oid(&["rev-parse", "--verify", &format!("{pending_sha}^1")], &[])
             else {
@@ -1057,9 +1369,24 @@ pub(crate) fn sync_with_policy_pinned(
             if pending_base == head {
                 match verify_data_only(&head, &pending_sha) {
                     Ok(_) => {
-                        advance_branch(&branch, &head, &pending_sha)?;
-                        let _ = git(&["update-ref", "-d", &pending_ref, &pending_sha], &[]);
-                        drained.push(pending_ref);
+                        let outcome = advance_branch_detailed(&branch, &head, &pending_sha)?;
+                        if !outcome.materialized_locally
+                            && outcome.checkout_status != "bare_repository"
+                        {
+                            checkout_incomplete = Some(outcome);
+                        }
+                        match delete_pending_ref_verified(&pending_ref, &pending_sha) {
+                            Ok(()) => drained.push(pending_ref),
+                            Err(e) => cleanup_failures.push(json!({
+                                "branch": pending_ref,
+                                "expected_oid": pending_sha,
+                                "incorporated": true,
+                                "error": e
+                            })),
+                        }
+                        if checkout_incomplete.is_some() {
+                            break;
+                        }
                     }
                     Err(e) => {
                         conflicts.push(json!({"branch": pending_ref, "error": e}));
@@ -1092,10 +1419,25 @@ pub(crate) fn sync_with_policy_pinned(
                                 "Integrate pending Memoria datagrams",
                             )?;
                             verify_data_only(&head, &new_commit)?;
-                            advance_branch(&branch, &head, &new_commit)?;
+                            let outcome = advance_branch_detailed(&branch, &head, &new_commit)?;
+                            if !outcome.materialized_locally
+                                && outcome.checkout_status != "bare_repository"
+                            {
+                                checkout_incomplete = Some(outcome);
+                            }
                         }
-                        let _ = git(&["update-ref", "-d", &pending_ref, &pending_sha], &[]);
-                        drained.push(pending_ref);
+                        match delete_pending_ref_verified(&pending_ref, &pending_sha) {
+                            Ok(()) => drained.push(pending_ref),
+                            Err(e) => cleanup_failures.push(json!({
+                                "branch": pending_ref,
+                                "expected_oid": pending_sha,
+                                "incorporated": true,
+                                "error": e
+                            })),
+                        }
+                        if checkout_incomplete.is_some() {
+                            break;
+                        }
                     }
                     Err(e) => {
                         conflicts.push(json!({"branch": pending_ref, "error": e}));
@@ -1111,7 +1453,9 @@ pub(crate) fn sync_with_policy_pinned(
     let mut merged_revision = None;
     let mut pr_branch = Value::Null;
     let mut pr_info: Value = Value::Null;
-    let mut sync_state: String = if !cfg.auto_push || url.is_none() {
+    let mut sync_state: String = if checkout_incomplete.is_some() {
+        "partial_checkout_pending".into()
+    } else if !cfg.auto_push || url.is_none() {
         "local_only".into()
     } else if is_public_memoria_url(url.as_deref().unwrap_or("")) {
         return Err("refusing to push personal data to public DecapodLabs/memoria".into());
@@ -1169,7 +1513,13 @@ pub(crate) fn sync_with_policy_pinned(
                 .is_ok()
             {
                 fetch_status = "fetched".to_string();
-                if reconcile_with_remote(&branch, &cfg.remote, pinned_target)? {
+                if let Some(outcome) = reconcile_with_remote(&branch, &cfg.remote, pinned_target)? {
+                    if !outcome.materialized_locally && outcome.checkout_status != "bare_repository"
+                    {
+                        checkout_incomplete = Some(outcome);
+                        state = "partial_checkout_pending".into();
+                        break;
+                    }
                     continue;
                 }
                 // A transport error alone does not authorize a proposal.
@@ -1310,6 +1660,31 @@ pub(crate) fn sync_with_policy_pinned(
     }
 
     let final_head = revision("HEAD")?;
+    let checkout_state = if let Some(outcome) = checkout_incomplete {
+        CheckoutState {
+            materialized_locally: false,
+            checkout_repaired: false,
+            checkout_status: outcome.checkout_status,
+            checkout_error: outcome.checkout_error,
+            remaining_action: Some(
+                "Resolve the checkout blocker (for example, remove a stale .git/index.lock after confirming no other Git writer is active) and re-run `memoria sync` to materialize the accepted revision."
+                    .into(),
+            ),
+        }
+    } else {
+        ensure_checkout_materialized(&final_head)?
+    };
+    if !checkout_state.materialized_locally && checkout_state.checkout_status != "bare_repository" {
+        sync_state = "partial_checkout_pending".into();
+    }
+    let cleanup_complete = cleanup_failures.is_empty();
+    let remaining_action = checkout_state.remaining_action.clone().or_else(|| {
+        if !cleanup_complete {
+            Some("One or more incorporated pending refs could not be deleted; inspect ref locks and re-run `memoria sync` to finish cleanup.".into())
+        } else {
+            None
+        }
+    });
     let (nodes, labels, storage_format) = if crate::glacier_cli::is_glacier_commit(&final_head) {
         let st = crate::glacier_cli::glacier_status(&final_head)?;
         (
@@ -1334,6 +1709,15 @@ pub(crate) fn sync_with_policy_pinned(
         "drained": drained,
         "conflicts": conflicts,
         "remote_verified": remote_verified,
+        "accepted_locally": true,
+        "materialized_locally": checkout_state.materialized_locally,
+        "published_remotely": remote_verified,
+        "cleanup_complete": cleanup_complete,
+        "cleanup_failures": cleanup_failures,
+        "checkout_status": checkout_state.checkout_status,
+        "checkout_repaired": checkout_state.checkout_repaired,
+        "checkout_error": checkout_state.checkout_error,
+        "remaining_action": remaining_action,
         "pr": pr_info,
         "pr_branch": pr_branch,
         "app_update": app_update,

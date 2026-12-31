@@ -501,6 +501,7 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
     let mut suppressed_retention = Vec::new();
     let mut suppressed_withdrawn = Vec::new();
     let mut excluded_late_evidence = Vec::new();
+    let mut excluded_unknown_known_time = Vec::new();
     let mut excluded_negative_applicability = Vec::new();
     let mut excluded_expired = Vec::new();
     let mut excluded_not_yet_valid = Vec::new();
@@ -519,9 +520,14 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             .bitemporal
             .get(&id)
             .or_else(|| (root_id != id).then(|| snap.graph.bitemporal.get(&root_id)).flatten());
-        let is_known = match (req.as_of_known, rec.and_then(|r| r.temporal.known_at.as_ref()).and_then(|p| p.timestamp)) {
+        let is_known = match (
+            req.as_of_known,
+            rec.and_then(|r| r.temporal.known_at.as_ref())
+                .and_then(|p| p.timestamp),
+        ) {
             (Some(k), Some(kt)) => kt <= k,
-            _ => true,
+            (Some(_), None) => false,
+            (None, _) => true,
         };
         if !is_known {
             continue;
@@ -590,15 +596,22 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             }
         }
 
-        // 2. Known-time gate (bitemporal separation — prevents hindsight leak for late evidence).
-        if let (Some(k), Some(kt)) = (
-            req.as_of_known,
-            rec.and_then(|r| r.temporal.known_at.as_ref())
-                .and_then(|p| p.timestamp),
-        ) {
-            if kt > k {
-                excluded_late_evidence.push(id);
-                continue;
+        // 2. Known-time gate (bitemporal separation — prevents hindsight leak for late evidence
+        //    and refuses to infer prior knowledge when known_at is absent on legacy records, #317).
+        if let Some(k) = req.as_of_known {
+            match rec
+                .and_then(|r| r.temporal.known_at.as_ref())
+                .and_then(|p| p.timestamp)
+            {
+                Some(kt) if kt <= k => {}
+                Some(_) => {
+                    excluded_late_evidence.push(id);
+                    continue;
+                }
+                None => {
+                    excluded_unknown_known_time.push(id);
+                    continue;
+                }
             }
         }
 
@@ -1010,6 +1023,7 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             "suppressed_retention": suppressed_retention,
             "suppressed_withdrawn": suppressed_withdrawn,
             "excluded_late_evidence": excluded_late_evidence,
+            "excluded_unknown_known_time": excluded_unknown_known_time,
             "excluded_negative_applicability": excluded_negative_applicability,
             "excluded_expired": excluded_expired,
             "excluded_not_yet_valid": excluded_not_yet_valid,

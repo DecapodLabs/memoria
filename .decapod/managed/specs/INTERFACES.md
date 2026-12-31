@@ -1,3 +1,8 @@
+## Bitemporal unknown-time exclusions & recoverable ordinary Git sync reporting (#317, #319)
+
+- **`bitemporal-recall` exclusions (`crates/memoria-core/src/bitemporal.rs`):** Additively emits `exclusions.excluded_unknown_known_time` for legacy records lacking `temporal.known_at.timestamp` when `as_of_known` is requested; `exclusions.excluded_late_evidence` continues to report records with `known_at > as_of_known`.
+- **`memoria sync` independent status fields (`src/sync.rs`):** Preserves all existing JSON keys while additively emitting `accepted_locally`, `materialized_locally`, `published_remotely`, `cleanup_complete`, `cleanup_failures`, `checkout_status` (`materialized | repaired | bare_repository | incomplete | locked | dirty_worktree_preserved`), `checkout_repaired`, `checkout_error`, and `remaining_action`. When checkout refresh fails or remains blocked after ref advancement, `sync_state` reports `"partial_checkout_pending"` with an actionable `remaining_action`.
+
 ## Strict Context-Pack Budget & Recipient Payload Fields (#305)
 
 Both `ContextPackRequest` and `ScopedContextPackRequest` (`crates/memoria-core/src/views.rs`) retain 100% struct-literal compatibility; strictly-additive `PayloadBoundedContextPackRequest`, `ContextPackExecutionOptions`, `build_scoped_context_pack_with_payload_budget`, `build_scoped_context_pack_with_options` (`crates/memoria-core/src/views.rs`, mirrored on `MemoriaEngine` in `crates/memoria-core/src/engine.rs`), CLI `context-pack` (`src/main.rs`), and native stdio MCP `memoria_context_pack` (`src/mcp.rs`, `ALLOWED_CONTEXT_PACK_ARGS`) accept optional `max_payload_bytes: Option<usize>` (and permit `max_bytes: 0` / `max_items: 0` over MCP to exercise zero-item incomplete disclosure cleanly, pinned into `query_digest`):
@@ -349,8 +354,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `d96eaf206ce3cc2f81623ac45b394a5aea0adeb7c045f538c0621b999e914221`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

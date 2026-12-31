@@ -1,3 +1,9 @@
+## Glacier v1 withdrawal filtering, bitemporal known_at enforcement & recoverable ordinary Git sync (#316, #317, #319)
+
+- **Glacier v1 withdrawal parity (`crates/memoria-core/src/glacier_cli.rs`, `src/ops.rs`):** `glacier_rank` filters records with `GuidanceStatus::Withdrawn` in `dicts.bitemporal` across active segments, sealed `.mba` archive blocks, and `permitted_recs` (expanding ledger `slot_cap` when withdrawals exist). `ops::recall` loads `Snapshot::load(&commit)` uniformly for both flat and Glacier commits so `is_withdrawn_current`, `record_applicability_reader`, and source/label metadata apply identically across pinned CLI reads, unpinned accepted-tip reads, and native MCP `memoria_recall`.
+- **Bitemporal observation time (`src/ops.rs`, `crates/memoria-core/src/bitemporal.rs`):** `ops::remember` populates `bitemporal` on the root node with `TemporalPoint::exact(ts as i64)` for `known_at` rather than leaving `bitemporal` empty. `bitemporal_recall` excludes records whose `known_at` is absent when `req.as_of_known` is set—both during relationship precomputation and item filtering—reporting them under `exclusions.excluded_unknown_known_time` instead of inferring prior knowledge.
+- **Recoverable ordinary Git sync (`src/sync.rs`):** `advance_branch_detailed` validates OIDs, runs `preflight_checkout` (checking `<git-dir>/index.lock` and conflicting staged/unstaged/untracked changes on paths touched between `old_head` and `new_head` while allowing unrelated local edits) before CAS `update-ref --stdin`, and preserves `read-tree -m -u` failures as a structured `AdvanceOutcome` (`materialized_locally: false`, `checkout_status: "incomplete"`). `ensure_checkout_materialized` detects stale `note-data/` index trees matching a first-parent ancestor of `HEAD` and repairs them via `read-tree -m -u <ancestor> HEAD` on equal-tip retry while preserving unrelated edits, locks, and dirty `note-data/` worktrees; bare repos report `checkout_status: "bare_repository"` with no checkout obligation. `delete_pending_ref_verified` re-verifies pending ref OIDs before deletion and records failures in `cleanup_failures` without discarding them.
+
 ## Checked First-Item Context Budgets, Strict Payload Envelopes & Pinned-Fixture Outcome Resolution (#305, #288)
 
 - **Bounded selection loop, deterministic canonical payload assembly, fail-closed grant clock & view first-row guard (`crates/memoria-core/src/views.rs::build_scoped_context_pack`, `build_scoped_context_pack_with_payload_budget`, `build_scoped_context_pack_with_options`, `ContextPackExecutionOptions`, `PayloadBoundedContextPackRequest`, `evaluate_view`, `decode_and_verify_cursor`, `src/mcp.rs`):**
@@ -393,8 +399,8 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `1a6cd1e70cac2c4b1b140f4c7f3d198720b60332c2d4033efe40206d4f147bb0`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `d96eaf206ce3cc2f81623ac45b394a5aea0adeb7c045f538c0621b999e914221`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
