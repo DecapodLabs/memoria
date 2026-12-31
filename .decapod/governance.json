@@ -198,6 +198,14 @@
       "id": "cp-305-308-merge-24efd24",
       "summary": "merge: reconcile origin/main (24efd249b515) managed spec projections and governance journal",
       "input_digest": "sha256:4f6d76029f76b1a8e05de2bf5ceba4f2635d65b7d80f4d6ff52791b55fb0e173"
+    },
+    {
+      "id": "cp-305-308-reviews-24efd24",
+      "summary": "Re-bind 4 canonical spec reviews after reconciling origin/main 24efd24",
+      "input_digest": "sha256:6e0a28b989fd769377c3f8d88e0336545a651a4ff96f6a8284d712a163240d5f",
+      "proof_refs": [
+        ".decapod/managed/specs/INTERFACES.md"
+      ]
     }
   ],
   "intents": {
@@ -241,33 +249,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified views.rs bounded projection architecture and assertions.rs dimensional unit normalization after reconciling origin/main 79eecfd.",
-          "reviewed_code_fingerprint": "39c43ff4a1de0e37abe4752921d87e40d0b8390f2e6a299857c95135cebe6638",
-          "reviewed_diff_fingerprint": "474b9bca974dbdde2cc0dc239866e8811b1bab47fac0a935eccd62ccc3308b7b",
+          "reason": "Verified views.rs bounded projection architecture and assertions.rs dimensional unit normalization after reconciling origin/main 24efd24.",
+          "reviewed_code_fingerprint": "3f87d7d543af85aea270e69e375ecef5f4a5011954f264b6c3b34b7dc2a9b67e",
+          "reviewed_diff_fingerprint": "adcd8e05f3a3ed72d0f02b272e9cbc8716488c22b819234db29eae880c69f38b",
           "spec_material_hash": "b7d0b5850ddbee3511a8ff7b6505f84021cc15418608d56690e8442202e9f155"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified BoundedProjectionRequest preserving ScopedContextPackRequest compatibility after reconciling origin/main 79eecfd.",
-          "reviewed_code_fingerprint": "39c43ff4a1de0e37abe4752921d87e40d0b8390f2e6a299857c95135cebe6638",
-          "reviewed_diff_fingerprint": "474b9bca974dbdde2cc0dc239866e8811b1bab47fac0a935eccd62ccc3308b7b",
-          "spec_material_hash": "e47a2e48cf2b6f52ead4af1cb0707bd65d45973649dad076ce0135842ab7a008"
+          "reason": "Verified BoundedProjectionRequest preserving ScopedContextPackRequest compatibility after reconciling origin/main 24efd24.",
+          "reviewed_code_fingerprint": "3f87d7d543af85aea270e69e375ecef5f4a5011954f264b6c3b34b7dc2a9b67e",
+          "reviewed_diff_fingerprint": "adcd8e05f3a3ed72d0f02b272e9cbc8716488c22b819234db29eae880c69f38b",
+          "spec_material_hash": "50cf363ee97abad6cf2799eccb5a306a0d34e1e29304fa62529951f34c58db09"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified offline #305 and #308 qualification suites in knowledge_qualification after reconciling origin/main 79eecfd.",
-          "reviewed_code_fingerprint": "39c43ff4a1de0e37abe4752921d87e40d0b8390f2e6a299857c95135cebe6638",
-          "reviewed_diff_fingerprint": "474b9bca974dbdde2cc0dc239866e8811b1bab47fac0a935eccd62ccc3308b7b",
-          "spec_material_hash": "c82a021d28f7dd4b9dc31874aaa3cfd810de13ef9b7ce8717e7d648be8573225"
+          "reason": "Verified offline #305 and #308 qualification suites in knowledge_qualification after reconciling origin/main 24efd24.",
+          "reviewed_code_fingerprint": "3f87d7d543af85aea270e69e375ecef5f4a5011954f264b6c3b34b7dc2a9b67e",
+          "reviewed_diff_fingerprint": "adcd8e05f3a3ed72d0f02b272e9cbc8716488c22b819234db29eae880c69f38b",
+          "spec_material_hash": "b0f07fd1d9c4ebfe7fb0488837c773a74dcbb0329ff567bfbd1755ec9e193eb5"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified digest/authorization separation, non-leaking omission classification, and displaced-worker containment after reconciling origin/main 79eecfd.",
-          "reviewed_code_fingerprint": "39c43ff4a1de0e37abe4752921d87e40d0b8390f2e6a299857c95135cebe6638",
-          "reviewed_diff_fingerprint": "474b9bca974dbdde2cc0dc239866e8811b1bab47fac0a935eccd62ccc3308b7b",
+          "reason": "Verified digest/authorization separation, non-leaking omission classification, and displaced-worker containment after reconciling origin/main 24efd24.",
+          "reviewed_code_fingerprint": "3f87d7d543af85aea270e69e375ecef5f4a5011954f264b6c3b34b7dc2a9b67e",
+          "reviewed_diff_fingerprint": "adcd8e05f3a3ed72d0f02b272e9cbc8716488c22b819234db29eae880c69f38b",
           "spec_material_hash": "a57c978beddcdb2de76b48f2ee8347bb3153f74bc0cacd7a069ebc8de8c823e8"
         }
       ],
@@ -279,7 +287,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798701156Z"
+      "updated_at": "1798712875Z"
     },
     "trajectory": {
       "active_boundaries": [
