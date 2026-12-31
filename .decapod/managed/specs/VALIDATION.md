@@ -212,6 +212,12 @@ flowchart LR
 | Changelog entry | `CHANGELOG.md` | Promotion |
 
 ## Regression Guardrails
+
+### Public qualification sources (#212)
+
+Run `cargo test --locked --test cli_and_distribution public_documentation` to check the public corpus from the Git index. The standard Rust job in `.github/workflows/memoria.yml` includes these tests. The checks reject workstation references, verify relative Markdown targets and bind the six Memoria supplements and replay instructions to the reviewed research commit and manifest digest. The #138 design is hashed from the checked-in bytes.
+
+For a new bundle revision, download its files anonymously, check `SHA256SUMS` and compare public and original lengths and digests separately in the manifest. Verify the transformations before updating the pins. Run the disposable controls in `docs/benchmarks/issue-212-omnigent-qualification.md`. Preserve contradictory historical statuses and keep transcripts outside Git. A fresh clone check establishes the accepted fixture revision only.
 - Baseline references:
 - Statistical thresholds (if non-deterministic):
 - Rollback criteria:
@@ -234,15 +240,15 @@ flowchart LR
 ## Codebase Contract Snapshot
 
 - CI workflows (7): `.github/workflows/cascade-upgrade.yml`, `.github/workflows/decapod-validate.yml`, `.github/workflows/distribution-recovery.yml`, `.github/workflows/memoria-update.yml`, `.github/workflows/memoria.yml`, `.github/workflows/release-cut.yml`, `.github/workflows/release.yml`
-- Integration test targets (72): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/capture_and_lineage/bare_init_and_provision_private_273.rs`, `tests/capture_and_lineage/capture_latency.rs`, `tests/capture_and_lineage/cli_get_and_stdin_219_220.rs`, `tests/capture_and_lineage/ingest.rs`, `tests/capture_and_lineage/lifecycle.rs`, `tests/capture_and_lineage/lineage_and_edges.rs`, `tests/capture_and_lineage/lineage_qualification.rs`, `tests/capture_and_lineage/main.rs`, `tests/capture_and_lineage/mandatory_classification_186_127.rs`, `tests/capture_and_lineage/versioned_scoped_edits_171.rs`, `tests/cli_and_distribution/dependency_review.rs`, `tests/cli_and_distribution/main.rs`, `tests/cli_and_distribution/mascot.rs`, `tests/cli_and_distribution/ops_and_docs_142_144.rs`, (+56 more)
+- Integration test targets (73): `tests/archival.rs`, `tests/benchmark_160_rrf.rs`, `tests/capture_and_lineage/bare_init_and_provision_private_273.rs`, `tests/capture_and_lineage/capture_latency.rs`, `tests/capture_and_lineage/cli_get_and_stdin_219_220.rs`, `tests/capture_and_lineage/ingest.rs`, `tests/capture_and_lineage/lifecycle.rs`, `tests/capture_and_lineage/lineage_and_edges.rs`, `tests/capture_and_lineage/lineage_qualification.rs`, `tests/capture_and_lineage/main.rs`, `tests/capture_and_lineage/mandatory_classification_186_127.rs`, `tests/capture_and_lineage/versioned_scoped_edits_171.rs`, `tests/cli_and_distribution/dependency_review.rs`, `tests/cli_and_distribution/main.rs`, `tests/cli_and_distribution/mascot.rs`, `tests/cli_and_distribution/ops_and_docs_142_144.rs`, (+57 more)
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `dbca5dec2f4f39489de9227dea75dccebe5bdeb05346bb000d997a039701ef89`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
+- Repository signal fingerprint: `512db7db0c0629de06daf8e8bf3ec24b657cfa94d79b3ecfe6349f43b32e29d0`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

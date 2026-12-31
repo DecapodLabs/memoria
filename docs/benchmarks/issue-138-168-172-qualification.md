@@ -8,6 +8,8 @@
 
 ---
 
+The [Omnigent evidence and replay guide](issue-212-omnigent-qualification.md#public-evidence) identifies the separate CLI and native MCP builds tested in #212. The live evaluations below used the release-profile binary identified above.
+
 ## 1. Source Defects Discovered & Fixed Before Final Measurement
 
 During adversarial qualification against real storage, archive, multilingual, and live agent boundaries, six source defects were discovered and fixed at their root before collecting the final qualification measurements:
@@ -45,9 +47,20 @@ All deterministic tests executed offline against the compiled Rust workspace wit
 
 ### `#138` Paired 3-Arm Benchmark & 10-Scenario Suite (`tests/qualification138/measure.py --scenarios`)
 
-Command (reproducible offline with zero model credentials):
+Use the [source revision that published the report](https://github.com/DecapodLabs/memoria/tree/6a67cc517ab579afc376272cb5cb23f0044bc4f0). The base revision above predates the graph arm. The published 0.2.0 crate is a different build. The current 0.6.0 CLI returned only ID 1 at size 10 in a replay that expected IDs 1 through 5. The original assertions remain in effect.
+
+With Git, Python 3 and Rust installed, fetch the revision and its locked dependencies. The measurement itself needs no model account. A local build can have a different binary digest and timings.
+
 ```bash
-python3 -B tests/qualification138/measure.py /abs/path/to/target/release/memoria --scenarios
+set -eu
+trial_dir="$(mktemp -d)"
+git init -q "$trial_dir"
+cd "$trial_dir"
+git fetch --depth=1 https://github.com/DecapodLabs/memoria.git 6a67cc517ab579afc376272cb5cb23f0044bc4f0
+git checkout --detach FETCH_HEAD
+test "$(git rev-parse HEAD)" = 6a67cc517ab579afc376272cb5cb23f0044bc4f0
+cargo build --release --locked
+python3 -B tests/qualification138/measure.py "$PWD/target/release/memoria" --scenarios
 ```
 
 - **Paired trials (`5` stores × `5` sizes × `3` arms = `75` paired rows, `2,250` passage checks):**

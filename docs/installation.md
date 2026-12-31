@@ -129,15 +129,16 @@ If you want encrypted-in-transit sync across devices through your own private Gi
 If you are building from source on macOS or Linux (requires Git and Rust 2021 edition):
 
 ```bash
-git clone https://github.com/DecapodLabs/memoria.git /tmp/memoria-src
-cd /tmp/memoria-src
+source_dir="$(mktemp -d)"
+git clone https://github.com/DecapodLabs/memoria.git "$source_dir"
+cd "$source_dir"
 cargo build --release --locked
 mkdir -p ~/.local/bin
 cp target/release/memoria ~/.local/bin/memoria
-memoria --version
+~/.local/bin/memoria --version
 ```
 
-After copying `memoria` into `~/.local/bin/memoria`, you can delete `/tmp/memoria-src`—the binary has zero runtime dependency on Cargo, Rust, or the source checkout.
+Once you verify the installed binary, leave the temporary directory. You can delete the checkout at `"$source_dir"`. The binary runs independently of Cargo, Rust and the source checkout.
 
 ---
 
