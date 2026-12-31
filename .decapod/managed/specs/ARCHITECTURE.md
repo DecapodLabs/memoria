@@ -375,7 +375,7 @@ Do not assume database transactions, automatic retries, or side-effect rollback.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `4377918f1a28085116d34120e3f1971ee9646693b284996d1e6332f3fe161188`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -413,3 +413,7 @@ In crates/memoria-core/src/prism.rs, build_disposable_prism_index drops observat
 ## Decapod Control-Plane Memoria Sidecar Persistence Topology (`#249`)
 - **Unified local sidecar routing (`.decapod/config.toml` `[repo]` & `[state]`):** `DecapodLabs/memoria` pins `[repo].backend = "local"` alongside `[state].backend = "sidecar"`, `suffix = ".decapod"`, `remote_url = "https://github.com/DecapodLabs/memoria.decapod.git"`, `remote_provisioning = "manual"`, `private_only = true`, and `sync_interval_secs = 30` (via `crates/memoria-core/src/config_routing.rs::DecapodBackendMode::LocalSidecar` and Decapod `v0.204.0`). Decapod operational control-plane state (todos, frontier DAG, task leases, resource locks, dual-plane knowledge, governance audit ledgers, and policy approvals) persists strictly in the adjacent bare Git sidecar `<parent>/memoria.decapod` under `refs/decapod/*` rather than legacy `.decapod/data/decapod.db`.
 - **Fail-closed authority & Plane 4 boundary:** `DecapodLabs/memoria.decapod` is enforced private-only (`private_only = true`, GitHub `isPrivate: true`), keeping operational control-plane refs decoupled from the public `DecapodLabs/memoria` code repository and its `note-data/` schema. Machine-local Plane 4 causal execution witnesses (`admission_decision`, `admission_nonce`, `execution_claim`, `execution_witness`, `reconcile_receipt`) remain isolated in host-local `.decapod/data/witnesses.db` (ignored by Git and never committed to either `DecapodLabs/memoria` or `DecapodLabs/memoria.decapod`), while `src/decapod_kernel.rs` preserves clean fallback from SQLite-only obligation commands onto canonical sidecar task-audit records when `STATE_OBLIGATION_SQLITE_UNSUPPORTED` is returned.
+
+## Applicable decision view (#321)
+
+The CLI and MCP share a decision projection in the application layer. It pins both requested Git revisions before invoking the existing scoped decision resolver. It adds no persistence, ranking or authority source.

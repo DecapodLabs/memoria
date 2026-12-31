@@ -336,7 +336,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `f38c1fe4c93fa9d269060cc4f3c3f955b57ff0b68ed0307df7fb7fa70722a069`
+- Repository signal fingerprint: `4377918f1a28085116d34120e3f1971ee9646693b284996d1e6332f3fe161188`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -381,3 +381,7 @@ The local `prism-relevance` command accepts a JSON request, history, lineage map
   - `.github/workflows/decapod-validate.yml` emits `release_only` to select the extra governance-file comparison and Rust and packaging suites. Only `data_only` selects the note integrity path. Every other range runs `decapod validate --refresh-specs` with `CHANGE_EVENT`, `CHANGE_BASE` and `CHANGE_HEAD` supplied by GitHub. Pull requests also verify generated file drift (#283).
 - **PRISM Canonical Relevance Recovery, Reverted Corrections & Archived Sources (`src/relevance.rs`, `#137`):** `load_record_in` resolves canonical Git (`refs/heads/memoria/relevance:note-data/relevance/<link_id>.json`) before falling back to legacy `<git-common-dir>/memoria/relevance/`, guaranteeing deterministic recovery across interrupted local writes and branch merges while failing closed on corrupt canonical blobs. `revert_association_correction_in` non-destructively restores dismissed associations with append-only audit commentary, `archive_link_source_in` archives a saved link without mutating T0 history or direct lookup, and `build_store_index` excludes `Attention::Dormant` / `"archived"` supporting notes from active unsolicited suggestions (`excluded_reasons["archived"]`). Verified by `tests/qualification_137_167_closure.rs`.
 - **View & Context-Pack `record_role` Derivation Contract (`crates/memoria-core/src/views.rs`, `#170`):** Saved views (`evaluate_view`) emit `"record_role"` in `{"source_or_user_record", "interpretation", "unknown_derivation"}`, and bounded context packs (`build_context_pack`) emit `"record_role"` in `{"source_backed", "derived_inference", "unknown_derivation"}`. Absent or unclassified `Field::DerivationKind` maps deterministically to `"unknown_derivation"` rather than `"source_backed"`.
+
+## Applicable decision view (#321)
+
+For `decision-chain` and `memoria_decision_chain`, omit `view` or pass `full` for the existing response. With `view: "applicable"`, supply a trusted `accepted_tip` matching the resolved revision (default HEAD). The response `memoria.applicable_decision.v1` carries the resolved revision, one decision at the requested time and authority flags. An absent tip, revision mismatch, incomplete history or ambiguous result fails without returning decision payloads. A matching commit does not authenticate the supplied tip or authorize action.

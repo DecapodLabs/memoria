@@ -26,6 +26,60 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// Presentation options belong to the adapters. Keep the core history request unchanged.
+#[derive(Deserialize)]
+pub struct DecisionChainInput {
+    #[serde(default)]
+    view: DecisionView,
+    #[serde(flatten)]
+    request: crate::corrections::DecisionChainRequest,
+}
+
+#[derive(Default, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum DecisionView {
+    #[default]
+    Full,
+    Applicable,
+}
+
+pub fn decision_chain(input: DecisionChainInput) -> Result<Value, String> {
+    use crate::corrections::{resolve_decision_chain, DecisionApplicabilityStatus};
+    let mut req = input.request;
+    if input.view == DecisionView::Full {
+        return serde_json::to_value(resolve_decision_chain(&req)?).map_err(|e| e.to_string());
+    }
+
+    // Resolve mutable names once. An accepted ancestor may describe a different rule.
+    let tip = revision(req.accepted_tip.as_deref().ok_or("ACCEPTED_TIP_REQUIRED")?)?;
+    if revision(&req.revision)? != tip {
+        return Err("DECISION_REVISION_MISMATCH: revision must match accepted_tip".into());
+    }
+    req.revision = tip.clone();
+    req.accepted_tip = Some(tip);
+    let report = resolve_decision_chain(&req)?;
+    let [entry] = report.applicable_decisions.as_slice() else {
+        return Err(format!("DECISION_UNAVAILABLE: {:?}", report.status));
+    };
+    if report.status != DecisionApplicabilityStatus::Applicable
+        || report.incomplete_history
+        || !report.unresolved_alternatives.is_empty()
+        || !entry.is_applicable_at_request
+        || entry.predecessor_history_incomplete
+    {
+        return Err("DECISION_UNAVAILABLE: incomplete or ambiguous evidence".into());
+    }
+    Ok(json!({
+        "schema_version": "memoria.applicable_decision.v1",
+        "revision": report.revision,
+        "accepted_ancestry_verified": report.accepted_ancestry_verified,
+        "status": report.status,
+        "decision": entry,
+        "authority_to_act": report.authority_to_act,
+        "adopts_proposal": report.adopts_proposal,
+    }))
+}
+
 pub const PRIVATE_TEMPLATE_URL: &str =
     "https://github.com/new?template_owner=DecapodLabs&template_name=memoria&visibility=private&name=memoria&owner=%40me";
 
