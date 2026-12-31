@@ -170,6 +170,11 @@
       "id": "cp-mem-320-merge-79eecfd",
       "summary": "Merge origin/main (79eecfd) and refresh managed spec projections for #320",
       "input_digest": "sha256:485d473910ca9806d51283f42739eaeedd76efb7128026835761d2981f7981a8"
+    },
+    {
+      "id": "cp-mem-320-reviews-79eecfd",
+      "summary": "Bind 4 canonical diff-bound spec reviews against merged origin/main (79eecfd) for #320",
+      "input_digest": "sha256:57b393e00db4751e56a7e83aea0137ebb5004c0b393b7df3faf0a1e811f6ddcf"
     }
   ],
   "intents": {
@@ -215,34 +220,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented non_interactive_git_command() and unconditional per-Command::env injection of GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never across all 4 subprocess call sites in crates/memoria-core/src/git_transport.rs (fcb0594).",
-          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
-          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
-          "spec_material_hash": "2457919b6ce9d151bd74e6c0c29f018b73517ae6fa6e7a4d4cdf4e28679e63f7"
+          "reason": "Updated ARCHITECTURE.md for #320 non-interactive git_transport subprocess environment injection across all 4 Command::new sites and verified post-merge parity against origin/main (79eecfd).",
+          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
+          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
+          "spec_material_hash": "9c5be6d201700d1a3646851da5ad1a9fa9c05064ed67a418b0d09ad416b91e2d"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented unchanged memoria_core::git_transport public signatures with unconditional non-interactive subprocess env guarantees and fail-fast HTTP 401 behavior (fcb0594).",
-          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
-          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
-          "spec_material_hash": "0c1f2fac4386b719e65f52d53f2d3363f2b0c95c40523368bc66be8cf387fa16"
+          "reason": "Updated INTERFACES.md for #320 documenting unchanged public signatures and unconditional GIT_TERMINAL_PROMPT=0 + GCM_INTERACTIVE=never enforcement against origin/main (79eecfd).",
+          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
+          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
+          "spec_material_hash": "f6c05c71d3bdb6005a4ab6d37c2934dabe14658896c2ca056f9fc6a3768e0872"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Existing required proof lanes and container toolchain closures remain unchanged; new #320 regression tests run inside memoria-journey-fixture (fcb0594).",
-          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
-          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
-          "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
+          "reason": "Reviewed OPERATIONS.md against merged diff origin/main (79eecfd)..HEAD: #320 eliminates headless TTY hangs on unauthenticated git remotes without changing operational commands or recovery runbooks.",
+          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
+          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
+          "spec_material_hash": "2602a010c769ab1dcaec94291cc3148673a5d246992f4a10cb5e7f392bf07cb9"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Non-interactive prompt suppression strengthens headless fail-closed safety without relaxing any repository, credential, or custody boundary (fcb0594).",
-          "reviewed_code_fingerprint": "eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124",
-          "reviewed_diff_fingerprint": "e976973952030a237e978b732a48e7bc54ee20331f37d0f7d37b5af471b39e66",
-          "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
+          "reason": "Reviewed SECURITY.md against merged diff origin/main (79eecfd)..HEAD: #320 only disables interactive TTY/GCM prompts on git subprocesses without weakening trust, visibility, or 2-dep memoria-core boundaries.",
+          "reviewed_code_fingerprint": "41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4",
+          "reviewed_diff_fingerprint": "c1ebb4d38c56236925e7da12988884759c58a3b90cd66846f8260b37b5ba11d1",
+          "spec_material_hash": "c2949b2333f02f7db70867cbc30af62673bca1c22812d391e3b12bc9d78e71db"
         }
       ],
       "state": "APPROVED",
@@ -253,7 +258,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798687339Z"
+      "updated_at": "1798700477Z"
     },
     "trajectory": {
       "active_boundaries": [
