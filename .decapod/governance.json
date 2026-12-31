@@ -180,6 +180,11 @@
       "id": "cp-memoria-308-v2-merge-9d885d9",
       "summary": "Merge origin/main (9d885d9 / #328) cleanly into #308 v2 branch and refresh 0.206.2 spec manifest.",
       "input_digest": "sha256:9113243c79e0ae11e42d5573d3ee14dff3eaa196a265dda287361f0469582ad1"
+    },
+    {
+      "id": "cp-memoria-308-v2-reviews-9d885d9",
+      "summary": "Rebind canonical spec reviews against post-merge 9d885d9 diff fingerprint.",
+      "input_digest": "sha256:4e07a0f1f607ce3d45b8df8da41cb2d7e96572cc9d935b5f2b5b5666919fe1d0"
     }
   ],
   "intents": {
@@ -223,34 +228,34 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md for #308 dimensional unit grounding, unsupported quantitative grammar reporting, IBC mid-flight scope filtering and two-machine schedule, and stale-derivation non-override.",
-          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
-          "spec_material_hash": "ccd963167d46f2a91aabe5b1ef7deb6f3aaeb910fa8f52d440ae0269656b134a"
+          "reason": "Re-reviewed ARCHITECTURE.md against post-merge diff (base 9d885d9 / #328) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
+          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
+          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
+          "spec_material_hash": "acc30c049607cc8ace45c8d95a0a2d82706d4e9178ef58d7ebeda99715cc6bd2"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Updated INTERFACES.md for #308 dimensional unit grounding, unsupported quantitative grammar reporting, IBC mid-flight scope filtering and two-machine schedule, and stale-derivation non-override.",
-          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
-          "spec_material_hash": "2a1ec6c6ca55427b442b61d399fdb5bcbd4f53792ed6542a2c1212b3e3f99f04"
+          "reason": "Re-reviewed INTERFACES.md against post-merge diff (base 9d885d9 / #328) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
+          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
+          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
+          "spec_material_hash": "60a851be372af8466bcf7868c13610e344b3a9bded776e9b4364de3bff2539b5"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "No release, deployment, or runtime operational procedure changed; only generated codebase attestation refreshed.",
-          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
-          "spec_material_hash": "9f1ea35f2ab95619bb08f96041f54cd82f7bf55b4fd48e3361ebd2139007b5eb"
+          "reason": "No release, deployment, or runtime operational procedure changed; only generated codebase attestation refreshed after merging #328.",
+          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
+          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
+          "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Updated SECURITY.md for #308 dimensional unit grounding, unsupported quantitative grammar reporting, IBC mid-flight scope filtering and two-machine schedule, and stale-derivation non-override.",
-          "reviewed_code_fingerprint": "9683b4870efe4e9087125fb3c7ed348dfdef658771e2864d11407957f0e36455",
-          "reviewed_diff_fingerprint": "38f95c518201072d1b6076d734c4f6897ae90a57078fb622c8bf7201e5433005",
-          "spec_material_hash": "2e54a7bd7edabe9a5c7330f2603279545605ecf2bbd0b62f9d9a4fe86bc04192"
+          "reason": "Re-reviewed SECURITY.md against post-merge diff (base 9d885d9 / #328) for #308 dimensional grounding, IBC schedule, and stale-derivation convergence updates.",
+          "reviewed_code_fingerprint": "0f2094a70e8d5b6ab07f98474f91ce2933e22b45b602123ce198fb28396113f3",
+          "reviewed_diff_fingerprint": "9a68efdc5c4e0a8b80cb1afca0d95187571f790a68be6b08fed0523edae26035",
+          "spec_material_hash": "2713366b82222d543af86c6bca11cbfdc70ae3afe6166dff28fd06f4aea1942e"
         }
       ],
       "state": "APPROVED",
@@ -261,7 +266,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798713578Z"
+      "updated_at": "1798715083Z"
     },
     "trajectory": {
       "active_boundaries": [
