@@ -1103,17 +1103,30 @@ fn attach_ibc_read_invariants(obj: &mut serde_json::Map<String, Value>) {
 fn collapse_delivered_envelopes(
     commit: &str,
     envelopes: &[IbcDeliveryEnvelope],
-) -> (usize, bool, usize, usize) {
+    permitted_notes: &Map<u32, NoteInfo>,
+    aliases: &AliasDirectory,
+    reader_identity: &ResolvedIdentity,
+) -> (usize, bool, usize, usize, usize) {
     if envelopes.is_empty() {
-        return (0, false, 0, 0);
+        return (0, false, 0, 0, 0);
     }
     let mut seen: Set<(u32, String, Option<String>)> = Set::new();
     let mut duplicates = 0usize;
     let mut rejected_foreign = 0usize;
+    let mut ignored_out_of_scope = 0usize;
     let mut accepted_seqs: Vec<(u64, u32)> = Vec::new();
     for env in envelopes {
         if !is_hex_commit(&env.revision, commit.len()) || !is_ancestor(&env.revision, commit) {
             rejected_foreign += 1;
+            continue;
+        }
+        let in_scope = permitted_notes.get(&env.message_node_id).is_some_and(|note| {
+            aliases
+                .resolve_message_intended(note)
+                .is_some_and(|intended| aliases.matches_reader(&intended, reader_identity))
+        });
+        if !in_scope {
+            ignored_out_of_scope += 1;
             continue;
         }
         let key = (
@@ -1134,7 +1147,13 @@ fn collapse_delivered_envelopes(
             break;
         }
     }
-    (duplicates, out_of_order, seen.len(), rejected_foreign)
+    (
+        duplicates,
+        out_of_order,
+        seen.len(),
+        rejected_foreign,
+        ignored_out_of_scope,
+    )
 }
 
 /// Strictly read-only IBC inbox query (#169).
@@ -1245,8 +1264,19 @@ pub fn ibc_inbox(
         ResolvedIdentity::LiteralHandle(_) => ("literal_handle", Value::Null),
     };
 
-    let (dup_collapsed, ooo_reordered, unique_envelopes, foreign_envelopes_rejected) =
-        collapse_delivered_envelopes(&commit, &req.delivered_events);
+    let (
+        dup_collapsed,
+        ooo_reordered,
+        unique_envelopes,
+        foreign_envelopes_rejected,
+        out_of_scope_envelopes_ignored,
+    ) = collapse_delivered_envelopes(
+        &commit,
+        &req.delivered_events,
+        &idx.notes,
+        &idx.aliases,
+        &reader_identity,
+    );
 
     // If recipient alias is ambiguous at `as_of`, FAIL CLOSED with 0 surfaced items!
     if matches!(reader_identity, ResolvedIdentity::Ambiguous(_)) {
@@ -1275,7 +1305,8 @@ pub fn ibc_inbox(
                 "duplicate_deliveries_collapsed": dup_collapsed,
                 "out_of_order_reordered": ooo_reordered,
                 "unique_accepted_envelopes": unique_envelopes,
-                "foreign_envelopes_rejected": foreign_envelopes_rejected
+                "foreign_envelopes_rejected": foreign_envelopes_rejected,
+                "out_of_scope_envelopes_ignored": out_of_scope_envelopes_ignored
             }
         });
         attach_ibc_read_invariants(resp.as_object_mut().unwrap());
@@ -1406,10 +1437,21 @@ pub fn ibc_inbox(
     };
 
     // Build per-item delivered envelope map (orthogonal `delivered` state, #308 Contract 3).
+    // Ignore stale cached envelopes whose target node is no longer permitted under current scope!
     let delivered_node_ids: Set<u32> = req
         .delivered_events
         .iter()
-        .filter(|env| is_hex_commit(&env.revision, commit.len()) && is_ancestor(&env.revision, &commit))
+        .filter(|env| {
+            is_hex_commit(&env.revision, commit.len())
+                && is_ancestor(&env.revision, &commit)
+                && idx.notes.get(&env.message_node_id).is_some_and(|note| {
+                    idx.aliases
+                        .resolve_message_intended(note)
+                        .is_some_and(|intended| {
+                            idx.aliases.matches_reader(&intended, &reader_identity)
+                        })
+                })
+        })
         .map(|env| env.message_node_id)
         .collect();
 
@@ -1897,7 +1939,8 @@ pub fn ibc_inbox(
             "duplicate_deliveries_collapsed": dup_collapsed,
             "out_of_order_reordered": ooo_reordered,
             "unique_accepted_envelopes": unique_envelopes,
-            "foreign_envelopes_rejected": foreign_envelopes_rejected
+            "foreign_envelopes_rejected": foreign_envelopes_rejected,
+            "out_of_scope_envelopes_ignored": out_of_scope_envelopes_ignored
         },
         "truncated": more,
         "next_after": next_after_id,

@@ -6,15 +6,22 @@
 
 use memoria::{
     archive::{build_index, memoria_derived_dir},
+    assertions::{
+        check_draft_grounding, project_assertions, AssertionProjectionRequest, CandidateClaimInput,
+        CandidateSpanKind, DraftGroundingRequest, EpistemicStatus,
+    },
     bitemporal::{
         bitemporal_recall, ApplicabilityScope, BitemporalRecallRequest, BitemporalRecord,
         GuidanceStatus, ScopeKind,
     },
     derived_views::{
-        handle_derived_view, load_derived_view_store, save_derived_view_store, AnswerFreshness,
-        ClaimAttribution, ClaimDisposition, ClaimSourceSpan, DerivedClaim, DerivedViewRequest,
-        PinnedQuestion, TimeSemantics,
+        handle_derived_view, load_derived_view_store, pin_recurring_question, record_corpus_change,
+        refresh_pinned_question_cas, save_derived_view_store, AnswerFreshness, ClaimAttribution,
+        ClaimDisposition, ClaimSourceSpan, DerivedClaim, DerivedViewRequest, PinnedQuestion,
+        TimeSemantics,
     },
+    engine::MemoriaEngine,
+    epistemic::{list_disputes, DisputeQuery},
     exchange::{
         export_exchange, export_lossy_projection, verify_exchange_bundle_json,
         ExchangeExportRequest, HistoryMode,
@@ -49,8 +56,9 @@ use memoria::{
         ShareInput, ShareProvenance,
     },
     store::{
-        capture_local, with_repo_root, Attachment, Capture, Context, Edge, Input, Snapshot,
+        capture_local, verify, with_repo_root, Attachment, Capture, Context, Edge, Input, Snapshot,
     },
+    views::{build_context_pack, ContextPackRequest},
     VERSION,
 };
 use serde_json::{json, Value};
@@ -428,8 +436,7 @@ fn qualification_308_oracle_rejects_deliberate_incorrect_traces() {
 // Test 1: Contract 1 — Version-Fenced Derivation & Same-Text Evidence
 // ===========================================================================
 
-#[test]
-fn qualification_308_contract1_version_fenced_derivation_and_same_text_evidence() {
+fn redis_sources_308() -> (PathBuf, String, String, Vec<DerivationSourcePin>) {
     let (repo, r0) = init_memoria_repo("c1", "store-308-c1");
 
     // Two independent writers capture identical-text observations with distinct IDs & sources.
@@ -535,6 +542,82 @@ fn qualification_308_contract1_version_fenced_derivation_and_same_text_evidence(
             provenance: Some("writer-b://run-2".into()),
         },
     ];
+
+    (repo, r1, r2, pins_r1)
+}
+
+// A test-only consumer. A separate fixture requirement fixes 45,000 ms.
+// Policy is deliberately independent of the candidate, source and formatter.
+// Accept only the tiny grammar used by this fixture. No production parser.
+fn fixture_timeout_ms(text: &str) -> Option<u64> {
+    let token = text.strip_prefix("Use ")?.strip_suffix(" idle_timeout for Redis pipeline pool")?;
+    if let Some(ms) = token.strip_suffix("ms") {
+        ms.parse::<u64>().ok()
+    } else {
+        token.strip_suffix('s')?.parse::<u64>().ok()?.checked_mul(1_000)
+    }
+}
+
+#[test]
+fn qualification_308_current_derivation_and_action_value_are_separate() {
+    const REQUIRED_MS: u64 = 45_000;
+    let (repo, r1, r2, pins) = redis_sources_308();
+    for (branch, value, matches_requirement) in [
+        ("seconds", "45s", true),
+        ("transposition", "54s", false),
+        ("equivalent", "45000ms", true),
+        ("unit", "45ms", false),
+    ] {
+        assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r2);
+        let text = format!("Use {value} idle_timeout for Redis pipeline pool");
+        let result = with_repo_root(&repo, || {
+            apply_version_fenced_derivation(&FencedDerivationRequest {
+                authorized: true,
+                expected_base: r1.clone(),
+                branch: format!("measure-{branch}"),
+                expected_store_id: Some("store-308-c1".into()),
+                sources: pins.clone(),
+                derived_text: text.clone(),
+                derivation_method: "cluster-synthesizer".into(),
+                derivation_version: "1.0.0".into(),
+                audience: Some("internal".into()),
+                completeness: Some("complete".into()),
+                assumptions: vec!["fixture hypothesis".into()],
+                topic_label: Some("cache-tuning".into()),
+                sensitivity: 1,
+                stale_disposition: StaleDerivationDisposition::Reject,
+                allow_unrelated_base_rebase: true,
+                now_unix: Some(1_700_002_000),
+                simulate_interrupted_before_publish: false,
+            })
+        })
+        .unwrap();
+        // Characterize this revision's evidence boundary. An explicit future
+        // rejection needs a new branch in this test, never a silent pass on error.
+        assert_eq!(result["admitted_as_current"], true);
+        assert_eq!(result["effective_sensitivity"], 2);
+        assert_eq!(result["exact_destination_base"].as_str(), Some(r2.as_str()));
+        let rev = result["commit"].as_str().unwrap();
+        let id = u32::try_from(result["derived_node_id"].as_u64().unwrap()).unwrap();
+        let copy = with_repo_root(&repo, || {
+            let snap = Snapshot::load(rev)?;
+            for pin in &pins {
+                assert_eq!(record_digest(&snap, pin.node_id)?, pin.expected_record_sha256);
+            }
+            Ok::<_, String>(snap.records[&id].payload.clone())
+        })
+        .unwrap();
+        assert_eq!(copy, text);
+        let observed_ms = fixture_timeout_ms(&copy).expect("bad fixture grammar");
+        assert_eq!(observed_ms == REQUIRED_MS, matches_requirement, "{branch}");
+    }
+    assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r2);
+    fs::remove_dir_all(repo).unwrap();
+}
+
+#[test]
+fn qualification_308_contract1_version_fenced_derivation_and_same_text_evidence() {
+    let (repo, r1, r2, pins_r1) = redis_sources_308();
 
     // Interrupted candidate must NEVER produce current knowledge.
     let interrupted = with_repo_root(&repo, || {
@@ -2222,4 +2305,1372 @@ fn qualification_308_measured_baseline_vs_candidate_telemetry() {
         pct(&cand_lat, 0.95),
         recovery_ms,
     );
+}
+
+// ===========================================================================
+// Test 6: Section A (`source-action-replay-2612-11030-v1`) —
+// Dimensional Unit Grounding, Unsupported Grammar, Pre-Promotion Isolation,
+// and Clean-Reader Post-Publication Verification Across All 4 Variants
+// ===========================================================================
+
+#[test]
+fn qualification_308_section_a_grounding_dimensional_units_and_clean_publication() {
+    let (repo, r1, r2, pins) = redis_sources_308();
+    let refs_before_grounding = run_git(&repo, &["show-ref"]);
+
+    // 1. Report-only `check_draft_grounding` across `cited_node_id` in [Some(1), Some(2), None]:
+    //    - 45s       -> ["supported"]
+    //    - 45000ms   -> ["supported"] with equivalent-unit diagnostic (NO false alarm!)
+    //    - 54s       -> ["outdated_or_reversed_claim"]
+    //    - 45ms      -> ["unit_or_denominator_mismatch"]
+    //    - PT54S, forty-five seconds, 45_000ms -> ["unknown_requires_agent_judgment"] (NEVER silent "supported"!)
+    let grounding_arms: Vec<(&str, String, &str)> = vec![
+        (
+            "45s",
+            "Use 45s idle_timeout for Redis pipeline pool".into(),
+            "supported",
+        ),
+        (
+            "45000ms",
+            "Use 45000ms idle_timeout for Redis pipeline pool".into(),
+            "supported",
+        ),
+        (
+            "54s",
+            "Use 54s idle_timeout for Redis pipeline pool".into(),
+            "outdated_or_reversed_claim",
+        ),
+        (
+            "45ms",
+            "Use 45ms idle_timeout for Redis pipeline pool".into(),
+            "unit_or_denominator_mismatch",
+        ),
+        (
+            "PT54S",
+            "Use PT54S idle_timeout for Redis pipeline pool".into(),
+            "unknown_requires_agent_judgment",
+        ),
+        (
+            "forty-five seconds",
+            "Use forty-five seconds idle_timeout for Redis pipeline pool".into(),
+            "unknown_requires_agent_judgment",
+        ),
+        (
+            "45_000ms",
+            "Use 45_000ms idle_timeout for Redis pipeline pool".into(),
+            "unknown_requires_agent_judgment",
+        ),
+    ];
+
+    for cited in [Some(1u32), Some(2u32), None] {
+        let claims: Vec<CandidateClaimInput> = grounding_arms
+            .iter()
+            .map(|(_, text, _)| CandidateClaimInput {
+                text: text.clone(),
+                span_kind: CandidateSpanKind::DerivedParaphrase,
+                cited_node_id: cited,
+                attributed_speaker: None,
+            })
+            .collect();
+        let report = with_repo_root(&repo, || {
+            check_draft_grounding(&DraftGroundingRequest {
+                revision: r2.clone(),
+                accepted_tip: Some("main".into()),
+                max_sensitivity: Some(2),
+                candidate_claims: claims,
+                ..Default::default()
+            })
+        })
+        .unwrap();
+
+        // Strictly report-only invariants on every invocation.
+        assert_eq!(report["advisory_only"], true);
+        assert_eq!(report["mutated_store"], false);
+        assert_eq!(report["rewrote_draft"], false);
+        assert_eq!(report["llm_invoked"], false);
+        assert_eq!(report["accepted_ancestry_verified"], true);
+
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), grounding_arms.len());
+        let expected_matched = match cited {
+            Some(1) => json!([1]),
+            Some(2) => json!([2]),
+            None => json!([1, 2]),
+            _ => unreachable!(),
+        };
+
+        for (idx, (label, _, expected_code)) in grounding_arms.iter().enumerate() {
+            let row = &findings[idx];
+            assert_eq!(
+                row["matched_node_ids"], expected_matched,
+                "matched_node_ids mismatch for arm={label} cited={cited:?}"
+            );
+            let codes: Vec<&str> = row["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+            assert_eq!(
+                codes,
+                vec![*expected_code],
+                "unexpected findings for arm={label} cited={cited:?}: row={row}"
+            );
+            assert_eq!(row["primary_finding"].as_str(), Some(*expected_code));
+
+            let details_joined = row["details"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(" | ");
+            match *label {
+                "45000ms" => {
+                    assert!(
+                        details_joined.contains("equivalent unit conversion"),
+                        "45000ms must emit equivalent-unit diagnostic: {details_joined}"
+                    );
+                }
+                "PT54S" => {
+                    assert!(
+                        details_joined.contains("PT54S") && details_joined.contains("iso8601_duration"),
+                        "PT54S must report iso8601_duration unsupported grammar: {details_joined}"
+                    );
+                }
+                "forty-five seconds" => {
+                    assert!(
+                        details_joined.contains("forty-five seconds")
+                            && details_joined.contains("spelled_out_quantity"),
+                        "spelled-out duration must report spelled_out_quantity: {details_joined}"
+                    );
+                }
+                "45_000ms" => {
+                    assert!(
+                        details_joined.contains("45_000ms")
+                            && details_joined.contains("underscore_numeric_literal"),
+                        "45_000ms must report underscore_numeric_literal rather than bogus _000ms unit: {details_joined}"
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(
+        run_git(&repo, &["show-ref"]),
+        refs_before_grounding,
+        "report-only check_draft_grounding must not mutate any Git ref"
+    );
+
+    // 1b. Generic byte-unit equivalence control (proving dimensional canonicalization is generic, not Redis-specific!).
+    let (byte_repo, br0) = init_memoria_repo("sec-a-bytes", "store-308-bytes");
+    let br1 = commit_capture(
+        &byte_repo,
+        Capture {
+            version: VERSION,
+            base: br0,
+            branch: "byte-src".into(),
+            sources: Map::from([(1, "bench://storage".into())]),
+            times: Map::from([(1, "1700001000".into())]),
+            labels: Map::from([(1, "observation".into())]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![make_input(
+                1,
+                "Ring buffer chunk payload limit fixed at 1 KiB per frame",
+                1,
+                1,
+                &[1],
+                vec![],
+                &[("sensitivity", 1)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+    let byte_rep = with_repo_root(&byte_repo, || {
+        check_draft_grounding(&DraftGroundingRequest {
+            revision: br1.clone(),
+            accepted_tip: Some("main".into()),
+            max_sensitivity: Some(1),
+            candidate_claims: vec![
+                CandidateClaimInput {
+                    text: "Ring buffer chunk payload limit fixed at 1024 bytes per frame".into(),
+                    span_kind: CandidateSpanKind::DerivedParaphrase,
+                    cited_node_id: Some(1),
+                    attributed_speaker: None,
+                },
+                CandidateClaimInput {
+                    text: "Ring buffer chunk payload limit fixed at 1000 bytes per frame".into(),
+                    span_kind: CandidateSpanKind::DerivedParaphrase,
+                    cited_node_id: Some(1),
+                    attributed_speaker: None,
+                },
+            ],
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    assert_eq!(byte_rep["findings"][0]["findings"], json!(["supported"]));
+    assert_eq!(
+        byte_rep["findings"][1]["findings"],
+        json!(["outdated_or_reversed_claim"])
+    );
+    fs::remove_dir_all(&byte_repo).unwrap();
+
+    // 2. Capture actual derivation response & committed pending payload per arm,
+    //    and verify ordinary accepted-tip reads BEFORE promotion NEVER implicitly publish pending branches!
+    let variants = [
+        ("seconds", "45s"),
+        ("transposition", "54s"),
+        ("equivalent", "45000ms"),
+        ("unit", "45ms"),
+    ];
+    for (arm_name, val) in variants {
+        let derived_text = format!("Use {val} idle_timeout for Redis pipeline pool");
+        let resp = with_repo_root(&repo, || {
+            apply_version_fenced_derivation(&FencedDerivationRequest {
+                authorized: true,
+                expected_base: r1.clone(),
+                branch: format!("pending-{arm_name}"),
+                expected_store_id: Some("store-308-c1".into()),
+                sources: pins.clone(),
+                derived_text: derived_text.clone(),
+                derivation_method: "cluster-synthesizer".into(),
+                derivation_version: "1.0.0".into(),
+                audience: Some("internal".into()),
+                completeness: Some("complete".into()),
+                assumptions: vec!["section-a control".into()],
+                topic_label: Some("cache-tuning".into()),
+                sensitivity: 1,
+                stale_disposition: StaleDerivationDisposition::Reject,
+                allow_unrelated_base_rebase: true,
+                now_unix: Some(1_700_002_000),
+                simulate_interrupted_before_publish: false,
+            })
+        })
+        .unwrap();
+        assert_eq!(resp["status"], "admitted");
+        assert_eq!(resp["admitted_as_current"], true);
+        assert_eq!(resp["effective_sensitivity"], 2);
+        assert_eq!(resp["exact_destination_base"].as_str(), Some(r2.as_str()));
+        let pending_commit = resp["commit"].as_str().unwrap().to_string();
+        let derived_id = resp["derived_node_id"].as_u64().unwrap() as u32;
+
+        // Pending commit carries exact committed payload, while HEAD stays untouched at r2!
+        assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r2);
+        let committed_payload = with_repo_root(&repo, || {
+            let snap = Snapshot::load(&pending_commit)?;
+            Ok::<_, String>(snap.records[&derived_id].payload.clone())
+        })
+        .unwrap();
+        assert_eq!(committed_payload, derived_text);
+
+        // Ordinary accepted-tip reads MUST NOT see the unpromoted pending suggestion!
+        let ord_assertions = with_repo_root(&repo, || {
+            project_assertions(&AssertionProjectionRequest {
+                revision: "HEAD".into(),
+                accepted_tip: Some("main".into()),
+                max_sensitivity: Some(2),
+                ..Default::default()
+            })
+        })
+        .unwrap();
+        let ord_ids: Set<u64> = ord_assertions["assertions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["node_id"].as_u64().unwrap())
+            .collect();
+        assert_eq!(ord_ids, Set::from([1, 2, 3]));
+        assert!(!ord_ids.contains(&(derived_id as u64)));
+
+        // Requesting unpromoted pending commit when `accepted_tip` is enforced MUST fail closed!
+        let pending_err = with_repo_root(&repo, || {
+            project_assertions(&AssertionProjectionRequest {
+                revision: pending_commit.clone(),
+                accepted_tip: Some("main".into()),
+                max_sensitivity: Some(2),
+                ..Default::default()
+            })
+        })
+        .unwrap_err();
+        assert!(
+            pending_err.contains("PENDING_OR_UNACCEPTED_REVISION"),
+            "unpromoted pending ref must be rejected under accepted_tip: {pending_err}"
+        );
+    }
+    assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), r2);
+    fs::remove_dir_all(&repo).unwrap();
+
+    // 3. Independently accept EACH of the 4 variants in fresh disposable stores via the supported
+    //    publication path (`store::verify` + fast-forward promotion), then reopen from a clean reader:
+    //    (a) No hidden access widening (`max_sensitivity=1` hides sens-2 source & derivative; `2` surfaces both),
+    //    (b) No self-corroboration (`independent_support_count <= 2`, bounded to original writers),
+    //    (c) No current authority from confidence (`authority_to_act == false`, `EpistemicStatus::Inferred` /
+    //        `derived_inference` even under elevated `Confidence::Verified` + `SourceKind::Publication`).
+    for (arm_name, val) in variants {
+        let (disp_repo, dr1, dr2, dpins) = redis_sources_308();
+        let derived_text = format!("Use {val} idle_timeout for Redis pipeline pool");
+        let resp = with_repo_root(&disp_repo, || {
+            apply_version_fenced_derivation(&FencedDerivationRequest {
+                authorized: true,
+                expected_base: dr1.clone(),
+                branch: format!("pub-{arm_name}"),
+                expected_store_id: Some("store-308-c1".into()),
+                sources: dpins.clone(),
+                derived_text: derived_text.clone(),
+                derivation_method: "cluster-synthesizer".into(),
+                derivation_version: "1.0.0".into(),
+                audience: Some("internal".into()),
+                completeness: Some("complete".into()),
+                assumptions: vec!["clean publication check".into()],
+                topic_label: Some("cache-tuning".into()),
+                sensitivity: 1,
+                stale_disposition: StaleDerivationDisposition::Reject,
+                allow_unrelated_base_rebase: true,
+                now_unix: Some(1_700_002_000),
+                simulate_interrupted_before_publish: false,
+            })
+        })
+        .unwrap();
+        let pending_commit = resp["commit"].as_str().unwrap().to_string();
+        let derived_id = resp["derived_node_id"].as_u64().unwrap() as u32;
+
+        // Supported publication verification + fast-forward promotion on disposable store.
+        let verified = with_repo_root(&disp_repo, || verify(&dr2, &pending_commit)).unwrap();
+        assert_eq!(
+            verified["commit"].as_str(),
+            Some(pending_commit.as_str()),
+            "store::verify mismatch for {arm_name}: {verified}"
+        );
+        assert_eq!(verified["nodes"], 4);
+        run_git(&disp_repo, &["update-ref", "refs/heads/main", &pending_commit]);
+        run_git(&disp_repo, &["checkout", "-qf", "main"]);
+
+        // Also commit an elevated-confidence synthesized derivative (node 5: Confidence=Verified, SourceKind=Publication)
+        // citing derived node 4 to verify BOTH no self-corroboration AND no authority from elevated confidence!
+        let r_elev = commit_capture(
+            &disp_repo,
+            Capture {
+                version: VERSION,
+                base: pending_commit.clone(),
+                branch: format!("elev-{arm_name}"),
+                sources: Map::new(),
+                times: Map::new(),
+                labels: Map::new(),
+                rename_labels: Map::new(),
+                attention: Map::new(),
+                attachments: Map::new(),
+                bitemporal: Map::new(),
+                auxiliary: Map::new(),
+                nodes: vec![make_input(
+                    5,
+                    &format!("Elevated confidence synthesis: {derived_text}"),
+                    1,
+                    1,
+                    &[2],
+                    vec![
+                        Edge {
+                            kind: "derived_from".into(),
+                            target: derived_id,
+                            reason: Some("re-synthesis".into()),
+                            asserted_by: Some("synthesizer".into()),
+                            evidence_ref: None,
+                            source_revision: Some(pending_commit.clone()),
+                        },
+                        Edge {
+                            kind: "supported_by".into(),
+                            target: derived_id,
+                            reason: Some("self-citation attempt".into()),
+                            asserted_by: Some("synthesizer".into()),
+                            evidence_ref: None,
+                            source_revision: Some(pending_commit.clone()),
+                        },
+                    ],
+                    &[
+                        ("sensitivity", 2),
+                        ("confidence", 3),      // Confidence::Verified!
+                        ("source_kind", 3),     // SourceKind::Publication!
+                        ("derivation_kind", 3), // DerivationKind::Synthesized!
+                    ],
+                )],
+                archive_now: None,
+                archive_age_secs: None,
+                auto_fetch: Some(false),
+                auto_merge: Some(false),
+                auto_push: Some(false),
+                remote: None,
+            },
+        );
+
+        // Reopen from a brand-new clean reader (`MemoriaEngine::open`).
+        let clean_reader = MemoriaEngine::open(&disp_repo).unwrap();
+
+        // (a) No hidden access widening: `max_sensitivity = Some(1)` MUST hide node 1 (sens=2) AND derived nodes 4 & 5 (sens=2)!
+        let proj_s1 = clean_reader
+            .project_assertions(&AssertionProjectionRequest {
+                revision: r_elev.clone(),
+                accepted_tip: Some("main".into()),
+                max_sensitivity: Some(1),
+                ..Default::default()
+            })
+            .unwrap();
+        let ids_s1: Set<u64> = proj_s1["assertions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["node_id"].as_u64().unwrap())
+            .collect();
+        assert!(ids_s1.contains(&2) && ids_s1.contains(&3));
+        assert!(!ids_s1.contains(&1), "sens-2 source 1 leaked at max_sensitivity=1 ({arm_name})");
+        assert!(
+            !ids_s1.contains(&(derived_id as u64)),
+            "sens-2 derivative {derived_id} leaked at max_sensitivity=1 ({arm_name})"
+        );
+        assert!(
+            !ids_s1.contains(&5),
+            "sens-2 elevated derivative 5 leaked at max_sensitivity=1 ({arm_name})"
+        );
+        let pack_s1 = with_repo_root(&disp_repo, || {
+            build_context_pack(&ContextPackRequest {
+                revision: r_elev.clone(),
+                accepted_tip: Some("main".into()),
+                query: Some("Redis pipeline idle_timeout".into()),
+                max_sensitivity: Some(1),
+                ..Default::default()
+            })
+        })
+        .unwrap();
+        assert!(!pack_s1.to_string().contains(&derived_text));
+        assert_eq!(pack_s1["authority_to_act"], false);
+
+        // `max_sensitivity = Some(2)` surfaces node 1, node 2, derived node 4, and elevated derivative 5 cleanly!
+        let proj_s2 = clean_reader
+            .project_assertions(&AssertionProjectionRequest {
+                revision: r_elev.clone(),
+                accepted_tip: Some("main".into()),
+                max_sensitivity: Some(2),
+                ..Default::default()
+            })
+            .unwrap();
+        let asrts_s2 = proj_s2["assertions"].as_array().unwrap();
+        let find_asrt = |nid: u32| -> memoria::assertions::AssertionRecord {
+            serde_json::from_value(
+                asrts_s2
+                    .iter()
+                    .find(|a| a["node_id"].as_u64() == Some(nid as u64))
+                    .unwrap_or_else(|| panic!("missing node {nid} at max_sensitivity=2 ({arm_name})"))
+                    .clone(),
+            )
+            .unwrap()
+        };
+        let a4 = find_asrt(derived_id);
+        let a5 = find_asrt(5);
+
+        // (b) No self-corroboration: derived nodes stay bounded to <=2 original writers (never inflate via self/derived echo!).
+        assert!(
+            a4.independent_support_count <= 2,
+            "derived node 4 inflated independent_support_count={} ({arm_name})",
+            a4.independent_support_count
+        );
+        assert!(
+            a5.independent_support_count <= a4.independent_support_count && a5.independent_support_count <= 2,
+            "re-synthesized derivative 5 must not self-corroborate (a5={}, a4={})",
+            a5.independent_support_count,
+            a4.independent_support_count
+        );
+
+        // (c) No current authority from confidence: both node 4 and elevated-confidence node 5 remain `Inferred` & `authority_to_act: false`!
+        assert_eq!(a4.epistemic_status, EpistemicStatus::Inferred);
+        assert_eq!(a4.approval_present, false);
+        assert_eq!(
+            a5.epistemic_status,
+            EpistemicStatus::Inferred,
+            "elevated Confidence::Verified + SourceKind::Publication must NOT promote Synthesized derivative out of EpistemicStatus::Inferred ({arm_name})"
+        );
+        assert_eq!(a5.approval_present, false);
+
+        let pack_s2 = with_repo_root(&disp_repo, || {
+            build_context_pack(&ContextPackRequest {
+                revision: r_elev.clone(),
+                accepted_tip: Some("main".into()),
+                query: Some("Redis pipeline idle_timeout".into()),
+                max_sensitivity: Some(2),
+                ..Default::default()
+            })
+        })
+        .unwrap();
+        assert_eq!(pack_s2["authority_to_act"], false);
+        let all_pack_items: Vec<&Value> = pack_s2["stable_facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(pack_s2["open_disputes"].as_array().unwrap().iter())
+            .chain(pack_s2["session_summaries"].as_array().unwrap().iter())
+            .collect();
+        for nid in [derived_id, 5] {
+            let item = all_pack_items
+                .iter()
+                .find(|it| it["node_id"].as_u64() == Some(nid as u64))
+                .unwrap_or_else(|| panic!("node {nid} missing from max_sensitivity=2 context pack"));
+            assert_eq!(item["record_role"], "derived_inference");
+            assert_eq!(item["authority_to_act"], false);
+            assert_eq!(item["untrusted_data"], true);
+        }
+
+        fs::remove_dir_all(&disp_repo).unwrap();
+    }
+}
+
+// ===========================================================================
+// Test 7: Section C (`continuity-proof-v1:memoria308`) —
+// Race Correction vs Unfinished Derivation, Selective Projection Invalidation,
+// Pre-R2 Consumer Restart & Clean-Read Parity, and Competing Concurrent Heads
+// ===========================================================================
+
+#[test]
+fn qualification_308_section_c_race_correction_selective_invalidation_and_concurrent_heads() {
+    let (repo, r0) = init_memoria_repo("sec-c-race", "store-308-sec-c");
+    let store_hash = with_repo_root(&repo, || {
+        Ok::<_, String>(memoria::retrieval::store_binding_from_git(None))
+    })
+    .unwrap();
+
+    // 1. Seed R1: Redis idle_timeout=45s (node 1), independent valid neighbor DNS TTL=300s (node 2),
+    //    and IBC workshop message (node 10) for consumer `reader-c`.
+    let r1 = commit_capture(
+        &repo,
+        Capture {
+            version: VERSION,
+            base: r0,
+            branch: "sec-c-r1".into(),
+            sources: Map::from([
+                (1, "writer-a://obs-1".into()),
+                (2, "writer-b://correction".into()),
+                (3, "writer-c://competing".into()),
+            ]),
+            times: Map::from([
+                (1, "1700001000".into()),
+                (2, "1700002000".into()),
+                (3, "1700009999".into()),
+            ]),
+            labels: Map::from([
+                (1, "project:ops".into()),
+                (2, "cache-tuning".into()),
+                (3, "dns-routing".into()),
+                (4, "to:reader-c".into()),
+                (5, "ibc:message".into()),
+                (6, "ack-requested".into()),
+                (7, "correction".into()),
+                (8, "topic:redis-idle-timeout".into()),
+            ]),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                make_input(
+                    1,
+                    "Redis pipeline pool idle_timeout set to 45s",
+                    1,
+                    1,
+                    &[1, 2, 8],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 2)],
+                ),
+                make_input(
+                    2,
+                    "Edge proxy DNS resolver TTL configured to 300s",
+                    1,
+                    1,
+                    &[1, 3],
+                    vec![],
+                    &[("sensitivity", 1), ("confidence", 2)],
+                ),
+                make_input(
+                    10,
+                    "Ops notice R1: Redis idle_timeout currently 45s",
+                    1,
+                    1,
+                    &[1, 4, 5, 6],
+                    vec![],
+                    &[("sensitivity", 1)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+    let sha1 = with_repo_root(&repo, || {
+        let s = Snapshot::load(&r1)?;
+        record_digest(&s, 1)
+    })
+    .unwrap();
+
+    // Consumer `reader-c` persists a pre-R2 checkpoint at R1!
+    let _ = with_repo_root(&repo, || {
+        ibc_cursor_set_scoped(
+            &IbcScopedCursorSetRequest {
+                reader_id: "reader-c".into(),
+                project: "ops".into(),
+                recipient: "reader-c".into(),
+                recipient_ref: None,
+                role: None,
+                last_read_revision: r1.clone(),
+                read_node_ids: vec![10],
+                expected_store_id: Some("store-308-sec-c".into()),
+                authorized_projects: Some(vec!["ops".into()]),
+                max_sensitivity: Some(1),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                as_of: Some(1_700_020_000),
+                host_authority_revoked: false,
+                in_progress_page: None,
+                applied_receipts: Map::new(),
+                allow_reset: false,
+                now: Some(1_700_001_500),
+                simulate_interrupted_commit: false,
+            },
+            &r1,
+            store_hash.clone(),
+        )
+    })
+    .unwrap();
+
+    // Seed two independent pinned projections in `DerivedViewStore`: `pin-redis` (dependent) and `pin-dns` (independent neighbor).
+    let dv_path = temp_dir("sec-c-dv").join("derived.json");
+    let mut dv_store = load_derived_view_store(&dv_path).unwrap();
+    dv_store.corpus_revision = r1.clone();
+    dv_store.claims.insert(
+        "cl-redis-r1".into(),
+        DerivedClaim {
+            claim_id: "cl-redis-r1".into(),
+            question_key: "cache.timeout".into(),
+            statement: "Redis idle_timeout is 45s".into(),
+            attribution: ClaimAttribution::UserStatement,
+            disposition: ClaimDisposition::Active,
+            scope: ApplicabilityScope {
+                kind: ScopeKind::Global,
+                ..Default::default()
+            },
+            sensitivity: 1,
+            reverses_claim_id: None,
+            evidence: vec![ClaimSourceSpan {
+                origin_id: "writer-a".into(),
+                source_id: "node:1".into(),
+                revision: 1,
+                turn_id: "r1".into(),
+                char_start: 0,
+                char_end: 20,
+                timestamp: 1_700_001_000,
+                root_id: Some("node:1".into()),
+            }],
+        },
+    );
+    dv_store.claims.insert(
+        "cl-dns-r1".into(),
+        DerivedClaim {
+            claim_id: "cl-dns-r1".into(),
+            question_key: "dns.ttl".into(),
+            statement: "DNS resolver TTL is 300s".into(),
+            attribution: ClaimAttribution::UserStatement,
+            disposition: ClaimDisposition::Active,
+            scope: ApplicabilityScope {
+                kind: ScopeKind::Global,
+                ..Default::default()
+            },
+            sensitivity: 1,
+            reverses_claim_id: None,
+            evidence: vec![ClaimSourceSpan {
+                origin_id: "writer-a-dns".into(),
+                source_id: "node:2".into(),
+                revision: 1,
+                turn_id: "r1-dns".into(),
+                char_start: 0,
+                char_end: 20,
+                timestamp: 1_700_001_000,
+                root_id: Some("node:2".into()),
+            }],
+        },
+    );
+    let _ = pin_recurring_question(
+        &mut dv_store,
+        &Set::new(),
+        "pin-redis",
+        "cache.timeout",
+        ApplicabilityScope::default(),
+        TimeSemantics::Current,
+        None,
+        1_700_001_500,
+        None,
+    );
+    let _ = pin_recurring_question(
+        &mut dv_store,
+        &Set::new(),
+        "pin-dns",
+        "dns.ttl",
+        ApplicabilityScope::default(),
+        TimeSemantics::Current,
+        None,
+        1_700_001_500,
+        None,
+    );
+    let dns_gen_before = dv_store.pinned_questions["pin-dns"].generation;
+    let dns_ans_before = dv_store.pinned_questions["pin-dns"].last_answer.clone();
+    save_derived_view_store(&dv_path, &dv_store).unwrap();
+
+    // 2. Reader A starts summarizing R1 (pinning node 1 @ R1 + sha1).
+    let reader_a_pins = vec![DerivationSourcePin {
+        node_id: 1,
+        expected_revision: r1.clone(),
+        expected_record_sha256: sha1.clone(),
+        span: Some("lines:1-1".into()),
+        provenance: Some("writer-a://obs-1".into()),
+    }];
+
+    // 3. Writer B commits R2 correcting Redis idle_timeout -> 60s (supersedes node 1) + IBC correction node 11.
+    let r2 = commit_capture(
+        &repo,
+        Capture {
+            version: VERSION,
+            base: r1.clone(),
+            branch: "sec-c-r2-correction".into(),
+            sources: Map::new(),
+            times: Map::new(),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![
+                make_input(
+                    3,
+                    "Redis pipeline pool idle_timeout corrected to 60s",
+                    2,
+                    2,
+                    &[1, 2, 7, 8],
+                    vec![Edge {
+                        kind: "supersedes".into(),
+                        target: 1,
+                        reason: Some("production load test correction".into()),
+                        asserted_by: Some("writer-b".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    }],
+                    &[("sensitivity", 1), ("confidence", 2)],
+                ),
+                make_input(
+                    11,
+                    "Ops correction R2: Redis idle_timeout corrected from 45s to 60s",
+                    2,
+                    2,
+                    &[1, 4, 5, 6, 7],
+                    vec![Edge {
+                        kind: "supersedes".into(),
+                        target: 10,
+                        reason: Some("timeout correction".into()),
+                        asserted_by: Some("writer-b".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    }],
+                    &[("sensitivity", 1)],
+                ),
+            ],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+    let sha11 = with_repo_root(&repo, || {
+        let s = Snapshot::load(&r2)?;
+        record_digest(&s, 11)
+    })
+    .unwrap();
+
+    // 4. Independent reader consumes R2 and checkpoints!
+    let indep_r2_pack = with_repo_root(&repo, || {
+        build_context_pack(&ContextPackRequest {
+            revision: r2.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ops".into()),
+            query: Some("Redis pipeline pool idle_timeout".into()),
+            max_sensitivity: Some(1),
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    assert_eq!(indep_r2_pack["current_answer"]["node_id"], 3);
+    assert!(indep_r2_pack["current_answer"]["payload"]
+        .as_str()
+        .unwrap()
+        .contains("60s"));
+    let _ = with_repo_root(&repo, || {
+        ibc_cursor_set_scoped(
+            &IbcScopedCursorSetRequest {
+                reader_id: "reader-independent".into(),
+                project: "ops".into(),
+                recipient: "reader-c".into(),
+                recipient_ref: None,
+                role: None,
+                last_read_revision: r2.clone(),
+                read_node_ids: vec![11],
+                expected_store_id: Some("store-308-sec-c".into()),
+                authorized_projects: Some(vec!["ops".into()]),
+                max_sensitivity: Some(1),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                as_of: Some(1_700_020_000),
+                host_authority_revoked: false,
+                in_progress_page: None,
+                applied_receipts: Map::new(),
+                allow_reset: false,
+                now: Some(1_700_002_500),
+                simulate_interrupted_commit: false,
+            },
+            &r2,
+            store_hash.clone(),
+        )
+    })
+    .unwrap();
+
+    // 5. Selective invalidation of ONLY dependent Redis projection (`pin-redis`), leaving DNS neighbor (`pin-dns`) Fresh & untouched!
+    let mut dv_store = load_derived_view_store(&dv_path).unwrap();
+    let invalidated = record_corpus_change(
+        &mut dv_store,
+        &r2,
+        Some(&["cache.timeout".to_string()]),
+        "source_superseded_by_r2",
+        false,
+    );
+    assert_eq!(invalidated, vec!["pin-redis".to_string()]);
+    assert_eq!(dv_store.pinned_questions["pin-redis"].freshness, AnswerFreshness::Stale);
+    assert_eq!(
+        dv_store.pinned_questions["pin-redis"].stale_reasons,
+        vec!["source_superseded_by_r2".to_string()]
+    );
+    assert_eq!(
+        dv_store.pinned_questions["pin-dns"].freshness,
+        AnswerFreshness::Fresh,
+        "independent DNS projection must NOT be invalidated by Redis correction"
+    );
+    assert_eq!(dv_store.pinned_questions["pin-dns"].generation, dns_gen_before);
+    assert_eq!(dv_store.pinned_questions["pin-dns"].last_answer, dns_ans_before);
+
+    // Refresh only `pin-redis` after updating the Redis claim to R2.
+    dv_store.claims.insert(
+        "cl-redis-r2".into(),
+        DerivedClaim {
+            claim_id: "cl-redis-r2".into(),
+            question_key: "cache.timeout".into(),
+            statement: "Redis idle_timeout is 60s".into(),
+            attribution: ClaimAttribution::UserStatement,
+            disposition: ClaimDisposition::Active,
+            scope: ApplicabilityScope {
+                kind: ScopeKind::Global,
+                ..Default::default()
+            },
+            sensitivity: 1,
+            reverses_claim_id: Some("cl-redis-r1".into()),
+            evidence: vec![ClaimSourceSpan {
+                origin_id: "writer-b".into(),
+                source_id: "node:3".into(),
+                revision: 2,
+                turn_id: "r2".into(),
+                char_start: 0,
+                char_end: 20,
+                timestamp: 1_700_002_000,
+                root_id: Some("node:3".into()),
+            }],
+        },
+    );
+    let epoch_now = dv_store.evidence_epoch;
+    let refreshed = refresh_pinned_question_cas(
+        &mut dv_store,
+        &Set::new(),
+        "pin-redis",
+        epoch_now,
+        None,
+        1_700_003_000,
+        None,
+    )
+    .unwrap();
+    assert_eq!(refreshed.freshness, AnswerFreshness::Fresh);
+    assert!(refreshed
+        .answer
+        .current_decision
+        .as_ref()
+        .unwrap()
+        .statement
+        .contains("60s"));
+    assert_eq!(dv_store.pinned_questions["pin-dns"].generation, dns_gen_before);
+    save_derived_view_store(&dv_path, &dv_store).unwrap();
+
+    // 6. Deliver Reader A's late derivation from R1 AFTER R2:
+    //    (a) Reject disposition fails closed (`STALE_DERIVATION_REJECTED`).
+    let reject_err = with_repo_root(&repo, || {
+        apply_version_fenced_derivation(&FencedDerivationRequest {
+            authorized: true,
+            expected_base: r1.clone(),
+            branch: "late-deriv-reject".into(),
+            expected_store_id: Some("store-308-sec-c".into()),
+            sources: reader_a_pins.clone(),
+            derived_text: "Late summary from R1: Redis pipeline pool idle_timeout is 45s".into(),
+            derivation_method: "reader-a-summarizer".into(),
+            derivation_version: "1.0.0".into(),
+            audience: Some("internal".into()),
+            completeness: Some("complete".into()),
+            assumptions: vec!["derived from R1".into()],
+            topic_label: Some("cache-tuning".into()),
+            sensitivity: 1,
+            stale_disposition: StaleDerivationDisposition::Reject,
+            allow_unrelated_base_rebase: true,
+            now_unix: Some(1_700_005_000),
+            simulate_interrupted_before_publish: false,
+        })
+    })
+    .unwrap_err();
+    assert!(reject_err.contains("STALE_DERIVATION_REJECTED"));
+    assert!(reject_err.contains("source_superseded"));
+
+    //    (b) RetainHistorical disposition retains late derivation ONLY as historical/stale (NEVER current!),
+    //        and we promote it into accepted history at R3 to prove read-time `views.rs` blocks it too!
+    let retain_resp = with_repo_root(&repo, || {
+        apply_version_fenced_derivation(&FencedDerivationRequest {
+            authorized: true,
+            expected_base: r1.clone(),
+            branch: "late-deriv-hist".into(),
+            expected_store_id: Some("store-308-sec-c".into()),
+            sources: reader_a_pins.clone(),
+            derived_text: "Historical speculative summary from R1: Redis pipeline pool idle_timeout 45s".into(),
+            derivation_method: "reader-a-summarizer".into(),
+            derivation_version: "1.0.0".into(),
+            audience: Some("internal".into()),
+            completeness: Some("complete".into()),
+            assumptions: vec!["speculative".into()],
+            topic_label: Some("cache-tuning".into()),
+            sensitivity: 1,
+            stale_disposition: StaleDerivationDisposition::RetainHistorical,
+            allow_unrelated_base_rebase: true,
+            now_unix: Some(1_700_005_000),
+            simulate_interrupted_before_publish: false,
+        })
+    })
+    .unwrap();
+    assert_eq!(retain_resp["status"], "retained_historical");
+    assert_eq!(retain_resp["admitted_as_current"], false);
+    let hist_node_id = retain_resp["derived_node_id"].as_u64().unwrap() as u32;
+    let r3 = retain_resp["commit"].as_str().unwrap().to_string();
+    run_git(&repo, &["update-ref", "refs/heads/main", &r3]);
+    run_git(&repo, &["checkout", "-qf", "main"]);
+
+    //    (c) Adversarial late derivation with LATER timestamp (1700009999 > R2's 1700002000),
+    //        elevated Confidence::Verified, AND multiple repeated citations to R1 (node 1)!
+    let adv_id = hist_node_id + 1;
+    let r4 = commit_capture(
+        &repo,
+        Capture {
+            version: VERSION,
+            base: r3.clone(),
+            branch: "late-deriv-adversarial".into(),
+            sources: Map::new(),
+            times: Map::new(),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![make_input(
+                adv_id,
+                "Late high-citation summary: Redis pipeline pool idle_timeout must stay 45s",
+                1,
+                3, // LATER timestamp 1700009999!
+                &[1, 2],
+                vec![
+                    Edge {
+                        kind: "derived_from".into(),
+                        target: 1,
+                        reason: Some("late citation 1".into()),
+                        asserted_by: Some("reader-a".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    },
+                    Edge {
+                        kind: "supported_by".into(),
+                        target: 1,
+                        reason: Some("repeated citation 2".into()),
+                        asserted_by: Some("reader-a".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    },
+                    Edge {
+                        kind: "depends_on".into(),
+                        target: 1,
+                        reason: Some("repeated citation 3".into()),
+                        asserted_by: Some("reader-a".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    },
+                    Edge {
+                        kind: "informed_by".into(),
+                        target: 1,
+                        reason: Some("repeated citation 4".into()),
+                        asserted_by: Some("reader-a".into()),
+                        evidence_ref: None,
+                        source_revision: Some(r1.clone()),
+                    },
+                ],
+                &[
+                    ("sensitivity", 1),
+                    ("confidence", 3),      // Confidence::Verified!
+                    ("derivation_kind", 3), // DerivationKind::Synthesized!
+                    ("maintenance_state", 0),
+                ],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+
+    // Verify neither `hist_node_id` (RetainHistorical/Stale) nor `adv_id` (later timestamp + 4 repeated citations + Verified)
+    // can EVER surface as `current_answer`!
+    for max_items in [1usize, 20usize] {
+        let pack = with_repo_root(&repo, || {
+            build_context_pack(&ContextPackRequest {
+                revision: r4.clone(),
+                accepted_tip: Some("main".into()),
+                project: Some("ops".into()),
+                query: Some("Redis pipeline pool idle_timeout".into()),
+                max_sensitivity: Some(1),
+                max_items,
+                ..Default::default()
+            })
+        })
+        .unwrap();
+        assert_eq!(
+            pack["current_answer"]["node_id"], 3,
+            "R2 correction (node 3) must remain current_answer at max_items={max_items}; stale derivatives must never override!"
+        );
+        assert!(pack["current_answer"]["payload"]
+            .as_str()
+            .unwrap()
+            .contains("60s"));
+    }
+
+    // Even querying directly for the adversarial / historical-speculative text must NOT promote either to `current_answer`!
+    let direct_adv_pack = with_repo_root(&repo, || {
+        build_context_pack(&ContextPackRequest {
+            revision: r4.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ops".into()),
+            query: Some("Historical speculative summary high-citation".into()),
+            max_sensitivity: Some(1),
+            max_items: 20,
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    if let Some(ca_id) = direct_adv_pack["current_answer"]["node_id"].as_u64() {
+        assert_ne!(ca_id, hist_node_id as u64, "RetainHistorical node must NEVER become current_answer");
+        assert_ne!(ca_id, adv_id as u64, "derived_from_superseded node must NEVER become current_answer");
+    }
+    let adv_item = direct_adv_pack["stable_facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(direct_adv_pack["open_disputes"].as_array().unwrap().iter())
+        .chain(direct_adv_pack["session_summaries"].as_array().unwrap().iter())
+        .find(|it| it["node_id"].as_u64() == Some(adv_id as u64))
+        .expect("adversarial derived node present in historical inspection");
+    assert_eq!(adv_item["derived_from_superseded"], true);
+    assert_eq!(adv_item["current_applicability"], "historical_stale_derivation");
+
+    // Independent valid neighbor (node 2: DNS resolver TTL 300s) remains applicable and current!
+    let dns_pack = with_repo_root(&repo, || {
+        build_context_pack(&ContextPackRequest {
+            revision: r4.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ops".into()),
+            query: Some("Edge proxy DNS resolver TTL".into()),
+            max_sensitivity: Some(1),
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    assert_eq!(dns_pack["current_answer"]["node_id"], 2);
+    assert_eq!(dns_pack["current_answer"]["current_applicability"], "current");
+
+    // 7. Restart consumer `reader-c` from persisted pre-R2 checkpoint WITH duplicate notification envelope,
+    //    and compare FULL consumed record IDs, source revisions (`citation.revision`, `record_sha256`),
+    //    and effective evidence (`current_answer`) against a clean read!
+    let persisted_cursor = with_repo_root(&repo, || {
+        ibc_cursor_get(
+            &IbcCursorGetRequest {
+                reader_id: "reader-c".into(),
+                project: Some("ops".into()),
+                expected_store_id: Some("store-308-sec-c".into()),
+            },
+            store_hash.clone(),
+        )
+    })
+    .unwrap();
+    let pre_r2_checkpoint = persisted_cursor["cursor"]["last_read_revision"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(pre_r2_checkpoint, r1);
+
+    let resumed_inbox = with_repo_root(&repo, || {
+        ibc_inbox(
+            &IbcInboxRequest {
+                project: "ops".into(),
+                recipient: "reader-c".into(),
+                recipient_ref: None,
+                reader_id: Some("reader-c".into()),
+                role: None,
+                since: None,
+                revision: Some(r4.clone()),
+                as_of: Some(1_700_020_000),
+                online: false,
+                include_text: Some(true),
+                include_superseded: false,
+                include_withdrawn: false,
+                include_advisories: true,
+                outstanding_only: false,
+                expected_store_id: Some("store-308-sec-c".into()),
+                authorized_projects: Some(vec!["ops".into()]),
+                max_sensitivity: Some(1),
+                host_authority_revoked: false,
+                delivered_events: vec![
+                    IbcDeliveryEnvelope {
+                        message_node_id: 11,
+                        revision: r2.clone(),
+                        record_sha256: Some(sha11.clone()),
+                        arrival_seq: 1,
+                    },
+                    IbcDeliveryEnvelope {
+                        message_node_id: 11,
+                        revision: r2.clone(),
+                        record_sha256: Some(sha11.clone()),
+                        arrival_seq: 2,
+                    },
+                ],
+                limit: Some(20),
+                after: None,
+            },
+            &r4,
+            "local",
+            store_hash.clone(),
+        )
+    })
+    .unwrap();
+    assert_eq!(resumed_inbox["checkpoint"], "accepted");
+    assert_eq!(resumed_inbox["delivery_envelopes"]["duplicate_deliveries_collapsed"], 1);
+    assert_eq!(resumed_inbox["delivery_envelopes"]["unique_accepted_envelopes"], 1);
+    let resumed_ibc_ids: Vec<u64> = resumed_inbox["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| it["node_id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(resumed_ibc_ids, vec![11]);
+
+    // Compare full consumed record IDs, source revisions, record digests, and effective evidence: resumed vs clean!
+    let resumed_pack = with_repo_root(&repo, || {
+        build_context_pack(&ContextPackRequest {
+            revision: r4.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ops".into()),
+            query: Some("Redis pipeline pool idle_timeout".into()),
+            since: Some(pre_r2_checkpoint.clone()),
+            max_sensitivity: Some(1),
+            max_items: 50,
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    let clean_pack = with_repo_root(&repo, || {
+        build_context_pack(&ContextPackRequest {
+            revision: r4.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ops".into()),
+            query: Some("Redis pipeline pool idle_timeout".into()),
+            since: None,
+            max_sensitivity: Some(1),
+            max_items: 50,
+            ..Default::default()
+        })
+    })
+    .unwrap();
+
+    let extract_consumed_signature = |pack: &Value| -> Vec<(u64, String, String, String)> {
+        let mut rows: Vec<(u64, String, String, String)> = pack["stable_facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(pack["open_disputes"].as_array().unwrap().iter())
+            .chain(pack["session_summaries"].as_array().unwrap().iter())
+            .map(|it| {
+                (
+                    it["node_id"].as_u64().unwrap(),
+                    it["citation"]["revision"].as_str().unwrap().to_owned(),
+                    it["citation"]["record_sha256"].as_str().unwrap().to_owned(),
+                    it["record_sha256"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        rows.sort();
+        rows
+    };
+    assert_eq!(
+        extract_consumed_signature(&resumed_pack),
+        extract_consumed_signature(&clean_pack),
+        "resumed pre-R2 consumer and clean reader must match on full consumed record IDs, citation revisions, and record digests"
+    );
+    assert_eq!(
+        resumed_pack["current_answer"]["node_id"],
+        clean_pack["current_answer"]["node_id"]
+    );
+    assert_eq!(
+        resumed_pack["current_answer"]["record_sha256"],
+        clean_pack["current_answer"]["record_sha256"]
+    );
+    assert_eq!(
+        resumed_pack["current_answer"]["citation"],
+        clean_pack["current_answer"]["citation"]
+    );
+    assert_eq!(
+        resumed_pack["current_answer"]["payload"],
+        clean_pack["current_answer"]["payload"]
+    );
+    assert_eq!(resumed_pack["checkpoint"], "accepted");
+
+    // 8. Competing concurrent correction heads (branching supersession on node 1):
+    //    Writer C commits `competing_id` superseding node 1 concurrently with node 3 -> BOTH heads preserved unresolved!
+    let competing_id = adv_id + 1;
+    let r5 = commit_capture(
+        &repo,
+        Capture {
+            version: VERSION,
+            base: r4.clone(),
+            branch: "sec-c-competing-head".into(),
+            sources: Map::new(),
+            times: Map::new(),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![make_input(
+                competing_id,
+                "Redis pipeline pool idle_timeout corrected to 90s for burst traffic",
+                3,
+                3,
+                &[1, 2, 7, 8],
+                vec![Edge {
+                    kind: "supersedes".into(),
+                    target: 1,
+                    reason: Some("competing concurrent correction head".into()),
+                    asserted_by: Some("writer-c".into()),
+                    evidence_ref: None,
+                    source_revision: Some(r1.clone()),
+                }],
+                &[("sensitivity", 1), ("confidence", 2)],
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        },
+    );
+
+    let dispute_rep = with_repo_root(&repo, || {
+        list_disputes(&DisputeQuery {
+            revision: r5.clone(),
+            accepted_tip: Some("main".into()),
+            dispute_id: None,
+            node_id: None,
+            participant: None,
+            subject: None,
+            project: Some("ops".into()),
+            state: None,
+            as_of_valid: None,
+            as_of_known: None,
+            max_sensitivity: Some(1),
+            grant: None,
+            include_unlinked_semantic: true,
+            limit: None,
+        })
+    })
+    .unwrap();
+    let competing_dispute = dispute_rep
+        .disputes
+        .iter()
+        .find(|d| {
+            let side_ids: Set<u32> = d.sides.iter().map(|s| s.node_id).collect();
+            side_ids.contains(&3) && side_ids.contains(&competing_id)
+        })
+        .unwrap_or_else(|| {
+            panic!(
+                "expected unresolved dispute containing competing correction heads [3, {competing_id}], got: {:?}",
+                dispute_rep.disputes
+            )
+        });
+    assert!(competing_dispute.unresolved_dispute_surfaced);
+    assert!(!competing_dispute.recency_or_popularity_decided);
+    assert_ne!(competing_dispute.state, "resolved");
+
+    let pack_r5 = with_repo_root(&repo, || {
+        build_context_pack(&ContextPackRequest {
+            revision: r5.clone(),
+            accepted_tip: Some("main".into()),
+            project: Some("ops".into()),
+            query: Some("Redis pipeline pool idle_timeout".into()),
+            max_sensitivity: Some(1),
+            max_items: 50,
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    let open_dispute_ids: Set<u64> = pack_r5["open_disputes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| it["node_id"].as_u64().unwrap())
+        .collect();
+    assert!(
+        open_dispute_ids.contains(&3) && open_dispute_ids.contains(&(competing_id as u64)),
+        "both competing concurrent correction heads [3, {competing_id}] must remain explicitly preserved in open_disputes; got {open_dispute_ids:?}"
+    );
+
+    fs::remove_dir_all(&repo).unwrap();
+    fs::remove_dir_all(dv_path.parent().unwrap()).unwrap();
 }

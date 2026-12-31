@@ -176,6 +176,11 @@
       "id": "cp-mem-320-v2-reviews-9d885d9",
       "summary": "Bind 4 canonical diff-bound spec reviews to post-merge comparison base 9d885d9 for #320",
       "input_digest": "sha256:f0292eb7596e2cf789e2f49738f26b4fc4687955092e8487d4f163f9103ae5ee"
+    },
+    {
+      "id": "cp-mem-320-v2-merge-c4cc79d",
+      "summary": "Merge origin/main (c4cc79d, PR #334) and refresh 0.206.2 specs for #320",
+      "input_digest": "sha256:33db92bda26dbe6ef4be78afeb84f872952862ab8ffb3a38ea5458c5053bca3c"
     }
   ],
   "intents": {
