@@ -262,7 +262,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `eb17e7256f9a78ab183ed7e4857c7528db0f918c6acecc79e1e3dbb7bbb5e124`
+- Repository signal fingerprint: `41443aabfd33bc9a36fcb9a3c7dc64c8f6c40feeda204c1e5e31245d64c6d7c4`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (62 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (75 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -283,3 +283,7 @@ A replacement reader should recover the applicable dated decision and its dissen
 - Prepares the unified workspace release bump from `0.2.0` to `0.3.0` (`[workspace.package].version = "0.3.0"`, exact sibling pin `memoria-core = { path = "crates/memoria-core", version = "=0.3.0" }`, and synchronized offline `Cargo.lock` via `packaging/release.py prepare 0.3.0 --json`, verified idempotent on replay).
 - Consolidates 153 commits (PRs `#213`–`#236`) landed on `main` since `v0.2.0` (`900ad4be`) into the next stable release candidate: optional native Rust stdio MCP adapter with long-note (`>240B`) overflow parity (`#182`, `#212`), governed epistemic reconciliation, durable disputes, bitemporal 3-way sync, and provenance-backed Graph PRISM (`#138`, `#168`, `#172`), external-review readiness and interactive `memoria sync` TTY handling (`#217`), format-aware `memoria get` and fail-fast TTY stdin / subcommand `--help` (`#219`, `#220`), pure-Rust offline intake profiles, typed views, bounded context packs, structural graph analysis, lossless canonical exchange, and draft grounding (`#222`–`#227`), NIST FIPS 180-4 SHA-256 / IEEE 802.3 CRC-32 codec vectors (`PR #231`), derived assertion replay & source-independence controls (`#229`), empirical outcome-recall evaluation and `#170`/`#230` bounded handoff & prior-remedy recall (`PR #234`, `PR #236`), and hardened release distribution (`#183`, `#202`, `#207`, `#208`, `#209`).
 - Preserves strict separation between pre-tag release preparation (this PR) and post-merge signed tag publication (`git tag -s v0.3.0`): `packaging/homebrew/memoria.rb` and published release verification claims remain at immutable `v0.2.0` until `.github/workflows/release.yml` verifies the signed `v0.3.0` tag, publishes `memoria-core 0.3.0` and `memoria-ai 0.3.0` to crates.io, uploads all four Debian 12 / macOS archives with SHA-256 checksums, verifies Cachix substitution, and synchronizes the Homebrew formula.
+
+## Applicable decision view (#321)
+
+A reader requesting one applicable decision must be able to distinguish the supplied accepted tip from an older accepted ancestor. Historical rationale remains available through the default full report.

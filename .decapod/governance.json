@@ -165,6 +165,11 @@
       "id": "cp-mem-320-reviews-fcb0594",
       "summary": "Bound all 4 canonical spec reviews to #320 implementation commit fcb0594.",
       "input_digest": "sha256:3fb1613995368affd181d2340866bbd318ed25551b6b9457ecc367ae69c5d5ce"
+    },
+    {
+      "id": "cp-mem-320-merge-79eecfd",
+      "summary": "Merge origin/main (79eecfd) and refresh managed spec projections for #320",
+      "input_digest": "sha256:485d473910ca9806d51283f42739eaeedd76efb7128026835761d2981f7981a8"
     }
   ],
   "intents": {
