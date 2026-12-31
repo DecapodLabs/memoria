@@ -175,6 +175,15 @@
         "tests/qualification_170_bounded_handoff.rs",
         "tests/qualification_230_outcome_recall.rs"
       ]
+    },
+    {
+      "id": "chk_memoria_305_288_v2",
+      "summary": "Refresh release-bound 0.207.0 agent entrypoints and rebind canonical spec reviews and manifest",
+      "input_digest": "sha256:940bcd548bdaf052ef8e3d1c1b6380f0cf32d3ba2a8c5a56cd54d6812fe7e72a",
+      "proof_refs": [
+        ".decapod/managed/.manifest.json",
+        "AGENTS.md"
+      ]
     }
   ],
   "intents": {
@@ -218,25 +227,25 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented views.rs checked_add first-item guard, non-advancing cursor rejection, fixed-point total_payload_bytes enforcement, and #288 pinned-fixture outcome resolution.",
+          "reason": "Documented views.rs checked_add first-item guard, non-advancing cursor rejection, fixed-point total_payload_bytes enforcement, and #288 pinned-fixture outcome resolution alongside 0.207.0 entrypoint refresh.",
           "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
+          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
           "spec_material_hash": "add65e8ade22aeff801dbc4b365e52bd51a34f28d65a4c5acffa2ed830166cd3"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented additive ScopedContextPackRequest::max_payload_bytes, MCP memoria_context_pack args, budget selected_item_bytes vs total_payload_bytes, and limiting_budget fields.",
+          "reason": "Documented additive ScopedContextPackRequest::max_payload_bytes, MCP memoria_context_pack args, budget selected_item_bytes vs total_payload_bytes, and limiting_budget fields alongside 0.207.0 entrypoint refresh.",
           "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
+          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
           "spec_material_hash": "d4cd94217710f8b01f4ac0926ea2a2069dbca3275c77607e4b28da541f9b1b36"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Strictly read-only context-pack budget enforcement and offline qualification suite changes with zero storage-format changes, zero daemons, zero network calls, and zero operational deployment changes.",
+          "reason": "Strictly read-only context-pack budget enforcement, offline qualification suite changes, and 0.207.0 release entrypoint refresh with zero storage-format changes, zero daemons, and zero operational deployment changes.",
           "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
+          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
           "spec_material_hash": "6b740839834e2478016dde8cb4a4f436c49ab890628e41d85b330a073dc37293"
         },
         {
@@ -244,7 +253,7 @@
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "All existing fail-closed scope, sensitivity, grant expiry, cursor pinning, and revocation boundaries are preserved and reinforced by checked first-item byte budgets, non-advancing cursor rejection, and never dropping revocation or uncertainty under tight caps; no trust boundary or policy surface weakened.",
           "reviewed_code_fingerprint": "a33299653f982d1154d8c5f018afe019752cb90d504e36d208f4fa482bb8cf11",
-          "reviewed_diff_fingerprint": "f3d880ef71cd99b50869b1c27cc640f0c9f1beff4f146193a1e92c7f74c48ffb",
+          "reviewed_diff_fingerprint": "8f6deb2a073cab505e3f221a00793b1ab37b7f0db4aea334dc8c336bfab455e4",
           "spec_material_hash": "ee00a2a90cd7208bf06da22508d6323e5514e1ac69f08c6e21fe0210afa61342"
         }
       ],
@@ -256,7 +265,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798699607Z"
+      "updated_at": "1798700076Z"
     },
     "trajectory": {
       "active_boundaries": [
