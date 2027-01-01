@@ -2,7 +2,7 @@
   <a href="https://decapodlabs.ai/#memoria"><picture><source type="image/webp" srcset="https://raw.githubusercontent.com/DecapodLabs/memoria/6461b3b85aec351335fa0bd380cb1ca80f1aeedb/assets/memoria-orbit-hd.webp"><img src="https://raw.githubusercontent.com/DecapodLabs/memoria/cea18d83417c5311958348007e7c5970439f34a0/assets/memoria-orbit.gif" alt="View Memoria on Decapod Labs" width="440"></picture></a>
 </p>
 <p align="center"><b>Never forget.</b></p>
-<p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.201.0-dc2626" alt="🦀 Decapod"></a></p>
+<p align="center"><a href="https://github.com/DecapodLabs/decapod"><img src="https://img.shields.io/badge/🦀%20Decapod-v0.201.0-dc2626" alt="🦀 Decapod"></a> <a href="https://m8ven.ai/mcp/decapodlabs-memoria-um4p8n?s=readme"><img src="https://m8ven.ai/badge/mcp/decapodlabs-memoria-um4p8n?v=cd2d265e0e873ec834fddaf9e3a1f3ac" alt="M8ven Score"></a></p>
 <p align="center"><strong>Your second brain. Operated by your agents.</strong></p>
 
 <p align="center">
