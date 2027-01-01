@@ -161,6 +161,11 @@
       "id": "cp-mem326-v061-claimed",
       "summary": "Add read-only delivery preview, bounded pending tracking, explicit host acknowledgement, qualification tests, reviewed living specs, falsifiable claim, and v0.6.1 reviewed_sources_digest reconciliation (#326)",
       "input_digest": "sha256:9aa63d8bfa9577533a5d7800ee4a06ec5a994d62c38a268386e519a5a30aff5b"
+    },
+    {
+      "id": "cp-mem326-merged-26c8d8c",
+      "summary": "Merge origin/main (26c8d8c94), refresh specs, and rebind canonical spec reviews (#326)",
+      "input_digest": "sha256:730c59a70ab3341139d01c8fe06443bb8f19fab88eef45fc2e4eadc2d1632892"
     }
   ],
   "intents": {
@@ -205,32 +210,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented two-phase delivery preview and explicit acceptance contract, bounded pending state, and accounting semantics for #326.",
-          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
-          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
+          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
+          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
           "spec_material_hash": "c7b94e6c4f2924b6f5a399db02b54166990c481f93364fcd26bdf32ab1c24e7a"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Documented SessionDeliveryLedger preview_delivery, prepare_delivery, cancel_delivery, acknowledge_delivery, record_accepted_delivery, reset_scope, and typed preview/ack/estimate/error structs for #326.",
-          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
-          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
+          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
+          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
           "spec_material_hash": "05faa867bc02eea2237d13046159270525ee09a7a49a1083b20a86913451087b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Reviewed OPERATIONS.md: #326 is a pure memoria-core library contract addition with no CLI/operational runbook or deployment changes.",
-          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
-          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
+          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
+          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Reviewed SECURITY.md: #326 adds strictly local in-memory delivery preview and fail-closed acknowledgement validation (session, scope/ledger reset, epoch, digest, status, sequence, bounded pending state) without changing trust boundaries, capture exclusions, network policy, or storage layout.",
-          "reviewed_code_fingerprint": "12bbd3450e4a63ba90c162c8d01ca51c453e09b58a4009b620ac84d97acbb9e7",
-          "reviewed_diff_fingerprint": "f6528a394ecd50f50b47e4d2846ef6877ef45da7eab2e0a5d7deec8020367ddb",
+          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
+          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
           "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
         }
       ],
@@ -242,7 +247,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798757270Z"
+      "updated_at": "1798789539Z"
     },
     "trajectory": {
       "active_boundaries": [
