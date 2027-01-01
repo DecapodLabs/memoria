@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/DecapodLabs/memoria/compare/v0.6.1...v0.6.2) - 2027-01-01
+
+### Added
+
+- *(lifecycle-delivery)* keep unaccepted corrections eligible on dropped preview ([#326](https://github.com/DecapodLabs/memoria/pull/326))
+
+### Other
+
+- Add M8ven Score badge to README
+
 ## [0.6.1](https://github.com/DecapodLabs/memoria/compare/v0.6.0...v0.6.1) - 2026-12-31
 
 ### Fixed
