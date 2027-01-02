@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0](https://github.com/DecapodLabs/memoria/compare/v0.6.2...v0.7.0) - 2027-01-02
+
+### Fixed
+
+- *(deps)* upgrade dactyl-db to v0.31.0
+
+### Other
+
+- Fix #359 batched Git reads, #360 correlated portfolios & strict scope, #317 remember known_at, and #311 overflow supersession
+- Merge origin/main (2bdd9ee #356) and reconcile living specs and governance ([#339](https://github.com/DecapodLabs/memoria/pull/339))
+- Qualify optional loopback local model-assisted retrieval ([#356](https://github.com/DecapodLabs/memoria/pull/356)) ([#357](https://github.com/DecapodLabs/memoria/pull/357))
+- Implement DL-RES-007 context-preserving composition and embedded Git store (#339, #348-#351, #354, #355)
+- Merge pull request #363 from DecapodLabs/agent/agy-mem359/arch_01mbaymc4h1mfr29-followups-359-360-317-311-316
+
 ## [0.6.2](https://github.com/DecapodLabs/memoria/compare/v0.6.1...v0.6.2) - 2027-01-01
 
 ### Added
