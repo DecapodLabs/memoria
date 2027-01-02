@@ -144,6 +144,7 @@ const ALLOWED_SHARED_ORIGINS_ARGS: &[&str] = &[
     "accepted_tip",
     "claim_ids",
     "support_requirements",
+    "portfolios",
     "exclude_origins",
     "exclude_node_ids",
     "omitted_node_ids",
@@ -204,6 +205,7 @@ const ALLOWED_REMEMBER_ARGS: &[&str] = &[
     "evidence_ref",
     "asserted_by",
     "source_revision",
+    "source_time",
     "links",
     "expected",
     "expected_revision",
@@ -621,6 +623,31 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "accepted_tip": { "type": "string" },
                     "claim_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
                     "support_requirements": { "type": "object" },
+                    "portfolios": {
+                        "type": "array",
+                        "description": "Optional correlated OR-of-AND proof portfolios evaluated without role-marginalization (#360)",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "portfolio_id": { "type": "string" },
+                                "clauses": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "clause_id": { "type": "string" },
+                                            "required_origins": { "type": "array", "items": { "type": "string" } },
+                                            "required_claim_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } }
+                                        },
+                                        "required": ["clause_id"],
+                                        "additionalProperties": false
+                                    }
+                                }
+                            },
+                            "required": ["portfolio_id", "clauses"],
+                            "additionalProperties": false
+                        }
+                    },
                     "exclude_origins": { "type": "array", "items": { "type": "string" } },
                     "exclude_node_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
                     "omitted_node_ids": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
@@ -672,6 +699,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "url": { "type": "string" },
                     "labels": { "type": "array", "items": { "type": "string" } },
                     "time": { "type": "integer", "minimum": 0 },
+                    "source_time": { "type": "integer", "description": "Optional source publication/effective Unix timestamp (never moves known_at earlier than ingestion, #317)" },
                     "sync": { "type": "boolean" },
                     "no_pr": { "type": "boolean" },
                     "classification": { "type": "object" },
@@ -757,6 +785,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                     "owner_authorization": owner_auth_schema,
                     "derived_view_path": { "type": "string" },
                     "time": { "type": "integer", "minimum": 0 },
+                    "source_time": { "type": "integer", "description": "Optional source publication/effective Unix timestamp (never moves known_at earlier than ingestion, #317)" },
                     "sync": { "type": "boolean" },
                     "no_pr": { "type": "boolean" }
                 },

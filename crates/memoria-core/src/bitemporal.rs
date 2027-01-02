@@ -359,6 +359,12 @@ pub struct BitemporalRecallRequest {
     /// Optional multidimensional classification filter (`Predicate` JSON).
     #[serde(default)]
     pub filter: Option<Value>,
+    /// Opt-in strict scope matching (#360): when `true` and any of `domain`/`repository`/`path`
+    /// is specified, unscoped records do NOT fall back to `Global`, explicit `Global` entries do
+    /// not satisfy non-global probes, and multi-axis probes require joint satisfaction across all
+    /// requested and declared non-global axes. Defaults to `false` for backward compatibility.
+    #[serde(default)]
+    pub strict_scope: bool,
 }
 
 impl Default for BitemporalRecallRequest {
@@ -378,6 +384,7 @@ impl Default for BitemporalRecallRequest {
             limit: None,
             include_review_candidates: true,
             filter: None,
+            strict_scope: false,
         }
     }
 }
@@ -501,6 +508,7 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
     let mut suppressed_retention = Vec::new();
     let mut suppressed_withdrawn = Vec::new();
     let mut excluded_late_evidence = Vec::new();
+    let mut excluded_unknown_known_time = Vec::new();
     let mut excluded_negative_applicability = Vec::new();
     let mut excluded_expired = Vec::new();
     let mut excluded_not_yet_valid = Vec::new();
@@ -519,9 +527,16 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             .bitemporal
             .get(&id)
             .or_else(|| (root_id != id).then(|| snap.graph.bitemporal.get(&root_id)).flatten());
-        let is_known = match (req.as_of_known, rec.and_then(|r| r.temporal.known_at.as_ref()).and_then(|p| p.timestamp)) {
+        // Conservative treatment (#317): when `as_of_known` is specified, records missing a
+        // reliable `known_at` timestamp are NEVER assumed to have been known before the cutoff.
+        let is_known = match (
+            req.as_of_known,
+            rec.and_then(|r| r.temporal.known_at.as_ref())
+                .and_then(|p| p.timestamp),
+        ) {
             (Some(k), Some(kt)) => kt <= k,
-            _ => true,
+            (Some(_), None) => false,
+            (None, _) => true,
         };
         if !is_known {
             continue;
@@ -590,15 +605,23 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             }
         }
 
-        // 2. Known-time gate (bitemporal separation — prevents hindsight leak for late evidence).
-        if let (Some(k), Some(kt)) = (
-            req.as_of_known,
-            rec.and_then(|r| r.temporal.known_at.as_ref())
-                .and_then(|p| p.timestamp),
-        ) {
-            if kt > k {
-                excluded_late_evidence.push(id);
-                continue;
+        // 2. Known-time gate (bitemporal separation — prevents hindsight leak for late evidence
+        //    and excludes legacy records lacking a reliable `known_at` from established historical
+        //    facts at `as_of_known` instead of inferring prior knowledge from a missing field, #317).
+        if let Some(k) = req.as_of_known {
+            match rec
+                .and_then(|r| r.temporal.known_at.as_ref())
+                .and_then(|p| p.timestamp)
+            {
+                Some(kt) if kt <= k => {}
+                Some(_) => {
+                    excluded_late_evidence.push(id);
+                    continue;
+                }
+                None => {
+                    excluded_unknown_known_time.push(id);
+                    continue;
+                }
             }
         }
 
@@ -688,16 +711,27 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
         }
 
         // 7. Scoped applicability, negative applicability, and expired conditions.
-        let scopes: Vec<ApplicabilityScope> = rec
-            .map(|r| r.scopes.clone())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| vec![ApplicabilityScope::global()]);
+        let has_requested_axis =
+            req.domain.is_some() || req.repository.is_some() || req.path.is_some();
+        let scopes: Vec<ApplicabilityScope> = if req.strict_scope && has_requested_axis {
+            // Strict scope mode (#360): NEVER silently widen unscoped records to Global!
+            rec.map(|r| r.scopes.clone()).unwrap_or_default()
+        } else {
+            rec.map(|r| r.scopes.clone())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| vec![ApplicabilityScope::global()])
+        };
 
         let mut negative_hit = false;
         let mut positive_matches: Vec<ApplicabilityScope> = Vec::new();
         let mut positive_expired_only = false;
+        let mut matched_non_global_kinds: Set<ScopeKind> = Set::new();
+        let mut declared_non_global_positive_kinds: Set<ScopeKind> = Set::new();
 
         for sc in &scopes {
+            if !sc.negative && sc.kind != ScopeKind::Global {
+                declared_non_global_positive_kinds.insert(sc.kind);
+            }
             if !sc.matches_context(
                 req.domain.as_deref(),
                 req.repository.as_deref(),
@@ -713,10 +747,32 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
                 if !is_expired {
                     negative_hit = true;
                 }
+            } else if req.strict_scope && has_requested_axis && sc.kind == ScopeKind::Global {
+                // In strict scope mode with an explicit non-global probe, Global scopes do not
+                // satisfy the non-global constraint (#360).
+                continue;
             } else if is_expired {
                 positive_expired_only = true;
             } else {
+                if sc.kind != ScopeKind::Global {
+                    matched_non_global_kinds.insert(sc.kind);
+                }
                 positive_matches.push(sc.clone());
+            }
+        }
+
+        if req.strict_scope && has_requested_axis && !negative_hit {
+            let domain_ok =
+                req.domain.is_none() || matched_non_global_kinds.contains(&ScopeKind::Domain);
+            let repo_ok = req.repository.is_none()
+                || matched_non_global_kinds.contains(&ScopeKind::Repository);
+            let path_ok =
+                req.path.is_none() || matched_non_global_kinds.contains(&ScopeKind::Path);
+            let declared_ok = declared_non_global_positive_kinds
+                .iter()
+                .all(|k| matched_non_global_kinds.contains(k));
+            if !(domain_ok && repo_ok && path_ok && declared_ok) {
+                positive_matches.clear();
             }
         }
 
@@ -981,6 +1037,7 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             "domain": req.domain,
             "repository": req.repository,
             "path": req.path,
+            "strict_scope": req.strict_scope,
             "historical_authorized": req.historical_authorized,
             "max_sensitivity": req.max_sensitivity,
             "limit": req.limit,
@@ -1010,6 +1067,7 @@ pub fn bitemporal_recall(req: &BitemporalRecallRequest) -> Result<Value> {
             "suppressed_retention": suppressed_retention,
             "suppressed_withdrawn": suppressed_withdrawn,
             "excluded_late_evidence": excluded_late_evidence,
+            "excluded_unknown_known_time": excluded_unknown_known_time,
             "excluded_negative_applicability": excluded_negative_applicability,
             "excluded_expired": excluded_expired,
             "excluded_not_yet_valid": excluded_not_yet_valid,

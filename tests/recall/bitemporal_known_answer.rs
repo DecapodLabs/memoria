@@ -1100,3 +1100,355 @@ fn known_answer_set_full_bitemporal_scoped_and_withdrawn_verification() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn issue_317_remember_known_at_prevents_hindsight_leak_and_backdating() {
+    use serde_json::{json, Value};
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let dir = temp_repo("issue-317");
+    let bin = env!("CARGO_BIN_EXE_memoria");
+
+    let run_cli = |args: &[&str], stdin_body: Option<&Value>, clock_unix: Option<u64>| -> Value {
+        let mut cmd = Command::new(bin);
+        cmd.args(["--store", dir.to_str().unwrap()])
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Some(ts) = clock_unix {
+            cmd.env("MEMORIA_CLOCK_UNIX", ts.to_string());
+        } else {
+            cmd.env_remove("MEMORIA_CLOCK_UNIX");
+        }
+        let mut child = cmd.spawn().expect("spawn memoria");
+        if let Some(body) = stdin_body {
+            child
+                .stdin
+                .as_mut()
+                .unwrap()
+                .write_all(body.to_string().as_bytes())
+                .unwrap();
+        }
+        let out = child.wait_with_output().unwrap();
+        assert!(
+            out.status.success(),
+            "memoria {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+
+    let cls = json!({
+        "schema_version": 2,
+        "fields": {
+            "importance": "useful", "priority": "p1", "relation_weight": "related",
+            "relation_depth": "one_hop", "source_value": "useful", "confidence": "strong",
+            "durability": "long_term", "sensitivity": "internal", "node_kind": "fact",
+            "source_kind": "observation", "knowledge_kind": "declarative",
+            "temporal_kind": "current", "derivation_kind": "original",
+            "maintenance_state": "current"
+        }
+    });
+
+    // Controlled deterministic clock (zero sleep!):
+    let t_a = 1_750_000_100u64;
+    let t_withdraw = 1_750_000_200u64;
+    let t_cutoff = 1_750_000_300i64;
+    let t_b = 1_750_000_400u64;
+    let t_backdated_import = 1_750_000_500u64;
+    let t_revise_e = 1_750_000_600u64;
+
+    // 1. Ordinary `remember` (NO explicit `time` field!) for Hall A at T1.
+    let rem_a = run_cli(
+        &["remember"],
+        Some(&json!({
+            "text": "Print workshop zqworkshopx is in Hall A",
+            "source": "schedule",
+            "classification": cls,
+            "sync": true
+        })),
+        Some(t_a),
+    );
+    let a_id = rem_a["node_ids"][0].as_u64().unwrap() as u32;
+
+    // 2. Withdraw Hall A at T2.
+    let w_out = run_cli(
+        &["withdraw"],
+        Some(&json!({
+            "target_id": a_id,
+            "reason": "schedule revoked",
+            "sync": true
+        })),
+        Some(t_withdraw),
+    );
+    let rev_after_withdraw = w_out["head"].as_str().unwrap().to_owned();
+
+    // 3. Ordinary `remember` (NO explicit `time` field!) for Hall B at T3 (AFTER cutoff!).
+    let rem_b = run_cli(
+        &["remember"],
+        Some(&json!({
+            "text": "Print workshop zqworkshopx is in Hall B",
+            "source": "schedule",
+            "classification": cls,
+            "sync": true
+        })),
+        Some(t_b),
+    );
+    let b_id = rem_b["node_ids"][0].as_u64().unwrap() as u32;
+    let rev_after_b = rem_b["head"].as_str().unwrap().to_owned();
+
+    // 4. Backdated source import at T4: neither explicit `source_time` NOR backdated `time`
+    //    may move store `known_at` earlier than ingestion clock T4!
+    let rem_c = run_cli(
+        &["remember"],
+        Some(&json!({
+            "text": "Print workshop zqworkshopx is in Hall C backdated source_time",
+            "source": "schedule-archive",
+            "source_time": 1_750_000_050,
+            "classification": cls,
+            "sync": true
+        })),
+        Some(t_backdated_import),
+    );
+    let c_id = rem_c["node_ids"][0].as_u64().unwrap() as u32;
+
+    let rem_d = run_cli(
+        &["remember"],
+        Some(&json!({
+            "text": "Print workshop zqworkshopx is in Hall D backdated time field",
+            "source": "schedule-archive",
+            "time": 1_750_000_050,
+            "classification": cls,
+            "sync": true
+        })),
+        Some(t_backdated_import),
+    );
+    let d_id = rem_d["node_ids"][0].as_u64().unwrap() as u32;
+
+    // 5. Future-only superseding revision Hall E at T5 (must not alter earlier as_of_known views!).
+    let rev_e = run_cli(
+        &["revise"],
+        Some(&json!({
+            "target_id": b_id,
+            "new_text": "Print workshop zqworkshopx is in Hall E revised",
+            "reason": "room moved to Hall E",
+            "source": "schedule",
+            "classification": cls,
+            "sync": true
+        })),
+        Some(t_revise_e),
+    );
+    let e_id = rev_e["result"]["node_ids"][0].as_u64().unwrap() as u32;
+    let rev_after_e = rev_e["head"].as_str().unwrap().to_owned();
+
+    // A. Before withdrawal (`as_of_known = T1 + 50`, `historical_authorized: true`):
+    //    returns ONLY Hall A (`active_at_as_of_known_later_withdrawn`), leaking ZERO future notes or withdrawal notices!
+    let before_w = run_cli(
+        &["bitemporal-recall"],
+        Some(&json!({
+            "revision": rev_after_e,
+            "query": "zqworkshopx",
+            "historical_authorized": true,
+            "as_of_known": (t_a as i64) + 50
+        })),
+        None,
+    );
+    let before_w_ids: Vec<u64> = before_w["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["node_id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(before_w_ids, vec![a_id as u64], "before withdrawal must return Hall A only: {before_w}");
+    assert_eq!(
+        before_w["items"][0]["historical_note"],
+        "active_at_as_of_known_later_withdrawn"
+    );
+    assert_eq!(
+        before_w["items"][0]["temporal"]["known_at"]["timestamp"],
+        t_a
+    );
+
+    // B. Middle cutoff (`T2 < cutoff < T3`) repeated against BOTH `rev_after_withdraw`,
+    //    `rev_after_b`, AND `rev_after_e`: MUST return empty items on all three!
+    for (label, rev) in [
+        ("after_withdraw", &rev_after_withdraw),
+        ("after_b", &rev_after_b),
+        ("after_e", &rev_after_e),
+    ] {
+        let mid = run_cli(
+            &["bitemporal-recall"],
+            Some(&json!({
+                "revision": rev,
+                "query": "zqworkshopx",
+                "historical_authorized": true,
+                "as_of_known": t_cutoff
+            })),
+            None,
+        );
+        assert!(
+            mid["items"].as_array().unwrap().is_empty(),
+            "[{label}] cutoff between withdrawal and Hall B must return empty, got: {mid}"
+        );
+        if label != "after_withdraw" {
+            let late = mid["exclusions"]["excluded_late_evidence"]
+                .as_array()
+                .unwrap();
+            assert!(
+                late.contains(&json!(b_id)),
+                "[{label}] Hall B must be listed in excluded_late_evidence: {mid}"
+            );
+        }
+        if label == "after_e" {
+            let late = mid["exclusions"]["excluded_late_evidence"]
+                .as_array()
+                .unwrap();
+            assert!(late.contains(&json!(c_id)), "backdated source_time note C must stay excluded at cutoff");
+            assert!(late.contains(&json!(d_id)), "backdated time note D must stay excluded at cutoff");
+            assert!(late.contains(&json!(e_id)), "future revision E must stay excluded at cutoff");
+        }
+    }
+
+    // C. Between Hall B and Hall E (`as_of_known = T3 + 50`) against `rev_after_e`:
+    //    returns ONLY Hall B (future supersession E at T5 MUST NOT hide Hall B at T3+50!).
+    let at_b = run_cli(
+        &["bitemporal-recall"],
+        Some(&json!({
+            "revision": rev_after_e,
+            "query": "zqworkshopx",
+            "historical_authorized": true,
+            "as_of_known": (t_b as i64) + 50
+        })),
+        None,
+    );
+    let at_b_ids: Vec<u64> = at_b["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["node_id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(at_b_ids, vec![b_id as u64], "at T3+50 Hall B must remain active despite future supersession E: {at_b}");
+
+    // D. Current recall (`as_of_known: None`): returns Hall E (plus backdated C/D, NOT withdrawn A or superseded B),
+    //    and preserves current sensitivity permissions on historical reads (`max_sensitivity: 0` hides internal=1!).
+    let current = run_cli(
+        &["bitemporal-recall"],
+        Some(&json!({
+            "revision": rev_after_e,
+            "query": "zqworkshopx"
+        })),
+        None,
+    );
+    let cur_ids: Set<u64> = current["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["node_id"].as_u64().unwrap())
+        .collect();
+    assert!(cur_ids.contains(&(e_id as u64)), "current recall must include Hall E");
+    assert!(!cur_ids.contains(&(a_id as u64)), "current recall must exclude withdrawn Hall A");
+    assert!(!cur_ids.contains(&(b_id as u64)), "current recall must exclude superseded Hall B");
+    // Verify backdated source_time was preserved separately from ingestion known_at!
+    let c_item = current["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["node_id"] == c_id)
+        .unwrap();
+    assert_eq!(c_item["temporal"]["known_at"]["timestamp"], t_backdated_import);
+    assert_eq!(c_item["temporal"]["source_time"]["timestamp"], 1_750_000_050);
+
+    let restricted_hist = run_cli(
+        &["bitemporal-recall"],
+        Some(&json!({
+            "revision": rev_after_e,
+            "query": "zqworkshopx",
+            "historical_authorized": true,
+            "as_of_known": (t_a as i64) + 50,
+            "max_sensitivity": 0
+        })),
+        None,
+    );
+    assert!(
+        restricted_hist["items"].as_array().unwrap().is_empty(),
+        "current max_sensitivity=0 permission must gate historical reads: {restricted_hist}"
+    );
+
+    // E. Conservative legacy record treatment (missing `known_at`!):
+    //    Capture a legacy node directly with `bitemporal: Map::new()`, confirm it is excluded from
+    //    `as_of_known` historical reads into `excluded_unknown_known_time`, while still visible in
+    //    current (`as_of_known: None`) recall!
+    let engine = MemoriaEngine::open(&dir).unwrap();
+    let legacy_cap = engine
+        .capture(Capture {
+            version: VERSION,
+            base: rev_after_e.clone(),
+            branch: "legacy-missing-known-at".into(),
+            sources: Map::new(),
+            times: Map::new(),
+            labels: Map::new(),
+            rename_labels: Map::new(),
+            attention: Map::new(),
+            attachments: Map::new(),
+            bitemporal: Map::new(),
+            auxiliary: Map::new(),
+            nodes: vec![node_input(
+                999,
+                "Legacy undated note zqworkshopx with missing known_at",
+                1,
+                0,
+                vec![],
+                false,
+            )],
+            archive_now: None,
+            archive_age_secs: None,
+            auto_fetch: Some(false),
+            auto_merge: Some(false),
+            auto_push: Some(false),
+            remote: None,
+        })
+        .unwrap();
+    let legacy_rev = legacy_cap["commit"].as_str().unwrap().to_owned();
+    let hist_with_legacy = engine
+        .bitemporal_recall(&BitemporalRecallRequest {
+            revision: legacy_rev.clone(),
+            query: Some("zqworkshopx".into()),
+            as_of_known: Some(t_cutoff),
+            historical_authorized: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(
+        hist_with_legacy["items"].as_array().unwrap().is_empty(),
+        "legacy node missing known_at must NOT be inferred known before cutoff: {hist_with_legacy}"
+    );
+    assert!(
+        hist_with_legacy["exclusions"]["excluded_unknown_known_time"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(999)),
+        "missing known_at legacy node must be explicitly reported in excluded_unknown_known_time: {hist_with_legacy}"
+    );
+
+    let current_with_legacy = engine
+        .bitemporal_recall(&BitemporalRecallRequest {
+            revision: legacy_rev,
+            query: Some("zqworkshopx".into()),
+            as_of_known: None,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(
+        current_with_legacy["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["node_id"] == 999),
+        "legacy node remains visible in current recall when as_of_known is unset"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}

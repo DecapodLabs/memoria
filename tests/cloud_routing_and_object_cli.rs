@@ -813,3 +813,269 @@ exec git "$@"
     assert_eq!(result["sync_state"], "up_to_date");
     assert!(!intent.exists());
 }
+
+#[test]
+fn issue_311_backend_revise_preserves_utf8_overflow_indexes_tail_clears_stale_and_supersedes_atomically() {
+    use memoria::storage_backend::{GitFsBackend, MemoriaStorageBackend, MAX_NATIVE_OBJECT_BYTES};
+
+    let make_rev = |target_hex: &str, new_text: String| ReviseRequest {
+        expected: None,
+        target_id: None,
+        query: Some(target_hex.to_owned()),
+        new_text,
+        reason: Some("issue 311 complete utf8 replacement".into()),
+        source: Some("agent:311".into()),
+        labels: Vec::new(),
+        classification: None,
+        sync: None,
+        no_pr: true,
+        revision: None,
+        destination: None,
+        expected_store_id: None,
+        audience: None,
+        store_kind: None,
+    };
+
+    let run_matrix = |backend: &dyn MemoriaStorageBackend, reopen: Option<&Path>| {
+        let fresh = |b: &dyn MemoriaStorageBackend| -> Box<dyn MemoriaStorageBackend> {
+            match reopen {
+                Some(dir) => Box::new(GitFsBackend::open(dir, dir.join(".git/memoria/scale")).unwrap()),
+                None => {
+                    // Use the live backend directly for InMemoryBackend; GitFsBackend reopens cold!
+                    let _ = b;
+                    unreachable!()
+                }
+            }
+        };
+        let get_fresh = |id_hex: &str| -> Value {
+            if reopen.is_some() {
+                get_via_backend(fresh(backend).as_ref(), id_hex).unwrap()
+            } else {
+                get_via_backend(backend, id_hex).unwrap()
+            }
+        };
+        let recall_fresh = |q: &str| -> Value {
+            let req = RecallRequest {
+                query: q.to_owned(),
+                revision: None,
+                limit: Some(10),
+                filter: None,
+            };
+            if reopen.is_some() {
+                recall_via_backend(fresh(backend).as_ref(), &req).unwrap()
+            } else {
+                recall_via_backend(backend, &req).unwrap()
+            }
+        };
+
+        // 1. Capture short initial observation.
+        let cap = remember_via_backend(
+            backend,
+            &RememberRequest {
+                text: "Initial short observation SEED311".into(),
+                title: None,
+                source: Some("agent:311".into()),
+                url: None,
+                labels: vec!["issue311".into()],
+                time: Some(1_760_000_001),
+                classification: None,
+                importance: Some(3),
+                confidence: Some(3),
+                durability: Some(3),
+                sensitivity: Some(1),
+                sync: None,
+                branch: Some("writer-311".into()),
+                supersedes: None,
+                supersedes_reason: None,
+                asserted_by: None,
+                source_revision: None,
+                links: Vec::new(),
+                preview: false,
+                approval: None,
+                expected: None,
+                no_pr: true,
+                destination: None,
+                expected_store_id: None,
+                audience: None,
+                store_kind: None,
+            },
+        )
+        .unwrap();
+        let id0 = cap["record_id"].as_str().unwrap().to_owned();
+
+        // 2. Exact 239 / 240 / 241 UTF-8 byte boundaries + 4-byte emoji straddling byte 240!
+        let b239 = format!("{}X", "a".repeat(238));
+        assert_eq!(b239.len(), 239);
+        let r239 = revise_via_backend(backend, &make_rev(&id0, b239.clone())).unwrap();
+        let id239 = r239["record_id"].as_str().unwrap().to_owned();
+        assert!(r239["overflow_sha256"].is_null());
+        assert_eq!(r239["overflow_len"], 0);
+        let g239 = get_fresh(&id239);
+        assert_eq!(g239["full_text"], b239);
+        assert!(g239["record"]["overflow_sha256"].is_null());
+
+        let b240 = format!("{}Y", "b".repeat(239));
+        assert_eq!(b240.len(), 240);
+        let r240 = revise_via_backend(backend, &make_rev(&id239, b240.clone())).unwrap();
+        let id240 = r240["record_id"].as_str().unwrap().to_owned();
+        assert!(r240["overflow_sha256"].is_null());
+        assert_eq!(get_fresh(&id240)["full_text"], b240);
+
+        // 238 ASCII bytes + 4-byte emoji 🚀 straddling byte 240 + 'Z' (= 243 bytes) -> inline <= 240, full in overflow!
+        let straddle = format!("{}🚀Z", "c".repeat(238));
+        assert_eq!(straddle.len(), 243);
+        let r_strad = revise_via_backend(backend, &make_rev(&id240, straddle.clone())).unwrap();
+        let id_strad = r_strad["record_id"].as_str().unwrap().to_owned();
+        assert!(r_strad["overflow_sha256"].is_string());
+        assert_eq!(r_strad["overflow_len"], 243);
+        let g_strad = get_fresh(&id_strad);
+        assert!(g_strad["record"]["payload"].as_str().unwrap().len() <= 240);
+        assert_eq!(g_strad["full_text"], straddle);
+
+        // 3. Long -> long revision with IDENTICAL multilingual prefix (>240 bytes, CJK + combining mark
+        //    + 4-byte emoji + >140 distinct filler tokens to prove no 128-term cap drops tail tokens!)
+        //    and different sole action-changing tail tokens!
+        let filler: String = (0..150).map(|i| format!("w{i:03}k ")).collect();
+        let shared_prefix = format!(
+            "注意: 漢字テスト café\u{0301} 🚀🧪 shared multilingual prefix {} -- boundary -- ",
+            filler
+        );
+        assert!(shared_prefix.len() > 240);
+        let long_old = format!("{shared_prefix} OLDTAIL311ALPHA action=keep_legacy");
+        let long_new = format!("{shared_prefix} ZZNEWTAIL311OMEGA action=switch_new");
+
+        let r_old = revise_via_backend(backend, &make_rev(&id_strad, long_old.clone())).unwrap();
+        let id_old = r_old["record_id"].as_str().unwrap().to_owned();
+        assert_eq!(get_fresh(&id_old)["full_text"], long_old);
+        let hit_old_before = recall_fresh("OLDTAIL311ALPHA");
+        assert_eq!(hit_old_before["status"], "ok");
+        assert_eq!(hit_old_before["matches"].as_array().unwrap().len(), 1);
+        assert_eq!(hit_old_before["matches"][0]["record_id"], id_old);
+        assert_eq!(hit_old_before["matches"][0]["full_text"], long_old);
+
+        let r_new = revise_via_backend(backend, &make_rev(&id_old, long_new.clone())).unwrap();
+        let id_new = r_new["record_id"].as_str().unwrap().to_owned();
+        assert_eq!(r_new["supersedes_record_id"], id_old);
+
+        // Competing second successor targeting already-superseded `id_old` MUST fail closed!
+        let competing = revise_via_backend(backend, &make_rev(&id_old, "competing fork 311".into()));
+        assert!(
+            competing.is_err(),
+            "competing successor on already-superseded target must fail closed"
+        );
+
+        // Current search reaches new tail beyond 240B AND excludes old tail of superseded predecessor!
+        let hit_new = recall_fresh("ZZNEWTAIL311OMEGA");
+        assert_eq!(hit_new["status"], "ok", "tail-only search must find replacement: {hit_new}");
+        assert_eq!(hit_new["matches"].as_array().unwrap().len(), 1);
+        assert_eq!(hit_new["matches"][0]["record_id"], id_new);
+        assert_eq!(hit_new["matches"][0]["full_text"], long_new);
+
+        let hit_old_after = recall_fresh("OLDTAIL311ALPHA");
+        assert_eq!(
+            hit_old_after["status"], "abstained",
+            "superseded predecessor old tail must not appear in current search: {hit_old_after}"
+        );
+        assert!(hit_old_after["matches"].as_array().unwrap().is_empty());
+
+        // Historical lookup on `id_old` STILL recovers the exact original bytes intact!
+        let hist_old = get_fresh(&id_old);
+        assert_eq!(hist_old["found"], true);
+        assert_eq!(hist_old["full_text"], long_old);
+
+        // Oversized replacement (> MAX_NATIVE_OBJECT_BYTES) fails closed and leaves `id_new` intact!
+        let huge = "x".repeat(MAX_NATIVE_OBJECT_BYTES + 64);
+        assert!(revise_via_backend(backend, &make_rev(&id_new, huge)).is_err());
+        assert_eq!(recall_fresh("ZZNEWTAIL311OMEGA")["matches"][0]["record_id"], id_new);
+
+        // 4. Long -> short replacement explicitly clears stale `overflow_sha256` and `overflow_len`,
+        //    removes old tail from current search, and preserves prior long version separately!
+        let short_final = "Short final replacement SHORT311CLEAN".to_owned();
+        let r_short = revise_via_backend(backend, &make_rev(&id_new, short_final.clone())).unwrap();
+        let id_short = r_short["record_id"].as_str().unwrap().to_owned();
+        assert!(r_short["overflow_sha256"].is_null());
+        assert_eq!(r_short["overflow_len"], 0);
+
+        let g_short = get_fresh(&id_short);
+        assert_eq!(g_short["full_text"], short_final);
+        assert!(g_short["record"]["overflow_sha256"].is_null());
+        assert_eq!(g_short["record"]["overflow_len"], 0);
+        assert!(g_short["overflow_b64"].is_null());
+
+        assert_eq!(recall_fresh("ZZNEWTAIL311OMEGA")["status"], "abstained");
+        let hit_short = recall_fresh("SHORT311CLEAN");
+        assert_eq!(hit_short["status"], "ok");
+        assert_eq!(hit_short["matches"][0]["record_id"], id_short);
+        assert_eq!(hit_short["matches"][0]["full_text"], short_final);
+        // Prior long version `id_new` stays preserved intact for authorized historical lookup!
+        assert_eq!(get_fresh(&id_new)["full_text"], long_new);
+    };
+
+    // Exercise on InMemoryBackend (via CloudObjectStoreBackend) AND real disk-backed GitFsBackend!
+    let mem_cloud = CloudObjectStoreBackend::new(InMemoryBackend::new());
+    run_matrix(&mem_cloud, None);
+
+    let gitfs_repo = TempRepo::new("issue-311-gitfs");
+    let gitfs_scale = gitfs_repo.0.join(".git/memoria/scale");
+    let gitfs = GitFsBackend::open(&gitfs_repo.0, &gitfs_scale).unwrap();
+    run_matrix(&gitfs, Some(&gitfs_repo.0));
+
+    // Corrupt/missing overflow blob negative control on GitFsBackend: tail-only search MUST fail
+    // closed instead of silently reporting exhaustive absence from a prefix scan!
+    let long_corrupt = format!("{} CORRUPTTAIL311", "d".repeat(250));
+    let cap_c = remember_via_backend(
+        &gitfs,
+        &RememberRequest {
+            text: long_corrupt,
+            title: None,
+            source: Some("agent:311".into()),
+            url: None,
+            labels: Vec::new(),
+            time: Some(1_760_000_050),
+            classification: None,
+            importance: Some(3),
+            confidence: Some(3),
+            durability: Some(3),
+            sensitivity: Some(1),
+            sync: None,
+            branch: Some("writer-corrupt".into()),
+            supersedes: None,
+            supersedes_reason: None,
+            asserted_by: None,
+            source_revision: None,
+            links: Vec::new(),
+            preview: false,
+            approval: None,
+            expected: None,
+            no_pr: true,
+            destination: None,
+            expected_store_id: None,
+            audience: None,
+            store_kind: None,
+        },
+    )
+    .unwrap();
+    let ov_sha = cap_c["overflow_sha256"].as_str().unwrap();
+    let ov_path = gitfs_repo
+        .0
+        .join(".git/memoria/scale/aux")
+        .join(&ov_sha[..2])
+        .join(format!("{ov_sha}.blob"));
+    assert!(ov_path.is_file(), "expected overflow blob at {}", ov_path.display());
+    fs::remove_file(&ov_path).unwrap();
+    let fresh_gitfs = GitFsBackend::open(&gitfs_repo.0, &gitfs_scale).unwrap();
+    let err = recall_via_backend(
+        &fresh_gitfs,
+        &RecallRequest {
+            query: "CORRUPTTAIL311".into(),
+            revision: None,
+            limit: Some(5),
+            filter: None,
+        },
+    )
+    .unwrap_err();
+    assert!(
+        err.contains("MEMORIA_OVERFLOW_MISSING"),
+        "missing overflow blob must fail closed instead of false absence, got: {err}"
+    );
+}

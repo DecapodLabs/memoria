@@ -1809,6 +1809,490 @@ fn dl_res_007_cross_interface_cli_embedded_mcp_fresh_handoff_347() {
     let _ = fs::remove_dir_all(&root);
 }
 
+#[test]
+fn issue_360_shared_origins_correlated_portfolios_and_bitemporal_strict_scope() {
+    use memoria::bitemporal::{
+        bitemporal_recall, ApplicabilityScope, BitemporalRecallRequest, ScopeKind,
+        TemporalEnvelope, TemporalPoint,
+    };
+    use memoria::shared_origins::{
+        analyze_shared_origins, simulate_correlated_portfolio_exclusion, ClaimSupportState,
+        CorrelatedOriginPortfolio, CorrelatedPortfolioClause, SharedOriginRequest,
+    };
+    use memoria::store::Edge;
+
+    let root = temp_dir("issue-360");
+    let repo = root.join("store");
+    fs::create_dir_all(&repo).unwrap();
+    run_git(&repo, &["init", "-b", "main"]);
+    run_git(&repo, &["config", "user.name", "Tester 360"]);
+    run_git(&repo, &["config", "user.email", "t360@example.invalid"]);
+    fs::write(repo.join("README.md"), "issue 360 fixture\n").unwrap();
+    run_git(&repo, &["add", "."]);
+    run_git(&repo, &["commit", "-m", "init"]);
+    let base = run_git(&repo, &["rev-parse", "HEAD"]);
+
+    // Seed 4 primary origins (nodes 1..=4 with explicit `origin:*` labels) + derived claim 5 +
+    // withdrawn origin 6, PLUS 5 bitemporal-scope test nodes (10..=14).
+    let mut bitemporal = BTreeMap::new();
+    for id in 1..=5u32 {
+        bitemporal.insert(
+            id,
+            BitemporalRecord {
+                temporal: TemporalEnvelope {
+                    known_at: Some(TemporalPoint::exact(1_700_000_100)),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        );
+    }
+    bitemporal.insert(
+        6,
+        BitemporalRecord {
+            temporal: TemporalEnvelope {
+                known_at: Some(TemporalPoint::exact(1_700_000_100)),
+                ..Default::default()
+            },
+            status: GuidanceStatus::Withdrawn {
+                withdrawn_at: Some(1_700_000_200),
+                reason: Some("origin w withdrawn".into()),
+                withdrawn_by: Some("owner".into()),
+            },
+            ..Default::default()
+        },
+    );
+    // Node 10: unscoped (scopes = []).
+    bitemporal.insert(
+        10,
+        BitemporalRecord {
+            temporal: TemporalEnvelope {
+                known_at: Some(TemporalPoint::exact(1_700_000_100)),
+                ..Default::default()
+            },
+            scopes: Vec::new(),
+            topic_key: None,
+            ..Default::default()
+        },
+    );
+    // Node 11: explicit Global.
+    bitemporal.insert(
+        11,
+        BitemporalRecord {
+            temporal: TemporalEnvelope {
+                known_at: Some(TemporalPoint::exact(1_700_000_100)),
+                ..Default::default()
+            },
+            scopes: vec![ApplicabilityScope::global()],
+            topic_key: None,
+            ..Default::default()
+        },
+    );
+    // Node 12: Domain("env_A") only.
+    bitemporal.insert(
+        12,
+        BitemporalRecord {
+            temporal: TemporalEnvelope {
+                known_at: Some(TemporalPoint::exact(1_700_000_100)),
+                ..Default::default()
+            },
+            scopes: vec![ApplicabilityScope {
+                kind: ScopeKind::Domain,
+                target: Some("env_A".into()),
+                negative: false,
+                condition: None,
+                expires_at: None,
+            }],
+            topic_key: None,
+            ..Default::default()
+        },
+    );
+    // Node 13: [Domain("env_A"), Repository("org/repo_1")].
+    bitemporal.insert(
+        13,
+        BitemporalRecord {
+            temporal: TemporalEnvelope {
+                known_at: Some(TemporalPoint::exact(1_700_000_100)),
+                ..Default::default()
+            },
+            scopes: vec![
+                ApplicabilityScope {
+                    kind: ScopeKind::Domain,
+                    target: Some("env_A".into()),
+                    negative: false,
+                    condition: None,
+                    expires_at: None,
+                },
+                ApplicabilityScope {
+                    kind: ScopeKind::Repository,
+                    target: Some("org/repo_1".into()),
+                    negative: false,
+                    condition: None,
+                    expires_at: None,
+                },
+            ],
+            topic_key: None,
+            ..Default::default()
+        },
+    );
+    // Node 14: [Domain("env_A"), Repository("org/repo_2")].
+    bitemporal.insert(
+        14,
+        BitemporalRecord {
+            temporal: TemporalEnvelope {
+                known_at: Some(TemporalPoint::exact(1_700_000_100)),
+                ..Default::default()
+            },
+            scopes: vec![
+                ApplicabilityScope {
+                    kind: ScopeKind::Domain,
+                    target: Some("env_A".into()),
+                    negative: false,
+                    condition: None,
+                    expires_at: None,
+                },
+                ApplicabilityScope {
+                    kind: ScopeKind::Repository,
+                    target: Some("org/repo_2".into()),
+                    negative: false,
+                    condition: None,
+                    expires_at: None,
+                },
+            ],
+            topic_key: None,
+            ..Default::default()
+        },
+    );
+
+    let labels = BTreeMap::from([
+        (1, "origin:orig_a".to_owned()),
+        (2, "origin:orig_b".to_owned()),
+        (3, "origin:orig_c".to_owned()),
+        (4, "origin:orig_d".to_owned()),
+        (5, "origin:orig_w".to_owned()),
+    ]);
+    let mk = |id: u32, payload: &str, lset: BTreeSet<u32>, edges: Vec<Edge>| Input {
+        id,
+        payload: payload.to_owned(),
+        source: 1,
+        time: 1,
+        metadata: BTreeMap::new(),
+        classification: Some(cls14_with_sens("internal")),
+        context: Context {
+            provenance: format!("prov:{id}"),
+            labels: lset,
+            edges,
+        },
+        replaces: false,
+    };
+    let cap = Capture {
+        version: VERSION,
+        base,
+        branch: "seed-360".into(),
+        sources: BTreeMap::from([(1, "agent-360".into())]),
+        times: BTreeMap::from([(1, "1700000100".into())]),
+        labels,
+        rename_labels: BTreeMap::new(),
+        attention: BTreeMap::new(),
+        attachments: BTreeMap::new(),
+        bitemporal,
+        auxiliary: BTreeMap::new(),
+        nodes: vec![
+            mk(1, "Primary origin A", BTreeSet::from([1]), vec![]),
+            mk(2, "Primary origin B", BTreeSet::from([2]), vec![]),
+            mk(3, "Primary origin C", BTreeSet::from([3]), vec![]),
+            mk(4, "Primary origin D", BTreeSet::from([4]), vec![]),
+            mk(
+                5,
+                "Claim supported by origins A, B, C, D",
+                BTreeSet::new(),
+                vec![
+                    Edge { kind: "supported_by".into(), target: 1, reason: None, asserted_by: None, evidence_ref: None, source_revision: None },
+                    Edge { kind: "supported_by".into(), target: 2, reason: None, asserted_by: None, evidence_ref: None, source_revision: None },
+                    Edge { kind: "supported_by".into(), target: 3, reason: None, asserted_by: None, evidence_ref: None, source_revision: None },
+                    Edge { kind: "supported_by".into(), target: 4, reason: None, asserted_by: None, evidence_ref: None, source_revision: None },
+                ],
+            ),
+            mk(6, "Withdrawn primary origin W", BTreeSet::from([5]), vec![]),
+            mk(10, "Unscoped note 360", BTreeSet::new(), vec![]),
+            mk(11, "Explicit global note 360", BTreeSet::new(), vec![]),
+            mk(12, "Env A only note 360", BTreeSet::new(), vec![]),
+            mk(13, "Env A + repo_1 joint note 360", BTreeSet::new(), vec![]),
+            mk(14, "Env A + repo_2 joint note 360", BTreeSet::new(), vec![]),
+        ],
+        archive_now: None,
+        archive_age_secs: None,
+        auto_fetch: Some(false),
+        auto_merge: Some(false),
+        auto_push: Some(false),
+        remote: None,
+    };
+
+    let commit = with_repo_root(&repo, || {
+        let out = memoria::store::capture(cap)?;
+        let c = out["commit"].as_str().unwrap().to_owned();
+        run_git(&repo, &["update-ref", "refs/heads/main", &c]);
+        Ok::<String, String>(c)
+    })
+    .unwrap();
+
+    // --- Part A: Correlated OR-of-AND ProofPortfolios on shared-origins (library + CLI + MCP) ---
+    let portfolios = vec![
+        CorrelatedOriginPortfolio {
+            portfolio_id: "diagonal".into(),
+            clauses: vec![
+                CorrelatedPortfolioClause {
+                    clause_id: "c1_ab".into(),
+                    required_origins: vec!["orig_a".into(), "orig_b".into()],
+                    required_claim_ids: Vec::new(),
+                },
+                CorrelatedPortfolioClause {
+                    clause_id: "c2_cd".into(),
+                    required_origins: vec!["orig_c".into(), "orig_d".into()],
+                    required_claim_ids: Vec::new(),
+                },
+            ],
+        },
+        CorrelatedOriginPortfolio {
+            portfolio_id: "off_diagonal".into(),
+            clauses: vec![
+                CorrelatedPortfolioClause {
+                    clause_id: "c1_ad".into(),
+                    required_origins: vec!["orig_a".into(), "orig_d".into()],
+                    required_claim_ids: Vec::new(),
+                },
+                CorrelatedPortfolioClause {
+                    clause_id: "c2_cb".into(),
+                    required_origins: vec!["orig_c".into(), "orig_b".into()],
+                    required_claim_ids: Vec::new(),
+                },
+            ],
+        },
+        CorrelatedOriginPortfolio {
+            portfolio_id: "withdrawn_clause".into(),
+            clauses: vec![CorrelatedPortfolioClause {
+                clause_id: "c1_wb".into(),
+                required_origins: vec!["orig_w".into(), "orig_b".into()],
+                required_claim_ids: Vec::new(),
+            }],
+        },
+    ];
+
+    let req = SharedOriginRequest {
+        revision: commit.clone(),
+        claim_ids: vec![5, 6],
+        portfolios: portfolios.clone(),
+        exclude_origins: vec!["orig_a".into(), "orig_d".into()],
+        ..Default::default()
+    };
+    let rep = with_repo_root(&repo, || analyze_shared_origins(&req)).unwrap();
+    assert!(!rep.graph_mutated);
+    assert_eq!(run_git(&repo, &["rev-parse", "HEAD"]), commit);
+    assert_eq!(rep.portfolio_evaluations.len(), 3);
+
+    // Diagonal `(a∧b)∨(c∧d)` under `{a, d}` exclusion -> unsupported & marginal_would_false_support!
+    let diag = &rep.portfolio_evaluations[0];
+    assert_eq!(diag.portfolio_id, "diagonal");
+    assert!(!diag.supported);
+    assert_eq!(diag.state, ClaimSupportState::UnsupportedForCurrentUse);
+    assert!(diag.surviving_clause_ids.is_empty());
+    assert_eq!(diag.lost_clause_ids, vec!["c1_ab", "c2_cd"]);
+    assert!(diag.marginal_would_false_support);
+
+    // Off-diagonal `(a∧d)∨(c∧b)` under `{a, d}` exclusion -> supported via `c2_cb`!
+    let off = &rep.portfolio_evaluations[1];
+    assert_eq!(off.portfolio_id, "off_diagonal");
+    assert!(off.supported);
+    assert_eq!(off.state, ClaimSupportState::Supported);
+    assert_eq!(off.surviving_clause_ids, vec!["c2_cb"]);
+    assert_eq!(off.lost_clause_ids, vec!["c1_ad"]);
+    assert!(!off.marginal_would_false_support);
+
+    // Snapshot-withdrawn origin `orig_w` disqualifies `withdrawn_clause` automatically!
+    let wpf = &rep.portfolio_evaluations[2];
+    assert_eq!(wpf.portfolio_id, "withdrawn_clause");
+    assert!(!wpf.supported);
+    assert_eq!(wpf.lost_clause_ids, vec!["c1_wb"]);
+
+    // Pure consumer-side simulation matches server-side evaluation identically!
+    let excl = BTreeSet::from(["orig_a".to_owned(), "orig_d".to_owned()]);
+    assert_eq!(
+        simulate_correlated_portfolio_exclusion(&rep, &portfolios, &excl),
+        rep.portfolio_evaluations
+    );
+
+    // CLI & native stdio MCP parity for `shared-origins` with `portfolios`!
+    let bin = env!("CARGO_BIN_EXE_memoria");
+    let req_json = serde_json::to_string(&req).unwrap();
+    let mut cli_child = Command::new(bin)
+        .args(["--store", repo.to_str().unwrap(), "shared-origins"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    cli_child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(req_json.as_bytes())
+        .unwrap();
+    let cli_out = cli_child.wait_with_output().unwrap();
+    assert!(
+        cli_out.status.success(),
+        "cli shared-origins failed: {}",
+        String::from_utf8_lossy(&cli_out.stderr)
+    );
+    let cli_val: Value = serde_json::from_slice(&cli_out.stdout).unwrap();
+    assert_eq!(
+        cli_val["portfolio_evaluations"],
+        serde_json::to_value(&rep.portfolio_evaluations).unwrap()
+    );
+
+    let mcp_input = format!(
+        "{}\n{}\n{}\n",
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t360","version":"1"}}}),
+        json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memoria_shared_origins","arguments":serde_json::to_value(&req).unwrap()}}),
+        json!({"jsonrpc":"2.0","id":3,"method":"shutdown","params":{}})
+    );
+    let mut mcp_child = Command::new(bin)
+        .args(["--store", repo.to_str().unwrap(), "mcp", "serve"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    mcp_child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(mcp_input.as_bytes())
+        .unwrap();
+    let mcp_out = mcp_child.wait_with_output().unwrap();
+    assert!(mcp_out.status.success());
+    let mcp_lines: Vec<Value> = String::from_utf8_lossy(&mcp_out.stdout)
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(
+        mcp_lines[1]["result"]["structuredContent"]["portfolio_evaluations"],
+        serde_json::to_value(&rep.portfolio_evaluations).unwrap()
+    );
+
+    // --- Part B: Opt-in `strict_scope: true` on `bitemporal-recall` vs legacy default ---
+    // Legacy (`strict_scope: false`) still allows Global / unscoped fallback (100% backward compat).
+    let legacy = with_repo_root(&repo, || {
+        bitemporal_recall(&BitemporalRecallRequest {
+            revision: commit.clone(),
+            topic_key: Some("scope.360".into()),
+            domain: Some("env_A".into()),
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    assert_eq!(legacy["query_coordinates"]["strict_scope"], false);
+    // In legacy mode, node 12/13/14 (Domain specificity=1) override 10/11 (Global specificity=0),
+    // so test without topic_key to observe legacy unscoped/Global leakage directly!
+    let legacy_no_topic = with_repo_root(&repo, || {
+        bitemporal_recall(&BitemporalRecallRequest {
+            revision: commit.clone(),
+            query: Some("note 360".into()),
+            domain: Some("env_A".into()),
+            strict_scope: false,
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    let legacy_ids: BTreeSet<u64> = legacy_no_topic["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["node_id"].as_u64().unwrap())
+        .collect();
+    assert!(legacy_ids.contains(&10), "legacy mode keeps unscoped Global fallback");
+    assert!(legacy_ids.contains(&11), "legacy mode keeps explicit Global");
+
+    // Strict mode (`strict_scope: true`) with `domain = "env_A"` ONLY returns node 12!
+    // Excludes unscoped 10, Global 11, AND repo-constrained 13 & 14!
+    let strict_dom = with_repo_root(&repo, || {
+        bitemporal_recall(&BitemporalRecallRequest {
+            revision: commit.clone(),
+            query: Some("note 360".into()),
+            domain: Some("env_A".into()),
+            strict_scope: true,
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    assert_eq!(strict_dom["query_coordinates"]["strict_scope"], true);
+    let strict_dom_ids: Vec<u64> = strict_dom["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["node_id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(strict_dom_ids, vec![12], "strict domain probe must exclude unscoped/Global/repo-bound notes: {strict_dom}");
+
+    // Strict multi-axis `(domain="env_A", repository="org/repo_1")` returns ONLY node 13!
+    // Rejects unscoped 10, Global 11, domain-only 12, AND off-diagonal repo_2 node 14!
+    let strict_joint = with_repo_root(&repo, || {
+        bitemporal_recall(&BitemporalRecallRequest {
+            revision: commit.clone(),
+            query: Some("note 360".into()),
+            domain: Some("env_A".into()),
+            repository: Some("org/repo_1".into()),
+            strict_scope: true,
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    let strict_joint_ids: Vec<u64> = strict_joint["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["node_id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(strict_joint_ids, vec![13], "strict joint probe must match ONLY (env_A, repo_1): {strict_joint}");
+
+    // Verify CLI `bitemporal-recall` accepts `"strict_scope": true` identically!
+    let mut bt_cli = Command::new(bin)
+        .args(["--store", repo.to_str().unwrap(), "bitemporal-recall"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    bt_cli
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(
+            json!({
+                "revision": commit,
+                "query": "note 360",
+                "domain": "env_A",
+                "repository": "org/repo_2",
+                "strict_scope": true
+            })
+            .to_string()
+            .as_bytes(),
+        )
+        .unwrap();
+    let bt_out = bt_cli.wait_with_output().unwrap();
+    assert!(bt_out.status.success());
+    let bt_val: Value = serde_json::from_slice(&bt_out.stdout).unwrap();
+    let bt_ids: Vec<u64> = bt_val["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["node_id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(bt_ids, vec![14]);
+
+    let _ = fs::remove_dir_all(&root);
+}
+
 /// Reproducible native qualification & benchmark artifact generator for DL-RES-007 (#345, #346).
 ///
 /// Run in release mode to generate deterministic native qualification & timing JSONs:

@@ -35,6 +35,46 @@ pub enum SupportRequirement {
     AllOf,
 }
 
+/// One conjunctive (AND) proof clause inside a [`CorrelatedOriginPortfolio`] (#360, #355).
+///
+/// The clause survives origin exclusion iff EVERY required origin (and every required claim ID,
+/// if specified) survives simultaneously inside this exact clause.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CorrelatedPortfolioClause {
+    pub clause_id: String,
+    /// Origins that must ALL remain unexcluded and non-withdrawn for this clause to survive.
+    #[serde(default)]
+    pub required_origins: Vec<String>,
+    /// Optional claim IDs (from `SharedOriginRequest::claim_ids`) that must ALL remain
+    /// `Supported` under exclusion for this clause to survive.
+    #[serde(default)]
+    pub required_claim_ids: Vec<u32>,
+}
+
+/// Disjunctive (OR-of-AND) correlated proof portfolio preserving joint clause witnesses without
+/// collapsing distinct clauses into independent role marginals (#360, #355).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CorrelatedOriginPortfolio {
+    pub portfolio_id: String,
+    pub clauses: Vec<CorrelatedPortfolioClause>,
+}
+
+/// Exact counterfactual evaluation of one [`CorrelatedOriginPortfolio`] (#360, #355).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CorrelatedPortfolioEvaluation {
+    pub portfolio_id: String,
+    pub supported: bool,
+    pub state: ClaimSupportState,
+    pub surviving_clause_ids: Vec<String>,
+    pub lost_clause_ids: Vec<String>,
+    pub indeterminate_clause_ids: Vec<String>,
+    /// True iff a naive role-marginalized union over clause slots would falsely report support
+    /// even though zero declared clauses actually survive intact.
+    pub marginal_would_false_support: bool,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SharedOriginRequest {
@@ -47,6 +87,9 @@ pub struct SharedOriginRequest {
     /// Optional explicit support mode per claim (`any_of` default; `all_of` conjunctive).
     #[serde(default)]
     pub support_requirements: BTreeMap<u32, SupportRequirement>,
+    /// Optional correlated OR-of-AND proof portfolios evaluated without role-marginalization (#360).
+    #[serde(default)]
+    pub portfolios: Vec<CorrelatedOriginPortfolio>,
     /// Optional origins to exclude in memory for counterfactual evaluation (zero graph writes).
     #[serde(default)]
     pub exclude_origins: Vec<String>,
@@ -85,6 +128,7 @@ impl Default for SharedOriginRequest {
             accepted_tip: None,
             claim_ids: Vec::new(),
             support_requirements: BTreeMap::new(),
+            portfolios: Vec::new(),
             exclude_origins: Vec::new(),
             exclude_node_ids: Vec::new(),
             omitted_node_ids: BTreeSet::new(),
@@ -224,6 +268,8 @@ pub struct SharedOriginReport {
     pub unknown_ancestry_claim_ids: Vec<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub counterfactual: Option<CounterfactualSupportReport>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub portfolio_evaluations: Vec<CorrelatedPortfolioEvaluation>,
     pub similarity_alone_proves_independence: bool,
 }
 
@@ -899,27 +945,35 @@ pub fn analyze_shared_origins_in_snapshot(
         claims: claim_reports,
         unknown_ancestry_claim_ids: unknown_ancestry_claim_ids.into_iter().collect(),
         counterfactual: None,
+        portfolio_evaluations: Vec::new(),
         similarity_alone_proves_independence: false,
     };
 
-    // Optional in-memory counterfactual simulation without mutating any graph!
-    if !req.exclude_origins.is_empty() || !req.exclude_node_ids.is_empty() {
-        let mut excluded: BTreeSet<String> = req.exclude_origins.iter().cloned().collect();
-        for &nid in &req.exclude_node_ids {
-            // Map visible origin_node_id -> origin_id without disclosing hidden nodes.
-            for grp in &report.shared_origins {
-                if grp.origin_node_id == Some(nid) {
-                    excluded.insert(grp.origin_id.clone());
-                }
-            }
-            if node_permitted_visible(nid) {
-                let aux_m = aux_map.get(&nid).map(|a| &a.metadata);
-                if let Some(oid) = explicit_origin_identity(snap, nid, aux_m) {
-                    excluded.insert(oid);
-                }
+    // Resolve excluded origin set in memory without mutating any graph.
+    let mut excluded: BTreeSet<String> = req.exclude_origins.iter().cloned().collect();
+    for &nid in &req.exclude_node_ids {
+        // Map visible origin_node_id -> origin_id without disclosing hidden nodes.
+        for grp in &report.shared_origins {
+            if grp.origin_node_id == Some(nid) {
+                excluded.insert(grp.origin_id.clone());
             }
         }
+        if node_permitted_visible(nid) {
+            let aux_m = aux_map.get(&nid).map(|a| &a.metadata);
+            if let Some(oid) = explicit_origin_identity(snap, nid, aux_m) {
+                excluded.insert(oid);
+            }
+        }
+    }
+
+    // Optional in-memory counterfactual simulation without mutating any graph!
+    if !req.exclude_origins.is_empty() || !req.exclude_node_ids.is_empty() {
         report.counterfactual = Some(simulate_origin_exclusion(&report, &excluded));
+    }
+    // Optional correlated OR-of-AND proof portfolio evaluation (#360, #355).
+    if !req.portfolios.is_empty() {
+        report.portfolio_evaluations =
+            simulate_correlated_portfolio_exclusion(&report, &req.portfolios, &excluded);
     }
 
     report
@@ -1038,6 +1092,125 @@ pub fn simulate_origin_exclusion(
         claims_indeterminate,
         dispositions,
     }
+}
+
+/// Pure consumer-side evaluation of correlated OR-of-AND proof portfolios under counterfactual
+/// origin exclusion — performs ZERO store reads, ZERO graph writes, and NEVER marginalizes
+/// distinct clauses into independent role sets (#360, #355).
+pub fn simulate_correlated_portfolio_exclusion(
+    report: &SharedOriginReport,
+    portfolios: &[CorrelatedOriginPortfolio],
+    excluded_origins: &BTreeSet<String>,
+) -> Vec<CorrelatedPortfolioEvaluation> {
+    let mut removed_origins: BTreeSet<String> = excluded_origins.clone();
+    for grp in &report.shared_origins {
+        if grp.currently_withdrawn {
+            removed_origins.insert(grp.origin_id.clone());
+        }
+    }
+
+    // Resolve each analyzed claim's effective support state under `excluded_origins`.
+    let mut claim_states: BTreeMap<u32, ClaimSupportState> = BTreeMap::new();
+    for claim in &report.claims {
+        let st = if claim.state == ClaimSupportState::Unavailable {
+            ClaimSupportState::Unavailable
+        } else if excluded_origins.is_empty() {
+            claim.state
+        } else {
+            evaluate_branches_state(claim.requirement, &claim.branches, excluded_origins)
+        };
+        claim_states.insert(claim.claim_id, st);
+    }
+
+    let mut out = Vec::with_capacity(portfolios.len());
+    for pf in portfolios {
+        let mut surviving_clause_ids = Vec::new();
+        let mut lost_clause_ids = Vec::new();
+        let mut indeterminate_clause_ids = Vec::new();
+
+        for clause in &pf.clauses {
+            if clause.required_origins.is_empty() && clause.required_claim_ids.is_empty() {
+                lost_clause_ids.push(clause.clause_id.clone());
+                continue;
+            }
+            let any_origin_removed = clause
+                .required_origins
+                .iter()
+                .any(|o| removed_origins.contains(o));
+            if any_origin_removed {
+                lost_clause_ids.push(clause.clause_id.clone());
+                continue;
+            }
+            let mut any_claim_lost = false;
+            let mut any_claim_indeterminate = false;
+            for &cid in &clause.required_claim_ids {
+                match claim_states.get(&cid).copied() {
+                    Some(ClaimSupportState::Supported) => {}
+                    Some(ClaimSupportState::Indeterminate) => any_claim_indeterminate = true,
+                    Some(ClaimSupportState::UnsupportedForCurrentUse)
+                    | Some(ClaimSupportState::Unavailable)
+                    | None => any_claim_lost = true,
+                }
+            }
+            if any_claim_lost {
+                lost_clause_ids.push(clause.clause_id.clone());
+            } else if any_claim_indeterminate {
+                indeterminate_clause_ids.push(clause.clause_id.clone());
+            } else {
+                surviving_clause_ids.push(clause.clause_id.clone());
+            }
+        }
+
+        let (supported, state) = if !surviving_clause_ids.is_empty() {
+            (true, ClaimSupportState::Supported)
+        } else if !indeterminate_clause_ids.is_empty() {
+            (false, ClaimSupportState::Indeterminate)
+        } else {
+            (false, ClaimSupportState::UnsupportedForCurrentUse)
+        };
+
+        // Detect whether a naive role-marginalized union over clause slots would have falsely
+        // reported support even though zero declared clauses survive intact.
+        let marginal_would_false_support = if !supported && !pf.clauses.is_empty() {
+            let origin_arity = pf.clauses[0].required_origins.len();
+            let uniform_origin_marginal = origin_arity >= 2
+                && pf
+                    .clauses
+                    .iter()
+                    .all(|c| c.required_origins.len() == origin_arity)
+                && (0..origin_arity).all(|slot| {
+                    pf.clauses
+                        .iter()
+                        .any(|c| !removed_origins.contains(&c.required_origins[slot]))
+                });
+            let claim_arity = pf.clauses[0].required_claim_ids.len();
+            let uniform_claim_marginal = claim_arity >= 2
+                && pf
+                    .clauses
+                    .iter()
+                    .all(|c| c.required_claim_ids.len() == claim_arity)
+                && (0..claim_arity).all(|slot| {
+                    pf.clauses.iter().any(|c| {
+                        claim_states.get(&c.required_claim_ids[slot])
+                            == Some(&ClaimSupportState::Supported)
+                    })
+                });
+            uniform_origin_marginal || uniform_claim_marginal
+        } else {
+            false
+        };
+
+        out.push(CorrelatedPortfolioEvaluation {
+            portfolio_id: pf.portfolio_id.clone(),
+            supported,
+            state,
+            surviving_clause_ids,
+            lost_clause_ids,
+            indeterminate_clause_ids,
+            marginal_would_false_support,
+        });
+    }
+    out
 }
 
 /// Detect all derived/summary/conclusion nodes in `snap` that lost their last sufficient

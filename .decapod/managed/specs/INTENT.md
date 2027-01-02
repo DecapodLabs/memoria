@@ -1,3 +1,11 @@
+## Post-DL-RES-007 Follow-Up Closures: Batched Git Blob Reads, Correlated Shared-Origin Portfolios, Strict Scope, Deterministic `known_at`, and Backend Overflow Supersession (`#359`, `#360`, `#317`, `#311`)
+
+Close four empirical and semantic follow-up defects uncovered during `DL-RES-007` native baseline/benchmark qualification and live CLI/backend auditing while preserving 100% wire/struct-literal compatibility, `#44` max-256-byte datagrams, `#186` 14D fields, and 2-dependency `#![forbid(unsafe_code)]` `memoria-core`:
+- **Batched Git object streaming (`#359`):** Eliminate `O(N)` per-envelope/per-datagram/per-overflow `git cat-file -p` subprocess spawning inside `EmbeddedGitStore` and `composition/replication.rs` using `GitBatchReader` (`git cat-file --batch`), closing the real-Git frontier read latency bottleneck while keeping fail-closed OID/path/SHA-256 checks and `#354` zero product-repo disturbance intact.
+- **Correlated `ProofPortfolio` counterfactuals & opt-in strict scope (`#360`):** Bring non-marginalized OR-of-AND `CorrelatedOriginPortfolio` counterfactual evaluation onto user-facing `shared-origins` (library, CLI, and native stdio MCP) and add opt-in `strict_scope: bool` (`default = false`) onto `bitemporal-recall` so callers requesting explicit non-global axes can disable silent unscoped/`Global` fallback and enforce joint multi-axis scope matching.
+- **Hindsight-free `remember` `known_at` & conservative legacy treatment (`#317`):** Populate `bitemporal.temporal.known_at` on ordinary `remember` captures (and withdrawal notices) independently of backdated source publication timestamps (`source_time` / controlled `MEMORIA_CLOCK_UNIX`), and conservatively exclude legacy records missing `known_at` into `exclusions.excluded_unknown_known_time` when querying `as_of_known` instead of inferring prior knowledge from an absent field.
+- **Complete UTF-8 backend revisions, tail-only search & atomic supersession (`#311`):** Share byte-safe `decompose_faithful_payload_utf8` preparation across `remember_via_backend` and `revise_via_backend`, index full UTF-8 overflow words (raising the term cap to 4096), batch-verify overflow blobs during `query_v2_records` final word filtering (failing closed on missing/corrupt overflow), explicitly clear stale `overflow_sha256`/`overflow_len` on short replacements, and atomically mark the superseded predecessor non-current via single-winner CAS (`refs/memoria/records/<target_hex>/superseded`) while leaving original predecessor segments immutable for historical lookup.
+
 ## Context-Preserving Concurrent Composition, Embedded Project Git Storage & Correlated Proof Portfolios (`#339`, `#340`–`#351`, `#354`, `#355`)
 
 Qualify and refine Memoria natively as the standalone, Git-native reference implementation for `DL-RES-007` (*Context-Preserving Composition in Replicated Knowledge Graphs*) while preserving `#44` max-256-byte variable-length datagrams (16-byte header + `1..=240` UTF-8 payload bytes), `#186` 14 classification dimensions (strictly distinct from finite evidential context worlds), zero new Cargo dependencies in `memoria-core`, standalone zero-Decapod runtime operation, and zero disturbance to ordinary product Git checkouts, branches, tags, or remotes:
@@ -293,7 +301,7 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5`
+- Repository signal fingerprint: `9fff8d8fa0d8327cd9a896af9a666363b24273103f8430e1a8c66a7dc66809cb`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (71 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (78 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
