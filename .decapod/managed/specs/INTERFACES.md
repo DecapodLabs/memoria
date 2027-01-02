@@ -1,3 +1,10 @@
+## Optional local model-assisted retrieval & qualification API (`memoria_core::local_assist`, `memoria_core::archive`, #356)
+
+Strictly additive Rust library interfaces exported from `memoria_core::local_assist` and re-exported at `memoria::local_assist` (with zero changes to existing CLI, MCP defaults, `rank_search`, `evidence_query_v2`, `build_scoped_context_pack`, `extract_authorized_document`, or `rank.bin` contracts):
+- **Identity, capability & transport contracts:** `ModelCapability::{TextGeneration, Embedding { dimensions, metric }}`, `EmbeddingMetric::{Cosine, DotProduct, Euclidean}`, `LocalEndpointProtocol::{OpenAiCompatible, Ollama}`, `LocalModelIdentity`, `LoopbackTarget`, `validate_loopback_endpoint`, `validate_text_generation_capability`, `validate_embedding_compatibility`, `verify_embedding_index_compatibility`, `LocalModelRuntime` (`identity`, `generate_bounded`, `embed_bounded`), `LoopbackHttpRuntime` (HTTP/1.1 POST to OpenAI-compatible `/v1/chat/completions`, `/v1/embeddings` and Ollama `/api/generate`, `/api/embed` with connect/read/write deadlines, byte caps, and chunked decoding), and `LocalModelError::{NonLoopbackRefused, EndpointUnavailable, Timeout, CapabilityMismatch, EmbeddingDimensionMismatch, MalformedResponse, BudgetExceeded, CrossRepoMismatch}`.
+- **Epistemic provenance & operations:** `EvidenceStatus`, `LocalAssistBudgets`, `LocalAssistScope`, `RejectedSuggestion`, `RetainedConflict`, `LocalAssistProvenance` (`schema_version = "memoria.local_assist_provenance.v1"`, always `canonical_write_performed: false`, `auto_promoted: false`, `authority_to_act: false`), `assisted_bounded_retrieve`, `assisted_cold_handoff`, `assisted_bounded_extract` (producing `advisory_only: true` `AdvisoryExtraction` records), and `qualify_local_assist_vs_baseline` returning `QualificationReport` (`schema_version = "memoria.local_assist_qualification.v1"`) with `QualificationVerdict::{ImprovedWithinBudget, ExplicitNonImprovement, RejectedGuardrailViolation}`.
+- **Derived-index embedding contract (`crates/memoria-core/src/archive.rs`):** Additive `IndexCompatibilityIdentity::for_embedding_model(model_revision, embedding_dims)` and `IndexCompatibilityIdentity::verify_embedding_contract(expected_model_revision, expected_embedding_dims)` keep `INDEX_MODEL_REVISION = None` and `INDEX_EMBEDDING_DIMS = None` unchanged for deterministic canonical `rank.bin` (`MEMR0002`).
+
 ## Non-interactive `memoria_core::git_transport` contract (#320)
 
 Public function signatures in `memoria_core::git_transport` (`git_in_dir`, `git_in_dir_with_env`, `GitBatchReader::open`, `partial_clone_blobless`, `fetch_targeted_refs`, `sync_control_refs_staged`, `is_commit_ancestor`) remain unchanged. Every spawned `git` subprocess unconditionally receives `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` (including overriding any `GIT_TERMINAL_PROMPT` or `GCM_INTERACTIVE` entries passed in `git_in_dir_with_env` `envs`), ensuring unauthenticated HTTP/HTTPS remotes fail fast with a non-zero Git error (`terminal prompts disabled` / auth failure) instead of blocking on `/dev/tty`.
@@ -353,8 +360,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (64 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

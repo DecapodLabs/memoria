@@ -2086,7 +2086,7 @@ impl TruthIndex {
             .unwrap_or(false)
     }
 
-    fn is_suppressed_record(snap: &Snapshot, id: u32) -> bool {
+    pub(crate) fn is_suppressed_record(snap: &Snapshot, id: u32) -> bool {
         let Some(node) = snap.records.get(&id) else {
             return true;
         };
@@ -2108,18 +2108,18 @@ impl TruthIndex {
         )
     }
 
-    fn is_superseded(&self, id: u32) -> bool {
+    pub(crate) fn is_superseded(&self, id: u32) -> bool {
         self.superseded_by.contains_key(&id)
     }
 
-    fn is_active_claim(&self, snap: &Snapshot, id: u32) -> bool {
+    pub(crate) fn is_active_claim(&self, snap: &Snapshot, id: u32) -> bool {
         !self.withdrawn.contains(&id)
             && !self.unsupported.contains(&id)
             && !Self::is_suppressed_record(snap, id)
             && !self.is_superseded(id)
     }
 
-    fn is_unresolved_contradiction(&self, a: u32, b: u32) -> bool {
+    pub(crate) fn is_unresolved_contradiction(&self, a: u32, b: u32) -> bool {
         !(self.resolved_nodes.contains(&a) && self.resolved_nodes.contains(&b))
     }
 
