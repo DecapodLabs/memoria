@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "435176d30847ce8cb2a813a3d87c435e464ad626",
+    "accepted_commit": "f74255f854c82d2aaf50688d4da945f6b75daab4",
     "unresolved": {
       "claim:claim:delivery-preview-ack-326": {
         "falsifier": "Any dropped or truncated preview suppresses an omitted record or inflates delivered/saved counts, any repeated ack double-counts, any stale/cross-session/cross-epoch/reset-scope/mismatched ack succeeds, pending state grows unboundedly, or existing memoria-core/qualification tests fail.",
@@ -145,65 +145,111 @@
     }
   },
   "change": {
-    "id": "change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
-    "base_commit": "435176d30847ce8cb2a813a3d87c435e464ad626",
+    "id": "change_01MB9RAB4SDSK6XZD0ASB3TQVX",
+    "base_commit": "f74255f854c82d2aaf50688d4da945f6b75daab4",
     "target_base": "origin/main"
   },
   "claims": {
-    "local-model-assist-356": {
-      "statement": "Optional read-only loopback local model-assisted retrieval, cold handoff, and bounded extraction qualify against matched-budget deterministic baselines while preserving canonical Git immutability, model-free rank.bin (MEMR0002), pre-filter confidentiality, conflict retention, capability/dimension fail-closed guards, and cross-repo isolation (#356).",
-      "falsifier": "Any canonical Git write or rank.bin mutation, any remote/non-loopback egress, any excluded/revoked/withdrawn/redacted/superseded/cross-repo canary leak into model prompts or accepted outputs, any collapsed TruthIndex contradiction or weakened correction-over-summary priority, any accepted text-gen/embedding mismatch or 384-vs-768 dim mismatch, any added Cargo dependency, or any failing test in cargo test --locked or decapod validate.",
+    "dl-res-007-composition-semantics-339-355": {
+      "statement": "Context-preserving composition in memoria-core enforces joint context worlds, faithful UTF-8 #44 datagram + #186 14D contribution envelopes, exact proof-portfolio support across all 19,440 states with ReferenceFrontierEvaluator vs IndexedFrontierEvaluator parity, O(1) per-role factorized witnesses, #199 fail-closed evaluator policy, #316 withdrawal exclusion, and #311 UTF-8 byte-bounded revision overflow.",
+      "falsifier": "Any marginalization or disjoint-world false positive occurs, any of the 19,440 portfolio states diverges between reference and indexed evaluators or exact oracle, any datagram exceeds 256 bytes or corrupts UTF-8, or any #199/#316/#311 defect recurs.",
       "status": "supported",
       "proof_refs": [
-        "memoria-journey-fixture",
-        "tests/qualification_356_local_model_assist.rs"
+        "tests/dl_res_007_qualification.rs"
+      ]
+    },
+    "dl-res-007-concurrency-handoff-347-351": {
+      "statement": "Disjoint writer lanes, atomic ACI rollup with conditional preconditions and write-skew prevention, causal receipts, optional monotonic historical coverage floors (#351), and uniform Embedded/CLI/MCP interfaces pass intermediate prefix-trace oracle qualification (10/10 mutation kills) and fresh-clone cross-agent handoff.",
+      "falsifier": "Any intermediate prefix violates visibility/withdrawal/precondition invariants, any mutation escapes the prefix oracle, any competing CAS or write-skew commits, or CLI/Embedded/read-only MCP handoff results diverge.",
+      "status": "supported",
+      "proof_refs": [
+        "tests/dl_res_007_qualification.rs"
+      ]
+    },
+    "dl-res-007-embedded-git-store-354": {
+      "statement": "EmbeddedGitStore isolates Memoria state under custom owned refs (refs/memoria/embedded/*) in existing project repos with zero disturbance to checkout, HEAD, refs/heads/*, refs/tags/*, refs/remotes/*, FETCH_HEAD, stash, index, hooks, or remotes while preserving #325 standalone isolation.",
+      "falsifier": "Any product repo ref, checkout, stash, FETCH_HEAD, or remote changes during fetch/write/rollup/publish/gc, any silent CAS lease bypass succeeds, or embedded and standalone namespaces collide.",
+      "status": "supported",
+      "proof_refs": [
+        "crates/memoria-core/tests/embedded_git_store_354.rs"
       ]
     }
   },
   "checkpoints": [
     {
-      "id": "chk-356-local-assist",
-      "summary": "Implement optional loopback local model-assisted retrieval, cold handoff, bounded extraction, matched-budget qualification, IndexCompatibilityIdentity embedding verification, living specs, and 8-group offline CI qualification suite (#356).",
-      "input_digest": "sha256:1d3bd2ba48f3c7a16a39ad7d1878b08f9b645e0680c822a52d250ac2720e6fe0",
+      "id": "cp-dl-res-007-native-v1",
+      "summary": "Implement #354 embedded project Git store isolation, #339/#341-#351/#355 context-preserving composition kernel, dual reference/indexed evaluators, disjoint writer lanes with atomic rollup & read floors, CLI/Embedded/MCP parity, #316/#311 fixes, native qualification suites, and living specs.",
+      "input_digest": "sha256:6be669f21b61b8292ebfb93343d75700ebfa19d55bfaff0cb22d734d196fdbfd",
       "proof_refs": [
-        "tests/qualification_356_local_model_assist.rs"
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
       ]
     },
     {
-      "id": "chk-356-reconcile-sources-digest",
-      "summary": "Reconcile proof.required_profile.reviewed_sources_digest for Decapod 0.208.0 source inventory with zero obligation weakening (#356).",
-      "input_digest": "sha256:1e3e8598445bb16a0b32586faa9daf69647bfe64e2b976a41d267c7bfc6dafc7",
+      "id": "cp-dl-res-007-spec-reviews",
+      "summary": "Recorded content-bound spec reviews for all 8 living specs under .decapod/managed/specs/.",
+      "input_digest": "sha256:c837ecb9b64613ab7390ce5483e390370d4d30e57fe8d932d969e3931ca9bc12",
       "proof_refs": [
-        "tests/qualification_356_local_model_assist.rs"
+        "tests/dl_res_007_qualification.rs"
       ]
     },
     {
-      "id": "chk-356-spec-reviews",
-      "summary": "Bind refreshed canonical spec reviews for reconciled candidate diff (#356).",
-      "input_digest": "sha256:6d37bf1b460ee697606e25db5dc7c991441d3e66663ac39e995fa0f940007eb6",
+      "id": "cp-dl-res-007-rebased-v062",
+      "summary": "Rebased DL-RES-007 candidate onto origin/main (54a7cda v0.6.2), refreshed spec projections, and re-recorded content-bound spec reviews.",
+      "input_digest": "sha256:1cf53c01675421684385522664df519ee7992e8c5d48a12e3b124fc8dda2e058",
       "proof_refs": [
-        "tests/qualification_356_local_model_assist.rs"
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
       ]
     },
     {
-      "id": "chk-356-final",
-      "summary": "Qualify optional loopback local model-assisted retrieval, cold handoff, bounded extraction, IndexCompatibilityIdentity embedding contract, living specs, reviewed_sources_digest reconciliation, and 8-group CI suite (#356).",
-      "input_digest": "sha256:6d37bf1b460ee697606e25db5dc7c991441d3e66663ac39e995fa0f940007eb6",
+      "id": "cp-dl-res-007-candidate-v1",
+      "summary": "Single atomic candidate on origin/main (54a7cda v0.6.2) implementing #354 embedded project Git store isolation, #339/#341-#351/#355 context-preserving composition kernel, dual evaluators, disjoint writer lanes with atomic rollup & read floors, CLI/Embedded/MCP parity, #316/#311 fixes, native qualification suites, living specs, and content-bound spec reviews.",
+      "input_digest": "sha256:417159ab5a04c9c3504ae14f0af3348abf549401c46c978eb2a409c813be5970",
       "proof_refs": [
-        "tests/qualification_356_local_model_assist.rs"
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
       ]
     },
     {
-      "id": "chk-356-portable-final",
-      "summary": "Qualify optional loopback local model-assisted retrieval, cold handoff, bounded extraction, IndexCompatibilityIdentity embedding contract, portable living specs, reviewed_sources_digest reconciliation, and 8-group offline CI suite (#356).",
-      "input_digest": "sha256:3b03dbb3edc322acbb8894a0e91b13fc5aa26489fd70f685b27292316e5c646f",
+      "id": "cp-dl-res-007-reconcile-sources",
+      "summary": "Reconciled proof.required_profile.reviewed_sources_digest for origin/main v0.6.2 (54a7cda) without weakening any required check.",
+      "input_digest": "sha256:6ebe1d25d04c5556fc9bfff2388969a529bad34a20a01303dd0b8a49858648a5",
       "proof_refs": [
-        "tests/qualification_356_local_model_assist.rs"
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
+      ]
+    },
+    {
+      "id": "cp-dl-res-007-candidate-435176d",
+      "summary": "Clean single candidate on origin/main (435176d v0.6.2) implementing DL-RES-007 (#339, #348-#351, #354, #355): embedded project Git store isolation, context-preserving composition kernel, dual evaluators, disjoint writer lanes, CLI/Embedded/MCP parity, #316/#311 fixes, native qualification suites, living specs, and reconciled source inventory.",
+      "input_digest": "sha256:dae29805764e6f4a35753343af6455985fc90d789a31a2567b7087f96f3a1448",
+      "proof_refs": [
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
+      ]
+    },
+    {
+      "id": "cp-dl-res-007-merge-2bdd9ee",
+      "summary": "Cleanly merged origin/main (2bdd9ee, #356) into DL-RES-007 PR #358, preserving both authored living-spec sections, reconciled governance lineage, refreshed projections, and content-bound spec reviews.",
+      "input_digest": "sha256:c39b92851cea1c2a687fd280d4ee7c6f5515c73fe28770c277769a0155ed7c4e",
+      "proof_refs": [
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
+      ]
+    },
+    {
+      "id": "cp-dl-res-007-pin-02080",
+      "summary": "Aligned spec manifest and content-bound spec reviews to repo-pinned decapod 0.208.0 after merging origin/main (2bdd9ee).",
+      "input_digest": "sha256:1f1fb61406be7750a9d77bc74b10c0f1c1507c7dd17890a5f1a6bb065d2bbe4f",
+      "proof_refs": [
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
       ]
     }
   ],
   "intents": {
-    "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R": {
+    "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -213,14 +259,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+      "id": "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
-      "refined_intent": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
+      "raw_intent": "Execute DL-RES-007 native qualification and refinement program (#339, #340-#351, #354, #355)",
+      "refined_intent": "Execute DL-RES-007 native qualification and refinement program (#339, #340-#351, #354, #355)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -233,7 +279,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
+      "intent": "Execute DL-RES-007 native qualification and refinement program (#339, #340-#351, #354, #355)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -243,148 +289,127 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Updated ARCHITECTURE.md with portable loopback endpoint phrasing (passing public_corpus_uses_portable_sources) and local model-assisted retrieval architecture (#356).",
-          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
-          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
-          "spec_material_hash": "6779c73ccdfc221650041f828b51359e78113b1a81e2cc9a730e94b775544607"
+          "reason": "Verified merged ARCHITECTURE.md covering both DL-RES-007 (#339/#354/#355) and #356 local_assist under pinned decapod 0.208.0.",
+          "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
+          "spec_material_hash": "c96a3fb10bbc55068acf9ee417bb56702337d649f75b8f9b377bc12b59d1a588"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified INTERFACES.md against final candidate diff for memoria_core::local_assist and IndexCompatibilityIdentity embedding contract (#356).",
-          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
-          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
-          "spec_material_hash": "7dac26800be058ae5589606ca976380e8e61a30da81f5a4a816dedc11e414e19"
+          "reason": "Verified merged INTERFACES.md covering both #347/#354 composition interfaces and #356 local_assist interfaces under pinned decapod 0.208.0.",
+          "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
+          "spec_material_hash": "6b85d3defe80ca34b5641abbe94618d2f252000b1748d2d49a393630688c6b38"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Operational CLI, sync, backup, and release workflows remain unchanged by strictly optional read-only loopback local assist (#356).",
-          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
-          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
+          "reason": "Verified merged OPERATIONS.md under pinned decapod 0.208.0; operational procedures unchanged.",
+          "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
-          "disposition": "updated",
+          "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified SECURITY.md against final candidate diff for loopback confinement, pre-filter privacy, conflict preservation, and cross-repo isolation (#356).",
-          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
-          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
+          "reason": "Verified merged SECURITY.md preserving #199, #186, #354, and #356 security invariants under pinned decapod 0.208.0.",
+          "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
           "spec_material_hash": "e6456b2cf735be626a82e35f62c7793885aa4488065e2a4383a3a8c800616e08"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
+      "title": "Execute DL-RES-007 native qualification and refinement program (#339, #340-#351, #354, #355)",
       "todo_ids": [
-        "code_01mb9wdsrx7gsdzz"
+        "code_01mb9r8tnw3nwpzg"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798856112Z"
+      "updated_at": "1798862633Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4e0899708e79342cfae1f3d422c8e52c832c4639f642ed5eb38fbe8b074ce432",
+      "artifact_hash": "sha256:a808c8ea8b8e19fbf8b7c13bd1135693fe762839dbcb9b92a2ade5e3a3bfc680",
       "checks": [
         {
-          "name": "dependency_and_safety_qualification",
+          "name": "baseline_340_reproduced",
           "status": "passed"
         },
         {
-          "name": "issue_167_single_dimension_tamper_matrix_and_evidence_overhead",
+          "name": "dl_res_007_qualification",
           "status": "passed"
         },
         {
-          "name": "portable_governance_and_spec_isolation",
+          "name": "dl_res_007_release_benchmarks_346",
           "status": "passed"
         },
         {
-          "name": "public_corpus_uses_portable_sources",
+          "name": "embedded_git_store_354",
           "status": "passed"
         },
         {
-          "name": "qualification_356_local_model_assist",
+          "name": "v04_python_models_reproduced",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "verification",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "intent_id": "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "intent_id": "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:branch_01MB9WHH25T93K8BPR93F4X0XN",
+            "detail": "trajectory:branch_01MB9RAB8N4JW5KYA1ZJ0YP7AH",
             "event_id": "event:4",
-            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "intent_id": "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX",
             "kind": "trajectory_step_recorded",
             "sequence": 4
           },
           {
-            "detail": "trajectory:branch_01MB9WHH25T93K8BPR93F4X0XN",
+            "detail": "trajectory:branch_01MB9RAB8N4JW5KYA1ZJ0YP7AH",
             "event_id": "event:5",
-            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "intent_id": "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX",
             "kind": "trajectory_step_recorded",
             "sequence": 5
-          },
-          {
-            "detail": "trajectory:branch_01MB9WHH25T93K8BPR93F4X0XN",
-            "event_id": "event:6",
-            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
-            "kind": "trajectory_step_recorded",
-            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 6,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
-          "branch_01MB9WHH25T93K8BPR93F4X0XN": {
+          "branch_01MB9RAB8N4JW5KYA1ZJ0YP7AH": {
             "evidence_only": true,
-            "id": "branch_01MB9WHH25T93K8BPR93F4X0XN",
-            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "id": "branch_01MB9RAB8N4JW5KYA1ZJ0YP7AH",
+            "intent_id": "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX",
             "steps": [
               {
-                "action": "implementation",
-                "command": "cargo test --locked --test qualification_356_local_model_assist",
+                "action": "trajectory.record",
                 "custody_event_id": "event:4",
                 "observations": [
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "crates/memoria-core/src/views.rs",
-                  "crates/memoria-core/src/cited_retrieval.rs",
-                  "crates/memoria-core/src/provenance.rs",
-                  "src/lib.rs",
-                  "crates/memoria-core/src/local_assist.rs",
-                  "crates/memoria-core/src/archive.rs",
-                  "crates/memoria-core/src/lib.rs",
-                  "crates/memoria-core/src/retrieval.rs",
-                  "src/lib.rs",
-                  "tests/qualification_356_local_model_assist.rs",
-                  ".decapod/managed/specs/INTENT.md",
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  ".decapod/managed/specs/INTERFACES.md",
-                  ".decapod/managed/specs/SECURITY.md",
-                  ".decapod/managed/specs/VALIDATION.md",
-                  "8/8 tests passed in tests/qualification_356_local_model_assist.rs covering baseline/rank.bin invariance, matched-budget ablation (ImprovedWithinBudget & ExplicitNonImprovement), conflict & stale preservation, revoked/withdrawn/redacted/superseded pre-filtering, hallucination/injection rejection, unavailable/timeout/malformed/non-loopback controls, capability/dimension & IndexCompatibilityIdentity guards, and cross-repo isolation over real loopback OpenAI-compatible and Ollama HTTP/1.1 servers."
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/shared_origins.rs",
+                  "crates/memoria-core/src/bitemporal.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "src/main.rs",
+                  "src/mcp.rs"
                 ],
                 "proof_refs": [
-                  "qualification_356_local_model_assist",
-                  "dependency_and_safety_qualification",
-                  "portable_governance_and_spec_isolation"
+                  "baseline_340_reproduced",
+                  "v04_python_models_reproduced"
                 ],
                 "scope": [
                   "root"
@@ -393,85 +418,98 @@
                 "validation_findings": []
               },
               {
-                "action": "validation",
+                "action": "verification",
                 "custody_event_id": "event:5",
                 "observations": [
-                  ".decapod/config.toml",
-                  "Reconciled proof.required_profile.reviewed_sources_digest to observed_sources_digest sha256:60b9cfd724bc2fa370b1c447fe3c712a5034c2c27321f7fac004af71fd41e1b9 (changed_paths=[], zero obligation weakening, all four proof commands preserved unchanged)."
+                  "crates/memoria-core/src/git_transport.rs",
+                  "crates/memoria-core/src/git_transport/embedded_store.rs",
+                  "crates/memoria-core/src/composition/mod.rs",
+                  "crates/memoria-core/src/composition/context.rs",
+                  "crates/memoria-core/src/composition/envelope.rs",
+                  "crates/memoria-core/src/composition/evaluator.rs",
+                  "crates/memoria-core/src/composition/replication.rs",
+                  "crates/memoria-core/src/glacier_cli.rs",
+                  "crates/memoria-core/src/engine.rs",
+                  "crates/memoria-core/src/store.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "src/lib.rs",
+                  "src/ops.rs",
+                  "src/main.rs",
+                  "src/mcp.rs",
+                  "crates/memoria-core/tests/embedded_git_store_354.rs",
+                  "tests/dl_res_007_qualification.rs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SEMANTICS.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "EmbeddedGitStore 3/3 tests passed; dl_res_007_qualification 5/5 passed (10/10 prefix oracle mutation kills, fresh-clone CLI/Embedded/MCP parity); release exporter 19,440/19,440 dual-evaluator states matched (0 mismatches), N=1024 chain 3.96x speedup, 67.1M factorized tuples in 108KB/612us, 8-writer Git cohorts passed."
                 ],
-                "proof_refs": [],
+                "proof_refs": [
+                  "embedded_git_store_354",
+                  "dl_res_007_qualification",
+                  "dl_res_007_release_benchmarks_346"
+                ],
                 "scope": [
                   "root"
                 ],
                 "sequence": 5,
-                "validation_findings": []
-              },
-              {
-                "action": "validation",
-                "custody_event_id": "event:6",
-                "observations": [
-                  ".decapod/managed/specs/ARCHITECTURE.md",
-                  "Removed literal loopback scheme examples from ARCHITECTURE.md; verified public_corpus_uses_portable_sources and issue_167_single_dimension_tamper_matrix_and_evidence_overhead pass inside Linux proof container."
-                ],
-                "proof_refs": [
-                  "public_corpus_uses_portable_sources",
-                  "issue_167_single_dimension_tamper_matrix_and_evidence_overhead"
-                ],
-                "scope": [
-                  "root"
-                ],
-                "sequence": 6,
                 "validation_findings": []
               }
             ]
           }
         }
       },
-      "declared_commands": [
-        "cargo test --locked --test knowledge_qualification qualification::dependency_and_safety_qualification -- --exact",
-        "cargo test --locked --test knowledge_qualification qualification::portable_governance_and_spec_isolation -- --exact",
-        "cargo test --locked --test qualification_356_local_model_assist"
-      ],
+      "declared_commands": [],
       "destination": "pull request",
       "evidence": [
-        "8/8 tests passed in tests/qualification_356_local_model_assist.rs covering baseline/rank.bin invariance, matched-budget ablation (ImprovedWithinBudget & ExplicitNonImprovement), conflict & stale preservation, revoked/withdrawn/redacted/superseded pre-filtering, hallucination/injection rejection, unavailable/timeout/malformed/non-loopback controls, capability/dimension & IndexCompatibilityIdentity guards, and cross-repo isolation over real loopback OpenAI-compatible and Ollama HTTP/1.1 servers.",
-        "Reconciled proof.required_profile.reviewed_sources_digest to observed_sources_digest sha256:60b9cfd724bc2fa370b1c447fe3c712a5034c2c27321f7fac004af71fd41e1b9 (changed_paths=[], zero obligation weakening, all four proof commands preserved unchanged).",
-        "Removed literal loopback scheme examples from ARCHITECTURE.md; verified public_corpus_uses_portable_sources and issue_167_single_dimension_tamper_matrix_and_evidence_overhead pass inside Linux proof container."
+        "EmbeddedGitStore 3/3 tests passed; dl_res_007_qualification 5/5 passed (10/10 prefix oracle mutation kills, fresh-clone CLI/Embedded/MCP parity); release exporter 19,440/19,440 dual-evaluator states matched (0 mismatches), N=1024 chain 3.96x speedup, 67.1M factorized tuples in 108KB/612us, 8-writer Git cohorts passed."
       ],
       "inspected_files": [
-        "crates/memoria-core/src/archive.rs",
-        "crates/memoria-core/src/cited_retrieval.rs",
-        "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/provenance.rs",
-        "crates/memoria-core/src/retrieval.rs",
-        "crates/memoria-core/src/views.rs",
-        "src/lib.rs"
+        "crates/memoria-core/src/bitemporal.rs",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
+        "crates/memoria-core/src/shared_origins.rs",
+        "src/main.rs",
+        "src/mcp.rs"
       ],
-      "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+      "intent_id": "intent:change_01MB9RAB4SDSK6XZD0ASB3TQVX",
       "modified_files": [
-        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTENT.md",
         ".decapod/managed/specs/INTERFACES.md",
-        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/SEMANTICS.md",
         ".decapod/managed/specs/VALIDATION.md",
-        "crates/memoria-core/src/archive.rs",
+        "crates/memoria-core/src/composition/context.rs",
+        "crates/memoria-core/src/composition/envelope.rs",
+        "crates/memoria-core/src/composition/evaluator.rs",
+        "crates/memoria-core/src/composition/mod.rs",
+        "crates/memoria-core/src/composition/replication.rs",
+        "crates/memoria-core/src/engine.rs",
+        "crates/memoria-core/src/git_transport.rs",
+        "crates/memoria-core/src/git_transport/embedded_store.rs",
+        "crates/memoria-core/src/glacier_cli.rs",
         "crates/memoria-core/src/lib.rs",
-        "crates/memoria-core/src/local_assist.rs",
-        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/store.rs",
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
         "src/lib.rs",
-        "tests/qualification_356_local_model_assist.rs"
+        "src/main.rs",
+        "src/mcp.rs",
+        "src/ops.rs",
+        "tests/dl_res_007_qualification.rs"
       ],
       "next_transitions": [
+        "Commit candidate and run plain decapod validate",
         "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "branch_01MB9WHH25T93K8BPR93F4X0XN",
+      "run_id": "branch_01MB9RAB8N4JW5KYA1ZJ0YP7AH",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb9wdsrx7gsdzz",
+      "task_id": "code_01mb9r8tnw3nwpzg",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

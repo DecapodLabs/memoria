@@ -4950,9 +4950,22 @@ pub fn revise_via_backend(
     let ts = now_unix();
     let new_id = crate::RecordId::generate("cloud-revise");
     let mut next_rec = prev.clone();
+    let decomp = crate::composition::decompose_faithful_payload_utf8(
+        &req.new_text,
+        crate::composition::DecompositionKind::JointlyNecessaryFragments,
+    )?;
     next_rec.record_id = new_id;
     next_rec.time_unix = ts;
-    next_rec.payload = req.new_text.chars().take(240).collect();
+    next_rec.payload = decomp.datagram_slices[0].clone();
+    let overflow_bytes = if decomp.requires_overflow {
+        next_rec.overflow_sha256 = Some(decomp.full_payload_sha256);
+        next_rec.overflow_len = req.new_text.len() as u64;
+        Some(req.new_text.as_bytes())
+    } else {
+        next_rec.overflow_sha256 = None;
+        next_rec.overflow_len = 0;
+        None
+    };
     next_rec.bitemporal = Some(crate::scale_store::GlacierBitemporal {
         valid_from_unix: Some(ts),
         valid_until_unix: None,
@@ -4964,7 +4977,8 @@ pub fn revise_via_backend(
         supersedes_id: Some(target_id.to_hex()),
         ..Default::default()
     };
-    let receipt = backend.put_v2_record("cloud-revise", next_rec, None, &hints, "agent")?;
+    let receipt =
+        backend.put_v2_record("cloud-revise", next_rec, overflow_bytes, &hints, "agent")?;
     Ok(json!({
         "status": "ok",
         "backend": backend.backend_kind().as_str(),

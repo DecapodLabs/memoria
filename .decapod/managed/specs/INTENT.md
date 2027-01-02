@@ -1,3 +1,10 @@
+## Context-Preserving Concurrent Composition, Embedded Project Git Storage & Correlated Proof Portfolios (`#339`, `#340`–`#351`, `#354`, `#355`)
+
+Qualify and refine Memoria natively as the standalone, Git-native reference implementation for `DL-RES-007` (*Context-Preserving Composition in Replicated Knowledge Graphs*) while preserving `#44` max-256-byte variable-length datagrams (16-byte header + `1..=240` UTF-8 payload bytes), `#186` 14 classification dimensions (strictly distinct from finite evidential context worlds), zero new Cargo dependencies in `memoria-core`, standalone zero-Decapod runtime operation, and zero disturbance to ordinary product Git checkouts, branches, tags, or remotes:
+- **Frozen native baseline & live defect closure (`#340`, `#316`, `#311`):** Freeze unmodified `v0.6.1` (`f74255f854c82d2aaf50688d4da945f6b75daab4`) baseline behavior reproducing flat/marginal context leaks, `#355` role-marginal proof recombination, `#317` `known_at` hindsight leak, and `#354` `refs/heads/main` mutation before refinement; fix `#316` Glacier v1 `glacier_rank` withdrawal leakage (`crates/memoria-core/src/glacier_cli.rs`) and `#311`/`#348` `revise_via_backend` multibyte UTF-8 truncation (`src/ops.rs`).
+- **Embedded existing-project Git store (`#354`):** Let embedders (including Decapod) and standalone clients share one Git-plumbing store (`crates/memoria-core/src/git_transport/embedded_store.rs`) operating across normal checkouts, linked worktrees, detached HEAD, unborn repos, bare stores, and packed-refs under explicit validated ref namespaces and store identity manifests—leaving `HEAD`, `refs/heads/*`, `refs/tags/*`, `refs/notes/*`, `refs/remotes/*`, `refs/stash`, index, working tree, `FETCH_HEAD`, hooks, and remotes bit-identical, never inferring publish authority from `origin`, and keeping host freshness markers outside product checkouts (`#285`).
+- **Exact atomic envelopes, correlated contexts, correlated proof portfolios, stage receipts & session floors (`#341`–`#351`, `#355`):** Bind lossless UTF-8 semantic writes (`#348`) and exact 128-bit `RecordId` membership into additive canonical Git envelopes (`memoria.contribution.envelope.v1`), enforce exact correlated finite context worlds and transitive dependency scope narrowing (`#342`), preserve DNF OR-of-AND correlated proof portfolios and 4-way context-local explicit disagreement partitions (`#355`), separate atomic admission from independent sibling lifetime across withdrawals and pinned historical frontiers (`#343`), pair an unindexed reference evaluator with a strictly independent disposable indexed/factorized evaluator (`#344`), emit readback-verified stage-bound operation receipts (`#349`) and atomic conditional-authority multi-writer rollups without global ordering locks for independent appends (`#350`), verify optional monotonic session/receipt read floors (`#351`), and expose identical semantics across Embedded Rust (`MemoriaEngine`), CLI, and native stdio MCP (`#347`).
+
 ## Optional local model-assisted retrieval qualification (#356)
 
 Enable strictly optional, read-only, loopback-only local model-assisted reranking, cold-handoff prioritization, and bounded document extraction over local open-weight endpoints (OpenAI-compatible `/v1/chat/completions` & `/v1/embeddings` and Ollama `/api/generate` & `/api/embed`) while preserving deterministic Memoria knowledge semantics unchanged:
@@ -278,16 +285,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 176 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (64), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (77)
-- Core modules: 13 | Workflows: 7 | Integration targets: 74
+- Tracked significant codebase files: 184 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (71), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (78)
+- Core modules: 13 | Workflows: 7 | Integration targets: 75
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (64 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
+- Repository signal fingerprint: `309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (71 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (78 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

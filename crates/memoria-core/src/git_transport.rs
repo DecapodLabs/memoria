@@ -6,6 +6,7 @@
 //! and strictly daemonless (every scoped child process is cleanly reaped on `Drop`).
 
 pub mod control;
+pub mod embedded_store;
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -307,7 +308,14 @@ pub fn fetch_targeted_refs(
     if refspecs.is_empty() {
         return Err("fetch_targeted_refs requires at least one refspec".into());
     }
-    let mut args: Vec<&str> = vec!["fetch", "--no-tags"];
+    let mut args: Vec<&str> = vec![
+        "fetch",
+        "--refmap=",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--no-auto-maintenance",
+        "--no-recurse-submodules",
+    ];
     if filter_blobless {
         args.push("--filter=blob:none");
     }
@@ -419,8 +427,12 @@ pub fn atomic_update_refs_local(repo_root: &Path, ops: &[RefCasOp]) -> Result<()
         }
     }
     script.push_str("prepare\ncommit\n");
-    git_in_dir(repo_root, &["update-ref", "--stdin"], script.as_bytes())
-        .map_err(|e| format!("cas failed: local multi-ref transaction rejected ({e})"))?;
+    git_in_dir(
+        repo_root,
+        &["update-ref", "--no-deref", "--stdin"],
+        script.as_bytes(),
+    )
+    .map_err(|e| format!("cas failed: local multi-ref transaction rejected ({e})"))?;
     Ok(())
 }
 
@@ -1250,7 +1262,15 @@ pub fn sync_control_refs_staged(
     let active_prefix = format!("refs/{ns}/");
     let refspec = format!("+{active_prefix}*:{staging_prefix}*");
 
-    let mut fetch_args: Vec<&str> = vec!["fetch", "--no-tags", "--prune"];
+    let mut fetch_args: Vec<&str> = vec![
+        "fetch",
+        "--refmap=",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--no-auto-maintenance",
+        "--no-recurse-submodules",
+        "--prune",
+    ];
     if config.filter_blobless {
         fetch_args.push("--filter=blob:none");
     }

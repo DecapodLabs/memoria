@@ -1,3 +1,20 @@
+## Context-Preserving Composition & Embedded Git Store Interfaces (`#347`, `#354`, `#339`)
+
+Advertised identically under `"composition"` (`contract_version: "memoria.composition.v1"`) in `memoria discover` (`crates/memoria-core/src/store.rs`), `MemoriaEngine::info()` / `core_info()` (`crates/memoria-core/src/engine.rs`), and `memoria mcp schema` (`src/mcp.rs`), preserving 100% backward compatibility with all legacy commands, MCP tools, and 256-byte datagrams:
+- **Embedded Rust (`crates/memoria-core/src/engine.rs`, `composition`, `git_transport::embedded_store`):**
+  - `EmbeddedGitStore::{open, ensure_manifest, stage_commit_tree_from_files, stage_exact_tree_with_parents, atomic_update_owned_refs_local, fetch_owned_namespace, promote_fetched_tracking_refs, publish_owned_refs_cas, list_owned_refs}`, `snapshot_product_repo`, and reusable `verify_embedded_store_invariance_fixture`.
+  - `MemoriaEngine::{open_embedded_store, compose_write, compose_rollup, compose_query, compose_reconcile}` operating over `StoreTargetSpec` (`ref_prefix`, `store_id`, `placement`, optional `transport`, optional `host_state_dir` outside product tree).
+  - Pure evaluators `evaluate_frontier_exact`, `evaluate_frontier_indexed`, `evaluate_scoped_disagreement`, `is_two_role_portfolio_rectangular`, and `decompose_faithful_payload_utf8`.
+- **CLI (`src/main.rs`, strict stdin / `--input` / `--file` JSON, `--help` supported):**
+  - `memoria [--store PATH] compose-write` (`StoreTargetSpec` + `ComposeWriteRequest` -> `ComposeWriteResponse` with stage-bound `OperationReceipt`)
+  - `memoria [--store PATH] compose-rollup` (`StoreTargetSpec` + `ComposeRollupRequest` -> `ComposeRollupReport`)
+  - `memoria [--store PATH] compose-query` (`StoreTargetSpec` + `ComposeQueryRequest` -> `ComposeQueryResponse` with `VerifiedFloorOutcome`, `FrontierEvaluation`, `FactorizedWitnessRelation`, `FactorizedWitnessPage`, and `ScopedDisagreementPartition`s)
+  - `memoria [--store PATH] compose-reconcile` (`StoreTargetSpec`, `op_id`, optional `expected_body_sha256` -> `ReconciledOperationReport`)
+  - `memoria [--store PATH] embedded-store-status` (`StoreTargetSpec` -> layout, manifest, owned refs, accepted ref)
+- **Native stdio MCP (`src/mcp.rs`, strict `"additionalProperties": false` -> `-32602`, zero store-override via tool args):**
+  - Read-only tools (always exposed, bounded `timeout_ms`): `memoria_compose_query`, `memoria_compose_reconcile`.
+  - Write tools (strictly gated by `--allow-writes`, returning `read_only_session_denied` otherwise): `memoria_compose_write`, `memoria_compose_rollup`.
+
 ## Optional local model-assisted retrieval & qualification API (`memoria_core::local_assist`, `memoria_core::archive`, #356)
 
 Strictly additive Rust library interfaces exported from `memoria_core::local_assist` and re-exported at `memoria::local_assist` (with zero changes to existing CLI, MCP defaults, `rank_search`, `evidence_query_v2`, `build_scoped_context_pack`, `extract_authorized_document`, or `rank.bin` contracts):
@@ -360,8 +377,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (64 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
+- Repository signal fingerprint: `309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (71 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (78 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

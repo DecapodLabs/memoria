@@ -305,15 +305,15 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Contract Snapshot
 
-- Security/policy/auth surfaces (6): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/cli_and_distribution/unattended_update_trust.rs`, `tests/collaboration/scope_composition_and_host_authority_199_200.rs`, `tests/recall/fuzzy_retrieval_133.rs`, `tests/recall/retrieval.rs`
+- Security/policy/auth surfaces (7): `crates/memoria-core/src/cited_retrieval.rs`, `crates/memoria-core/src/composition/evaluator.rs`, `crates/memoria-core/src/retrieval.rs`, `tests/cli_and_distribution/unattended_update_trust.rs`, `tests/collaboration/scope_composition_and_host_authority_199_200.rs`, `tests/recall/fuzzy_retrieval_133.rs`, `tests/recall/retrieval.rs`
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (64 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
+- Repository signal fingerprint: `309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (71 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (78 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
