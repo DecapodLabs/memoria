@@ -237,6 +237,15 @@
         "crates/memoria-core/tests/embedded_git_store_354.rs",
         "tests/dl_res_007_qualification.rs"
       ]
+    },
+    {
+      "id": "cp-dl-res-007-pin-02080",
+      "summary": "Aligned spec manifest and content-bound spec reviews to repo-pinned decapod 0.208.0 after merging origin/main (2bdd9ee).",
+      "input_digest": "sha256:1f1fb61406be7750a9d77bc74b10c0f1c1507c7dd17890a5f1a6bb065d2bbe4f",
+      "proof_refs": [
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
+      ]
     }
   ],
   "intents": {
@@ -280,33 +289,33 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Verified merged ARCHITECTURE.md covering both DL-RES-007 (#339/#354/#355) and #356 local_assist on origin/main (2bdd9ee).",
+          "reason": "Verified merged ARCHITECTURE.md covering both DL-RES-007 (#339/#354/#355) and #356 local_assist under pinned decapod 0.208.0.",
           "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
-          "reviewed_diff_fingerprint": "bb80648dad6d8077e0f84b98e4f37711aceceb07f116c423ea3e472062de1c91",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
           "spec_material_hash": "c96a3fb10bbc55068acf9ee417bb56702337d649f75b8f9b377bc12b59d1a588"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Verified merged INTERFACES.md covering both #347/#354 composition interfaces and #356 local_assist interfaces on origin/main (2bdd9ee).",
+          "reason": "Verified merged INTERFACES.md covering both #347/#354 composition interfaces and #356 local_assist interfaces under pinned decapod 0.208.0.",
           "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
-          "reviewed_diff_fingerprint": "bb80648dad6d8077e0f84b98e4f37711aceceb07f116c423ea3e472062de1c91",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
           "spec_material_hash": "6b85d3defe80ca34b5641abbe94618d2f252000b1748d2d49a393630688c6b38"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Verified merged OPERATIONS.md on origin/main (2bdd9ee); operational procedures unchanged.",
+          "reason": "Verified merged OPERATIONS.md under pinned decapod 0.208.0; operational procedures unchanged.",
           "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
-          "reviewed_diff_fingerprint": "bb80648dad6d8077e0f84b98e4f37711aceceb07f116c423ea3e472062de1c91",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Verified merged SECURITY.md preserving #199, #186, #354, and #356 security invariants on origin/main (2bdd9ee).",
+          "reason": "Verified merged SECURITY.md preserving #199, #186, #354, and #356 security invariants under pinned decapod 0.208.0.",
           "reviewed_code_fingerprint": "309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5",
-          "reviewed_diff_fingerprint": "bb80648dad6d8077e0f84b98e4f37711aceceb07f116c423ea3e472062de1c91",
+          "reviewed_diff_fingerprint": "fdf65e9c888744f7f2d8bf75c3b8b81c4a53e73e4c99a179cabe9b091ae0ffe3",
           "spec_material_hash": "e6456b2cf735be626a82e35f62c7793885aa4488065e2a4383a3a8c800616e08"
         }
       ],
@@ -318,7 +327,7 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798862109Z"
+      "updated_at": "1798862633Z"
     },
     "trajectory": {
       "active_boundaries": [
