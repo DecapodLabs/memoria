@@ -91,7 +91,16 @@ pub const PRIVATE_BLANK_REPO_URL: &str =
 
 type Result<T> = std::result::Result<T, String>;
 
+fn env_clock_unix() -> Option<u64> {
+    std::env::var("MEMORIA_CLOCK_UNIX")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+}
+
 fn now_unix() -> u64 {
+    if let Some(ts) = env_clock_unix() {
+        return ts;
+    }
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -795,6 +804,8 @@ pub struct ScopedRememberRequest {
     #[serde(default)]
     pub source_revision: Option<String>,
     #[serde(default)]
+    pub source_time: Option<i64>,
+    #[serde(default)]
     pub owner_authorized: bool,
     #[serde(default)]
     pub owner_authorization: Option<OwnerAuthorization>,
@@ -834,6 +845,7 @@ impl From<RememberRequest> for ScopedRememberRequest {
             evidence_ref: None,
             asserted_by: r.asserted_by,
             source_revision: r.source_revision,
+            source_time: None,
             owner_authorized: false,
             owner_authorization: None,
         }
@@ -1275,7 +1287,19 @@ fn remember_attempt_with_opts(
         return Err("no readable content to save".into());
     }
 
+    let controlled_clock = env_clock_unix();
     let ts = req.time.unwrap_or_else(now_unix);
+    // Store knowledge timestamp (`known_at`) tracks when the store actually ingested the note:
+    // under a controlled store clock (`MEMORIA_CLOCK_UNIX`), a backdated `req.time` or
+    // `req.source_time` can NEVER move `known_at` earlier than ingestion (#317).
+    let known_ts = controlled_clock.unwrap_or(ts);
+    let source_time_ts = req.source_time.or_else(|| {
+        if controlled_clock.is_some() && req.time.is_some() && req.time != Some(known_ts) {
+            Some(ts as i64)
+        } else {
+            None
+        }
+    });
 
     let base_snapshot = Snapshot::load(&base)?;
     let (
@@ -1663,6 +1687,23 @@ fn remember_attempt_with_opts(
         None
     };
 
+    let mut bitemporal = BTreeMap::new();
+    let known_point = crate::bitemporal::TemporalPoint::exact(known_ts as i64);
+    let source_point = source_time_ts.map(crate::bitemporal::TemporalPoint::exact);
+    for &nid in &node_ids {
+        bitemporal.insert(
+            nid,
+            crate::bitemporal::BitemporalRecord {
+                temporal: crate::bitemporal::TemporalEnvelope {
+                    known_at: Some(known_point.clone()),
+                    source_time: source_point.clone(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        );
+    }
+
     let do_sync = req.sync.unwrap_or(true);
     let cap = Capture {
         version: VERSION,
@@ -1674,7 +1715,7 @@ fn remember_attempt_with_opts(
         rename_labels: BTreeMap::new(),
         attention: BTreeMap::new(),
         attachments: BTreeMap::new(),
-        bitemporal: BTreeMap::new(),
+        bitemporal,
         auxiliary,
         nodes,
         archive_now: None,
@@ -3579,6 +3620,7 @@ pub(crate) fn revise_scoped_with_client_context(
             evidence_ref: req.evidence_ref,
             asserted_by,
             source_revision: Some(source_rev),
+            source_time: None,
             owner_authorized: req.owner_authorized,
             owner_authorization: req.owner_authorization,
         },
@@ -4778,6 +4820,23 @@ pub fn status_via_backend(
     }))
 }
 
+/// Shared UTF-8 byte-boundary payload preparation for Glacier v2 backend capture & revision (#311).
+fn prepare_v2_payload_and_overflow(full_text: &str) -> Result<(String, Option<(String, Vec<u8>)>)> {
+    let decomp = crate::composition::decompose_faithful_payload_utf8(
+        full_text,
+        crate::composition::DecompositionKind::JointlyNecessaryFragments,
+    )?;
+    let inline = decomp.datagram_slices[0].clone();
+    if decomp.requires_overflow {
+        Ok((
+            inline,
+            Some((decomp.full_payload_sha256, full_text.as_bytes().to_vec())),
+        ))
+    } else {
+        Ok((inline, None))
+    }
+}
+
 /// Backend-agnostic `remember` implementation persisting Glacier v2 records + overflow blobs.
 pub fn remember_via_backend(
     backend: &dyn crate::storage_backend::MemoriaStorageBackend,
@@ -4825,19 +4884,8 @@ pub fn remember_via_backend(
         Some(t) if !body_text.starts_with(t) => format!("{t}: {body_text}"),
         _ => body_text.to_owned(),
     };
-    let (inline_payload, overflow) =
-        if full_text.len() > crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES {
-            let mut end = crate::scale_store::MAX_DATAGRAM_PAYLOAD_BYTES;
-            while end > 0 && !full_text.is_char_boundary(end) {
-                end -= 1;
-            }
-            (
-                full_text[..end].to_owned(),
-                Some(full_text.as_bytes().to_vec()),
-            )
-        } else {
-            (full_text, None)
-        };
+    let (inline_payload, overflow_prepared) = prepare_v2_payload_and_overflow(&full_text)?;
+    let overflow_bytes = overflow_prepared.as_ref().map(|(_, b)| b.as_slice());
     let rec = crate::scale_store::GlacierV2Record {
         record_id: crate::RecordId::generate(writer_id),
         legacy_id: None,
@@ -4865,7 +4913,7 @@ pub fn remember_via_backend(
         extra_terms: req.labels.clone(),
         ..Default::default()
     };
-    let receipt = backend.put_v2_record(writer_id, rec, overflow.as_deref(), &hints, "agent")?;
+    let receipt = backend.put_v2_record(writer_id, rec, overflow_bytes, &hints, "agent")?;
     Ok(json!({
         "status": "ok",
         "backend": backend.backend_kind().as_str(),
@@ -4903,18 +4951,33 @@ pub fn recall_via_backend(
         },
         None,
     )?;
-    let matches: Vec<Value> = hits
-        .into_iter()
-        .map(|r| {
-            json!({
-                "record_id": r.record_id.to_hex(),
-                "payload": r.payload,
-                "provenance": r.provenance,
-                "time_unix": r.time_unix,
-                "overflow_sha256": r.overflow_sha256,
-            })
-        })
-        .collect();
+    let mut matches: Vec<Value> = Vec::with_capacity(hits.len());
+    for r in hits {
+        let full_text = match r.overflow_sha256.as_deref() {
+            Some(sha) if !r.redacted => {
+                let bytes = backend.get_overflow_blob_verified(sha)?;
+                if bytes.len() as u64 != r.overflow_len {
+                    return Err(format!(
+                        "MEMORIA_OVERFLOW_CORRUPT: length mismatch for {sha}: expected {}, got {}",
+                        r.overflow_len,
+                        bytes.len()
+                    ));
+                }
+                String::from_utf8(bytes)
+                    .map_err(|e| format!("MEMORIA_OVERFLOW_INVALID_UTF8 ({sha}): {e}"))?
+            }
+            _ => r.payload.clone(),
+        };
+        matches.push(json!({
+            "record_id": r.record_id.to_hex(),
+            "payload": r.payload,
+            "full_text": full_text,
+            "provenance": r.provenance,
+            "time_unix": r.time_unix,
+            "overflow_sha256": r.overflow_sha256,
+            "overflow_len": r.overflow_len,
+        }));
+    }
     Ok(json!({
         "status": if matches.is_empty() { "abstained" } else { "ok" },
         "backend": backend.backend_kind().as_str(),
@@ -4922,7 +4985,9 @@ pub fn recall_via_backend(
     }))
 }
 
-/// Backend-agnostic `revise` implementation writing a superseding Glacier v2 record.
+/// Backend-agnostic `revise` implementation atomically superseding a Glacier v2 record while
+/// preserving complete UTF-8 replacements, clearing stale overflow on short replacements, and
+/// leaving the predecessor immutable for historical lookup (#311).
 pub fn revise_via_backend(
     backend: &dyn crate::storage_backend::MemoriaStorageBackend,
     req: &ReviseRequest,
@@ -4950,21 +5015,24 @@ pub fn revise_via_backend(
     let ts = now_unix();
     let new_id = crate::RecordId::generate("cloud-revise");
     let mut next_rec = prev.clone();
-    let decomp = crate::composition::decompose_faithful_payload_utf8(
-        &req.new_text,
-        crate::composition::DecompositionKind::JointlyNecessaryFragments,
-    )?;
+    let (inline_payload, overflow_prepared) = prepare_v2_payload_and_overflow(&req.new_text)?;
     next_rec.record_id = new_id;
     next_rec.time_unix = ts;
-    next_rec.payload = decomp.datagram_slices[0].clone();
-    let overflow_bytes = if decomp.requires_overflow {
-        next_rec.overflow_sha256 = Some(decomp.full_payload_sha256);
-        next_rec.overflow_len = req.new_text.len() as u64;
-        Some(req.new_text.as_bytes())
-    } else {
-        next_rec.overflow_sha256 = None;
-        next_rec.overflow_len = 0;
-        None
+    next_rec.payload = inline_payload;
+    if let Some(ref src) = req.source {
+        next_rec.provenance = src.clone();
+    }
+    let overflow_bytes = match &overflow_prepared {
+        Some((sha, bytes)) => {
+            next_rec.overflow_sha256 = Some(sha.clone());
+            next_rec.overflow_len = bytes.len() as u64;
+            Some(bytes.as_slice())
+        }
+        None => {
+            next_rec.overflow_sha256 = None;
+            next_rec.overflow_len = 0;
+            None
+        }
     };
     next_rec.bitemporal = Some(crate::scale_store::GlacierBitemporal {
         valid_from_unix: Some(ts),
@@ -4975,15 +5043,24 @@ pub fn revise_via_backend(
     });
     let hints = crate::storage_backend::RecordIndexHints {
         supersedes_id: Some(target_id.to_hex()),
+        extra_terms: req.labels.clone(),
         ..Default::default()
     };
-    let receipt =
-        backend.put_v2_record("cloud-revise", next_rec, overflow_bytes, &hints, "agent")?;
+    let receipt = backend.supersede_v2_record(
+        "cloud-revise",
+        target_id,
+        next_rec,
+        overflow_bytes,
+        &hints,
+        "agent",
+    )?;
     Ok(json!({
         "status": "ok",
         "backend": backend.backend_kind().as_str(),
         "record_id": receipt.record_id.to_hex(),
         "supersedes_record_id": target_id.to_hex(),
+        "overflow_sha256": receipt.overflow_sha256,
+        "overflow_len": overflow_prepared.as_ref().map(|(_, b)| b.len()).unwrap_or(0),
     }))
 }
 
@@ -4995,12 +5072,20 @@ pub fn get_via_backend(
     let id = crate::RecordId::from_hex(id_hex)?;
     match backend.get_v2_record(id)? {
         Some(rec) => {
-            let overflow_b64 = match rec.overflow_sha256.as_deref() {
+            let (overflow_b64, full_text) = match rec.overflow_sha256.as_deref() {
                 Some(sha) if !rec.redacted => {
                     let bytes = backend.get_overflow_blob_verified(sha)?;
-                    Some(crate::codec::base64_encode(&bytes))
+                    if bytes.len() as u64 != rec.overflow_len {
+                        return Err(format!(
+                            "MEMORIA_OVERFLOW_CORRUPT: length mismatch for {sha}: expected {}, got {}",
+                            rec.overflow_len,
+                            bytes.len()
+                        ));
+                    }
+                    let txt = String::from_utf8(bytes.clone()).ok();
+                    (Some(crate::codec::base64_encode(&bytes)), txt)
                 }
-                _ => None,
+                _ => (None, Some(rec.payload.clone())),
             };
             Ok(json!({
                 "status": "ok",
@@ -5008,6 +5093,7 @@ pub fn get_via_backend(
                 "found": true,
                 "record": rec,
                 "overflow_b64": overflow_b64,
+                "full_text": full_text,
             }))
         }
         None => Ok(json!({

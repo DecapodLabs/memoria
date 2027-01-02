@@ -19,7 +19,7 @@
 
 use crate::git_transport::{
     committer_ident_in, git_in_dir, git_in_dir_with_env, is_commit_ancestor, resolve_ref_opt,
-    validate_oid, validate_ref_name, RefCasOp, STAGING_SEQ,
+    validate_oid, validate_ref_name, GitBatchReader, RefCasOp, STAGING_SEQ,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -290,6 +290,19 @@ pub fn validate_store_id(store_id: &str) -> std::result::Result<String, String> 
         return Err(format!("INVALID_STORE_ID: '{store_id}'"));
     }
     Ok(trimmed.to_owned())
+}
+
+fn validate_tree_rel_path(rel_path: &str) -> std::result::Result<(), String> {
+    if rel_path.is_empty()
+        || rel_path.starts_with('/')
+        || rel_path.contains('\n')
+        || rel_path.contains('\r')
+        || rel_path.contains('\0')
+        || rel_path.split('/').any(|seg| seg.is_empty() || seg == "." || seg == "..")
+    {
+        return Err(format!("UNSAFE_TREE_PATH: '{rel_path}'"));
+    }
+    Ok(())
 }
 
 /// Discover an existing Git store layout purely via Git plumbing (`git rev-parse`).
@@ -842,6 +855,14 @@ impl EmbeddedGitStore {
         Ok(map)
     }
 
+    /// Open a scoped, daemonless `git cat-file --batch` reader against this repository (#359).
+    ///
+    /// Closing/dropping the reader terminates the child process cleanly and never mutates any
+    /// product ref, working tree, or index state.
+    pub fn open_batch_reader(&self) -> std::result::Result<GitBatchReader, String> {
+        GitBatchReader::open(&self.layout.repo_path)
+    }
+
     /// Read a file blob at `<commit_oid>:<path>` directly from the Git object database.
     pub fn read_blob_at(
         &self,
@@ -857,6 +878,36 @@ impl EmbeddedGitStore {
             Ok(bytes) => Ok(Some(bytes)),
             Err(_) => Ok(None),
         }
+    }
+
+    /// Read multiple file blobs at `<commit_oid>:<rel_path>` through a single scoped
+    /// `git cat-file --batch` subprocess instead of spawning one `git cat-file -p` per blob (#359).
+    ///
+    /// Preserves fail-closed commit OID validation, safe relative path validation, and zero
+    /// product repository disturbance. Missing or non-blob paths are omitted from the returned map.
+    pub fn read_blobs_at_commit_batch(
+        &self,
+        commit_oid: &str,
+        rel_paths: &[String],
+    ) -> std::result::Result<BTreeMap<String, Vec<u8>>, String> {
+        validate_oid(commit_oid)?;
+        for rel in rel_paths {
+            validate_tree_rel_path(rel)?;
+        }
+        let mut out = BTreeMap::new();
+        if rel_paths.is_empty() {
+            return Ok(out);
+        }
+        let mut reader = self.open_batch_reader()?;
+        for rel in rel_paths {
+            if out.contains_key(rel) {
+                continue;
+            }
+            if let Some(bytes) = reader.read_blob(commit_oid, rel)? {
+                out.insert(rel.clone(), bytes);
+            }
+        }
+        Ok(out)
     }
 
     /// List all blob paths in a commit tree under optional `subpath` (e.g. `"note-data/envelopes"`).

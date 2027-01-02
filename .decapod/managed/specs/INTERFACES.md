@@ -1,3 +1,12 @@
+## Additive Interfaces for Batched Git Reads, Correlated Portfolios, Strict Scope, `source_time`, and Glacier v2 Supersession (`#359`, `#360`, `#317`, `#311`)
+
+All extensions are strictly additive (`#[serde(default)]` / default trait methods) and preserve 100% struct-literal and wire compatibility for existing callers:
+- **`EmbeddedGitStore` batched readers (`crates/memoria-core/src/git_transport/embedded_store.rs`, `#359`):** Exports `EmbeddedGitStore::open_batch_reader(&self) -> Result<GitBatchReader, String>` and `EmbeddedGitStore::read_blobs_at_commit_batch(&self, commit_oid: &str, rel_paths: &[String]) -> Result<BTreeMap<String, Vec<u8>>, String>` with fail-closed `UNSAFE_TREE_PATH` and OID checks.
+- **`shared-origins` correlated portfolios (`crates/memoria-core/src/shared_origins.rs`, `src/mcp.rs`, `#360`):** Exports `CorrelatedPortfolioClause`, `CorrelatedOriginPortfolio`, `CorrelatedPortfolioEvaluation`, and pure consumer helper `simulate_correlated_portfolio_exclusion`; additively extends `SharedOriginRequest.portfolios`, `SharedOriginReport.portfolio_evaluations`, and native MCP `memoria_shared_origins` (`ALLOWED_SHARED_ORIGINS_ARGS` + JSON schema).
+- **`bitemporal-recall` strict scope & unknown-`known_at` reporting (`crates/memoria-core/src/bitemporal.rs`, `#360`, `#317`):** Additively extends `BitemporalRecallRequest.strict_scope: bool` (`default = false`, echoed in `query_coordinates.strict_scope`) and `exclusions.excluded_unknown_known_time` for legacy records lacking `known_at` under `as_of_known`.
+- **`remember` deterministic clock & `source_time` (`src/ops.rs`, `src/mcp.rs`, `#317`):** Honors `MEMORIA_CLOCK_UNIX` for controlled store ingestion timestamps and additively accepts `source_time: Option<i64>` on `ScopedRememberRequest` / CLI `remember` / MCP `memoria_remember` (`ALLOWED_REMEMBER_ARGS`) without ever moving `known_at` earlier than ingestion.
+- **Storage backend overflow indexing & atomic supersession (`crates/memoria-core/src/storage_backend.rs`, `src/ops.rs`, `#311`):** Exports `RecordLookupRow::from_v2_record_with_overflow` and `MemoriaStorageBackend::supersede_v2_record`; `revise_via_backend` additively emits `overflow_sha256` and `overflow_len`, and `recall_via_backend` / `get_via_backend` additively emit verified `full_text` alongside inline `payload`.
+
 ## Context-Preserving Composition & Embedded Git Store Interfaces (`#347`, `#354`, `#339`)
 
 Advertised identically under `"composition"` (`contract_version: "memoria.composition.v1"`) in `memoria discover` (`crates/memoria-core/src/store.rs`), `MemoriaEngine::info()` / `core_info()` (`crates/memoria-core/src/engine.rs`), and `memoria mcp schema` (`src/mcp.rs`), preserving 100% backward compatibility with all legacy commands, MCP tools, and 256-byte datagrams:
@@ -377,7 +386,7 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5`
+- Repository signal fingerprint: `9fff8d8fa0d8327cd9a896af9a666363b24273103f8430e1a8c66a7dc66809cb`
 - Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (71 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (78 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

@@ -1231,6 +1231,19 @@ impl RecordLookupRow {
         rec: &GlacierV2Record,
         hints: &RecordIndexHints,
     ) -> Result<Self> {
+        Self::from_v2_record_with_overflow(writer_id, object_key, rec, None, hints)
+    }
+
+    /// Derive a canonical lookup row from a validated `GlacierV2Record` and optional verified
+    /// UTF-8 overflow body so tail-only tokens beyond the 240-byte inline datagram prefix remain
+    /// searchable (#311).
+    pub fn from_v2_record_with_overflow(
+        writer_id: &str,
+        object_key: &str,
+        rec: &GlacierV2Record,
+        overflow_bytes: Option<&[u8]>,
+        hints: &RecordIndexHints,
+    ) -> Result<Self> {
         rec.validate()?;
         let sensitivity = rec.sensitivity()?.map(|s| s as u8);
         let (status, valid_from_unix, valid_until_unix, recorded_at_unix) =
@@ -1246,6 +1259,13 @@ impl RecordLookupRow {
             };
 
         let mut terms_set: BTreeSet<String> = normalize_words(&rec.payload).into_iter().collect();
+        if let Some(ov) = overflow_bytes {
+            if let Ok(full_text) = std::str::from_utf8(ov) {
+                for w in normalize_words(full_text) {
+                    terms_set.insert(w);
+                }
+            }
+        }
         if let Some(ref title) = hints.title {
             for w in normalize_words(title) {
                 terms_set.insert(w);
@@ -1256,7 +1276,7 @@ impl RecordLookupRow {
                 terms_set.insert(w);
             }
         }
-        let search_terms: Vec<String> = terms_set.into_iter().take(128).collect();
+        let search_terms: Vec<String> = terms_set.into_iter().take(4096).collect();
 
         Ok(Self {
             record_id: rec.record_id,
@@ -2005,7 +2025,13 @@ pub trait MemoriaStorageBackend: Send + Sync {
         let seg_sha = seg_obj.content_sha256.clone();
         objects.push(seg_obj);
 
-        let index_row = RecordLookupRow::from_v2_record(&clean_writer, &seg_key, &rec, hints)?;
+        let index_row = RecordLookupRow::from_v2_record_with_overflow(
+            &clean_writer,
+            &seg_key,
+            &rec,
+            overflow_bytes,
+            hints,
+        )?;
         let writer_ref = format!("refs/memoria/writers/{clean_writer}");
         let prev = self.get_ref(&writer_ref)?;
         let ref_op = StorageRefCasOp::Update {
@@ -2043,7 +2069,144 @@ pub trait MemoriaStorageBackend: Send + Sync {
         })
     }
 
+    /// Atomically supersede an existing `target_id` with `replacement` (plus optional full UTF-8
+    /// overflow blob), clearing stale overflow on short replacements, preserving `target_id`'s
+    /// original immutable segment/overflow objects for historical lookup, marking `target_id`'s
+    /// lookup row `Superseded` so old-tail current queries exclude it, and enforcing single-winner
+    /// CAS via `refs/memoria/records/<target_hex>/superseded` against competing successors (#311).
+    fn supersede_v2_record(
+        &self,
+        writer_id: &str,
+        target_id: RecordId,
+        mut replacement: GlacierV2Record,
+        overflow_bytes: Option<&[u8]>,
+        hints: &RecordIndexHints,
+        actor: &str,
+    ) -> Result<NativeCaptureReceipt> {
+        let clean_writer = sanitize_writer_id(writer_id)?;
+        let target_hex = target_id.to_hex();
+        let target_resp = self.read_batch(&ReadLookupRequest {
+            record_query: Some(RecordLookupQuery {
+                record_ids: vec![target_id],
+                include_withdrawn: true,
+                include_redacted: true,
+                limit: 8,
+                include_objects: true,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })?;
+        let mut target_row = target_resp
+            .records
+            .into_iter()
+            .find(|r| r.record_id == target_id)
+            .ok_or_else(|| format!("target record '{target_hex}' not found"))?;
+        if target_row.redacted {
+            return Err(format!(
+                "MEMORIA_TARGET_REDACTED: target record '{target_hex}' is redacted and cannot be superseded"
+            ));
+        }
+        if target_row.status == GlacierBitemporalStatus::Superseded {
+            return Err(format!(
+                "MEMORIA_TARGET_ALREADY_SUPERSEDED: target record '{target_hex}' already has an accepted successor"
+            ));
+        }
+        target_row.status = GlacierBitemporalStatus::Superseded;
+
+        let mut objects = Vec::with_capacity(2);
+        let mut overflow_sha = None;
+        if let Some(blob) = overflow_bytes {
+            let sha = sha256_hex(blob);
+            let overflow_key = format!("aux/{}/{sha}.blob", &sha[..2]);
+            let obj = BinaryObjectRecord::new(
+                overflow_key,
+                StoredObjectKind::OverflowBlob,
+                blob.to_vec(),
+            )?;
+            replacement.overflow_sha256 = Some(sha.clone());
+            replacement.overflow_len = blob.len() as u64;
+            overflow_sha = Some(sha);
+            objects.push(obj);
+        } else {
+            replacement.overflow_sha256 = None;
+            replacement.overflow_len = 0;
+        }
+        replacement.validate()?;
+
+        let seg_key = format!(
+            "active/writers/{clean_writer}/{}.seg",
+            replacement.record_id.to_hex()
+        );
+        let seg_bytes = encode_v2_records(&[replacement.clone()]);
+        let seg_obj =
+            BinaryObjectRecord::new(&seg_key, StoredObjectKind::GlacierV2Segment, seg_bytes)?;
+        let seg_sha = seg_obj.content_sha256.clone();
+        objects.push(seg_obj);
+
+        let mut next_hints = hints.clone();
+        if next_hints.supersedes_id.is_none() {
+            next_hints.supersedes_id = Some(target_hex.clone());
+        }
+        let new_row = RecordLookupRow::from_v2_record_with_overflow(
+            &clean_writer,
+            &seg_key,
+            &replacement,
+            overflow_bytes,
+            &next_hints,
+        )?;
+
+        let writer_ref = format!("refs/memoria/writers/{clean_writer}");
+        let prev = self.get_ref(&writer_ref)?;
+        let writer_ref_op = StorageRefCasOp::Update {
+            ref_name: writer_ref.clone(),
+            new_oid: seg_sha.clone(),
+            expected_oid: prev.as_ref().map(|r| r.target_oid.clone()),
+            expected_generation: prev.as_ref().map(|r| r.generation),
+        };
+        let supersede_ref = format!("refs/memoria/records/{target_hex}/superseded");
+        let supersede_ref_op = StorageRefCasOp::Update {
+            ref_name: supersede_ref,
+            new_oid: seg_sha.clone(),
+            expected_oid: None,
+            expected_generation: None,
+        };
+
+        let commit = self.commit_atomic(&AtomicCommitRequest {
+            objects,
+            ref_ops: vec![writer_ref_op, supersede_ref_op],
+            index_rows: vec![new_row, target_row],
+            actor: actor.to_owned(),
+            message: format!(
+                "memoria supersede v2 {} -> {}",
+                target_hex,
+                replacement.record_id.to_hex()
+            ),
+            ..Default::default()
+        })?;
+        let ref_generation = commit
+            .refs
+            .iter()
+            .find(|r| r.ref_name == writer_ref)
+            .map(|r| r.generation)
+            .unwrap_or(1);
+
+        Ok(NativeCaptureReceipt {
+            backend: self.backend_kind(),
+            record_id: replacement.record_id,
+            writer_id: clean_writer,
+            object_key: seg_key,
+            content_sha256: seg_sha,
+            overflow_sha256: overflow_sha,
+            writer_ref,
+            ref_generation,
+            bytes_written: commit.bytes_written,
+        })
+    }
+
     /// Execute a fail-closed 1-RTT Glacier v2 lookup and decode all matching binary segments.
+    /// When `query.words` is non-empty and candidate records reference overflow blobs, verifies
+    /// and inspects the full content-addressed overflow body instead of stopping at the 240-byte
+    /// inline prefix (#311).
     fn query_v2_records(
         &self,
         query: &GlacierV2Query<'_>,
@@ -2081,27 +2244,90 @@ pub trait MemoriaStorageBackend: Send + Sync {
             objs_by_key.insert(obj.object_key.as_str(), obj);
         }
 
-        let mut by_id: BTreeMap<RecordId, GlacierV2Record> = BTreeMap::new();
+        let mut decoded_candidates: Vec<(RecordLookupRow, GlacierV2Record)> = Vec::new();
         let mut redacted_ids: HashSet<RecordId> = HashSet::new();
+        let mut overflow_shas_needed: BTreeSet<String> = BTreeSet::new();
+
         for row in &resp.records {
             if row.redacted {
                 redacted_ids.insert(row.record_id);
+            }
+            if !query.include_withdrawn && row.status != GlacierBitemporalStatus::Active {
+                continue;
             }
             let Some(obj) = objs_by_key.get(row.object_key.as_str()) else {
                 continue;
             };
             for rec in decode_v2_records(&obj.bytes)? {
+                if rec.record_id != row.record_id {
+                    continue;
+                }
                 if rec.redacted {
                     redacted_ids.insert(rec.record_id);
                 }
-                if !record_matches_v2(&rec, query) {
-                    continue;
-                }
-                match by_id.get(&rec.record_id) {
-                    Some(prev) if prev.redacted && !rec.redacted => {}
-                    _ => {
-                        by_id.insert(rec.record_id, rec);
+                if !query.words.is_empty() && !rec.redacted {
+                    if let Some(ref sha) = rec.overflow_sha256 {
+                        validate_sha256_hex("overflow_sha256", sha)?;
+                        overflow_shas_needed.insert(sha.clone());
                     }
+                }
+                decoded_candidates.push((row.clone(), rec));
+            }
+        }
+
+        // Batch-fetch and SHA-256-verify any overflow blobs required for full-body word matching (#311).
+        let mut overflow_texts: BTreeMap<String, String> = BTreeMap::new();
+        if !overflow_shas_needed.is_empty() {
+            let keys: Vec<String> = overflow_shas_needed
+                .iter()
+                .map(|sha| format!("aux/{}/{sha}.blob", &sha[..2]))
+                .collect();
+            let shas: Vec<String> = overflow_shas_needed.iter().cloned().collect();
+            let ov_resp = self.read_batch(&ReadLookupRequest {
+                object_keys: keys,
+                object_sha256s: shas,
+                ..Default::default()
+            })?;
+            let mut by_sha: BTreeMap<String, BinaryObjectRecord> = BTreeMap::new();
+            for obj in ov_resp.objects {
+                obj.verify()?;
+                by_sha.insert(obj.content_sha256.clone(), obj);
+            }
+            for sha in &overflow_shas_needed {
+                let obj = by_sha.get(sha).ok_or_else(|| {
+                    format!("MEMORIA_OVERFLOW_MISSING: missing verified overflow blob {sha}")
+                })?;
+                let text = std::str::from_utf8(&obj.bytes)
+                    .map_err(|e| format!("MEMORIA_OVERFLOW_INVALID_UTF8 ({sha}): {e}"))?;
+                overflow_texts.insert(sha.clone(), text.to_owned());
+            }
+        }
+
+        let mut by_id: BTreeMap<RecordId, GlacierV2Record> = BTreeMap::new();
+        for (_row, rec) in decoded_candidates {
+            let full_text = match rec.overflow_sha256.as_deref() {
+                Some(sha) if !query.words.is_empty() && !rec.redacted => {
+                    let txt = overflow_texts.get(sha).ok_or_else(|| {
+                        format!("MEMORIA_OVERFLOW_MISSING: missing verified overflow blob {sha}")
+                    })?;
+                    if txt.len() as u64 != rec.overflow_len {
+                        return Err(format!(
+                            "MEMORIA_OVERFLOW_CORRUPT: length mismatch for {sha}: expected {}, got {}",
+                            rec.overflow_len,
+                            txt.len()
+                        ));
+                    }
+                    Some(txt.as_str())
+                }
+                _ => None,
+            };
+            if !record_matches_v2_with_overflow(&rec, full_text, query) {
+                continue;
+            }
+            match by_id.get(&rec.record_id) {
+                Some(prev) if prev.redacted && !rec.redacted => {}
+                _ => {
+                    by_id.insert(rec.record_id, rec);
                 }
             }
         }
@@ -2219,7 +2445,11 @@ impl<B: MemoriaStorageBackend + ?Sized> MemoriaStorageBackend for Arc<B> {
     }
 }
 
-fn record_matches_v2(rec: &GlacierV2Record, q: &GlacierV2Query<'_>) -> bool {
+fn record_matches_v2_with_overflow(
+    rec: &GlacierV2Record,
+    overflow_text: Option<&str>,
+    q: &GlacierV2Query<'_>,
+) -> bool {
     if !q.include_redacted && rec.redacted {
         return false;
     }
@@ -2259,7 +2489,12 @@ fn record_matches_v2(rec: &GlacierV2Record, q: &GlacierV2Query<'_>) -> bool {
         }
     }
     if !q.words.is_empty() {
-        let rec_words: HashSet<String> = normalize_words(&rec.payload).into_iter().collect();
+        let mut rec_words: HashSet<String> = normalize_words(&rec.payload).into_iter().collect();
+        if let Some(full) = overflow_text {
+            for w in normalize_words(full) {
+                rec_words.insert(w);
+            }
+        }
         for w in &q.words {
             for nw in normalize_words(w) {
                 if !rec_words.contains(&nw) {
@@ -4579,7 +4814,7 @@ impl MemoriaStorageBackend for GitFsBackend {
                 // Fallback scan over raw Glacier v2 segments written directly via ScaleStore.
                 let store = ScaleStore::open(&self.scale_root)?;
                 let mut stats = Default::default();
-                let mut segs = store.load_all_v2_writer_segments(&mut stats)?;
+                let segs = store.load_all_v2_writer_segments(&mut stats)?;
                 let words_refs: Vec<&str> = rq.terms.iter().map(String::as_str).collect();
                 let max_sens = rq
                     .max_sensitivity
@@ -4599,22 +4834,53 @@ impl MemoriaStorageBackend for GitFsBackend {
                     as_of_unix: rq.as_of_unix,
                     limit: rq.limit,
                 };
-                segs.retain(|r| {
-                    (id_filter.is_empty() || id_filter.contains(&r.record_id))
-                        && record_matches_v2(r, &gq)
-                });
+                let mut matched_segs: Vec<(GlacierV2Record, Option<Vec<u8>>)> = Vec::new();
+                for r in segs {
+                    if !id_filter.is_empty() && !id_filter.contains(&r.record_id) {
+                        continue;
+                    }
+                    let ov_bytes = if !gq.words.is_empty() && !r.redacted {
+                        if let Some(ref sha) = r.overflow_sha256 {
+                            validate_sha256_hex("overflow_sha256", sha)?;
+                            let ov_key = format!("aux/{}/{sha}.blob", &sha[..2]);
+                            let (ov_obj, _) = self.read_object_record(&ov_key)?.ok_or_else(|| {
+                                format!("MEMORIA_OVERFLOW_MISSING: missing verified overflow blob {sha}")
+                            })?;
+                            ov_obj.verify()?;
+                            if ov_obj.content_sha256 != *sha || ov_obj.bytes.len() as u64 != r.overflow_len {
+                                return Err(format!("MEMORIA_OVERFLOW_CORRUPT: digest/length mismatch for {sha}"));
+                            }
+                            Some(ov_obj.bytes)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    let ov_str = ov_bytes
+                        .as_deref()
+                        .map(|b| {
+                            std::str::from_utf8(b)
+                                .map_err(|e| format!("MEMORIA_OVERFLOW_INVALID_UTF8: {e}"))
+                        })
+                        .transpose()?;
+                    if record_matches_v2_with_overflow(&r, ov_str, &gq) {
+                        matched_segs.push((r, ov_bytes));
+                    }
+                }
                 let writers_dir = self.scale_root.join("active/writers");
-                for rec in segs {
+                for (rec, ov_bytes) in matched_segs {
                     let seg_name = format!("{}.seg", rec.record_id.to_hex());
                     if let Ok(entries) = fs::read_dir(&writers_dir) {
                         for ent in entries.flatten() {
                             if ent.path().join(&seg_name).is_file() {
                                 let w = ent.file_name().to_string_lossy().to_string();
                                 let obj_key = format!("active/writers/{w}/{seg_name}");
-                                let row = RecordLookupRow::from_v2_record(
+                                let row = RecordLookupRow::from_v2_record_with_overflow(
                                     &w,
                                     &obj_key,
                                     &rec,
+                                    ov_bytes.as_deref(),
                                     &RecordIndexHints::default(),
                                 )?;
                                 matched_records.push(row);

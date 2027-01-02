@@ -280,26 +280,42 @@ pub struct ReconciledOperationReport {
     pub distinct_digests_observed: Vec<String>,
 }
 
-/// Load all canonical [`ContributionEnvelope`] JSON objects committed in `commit_oid`.
+/// Load all canonical [`ContributionEnvelope`] JSON objects committed in `commit_oid` using a
+/// single batched `git cat-file --batch` reader (#359) while preserving exact per-member wire
+/// datagram and overflow SHA-256 verification.
 pub fn load_envelopes_from_commit(
     store: &EmbeddedGitStore,
     commit_oid: &str,
 ) -> Result<Vec<ContributionEnvelope>, String> {
     let paths = store.list_tree_paths(commit_oid, Some(ENVELOPES_DIR))?;
-    let mut out = Vec::new();
-    for path in paths {
-        if !path.ends_with(".json") {
-            continue;
-        }
-        let Some(bytes) = store.read_blob_at(commit_oid, &path)? else {
+    let env_paths: Vec<String> = paths
+        .into_iter()
+        .filter(|path| path.ends_with(".json"))
+        .collect();
+    if env_paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut reader = store.open_batch_reader()?;
+    load_envelopes_with_reader(&mut reader, commit_oid, &env_paths)
+}
+
+fn load_envelopes_with_reader(
+    reader: &mut crate::git_transport::GitBatchReader,
+    commit_oid: &str,
+    env_paths: &[String],
+) -> Result<Vec<ContributionEnvelope>, String> {
+    let mut out = Vec::with_capacity(env_paths.len());
+    for path in env_paths {
+        let Some(bytes) = reader.read_blob(commit_oid, path)? else {
             return Err(format!("MISSING_ENVELOPE_BLOB: {commit_oid}:{path}"));
         };
         let env: ContributionEnvelope = serde_json::from_slice(&bytes)
             .map_err(|e| format!("CORRUPT_ENVELOPE_JSON at {path}: {e}"))?;
-        // Independently verify every member's wire datagram & overflow blob presence/SHA-256!
+        // Independently verify every member's wire datagram & overflow blob presence/SHA-256
+        // through the same batched Git object stream!
         for m in &env.members {
             let dg_path = format!("{DATAGRAMS_DIR}/{}.bin", m.record_id.to_hex());
-            let Some(dg_bytes) = store.read_blob_at(commit_oid, &dg_path)? else {
+            let Some(dg_bytes) = reader.read_blob(commit_oid, &dg_path)? else {
                 return Err(format!(
                     "MISSING_DATAGRAM_OBJECT: op {} missing {dg_path}",
                     env.op_id
@@ -314,8 +330,14 @@ pub fn load_envelopes_from_commit(
                 ));
             }
             if let Some(ref osha) = m.overflow_sha256 {
+                if osha.len() < 2 {
+                    return Err(format!(
+                        "CORRUPT_OVERFLOW_OBJECT: op {} record {} invalid overflow sha256",
+                        env.op_id, m.record_id
+                    ));
+                }
                 let ov_path = format!("{OVERFLOW_DIR}/{}/{osha}.blob", &osha[..2]);
-                let Some(ov_bytes) = store.read_blob_at(commit_oid, &ov_path)? else {
+                let Some(ov_bytes) = reader.read_blob(commit_oid, &ov_path)? else {
                     return Err(format!(
                         "MISSING_OVERFLOW_OBJECT: op {} record {} missing {ov_path}",
                         env.op_id, m.record_id
@@ -334,15 +356,39 @@ pub fn load_envelopes_from_commit(
     Ok(out)
 }
 
-fn load_exclusive_invariants(
+fn load_commit_rollup_base_batched(
     store: &EmbeddedGitStore,
     commit_oid: &str,
-) -> Result<BTreeMap<String, String>, String> {
-    match store.read_blob_at(commit_oid, INVARIANT_STATE_PATH)? {
-        None => Ok(BTreeMap::new()),
+) -> Result<
+    (
+        Vec<ContributionEnvelope>,
+        BTreeMap<String, String>,
+        Vec<RejectedConditionalMutation>,
+    ),
+    String,
+> {
+    let env_paths: Vec<String> = store
+        .list_tree_paths(commit_oid, Some(ENVELOPES_DIR))?
+        .into_iter()
+        .filter(|path| path.ends_with(".json"))
+        .collect();
+    let mut reader = store.open_batch_reader()?;
+    let envelopes = if env_paths.is_empty() {
+        Vec::new()
+    } else {
+        load_envelopes_with_reader(&mut reader, commit_oid, &env_paths)?
+    };
+    let invariants = match reader.read_blob(commit_oid, INVARIANT_STATE_PATH)? {
+        None => BTreeMap::new(),
         Some(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|e| format!("CORRUPT_INVARIANT_STATE: {e}")),
-    }
+            .map_err(|e| format!("CORRUPT_INVARIANT_STATE: {e}"))?,
+    };
+    let rejected = match reader.read_blob(commit_oid, REJECTED_CONDITIONAL_PATH)? {
+        None => Vec::new(),
+        Some(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|e| format!("CORRUPT_REJECTED_CONDITIONALS: {e}"))?,
+    };
+    Ok((envelopes, invariants, rejected))
 }
 
 fn load_rejected_conditionals(
@@ -731,12 +777,13 @@ pub fn rollup_writers_to_accepted(
         let mut already_accepted_keys: BTreeSet<(String, String)> = BTreeSet::new();
 
         if let Some(ref base_oid) = base_accepted_oid {
-            existing_envelopes = load_envelopes_from_commit(store, base_oid)?;
+            let (envs, invs, rejs) = load_commit_rollup_base_batched(store, base_oid)?;
+            existing_envelopes = envs;
             for e in &existing_envelopes {
                 already_accepted_keys.insert((e.op_id.clone(), e.canonical_body_sha256()));
             }
-            exclusive_invariants = load_exclusive_invariants(store, base_oid)?;
-            for rc in load_rejected_conditionals(store, base_oid)? {
+            exclusive_invariants = invs;
+            for rc in rejs {
                 rejected_conditionals.insert((rc.op_id.clone(), rc.canonical_body_sha256.clone()), rc);
             }
         }

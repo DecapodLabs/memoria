@@ -1293,6 +1293,18 @@ pub fn withdraw_logical_assertion_local(
         bitemporal.insert(mid, bt);
         attention.insert(mid, Attention::Dismissed);
     }
+    // Bind the withdrawal notice's own `known_at` to `ts_i64` so retrospective bitemporal
+    // queries before withdrawal cannot leak future withdrawal notices (#317).
+    bitemporal.insert(
+        notice_id,
+        BitemporalRecord {
+            temporal: crate::bitemporal::TemporalEnvelope {
+                known_at: Some(crate::bitemporal::TemporalPoint::exact(ts_i64)),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
 
     // Inherit target root's sensitivity ceiling (defaulting to Internal=1) so withdrawal
     // notices never downgrade restricted visibility ceilings.

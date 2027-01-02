@@ -574,3 +574,149 @@ fn embedded_354_two_worktrees_two_clones_and_isolated_sidecar_parity() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn embedded_359_batched_blob_reads_parity_fail_closed_and_invariance() {
+    use memoria_core::composition::replication::load_envelopes_from_commit;
+    use std::collections::BTreeMap;
+
+    let root = temp_dir("batch-359");
+    let proj = root.join("project");
+    fs::create_dir_all(&proj).unwrap();
+
+    run_git(&proj, &["init", "-b", "main"]);
+    run_git(&proj, &["config", "user.name", "Batch Verifier"]);
+    run_git(&proj, &["config", "user.email", "batch@example.invalid"]);
+    fs::write(proj.join("README.md"), "product readme\n").unwrap();
+    run_git(&proj, &["add", "."]);
+    run_git(&proj, &["commit", "-m", "initial product commit"]);
+    // Leave dirty working tree sentinel to confirm zero disturbance on batched reads too!
+    fs::write(proj.join("dirty.txt"), "untracked sentinel 359\n").unwrap();
+    let before = snapshot_product_repo(&proj).unwrap();
+
+    let store = EmbeddedGitStore::open(EmbeddedGitStoreConfig {
+        repo_path: proj.clone(),
+        ref_prefix: "refs/memoria/embedded/batch359".into(),
+        store_id: "store-batch-359".into(),
+        placement: StoragePlacementMode::EmbeddedProjectGit,
+        transport: None,
+        host_state_dir: None,
+    })
+    .unwrap();
+    let schema = two_world_schema();
+
+    // Write 12 envelopes (mixing short <=240B and long >240B multibyte overflow payloads!).
+    let long_utf8 = format!(
+        "Batch359 multilingual prefix {} 🚀🧪 café\u{0301} tail_token_359_verified",
+        "漢字テストデータ".repeat(18)
+    );
+    assert!(long_utf8.len() > 240);
+    for i in 0..12u32 {
+        let writer = format!("w{}", i % 4);
+        let body = if i % 3 == 0 {
+            format!("{long_utf8} #{i}")
+        } else {
+            format!("short observation #{i} for batched read parity")
+        };
+        let env = make_envelope(
+            "store-batch-359",
+            &format!("op-batch-{i:02}"),
+            &writer,
+            RecordId::from_u32(1000 + i),
+            "batch_claim",
+            vec![(i % 2)],
+            &body,
+        );
+        write_contribution_to_lane(
+            &store,
+            &ComposeWriteRequest {
+                envelope: env,
+                context_schema: Some(schema.clone()),
+                publish_remote: false,
+                max_same_lane_retries: 2,
+            },
+        )
+        .unwrap();
+    }
+
+    let rollup = rollup_writers_to_accepted(
+        &store,
+        &ComposeRollupRequest {
+            context_schema: schema.clone(),
+            writer_ids: Vec::new(),
+            fetch_remote: false,
+            publish_remote: false,
+            max_cas_retries: 3,
+        },
+    )
+    .unwrap();
+    assert_eq!(rollup.admitted_op_ids.len(), 12);
+    let commit = &rollup.accepted_commit_oid;
+
+    // 1. Exact byte-for-byte parity between `read_blobs_at_commit_batch` and per-blob `read_blob_at`,
+    //    including duplicate paths, missing paths omitted, and empty slice handling!
+    let all_paths = store.list_tree_paths(commit, Some("note-data")).unwrap();
+    assert!(all_paths.len() >= 24, "expected envelopes + datagrams + overflow blobs");
+    let mut query_paths = all_paths.clone();
+    query_paths.push(all_paths[0].clone()); // duplicate
+    query_paths.push("note-data/does-not-exist.bin".to_owned()); // missing
+
+    let batched = store.read_blobs_at_commit_batch(commit, &query_paths).unwrap();
+    assert!(!batched.contains_key("note-data/does-not-exist.bin"));
+    let mut single_expected: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    for p in &all_paths {
+        let bytes = store.read_blob_at(commit, p).unwrap().unwrap();
+        single_expected.insert(p.clone(), bytes);
+    }
+    assert_eq!(
+        batched, single_expected,
+        "batched GitBatchReader output must be byte-identical to single read_blob_at"
+    );
+    assert!(store.read_blobs_at_commit_batch(commit, &[]).unwrap().is_empty());
+
+    // 2. Fail-closed path & OID validation on `read_blobs_at_commit_batch`!
+    for bad_path in ["", "../escape", "/abs/path", "note-data/bad\npath", "a/./b"] {
+        let err = store
+            .read_blobs_at_commit_batch(commit, &[bad_path.to_owned()])
+            .unwrap_err();
+        assert!(err.contains("UNSAFE_TREE_PATH"), "bad_path={bad_path:?} got {err}");
+    }
+    assert!(store.read_blobs_at_commit_batch("not-a-valid-oid", &[]).is_err());
+
+    // 3. `load_envelopes_from_commit` via batched reader decodes all 12 envelopes identically and
+    //    fails closed on missing or corrupted datagram / overflow objects!
+    let envs = load_envelopes_from_commit(&store, commit).unwrap();
+    assert_eq!(envs.len(), 12);
+
+    // Stage a commit with an envelope whose datagram blob is corrupted -> must fail closed!
+    let mut bad_dg_files: Vec<(String, Vec<u8>)> = single_expected
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let dg_entry = bad_dg_files
+        .iter_mut()
+        .find(|(k, _)| k.starts_with("note-data/datagrams/"))
+        .unwrap();
+    dg_entry.1[0] ^= 0xFF;
+    let corrupt_dg_commit = store
+        .stage_exact_tree_with_parents(Some(commit), &[], &bad_dg_files, "corrupt dg test")
+        .unwrap();
+    let dg_err = load_envelopes_from_commit(&store, &corrupt_dg_commit).unwrap_err();
+    assert!(dg_err.contains("CORRUPT_DATAGRAM_OBJECT"), "got {dg_err}");
+
+    // Stage a commit missing an overflow blob -> must fail closed!
+    let missing_ov_files: Vec<(String, Vec<u8>)> = single_expected
+        .iter()
+        .filter(|(k, _)| !k.starts_with("note-data/overflow/"))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let missing_ov_commit = store
+        .stage_exact_tree_with_parents(Some(commit), &[], &missing_ov_files, "missing ov test")
+        .unwrap();
+    let ov_err = load_envelopes_from_commit(&store, &missing_ov_commit).unwrap_err();
+    assert!(ov_err.contains("MISSING_OVERFLOW_OBJECT"), "got {ov_err}");
+
+    // 4. Zero disturbance to product checkout!
+    assert_eq!(before, snapshot_product_repo(&proj).unwrap());
+    let _ = fs::remove_dir_all(&root);
+}
