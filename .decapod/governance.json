@@ -1,8 +1,13 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "096912491e494a62a7fabbfce930b0f9dd31848b",
+    "accepted_commit": "435176d30847ce8cb2a813a3d87c435e464ad626",
     "unresolved": {
+      "claim:claim:delivery-preview-ack-326": {
+        "falsifier": "Any dropped or truncated preview suppresses an omitted record or inflates delivered/saved counts, any repeated ack double-counts, any stale/cross-session/cross-epoch/reset-scope/mismatched ack succeeds, pending state grows unboundedly, or existing memoria-core/qualification tests fail.",
+        "statement": "SessionDeliveryLedger provides read-only preview_delivery, bounded prepare_delivery, cancel_delivery, reset_scope, and atomic fail-closed acknowledge_delivery/record_accepted_delivery while preserving synchronous filter_delivery so dropped or truncated previews keep unaccepted corrections eligible without inflating delivered or saved counts (#326).",
+        "status": "open"
+      },
       "claim:claim:embeddable-core-181": {
         "falsifier": "Any required symbol missing, any Decapod dependency or manifest leak in memoria-core, any bare-repo/partial-clone/CAS failure, or any packaging/release.py allowlist or cargo package failure.",
         "statement": "memoria-core v0.2.0 is a standalone publishable pure-Git library crate with zero Decapod dependencies, exporting all required downstream symbols (DatagramPlane, RecordId, codec::sha256_hex, git_transport::*, scale_store::*) and supporting bare repos, blobless partial clone, scoped GitBatchReader, multi-ref CAS, and multi-parent writer rollups.",
@@ -140,36 +145,65 @@
     }
   },
   "change": {
-    "id": "pr-mem326-delivery-preview-ack",
-    "base_commit": "096912491e494a62a7fabbfce930b0f9dd31848b",
+    "id": "change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+    "base_commit": "435176d30847ce8cb2a813a3d87c435e464ad626",
     "target_base": "origin/main"
   },
   "claims": {
-    "claim:delivery-preview-ack-326": {
-      "statement": "SessionDeliveryLedger provides read-only preview_delivery, bounded prepare_delivery, cancel_delivery, reset_scope, and atomic fail-closed acknowledge_delivery/record_accepted_delivery while preserving synchronous filter_delivery so dropped or truncated previews keep unaccepted corrections eligible without inflating delivered or saved counts (#326).",
-      "falsifier": "Any dropped or truncated preview suppresses an omitted record or inflates delivered/saved counts, any repeated ack double-counts, any stale/cross-session/cross-epoch/reset-scope/mismatched ack succeeds, pending state grows unboundedly, or existing memoria-core/qualification tests fail.",
-      "status": "open"
+    "local-model-assist-356": {
+      "statement": "Optional read-only loopback local model-assisted retrieval, cold handoff, and bounded extraction qualify against matched-budget deterministic baselines while preserving canonical Git immutability, model-free rank.bin (MEMR0002), pre-filter confidentiality, conflict retention, capability/dimension fail-closed guards, and cross-repo isolation (#356).",
+      "falsifier": "Any canonical Git write or rank.bin mutation, any remote/non-loopback egress, any excluded/revoked/withdrawn/redacted/superseded/cross-repo canary leak into model prompts or accepted outputs, any collapsed TruthIndex contradiction or weakened correction-over-summary priority, any accepted text-gen/embedding mismatch or 384-vs-768 dim mismatch, any added Cargo dependency, or any failing test in cargo test --locked or decapod validate.",
+      "status": "supported",
+      "proof_refs": [
+        "memoria-journey-fixture",
+        "tests/qualification_356_local_model_assist.rs"
+      ]
     }
   },
   "checkpoints": [
     {
-      "id": "cp-mem326-v061-final",
-      "summary": "Add read-only delivery preview, bounded pending tracking, explicit host acknowledgement, qualification tests, reviewed living specs, and v0.6.1 reviewed_sources_digest reconciliation (#326)",
-      "input_digest": "sha256:fcf5d1185e104e3d050b5f1f9cd1e8f6b4b60076cf3ea823e9662640c4b1fcfb"
+      "id": "chk-356-local-assist",
+      "summary": "Implement optional loopback local model-assisted retrieval, cold handoff, bounded extraction, matched-budget qualification, IndexCompatibilityIdentity embedding verification, living specs, and 8-group offline CI qualification suite (#356).",
+      "input_digest": "sha256:1d3bd2ba48f3c7a16a39ad7d1878b08f9b645e0680c822a52d250ac2720e6fe0",
+      "proof_refs": [
+        "tests/qualification_356_local_model_assist.rs"
+      ]
     },
     {
-      "id": "cp-mem326-v061-claimed",
-      "summary": "Add read-only delivery preview, bounded pending tracking, explicit host acknowledgement, qualification tests, reviewed living specs, falsifiable claim, and v0.6.1 reviewed_sources_digest reconciliation (#326)",
-      "input_digest": "sha256:9aa63d8bfa9577533a5d7800ee4a06ec5a994d62c38a268386e519a5a30aff5b"
+      "id": "chk-356-reconcile-sources-digest",
+      "summary": "Reconcile proof.required_profile.reviewed_sources_digest for Decapod 0.208.0 source inventory with zero obligation weakening (#356).",
+      "input_digest": "sha256:1e3e8598445bb16a0b32586faa9daf69647bfe64e2b976a41d267c7bfc6dafc7",
+      "proof_refs": [
+        "tests/qualification_356_local_model_assist.rs"
+      ]
     },
     {
-      "id": "cp-mem326-merged-26c8d8c",
-      "summary": "Merge origin/main (26c8d8c94), refresh specs, and rebind canonical spec reviews (#326)",
-      "input_digest": "sha256:730c59a70ab3341139d01c8fe06443bb8f19fab88eef45fc2e4eadc2d1632892"
+      "id": "chk-356-spec-reviews",
+      "summary": "Bind refreshed canonical spec reviews for reconciled candidate diff (#356).",
+      "input_digest": "sha256:6d37bf1b460ee697606e25db5dc7c991441d3e66663ac39e995fa0f940007eb6",
+      "proof_refs": [
+        "tests/qualification_356_local_model_assist.rs"
+      ]
+    },
+    {
+      "id": "chk-356-final",
+      "summary": "Qualify optional loopback local model-assisted retrieval, cold handoff, bounded extraction, IndexCompatibilityIdentity embedding contract, living specs, reviewed_sources_digest reconciliation, and 8-group CI suite (#356).",
+      "input_digest": "sha256:6d37bf1b460ee697606e25db5dc7c991441d3e66663ac39e995fa0f940007eb6",
+      "proof_refs": [
+        "tests/qualification_356_local_model_assist.rs"
+      ]
+    },
+    {
+      "id": "chk-356-portable-final",
+      "summary": "Qualify optional loopback local model-assisted retrieval, cold handoff, bounded extraction, IndexCompatibilityIdentity embedding contract, portable living specs, reviewed_sources_digest reconciliation, and 8-group offline CI suite (#356).",
+      "input_digest": "sha256:3b03dbb3edc322acbb8894a0e91b13fc5aa26489fd70f685b27292316e5c646f",
+      "proof_refs": [
+        "tests/qualification_356_local_model_assist.rs"
+      ]
     }
   ],
   "intents": {
-    "intent:run-mem326-delivery-preview-ack": {
+    "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
@@ -179,14 +213,14 @@
         "root"
       ],
       "created_sequence": 1,
-      "id": "intent:run-mem326-delivery-preview-ack",
+      "id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
       "instruction_origin": {
         "source_ref": "caller:unverified"
       },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Keep an unaccepted correction eligible when a host drops a delivery preview (#326)",
-      "refined_intent": "Add read-only preview_delivery / bounded prepare_delivery and explicit acknowledge_delivery / record_accepted_delivery to SessionDeliveryLedger while preserving filter_delivery (#326)",
+      "raw_intent": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
+      "refined_intent": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
       "status": "refined",
       "updated_sequence": 3
     }
@@ -199,7 +233,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Keep an unaccepted correction eligible when a host drops a delivery preview (#326)",
+      "intent": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -209,84 +243,235 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Documented two-phase delivery preview and explicit acceptance contract, bounded pending state, and accounting semantics for #326.",
-          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
-          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
-          "spec_material_hash": "c7b94e6c4f2924b6f5a399db02b54166990c481f93364fcd26bdf32ab1c24e7a"
+          "reason": "Updated ARCHITECTURE.md with portable loopback endpoint phrasing (passing public_corpus_uses_portable_sources) and local model-assisted retrieval architecture (#356).",
+          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
+          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
+          "spec_material_hash": "6779c73ccdfc221650041f828b51359e78113b1a81e2cc9a730e94b775544607"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Documented SessionDeliveryLedger preview_delivery, prepare_delivery, cancel_delivery, acknowledge_delivery, record_accepted_delivery, reset_scope, and typed preview/ack/estimate/error structs for #326.",
-          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
-          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
-          "spec_material_hash": "05faa867bc02eea2237d13046159270525ee09a7a49a1083b20a86913451087b"
+          "reason": "Verified INTERFACES.md against final candidate diff for memoria_core::local_assist and IndexCompatibilityIdentity embedding contract (#356).",
+          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
+          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
+          "spec_material_hash": "7dac26800be058ae5589606ca976380e8e61a30da81f5a4a816dedc11e414e19"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/OPERATIONS.md",
-          "reason": "Reviewed OPERATIONS.md: #326 is a pure memoria-core library contract addition with no CLI/operational runbook or deployment changes.",
-          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
-          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
+          "reason": "Operational CLI, sync, backup, and release workflows remain unchanged by strictly optional read-only loopback local assist (#356).",
+          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
+          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
           "spec_material_hash": "f53b4f95f5d19be500a4f69f074afb018c8cf451d71f9b356b188031d5ca99cb"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Reviewed SECURITY.md: #326 adds strictly local in-memory delivery preview and fail-closed acknowledgement validation (session, scope/ledger reset, epoch, digest, status, sequence, bounded pending state) without changing trust boundaries, capture exclusions, network policy, or storage layout.",
-          "reviewed_code_fingerprint": "0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d",
-          "reviewed_diff_fingerprint": "1eed997fc1e2e163489233157e20543901c70a2cae0b69fbd1f61c4be0ac35de",
-          "spec_material_hash": "e8bba1d8dc359961dd3c5f8b12990aca02055669c08547a6810e76e94b935438"
+          "reason": "Verified SECURITY.md against final candidate diff for loopback confinement, pre-filter privacy, conflict preservation, and cross-repo isolation (#356).",
+          "reviewed_code_fingerprint": "aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402",
+          "reviewed_diff_fingerprint": "aa37f9d39954e585baa8c8fd363e0afd36b84631e6251ff0f2adb261dc758bb8",
+          "spec_material_hash": "e6456b2cf735be626a82e35f62c7793885aa4488065e2a4383a3a8c800616e08"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Keep an unaccepted correction eligible when a host drops a delivery preview (#326)",
+      "title": "Qualify optional local model-assisted retrieval while preserving deterministic knowledge semantics (#356)",
       "todo_ids": [
-        "code_01mb6zbbzn0p250t"
+        "code_01mb9wdsrx7gsdzz"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798789539Z"
+      "updated_at": "1798856112Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:8f57c5556b69c9b64564ac0340a56568fd3bc5795d368bf98755bee8b0ac44c9",
-      "checks": [],
+      "artifact_hash": "sha256:4e0899708e79342cfae1f3d422c8e52c832c4639f642ed5eb38fbe8b074ce432",
+      "checks": [
+        {
+          "name": "dependency_and_safety_qualification",
+          "status": "passed"
+        },
+        {
+          "name": "issue_167_single_dimension_tamper_matrix_and_evidence_overhead",
+          "status": "passed"
+        },
+        {
+          "name": "portable_governance_and_spec_isolation",
+          "status": "passed"
+        },
+        {
+          "name": "public_corpus_uses_portable_sources",
+          "status": "passed"
+        },
+        {
+          "name": "qualification_356_local_model_assist",
+          "status": "passed"
+        }
+      ],
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:run-mem326-delivery-preview-ack",
+            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:run-mem326-delivery-preview-ack",
+            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
             "kind": "refined",
             "sequence": 3
+          },
+          {
+            "detail": "trajectory:branch_01MB9WHH25T93K8BPR93F4X0XN",
+            "event_id": "event:4",
+            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MB9WHH25T93K8BPR93F4X0XN",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01MB9WHH25T93K8BPR93F4X0XN",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 3,
+        "next_sequence": 6,
         "schema_version": "1.1.0",
-        "trajectories": {}
+        "trajectories": {
+          "branch_01MB9WHH25T93K8BPR93F4X0XN": {
+            "evidence_only": true,
+            "id": "branch_01MB9WHH25T93K8BPR93F4X0XN",
+            "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+            "steps": [
+              {
+                "action": "implementation",
+                "command": "cargo test --locked --test qualification_356_local_model_assist",
+                "custody_event_id": "event:4",
+                "observations": [
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "crates/memoria-core/src/views.rs",
+                  "crates/memoria-core/src/cited_retrieval.rs",
+                  "crates/memoria-core/src/provenance.rs",
+                  "src/lib.rs",
+                  "crates/memoria-core/src/local_assist.rs",
+                  "crates/memoria-core/src/archive.rs",
+                  "crates/memoria-core/src/lib.rs",
+                  "crates/memoria-core/src/retrieval.rs",
+                  "src/lib.rs",
+                  "tests/qualification_356_local_model_assist.rs",
+                  ".decapod/managed/specs/INTENT.md",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/VALIDATION.md",
+                  "8/8 tests passed in tests/qualification_356_local_model_assist.rs covering baseline/rank.bin invariance, matched-budget ablation (ImprovedWithinBudget & ExplicitNonImprovement), conflict & stale preservation, revoked/withdrawn/redacted/superseded pre-filtering, hallucination/injection rejection, unavailable/timeout/malformed/non-loopback controls, capability/dimension & IndexCompatibilityIdentity guards, and cross-repo isolation over real loopback OpenAI-compatible and Ollama HTTP/1.1 servers."
+                ],
+                "proof_refs": [
+                  "qualification_356_local_model_assist",
+                  "dependency_and_safety_qualification",
+                  "portable_governance_and_spec_isolation"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".decapod/config.toml",
+                  "Reconciled proof.required_profile.reviewed_sources_digest to observed_sources_digest sha256:60b9cfd724bc2fa370b1c447fe3c712a5034c2c27321f7fac004af71fd41e1b9 (changed_paths=[], zero obligation weakening, all four proof commands preserved unchanged)."
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "custody_event_id": "event:6",
+                "observations": [
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  "Removed literal loopback scheme examples from ARCHITECTURE.md; verified public_corpus_uses_portable_sources and issue_167_single_dimension_tamper_matrix_and_evidence_overhead pass inside Linux proof container."
+                ],
+                "proof_refs": [
+                  "public_corpus_uses_portable_sources",
+                  "issue_167_single_dimension_tamper_matrix_and_evidence_overhead"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
+              }
+            ]
+          }
+        }
       },
-      "declared_commands": [],
-      "evidence": [],
-      "inspected_files": [],
-      "intent_id": "intent:run-mem326-delivery-preview-ack",
-      "modified_files": [],
+      "declared_commands": [
+        "cargo test --locked --test knowledge_qualification qualification::dependency_and_safety_qualification -- --exact",
+        "cargo test --locked --test knowledge_qualification qualification::portable_governance_and_spec_isolation -- --exact",
+        "cargo test --locked --test qualification_356_local_model_assist"
+      ],
+      "destination": "pull request",
+      "evidence": [
+        "8/8 tests passed in tests/qualification_356_local_model_assist.rs covering baseline/rank.bin invariance, matched-budget ablation (ImprovedWithinBudget & ExplicitNonImprovement), conflict & stale preservation, revoked/withdrawn/redacted/superseded pre-filtering, hallucination/injection rejection, unavailable/timeout/malformed/non-loopback controls, capability/dimension & IndexCompatibilityIdentity guards, and cross-repo isolation over real loopback OpenAI-compatible and Ollama HTTP/1.1 servers.",
+        "Reconciled proof.required_profile.reviewed_sources_digest to observed_sources_digest sha256:60b9cfd724bc2fa370b1c447fe3c712a5034c2c27321f7fac004af71fd41e1b9 (changed_paths=[], zero obligation weakening, all four proof commands preserved unchanged).",
+        "Removed literal loopback scheme examples from ARCHITECTURE.md; verified public_corpus_uses_portable_sources and issue_167_single_dimension_tamper_matrix_and_evidence_overhead pass inside Linux proof container."
+      ],
+      "inspected_files": [
+        "crates/memoria-core/src/archive.rs",
+        "crates/memoria-core/src/cited_retrieval.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/provenance.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "crates/memoria-core/src/views.rs",
+        "src/lib.rs"
+      ],
+      "intent_id": "intent:change_01MB9WHGQ5Z48G4KYGKTV9FS6R",
+      "modified_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTENT.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".decapod/managed/specs/VALIDATION.md",
+        "crates/memoria-core/src/archive.rs",
+        "crates/memoria-core/src/lib.rs",
+        "crates/memoria-core/src/local_assist.rs",
+        "crates/memoria-core/src/retrieval.rs",
+        "src/lib.rs",
+        "tests/qualification_356_local_model_assist.rs"
+      ],
+      "next_transitions": [
+        "Refine plan and declare falsifiable checks"
+      ],
       "repo_scope": [
         "root"
       ],
-      "run_id": "run-mem326-delivery-preview-ack",
+      "run_id": "branch_01MB9WHH25T93K8BPR93F4X0XN",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "code_01mb6zbbzn0p250t",
+      "task_id": "code_01mb9wdsrx7gsdzz",
       "tool_calls": [],
       "unresolved_assumptions": []
     }

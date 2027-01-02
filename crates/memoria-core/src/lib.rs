@@ -40,6 +40,7 @@ pub mod lifecycle;
 pub mod lifecycle_delivery;
 pub mod lifecycle_preview;
 pub mod lineage;
+pub mod local_assist;
 pub mod local_conversations;
 pub mod prism;
 pub mod provenance;

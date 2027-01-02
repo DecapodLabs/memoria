@@ -72,6 +72,89 @@ impl IndexCompatibilityIdentity {
         let hex = sha256_hex(canonical.as_bytes());
         decode_hex_32(&hex).expect("sha256_hex always emits 64 hex chars")
     }
+
+    /// Construct a typed compatibility identity for an optional embedding-assisted derived index
+    /// while leaving `expected_runtime()` strictly model-free (`None`/`None`) (#356).
+    pub fn for_embedding_model(
+        model_revision: impl Into<String>,
+        embedding_dims: u32,
+    ) -> std::result::Result<Self, String> {
+        let rev = model_revision.into();
+        if rev.trim().is_empty() {
+            return Err("INDEX_MODEL_REVISION_EMPTY: model_revision must be non-empty".into());
+        }
+        if embedding_dims == 0 {
+            return Err("INDEX_EMBEDDING_DIMS_INVALID: embedding_dims must be > 0".into());
+        }
+        Ok(Self {
+            index_format_version: INDEX_SCHEMA_VERSION,
+            preprocessing_version: INDEX_PREPROCESSING_VERSION.to_owned(),
+            schema_version: VERSION,
+            model_revision: Some(rev),
+            embedding_dims: Some(embedding_dims),
+        })
+    }
+
+    /// Fail-closed compatibility check against an expected `(model_revision, embedding_dims)`
+    /// contract (#356). Rejects mismatched format/preprocessing/schema versions, malformed
+    /// half-specified embedding pairs, mismatched model revisions, mismatched embedding
+    /// dimensions, and cross-mixing a model-free canonical index (`None`/`None`) with an
+    /// embedding-assisted index.
+    pub fn verify_embedding_contract(
+        &self,
+        expected_model_revision: Option<&str>,
+        expected_embedding_dims: Option<u32>,
+    ) -> std::result::Result<(), String> {
+        let runtime = Self::expected_runtime();
+        if self.index_format_version != runtime.index_format_version {
+            return Err(format!(
+                "INDEX_FORMAT_MISMATCH: index_format_version {} != expected {}",
+                self.index_format_version, runtime.index_format_version
+            ));
+        }
+        if self.preprocessing_version != runtime.preprocessing_version {
+            return Err(format!(
+                "INDEX_PREPROCESSING_MISMATCH: preprocessing_version '{}' != expected '{}'",
+                self.preprocessing_version, runtime.preprocessing_version
+            ));
+        }
+        if self.schema_version != runtime.schema_version {
+            return Err(format!(
+                "INDEX_SCHEMA_MISMATCH: schema_version {} != expected {}",
+                self.schema_version, runtime.schema_version
+            ));
+        }
+        match (&self.model_revision, self.embedding_dims) {
+            (Some(rev), Some(dims)) if !rev.trim().is_empty() && dims > 0 => {}
+            (None, None) => {}
+            _ => {
+                return Err(format!(
+                    "INDEX_EMBEDDING_CONTRACT_MALFORMED: inconsistent model_revision={:?}, embedding_dims={:?}",
+                    self.model_revision, self.embedding_dims
+                ));
+            }
+        }
+        if let Some(dims) = expected_embedding_dims {
+            if dims == 0 {
+                return Err(
+                    "INDEX_EMBEDDING_DIMS_INVALID: expected_embedding_dims must be > 0".into(),
+                );
+            }
+        }
+        if self.model_revision.as_deref() != expected_model_revision {
+            return Err(format!(
+                "INDEX_MODEL_REVISION_MISMATCH: index model_revision={:?} != expected {:?}",
+                self.model_revision, expected_model_revision
+            ));
+        }
+        if self.embedding_dims != expected_embedding_dims {
+            return Err(format!(
+                "INDEX_EMBEDDING_DIMS_MISMATCH: index embedding_dims={:?} != expected {:?}",
+                self.embedding_dims, expected_embedding_dims
+            ));
+        }
+        Ok(())
+    }
 }
 
 fn decode_hex_32(hex: &str) -> Option<[u8; 32]> {

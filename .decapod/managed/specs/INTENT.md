@@ -1,3 +1,10 @@
+## Optional local model-assisted retrieval qualification (#356)
+
+Enable strictly optional, read-only, loopback-only local model-assisted reranking, cold-handoff prioritization, and bounded document extraction over local open-weight endpoints (OpenAI-compatible `/v1/chat/completions` & `/v1/embeddings` and Ollama `/api/generate` & `/api/embed`) while preserving deterministic Memoria knowledge semantics unchanged:
+- **Zero drift in canonical defaults:** Default `capture`, `query`, `lookup`, `rank`, `evidence`, `evidence_v2`, `context_pack`, `extract_document`, `rank.bin` (`MEMR0002`, `INDEX_MODEL_REVISION = None`, `INDEX_EMBEDDING_DIMS = None`), and MCP surfaces (`llm_invoked: false`) remain byte-identical and model-free.
+- **Matched-budget qualification with honest verdicts:** Evaluate optional local model assistance against the deterministic baseline under identical corpus, pinned revision, and `LocalAssistBudgets`, reporting `ImprovedWithinBudget`, `ExplicitNonImprovement` (when deterministic retrieval already matches or suffices), or `RejectedGuardrailViolation` alongside persisted `LocalAssistProvenance` (`schema_version = "memoria.local_assist_provenance.v1"`).
+- **Strict epistemic & isolation custody:** Pre-filter revoked, withdrawn, redacted, superseded, denied, out-of-scope, and cross-repo records before building candidate pools or prompts; retain all active `TruthIndex` conflict clusters and staleness assumptions without model-driven collapse; reject hallucinated IDs, ungrounded extraction spans, and prompt-injection directives; fail closed on non-loopback endpoints, capability/dimension mismatches, and cross-repo mismatches; and fall back cleanly to deterministic baseline hits on endpoint unavailability, timeout, or malformed responses with `canonical_write_performed = false`, `auto_promoted = false`, and `authority_to_act = false`.
+
 ## Non-interactive Git transport subprocess safety (#320)
 
 All subprocess `git` helpers in `memoria_core::git_transport` must fail fast rather than opening `/dev/tty` or triggering interactive credential-manager prompts when talking to unauthenticated remotes in headless CI, container workspaces, or background workflows, without mutating process-global environment variables or adding dependencies to `memoria-core`.
@@ -271,16 +278,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 174 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (63), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (76)
-- Core modules: 13 | Workflows: 7 | Integration targets: 73
+- Tracked significant codebase files: 176 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (64), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (77)
+- Core modules: 13 | Workflows: 7 | Integration targets: 74
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `aa6334e36c869f9d7586c081cc4ff58930720794e209e6bd06fc4b2e5aecb402`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (64 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
