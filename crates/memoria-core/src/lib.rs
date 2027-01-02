@@ -9,6 +9,7 @@ pub mod assertions;
 pub mod bitemporal;
 pub mod cited_retrieval;
 pub mod codec;
+pub mod composition;
 pub mod config_routing;
 pub mod conversation_recall;
 pub mod corrections;

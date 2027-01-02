@@ -154,6 +154,41 @@ const ALLOWED_SHARED_ORIGINS_ARGS: &[&str] = &[
     "now_unix",
     "timeout_ms",
 ];
+const ALLOWED_COMPOSE_QUERY_ARGS: &[&str] = &[
+    "target",
+    "context_schema",
+    "evaluator_mode",
+    "policy",
+    "current_authorization_epoch",
+    "floor",
+    "conjunctive_query",
+    "disagreement_claim_keys",
+    "page_offset",
+    "page_max_items",
+    "page_max_bytes",
+    "timeout_ms",
+];
+const ALLOWED_COMPOSE_RECONCILE_ARGS: &[&str] = &[
+    "target",
+    "op_id",
+    "expected_body_sha256",
+    "timeout_ms",
+];
+const ALLOWED_COMPOSE_WRITE_ARGS: &[&str] = &[
+    "target",
+    "envelope",
+    "context_schema",
+    "publish_remote",
+    "max_same_lane_retries",
+];
+const ALLOWED_COMPOSE_ROLLUP_ARGS: &[&str] = &[
+    "target",
+    "context_schema",
+    "writer_ids",
+    "fetch_remote",
+    "publish_remote",
+    "max_cas_retries",
+];
 const ALLOWED_REMEMBER_ARGS: &[&str] = &[
     "text",
     "source",
@@ -847,7 +882,80 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
                 "additionalProperties": false
             }
         }));
+        tools.push(json!({
+            "name": "memoria_compose_write",
+            "description": "Write an atomic multi-record contribution envelope with exact correlated context, 14D classification, and stage-bound readback receipt onto a disjoint writer lane (#341/#348/#349/#350/#354).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target": { "type": "object" },
+                    "envelope": { "type": "object" },
+                    "context_schema": { "type": "object" },
+                    "publish_remote": { "type": "boolean" },
+                    "max_same_lane_retries": { "type": "integer", "minimum": 1 }
+                },
+                "required": ["target", "envelope"],
+                "additionalProperties": false
+            }
+        }));
+        tools.push(json!({
+            "name": "memoria_compose_rollup",
+            "description": "Roll up disjoint writer lanes into the owned accepted frontier via ACI union, atomic conditional checks, and multi-parent Git custody (#350/#349/#354).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target": { "type": "object" },
+                    "context_schema": { "type": "object" },
+                    "writer_ids": { "type": "array", "items": { "type": "string" } },
+                    "fetch_remote": { "type": "boolean" },
+                    "publish_remote": { "type": "boolean" },
+                    "max_cas_retries": { "type": "integer", "minimum": 1 }
+                },
+                "required": ["target", "context_schema"],
+                "additionalProperties": false
+            }
+        }));
     }
+
+    // Read-only composition query and reconciliation tools (available in both read-only and read-write sessions).
+    tools.push(json!({
+        "name": "memoria_compose_query",
+        "description": "Evaluate exact or indexed common-context conjunctive witnesses, correlated proof portfolios, context-local disagreement partitions, and optional session/receipt frontier floors (#342/#343/#344/#351/#355).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": { "type": "object" },
+                "context_schema": { "type": "object" },
+                "evaluator_mode": { "type": "string", "enum": ["exact_reference", "indexed_factorized"] },
+                "policy": { "type": "object" },
+                "current_authorization_epoch": { "type": "integer", "minimum": 0 },
+                "floor": { "type": "object" },
+                "conjunctive_query": { "type": "object" },
+                "disagreement_claim_keys": { "type": "array", "items": { "type": "string" } },
+                "page_offset": { "type": "integer", "minimum": 0 },
+                "page_max_items": { "type": "integer", "minimum": 1 },
+                "page_max_bytes": { "type": "integer", "minimum": 1 },
+                "timeout_ms": { "type": "integer", "minimum": 0, "maximum": 60000 }
+            },
+            "required": ["target", "context_schema"],
+            "additionalProperties": false
+        }
+    }));
+    tools.push(json!({
+        "name": "memoria_compose_reconcile",
+        "description": "Independently reconcile an operation ID against local, writer, remote-tracking, and accepted Git refs without trusting client caches (#349).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": { "type": "object" },
+                "op_id": { "type": "string" },
+                "expected_body_sha256": { "type": "string" },
+                "timeout_ms": { "type": "integer", "minimum": 0, "maximum": 60000 }
+            },
+            "required": ["target", "op_id"],
+            "additionalProperties": false
+        }
+    }));
 
     json!({
         "schema_version": "memoria.mcp.v1",
@@ -857,6 +965,7 @@ pub fn mcp_schema(allow_writes: bool) -> Value {
         "allow_writes": allow_writes,
         "destructive_overwrite_or_delete_supported": false,
         "store_override_via_tool_args_allowed": false,
+        "composition": memoria_core::composition::composition_capabilities_json(),
         "edit_policy_enforcement": crate::scoped_edits::edit_policy_enforcement_report(),
         "tools": tools
     })
@@ -1285,6 +1394,10 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                 "memoria_citation_corrections" => Some(ALLOWED_CITATION_CORRECTIONS_ARGS),
                 "memoria_decision_chain" => Some(ALLOWED_DECISION_CHAIN_ARGS),
                 "memoria_shared_origins" => Some(ALLOWED_SHARED_ORIGINS_ARGS),
+                "memoria_compose_query" => Some(ALLOWED_COMPOSE_QUERY_ARGS),
+                "memoria_compose_reconcile" => Some(ALLOWED_COMPOSE_RECONCILE_ARGS),
+                "memoria_compose_write" => Some(ALLOWED_COMPOSE_WRITE_ARGS),
+                "memoria_compose_rollup" => Some(ALLOWED_COMPOSE_ROLLUP_ARGS),
                 "memoria_status" => Some(ALLOWED_STATUS_ARGS),
                 "memoria_scan_injection" => Some(ALLOWED_SCAN_INJECTION_ARGS),
                 "memoria_remember" => Some(ALLOWED_REMEMBER_ARGS),
@@ -1930,6 +2043,172 @@ pub fn handle_message(raw: &str, cfg: &McpConfig) -> Option<Value> {
                             Err(e) => tool_err(
                                 "invalid_arguments",
                                 &format!("invalid IbcCursorSetRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_compose_query" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if timeout_ms == Some(0) {
+                        timeout_partial_response(name, 0, 0, false, None, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut q_args = args.clone();
+                        if let Some(obj) = q_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        #[derive(serde::Deserialize)]
+                        #[serde(deny_unknown_fields)]
+                        struct McpComposeQuery {
+                            target: memoria_core::composition::StoreTargetSpec,
+                            #[serde(flatten)]
+                            request: memoria_core::composition::ComposeQueryRequest,
+                        }
+                        match serde_json::from_value::<McpComposeQuery>(q_args) {
+                            Ok(req) => match std::env::current_dir()
+                                .map_err(|e| e.to_string())
+                                .and_then(|cwd| req.target.open_in(&cwd))
+                                .and_then(|store| {
+                                    memoria_core::composition::query_with_session_floor(
+                                        &store,
+                                        &req.request,
+                                    )
+                                }) {
+                                Ok(rep) => match serde_json::to_value(rep) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name, v, timeout_ms, started, false, false,
+                                    ),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("compose_query_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ComposeQueryRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_compose_reconcile" => {
+                    let timeout_ms = match parse_timeout_ms(name, &args) {
+                        Ok(t) => t,
+                        Err((c, m, d)) => return Some(rpc_err_with_data(id, c, &m, d)),
+                    };
+                    if timeout_ms == Some(0) {
+                        timeout_partial_response(name, 0, 0, false, None, None)
+                    } else {
+                        let started = Instant::now();
+                        let mut r_args = args.clone();
+                        if let Some(obj) = r_args.as_object_mut() {
+                            obj.remove("timeout_ms");
+                        }
+                        #[derive(serde::Deserialize)]
+                        #[serde(deny_unknown_fields)]
+                        struct McpComposeReconcile {
+                            target: memoria_core::composition::StoreTargetSpec,
+                            op_id: String,
+                            #[serde(default)]
+                            expected_body_sha256: Option<String>,
+                        }
+                        match serde_json::from_value::<McpComposeReconcile>(r_args) {
+                            Ok(req) => match std::env::current_dir()
+                                .map_err(|e| e.to_string())
+                                .and_then(|cwd| req.target.open_in(&cwd))
+                                .and_then(|store| {
+                                    memoria_core::composition::reconcile_operation(
+                                        &store,
+                                        &req.op_id,
+                                        req.expected_body_sha256.as_deref(),
+                                    )
+                                }) {
+                                Ok(rep) => match serde_json::to_value(rep) {
+                                    Ok(v) => finalize_bounded_tool_ok(
+                                        name, v, timeout_ms, started, false, false,
+                                    ),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("compose_reconcile_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ComposeReconcileRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_compose_write" => {
+                    if !cfg.allow_writes {
+                        tool_err(
+                            "read_only_session_denied",
+                            "memoria_compose_write requires starting `memoria mcp serve --allow-writes`",
+                        )
+                    } else {
+                        #[derive(serde::Deserialize)]
+                        #[serde(deny_unknown_fields)]
+                        struct McpComposeWrite {
+                            target: memoria_core::composition::StoreTargetSpec,
+                            #[serde(flatten)]
+                            request: memoria_core::composition::ComposeWriteRequest,
+                        }
+                        match serde_json::from_value::<McpComposeWrite>(args) {
+                            Ok(req) => match std::env::current_dir()
+                                .map_err(|e| e.to_string())
+                                .and_then(|cwd| req.target.open_in(&cwd))
+                                .and_then(|store| {
+                                    memoria_core::composition::write_contribution_to_lane(
+                                        &store,
+                                        &req.request,
+                                    )
+                                }) {
+                                Ok(rep) => match serde_json::to_value(rep) {
+                                    Ok(v) => tool_ok(v),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("compose_write_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ComposeWriteRequest: {e}"),
+                            ),
+                        }
+                    }
+                }
+                "memoria_compose_rollup" => {
+                    if !cfg.allow_writes {
+                        tool_err(
+                            "read_only_session_denied",
+                            "memoria_compose_rollup requires starting `memoria mcp serve --allow-writes`",
+                        )
+                    } else {
+                        #[derive(serde::Deserialize)]
+                        #[serde(deny_unknown_fields)]
+                        struct McpComposeRollup {
+                            target: memoria_core::composition::StoreTargetSpec,
+                            #[serde(flatten)]
+                            request: memoria_core::composition::ComposeRollupRequest,
+                        }
+                        match serde_json::from_value::<McpComposeRollup>(args) {
+                            Ok(req) => match std::env::current_dir()
+                                .map_err(|e| e.to_string())
+                                .and_then(|cwd| req.target.open_in(&cwd))
+                                .and_then(|store| {
+                                    memoria_core::composition::rollup_writers_to_accepted(
+                                        &store,
+                                        &req.request,
+                                    )
+                                }) {
+                                Ok(rep) => match serde_json::to_value(rep) {
+                                    Ok(v) => tool_ok(v),
+                                    Err(e) => tool_err("encode_failed", &e.to_string()),
+                                },
+                                Err(e) => tool_err_classified("compose_rollup_failed", &e),
+                            },
+                            Err(e) => tool_err(
+                                "invalid_arguments",
+                                &format!("invalid ComposeRollupRequest: {e}"),
                             ),
                         }
                     }

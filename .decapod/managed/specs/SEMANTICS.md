@@ -44,6 +44,11 @@ record that it is not applicable; this example is not a replay guarantee.
 - Mapping to retry/degrade behavior:
 
 ## Domain Rules
+- **Context-preserving composition, atomic envelopes, correlated portfolios & stage-bound lifecycle (`#339`, `#341`–`#351`, `#354`, `#355`):**
+  - **Evidential context vs classification & authorization:** `ContextScope` (`Unknown`, `Empty`, `Explicit(ContextWorldSet)`, opt-in `Universal`) over a pinned `(schema_id, schema_version)` is strictly orthogonal to `#186`'s 14 classification dimensions and `#199` authorization. `Unknown` never widens to universal; correlated multi-axis sets are never marginalized unless proven rectangular (`ContextSchema::is_rectangular`); transitive required dependencies narrow effective scope monotonically (`S(r) = C(r) ∩ ⋂_{d ∈ D(r)} S(d)`).
+  - **Atomic admission vs independent lifetime (`#341`, `#343`):** A `ContributionEnvelope` is admitted into `A(L)` all-or-none iff it is structurally valid, non-equivocating (by both `op_id` and `record_id`), and closed over external prerequisites (cross-envelope cycles remain blocked even when record dependencies are acyclic). Late withdrawal invalidates the target and transitive dependents while preserving historical admission, independent siblings (unless explicit `joint_lifetime_group` is declared), and surviving alternative proof clauses.
+  - **Correlated proof portfolios & context-local disagreement (`#355`):** DNF OR-of-AND `ProofPortfolio` clauses retain exact role bindings and declaring writer/record attribution without collapsing to role marginals. Explicit positive/contrary assertions over a comparable `claim_key` partition finite universe `U` into disjoint `positive_only`, `contrary_only`, `joint_conflict`, and `neither` (`neither_is_not_falsity: true`, `proves_truth: false`), supporting optional skeptical projection without global suppression or conflict-ignoring.
+  - **Stage-bound receipts, conditional authority & optional read floors (`#348`, `#349`, `#350`, `#351`):** `OperationStage` distinguishes `LocallyDurable`, `RemoteWriterPublished`, `AcceptedFrontierIncluded`, `BlockedPendingPrerequisite`, `RejectedConflict`, `EquivocationQuarantined`, and `Indeterminate` only after independent readback. Independent observation appends commute across disjoint writer lanes without a global lock; conditional mutations (`expected_accepted_oid`, `expected_active_target`, `exclusive_invariant_key`) validate atomically at acceptance without rebasing stale predicates. Optional `SessionFrontierFloor` enforces monotonic historical accepted coverage independently of non-monotone current applicability and fails closed on revoked authorization, store/epoch mismatch, or unaccepted subfrontiers.
 - Preserve scope, units, dates and negation. Split compound claims into linked datagrams and retain authorized evidence separately (#44).
 - In the u32 descriptor, bits 0–15 hold weights, 16–29 classify the node and 30–31 track maintenance. P0 is immediate, P1 normal and P2 deferred (#45).
 - Resolve names and aliases to stable numeric label IDs. Pin the Git revision when reproducing a lookup (#38).
@@ -98,7 +103,7 @@ record that it is not applicable; this example is not a replay guarantee.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `13074cfc0c6247402f22d702f4f16fcacd5b26cb8702c9a8ed374f9ee9acb4b1`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (70 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

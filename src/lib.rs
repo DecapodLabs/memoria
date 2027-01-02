@@ -6,7 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub use memoria_core::{
-    admission, archive, assertions, bitemporal, cited_retrieval, codec, config_routing,
+    admission, archive, assertions, bitemporal, cited_retrieval, codec, composition, config_routing,
     conversation_recall, corrections, decapod_state, derived_views, edges,
     engine, epistemic, exchange, follow, git_object_store, git_transport, glacier_cli,
     graph_analysis, ibc, intake_profiles, librarian, lifecycle, lifecycle_delivery,

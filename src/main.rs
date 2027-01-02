@@ -377,7 +377,7 @@ fn subcommand_help(cmd: &str) -> Option<Value> {
             true,
             json!({"revision": "main", "max_bytes": 16384}),
         ),
-        "graph-analyze" | "graph-maintenance-review" | "assertions" | "ground-draft" | "extract-document" | "lifecycle-preview" | "citation-corrections" | "decision-chain" | "shared-origins" => (
+        "graph-analyze" | "graph-maintenance-review" | "assertions" | "ground-draft" | "extract-document" | "lifecycle-preview" | "citation-corrections" | "decision-chain" | "shared-origins" | "compose-write" | "compose-rollup" | "compose-query" | "compose-reconcile" | "embedded-store-status" => (
             "memoria [--store PATH] <cmd> [--input JSON | --file PATH]",
             true,
             json!({"revision": "main"}),
@@ -1695,6 +1695,84 @@ fn run() -> Result<Value, String> {
         }
         [op] if op == "ground-draft" => {
             check_draft_grounding(&input_strict_from(&input_source, cmd_name)?)
+        }
+        [op] if op == "compose-write" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct CliComposeWrite {
+                target: memoria::composition::StoreTargetSpec,
+                #[serde(flatten)]
+                request: memoria::composition::ComposeWriteRequest,
+            }
+            let req: CliComposeWrite = input_strict_from(&input_source, cmd_name)?;
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            let store = req.target.open_in(&cwd)?;
+            let resp = memoria::composition::write_contribution_to_lane(&store, &req.request)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "compose-rollup" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct CliComposeRollup {
+                target: memoria::composition::StoreTargetSpec,
+                #[serde(flatten)]
+                request: memoria::composition::ComposeRollupRequest,
+            }
+            let req: CliComposeRollup = input_strict_from(&input_source, cmd_name)?;
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            let store = req.target.open_in(&cwd)?;
+            let resp = memoria::composition::rollup_writers_to_accepted(&store, &req.request)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "compose-query" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct CliComposeQuery {
+                target: memoria::composition::StoreTargetSpec,
+                #[serde(flatten)]
+                request: memoria::composition::ComposeQueryRequest,
+            }
+            let req: CliComposeQuery = input_strict_from(&input_source, cmd_name)?;
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            let store = req.target.open_in(&cwd)?;
+            let resp = memoria::composition::query_with_session_floor(&store, &req.request)?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "compose-reconcile" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct CliComposeReconcile {
+                target: memoria::composition::StoreTargetSpec,
+                op_id: String,
+                #[serde(default)]
+                expected_body_sha256: Option<String>,
+            }
+            let req: CliComposeReconcile = input_strict_from(&input_source, cmd_name)?;
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            let store = req.target.open_in(&cwd)?;
+            let resp = memoria::composition::reconcile_operation(
+                &store,
+                &req.op_id,
+                req.expected_body_sha256.as_deref(),
+            )?;
+            serde_json::to_value(resp).map_err(|e| e.to_string())
+        }
+        [op] if op == "embedded-store-status" => {
+            let target: memoria::composition::StoreTargetSpec =
+                input_strict_from(&input_source, cmd_name)?;
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            let store = target.open_in(&cwd)?;
+            let manifest = store.read_local_manifest()?;
+            let owned_refs = store.list_owned_refs()?;
+            Ok(json!({
+                "store_id": store.store_id(),
+                "ref_prefix": store.ref_prefix(),
+                "placement": store.placement(),
+                "layout": store.layout(),
+                "manifest": manifest,
+                "owned_refs": owned_refs,
+                "accepted_ref": store.accepted_ref(),
+            }))
         }
         [op, mode] if op == "mascot" => run_mascot_cmd(mode, None),
         [op, mode, out] if op == "mascot" => run_mascot_cmd(mode, Some(out)),

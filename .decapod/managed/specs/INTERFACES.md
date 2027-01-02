@@ -1,3 +1,20 @@
+## Context-Preserving Composition & Embedded Git Store Interfaces (`#347`, `#354`, `#339`)
+
+Advertised identically under `"composition"` (`contract_version: "memoria.composition.v1"`) in `memoria discover` (`crates/memoria-core/src/store.rs`), `MemoriaEngine::info()` / `core_info()` (`crates/memoria-core/src/engine.rs`), and `memoria mcp schema` (`src/mcp.rs`), preserving 100% backward compatibility with all legacy commands, MCP tools, and 256-byte datagrams:
+- **Embedded Rust (`crates/memoria-core/src/engine.rs`, `composition`, `git_transport::embedded_store`):**
+  - `EmbeddedGitStore::{open, ensure_manifest, stage_commit_tree_from_files, stage_exact_tree_with_parents, atomic_update_owned_refs_local, fetch_owned_namespace, promote_fetched_tracking_refs, publish_owned_refs_cas, list_owned_refs}`, `snapshot_product_repo`, and reusable `verify_embedded_store_invariance_fixture`.
+  - `MemoriaEngine::{open_embedded_store, compose_write, compose_rollup, compose_query, compose_reconcile}` operating over `StoreTargetSpec` (`ref_prefix`, `store_id`, `placement`, optional `transport`, optional `host_state_dir` outside product tree).
+  - Pure evaluators `evaluate_frontier_exact`, `evaluate_frontier_indexed`, `evaluate_scoped_disagreement`, `is_two_role_portfolio_rectangular`, and `decompose_faithful_payload_utf8`.
+- **CLI (`src/main.rs`, strict stdin / `--input` / `--file` JSON, `--help` supported):**
+  - `memoria [--store PATH] compose-write` (`StoreTargetSpec` + `ComposeWriteRequest` -> `ComposeWriteResponse` with stage-bound `OperationReceipt`)
+  - `memoria [--store PATH] compose-rollup` (`StoreTargetSpec` + `ComposeRollupRequest` -> `ComposeRollupReport`)
+  - `memoria [--store PATH] compose-query` (`StoreTargetSpec` + `ComposeQueryRequest` -> `ComposeQueryResponse` with `VerifiedFloorOutcome`, `FrontierEvaluation`, `FactorizedWitnessRelation`, `FactorizedWitnessPage`, and `ScopedDisagreementPartition`s)
+  - `memoria [--store PATH] compose-reconcile` (`StoreTargetSpec`, `op_id`, optional `expected_body_sha256` -> `ReconciledOperationReport`)
+  - `memoria [--store PATH] embedded-store-status` (`StoreTargetSpec` -> layout, manifest, owned refs, accepted ref)
+- **Native stdio MCP (`src/mcp.rs`, strict `"additionalProperties": false` -> `-32602`, zero store-override via tool args):**
+  - Read-only tools (always exposed, bounded `timeout_ms`): `memoria_compose_query`, `memoria_compose_reconcile`.
+  - Write tools (strictly gated by `--allow-writes`, returning `read_only_session_denied` otherwise): `memoria_compose_write`, `memoria_compose_rollup`.
+
 ## Non-interactive `memoria_core::git_transport` contract (#320)
 
 Public function signatures in `memoria_core::git_transport` (`git_in_dir`, `git_in_dir_with_env`, `GitBatchReader::open`, `partial_clone_blobless`, `fetch_targeted_refs`, `sync_control_refs_staged`, `is_commit_ancestor`) remain unchanged. Every spawned `git` subprocess unconditionally receives `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` (including overriding any `GIT_TERMINAL_PROMPT` or `GCM_INTERACTIVE` entries passed in `git_in_dir_with_env` `envs`), ensuring unauthenticated HTTP/HTTPS remotes fail fast with a non-zero Git error (`terminal prompts disabled` / auth failure) instead of blocking on `/dev/tty`.
@@ -353,8 +370,8 @@ Run `cargo test --locked --test journey` with Rust and Git. The test captures li
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `0b1bfead76669d127d98b8f9be8a54d78878cf36f99db5fad67e7c3d042fc29d`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (63 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (76 files)
+- Repository signal fingerprint: `13074cfc0c6247402f22d702f4f16fcacd5b26cb8702c9a8ed374f9ee9acb4b1`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (70 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

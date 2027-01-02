@@ -244,6 +244,8 @@ pub fn core_info() -> Value {
         "bare_repo_supported": true,
         "partial_clone_supported": true,
         "multi_ref_cas_supported": true,
+        "embedded_project_git_store_354": true,
+        "composition": crate::composition::composition_capabilities_json(),
         "object_store_backend": true,
         "storage_schema_version": crate::storage_backend::MEMORIA_OBJECT_STORE_SCHEMA_VERSION,
         "supported_storage_backends": ["git_fs", "cloud_object_store", "in_memory"],
@@ -1049,5 +1051,67 @@ impl MemoriaEngine {
         req: &ConsolidationApplyRequest,
     ) -> Result<Value, CoreError> {
         self.run(|| apply_justified_consolidation(req))
+    }
+
+    // --- #354 Embedded project Git store & DL-RES-007 (#339, #341-#351, #355) composition ---
+
+    /// Open a verified [`crate::git_transport::embedded_store::EmbeddedGitStore`] pinned to this
+    /// engine's repository root without disturbing checkout, HEAD, branches, tags, or `FETCH_HEAD` (#354).
+    pub fn open_embedded_store(
+        &self,
+        target: &crate::composition::StoreTargetSpec,
+    ) -> Result<crate::git_transport::embedded_store::EmbeddedGitStore, CoreError> {
+        target
+            .open_in(&self.repo_root)
+            .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Write an atomic [`crate::composition::ContributionEnvelope`] onto a disjoint writer lane
+    /// and return a readback-verified stage-bound [`crate::composition::OperationReceipt`] (#341/#348/#349/#350).
+    pub fn compose_write(
+        &self,
+        target: &crate::composition::StoreTargetSpec,
+        req: &crate::composition::ComposeWriteRequest,
+    ) -> Result<crate::composition::ComposeWriteResponse, CoreError> {
+        let store = self.open_embedded_store(target)?;
+        crate::composition::write_contribution_to_lane(&store, req)
+            .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Roll up disjoint writer lanes into `<ref_prefix>/accepted` with ACI union, atomic conditional
+    /// mutation checks, multi-parent Git custody, and CAS readback verification (#350/#349).
+    pub fn compose_rollup(
+        &self,
+        target: &crate::composition::StoreTargetSpec,
+        req: &crate::composition::ComposeRollupRequest,
+    ) -> Result<crate::composition::ComposeRollupReport, CoreError> {
+        let store = self.open_embedded_store(target)?;
+        crate::composition::rollup_writers_to_accepted(&store, req)
+            .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Query exact/indexed common-context witnesses, correlated proof portfolios, context-local
+    /// disagreement partitions, and optional `#351` session/receipt read floors (#342/#343/#344/#351/#355).
+    pub fn compose_query(
+        &self,
+        target: &crate::composition::StoreTargetSpec,
+        req: &crate::composition::ComposeQueryRequest,
+    ) -> Result<crate::composition::ComposeQueryResponse, CoreError> {
+        let store = self.open_embedded_store(target)?;
+        crate::composition::query_with_session_floor(&store, req)
+            .map_err(CoreError::from_engine_msg)
+    }
+
+    /// Independently reconcile an operation ID against actual local, writer, remote-tracking, and
+    /// accepted Git refs without trusting client caches (#349).
+    pub fn compose_reconcile(
+        &self,
+        target: &crate::composition::StoreTargetSpec,
+        op_id: &str,
+        expected_body_sha256: Option<&str>,
+    ) -> Result<crate::composition::ReconciledOperationReport, CoreError> {
+        let store = self.open_embedded_store(target)?;
+        crate::composition::reconcile_operation(&store, op_id, expected_body_sha256)
+            .map_err(CoreError::from_engine_msg)
     }
 }
