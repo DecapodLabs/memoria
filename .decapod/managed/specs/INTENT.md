@@ -5,6 +5,13 @@ Qualify and refine Memoria natively as the standalone, Git-native reference impl
 - **Embedded existing-project Git store (`#354`):** Let embedders (including Decapod) and standalone clients share one Git-plumbing store (`crates/memoria-core/src/git_transport/embedded_store.rs`) operating across normal checkouts, linked worktrees, detached HEAD, unborn repos, bare stores, and packed-refs under explicit validated ref namespaces and store identity manifests—leaving `HEAD`, `refs/heads/*`, `refs/tags/*`, `refs/notes/*`, `refs/remotes/*`, `refs/stash`, index, working tree, `FETCH_HEAD`, hooks, and remotes bit-identical, never inferring publish authority from `origin`, and keeping host freshness markers outside product checkouts (`#285`).
 - **Exact atomic envelopes, correlated contexts, correlated proof portfolios, stage receipts & session floors (`#341`–`#351`, `#355`):** Bind lossless UTF-8 semantic writes (`#348`) and exact 128-bit `RecordId` membership into additive canonical Git envelopes (`memoria.contribution.envelope.v1`), enforce exact correlated finite context worlds and transitive dependency scope narrowing (`#342`), preserve DNF OR-of-AND correlated proof portfolios and 4-way context-local explicit disagreement partitions (`#355`), separate atomic admission from independent sibling lifetime across withdrawals and pinned historical frontiers (`#343`), pair an unindexed reference evaluator with a strictly independent disposable indexed/factorized evaluator (`#344`), emit readback-verified stage-bound operation receipts (`#349`) and atomic conditional-authority multi-writer rollups without global ordering locks for independent appends (`#350`), verify optional monotonic session/receipt read floors (`#351`), and expose identical semantics across Embedded Rust (`MemoriaEngine`), CLI, and native stdio MCP (`#347`).
 
+## Optional local model-assisted retrieval qualification (#356)
+
+Enable strictly optional, read-only, loopback-only local model-assisted reranking, cold-handoff prioritization, and bounded document extraction over local open-weight endpoints (OpenAI-compatible `/v1/chat/completions` & `/v1/embeddings` and Ollama `/api/generate` & `/api/embed`) while preserving deterministic Memoria knowledge semantics unchanged:
+- **Zero drift in canonical defaults:** Default `capture`, `query`, `lookup`, `rank`, `evidence`, `evidence_v2`, `context_pack`, `extract_document`, `rank.bin` (`MEMR0002`, `INDEX_MODEL_REVISION = None`, `INDEX_EMBEDDING_DIMS = None`), and MCP surfaces (`llm_invoked: false`) remain byte-identical and model-free.
+- **Matched-budget qualification with honest verdicts:** Evaluate optional local model assistance against the deterministic baseline under identical corpus, pinned revision, and `LocalAssistBudgets`, reporting `ImprovedWithinBudget`, `ExplicitNonImprovement` (when deterministic retrieval already matches or suffices), or `RejectedGuardrailViolation` alongside persisted `LocalAssistProvenance` (`schema_version = "memoria.local_assist_provenance.v1"`).
+- **Strict epistemic & isolation custody:** Pre-filter revoked, withdrawn, redacted, superseded, denied, out-of-scope, and cross-repo records before building candidate pools or prompts; retain all active `TruthIndex` conflict clusters and staleness assumptions without model-driven collapse; reject hallucinated IDs, ungrounded extraction spans, and prompt-injection directives; fail closed on non-loopback endpoints, capability/dimension mismatches, and cross-repo mismatches; and fall back cleanly to deterministic baseline hits on endpoint unavailability, timeout, or malformed responses with `canonical_write_performed = false`, `auto_promoted = false`, and `authority_to_act = false`.
+
 ## Non-interactive Git transport subprocess safety (#320)
 
 All subprocess `git` helpers in `memoria_core::git_transport` must fail fast rather than opening `/dev/tty` or triggering interactive credential-manager prompts when talking to unauthenticated remotes in headless CI, container workspaces, or background workflows, without mutating process-global environment variables or adding dependencies to `memoria-core`.
@@ -278,16 +285,16 @@ Establish end-to-end canonical knowledge integrity across independent agent life
 
 ## Codebase Contract Snapshot
 
-- Tracked significant codebase files: 182 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (70), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (77)
-- Core modules: 13 | Workflows: 7 | Integration targets: 74
+- Tracked significant codebase files: 184 across `.github/` (7), `Cargo.lock/` (1), `Cargo.toml/` (1), `README.md/` (1), `crates/` (71), `docs/` (1), `packaging/` (8), `platforms/` (3), `src/` (13), `tests/` (78)
+- Core modules: 13 | Workflows: 7 | Integration targets: 75
 <!-- decapod:codebase-contract:end -->
 
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `13074cfc0c6247402f22d702f4f16fcacd5b26cb8702c9a8ed374f9ee9acb4b1`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (70 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
+- Repository signal fingerprint: `309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (71 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (78 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 

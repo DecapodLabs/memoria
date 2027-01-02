@@ -228,6 +228,15 @@
         "crates/memoria-core/tests/embedded_git_store_354.rs",
         "tests/dl_res_007_qualification.rs"
       ]
+    },
+    {
+      "id": "cp-dl-res-007-merge-2bdd9ee",
+      "summary": "Cleanly merged origin/main (2bdd9ee, #356) into DL-RES-007 PR #358, preserving both authored living-spec sections, reconciled governance lineage, refreshed projections, and content-bound spec reviews.",
+      "input_digest": "sha256:c39b92851cea1c2a687fd280d4ee7c6f5515c73fe28770c277769a0155ed7c4e",
+      "proof_refs": [
+        "crates/memoria-core/tests/embedded_git_store_354.rs",
+        "tests/dl_res_007_qualification.rs"
+      ]
     }
   ],
   "intents": {

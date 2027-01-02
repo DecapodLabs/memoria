@@ -10,7 +10,7 @@ pub use memoria_core::{
     conversation_recall, corrections, decapod_state, derived_views, edges,
     engine, epistemic, exchange, follow, git_object_store, git_transport, glacier_cli,
     graph_analysis, ibc, intake_profiles, librarian, lifecycle, lifecycle_delivery,
-    lifecycle_preview, lineage,
+    lifecycle_preview, lineage, local_assist,
     local_conversations, prism, provenance, reading_list, retrieval, review, scale_store, schema,
     scoped_edits, selective_publish, share_intake, shared_domain, shared_origins, storage_backend,
     unified_recall,

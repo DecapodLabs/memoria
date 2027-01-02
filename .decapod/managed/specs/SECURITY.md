@@ -1,3 +1,9 @@
+## Loopback confinement, pre-filter privacy, conflict preservation & non-authority for optional local model assist (`local_assist.rs`, #356)
+
+- **Zero remote egress & fail-closed loopback validation:** `validate_loopback_endpoint` and `LoopbackHttpRuntime` reject all remote hosts, `https://` cloud URLs, non-HTTP schemes, embedded userinfo/credentials, query/fragment/extra path segments, `0.0.0.0`, non-`127.0.0.1` IPv4 loopback variants, link-local/metadata IPs, and non-`[::1]` IPv6 hosts fail-closed (`LocalModelError::NonLoopbackRefused`). Connections dial literal `127.0.0.1` or `::1` socket addresses with zero ambient credentials (`Authorization`/`Cookie`) and bounded byte/deadline enforcement.
+- **Pre-filter confidentiality & cross-repo isolation:** `expected_store_id` is verified against `store_binding_from_git` BEFORE reading any records or dialing any loopback socket (`LocalModelError::CrossRepoMismatch`). Redacted (`[REDACTED]`), withdrawn, revoked (`SourceAccessState::Revoked` or `denied_sources`), sensitivity-restricted, out-of-project, future (`as_of_unix`), and superseded records are excluded BEFORE constructing the candidate pool or outbound model prompt, preventing any excluded canary bytes from reaching the local model endpoint and rejecting any server-injected out-of-pool or cross-repo IDs into `rejected_suggestions`.
+- **Epistemic integrity, prompt-injection confinement & non-authority:** Local model outputs are strictly read-only advisory signals (`canonical_write_performed: false`, `auto_promoted: false`, `authority_to_act: false`, `untrusted_data: true`). Unresolved `TruthIndex` contradictions are always retained (`retained_conflicts`, `EvidenceStatus::ContradictoryContext`) even when a model recommends only one side; material handoff corrections cannot be demoted below session summaries; extraction quotes and byte spans are verified against non-quarantined authorized segments; and prompt-injection/write/auto-promote directives are rejected with clean deterministic baseline fallback. Capability mismatches (`TextGeneration` vs `Embedding`) and embedding dimension mismatches fail closed (`CapabilityMismatch`, `EmbeddingDimensionMismatch`) without affecting canonical deterministic `rank.bin`.
+
 ## Local capture before private synchronization (#60)
 
 A local receipt from capture --stream establishes local publication only. Consumers must check remote_verified on the sync result. The callback does not select a remote or bypass visibility checks. Failed acknowledgement writes prevent starting sync and leave the local capture recoverable.
@@ -306,8 +312,8 @@ Describe the security primitives and security controls implemented in this repos
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `13074cfc0c6247402f22d702f4f16fcacd5b26cb8702c9a8ed374f9ee9acb4b1`
-- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (70 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (77 files)
+- Repository signal fingerprint: `309d502ee4d22643339a43b211d929d4a92bbec495901a3e997e0cb2c04c55b5`
+- Significant implementation surfaces: `.github/` (7 files), `Cargo.lock/` (1 files), `Cargo.toml/` (1 files), `README.md/` (1 files), `crates/` (71 files), `docs/` (1 files), `packaging/` (8 files), `platforms/` (3 files), `src/` (13 files), `tests/` (78 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
 
